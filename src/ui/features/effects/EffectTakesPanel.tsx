@@ -278,6 +278,8 @@ export function EffectTakesPanel({
             </div>
           )}
         </div>
+        {/* Under the heading, where Stop is: at the foot it is out of sight below the takes. */}
+        {stop.isError && <span className="adopt-error">{stop.error.message}</span>}
         {switchedReason && canMake && (
           <span className="faint small">
             {effectSwitchedLine(view.projectModel, fallback, switchedReason)}
@@ -332,7 +334,6 @@ export function EffectTakesPanel({
         {make.data && !make.data.ok && 'message' in make.data && (
           <span className="adopt-error">{make.data.message}</span>
         )}
-        {stop.isError && <span className="adopt-error">{stop.error.message}</span>}
         {make.isError && <span className="adopt-error">{make.error.message}</span>}
       </section>
     </TrackActionsContext.Provider>
