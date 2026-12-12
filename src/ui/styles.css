@@ -4365,6 +4365,10 @@ textarea[aria-disabled='true'][data-why] {
   .movement-body {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* Stacked, the page scrolls anyway: an empty stage keeps the column's width. */
+  .movement-wrap[data-empty] {
+    width: 100%;
+  }
 }
 .movement-picture {
   /* The room the window leaves for the stage; MovementPanel measures it and sets it afresh on every resize. */
@@ -4460,6 +4464,12 @@ textarea[aria-disabled='true'][data-why] {
   position: relative;
   min-height: 200px;
 }
+/* An empty stage is the picture's own box: its words scroll in it where the window makes it small. */
+.movement-wrap[data-empty] .movement-empty {
+  position: absolute;
+  min-height: 0;
+  justify-content: safe center;
+}
 .movement-unknown {
   /* Fills the stage like the picture (the later .movement-empty rule made it relative). */
   position: absolute;
@@ -4516,8 +4526,13 @@ textarea[aria-disabled='true'][data-why] {
   margin: 0;
   font-size: 13px;
 }
+/* Beside the picture the list scrolls in a box of its own, as tall as MovementPanel measures the window to leave; the padding, taken back by the margin, keeps focus outlines from being cut off. */
 .movement-side {
   min-width: 0;
+  max-height: var(--movement-side-height, none);
+  overflow-y: auto;
+  padding: 3px;
+  margin: -3px;
 }
 .movement-groups {
   display: flex;

@@ -308,6 +308,7 @@ function EffectRow({
   if (tie.kind === 'gone') classes.push('movement-effect-lost')
   return (
     <li
+      data-effect={type.type}
       className={
         props.spot?.drawing === type.type
           ? `${classes.join(' ')} movement-effect-drawing`
