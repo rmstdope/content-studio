@@ -520,29 +520,40 @@ describe('comparing takes', () => {
   })
 })
 
+/**
+ * Shows `data` with a Choose or a Drop answered by `answer`, and the takes really read again
+ * afterwards, as in the app: the server still holds `data`, unless `reread` says otherwise.
+ */
+async function showRefusing(
+  data: ImageTakesView,
+  answer: () => Response,
+  { reread = () => Response.json(data), over = {} as RowOver } = {},
+) {
+  const s = await show(data, over)
+  globalThis.fetch = (async (url: string, init?: RequestInit) =>
+    String(url).endsWith('/choose') || init?.method === 'DELETE'
+      ? answer()
+      : reread()) as unknown as typeof fetch
+  s.client.setQueryDefaults(['image-takes', 'inn'], { enabled: true, staleTime: Infinity })
+  await s.rerender({})
+  const thumb = (n: number) =>
+    [...s.container.querySelectorAll<HTMLButtonElement>('[data-strip] button')].find((t) =>
+      t.textContent?.includes(`Take ${n}`),
+    )!
+  const strip = () =>
+    [...s.container.querySelectorAll('[data-strip] button')].map((t) => t.textContent)
+  const settle = () =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+  return { ...s, thumb, strip, settle }
+}
+
+/** A read of the takes that fails. */
+const unreadable = () => new Response('', { status: 500 })
+
 describe('a refused Choose and the take compared', () => {
   const refused = 'Take could not be brought to the game’s look.'
-
-  /**
-   * Shows `data` with Choose answered by `answer`, and the takes really read again afterwards, as
-   * in the app: the server still holds `data`.
-   */
-  async function showRefusing(data: ImageTakesView, answer: () => Response) {
-    const s = await show(data)
-    globalThis.fetch = (async (url: string) =>
-      String(url).endsWith('/choose') ? answer() : Response.json(data)) as unknown as typeof fetch
-    s.client.setQueryDefaults(['image-takes', 'inn'], { enabled: true, staleTime: Infinity })
-    await s.rerender({})
-    const thumb = (n: number) =>
-      [...s.container.querySelectorAll<HTMLButtonElement>('[data-strip] button')].find((t) =>
-        t.textContent?.includes(`Take ${n}`),
-      )!
-    const settle = () =>
-      act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 20))
-      })
-    return { ...s, thumb, settle }
-  }
   const refusal = () => Response.json({ ok: false, message: refused }, { status: 409 })
 
   it('puts the take that was being chosen back on the right, none chosen before', async () => {
@@ -573,6 +584,61 @@ describe('a refused Choose and the take compared', () => {
     await s.settle()
     expect(s.text()).toContain('changing the takes answered 500')
     expect(s.right()).toBe('Take 1')
+  })
+
+  it('shows the page as it was when the read after the refusal also fails', async () => {
+    const s = await showRefusing(
+      view({ takes: [take(1), take(2, { chosen: true }), take(3), take(4)] }),
+      refusal,
+      { reread: unreadable, over: { chosenTake: 2, status: 'chosen' } },
+    )
+    await s.click(s.thumb(3))
+    const before = s.strip()
+    await s.click(s.button('Choose'))
+    await s.settle()
+    expect(s.text()).toContain(refused)
+    expect(s.left()).toBe('Take 2')
+    expect(s.right()).toBe('Take 3')
+    expect(s.strip()).toEqual(before)
+    expect(s.text()).not.toContain('was chosen')
+  })
+
+  it('keeps what a read after the refusal brings', async () => {
+    const data = view({ takes: three })
+    const s = await showRefusing(data, refusal, {
+      reread: () => Response.json(view({ takes: [...three, take(4)] })),
+    })
+    await s.click(s.thumb(2))
+    await s.click(s.button('Choose'))
+    await s.settle()
+    expect(s.strip()).toHaveLength(4)
+    expect(s.right()).toBe('Take 2')
+  })
+})
+
+describe('a refused Drop', () => {
+  const refused = 'content-studio/images/lock.json could not be written.'
+  const refusal = () => Response.json({ ok: false, message: refused }, { status: 409 })
+
+  it('puts the take back on the right, with focus on it in the strip', async () => {
+    const s = await showRefusing(view({ takes: three }), refusal)
+    await s.click(s.thumb(1))
+    await s.click(s.button('Drop'))
+    await s.settle()
+    expect(s.text()).toContain(refused)
+    expect(s.right()).toBe('Take 1')
+    expect(document.activeElement).toBe(s.thumb(1))
+  })
+
+  it('shows the page as it was when the read after it also fails', async () => {
+    const s = await showRefusing(view({ takes: three }), unreadable, { reread: unreadable })
+    await s.click(s.thumb(2))
+    const before = s.strip()
+    await s.click(s.button('Drop'))
+    await s.settle()
+    expect(s.text()).toContain('changing the takes answered 500')
+    expect(s.strip()).toEqual(before)
+    expect(s.right()).toBe('Take 2')
   })
 })
 

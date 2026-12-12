@@ -1758,7 +1758,9 @@ opens; the page's own, never saved), switches every take shown, on both sides an
 between what the model made (with its size, and "cropped to fit" when it had another shape) and
 what the game gets (with the game's size; in its place, while a take has none, "Bringing to the
 game's look…", "Not brought to the game's look yet." or what to fix in the style). The strip's thumbs keep the image's shape. Choose moves the compared take to the left and the take chosen before
-comes to be compared, marked "was chosen" for that visit. The compared take is the page's own
+comes to be compared, marked "was chosen" for that visit. Choose and Drop show their change before
+it is saved; a refused or failed one puts the page back as it was (the takes, the label and the
+compared take), keeping any read of the takes that has arrived meanwhile. The compared take is the page's own
 state (after a reload the newest) and does not move when a take finishes. Keys work anywhere on
 the page except while typing in a field or menu (a box or button leaves them to the page; a radio
 keeps its arrows), with no Command, Control or Option held, and not while Un-choose is asked: ← / →
