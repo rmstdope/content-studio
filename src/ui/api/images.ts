@@ -20,7 +20,7 @@ import type { ProjectFailure } from '../../services/workspace'
 import type { MotionRendererAnswer } from '../../core/motion'
 import { loadMotionModule, type MotionModule } from '../motionModule'
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
-import { getJson } from './core'
+import { fetchStudio, getJson } from './core'
 import { useTakeAction, type TakeMedium } from './takeHooks'
 
 /**
@@ -297,7 +297,7 @@ function useImageTakesChange<Input>(
   return useMutation({
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
-      const response = await fetch(`/api/images/${encodeURIComponent(imageId)}${path}`, {
+      const response = await fetchStudio(`/api/images/${encodeURIComponent(imageId)}${path}`, {
         method,
         ...(body === undefined
           ? {}
