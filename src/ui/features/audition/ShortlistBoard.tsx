@@ -48,6 +48,7 @@ import { VoiceSlots } from './VoiceSlots'
 import { VoiceCard } from './VoiceCard'
 import { off } from '../../off'
 import { CHANGING } from '../../voiceOffText'
+import { unlessStopped } from '../../studioStopped'
 
 /** What the board is asking about before it acts: casting a voice, or stopping the audition. */
 type Asking = { kind: 'cast'; voice: string } | { kind: 'stop' } | null
@@ -563,7 +564,10 @@ export function ShortlistBoard({
         {own.error && (
           <div className="own-error" role="alert">
             <span className="adopt-error">
-              Fish didn’t send your own voices: {own.error.replace(/\.$/, '')}.
+              {unlessStopped(
+                own.error,
+                `Fish didn’t send your own voices: ${own.error.replace(/\.$/, '')}.`,
+              )}
             </span>
             <button
               className="btn btn-small"

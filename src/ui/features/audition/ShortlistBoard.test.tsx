@@ -3,6 +3,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { startSession } from '../../../core/audition'
 import type { CharacterSummary } from '../../../core/summary'
 import type { Voice } from '../../../core/voiceSearch'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -212,6 +213,28 @@ describe('ShortlistBoard', () => {
       )
     }
     expect(asked.filter((u) => u.includes('more'))).toEqual([])
+    await act(() => page.unmount())
+  })
+
+  it('says the studio line alone when your own voices are asked of no studio', async () => {
+    globalThis.fetch = (async (path: string) =>
+      path.endsWith('/own')
+        ? unreached(path)
+        : new Response('', { status: 404 })) as unknown as typeof fetch
+    const container = document.createElement('div')
+    document.body.append(container)
+    const page = createRoot(container)
+    await act(() =>
+      page.render(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+          createElement(Board, {}),
+        ),
+      ),
+    )
+    await until(() => container.querySelector('.own-error') !== null)
+    expect(container.querySelector('.own-error .adopt-error')?.textContent).toBe(LINE)
     await act(() => page.unmount())
   })
 
@@ -770,6 +793,28 @@ describe('ShortlistBoard', () => {
     await until(() => container.textContent!.includes('couldn’t be read again'))
     const takes = () => asked.filter((a) => a.path.includes('/takes')).length
     expect(takes()).toBe(2)
+    expect(button('Try again')).toBeDefined()
+    await act(() => page.unmount())
+  })
+
+  it('says the studio line alone when the slots are read again from no studio', async () => {
+    const library = { owner: 'o', added: false }
+    const gravel = { ...george, id: 'eleven:l1', title: 'Gravel', library }
+    const brook = { ...george, id: 'eleven:l2', title: 'Brook', library }
+    studio({
+      credits: { dollars: 2100, left: 2100 },
+      slots: { used: 8, limit: 10 },
+      takesAdd: true,
+      accountFails: true,
+    })
+    const server = globalThis.fetch
+    globalThis.fetch = (async (path: string, init?: RequestInit) => {
+      const answer = await server(path, init)
+      return answer.status === 502 ? unreached(path) : answer
+    }) as typeof fetch
+    const { container, page, button } = await boardOf(gravel, [brook])
+    await until(() => container.textContent!.includes(LINE))
+    expect(container.textContent).not.toContain('couldn’t be read again')
     expect(button('Try again')).toBeDefined()
     await act(() => page.unmount())
   })

@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -196,6 +197,15 @@ describe('CleanUp', () => {
     expect(flip.checked).toBe(false)
   })
 
+  it('says the studio line alone when the switch is saved to no studio', async () => {
+    const answers = studio({ lines, save: () => unreached('') as never })
+    const page = await show(answers)
+    const flip = page.container.querySelector<HTMLInputElement>('input[role="switch"]')!
+    await act(() => flip.click())
+    await page.settle(() => page.text().includes(LINE))
+    expect(page.text()).not.toContain('Couldn’t save the clean-up')
+  })
+
   it('loops the line as recorded, then brings in the cleaned copy and flips without starting over', async () => {
     const answers = studio({ lines })
     const page = await show(answers)
@@ -247,6 +257,15 @@ describe('CleanUp', () => {
     await page.settle(() => FakeAudio.made.length === 2)
     expect(page.text()).not.toContain('Cleaning…')
     expect(page.button('Cleaned').getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('says the studio line alone when the cleaned copy is asked of no studio', async () => {
+    const answers = studio({ lines, copy: () => unreached('') })
+    const page = await show(answers)
+    await page.settle(() => page.menu().options.length === 3)
+    await act(() => page.button('Play').click())
+    await page.settle(() => page.text().includes(LINE))
+    expect(page.text()).not.toContain('cleaned version couldn’t be made')
   })
 
   it('keeps playing as recorded and says why when the cleaned copy cannot be made', async () => {

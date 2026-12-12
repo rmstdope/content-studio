@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -54,6 +55,37 @@ describe('the tier menu', () => {
       expect(container.querySelector('[role="alert"]')?.textContent).toBe(
         'Could not save the tier: permission denied. Your choice is not saved.',
       )
+    } finally {
+      act(() => root.unmount())
+      globalThis.fetch = realFetch
+    }
+  })
+
+  it('says the studio line alone when no studio answers the save', async () => {
+    const realFetch = globalThis.fetch
+    globalThis.fetch = unreached
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      act(() =>
+        root.render(
+          createElement(
+            QueryClientProvider,
+            { client: new QueryClient() },
+            createElement(TierMenu, { chosen: null }),
+          ),
+        ),
+      )
+      const select = container.querySelector('select')!
+      await act(async () => {
+        select.value = '100'
+        select.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      for (let i = 0; i < 50 && !container.querySelector('[role="alert"]'); i++) {
+        await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+      }
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(LINE)
     } finally {
       act(() => root.unmount())
       globalThis.fetch = realFetch

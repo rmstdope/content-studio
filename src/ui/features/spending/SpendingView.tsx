@@ -11,6 +11,7 @@ import {
   totalsLabel,
   whenText,
 } from '../../spending'
+import { orStudioStopped } from '../../studioStopped'
 
 /**
  * What was spent: a total for everything and for each part (dollars, and ElevenLabs credits when
@@ -44,7 +45,9 @@ function SpendingBody({ summary }: { summary: ProjectSummary }) {
   if (spending.isPending) return <p className="panel muted">Loading spending…</p>
   if (spending.isError) {
     return (
-      <p className="panel adopt-error">Couldn’t read what was spent: {spending.error.message}</p>
+      <p className="panel adopt-error">
+        {orStudioStopped(spending.error, `Couldn’t read what was spent: ${spending.error.message}`)}
+      </p>
     )
   }
   const answer = spending.data

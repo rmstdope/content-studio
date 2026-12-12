@@ -17,7 +17,7 @@ import type { ModelsChange } from '../../services/models'
 import type { ProjectFailure } from '../../services/workspace'
 
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
-import { getJson, useRefreshRun } from './core'
+import { fetchStudio, getJson, useRefreshRun } from './core'
 import { useTakeAction, type TakeMedium } from './takeHooks'
 
 /**
@@ -29,7 +29,7 @@ export function useSetEffectModel() {
   return useMutation({
     scope: { id: 'models' },
     mutationFn: async ({ model, was }: { model: string; was: string }) => {
-      const response = await fetch('/api/effect-model', {
+      const response = await fetchStudio('/api/effect-model', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ model, was }),
@@ -65,7 +65,7 @@ function useEffectEdit<V>(
     scope: { id: `effect-${id}` },
     mutationFn: async (value: V) => {
       const { method, path, body } = request(value)
-      const response = await fetch(path, {
+      const response = await fetchStudio(path, {
         method,
         headers: { 'content-type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),

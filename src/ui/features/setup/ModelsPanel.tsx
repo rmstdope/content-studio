@@ -70,6 +70,7 @@ import { OTHER_ROW, SAVING } from '../../voiceOffText'
 import { markSwitched } from '../../retirementSwitched'
 import { focusAfter, rowReducer, startRow } from '../../modelsRow'
 import { containerKeys } from '../../components/containerKeys'
+import { NoticeText } from '../../components/NoticeText'
 
 type View = Extract<ModelsAnswer, { ok: true }>
 
@@ -238,12 +239,12 @@ function MusicRow({ file, music }: { file: string; music: NonNullable<View['musi
         {shortLine && <span className="mshort">{shortLine}</span>}
         {state.phase === 'failed' && (
           <section className="notice notice-err" role="alert">
-            <div className="notice-text">
-              <strong>{saveFailureHeading(state.to as MusicModelId)}</strong>
-              <span className="muted">
-                <Mono text={failureBody(file, state.reason)} words={[file]} />
-              </span>
-            </div>
+            <NoticeText
+              reason={state.reason}
+              heading={saveFailureHeading(state.to as MusicModelId)}
+            >
+              <Mono text={failureBody(file, state.reason)} words={[file]} />
+            </NoticeText>
             <div className="notice-actions">
               <button
                 className="btn btn-ghost"
@@ -416,12 +417,9 @@ function LocalModelRow<Id extends string>({
         </div>
         {state.phase === 'failed' && (
           <section className="notice notice-err" role="alert">
-            <div className="notice-text">
-              <strong>{failureHeading(state.to)}</strong>
-              <span className="muted">
-                <Mono text={imageSaveFailureBody(file, state.reason)} words={[file]} />
-              </span>
-            </div>
+            <NoticeText reason={state.reason} heading={failureHeading(state.to)}>
+              <Mono text={imageSaveFailureBody(file, state.reason)} words={[file]} />
+            </NoticeText>
             <div className="notice-actions">
               <button
                 className="btn btn-ghost"
@@ -575,12 +573,9 @@ function StageRow({
           : null}
         {state.phase === 'failed' && (
           <section className="notice notice-err" role="alert">
-            <div className="notice-text">
-              <strong>{failureHeading(stage, state.to)}</strong>
-              <span className="muted">
-                <Mono text={failureBody(view.file, state.reason)} words={[view.file]} />
-              </span>
-            </div>
+            <NoticeText reason={state.reason} heading={failureHeading(stage, state.to)}>
+              <Mono text={failureBody(view.file, state.reason)} words={[view.file]} />
+            </NoticeText>
             <div className="notice-actions">
               <button
                 className="btn btn-ghost"
@@ -818,15 +813,17 @@ function ElevenRow({
         )}
         {state.phase === 'failed' && (
           <section className="notice notice-err" role="alert">
-            <div className="notice-text">
-              <strong>
-                Could not switch ElevenLabs {ELEVEN_STAGES.find((s) => s.stage === stage)!.made} to{' '}
-                {elevenModelName(state.to)}
-              </strong>
-              <span className="muted">
-                <Mono text={failureBody(view.file, state.reason)} words={[view.file]} />
-              </span>
-            </div>
+            <NoticeText
+              reason={state.reason}
+              heading={
+                <>
+                  Could not switch ElevenLabs {ELEVEN_STAGES.find((s) => s.stage === stage)!.made}{' '}
+                  to {elevenModelName(state.to)}
+                </>
+              }
+            >
+              <Mono text={failureBody(view.file, state.reason)} words={[view.file]} />
+            </NoticeText>
             <div className="notice-actions">
               <button
                 className="btn btn-ghost"
@@ -1018,12 +1015,9 @@ function ElevenVoiceRow({ view, locked }: { view: View; locked: boolean }) {
         )}
         {state.phase === 'failed' && (
           <section className="notice notice-err" role="alert">
-            <div className="notice-text">
-              <strong>Could not save ElevenLabs' voice settings</strong>
-              <span className="muted">
-                <Mono text={failureBody(view.file, state.reason)} words={[view.file]} />
-              </span>
-            </div>
+            <NoticeText reason={state.reason} heading="Could not save ElevenLabs' voice settings">
+              <Mono text={failureBody(view.file, state.reason)} words={[view.file]} />
+            </NoticeText>
             <div className="notice-actions">
               <button className="btn btn-ghost" type="button" onClick={keep}>
                 Keep the saved settings

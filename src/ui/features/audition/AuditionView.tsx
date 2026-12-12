@@ -19,6 +19,7 @@ import { PhraseEditor, StyleEditor } from '../characters/BriefEditors'
 import { ShortlistBoard } from './ShortlistBoard'
 import { SittingBox } from './SittingBox'
 import { off } from '../../off'
+import { orStudioStopped } from '../../studioStopped'
 
 /**
  * A character's audition: the board while one is in progress, with the phrase and style the takes
@@ -153,7 +154,12 @@ export function AuditionView({
             />
           )}
           {sessionQuery.isError ? (
-            <p className="panel muted">Could not load the audition: {sessionQuery.error.message}</p>
+            <p className="panel muted">
+              {orStudioStopped(
+                sessionQuery.error,
+                `Could not load the audition: ${sessionQuery.error.message}`,
+              )}
+            </p>
           ) : board ? (
             <ShortlistBoard
               characterId={character.id}

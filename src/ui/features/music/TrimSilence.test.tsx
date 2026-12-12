@@ -4,6 +4,7 @@ import type { TrackRow } from '../../../core/music'
 import type { MusicTakesView, TakeView } from '../../../core/musicTake'
 import { chosenAmong, type Marked } from '../../../../test/chosen'
 import { NOT_KNOWN } from '../../../core/lockRead'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -230,6 +231,13 @@ describe('Trim silence on a stinger’s takes', () => {
     )
     expect(button.getAttribute('aria-disabled')).not.toBe('true')
     expect(document.activeElement).toBe(button)
+  })
+
+  it('says the studio line alone when the trim reaches no studio', async () => {
+    answer = () => unreached('')
+    const { container, buttons } = render(view([take(6)]))
+    await click(buttons('Trim silence')[0]!)
+    expect(container.querySelector('.adopt-error')?.textContent).toBe(LINE)
   })
 
   it('names what the game still plays when the take in the game could not be trimmed or untrimmed', async () => {

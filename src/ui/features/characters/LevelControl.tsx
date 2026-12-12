@@ -14,6 +14,7 @@ import {
 } from '../../level'
 import { off } from '../../off'
 import { Ask } from './CleanLines'
+import { unlessStopped } from '../../studioStopped'
 
 /** Where a level sits along the slider, as a percentage of its width. */
 const along = (level: number) => ((level - LEVEL.min) / (LEVEL.max - LEVEL.min)) * 100
@@ -211,7 +212,9 @@ export function LevelControl({
       </div>
       {below}
       {shown > LEVEL.default && <p className="clean-hint">{SOFTENED}</p>}
-      {reason && <p className="adopt-error">{levelCouldntSaveText(reason)}</p>}
+      {reason && (
+        <p className="adopt-error">{unlessStopped(reason, levelCouldntSaveText(reason))}</p>
+      )}
       {!differs && failed && behind.length > 0 && !rewriting && (
         <p className="adopt-error">
           {couldntSetText(failed.failed.length, saved, failed.failed[0]!.message)}

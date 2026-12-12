@@ -3,6 +3,7 @@ import { DEFAULT_TAKE_FADE } from '../../core/takeFade'
 import { useProject } from '../api'
 import { createClipAudio } from '../loopAudio'
 import { createPlayer, playedShare, type AudioLike, type Clip, type PlayerState } from '../player'
+import { fetchStudio } from '../api/core'
 
 /**
  * One clip playing at a time (see `createPlayer`): `toggle(id, url)` plays it, or stops it if it
@@ -33,7 +34,7 @@ export function useClipPlayer(onFailed?: (id: string) => void) {
     const clip = createClipAudio(element, {
       context: () => new AudioContext(),
       load: async (url) => {
-        const response = await fetch(url)
+        const response = await fetchStudio(url)
         if (!response.ok) throw new Error(`${url} could not be loaded`)
         return response.arrayBuffer()
       },

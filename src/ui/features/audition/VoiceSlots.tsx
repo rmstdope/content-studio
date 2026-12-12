@@ -5,6 +5,7 @@ import { Confirm } from '../../components/Confirm'
 import { plural } from '../../format'
 import { off } from '../../off'
 import { CHANGING } from '../../voiceOffText'
+import { unlessStopped } from '../../studioStopped'
 
 /**
  * The plan's ElevenLabs voice slots on the audition board: how many are used, and a button that
@@ -32,8 +33,10 @@ export function VoiceSlots({
       {slots && <span className="muted">{slotsLine(slots)}</span>}
       {unread && (
         <span className="adopt-error" role="alert">
-          ElevenLabs’ voice slots couldn’t be read again: {unread.replace(/\.$/, '')}. Takes that
-          would add a library voice wait until they are.{' '}
+          {unlessStopped(
+            unread,
+            `ElevenLabs’ voice slots couldn’t be read again: ${unread.replace(/\.$/, '')}. Takes that would add a library voice wait until they are.`,
+          )}{' '}
           <button className="btn btn-small" type="button" onClick={onRetry}>
             Try again
           </button>

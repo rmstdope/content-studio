@@ -3,6 +3,7 @@ import { rowProblems, toMix, type SceneDraft } from '../core/sceneEdit'
 import type { RowNow } from '../core/sceneEngine'
 import type { SceneAct, SceneEffectChoice, SceneRow } from '../core/scenes'
 import { createScenePlayback, rowKey, type PlayScene, type PlaybackView } from './scenePlayback'
+import { fetchStudio } from './api/core'
 
 /** The scene as the page has it, ready to play: urls for what can sound, the state it is in. */
 export function playSceneOf(
@@ -71,6 +72,8 @@ export interface ScenePlay {
   rows: RowNow[]
   /** The urls that could not be loaded. */
   failed: Set<string>
+  /** Those of `failed` whose load reached no studio. */
+  unreached: Set<string>
   /** ▶ or ■ of the play bar. */
   toggle: () => void
   fire: (trigger: string) => void
@@ -103,6 +106,7 @@ export function useScenePlay(
     at: 0,
     rows: [],
     failed: new Set(),
+    unreached: new Set(),
   })
   const [chosen, setChosen] = useState<string | null>(null)
   const [muted, setMuted] = useState<Set<string>>(new Set())
@@ -112,7 +116,7 @@ export function useScenePlay(
     {
       context: () => new AudioContext(),
       load: async (url) => {
-        const response = await fetch(url)
+        const response = await fetchStudio(url)
         if (!response.ok) throw new Error(`${url} could not be loaded`)
         return response.arrayBuffer()
       },
@@ -165,6 +169,7 @@ export function useScenePlay(
     },
     rows: view.rows,
     failed: view.failed,
+    unreached: view.unreached,
     toggle: () => {
       if (view.phase !== 'stopped') return run.stop()
       if (!latest.current.playScene) return

@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { TakeView } from '../../../core/musicTake'
 import { mountPager } from '../../../../test/besidePager'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -174,6 +175,17 @@ describe('the fades editor', () => {
     expect(e.container.textContent).toContain('The fades could not be saved. The disk is full.')
     expect(e.container.textContent).not.toContain('still plays')
     expect(e.box('Fade in').value).toBe('0.3')
+  })
+
+  it('says the studio line alone when the save reaches no studio', async () => {
+    globalThis.fetch = unreached
+    const e = open({}, true)
+    e.type(e.box('Fade in'), '0.3')
+    await act(async () => e.button('Save fades')!.click())
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    expect(e.container.querySelector('.editor [role="alert"]')?.textContent).toBe(LINE)
   })
 
   it('says the game still plays the take as before when a save fails on the chosen take', async () => {

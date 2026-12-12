@@ -1,5 +1,6 @@
 import { useHeard } from '../../api'
 import { markMissed } from '../../heard'
+import { orStudioStopped } from '../../studioStopped'
 
 /**
  * What Whisper heard of a line's take beside the text it was checked against (the line's, unless
@@ -20,7 +21,7 @@ export function HeardComparison({
   if (query.isError) {
     return (
       <p className="muted heard-compare">
-        Could not load what Whisper heard: {query.error.message}
+        {orStudioStopped(query.error, `Could not load what Whisper heard: ${query.error.message}`)}
       </p>
     )
   }

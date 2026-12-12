@@ -109,7 +109,9 @@ export function EffectTakesPanel({
   if (!view) {
     return (
       <section className="panel">
-        {takes.isError ? 'The takes could not be loaded.' : 'Loading takes…'}
+        {takes.isError
+          ? orStudioStopped(takes.error, 'The takes could not be loaded.')
+          : 'Loading takes…'}
       </section>
     )
   }

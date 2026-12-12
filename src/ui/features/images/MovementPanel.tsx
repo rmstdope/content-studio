@@ -51,6 +51,7 @@ import { off } from '../../off'
 import { handFocusOn } from './handFocusOn'
 import { useJobOpen } from './ImageJobTabs'
 import { typingIn } from './useWorkbenchKeys'
+import { STUDIO_STOPPED, unlessStopped } from '../../studioStopped'
 
 /** An effect's spot link, once its row has been drawn: the full-screen panel's when it is open, else the tab's. */
 const spotLink = (type: string) =>
@@ -146,6 +147,9 @@ export function MovementPanel({
   const [peek, setPeek] = useState<string | null>(null)
   const [leftOut, setLeftOut] = useState<string | null>(null)
   const [failedSpot, setFailedSpot] = useState(false)
+  // Why the latest failed save of the effects, or of the zoom, reached no answer ('' for an answer).
+  const [effectsWhy, setEffectsWhy] = useState('')
+  const [zoomWhy, setZoomWhy] = useState('')
   // Shapes just taken away, offered back for a moment (never kept past this tab).
   const [removed, setRemoved] = useState<Removed | null>(null)
   const removedRef = useRef<Removed | null>(null)
@@ -340,15 +344,16 @@ export function MovementPanel({
         if (zoomSaves.current === mine) setZoomStatus('saving')
       }),
     ]
-    const done = (ok: boolean) => {
+    const done = (ok: boolean, why = '') => {
       if (zoomSaves.current !== mine) return
+      setZoomWhy(why)
       zoomTimers.current.forEach((cancel) => cancel())
       setZoomStatus(ok ? 'saved' : 'failed')
       if (ok) zoomTimers.current = [clock.after(SAVED_FOR_MS, () => setZoomStatus('idle'))]
     }
     saveZoom.mutate(latestZoom.current ?? null, {
       onSuccess: (answer) => done(answer.ok),
-      onError: () => done(false),
+      onError: (error) => done(false, error.message),
     })
   }, [saveZoom, clock])
   /** Sets the zoom here (the picture follows at once); saving is `persistZoom`'s. */
@@ -379,8 +384,9 @@ export function MovementPanel({
           if (saves.current === mine) setStatus('saving')
         }),
       ]
-      const done = (ok: boolean) => {
+      const done = (ok: boolean, why = '') => {
         if (saves.current !== mine) return
+        setEffectsWhy(why)
         timers.current.forEach((cancel) => cancel())
         setFailedSpot(spot)
         setStatus(ok ? 'saved' : 'failed')
@@ -397,7 +403,7 @@ export function MovementPanel({
       )
       save.mutate(marked, {
         onSuccess: (answer) => done(answer.ok),
-        onError: () => done(false),
+        onError: (error) => done(false, error.message),
       })
     },
     [save, clock],
@@ -850,6 +856,7 @@ export function MovementPanel({
       onLay={onLay}
       zoom={zoom}
       zoomStatus={zoomStatus}
+      zoomWhy={zoomWhy}
       onZoomOn={onZoomOn}
       onZoomValue={onZoomValue}
       onZoomCommit={persistZoom}
@@ -858,14 +865,21 @@ export function MovementPanel({
       status={status}
       onRetry={retrySave}
       failedSpot={failedSpot}
+      effectsWhy={effectsWhy}
       spot={spot}
     />
   )
   const failure =
     motion.status === 'failed' ? (
       <>
-        <strong>{MOVEMENT_WORDS.failed}</strong>
-        <code className="mono">{motion.message}</code>
+        {motion.message === STUDIO_STOPPED ? (
+          <span>{motion.message}</span>
+        ) : (
+          <>
+            <strong>{MOVEMENT_WORDS.failed}</strong>
+            <code className="mono">{motion.message}</code>
+          </>
+        )}
         <button type="button" className="btn" onClick={retry}>
           {MOVEMENT_WORDS.tryAgain}
         </button>
@@ -1066,7 +1080,7 @@ export function MovementPanel({
         </span>
         {full && status === 'failed' && failedSpot && (
           <p role="alert" className="movement-save-failed">
-            {SPOT_WORDS.saveFailed}{' '}
+            {unlessStopped(effectsWhy, SPOT_WORDS.saveFailed)}{' '}
             <button type="button" className="btn" onClick={retrySave}>
               {MOVEMENT_WORDS.tryAgain}
             </button>

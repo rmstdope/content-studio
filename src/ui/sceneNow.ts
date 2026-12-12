@@ -19,13 +19,18 @@ export interface NowContext {
   gone: boolean
   /** The clip could not be loaded. */
   failed: boolean
+  /** It could not because no studio was reached. */
+  unreached?: boolean
 }
+
+/** What the Now column says of a clip that reached no studio: short, as the column is narrow. */
+export const NOW_STOPPED = 'The studio is not running'
 
 /** What a row says in the Now column, in words; a muted or not soloed row says it too. */
 export function nowWords(now: RowNow, ctx: NowContext): string {
   if (ctx.gone) return 'Not played'
   if (ctx.silent) return 'Silent'
-  if (ctx.failed) return "Couldn't load the clip"
+  if (ctx.failed) return ctx.unreached ? NOW_STOPPED : "Couldn't load the clip"
   const seconds = (n: number) => Math.ceil(n - 1e-9)
   const words =
     now.kind === 'playing'

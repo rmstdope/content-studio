@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 import { settle } from '../../../../test/settle'
 
@@ -164,6 +165,21 @@ describe('the Playing takes panel', () => {
         'Could not save the fade: the project file could not be written. It is still 0.2 s.',
       )
       expect(document.activeElement).toBe(menu())
+    } finally {
+      done()
+    }
+  })
+
+  it('says the studio line alone when no studio answers the save', async () => {
+    const { container, pick, settle, done } = await setUp(0.2)
+    try {
+      const server = globalThis.fetch
+      // Only the save: a project read that fails too is retried for seconds before the line shows.
+      globalThis.fetch = ((url: string, init?: RequestInit) =>
+        url === '/api/take-fade' ? unreached(url) : server(url, init)) as typeof fetch
+      await pick('1')
+      await settle()
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(LINE)
     } finally {
       done()
     }

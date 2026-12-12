@@ -68,6 +68,7 @@ import { CHANGING } from '../../voiceOffText'
 import { CleanUp } from './CleanUp'
 import { CloneVoice } from './CloneVoice'
 import { KeywordsEditor, PhraseEditor, SpeedEditor, StyleEditor } from './BriefEditors'
+import { orStudioStopped, STUDIO_STOPPED, StudioStopped } from '../../studioStopped'
 
 /**
  * A character's page, the one place about it: its cast voice (Fish's details, its take and
@@ -300,7 +301,9 @@ export function CharacterView({
         />
       )}
       {session.isError && (
-        <span className="adopt-error">Could not read the audition: {session.error.message}</span>
+        <span className="adopt-error">
+          {orStudioStopped(session.error, `Could not read the audition: ${session.error.message}`)}
+        </span>
       )}
       {session.data && !session.data.ok && 'problems' in session.data && (
         <Problems title="The audition could not be read" problems={session.data.problems} />
@@ -333,7 +336,9 @@ export function CharacterView({
       <Failure title="The audition could not start" result={asking ? undefined : start.data} />
       {start.isError && <span className="adopt-error">{start.error.message}</span>}
       {voice.isError && (
-        <span className="adopt-error">Could not load the voice: {voice.error.message}</span>
+        <span className="adopt-error">
+          {orStudioStopped(voice.error, `Could not load the voice: ${voice.error.message}`)}
+        </span>
       )}
       {voice.data && !voice.data.ok && 'problems' in voice.data && (
         <Problems title="The cast could not be read" problems={voice.data.problems} />
@@ -789,6 +794,10 @@ function InTheGame({
   })
   const lines = recordedLinesOf(listed, speaker)
   const view = inGameState(listed, lines, all)
+  // Every part left out because no studio was reached: that is said, not the parts' names.
+  const stopped = view.failed.every(
+    (p) => loaded[parts.findIndex((part) => part.id === p.id)]?.error instanceof StudioStopped,
+  )
   const clips: Clip[] = lines.map((l) => ({ id: l.id, url: clipUrl(l.part, l.file, language) }))
   return (
     <section className="panel in-game" aria-label="Hear it in the game">
@@ -801,7 +810,8 @@ function InTheGame({
           {view.empty && `None of ${name}’s lines is recorded yet.`}
         </span>
       </div>
-      {view.failed.length > 0 && (
+      {view.failed.length > 0 && stopped && <span className="adopt-error">{STUDIO_STOPPED}</span>}
+      {view.failed.length > 0 && !stopped && (
         <span className="adopt-error">
           Could not load the lines of{' '}
           {view.failed.map((p, i) => (

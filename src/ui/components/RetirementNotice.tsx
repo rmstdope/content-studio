@@ -12,6 +12,7 @@ import { noticeReducer, startNotice } from '../retirementNotice'
 import { clearSwitched, useSwitchedTakes } from '../retirementSwitched'
 import { Confirm } from './Confirm'
 import { containerKeys } from './containerKeys'
+import { NoticeText } from './NoticeText'
 
 /** Text with the model names and the project file's name set in the mono face. */
 function Words({ text, file }: { text: string; file: string }) {
@@ -37,21 +38,23 @@ function Box({
   kind,
   role,
   heading,
+  reason,
   children,
   actions,
 }: {
   kind: 'warn' | 'ok' | 'err'
   role: 'status' | 'alert'
   heading: string
+  /** Why it failed, for a failure's box. */
+  reason?: string
   children: ReactNode
   actions: ReactNode
 }) {
   return (
     <section className={`notice notice-${kind}`} role={role}>
-      <div className="notice-text">
-        <strong>{heading}</strong>
-        <span className="muted">{children}</span>
-      </div>
+      <NoticeText reason={reason} heading={heading}>
+        {children}
+      </NoticeText>
       <div className="notice-actions">{actions}</div>
     </section>
   )
@@ -138,6 +141,7 @@ export function RetirementNotice({
         kind="err"
         role="alert"
         heading="Could not switch to s2.1-pro"
+        reason={state.reason}
         actions={
           <>
             <button

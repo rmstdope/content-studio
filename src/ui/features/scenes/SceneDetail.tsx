@@ -18,7 +18,7 @@ import type {
 import { Menu } from '../../components/Menu'
 import { CrossIcon, PlayIcon, StopIcon } from '../../components/icons'
 import { routeHref } from '../../route'
-import { audible, nowWords } from '../../sceneNow'
+import { audible, NOW_STOPPED, nowWords } from '../../sceneNow'
 import { MUSIC_KEY, rowKey } from '../../scenePlayback'
 import type { ScenePlay } from '../../sceneRun'
 import { trackProblemChip } from '../../scenesText'
@@ -183,6 +183,7 @@ function MusicNow({
       silent,
       gone,
       failed,
+      unreached: play.unreached.has(url),
     },
   )
   return (
@@ -253,6 +254,7 @@ function EffectRowView({
           silent: !!choice && (choice.silent || !choice.playable),
           gone: goneEffect || goneState || goneTrigger,
           failed: play.failed.has(url),
+          unreached: play.unreached.has(url),
         })
       : ''
   const sounding = words.startsWith('Playing') && heard
@@ -265,7 +267,11 @@ function EffectRowView({
       >
         {showNow && sounding && <Bars />}
         {showNow && (
-          <span className={words.startsWith("Couldn't") ? 'scene-now-bad' : undefined}>
+          <span
+            className={
+              words.startsWith("Couldn't") || words === NOW_STOPPED ? 'scene-now-bad' : undefined
+            }
+          >
             {words}
           </span>
         )}

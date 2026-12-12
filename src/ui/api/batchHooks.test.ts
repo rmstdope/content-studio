@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test'
 import { MakeAllRefused, makeAllActions, notStartedLine, stopFailedLine } from './batchHooks'
-import { StudioStopped } from './core'
+import { StudioStopped } from '../studioStopped'
 import { sendTake } from './takeHooks'
 
 describe('makeAllActions', () => {

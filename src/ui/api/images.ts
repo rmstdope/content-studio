@@ -32,7 +32,7 @@ export function useSetImageModel() {
   return useMutation({
     scope: { id: 'models' },
     mutationFn: async ({ model, was }: { model: string; was: string }) => {
-      const response = await fetch('/api/image-model', {
+      const response = await fetchStudio('/api/image-model', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ model, was }),
@@ -62,7 +62,7 @@ function useImageEdit<V>(
     scope: { id: scope },
     mutationFn: async (value: V) => {
       const { method, path, body } = request(value)
-      const response = await fetch(path, {
+      const response = await fetchStudio(path, {
         method,
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -203,7 +203,7 @@ export function useBringAll() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async () => {
-      const response = await fetch('/api/images/bring-all', { method: 'POST' })
+      const response = await fetchStudio('/api/images/bring-all', { method: 'POST' })
       if (!response.ok && response.status !== 409) {
         throw new Error(`bringing the images to the new look answered ${response.status}`)
       }

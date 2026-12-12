@@ -39,6 +39,7 @@ import {
   areasCountText,
   placeAgainLine,
 } from '../../imagesText'
+import { unlessStopped } from '../../studioStopped'
 
 /** A patch the game asks for, which can be laid over the picture for looking when it has a chosen take. */
 interface ListedPatch {
@@ -273,7 +274,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
         const { [area.id]: _gone, ...rest } = now
         return rest
       })
-      setFailure(areaSaveFailedText(area.title, reason))
+      setFailure(unlessStopped(reason, areaSaveFailedText(area.title, reason)))
     }
     save.mutate(
       { area: area.id, box },

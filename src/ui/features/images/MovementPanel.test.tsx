@@ -6,6 +6,7 @@ import type { DelayClock } from '../../delayClock'
 import { heldClock } from '../../../../test/heldClock'
 import type { MotionRendererAnswer } from '../../../core/motion'
 import { valuesInEveryWindow } from '../../../../test/stylesheet'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register({ url: 'http://localhost/' })
@@ -215,6 +216,12 @@ async function press(key: string, target: Element = document.body) {
   })
   await settle()
 }
+
+/** The words of every failed-save line shown, without its button. */
+const failures = (host: Element) =>
+  [...host.querySelectorAll('.movement-save-failed')].map((line) =>
+    line.textContent!.replace('Try again', '').trim(),
+  )
 
 describe('the Movement panel', () => {
   it('says the project names no renderer, with nothing else, when it names none', async () => {
@@ -3691,6 +3698,24 @@ describe('drawing a spot in full screen', () => {
     await setOpen(true)
     expect(host.querySelector('.spot-bar')).toBeNull()
   })
+
+  it('says the studio line alone when a spot is saved to none, on the tab and in full screen', async () => {
+    fakeFullScreen()
+    sizeOverlay()
+    const { host } = await render({
+      ...withDust([POND]),
+      saved: () => unreached('') as Promise<Response>,
+    })
+    await full(host)
+    await click(linkIn(floatRow(host, 'Dust'), 'Change'))
+    await pointer(host, 'pointerdown', 0.25, 0.9)
+    await pointer(host, 'pointermove', 0.5, 0.4)
+    await pointer(host, 'pointerup', 0.5, 0.4)
+    await settle()
+    const shown = failures(host)
+    expect(shown.length).toBeGreaterThan(0)
+    expect(new Set(shown)).toEqual(new Set([LINE]))
+  })
 })
 
 describe('the full-screen panel’s place', () => {
@@ -3769,5 +3794,30 @@ describe('the full-screen panel’s place', () => {
     const panel = host.querySelector<HTMLElement>('.movement-float')!
     expect(panel.style.left).toBe('40px')
     expect(panel.style.top).toBe('30px')
+  })
+})
+
+describe('with the studio stopped', () => {
+  const none = () => unreached('') as Promise<Response>
+  it('says the studio line alone, with Try again, when the renderer is asked of none', async () => {
+    const { host } = await render({
+      answer: () => {
+        throw new TypeError('Failed to fetch')
+      },
+    })
+    const failure = host.querySelector('.movement-failure, .movement-over[role="alert"]')!
+    expect(failure.textContent).toBe(`${LINE}Try again`)
+  })
+
+  it('says the studio line alone when the effects are saved to none', async () => {
+    const { host } = await render({ saved: none })
+    await click(switchFor(host, 'Dust'))
+    expect(failures(host)).toEqual([LINE])
+  })
+
+  it('says the studio line alone when the slow zoom is saved to none', async () => {
+    const { host } = await render({ zoomSaved: none })
+    await click(switchFor(host, 'Zoom in and out'))
+    expect(failures(host)).toEqual([LINE])
   })
 })

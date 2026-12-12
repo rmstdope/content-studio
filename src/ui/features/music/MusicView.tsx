@@ -24,6 +24,8 @@ import { MakeAllPanel } from './MakeAllPanel'
 import { NoMusic } from './NoMusic'
 import { OrphansPanel } from './OrphansPanel'
 import { TrackView } from './TrackView'
+import { fetchStudio } from '../../api/core'
+import { STUDIO_STOPPED, StudioStopped } from '../../studioStopped'
 
 /** The chip class of each status: green when chosen, amber when it needs a look. */
 const STATUS_CHIP: Record<TrackStatus, string> = {
@@ -339,10 +341,16 @@ export function FailedPanel({
     <section className="panel refresh-outcome" aria-label="Refresh from the game">
       <div className="refresh-head">
         <div>
-          <span className="label">
-            {areas ? 'Refresh from the game' : 'Refresh from the game failed'}
-          </span>
-          <strong>{message}</strong>
+          {error === STUDIO_STOPPED ? (
+            <span>{error}</span>
+          ) : (
+            <>
+              <span className="label">
+                {areas ? 'Refresh from the game' : 'Refresh from the game failed'}
+              </span>
+              <strong>{message}</strong>
+            </>
+          )}
         </div>
         <button className="btn" type="button" onClick={onClose}>
           Close
@@ -364,14 +372,17 @@ function currentUrl(id: string): string {
   return `/api/music/tracks/${encodeURIComponent(id)}/current`
 }
 
-/** Why a play failed: the file is gone since the page loaded, or it is there but will not open. */
+/**
+ * Why a play failed: the file is gone since the page loaded, it is there but will not open, or the
+ * studio is not running.
+ */
 async function whyFailed(url: string): Promise<PlayFailure> {
   try {
-    const response = await fetch(url)
+    const response = await fetchStudio(url)
     void response.body?.cancel()
     return response.status === 404 ? 'gone' : 'open'
-  } catch {
-    return 'open'
+  } catch (error) {
+    return error instanceof StudioStopped ? 'stopped' : 'open'
   }
 }
 

@@ -45,6 +45,9 @@ describe('playsText', () => {
   it('adds the failure of a press under the file name', () => {
     expect(playsText(game(), 'open').failure).toBe("Couldn't play it: the file won't open.")
     expect(playsText(game(), 'gone').failure).toBe("Couldn't play it: the file is not there.")
+    expect(playsText(game(), 'stopped').failure).toBe(
+      "Couldn't play it: the studio is not running. Start content-studio again in the terminal.",
+    )
   })
 })
 

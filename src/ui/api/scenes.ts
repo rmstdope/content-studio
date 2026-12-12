@@ -3,7 +3,7 @@ import type { SceneMix } from '../../core/scenes'
 import type { SceneSave } from '../../services/scenes'
 import { useEffect, useRef } from 'react'
 
-import { getJson } from './core'
+import { fetchStudio, getJson } from './core'
 
 /**
  * Saves one scene of an act into the act's mix file. A refusal (409) comes back as the answer, not
@@ -20,7 +20,7 @@ export function useSaveScene(partId: string) {
       was: SceneMix | null
       moved?: { db: number; measuredAt: string }
     }) => {
-      const response = await fetch(
+      const response = await fetchStudio(
         `/api/scenes/${encodeURIComponent(partId)}/${encodeURIComponent(change.sceneId)}`,
         {
           method: 'PUT',
@@ -58,7 +58,7 @@ export function useSceneLoudness(partId: string) {
   })
   const start = useMutation({
     mutationFn: async (open: { scene: string; entry: SceneMix } | null): Promise<string | null> => {
-      const response = await fetch(`/api/scene-loudness/${encodeURIComponent(partId)}`, {
+      const response = await fetchStudio(`/api/scene-loudness/${encodeURIComponent(partId)}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(open ? { open } : {}),

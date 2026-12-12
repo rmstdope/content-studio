@@ -1,5 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -250,6 +251,17 @@ describe('LevelControl', () => {
     await act(() => page.button('Set 60%')!.click())
     await page.settle(() => page.text().includes('Couldn’t save the level: read-only'))
     expect(page.text()).toContain('Not set yet — this voice plays at 100%.')
+  })
+
+  it('says the studio line alone when the level is saved to no studio', async () => {
+    const page = await show({
+      data: data({ total: 0 }),
+      answer: () => unreached('') as never,
+    })
+    await page.move(60)
+    await act(() => page.button('Set 60%')!.click())
+    await page.settle(() => page.text().includes(LINE))
+    expect(page.text()).not.toContain('Couldn’t save the level')
   })
 
   it('shows the rewriting with a count and no Stop, and locks the slider', async () => {

@@ -17,6 +17,7 @@ import { EFFECTS_LOCK_UNREAD } from '../../effectsText'
 import { off } from '../../off'
 import { useTrackActions } from '../../trackActions'
 import type { Player } from './EffectInTheGame'
+import { unlessStopped } from '../../studioStopped'
 
 /** How long after the last arrow key press a level is saved, in milliseconds. */
 export const LEVEL_SAVE_DELAY_MS = 500
@@ -184,11 +185,14 @@ export function useEffectLevel({
         )}
         {reason !== null && (
           <span className="adopt-error" role="alert">
-            {set.data && !set.data.ok && 'gameChanged' in set.data
-              ? levelFailedGameChangedLine(take.n, reason)
-              : inGame
-                ? levelFailedChosenLine(take.n, reason, saved)
-                : levelFailedOtherLine(take.n, reason)}
+            {unlessStopped(
+              reason,
+              set.data && !set.data.ok && 'gameChanged' in set.data
+                ? levelFailedGameChangedLine(take.n, reason)
+                : inGame
+                  ? levelFailedChosenLine(take.n, reason, saved)
+                  : levelFailedOtherLine(take.n, reason),
+            )}
           </span>
         )}
       </div>

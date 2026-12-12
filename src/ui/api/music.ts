@@ -36,7 +36,7 @@ export function useSetMusicModel() {
   return useMutation({
     scope: { id: 'models' },
     mutationFn: async ({ model, was }: { model: string; was: string }) => {
-      const response = await fetch('/api/music/model', {
+      const response = await fetchStudio('/api/music/model', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ model, was }),
@@ -68,7 +68,7 @@ export function useSetTrackBrief(trackId: string) {
   return useMutation({
     scope: { id: `brief-${trackId}` },
     mutationFn: async (change: BriefChange) => {
-      const response = await fetch(`/api/music/tracks/${encodeURIComponent(trackId)}`, {
+      const response = await fetchStudio(`/api/music/tracks/${encodeURIComponent(trackId)}`, {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(change),
@@ -95,9 +95,12 @@ export function useKeepMyBrief(trackId: string) {
   return useMutation({
     scope: { id: `brief-${trackId}` },
     mutationFn: async () => {
-      const response = await fetch(`/api/music/tracks/${encodeURIComponent(trackId)}/keep-mine`, {
-        method: 'POST',
-      })
+      const response = await fetchStudio(
+        `/api/music/tracks/${encodeURIComponent(trackId)}/keep-mine`,
+        {
+          method: 'POST',
+        },
+      )
       if (response.status === 404) {
         throw new Error('The game no longer lists this track; the page shows it as it is now.')
       }
@@ -231,9 +234,12 @@ export function useRemoveOrphan(trackId: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async () => {
-      const response = await fetch(`/api/music/tracks/${encodeURIComponent(trackId)}/remove`, {
-        method: 'POST',
-      })
+      const response = await fetchStudio(
+        `/api/music/tracks/${encodeURIComponent(trackId)}/remove`,
+        {
+          method: 'POST',
+        },
+      )
       if (!response.ok && response.status !== 409 && response.status !== 404) {
         throw new Error(`removing the music answered ${response.status}`)
       }

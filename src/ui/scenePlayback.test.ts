@@ -7,9 +7,10 @@ import {
   type PlaybackView,
   type PlayScene,
 } from './scenePlayback'
+import { StudioStopped } from './studioStopped'
 
 /** A fake Web Audio context and clock: sources and gains are recorded, time moves when told. */
-function rig(failing: string[] = []) {
+function rig(failing: string[] = [], stopped = new Set<string>()) {
   const log: string[] = []
   const sources: { onended: (() => void) | null }[] = []
   const gains: { name: string; value: number; effective: number; ramps: [number, number][] }[] = []
@@ -72,6 +73,7 @@ function rig(failing: string[] = []) {
       context: () => ctx,
       load: async (url) => {
         await gate
+        if (stopped.has(url)) throw new StudioStopped()
         if (failing.includes(url)) throw new Error('no')
         return new ArrayBuffer(1)
       },
@@ -163,6 +165,20 @@ describe('playing a scene', () => {
     expect(r.last().phase).toBe('playing')
     expect(r.last().failed.has('/bell')).toBe(true)
     expect(r.log).toEqual(['start loop', 'start loop'])
+  })
+
+  test('a clip whose load reached no studio is told apart, until a load answers', async () => {
+    const stopped = new Set(['/bell'])
+    const r = rig(['/wind'], stopped)
+    await r.playback.start(scene())
+    await settle()
+    expect([...r.last().unreached]).toEqual(['/bell'])
+    expect(r.last().failed).toEqual(new Set(['/wind', '/bell']))
+    stopped.clear()
+    await r.playback.update(scene())
+    await settle()
+    expect(r.last().unreached.size).toBe(0)
+    expect(r.last().failed).toEqual(new Set(['/wind']))
   })
 
   test('mute and solo fade a sound to silence and back, solo winning; a level is heard at once', async () => {

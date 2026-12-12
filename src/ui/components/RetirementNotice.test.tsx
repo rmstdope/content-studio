@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { LINE, unreached } from '../../../test/studioStopped'
 import { unregisterDom } from '../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -65,5 +66,49 @@ describe('the s1 switch question', () => {
     act(() => pressBlankThenEscape(container.querySelector('.confirm h2')!))
     expect(container.querySelector('.confirm') === null).toBe(true)
     act(() => root.unmount())
+  })
+})
+
+describe('the s1 switch with the studio stopped', () => {
+  it('says the studio line alone, with Keep and Try again', async () => {
+    const realFetch = globalThis.fetch
+    globalThis.fetch = unreached
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    try {
+      act(() =>
+        root.render(
+          createElement(
+            QueryClientProvider,
+            { client: new QueryClient() },
+            createElement(RetirementNotice, {
+              takes: ['draft'],
+              file: 'content-studio.json',
+              now: new Date('2026-10-26T00:00:00Z'),
+              onNotNow: () => {},
+            }),
+          ),
+        ),
+      )
+      act(() => {
+        container.querySelector<HTMLButtonElement>('.notice-actions .btn-primary')!.click()
+      })
+      await act(async () => {
+        container.querySelector<HTMLButtonElement>('.confirm .btn-primary')!.click()
+      })
+      for (let i = 0; i < 50 && !container.querySelector('[role="alert"]'); i++) {
+        await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+      }
+      const box = container.querySelector('[role="alert"]')!
+      expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
+      expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
+        'Keep s1 for now',
+        'Try again',
+      ])
+    } finally {
+      act(() => root.unmount())
+      globalThis.fetch = realFetch
+    }
   })
 })

@@ -10,6 +10,7 @@ import { projectJson } from '../../../../test/helpers'
 import { valuesInEveryWindow } from '../../../../test/stylesheet'
 import { fakeHistory } from '../../../../test/fakeHistory'
 import { useRoute, type ScenesRoute } from '../../route'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -535,7 +536,24 @@ describe('the game has not listed the scenes', () => {
   })
 })
 
+/** Makes the requests whose path `lost` names reach no studio. */
+const losing = (lost: (path: string) => boolean) => {
+  const server = globalThis.fetch
+  globalThis.fetch = ((path: string, init?: RequestInit) =>
+    lost(path) && init?.method && init.method !== 'GET'
+      ? unreached(path)
+      : server(path, init)) as typeof fetch
+}
+
 describe('Refresh from the game', () => {
+  it('says the studio line alone, with Close, when it reaches no studio', async () => {
+    const page = render(open)
+    losing((path) => path.endsWith('/refresh'))
+    act(() => button(page, 'Refresh from the game').click())
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(text(page.querySelector('.scenes-failed'))).toBe(`${LINE}Close`)
+  })
+
   it('asks the game for the act’s lists', async () => {
     const page = render(open)
     act(() => button(page, 'Refresh from the game').click())
@@ -819,6 +837,16 @@ describe('editing a scene', () => {
     act(() => button(page, 'Save').click())
     await flush()
     expect(puts[0]!.body.scene.effects[0]?.play).toEqual({ mode: 'once', afterSeconds: 2.25 })
+  })
+
+  it('says the studio line alone when the save reaches no studio', async () => {
+    const page = render(open)
+    losing(() => true)
+    type(musicLevel(page), '40')
+    act(() => button(page, 'Save').click())
+    await flush()
+    expect(text(page.querySelector('[aria-label="Save failed"]'))).toBe(LINE)
+    expect(status(page)).toBe('Unsaved changes')
   })
 
   it('says it could not save, keeping the changes', async () => {
@@ -1566,6 +1594,28 @@ describe('playing a scene', () => {
       await flush()
     } finally {
       purr.current = was
+    }
+  })
+
+  it('says The studio is not running in red where a clip reached no studio', async () => {
+    const real = globalThis.fetch
+    globalThis.fetch = (async (path: string, init?: RequestInit) => {
+      if (String(path).endsWith('/current')) throw new TypeError('Failed to fetch')
+      return real(path, init)
+    }) as typeof fetch
+    try {
+      const page = render(open)
+      press(page, 'Start the scene')
+      await flush()
+      const word = page.querySelector('.scene-music-now')!
+      expect(word.textContent).toBe('The studio is not running')
+      expect(word.classList.contains('scene-now-bad')).toBe(true)
+      const bad = [...page.querySelectorAll('td .scene-now-bad')].map((e) => e.textContent)
+      expect(bad).toContain('The studio is not running')
+      press(page, 'Stop the scene')
+      await flush()
+    } finally {
+      globalThis.fetch = real
     }
   })
 

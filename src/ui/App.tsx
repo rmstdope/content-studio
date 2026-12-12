@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { retiringTakes } from '../core/retirement'
-import { useAgentChanges, useProject } from './api'
+import { orStudioStopped, useAgentChanges, useProject } from './api'
 import { WhyTip } from './components/WhyTip'
 import type { Problem } from '../core/project'
 import { Problems } from './components/Problems'
@@ -40,8 +40,13 @@ export function App() {
         <div className="empty-state">
           <strong>The studio server did not answer</strong>
           <span>
-            Is <span className="mono">content-studio</span> still running in the terminal?{' '}
-            {project.error.message}
+            {orStudioStopped(
+              project.error,
+              <>
+                Is <span className="mono">content-studio</span> still running in the terminal?{' '}
+                {project.error.message}
+              </>,
+            )}
           </span>
           <button className="btn" style={{ alignSelf: 'center' }} onClick={() => project.refetch()}>
             Try again

@@ -8,6 +8,7 @@ import { Problems } from '../../components/Problems'
 import { percent, seconds } from '../../status'
 import { extraTakeWords } from '../../takes'
 import { containerKeys } from '../../components/containerKeys'
+import { orStudioStopped } from '../../studioStopped'
 
 /**
  * A line's extra takes, under its row: each played, compared by its score and length, and made
@@ -58,7 +59,9 @@ export function LineTakes({
       {list.isPending ? (
         <span className="muted">Loading takes…</span>
       ) : list.isError ? (
-        <span className="adopt-error">Could not load the takes: {list.error.message}</span>
+        <span className="adopt-error">
+          {orStudioStopped(list.error, `Could not load the takes: ${list.error.message}`)}
+        </span>
       ) : !list.data.ok ? (
         <Problems title="The takes cannot be listed" problems={list.data.problems} />
       ) : list.data.takes.length === 0 ? (
