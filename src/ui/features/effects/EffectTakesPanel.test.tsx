@@ -502,6 +502,24 @@ describe('the model is not ready', () => {
   })
 })
 
+describe('a Stop that fails', () => {
+  it('says why directly under the Takes header, above the takes', async () => {
+    const making = { n: 9, state: 'making' as const, elapsed: 1, expected: 4, model: MODEL }
+    const unreached = () => Promise.reject(new TypeError('Failed to fetch'))
+    const { container, click, button } = render(
+      row({ status: 'not-chosen' }),
+      view({ takes: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => take(n)), making: [making] }),
+      unreached,
+    )
+    await click(button('Stop'))
+    const under = container.querySelector('.effect-takes .takes-head')!.nextElementSibling
+    expect(under?.matches('.adopt-error')).toBe(true)
+    expect(under?.textContent).toBe(
+      'The studio is not running. Start content-studio again in the terminal.',
+    )
+  })
+})
+
 describe('the chosen clip is gone', () => {
   it('says the studio is not running when Choose again reaches none', async () => {
     const unreached = () => Promise.reject(new TypeError('Failed to fetch'))
