@@ -410,7 +410,8 @@ export function TakesSection({
     const labelledBefore = wasChosen
     beforeChange()
     // The page shows the choice at once; a refusal puts it back when the takes are read again, and
-    // puts back the "was chosen" label here, which the takes do not carry.
+    // puts back here what the takes do not carry: the "was chosen" label, and take `n` on the
+    // right, beside the error that names it.
     const show = () => {
       set((v) => ({
         ...v,
@@ -435,7 +436,10 @@ export function TakesSection({
       },
       onSettled: (answer) => {
         changing.current = false
-        if (!confirmed && !answer?.ok) setWasChosen(labelledBefore)
+        if (!confirmed && !answer?.ok) {
+          setWasChosen(labelledBefore)
+          setRight(n)
+        }
         // Quietly: the page scrolls now, and a key must not move it.
         if (!confirmed || answer?.ok) focusOn(focus, true)
       },
