@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { ProjectSchema } from '../../../core/project'
 import { projectJson } from '../../../../test/helpers'
 import { minWidthsInEveryWindow, valuesInEveryWindow } from '../../../../test/stylesheet'
+import { reachingAction } from '../../../../test/reachingAction'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -1295,6 +1296,21 @@ describe('Make all, on the Sound effects list', () => {
       await settle()
       expect(text()).toContain(stoppedStudio)
       expect(text()).not.toContain('The takes could not be started')
+    })
+
+    it('clears the line of Make all once a later action reaches the studio', async () => {
+      const { text, button, settle, client } = render(
+        list,
+        effects({ rows: four }),
+        unreached,
+        seeds(),
+      )
+      act(() => button('Make 4 takes each').click())
+      act(() => button('Make 16 takes').click())
+      await settle()
+      await act(async () => void (await reachingAction(client)))
+      await settle()
+      expect(text()).not.toContain(stoppedStudio)
     })
 
     it('says so after Stop all', async () => {

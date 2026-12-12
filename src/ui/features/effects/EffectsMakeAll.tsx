@@ -20,8 +20,10 @@ import {
   runningLine,
 } from '../../../core/effectsMakeAll'
 import {
+  STUDIO_STOPPED,
   notStartedLine,
   stopFailedLine,
+  useClearedByNextAction,
   useEffectModels,
   useEffectsBatch,
   useEffectsMaking,
@@ -46,6 +48,7 @@ export function EffectsMakeAll({ effects }: { effects: EffectsSummary }) {
   const stopAll = useStopAllEffects()
   // The red line when the press started nothing, null when none shows.
   const [failed, setFailed] = useState<string | null>(null)
+  useClearedByNextAction(failed === STUDIO_STOPPED ? failed : null, () => setFailed(null))
   const finished = Boolean(batch && !batch.running && !running)
   const ui = useMakeAllPanel({
     busy: running || Boolean(batch?.running),

@@ -24,7 +24,7 @@ import type { ModelsChange } from '../../services/models'
 import type { ProjectFailure } from '../../services/workspace'
 
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
-import { fetchStudio, getJson, useRefreshRun } from './core'
+import { fetchStudio, getJson, useRefreshRun, useStudioMutation } from './core'
 import { useTakeAction, type TakeMedium } from './takeHooks'
 
 /**
@@ -184,7 +184,7 @@ export function useSetFades(trackId: string) {
  */
 export function useMoveTake(trackId: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (request: { file: string; to: string }) => {
       const response = await fetchStudio(`/api/music/tracks/${encodeURIComponent(trackId)}/move`, {
         method: 'POST',

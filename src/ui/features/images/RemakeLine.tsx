@@ -5,8 +5,10 @@ import { planRemake, remakeCovered, tieOf, type ImagePatchesView } from '../../.
 import type { ImageRow, PatchRow } from '../../../core/images'
 import type { PatchArea } from '../../../core/imagePatches'
 import {
+  STUDIO_STOPPED,
   notStartedLine,
   StudioStopped,
+  useClearedByNextAction,
   useCloseRemake,
   useRemakePatches,
   useStopRemake,
@@ -61,6 +63,7 @@ export function RemakeLine({
   const [count, setCount] = useState(2)
   // The red line when the press started nothing, null when none shows.
   const [failed, setFailed] = useState<string | null>(null)
+  useClearedByNextAction(failed === STUDIO_STOPPED ? failed : null, () => setFailed(null))
   const [land, setLand] = useState<'stop' | 'close' | null>(null)
   const make = useRemakePatches(row.id)
   const stop = useStopRemake(row.id)

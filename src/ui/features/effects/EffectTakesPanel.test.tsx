@@ -545,6 +545,51 @@ describe('a Make that fails', () => {
   }
 })
 
+describe('a studio that is running again', () => {
+  const stopped = 'The studio is not running. Start content-studio again in the terminal.'
+  const lines = (container: HTMLElement) =>
+    [...container.querySelectorAll('.adopt-error')].filter((e) => e.textContent === stopped)
+
+  /** The studio is stopped until `start` is called. */
+  function studio() {
+    let up = false
+    return {
+      answer: () =>
+        up ? Response.json({ ok: true }) : Promise.reject(new TypeError('Failed to fetch')),
+      start: () => {
+        up = true
+      },
+    }
+  }
+
+  it('clears the line of a refused Drop once a later action reaches it', async () => {
+    const { answer, start } = studio()
+    const { container, click, buttons, button } = render(
+      row({ status: 'not-chosen' }),
+      view({ takes: [take(1)] }),
+      answer,
+    )
+    await click(buttons('Drop')[0]!)
+    expect(lines(container)).toHaveLength(1)
+    start()
+    await click(button('Make 4 more takes'))
+    expect(lines(container)).toHaveLength(0)
+  })
+
+  it('never shows the line twice', async () => {
+    const { answer } = studio()
+    const { container, click, button } = render(
+      chosenRow(),
+      view({ takes: [take(1), take(2, { chosen: true })] }),
+      answer,
+    )
+    await click(button('Make 4 more takes'))
+    await click(button('Un-choose'))
+    await click(container.querySelector<HTMLButtonElement>('[role="alertdialog"] .btn-primary')!)
+    expect(lines(container)).toHaveLength(1)
+  })
+})
+
 describe('the chosen clip is gone', () => {
   it('says the studio is not running when Choose again reaches none', async () => {
     const unreached = () => Promise.reject(new TypeError('Failed to fetch'))

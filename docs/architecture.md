@@ -1722,6 +1722,13 @@ and Try again, with the line under it. Play says it in two places only: a Music 
 play it: the studio is not running. …") and a playing scene's Now column, in the short form "The studio
 is not running" (`PlaybackView.unreached`).
 
+The line stands only until the next action on the page reaches the studio, or is refused too, so a
+page never shows it twice (as-3zxt). An action is a mutation in the query cache (`useStudioMutation`
+and `useClearedByNextAction` in `ui/api/core.ts`; Close of a Make all summary is run as one): it
+reached the studio when it succeeds or fails with anything but the browser's `TypeError`. Polls and
+other reads do not clear it. A page that keeps the line in its own state (Copy another image, Remake
+patches, the effects' Make all) asks `useClearedByNextAction` to drop it.
+
 **An accept stays with its take** (as-9ymz, `docs/ui/as-9ymz-accept-remembered.html`). While a take is
 in the game, the lock alone says what it was accepted for. When the lock's entry is about to be
 replaced or removed (a choose, which includes History, Z, the Takes list and the same take brought to

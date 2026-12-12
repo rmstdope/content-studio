@@ -20,7 +20,7 @@ import type { ProjectFailure } from '../../services/workspace'
 import type { MotionRendererAnswer } from '../../core/motion'
 import { loadMotionModule, type MotionModule } from '../motionModule'
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
-import { fetchStudio, getJson } from './core'
+import { fetchStudio, getJson, useStudioMutation } from './core'
 import { useTakeAction, type TakeMedium } from './takeHooks'
 
 /**
@@ -294,7 +294,7 @@ function useImageTakesChange<Input>(
   project: boolean,
 ) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
       const response = await fetchStudio(`/api/images/${encodeURIComponent(imageId)}${path}`, {
@@ -362,7 +362,7 @@ function usePatchTakesChange<Input>(
   choice = false,
 ) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
       const response = await fetchStudio(
@@ -403,7 +403,7 @@ export function useMakePatchTakes(imageId: string, patchId: string) {
  */
 export function useRemakePatches(imageId: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (body: {
       count: number
       marks: Record<string, PatchArea>
@@ -505,7 +505,7 @@ function useFineTuneChange<Input, Answer>(
   used = false,
 ) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
       const response = await fetchStudio(
@@ -609,7 +609,7 @@ export function useChooseImageTake(imageId: string) {
 /** Copies another image's chosen picture into this image as its next take (the answer says which). */
 export function useCopyImage(imageId: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (from: string) => {
       const response = await fetchStudio(`/api/images/${encodeURIComponent(imageId)}/copy`, {
         method: 'POST',
