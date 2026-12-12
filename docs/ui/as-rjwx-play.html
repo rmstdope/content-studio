@@ -1,0 +1,436 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      What does pressing play say when the studio is stopped? · Every button and page says when the
+      studio is not running
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 system-ui,
+          -apple-system,
+          sans-serif;
+        padding: 20px;
+        border-radius: 8px;
+      }
+      .cs h3 {
+        margin: 0 0 4px;
+        font-size: 16px;
+      }
+      .cs .muted {
+        color: #a9b0bd;
+        font-size: 13px;
+      }
+      .cs .panel {
+        background: #10121a;
+        border: 1px solid rgb(255 255 255/8%);
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-bottom: 14px;
+      }
+      .cs .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-top: 8px;
+      }
+      .cs .btn {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        color: #eceef3;
+        border-radius: 7px;
+        padding: 6px 12px;
+        font: inherit;
+      }
+      .cs .btn.primary {
+        background: #ff6b2c;
+        color: #1a0a02;
+        border: 0;
+      }
+      .cs select,
+      .cs textarea {
+        background: #0d0f14;
+        color: #eceef3;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 6px;
+        padding: 6px 8px;
+        font: inherit;
+      }
+      .cs textarea {
+        width: 100%;
+        box-sizing: border-box;
+        height: 54px;
+      }
+      .cs .err {
+        color: #ff94a8;
+        font-size: 13px;
+        margin-top: 8px;
+      }
+      .cs .label {
+        font-size: 12px;
+        color: #8a91a0;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .cs .center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 8px;
+        padding: 40px 16px;
+      }
+      .cs .mono {
+        font-family: ui-monospace, monospace;
+      }
+      .cs .play {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+      }
+      .cs .today {
+        border-left: 3px solid #8a91a0;
+        padding-left: 10px;
+        margin-bottom: 14px;
+        color: #a9b0bd;
+        font-size: 13px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Every button and page says when the studio is not running</div>
+        <h1 class="ux-heading">What does pressing play say when the studio is stopped?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Couldn&#39;t play it, and why<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — The studio line alone
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="C"
+            id="ux-tab-C"
+            aria-controls="ux-panel-C"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            C — Leave it as it is
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Couldn&#39;t play it, and why<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">
+            The line is longer than the other play failures and wraps under a narrow row.
+          </p>
+          <p class="ux-why">
+            Recommended: Keeps the &quot;Couldn&#39;t play it:&quot; start every play failure
+            shares, and gives the real reason instead of a wrong one.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="today">
+              Today: <i>Couldn't play it: the file won't open.</i> (the file is fine; the studio is
+              stopped)
+            </div>
+            <div class="panel">
+              <span class="label">Lines · Act 1 · Part 2</span>
+              <div class="row">
+                <span class="play">▶</span
+                ><span>"Ye'll not find the key on this island, lad."</span>
+              </div>
+              <div class="err">
+                Couldn't play it: the studio is not running. Start content-studio again in the
+                terminal.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — The studio line alone</h2>
+          <p class="ux-cost">
+            Loses the &quot;Couldn&#39;t play it&quot; start, so it reads like a save failed rather
+            than a play.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="today">Today: <i>Couldn't play it: the file won't open.</i></div>
+            <div class="panel">
+              <span class="label">Lines · Act 1 · Part 2</span>
+              <div class="row">
+                <span class="play">▶</span
+                ><span>"Ye'll not find the key on this island, lad."</span>
+              </div>
+              <div class="err">
+                The studio is not running. Start content-studio again in the terminal.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">C — Leave it as it is</h2>
+          <p class="ux-cost">
+            Playing keeps saying the file won&#39;t open, which sends you looking at a file that is
+            fine.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="today">Unchanged</div>
+            <div class="panel">
+              <span class="label">Lines · Act 1 · Part 2</span>
+              <div class="row">
+                <span class="play">▶</span
+                ><span>"Ye'll not find the key on this island, lad."</span>
+              </div>
+              <div class="err">Couldn't play it: the file won't open.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
