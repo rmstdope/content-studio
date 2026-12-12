@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { projectJson, tempRepo } from '../../test/helpers'
+import { canRefuseWrites, projectJson, refusingWrites, tempRepo } from '../../test/helpers'
+import { WriteRefused } from './files'
 import type { Encoder } from './audio'
 import { removeOrphans } from './narration'
 import { cleanLine, cleanedLinesOf, originalClipFile, putBackLine } from './cleanLines'
@@ -291,5 +292,33 @@ describe('what is kept of a cleaned line', () => {
     expect(existsSync(join(root, 'content-studio/narration/originals/act1/k1.mp3'))).toBe(false)
     expect(existsSync(join(root, 'content-studio/narration/act1.cleaned.json'))).toBe(false)
     expect(existsSync(join(root, 'content-studio/narration/originals/act1'))).toBe(false)
+  })
+})
+
+describe.skipIf(!canRefuseWrites)('a record that cannot be written', () => {
+  const narration = 'content-studio/narration'
+  const answer = { ok: false as const, message: 'Line k1: the clip could not be read.' }
+
+  it('fails the clean-up, and logs the refusal', async () => {
+    const root = tempRepo(files())
+    const done = await refusingWrites(join(root, narration), () =>
+      cleanLine(join(root, 'content-studio.json'), 'act1', undefined, 'k1', deps),
+    )
+    expect(done.answer).toEqual(answer)
+    expect(done.logged).toEqual([['cleaning the line failed', expect.any(WriteRefused)]])
+  })
+
+  it('fails putting the original back, and logs the refusal', async () => {
+    const root = tempRepo(files())
+    const projectFile = join(root, 'content-studio.json')
+    await cleanLine(projectFile, 'act1', undefined, 'k1', deps)
+    await cleanLine(projectFile, 'act1', undefined, 'k2', deps)
+    const done = await refusingWrites(join(root, narration), () =>
+      putBackLine(projectFile, 'act1', undefined, 'k1'),
+    )
+    expect(done.answer).toEqual(answer)
+    expect(done.logged).toEqual([
+      ['putting the line’s original back failed', expect.any(WriteRefused)],
+    ])
   })
 })

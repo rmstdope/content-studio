@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
+import { refusedSentence } from '../../test/helpers'
+import { WriteRefused } from './files'
 import { createJobs, type JobState } from './jobs'
 
 const tick = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -46,6 +48,32 @@ describe('jobs', () => {
     expect(recorded.sort()).toEqual(['a', 'b', 'c', 'd', 'e'])
     expect(most).toBe(2)
     expect(removed).toEqual([['old']])
+  })
+
+  it('names the file of a refused removal of the orphans, and logs it', async () => {
+    const jobs = createJobs()
+    const logged = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const job = jobs.start({
+        part: 'act1',
+        speaker: null,
+        keys: [],
+        orphans: ['old'],
+        parallel: 1,
+        record: async (key) => ({ ok: true, key, duration: 1 }),
+        removeOrphans: async () => {
+          throw new WriteRefused('audio/act1/manifest.json', 'permission denied', null)
+        },
+      })
+      if ('error' in job) throw new Error(job.error)
+      const done = await finished(() => jobs.get(job.id))
+      expect(done.orphanError).toBe(refusedSentence('audio/act1/manifest.json'))
+      expect(logged.mock.calls).toEqual([
+        ['removing the orphaned clips failed', expect.any(WriteRefused)],
+      ])
+    } finally {
+      logged.mockRestore()
+    }
   })
 
   it('goes on past a failed line, and lists it', async () => {
