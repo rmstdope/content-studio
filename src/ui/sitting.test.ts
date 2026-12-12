@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { StudioStopped } from './studioStopped'
 import {
   boxState,
   creditsLabel,
@@ -172,6 +173,9 @@ describe('the words of an audition’s credits', () => {
       'What is left on your plan is unknown: Down.',
     )
     expect(planLeftLine(undefined, 0)).toBe('Reading your plan…')
+    expect(planLeftLine(new StudioStopped(), 0)).toBe(
+      'The studio is not running. Start content-studio again in the terminal.',
+    )
     expect(planLeftLine(new Error('the studio answered 500'), 0)).toBe(
       'What is left on your plan is unknown: the studio answered 500',
     )

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { SETTINGS_FILE } from '../../../core/settings'
 import { fadeEntries, fadeSaveFailure } from '../../../core/takeFade'
 import { useProject, useSetTakeFade } from '../../api'
+import { unlessStopped } from '../../studioStopped'
 
 /**
  * The Playing takes panel on Setup: how long music takes fade in and out when played in the
@@ -53,7 +54,7 @@ export function PlayingPanel() {
           </div>
           {failure !== null && (
             <span className="adopt-error setup-hint" role="alert">
-              {fadeSaveFailure(failure, takeFade)}
+              {unlessStopped(failure, fadeSaveFailure(failure, takeFade))}
             </span>
           )}
         </div>

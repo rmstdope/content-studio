@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ModelsAnswer } from '../../api'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -188,6 +189,18 @@ describe('the Music row of the Models panel', () => {
     expect(document.activeElement).toBe(box.querySelectorAll('button')[1] ?? null)
     await act(async () => box.querySelectorAll('button')[1]!.click())
     expect(put).toHaveLength(2)
+  })
+
+  it('shows the studio line alone when no studio answers the music model save', async () => {
+    reply = () => unreached('')
+    const page = render(answer({ model: 'balanced', installed, loops: [90, 25] }))
+    await page.pick('quick')
+    for (let i = 0; i < 50 && !page.container.querySelector('[role="alert"]'); i++) {
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+    }
+    const box = page.container.querySelector('[role="alert"]')!
+    expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
+    expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain('Try again')
   })
 
   it('marks a model this computer lacks, which can still be the project’s default', async () => {
@@ -389,6 +402,18 @@ describe('the Images row of the Models panel', () => {
     await act(async () => box.querySelectorAll('button')[1]!.click())
     expect(imagePuts).toHaveLength(2)
   })
+
+  it('shows the studio line alone when no studio answers the image model save', async () => {
+    reply = () => unreached('')
+    const page = render(answer(null, images('klein')))
+    await pickImage(page.container, 'z-image-turbo')
+    for (let i = 0; i < 50 && !page.container.querySelector('[role="alert"]'); i++) {
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+    }
+    const box = page.container.querySelector('[role="alert"]')!
+    expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
+    expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain('Try again')
+  })
 })
 
 const imageStates = {
@@ -525,6 +550,18 @@ describe('the Sound effects row of the Models panel', () => {
     expect(document.activeElement).toBe(box.querySelectorAll('button')[1] ?? null)
     await act(async () => box.querySelectorAll('button')[1]!.click())
     expect(puts).toHaveLength(2)
+  })
+
+  it('shows the studio line alone when no studio answers the effect model save', async () => {
+    reply = () => unreached('')
+    const page = render(answer(null, null, effects('small-sfx')))
+    await pickEffect(page.container, 'open-1')
+    for (let i = 0; i < 50 && !page.container.querySelector('[role="alert"]'); i++) {
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+    }
+    const box = page.container.querySelector('[role="alert"]')!
+    expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
+    expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain('Try again')
   })
 })
 
@@ -690,6 +727,22 @@ describe('the ElevenLabs rows of the Models panel', () => {
     expect(alert).toContain('Try again')
   })
 
+  it('shows the studio line alone when no studio answers the ElevenLabs model switch', async () => {
+    globalThis.fetch = unreached
+    const page = render(withEleven())
+    await act(async () => {
+      const menu = elevenMenu(page.container, 'draft')
+      menu.value = 'eleven_flash_v2_5'
+      menu.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    for (let i = 0; i < 50 && !page.container.querySelector('[role="alert"]'); i++) {
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+    }
+    const box = page.container.querySelector('[role="alert"]')!
+    expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
+    expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain('Try again')
+  })
+
   it('says an audition switch failed in its own words, and Try again saves it again', async () => {
     const sent: unknown[] = []
     globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
@@ -824,6 +877,19 @@ describe('the ElevenLabs voice row of the Models panel', () => {
     expect(field<HTMLInputElement>(page.container, 'similarity').value).toBe('0.75')
     expect(button(page.container, "Use ElevenLabs' defaults")).toBeUndefined()
     expect(button(page.container, 'Save voice settings')).toBeDefined()
+  })
+
+  it('shows the studio line alone when no studio answers the voice settings save', async () => {
+    globalThis.fetch = unreached
+    const page = render(withEleven())
+    await slide(page.container, 'similarity', '0.4')
+    await act(async () => button(page.container, 'Save voice settings')!.click())
+    for (let i = 0; i < 50 && !page.container.querySelector('[role="alert"]'); i++) {
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+    }
+    const box = page.container.querySelector('[role="alert"]')!
+    expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
+    expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain('Try again')
   })
 
   it('says a save failed, with Keep the saved settings and Try again', async () => {

@@ -11,6 +11,7 @@ import {
 import { creditsLeft, usd } from '../core/spend'
 import { credits } from './agreed'
 import { plural } from './format'
+import { orStudioStopped } from './studioStopped'
 
 /** An amount with the third decimal a take's price needs ("$0.002"). */
 export function usd3(amount: number): string {
@@ -155,7 +156,9 @@ export function creditsLabel(text: string, more = false): string {
  */
 export function planLeftLine(account: ElevenAnswer | Error | undefined, held: number): string {
   if (!account) return 'Reading your plan…'
-  if (account instanceof Error) return `What is left on your plan is unknown: ${account.message}`
+  if (account instanceof Error) {
+    return orStudioStopped(account, `What is left on your plan is unknown: ${account.message}`)
+  }
   if (!account.ok) return `What is left on your plan is unknown: ${account.message}`
   const left = Math.max(creditsLeft(account.account) - held, 0)
   const besides = held ? ', besides what recordings and auditions running now hold' : ''
