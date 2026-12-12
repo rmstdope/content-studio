@@ -57,6 +57,12 @@ const spotLink = (type: string) =>
   document.querySelector<HTMLElement>(`.movement-float [data-spot-link="${type}"]`) ??
   document.querySelector<HTMLElement>(`.movement-side [data-spot-link="${type}"]`)
 
+/** How tall a node is on screen. */
+function heightOf(node: Element): number {
+  const { top, bottom } = node.getBoundingClientRect()
+  return bottom - top
+}
+
 /** Whether this computer asks for reduced motion. */
 function asksForReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -220,9 +226,16 @@ export function MovementPanel({
   }
   useLayoutEffect(() => fit.current())
   // Where the list's box was scrolled to, kept while another tab is open (a box not shown forgets
-  // it), and the effect just switched on there, to be scrolled into view once its sliders are drawn.
+  // it).
   const scrolledTo = useRef(0)
-  const reveal = useRef<string | null>(null)
+  // The effect whose row in that box the person last acted on, and how tall the row was then or at
+  // the latest render since: whenever it has grown, the box is scrolled to keep all of it in view.
+  const tuned = useRef<{ type: string; height: number } | null>(null)
+  /** Notes which effect's row is being acted on, before the act changes it (none: outside the rows). */
+  const tune = ({ target }: { target: EventTarget }) => {
+    const row = (target as Element).closest<HTMLElement>('[data-effect]')
+    tuned.current = row ? { type: row.dataset['effect']!, height: heightOf(row) } : null
+  }
   // Opening the tab loads the renderer again, and the list is short until it has: the place is
   // given back each time the effects are there, and nothing the box says until then is remembered.
   const listed = open && motion.status !== 'loading'
@@ -230,10 +243,14 @@ export function MovementPanel({
     if (listed && side.current) side.current.scrollTop = scrolledTo.current
   }, [listed])
   useLayoutEffect(() => {
-    const type = reveal.current
-    if (!type) return
-    reveal.current = null
-    scrollWithin(side.current?.querySelector(`[data-effect="${CSS.escape(type)}"]`), side.current)
+    const now = tuned.current
+    // A closed tab and full screen show no row to measure.
+    if (!now || !listed || full) return
+    const row = side.current?.querySelector(`[data-effect="${CSS.escape(now.type)}"]`)
+    if (!row) return
+    const height = heightOf(row)
+    if (height > now.height) scrollWithin(row, side.current)
+    now.height = height
   })
   useEffect(() => {
     const onResize = () => fit.current()
@@ -401,7 +418,6 @@ export function MovementPanel({
         settings: { ...startSettings(type), ...was?.settings },
       },
     })
-    if (on && !full) reveal.current = type.type
     persist()
   }
   const onSetting = (type: EffectType, setting: EffectSetting, value: number) => {
@@ -1257,6 +1273,8 @@ export function MovementPanel({
         <div
           ref={side}
           className="movement-side"
+          onClickCapture={tune}
+          onChangeCapture={tune}
           onScroll={(event) => {
             if (listed) scrolledTo.current = event.currentTarget.scrollTop
           }}

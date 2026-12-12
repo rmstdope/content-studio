@@ -494,12 +494,52 @@ describe('the Movement panel', () => {
       cleanups.push(() => (HTMLElement.prototype.getBoundingClientRect = rect))
     }
     const scroller = (host: HTMLElement) => host.querySelector<HTMLElement>('.movement-side')!
+    const mistRow = (host: HTMLElement) =>
+      host.querySelector<HTMLElement>('.movement-side [data-effect="mist"]')!
+
+    it('scrolls just far enough when tuning the opened effect adds Reset and the row grows (as-5evo)', async () => {
+      const { host } = await render({ effects: { mist: { on: true, settings: { amount: 1 } } } })
+      // Past the box's foot by 20 once Reset has wrapped the row's head.
+      boxWithRow(() => ({
+        top: 690,
+        bottom: mistRow(host).querySelector('.movement-reset') ? 820 : 790,
+      }))
+      await move(sliderFor(host, 'Amount')!, 2, true)
+      expect(scroller(host).scrollTop).toBe(20)
+    })
+
+    it('scrolls just far enough when the Shows menu opens a line under the effect (as-5evo)', async () => {
+      const { host } = await render({
+        effects: { mist: { on: true, settings: { amount: 1 } } },
+        patches: [{ id: 'door', title: 'Open door', take: null }],
+      })
+      boxWithRow(() => ({
+        top: 660,
+        bottom: mistRow(host).querySelector('.movement-tie-line') ? 840 : 790,
+      }))
+      const menu = mistRow(host).querySelector('select')!
+      await act(async () => {
+        menu.value = 'with:door'
+        menu.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      await settle()
+      expect(scroller(host).scrollTop).toBe(40)
+    })
+
+    it('leaves the box where it is while an effect is tuned and its row does not grow (as-5evo)', async () => {
+      const { host } = await render({ effects: { mist: { on: true, settings: { amount: 2 } } } })
+      boxWithRow(() => ({ top: 760, bottom: 890 }))
+      await move(sliderFor(host, 'Amount')!, 2.5, true)
+      expect(scroller(host).scrollTop).toBe(0)
+    })
 
     it('scrolls just far enough to show the whole effect that was switched on, sliders and all', async () => {
       const { host } = await render()
       // Past the box's foot by 90 once its sliders are there.
       boxWithRow(() =>
-        switchFor(host, 'Mist')!.checked ? { top: 760, bottom: 890 } : { top: 760, bottom: 790 },
+        mistRow(host).querySelector('.movement-slider')
+          ? { top: 760, bottom: 890 }
+          : { top: 760, bottom: 790 },
       )
       await click(switchFor(host, 'Mist'))
       expect(scroller(host).scrollTop).toBe(90)
