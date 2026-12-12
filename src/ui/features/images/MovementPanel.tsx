@@ -175,6 +175,7 @@ export function MovementPanel({
     const onPage = (node: Element) => node.getBoundingClientRect().top + scrolled
     // The stylesheet decides where the list goes; here it is only asked: below, it starts lower.
     const beside = box.getBoundingClientRect().top - el.getBoundingClientRect().top <= 1
+    // Nothing around the panel has a bottom margin, so margins are not counted.
     const paddingBelow = (node: Element) => {
       const style = getComputedStyle(node)
       return (parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderBottomWidth) || 0)
@@ -201,6 +202,8 @@ export function MovementPanel({
         ...(tabs && { tabs: onPage(tabs) }),
       })}px`,
     )
+    // A closed tab and full screen lay nothing out here to measure the box by.
+    if (!open || full) return
     if (!beside) {
       box.style.removeProperty('--movement-side-height')
       return
@@ -235,8 +238,8 @@ export function MovementPanel({
   useEffect(() => {
     const onResize = () => fit.current()
     window.addEventListener('resize', onResize)
-    // What is above the tab (a notice, a list of problems unfolded) can change where it starts
-    // without a render here or a resize of the window.
+    // What is above the tab can change size, and so move where it starts, without a render here or
+    // a resize of the window (a list of problems unfolded). What appears or leaves comes with one.
     const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null
     const page = column.current?.closest('.content')
     for (const part of page ? [...page.children] : []) watch?.observe(part)

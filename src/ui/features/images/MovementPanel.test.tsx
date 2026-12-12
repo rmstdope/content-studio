@@ -542,6 +542,37 @@ describe('the Movement panel', () => {
       expect(box.scrollTop).toBe(120)
     })
 
+    it('is measured again when something above the tab changes size, with no window resize', async () => {
+      const resized: (() => void)[] = []
+      const real = globalThis.ResizeObserver
+      globalThis.ResizeObserver = class {
+        constructor(callback: () => void) {
+          resized.push(callback)
+        }
+        observe() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver
+      cleanups.push(() => (globalThis.ResizeObserver = real))
+      layout({ window: 800 })
+      const { host } = await render()
+      const above = host.parentElement!
+      above.style.paddingBottom = '32px'
+      cleanups.push(() => (above.style.paddingBottom = ''))
+      await act(async () => resized.forEach((callback) => callback()))
+      expect(boxOf(host)).toBe('498px')
+    })
+
+    it('is left as it was while another tab is open, when nothing of it is laid out', async () => {
+      layout({ window: 800 })
+      const { host, setOpen } = await render()
+      await setOpen(false)
+      window.innerHeight = 900
+      await resize()
+      expect(boxOf(host)).toBe('530px')
+      await setOpen(true)
+      expect(boxOf(host)).toBe('630px')
+    })
+
     it('fits the picture below where it starts, without the room below the tabs that would scroll the page', async () => {
       layout({ window: 500 })
       const tabs = document.createElement('div')
