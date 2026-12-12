@@ -11,6 +11,7 @@ import type {
 import type { ProjectSummary } from '../../../core/summary'
 import { useChanges } from '../../api'
 import { plural } from '../../format'
+import { orStudioStopped } from '../../studioStopped'
 
 const KIND: Record<ChangeKind, { label: string; color: string }> = {
   new: { label: 'New', color: 'var(--ok)' },
@@ -58,7 +59,11 @@ function ChangesBody({ summary }: { summary: ProjectSummary }) {
   const changes = useChanges()
   if (changes.isPending) return <p className="panel muted">Asking git…</p>
   if (changes.isError) {
-    return <p className="panel muted">Could not ask git: {changes.error.message}</p>
+    return (
+      <p className="panel muted">
+        {orStudioStopped(changes.error, `Could not ask git: ${changes.error.message}`)}
+      </p>
+    )
   }
   const answer = changes.data
   if (!answer.ok) {

@@ -22,6 +22,7 @@ import { off } from '../../off'
 import { refreshRunningWhy } from '../../linesText'
 import { routeHref } from '../../route'
 import { REASON, STATUS, reasonCounts } from '../../status'
+import { orStudioStopped } from '../../studioStopped'
 
 /** One part: how its clips stand, and a card per character speaking in it. */
 export function PartOverview({
@@ -149,7 +150,7 @@ export function PartOverview({
           ) : (
             <section className="panel muted">
               {detail.isError
-                ? `Could not load the part: ${detail.error.message}`
+                ? orStudioStopped(detail.error, `Could not load the part: ${detail.error.message}`)
                 : 'Checking clips…'}
             </section>
           )}

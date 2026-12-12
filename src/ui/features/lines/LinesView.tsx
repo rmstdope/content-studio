@@ -49,6 +49,7 @@ import { routeHref } from '../../route'
 import { STATUS, percent, seconds, statusDetail } from '../../status'
 import { clipsInTurn, playthroughButton } from '../../playthrough'
 import { LINE_KEYS, isTyping, lineKeyAction } from '../../lineKeys'
+import { orStudioStopped } from '../../studioStopped'
 
 type Filter = 'all' | 'attention' | LineStatus | 'orphans' | 'notes'
 
@@ -330,7 +331,7 @@ export function LinesView({
             : dialog !== 'ok'
               ? 'This part has no dialog yet.'
               : detail.isError
-                ? `Could not load the part: ${detail.error.message}`
+                ? orStudioStopped(detail.error, `Could not load the part: ${detail.error.message}`)
                 : 'Checking clips…'}
         </section>
       </>

@@ -64,6 +64,54 @@ async function render(hash: string, loaded: unknown) {
 /** Lets the failed requests come back and the studio draw what follows. */
 const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 10)))
 
+describe('the opening screen with the studio stopped', () => {
+  it('says the studio line alone under its heading, with Try again', async () => {
+    const { container } = await render('#/changes', undefined)
+    const state = container.querySelector('.empty-state')!
+    expect(state.querySelector('strong')?.textContent).toBe('The studio server did not answer')
+    expect(state.querySelector('span')?.textContent).toBe(
+      'The studio is not running. Start content-studio again in the terminal.',
+    )
+    expect(state.querySelector('button')?.textContent).toBe('Try again')
+    expect(state.textContent).not.toContain('Failed to fetch')
+  })
+})
+
+/** The line, with nothing of the page's own wording before it. */
+const LINE = 'The studio is not running. Start content-studio again in the terminal.'
+
+describe('a page that cannot read with the studio stopped', () => {
+  const character = {
+    id: 'mira',
+    name: 'Mira',
+    voice: null,
+    voiceName: null,
+    style: '',
+    speed: null,
+    keywords: [],
+    appearances: [],
+    totalLines: 0,
+    languages: {},
+  }
+  const cast = { ...summary, characters: [character] }
+  for (const [hash, frame] of [
+    ['#/changes', 'Could not ask git'],
+    ['#/spending', 'what was spent'],
+    ['#/setup', 'Could not check'],
+    ['#/parts/act1', 'Could not load the part'],
+    ['#/parts/act1/lines', 'Could not load the part'],
+    ['#/characters/mira', 'Could not'],
+    ['#/characters/mira/audition', 'Could not load the audition'],
+  ] as const) {
+    it(`${hash} says the studio line alone`, async () => {
+      const { container } = await render(hash, { ok: true, summary: cast })
+      expect(container.textContent).toContain(LINE)
+      expect(container.textContent).not.toContain(frame)
+      expect(container.textContent).not.toContain('Failed to fetch')
+    })
+  }
+})
+
 describe('a brief outage of the studio server', () => {
   it('keeps the page open when the project was already loaded and its refetch fails', async () => {
     const { container, client } = await render('#/changes', { ok: true, summary })

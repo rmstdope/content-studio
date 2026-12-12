@@ -19,6 +19,7 @@ import { Confirm } from '../../components/Confirm'
 import { planLeftLine } from '../../sitting'
 import { off } from '../../off'
 import { containerKeys } from '../../components/containerKeys'
+import { orStudioStopped } from '../../studioStopped'
 
 /** Why the design box waits while voices are being designed. */
 const DESIGNING = 'Voices are being designed. Wait for them to finish.'
@@ -203,7 +204,10 @@ export function DesignVoice({
             title="ElevenLabs can’t design voices now"
             effects={[
               designs.isError
-                ? `What the previews would say couldn’t be read: ${designs.error.message}`
+                ? orStudioStopped(
+                    designs.error,
+                    `What the previews would say couldn’t be read: ${designs.error.message}`,
+                  )
                 : 'There is no audition phrase to design with; write one first.',
             ]}
             back="Cancel"

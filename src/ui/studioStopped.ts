@@ -13,7 +13,7 @@ export class StudioStopped extends Error {
  * The red line under a failed action on a page with its own words for it: `line`, unless the
  * request reached no studio, which is said instead.
  */
-export function orStudioStopped(error: unknown, line: string): string {
+export function orStudioStopped<L>(error: unknown, line: L): L | string {
   return error instanceof StudioStopped ? error.message : line
 }
 

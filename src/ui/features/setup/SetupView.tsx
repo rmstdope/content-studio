@@ -6,6 +6,7 @@ import { AlertIcon, CheckIcon } from '../../components/icons'
 import { dollars } from '../../format'
 import { SETTINGS_FILE } from '../../../core/settings'
 import { off } from '../../off'
+import { orStudioStopped } from '../../studioStopped'
 
 const STATE: Record<SetupCheck['state'], string> = {
   ok: 'Ready',
@@ -46,7 +47,9 @@ export function SetupView() {
       {setup.isPending ? (
         <p className="panel muted">Checking…</p>
       ) : setup.isError ? (
-        <p className="panel muted">Could not check: {setup.error.message}</p>
+        <p className="panel muted">
+          {orStudioStopped(setup.error, `Could not check: ${setup.error.message}`)}
+        </p>
       ) : !setup.data.ok ? (
         <p className="panel muted">The project file cannot be read; fix it first.</p>
       ) : (
@@ -165,7 +168,10 @@ export function TierMenu({ chosen }: { chosen: FishTier | null }) {
       </span>
       {save.isError && (
         <span className="adopt-error setup-hint" role="alert">
-          Could not save the tier: {save.error.message}. Your choice is not saved.
+          {orStudioStopped(
+            save.error,
+            `Could not save the tier: ${save.error.message}. Your choice is not saved.`,
+          )}
         </span>
       )}
     </>

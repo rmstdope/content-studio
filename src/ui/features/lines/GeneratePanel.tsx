@@ -11,6 +11,7 @@ import { REASON } from '../../status'
 import { off } from '../../off'
 import { cancelRunWhy, generateWhy } from '../../linesText'
 import { useBannerProblems } from '../../components/ProblemScope'
+import { orStudioStopped } from '../../studioStopped'
 
 /** How a job of each kind is told: while it runs, a line in it, and a line done. */
 const WORDS: Record<JobKind, { running: string; doing: string; done: string }> = {
@@ -160,7 +161,11 @@ export function GeneratePanel({
 
   if (plan.isPending) return <section className="panel muted">Planning…</section>
   if (plan.isError)
-    return <section className="panel muted">Could not plan: {plan.error.message}</section>
+    return (
+      <section className="panel muted">
+        {orStudioStopped(plan.error, `Could not plan: ${plan.error.message}`)}
+      </section>
+    )
   const answer = plan.data
   if (!answer.ok) {
     if (unshown.length === 0) {
