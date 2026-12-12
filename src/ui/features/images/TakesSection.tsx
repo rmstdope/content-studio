@@ -487,12 +487,13 @@ export function TakesSection({
     setAsking(null)
   }
   /**
-   * Puts take `n` on the right at the person's own step or click. A refused Choose names the take it
-   * was about, so its error goes with the move; while one is on its way it is left to answer.
+   * Puts take `n` on the right at the person's own step or click. A Choose's error (a refusal or a
+   * failed request) is about the take it was asked for, so it goes with the move. It stays under an
+   * open question, which names that take, and a choice on its way is left to answer.
    */
   const compare = (n: number) => {
     setRight(n)
-    if (n !== onRight && !choose.isPending) choose.reset()
+    if (n !== onRight && !open && !changing.current) choose.reset()
   }
   keys.current = (event: KeyboardEvent) => {
     const target = event.target

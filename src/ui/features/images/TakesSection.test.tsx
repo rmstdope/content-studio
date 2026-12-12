@@ -622,7 +622,9 @@ describe('a refused Choose and the take compared', () => {
     const s = await showRefusing(view({ takes: three }), () => later as unknown as Response)
     await s.click(s.thumb(2))
     await s.click(s.button('Choose'))
-    await s.click(s.thumb(3))
+    expect(s.right()).toBe('Take 3')
+    await s.click(s.thumb(1))
+    expect(s.right()).toBe('Take 1')
     await act(async () => answer(refusal()))
     await s.settle()
     expect(s.right()).toBe('Take 2')
@@ -817,6 +819,25 @@ describe('patches set aside', () => {
     await s.key('d')
     await s.click(s.button('Cancel'))
     expect(document.activeElement?.textContent).toBe('Drop D')
+  })
+
+  it('keeps the Choose question’s message when another take is clicked under it', async () => {
+    const s = await inGame()
+    globalThis.fetch = (async () => {
+      throw new Error('network down')
+    }) as unknown as typeof fetch
+    await s.click(s.button('Choose'))
+    await s.click(s.button('Choose take 4'))
+    for (let i = 0; i < 20 && !q(s)?.querySelector('.adopt-error'); i++) {
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 5)))
+    }
+    const other = [...s.container.querySelectorAll('[data-strip] button')].find((b) =>
+      b.textContent?.includes('Take 1'),
+    )!
+    await s.click(other)
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(s.right()).toBe('Take 1')
+    expect(q(s)!.querySelector('.adopt-error')?.textContent).toBe('network down')
   })
 
   it('keeps the Un-choose question open with the message, also when the request fails', async () => {
