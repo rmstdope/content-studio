@@ -219,7 +219,7 @@ the medium keeps in memory about the takes, so it asks nothing of that state aft
 It therefore waits for a change of that board under way (a Choose being encoded, an image being brought to a new look). The fine-tunes' view
 does not read through it yet. A medium gives it a board's reader and writer and the
 job that makes one take, and keeps what differs: its generator, its hash, its presses (per project for
-effects, per list for music, per act for images) and what choosing, trimming and fading do to the game's files. A board that cannot be saved when numbers are reserved comes back from `reserve` as the failed answer naming it (as-w2cq), so a medium never words it. A fix to how takes
+effects, per list for music, per act for images) and what choosing, trimming and fading do to the game's files. A board that cannot be saved when numbers are reserved comes back from `reserve` as the failed answer naming it (as-w2cq), so a medium never words it. A take's file in music and sound effects is named by the engine's `takePath` for every read, write and removal (as-0g9n), so `resolveInRoot` holds it in the project root. A fix to how takes
 are queued, made or shown is made there once. A fine-tune keeps its own batches (a press makes the
 fine-tunes of the picture in the game, one press at a time) and waits on the GPU queue as waiting, so its job
 tells the engine when the model starts (`queued`, `began`). Image patches (as-b45w) use it with the id `<image>\0<patch>` and keep their remake presses and the failed-model warnings. Images' own takes (as-tur0) use it with the image's id and keep their presses (per act).

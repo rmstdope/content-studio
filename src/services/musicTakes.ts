@@ -46,7 +46,13 @@ import {
 } from '../core/musicTrim'
 import { readWav, writeWav } from '../core/wav'
 import { ffmpegEncoder, type Encoder } from './audio'
-import { createTakeEngine, noneMade, type BoardAccess, type TakeEntry } from './takeEngine'
+import {
+  createTakeEngine,
+  noneMade,
+  takePath,
+  type BoardAccess,
+  type TakeEntry,
+} from './takeEngine'
 import {
   readResource,
   refusalAnswer,
@@ -481,7 +487,7 @@ export function createMusicTakes({
         }
         await engine.save(projectFile, found.id, accessOf(found), {
           root: found.root,
-          path: `${found.folder}/${fileOf(made)}`,
+          path: takePath(found.root, found.folder, fileOf(made)).path,
           bytes: shaped,
           stop,
           change(board) {
@@ -602,7 +608,7 @@ export function createMusicTakes({
       let inGame: number | null = null
       const takes: TakeView[] = []
       for (const take of board.takes) {
-        const path = join(root, folder, fileOf(take))
+        const path = takePath(root, folder, fileOf(take)).file
         if (!(await Bun.file(path).exists())) continue
         const trimmable = inputs.kind === 'stinger' && !take.trim ? await scan(path) : null
         if (chosen?.take === take.n && chosen.fp === take.hash) inGame = take.n
@@ -871,7 +877,7 @@ export function createMusicTakes({
         ),
       )
       if (!outcome || !('dropped' in outcome)) return outcome
-      await rm(resolveInRoot(found.root, `${found.folder}/${fileOf(outcome.dropped)}`), {
+      await rm(takePath(found.root, found.folder, fileOf(outcome.dropped)).file, {
         force: true,
       })
       return { ok: true }
@@ -909,7 +915,7 @@ export function createMusicTakes({
             let wav: Uint8Array
             try {
               wav = new Uint8Array(
-                await Bun.file(join(found.root, found.folder, name)).arrayBuffer(),
+                await Bun.file(takePath(found.root, found.folder, name).file).arrayBuffer(),
               )
             } catch {
               return { ok: false, message: 'That take’s sound is gone, so it cannot be faded.' }
@@ -970,7 +976,9 @@ export function createMusicTakes({
         if (!take) return { ok: false, message: 'That take is not on the board.' }
         let wav: Uint8Array
         try {
-          wav = new Uint8Array(await Bun.file(join(found.root, found.folder, name)).arrayBuffer())
+          wav = new Uint8Array(
+            await Bun.file(takePath(found.root, found.folder, name).file).arrayBuffer(),
+          )
         } catch {
           return { ok: false, message: 'That take’s sound is gone, so it cannot be chosen.' }
         }
@@ -1006,7 +1014,7 @@ export function createMusicTakes({
           let bytes: Uint8Array
           try {
             bytes = new Uint8Array(
-              await Bun.file(join(found.root, found.folder, name)).arrayBuffer(),
+              await Bun.file(takePath(found.root, found.folder, name).file).arrayBuffer(),
             )
           } catch {
             return { ok: false, message: 'The take’s sound file could not be read.' }
@@ -1165,7 +1173,7 @@ export function createMusicTakes({
           let wav: Uint8Array
           try {
             wav = new Uint8Array(
-              await Bun.file(resolveInRoot(from.root, `${from.folder}/${name}`)).arrayBuffer(),
+              await Bun.file(takePath(from.root, from.folder, name).file).arrayBuffer(),
             )
           } catch {
             return { ok: false, message: 'That take’s sound is gone, so it cannot be moved.' }
@@ -1190,14 +1198,14 @@ export function createMusicTakes({
           const written = await writeTogether(
             from.root,
             [
-              [`${to.folder}/${fileOf(moved)}`, wav],
+              [takePath(to.root, to.folder, fileOf(moved)).path, wav],
               [to.board, `${JSON.stringify(target, null, 2)}\n`],
               [from.board, `${JSON.stringify(source, null, 2)}\n`],
             ],
             { files: 'the take boards' },
           )
           if (!written.ok) return written
-          await rm(resolveInRoot(from.root, `${from.folder}/${name}`), { force: true })
+          await rm(takePath(from.root, from.folder, name).file, { force: true })
           return { ok: true, n }
         }),
       )
@@ -1228,7 +1236,7 @@ export function createMusicTakes({
       if (!TAKE_FILE.test(name)) return null
       const found = await resolve(projectFile, id)
       if (!found || !('inputs' in found)) return null
-      const file = join(found.root, found.folder, name)
+      const { file } = takePath(found.root, found.folder, name)
       return (await Bun.file(file).exists()) ? file : null
     },
   }

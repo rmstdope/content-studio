@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { createTakeEngine, type BoardAccess, type TakeBoard, type TakeEntry } from './takeEngine'
+import {
+  createTakeEngine,
+  takePath,
+  type BoardAccess,
+  type TakeBoard,
+  type TakeEntry,
+} from './takeEngine'
 import { createSerial } from './serial'
 import { WriteRefused } from './files'
 import { tempRepo, refusedSentence } from '../../test/helpers'
@@ -545,5 +551,20 @@ describe('the take engine', () => {
       })
       expect(blamed).toBe(1)
     })
+  })
+})
+
+describe('takePath', () => {
+  it('answers the take’s file in the project and on disk', () => {
+    expect(takePath('/repo', 'cache/takes/hall', 'a.1.wav')).toEqual({
+      path: 'cache/takes/hall/a.1.wav',
+      file: '/repo/cache/takes/hall/a.1.wav',
+    })
+  })
+
+  it('refuses a name that would leave the project root', () => {
+    expect(() => takePath('/repo', 'cache/takes/hall', '../../../../escape.wav')).toThrow(
+      'outside the project root',
+    )
   })
 })
