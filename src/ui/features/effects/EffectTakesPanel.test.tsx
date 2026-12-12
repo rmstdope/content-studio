@@ -504,7 +504,7 @@ describe('the model is not ready', () => {
 
 describe('a Stop that fails', () => {
   it('says why directly under the Takes header, above the takes', async () => {
-    const making = { n: 9, state: 'making' as const, progress: 0.2, secondsLeft: 3, model: MODEL }
+    const making = { n: 9, state: 'making' as const, elapsed: 1, expected: 4, model: MODEL }
     const unreached = () => Promise.reject(new TypeError('Failed to fetch'))
     const { container, click, button } = render(
       row({ status: 'not-chosen' }),
