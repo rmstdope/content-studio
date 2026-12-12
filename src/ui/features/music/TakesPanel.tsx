@@ -364,6 +364,10 @@ export function TakesPanel({
             </div>
           )}
         </div>
+        {/* Under the heading, where Stop is: at the foot it is out of sight below the takes. */}
+        {stop.isError && actions.shows('stop') && (
+          <span className="adopt-error">{stop.error.message}</span>
+        )}
         {moved && destination && (
           <div className="moved" role="status" tabIndex={-1} ref={movedLine}>
             <span className="grow">
@@ -480,9 +484,6 @@ export function TakesPanel({
           />
         )}
         {actions.shows('make') && <Failure title="The takes could not be made" result={result} />}
-        {stop.isError && actions.shows('stop') && (
-          <span className="adopt-error">{stop.error.message}</span>
-        )}
         {make.isError && actions.shows('make') && (
           <span className="adopt-error">{make.error.message}</span>
         )}
