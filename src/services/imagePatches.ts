@@ -29,7 +29,7 @@ import {
 } from '../core/imagePatches'
 import type { ManifestPatch, PatchRow } from '../core/images'
 import { resolveInRoot } from '../core/paths'
-import { readResource, writeOrRefuse } from './files'
+import { readResource, refusalAnswer, writeOrRefuse } from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import { IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
 import {
@@ -294,8 +294,8 @@ export function createImagePatches({
         { root: found.root, image: found.id, patch: found.patchId, base, n, under },
         found.look,
         found.row,
-      )
-      if ('error' in made) return
+      ).catch(refusalAnswer('bringing the patch take to the look failed', (sentence) => sentence))
+      if ('ok' in made || 'error' in made) return
       await changeBoard(found, (board) => {
         const take = board.takes.find((t) => t.n === n)
         if (take) take.look = key
@@ -882,7 +882,13 @@ export function createImagePatches({
             { root: found.root, image: id, patch, base: take.base, n, under: take.under },
             found.look,
             found.row,
+          ).catch(
+            refusalAnswer(
+              'bringing the patch take to the look failed',
+              (sentence) => `Take ${n} could not be brought to the game's look: ${sentence}`,
+            ),
           ))
+        if ('ok' in png) return png
         if ('error' in png) {
           return {
             ok: false,

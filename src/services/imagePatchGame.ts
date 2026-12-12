@@ -82,7 +82,8 @@ export function changePatchBoard<T>(
 /**
  * Makes a patch take's game version: the image take it was painted on and the take's picture,
  * both brought to the look, keeping the dots that differ (`gamePatch`). Writes it beside the take
- * and returns the PNG, or the sentence saying why not ('missing' when a picture is gone).
+ * and returns the PNG, or the sentence saying why not ('missing' when a picture is gone). A write
+ * that is refused is a `WriteRefused`, which the caller answers.
  */
 export async function renderPatchGame(
   where: {
@@ -106,13 +107,14 @@ export async function renderPatchGame(
   } catch {
     return { error: 'missing' }
   }
+  let png: Uint8Array
   try {
-    const png = encodeTransparentPng(gamePatch(take, decodePng(picture), look, size))
-    await writeOrRefuse(root, patchGameOf(image, patch, n), png)
-    return png
+    png = encodeTransparentPng(gamePatch(take, decodePng(picture), look, size))
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   }
+  await writeOrRefuse(root, patchGameOf(image, patch, n), png)
+  return png
 }
 
 /**

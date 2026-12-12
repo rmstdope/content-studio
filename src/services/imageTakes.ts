@@ -638,7 +638,16 @@ export function createImageTakes({
             },
             look,
             found.row,
+          ).catch(
+            refusalAnswer(
+              'bringing the patch take to the look failed',
+              (sentence) => `its patch "${patch.title}" ${sentence}`,
+            ),
           )
+          if ('ok' in made) {
+            problem ??= made.message
+            continue
+          }
           if ('error' in made) {
             problem ??=
               made.error === 'missing'

@@ -1,8 +1,9 @@
-import { beforeAll, describe, expect, it } from 'bun:test'
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { beforeAll, describe, expect, it, spyOn } from 'bun:test'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { projectJson, tempRepo } from '../../test/helpers'
+import { projectJson, refusedSentence, tempRepo } from '../../test/helpers'
 import { makeAgainOf, type ImagePatchesView } from '../core/imagePatches'
+import { WriteRefused } from './files'
 import { readImages } from './imageLists'
 import { createImagePatches } from './imagePatches'
 import { createImageTakes } from './imageTakes'
@@ -318,5 +319,53 @@ describe('a chosen patch across a new look', () => {
     expect(s.read('web/images/inn.door.png')).toEqual(old)
     const view = (await s.patches.view(s.file, 'inn')) as ImagePatchesView
     expect(view.patches[0]!.oldLook).toBe(true)
+  })
+
+  /** Puts a folder where patch take `n`'s game version belongs, so writing it is refused. */
+  const inTheWay = (root: string, n: number) => {
+    const path = `${FOLDER}/${n}.game.png`
+    rmSync(join(root, path), { force: true })
+    mkdirSync(join(root, path), { recursive: true })
+    return refusedSentence(path, 'a file or folder is in the way')
+  }
+  /** Runs `act` with the server log's errors collected; gives its answer and what was logged. */
+  const logging = async <T>(act: () => Promise<T>) => {
+    const logged = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      return { answer: await act(), logged: [...logged.mock.calls] }
+    } finally {
+      logged.mockRestore()
+    }
+  }
+  const refusedLog = [['bringing the patch take to the look failed', expect.any(WriteRefused)]]
+
+  it('reports a patch whose game version cannot be written, and logs it', async () => {
+    const s = chosenPatch()
+    restyle(s.root, newLook)
+    const sentence = inTheWay(s.root, 1)
+    const { answer, logged } = await logging(() => run(s))
+    expect(answer?.failed).toEqual([{ id: 'inn', reason: `its patch "The door" ${sentence}` }])
+    expect(logged).toEqual(refusedLog)
+  })
+
+  it('refuses to choose a patch take whose game version cannot be written, and logs it', async () => {
+    const s = chosenPatch()
+    const sentence = inTheWay(s.root, 1)
+    const { answer, logged } = await logging(() => s.patches.choose(s.file, 'inn', 'door', 1))
+    expect(answer).toEqual({
+      ok: false,
+      message: `Take 1 could not be brought to the game's look: ${sentence}`,
+    })
+    expect(logged).toEqual(refusedLog)
+  })
+
+  it('leaves a patch take just made as the model made it when that write is refused, and logs it', async () => {
+    const s = chosenPatch()
+    inTheWay(s.root, 2)
+    const { logged } = await logging(async () => {
+      await s.patches.make(s.file, 'inn', 'door', { count: 1, area })
+      await s.wait()
+    })
+    expect(logged).toEqual(refusedLog)
   })
 })
