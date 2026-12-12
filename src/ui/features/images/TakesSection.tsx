@@ -211,7 +211,8 @@ export function TakesSection({
     take: 0,
   })
   const [saved, setSaved] = useState(0)
-  // The copy window, and what the last copy says under the band (this page's, never saved).
+  // The copy window, and what the last copy says (this page's, never saved): a failure under the
+  // button in the Make takes card, the rest under the band.
   const [copyOpen, setCopyOpen] = useState(false)
   const [copyNote, setCopyNote] = useState<
     | { kind: 'copying'; title: string }
@@ -672,6 +673,11 @@ export function TakesSection({
               1 to {MAX_IMAGE_TAKES_AT_ONCE} at a time · {forTakesText(figures[model], count)}
             </span>
             {copyControls}
+            {copyNote?.kind === 'failed' && (
+              <span className="adopt-error copy-note" role="alert">
+                {copyNote.message}
+              </span>
+            )}
             {!none && (
               <div className="image-tools-foot">
                 <label className="check">
@@ -697,11 +703,6 @@ export function TakesSection({
         {copyNote?.kind === 'done' && (
           <span className="saved copy-note" role="status">
             {copiedLine(copyNote.title, copyNote.n)}
-          </span>
-        )}
-        {copyNote?.kind === 'failed' && (
-          <span className="adopt-error copy-note" role="alert">
-            {copyNote.message}
           </span>
         )}
         <section

@@ -2326,6 +2326,33 @@ describe('copying another image', () => {
     )
   })
 
+  it.each(['refused', 'unreachable'])(
+    'shows the line of a %s copy in the Make takes card, under the copy button',
+    async (how) => {
+      const s = await show(
+        view({ takes: [take(1)] }),
+        {},
+        undefined,
+        { ok: false, message: 'Lantern’s picture is gone from this computer.' },
+        groups,
+      )
+      if (how === 'unreachable')
+        globalThis.fetch = (async () => {
+          throw new TypeError('Failed to fetch')
+        }) as unknown as typeof fetch
+      await s.click(s.button('Copy another image…'))
+      await act(async () => {
+        document.body
+          .querySelector('[role="option"]')!
+          .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      })
+      await act(async () => await new Promise((resolve) => setTimeout(resolve, 20)))
+      const note = s.container.querySelector('.copy-note[role="alert"]')!
+      expect(note.closest('[aria-label="Make takes"]')).not.toBeNull()
+      expect(note.previousElementSibling?.className).toBe('takes-copy')
+    },
+  )
+
   it('keeps the opening for a refusal that does not name the picture', async () => {
     const s = await show(
       view({ takes: [take(1)] }),

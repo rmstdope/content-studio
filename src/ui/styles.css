@@ -4876,7 +4876,7 @@ textarea[aria-disabled='true'][data-why] {
   color: var(--warn);
 }
 
-/* Copy another image (as-x25u): the entry under Make takes, the window of pictures, and the lines under the band. */
+/* Copy another image (as-x25u): the entry under Make takes, the window of pictures, and the lines of a copy. */
 .takes-copy {
   display: flex;
   flex-wrap: wrap;
@@ -4895,6 +4895,7 @@ textarea[aria-disabled='true'][data-why] {
 }
 .copy-note {
   display: block;
+  overflow-wrap: anywhere;
 }
 .copy-modal {
   max-width: 880px;
