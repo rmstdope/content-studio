@@ -13,9 +13,10 @@ function rule(source: string, selector: string): string {
   return new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`).exec(source)?.[1] ?? ''
 }
 
-/** The body of the container query on the Takes panel that holds the narrow layout. */
+/** The bodies of the container queries on the Takes panel that hold the narrow layout, as one. */
 function narrow(source: string): string {
-  return /@container takes \(max-width: 599px\) \{([\s\S]*?\n)\}/.exec(source)?.[1] ?? ''
+  const blocks = source.matchAll(/@container takes \(max-width: 599px\) \{([\s\S]*?\n)\}/g)
+  return [...blocks].map((block) => block[1] ?? '').join('')
 }
 
 /** The declarations of `selector` inside a block's body, indented one level. */

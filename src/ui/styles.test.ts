@@ -115,6 +115,71 @@ function afterTheSections(source: string): string {
   return at < 0 ? source : source.slice(at + end.length).trim()
 }
 
+/**
+ * The class prefixes that name one feature, by the section its rules go in. A class is a prefix's
+ * when it is the word itself or starts with it and a hyphen.
+ */
+const featurePrefixes: Record<string, string[]> = {
+  Music: ['music'],
+  Images: [
+    'image',
+    'images',
+    'patch',
+    'patches',
+    'named-area',
+    'named-areas',
+    'game-patch',
+    'game-patches',
+    'job-tab',
+    'job-tabs',
+    'fine',
+    'history',
+  ],
+  'Sound effects': ['effect', 'effects'],
+  Scenes: ['scene', 'scenes'],
+  Setup: ['setup'],
+}
+
+/** Classes that carry one feature's prefix but that several features draw with. */
+const sharedClasses = new Set([
+  'music-play',
+  'music-stop',
+  'music-notice',
+  'music-example',
+  'music-orphans',
+  'music-orphan-action',
+  'music-id',
+  'music-track-link',
+  'music-subnav',
+  'scene-level',
+  'setup-problems',
+])
+
+/** The feature whose prefix a selector carries in one of its classes, or undefined. */
+function featureOf(selector: string): string | undefined {
+  const classes = [...selector.replace(/:not\([^)]*\)/g, '').matchAll(/\.([a-z][\w-]*)/gi)]
+    .map((match) => match[1] ?? '')
+    .filter((name) => !sharedClasses.has(name))
+  return Object.keys(featurePrefixes).find((section) =>
+    classes.some((name) =>
+      featurePrefixes[section]?.some((word) => name === word || name.startsWith(`${word}-`)),
+    ),
+  )
+}
+
+/**
+ * The rules above the sections that belong to one feature by their prefix, as `scope | selector`
+ * keys. A list shared by two features, or with a selector of none, is a shared rule.
+ */
+function strayFeatureRules(source: string): string[] {
+  const above = source.slice(0, marker(source, sectionNames[0] ?? ''))
+  return ruleKeys(above).filter((key) => {
+    const list = key.slice(key.indexOf(' | ') + 3).split(/,(?![^(]*\))/)
+    const owners = new Set(list.map(featureOf))
+    return owners.size === 1 && !owners.has(undefined)
+  })
+}
+
 describe('the stylesheet’s feature sections', () => {
   it('has one named section per feature at its end, closed by the line that ends them', () => {
     const found = [...css.matchAll(/^\/\* ===== (.+) ===== \*\/$/gm)].map((match) => match[1])
@@ -124,6 +189,38 @@ describe('the stylesheet’s feature sections', () => {
   it('has nothing after the line that ends the sections', () => {
     expect(afterTheSections(css)).toBe('')
     expect(afterTheSections(`${css}\n.new-rule {\n  margin: 0;\n}\n`)).toContain('.new-rule')
+  })
+
+  it('has no rule of one feature’s prefix above the sections', () => {
+    expect(strayFeatureRules(css)).toEqual([])
+  })
+
+  it('knows one feature’s prefix from a shared rule', () => {
+    const above = (rules: string) => strayFeatureRules(`${rules}\n/* ===== Narration ===== */\n`)
+    for (const selector of [
+      '.image-new',
+      '.images-new td',
+      '.table .patch-new',
+      '.music-new:hover',
+      '.effects-new, .effect-other',
+      '.scenes-new',
+      '.setup-new',
+    ]) {
+      expect(above(`${selector} {\n  margin: 0;\n}`)).toHaveLength(1)
+    }
+    expect(above('@media (max-width: 1px) {\n  .image-new {\n    margin: 0;\n  }\n}')).toHaveLength(
+      1,
+    )
+    for (const selector of [
+      '.imagery',
+      '.btn',
+      '.music-play',
+      '.effects-new td, .music-new td',
+      '.effects-new td, .btn',
+      '.btn:not(.image-new)',
+    ]) {
+      expect(above(`${selector} {\n  margin: 0;\n}`)).toEqual([])
+    }
   })
 
   it('keeps a feature’s rules in its section', () => {
