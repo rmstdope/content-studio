@@ -838,7 +838,12 @@ describe('takes and tries with an ElevenLabs voice', () => {
   it('logs what ElevenLabs made even when the take cannot be kept', async () => {
     const root = tempRepo({ ...elevenFiles(), 'content-studio/cache/takes': 'not a folder' })
     const eleven = fakeEleven({}, { speak: wav })
-    expect(await take(root, eleven.client)).toMatchObject({ ok: false, reason: 'elevenlabs' })
+    const quiet = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await take(root, eleven.client)).toMatchObject({ ok: false, reason: 'elevenlabs' })
+    } finally {
+      quiet.mockRestore()
+    }
     expect(spending(root).tries).toMatchObject([{ kind: 'take', credits: 22 }])
   })
 
