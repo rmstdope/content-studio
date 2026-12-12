@@ -25,3 +25,17 @@ export function movementRoom(at: {
       : Math.min(MOVEMENT_TABS_ROOM, Math.round(at.windowHeight - (at.top - at.tabs) - at.below))
   return Math.max(MOVEMENT_MIN_ROOM, fromTop, belowTabs)
 }
+
+/**
+ * The height of the Movement list's own box beside the picture: from where the picture starts on
+ * the page (`top`) to the window's bottom, less what is kept below it, and never shorter than the
+ * picture column (`column`), in a window too short for that.
+ */
+export function movementSideRoom(at: {
+  windowHeight: number
+  top: number
+  below: number
+  column: number
+}): number {
+  return Math.max(at.column, Math.floor(at.windowHeight - at.top - at.below))
+}

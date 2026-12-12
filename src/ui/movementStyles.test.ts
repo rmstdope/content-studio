@@ -34,6 +34,25 @@ describe('the Movement tab’s layout', () => {
     expect(rule('.movement-reset')).toMatch(/margin-left:\s*auto/)
   })
 
+  it('gives the list beside the picture a scrolling box of its own, as tall as MovementPanel says, with room for focus outlines (as-uwoi)', () => {
+    const side = rule('.movement-side')
+    expect(side).toMatch(/max-height:\s*var\(--movement-side-height, none\)/)
+    expect(side).toMatch(/overflow-y:\s*auto/)
+    expect(side).toMatch(/padding:\s*3px/)
+    expect(side).toMatch(/margin:\s*-3px/)
+  })
+
+  it('leaves an empty stage as wide as the column where the list is stacked, and scrolls its words where it is small (as-uwoi)', () => {
+    const narrow = css.slice(css.indexOf('@container panel (max-width: 800px) {\n  .movement-body'))
+    expect(narrow.slice(0, narrow.indexOf('\n}\n'))).toMatch(
+      /\.movement-wrap\[data-empty\]\s*\{\s*width:\s*100%/,
+    )
+    const empty = rule('.movement-wrap[data-empty] .movement-empty')
+    expect(empty).toMatch(/position:\s*absolute/)
+    expect(empty).toMatch(/min-height:\s*0/)
+    expect(empty).toMatch(/justify-content:\s*safe center/)
+  })
+
   it('lets long names and settings wrap', () => {
     expect(rule('.movement-switch')).toMatch(/overflow-wrap:\s*anywhere/)
     expect(rule('.movement-settings')).toMatch(/overflow-wrap:\s*anywhere/)

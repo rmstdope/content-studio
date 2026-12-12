@@ -350,12 +350,15 @@ describe('the Movement panel', () => {
     expect(row.querySelector('.movement-full')).not.toBeNull()
   })
 
-  it('gives the stage no shape to fit when there is no picture or the lock cannot be read: both stay as wide as the column', async () => {
+  it('fits the empty and “not known” stages to the window at the picture’s shape too, marked so the stacked layout can widen them again (as-uwoi)', async () => {
     for (const options of [{ chosenTake: null }, { lockUnread: true, chosenTake: null }]) {
       const { host } = await render(options)
       const wrap = host.querySelector<HTMLElement>('.movement-frame > .movement-wrap')!
-      expect(wrap.style.getPropertyValue('--ar')).toBe('')
+      expect(wrap.style.getPropertyValue('--ar')).toBe('1.6')
+      expect(wrap.hasAttribute('data-empty')).toBe(true)
     }
+    const { host } = await render()
+    expect(host.querySelector('.movement-wrap[data-empty]')).toBeNull()
   })
 
   it('measures the room the window leaves, at least 240 px, and again when the window is resized', async () => {
@@ -386,7 +389,15 @@ describe('the Movement panel', () => {
     tabs.className = 'job-tabs'
     document.body.append(tabs)
     HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
-      const top = this === tabs ? 652 : this.classList.contains('movement-frame') ? 922 : 0
+      // Stacked: the list comes below the picture, not beside it.
+      const top =
+        this === tabs
+          ? 652
+          : this.classList.contains('movement-frame')
+            ? 922
+            : this.classList.contains('movement-side')
+              ? 1500
+              : 0
       return { ...rect.call(this), top, y: top }
     }
     try {
@@ -401,6 +412,149 @@ describe('the Movement panel', () => {
       window.innerHeight = was
       tabs.remove()
     }
+  })
+
+  describe('the list’s own box beside the picture (as-uwoi)', () => {
+    /** A desktop window: the picture and list start at 270, side by side, or the list below (`sideTop`). */
+    const layout = (at: { window: number; sideTop?: number; column?: number }) => {
+      const was = window.innerHeight
+      const rect = HTMLElement.prototype.getBoundingClientRect
+      const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')
+      window.innerHeight = at.window
+      HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+        const top = this.classList.contains('movement-side') ? (at.sideTop ?? 270) : 270
+        return { ...rect.call(this), top, y: top }
+      }
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+        get(this: HTMLElement) {
+          return this.classList.contains('movement-picture') ? (at.column ?? 0) : 0
+        },
+        configurable: true,
+      })
+      cleanups.push(() => {
+        window.innerHeight = was
+        HTMLElement.prototype.getBoundingClientRect = rect
+        if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height)
+        else delete (HTMLElement.prototype as { offsetHeight?: number }).offsetHeight
+      })
+    }
+    const boxOf = (host: HTMLElement) =>
+      host
+        .querySelector<HTMLElement>('.movement-side')!
+        .style.getPropertyValue('--movement-side-height')
+    const resize = () =>
+      act(async () => {
+        window.dispatchEvent(new Event('resize'))
+      })
+
+    it('is as tall as the window below where the picture starts, and follows the window', async () => {
+      layout({ window: 800 })
+      const { host } = await render()
+      expect(boxOf(host)).toBe('530px')
+      window.innerHeight = 900
+      await resize()
+      expect(boxOf(host)).toBe('630px')
+    })
+
+    it('leaves the page nothing to scroll: the padding under the box is left below it', async () => {
+      layout({ window: 800 })
+      const { host } = await render()
+      const above = host.parentElement!
+      above.style.paddingBottom = '32px'
+      cleanups.push(() => (above.style.paddingBottom = ''))
+      await resize()
+      expect(boxOf(host)).toBe('498px')
+    })
+
+    it('is never shorter than the picture column in a very short window', async () => {
+      layout({ window: 400, column: 290 })
+      const { host } = await render()
+      expect(boxOf(host)).toBe('290px')
+    })
+
+    it('has no height of its own where the list is stacked under the picture', async () => {
+      const at: { window: number; sideTop?: number } = { window: 800 }
+      layout(at)
+      const { host } = await render()
+      expect(boxOf(host)).toBe('530px')
+      at.sideTop = 900
+      await resize()
+      expect(boxOf(host)).toBe('')
+    })
+
+    /** The box shows 270 to 800; an effect's opened row is at `row()`; what the box is scrolled to. */
+    const boxWithRow = (row: () => { top: number; bottom: number }) => {
+      const rect = HTMLElement.prototype.getBoundingClientRect
+      HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+        if (this.dataset['effect'] === 'mist') return { ...rect.call(this), ...row() }
+        if (this.classList.contains('movement-side'))
+          return { ...rect.call(this), top: 270, bottom: 800 }
+        return rect.call(this)
+      }
+      cleanups.push(() => (HTMLElement.prototype.getBoundingClientRect = rect))
+    }
+    const scroller = (host: HTMLElement) => host.querySelector<HTMLElement>('.movement-side')!
+
+    it('scrolls just far enough to show the whole effect that was switched on, sliders and all', async () => {
+      const { host } = await render()
+      // Past the box's foot by 90 once its sliders are there.
+      boxWithRow(() =>
+        switchFor(host, 'Mist')!.checked ? { top: 760, bottom: 890 } : { top: 760, bottom: 790 },
+      )
+      await click(switchFor(host, 'Mist'))
+      expect(scroller(host).scrollTop).toBe(90)
+    })
+
+    it('does not scroll when the opened effect is already wholly in view, nor when one is switched off', async () => {
+      const { host } = await render()
+      let at = { top: 300, bottom: 430 }
+      boxWithRow(() => at)
+      await click(switchFor(host, 'Mist'))
+      expect(scroller(host).scrollTop).toBe(0)
+      at = { top: 760, bottom: 890 }
+      await click(switchFor(host, 'Mist'))
+      expect(scroller(host).scrollTop).toBe(0)
+    })
+
+    it('keeps where the box was scrolled to while another of the image’s tabs is open', async () => {
+      const { host, setOpen } = await render()
+      const box = scroller(host)
+      // As a browser does it: a box whose effects are not drawn (the renderer being loaded again
+      // as the tab opens) is too short to be scrolled, and says so with a scroll of its own.
+      let at = 0
+      Object.defineProperty(box, 'scrollTop', {
+        get: () => (box.querySelector('[data-effect]') ? at : 0),
+        set: (to: number) => {
+          at = box.querySelector('[data-effect]') ? to : 0
+          box.dispatchEvent(new Event('scroll'))
+        },
+        configurable: true,
+      })
+      await act(async () => {
+        box.scrollTop = 120
+      })
+      await setOpen(false)
+      // A browser forgets the offset of a box that is not shown.
+      await act(async () => {
+        box.scrollTop = 0
+      })
+      await setOpen(true)
+      expect(box.scrollTop).toBe(120)
+    })
+
+    it('fits the picture below where it starts, without the room below the tabs that would scroll the page', async () => {
+      layout({ window: 500 })
+      const tabs = document.createElement('div')
+      tabs.className = 'job-tabs'
+      document.body.append(tabs)
+      cleanups.push(() => tabs.remove())
+      const { host } = await render()
+      const room = host
+        .querySelector<HTMLElement>('.movement-picture')!
+        .style.getPropertyValue('--movement-room')
+      // 500 less the 270 above, not the 480 the tabs would give.
+      expect(room).toBe('240px')
+    })
   })
 
   it('has an empty stage with Go to Make when there is no picture at all, still listing the effects', async () => {

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test'
-import { movementRoom, MOVEMENT_MIN_ROOM, MOVEMENT_TABS_ROOM } from './movementRoom'
+import {
+  movementRoom,
+  movementSideRoom,
+  MOVEMENT_MIN_ROOM,
+  MOVEMENT_TABS_ROOM,
+} from './movementRoom'
 
 describe('the room the window leaves for the Movement stage (as-0234)', () => {
   it('is the window less what is above the stage and what is kept below it', () => {
@@ -34,5 +39,19 @@ describe('the room the window leaves for the Movement stage (as-0234)', () => {
       expect(room).toBeGreaterThanOrEqual(was)
       was = room
     }
+  })
+})
+
+describe('the height of the Movement list’s own box beside the picture (as-uwoi)', () => {
+  it('runs from where the picture starts to the window’s bottom, less what is kept below it', () => {
+    expect(movementSideRoom({ windowHeight: 800, top: 270, below: 46, column: 300 })).toBe(484)
+  })
+
+  it('never ends past the window: a fraction of a pixel is cut off', () => {
+    expect(movementSideRoom({ windowHeight: 800, top: 270.5, below: 46, column: 0 })).toBe(483)
+  })
+
+  it('is never shorter than the picture column, in a window too short for that', () => {
+    expect(movementSideRoom({ windowHeight: 400, top: 270, below: 46, column: 290 })).toBe(290)
   })
 })

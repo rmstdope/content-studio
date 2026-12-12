@@ -43,7 +43,8 @@ import {
   type SpotControls,
 } from './MotionControls'
 import { MotionStage, type StageEffect } from './MotionStage'
-import { movementRoom } from './movementRoom'
+import { movementRoom, movementSideRoom } from './movementRoom'
+import { scrollWithin } from '../../scrollWithin'
 import { clampFloat, readFloat, writeFloat, type FloatPlace } from './floatPlace'
 import { SpotOverlay } from './SpotOverlay'
 import { off } from '../../off'
@@ -154,41 +155,95 @@ export function MovementPanel({
   // Where the person left the full-screen panel (null: the top right), remembered on this computer.
   const [place, setPlace] = useState<FloatPlace | null>(() => readFloat())
   const column = useRef<HTMLDivElement>(null)
+  // The list beside the picture: its own scrolling box, as tall as the window.
+  const side = useRef<HTMLDivElement>(null)
   // The stage's room: what the window leaves below where the frame starts on the page, less the
   // caption and its gap and the panel's bottom padding. Read from the nodes as they are now, so it
   // is right after the panel's parts come and go; worked out after every render and every resize.
+  // With the list beside the picture the page is not to scroll: everything under the panel is left
+  // below the stage too, and the list's box is given the height the window leaves it.
   const fit = useRef(() => {})
   fit.current = () => {
     const el = column.current
     const frame = el?.querySelector<HTMLElement>('.movement-frame')
-    if (!el || !frame) return
-    // The page may scroll inside a container, so the frame's place on the page is its place on
+    const box = side.current
+    if (!el || !frame || !box) return
+    // The page may scroll inside a container, so a node's place on the page is its place on
     // the screen plus how far each ancestor has scrolled.
-    const onScreen = frame.getBoundingClientRect().top
     let scrolled = 0
     for (let up = el.parentElement; up; up = up.parentElement) scrolled += up.scrollTop
-    const top = onScreen + scrolled
+    const onPage = (node: Element) => node.getBoundingClientRect().top + scrolled
+    // The stylesheet decides where the list goes; here it is only asked: below, it starts lower.
+    const beside = box.getBoundingClientRect().top - el.getBoundingClientRect().top <= 1
+    const paddingBelow = (node: Element) => {
+      const style = getComputedStyle(node)
+      return (parseFloat(style.paddingBottom) || 0) + (parseFloat(style.borderBottomWidth) || 0)
+    }
+    let under = 0
+    if (beside) {
+      for (let up = el.parentElement; up; up = up.parentElement) under += paddingBelow(up)
+    }
     // The image's tabs, when the stage starts too low to fit: the room is then what is below them.
-    const tabs = document.querySelector<HTMLElement>('.job-tabs')
+    // Beside the list it is not: that room is only reached by scrolling the page.
+    const tabs = beside ? null : document.querySelector<HTMLElement>('.job-tabs')
     const caption = el.querySelector<HTMLElement>('.movement-caption')
     const gap = parseFloat(getComputedStyle(el).rowGap) || 0
-    const pad = parseFloat(getComputedStyle(el.closest('.panel') ?? el).paddingBottom) || 0
+    const pad = beside
+      ? under
+      : parseFloat(getComputedStyle(el.closest('.panel') ?? el).paddingBottom) || 0
     const below = (caption ? caption.offsetHeight + gap : 0) + pad
     el.style.setProperty(
       '--movement-room',
       `${movementRoom({
         windowHeight: window.innerHeight,
-        top,
+        top: onPage(frame),
         below,
-        ...(tabs && { tabs: tabs.getBoundingClientRect().top + scrolled }),
+        ...(tabs && { tabs: onPage(tabs) }),
+      })}px`,
+    )
+    if (!beside) {
+      box.style.removeProperty('--movement-side-height')
+      return
+    }
+    box.style.setProperty(
+      '--movement-side-height',
+      `${movementSideRoom({
+        windowHeight: window.innerHeight,
+        top: onPage(el),
+        below: under,
+        column: el.offsetHeight,
       })}px`,
     )
   }
   useLayoutEffect(() => fit.current())
+  // Where the list's box was scrolled to, kept while another tab is open (a box not shown forgets
+  // it), and the effect just switched on there, to be scrolled into view once its sliders are drawn.
+  const scrolledTo = useRef(0)
+  const reveal = useRef<string | null>(null)
+  // Opening the tab loads the renderer again, and the list is short until it has: the place is
+  // given back each time the effects are there, and nothing the box says until then is remembered.
+  const listed = open && motion.status !== 'loading'
+  useLayoutEffect(() => {
+    if (listed && side.current) side.current.scrollTop = scrolledTo.current
+  }, [listed])
+  useLayoutEffect(() => {
+    const type = reveal.current
+    if (!type) return
+    reveal.current = null
+    scrollWithin(side.current?.querySelector(`[data-effect="${CSS.escape(type)}"]`), side.current)
+  })
   useEffect(() => {
     const onResize = () => fit.current()
     window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
+    // What is above the tab (a notice, a list of problems unfolded) can change where it starts
+    // without a render here or a resize of the window.
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null
+    const page = column.current?.closest('.content')
+    for (const part of page ? [...page.children] : []) watch?.observe(part)
+    return () => {
+      window.removeEventListener('resize', onResize)
+      watch?.disconnect()
+    }
   }, [])
   const reduced = asksForReducedMotion()
 
@@ -343,6 +398,7 @@ export function MovementPanel({
         settings: { ...startSettings(type), ...was?.settings },
       },
     })
+    if (on && !full) reveal.current = type.type
     persist()
   }
   const onSetting = (type: EffectType, setting: EffectSetting, value: number) => {
@@ -1050,6 +1106,7 @@ export function MovementPanel({
             <div
               ref={wrap}
               className={full ? 'movement-wrap movement-wrap-full' : 'movement-wrap'}
+              data-empty={!full && (picture === null || !chosen.known) ? true : undefined}
               style={
                 full
                   ? picture !== null && chosen.known
@@ -1057,8 +1114,8 @@ export function MovementPanel({
                     : undefined
                   : ({
                       aspectRatio: `${row.width} / ${row.height}`,
-                      // Only a picture is fitted to the window; the empty and "not known" stages stay as wide as the column.
-                      ...(picture !== null && chosen.known && { '--ar': row.width / row.height }),
+                      // Fitted to the window, the empty and "not known" stages too: beside the list the page is not to scroll.
+                      '--ar': row.width / row.height,
                     } as CSSProperties)
               }
             >
@@ -1194,7 +1251,15 @@ export function MovementPanel({
           </div>
           {caption !== null && <p className="muted movement-caption">{caption}</p>}
         </div>
-        <div className="movement-side">{controls(spotControls)}</div>
+        <div
+          ref={side}
+          className="movement-side"
+          onScroll={(event) => {
+            if (listed) scrolledTo.current = event.currentTarget.scrollTop
+          }}
+        >
+          {controls(spotControls)}
+        </div>
       </div>
     </section>
   )
