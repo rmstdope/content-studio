@@ -16,6 +16,8 @@ import {
   heldTakeTime,
   stillWaiting,
   refusedSentence,
+  canRefuseWrites,
+  refusingWrites,
 } from '../../test/helpers'
 import { WriteRefused } from './files'
 import { setImageAreaBox, setImageWords } from './imageEdits'
@@ -2145,6 +2147,76 @@ describe('what a view shows while a take’s time is being kept', () => {
     } finally {
       held.release()
       held.restore()
+    }
+  })
+})
+
+describe('a game version that cannot be written', () => {
+  const GAME = 'content-studio/cache/image-takes/inn/1.game.png'
+  const next = ['#00ff00', '#0000ff']
+
+  /** A take of `inn`, then another palette, so choosing or bringing it makes its game version again. */
+  async function oldLook() {
+    const s = setup()
+    await s.takes.make(s.file, 'inn', { count: 1 })
+    await s.settled('inn')
+    writeStyle(s.root, { ...STYLE, palette: next })
+    return s
+  }
+
+  it.skipIf(!canRefuseWrites)('is answered by the one sentence and logged on choose', async () => {
+    const s = await oldLook()
+    const { answer, logged } = await refusingWrites(join(s.root, dirname(GAME)), () =>
+      s.takes.choose(s.file, 'inn', 1),
+    )
+    expect(answer).toEqual({
+      ok: false,
+      message: `Take 1 could not be brought to the game's look: ${refusedSentence(GAME)}.`,
+    })
+    expect(logged).toEqual([['bringing the take to the look failed', expect.any(WriteRefused)]])
+  })
+
+  it.skipIf(!canRefuseWrites)(
+    'is reported by the run that brings everything to the look, and logged',
+    async () => {
+      const s = await oldLook()
+      const { answer, logged } = await refusingWrites(join(s.root, dirname(GAME)), () =>
+        takes_bringAll(s, { palette: next }),
+      )
+      expect(answer!.failed).toEqual([{ id: 'inn', reason: `${refusedSentence(GAME)}.` }])
+      expect(logged).toEqual([['bringing the take to the look failed', expect.any(WriteRefused)]])
+    },
+  )
+
+  it.skipIf(!canRefuseWrites)(
+    'and a board that cannot be written in that run is logged too',
+    async () => {
+      const s = await oldLook()
+      const { answer, logged } = await refusingWrites(
+        join(s.root, 'content-studio/cache/images'),
+        () => takes_bringAll(s, { palette: next }),
+      )
+      expect(answer!.failed).toEqual([
+        { id: 'inn', reason: `${refusedSentence('content-studio/cache/images/inn.json')}.` },
+      ])
+      expect(logged).toEqual([
+        ['bringing the image to the new look failed', expect.any(WriteRefused)],
+      ])
+    },
+  )
+
+  it('of a take just made leaves it as the model made it, and is logged', async () => {
+    const s = setup()
+    mkdirSync(join(s.root, GAME), { recursive: true })
+    const logged = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await s.takes.make(s.file, 'inn', { count: 1 })
+      await s.settled('inn')
+      expect(logged.mock.calls).toEqual([
+        ['bringing the take to the look failed', expect.any(WriteRefused)],
+      ])
+    } finally {
+      logged.mockRestore()
     }
   })
 })

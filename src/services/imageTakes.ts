@@ -480,7 +480,8 @@ export function createImageTakes({
   /**
    * The game's version of take `n`: the model's stored picture brought to the look, written beside
    * it. Returns the PNG, or the sentence saying why it could not be made ('missing' when the model's
-   * picture is gone). It changes no board.
+   * picture is gone). It changes no board. A write that is refused is a `WriteRefused`, which the
+   * caller answers.
    */
   async function renderGame(found: Found, n: number): Promise<Uint8Array | { error: string }> {
     if (!found.look) return { error: found.row.look.error ?? "The game's look cannot be used." }
@@ -492,13 +493,14 @@ export function createImageTakes({
     } catch {
       return { error: 'missing' }
     }
+    let png: Uint8Array
     try {
-      const png = encodePng(bringToLook(decodePng(source), found.look, found.row))
-      await writeOrRefuse(found.root, gameOf(found.id, n), png)
-      return png
+      png = encodePng(bringToLook(decodePng(source), found.look, found.row))
     } catch (error) {
       return { error: describeFailure(error) }
     }
+    await writeOrRefuse(found.root, gameOf(found.id, n), png)
+    return png
   }
 
   /** Brings a take just made to the look and notes it on the board; a take that cannot be stays as the model made it. */
@@ -506,8 +508,10 @@ export function createImageTakes({
     const key = found.row.look.key
     try {
       if (!key) return
-      const made = await renderGame(found, n)
-      if ('error' in made) return
+      const made = await renderGame(found, n).catch(
+        refusalAnswer('bringing the take to the look failed', (sentence) => sentence),
+      )
+      if ('ok' in made || 'error' in made) return
       await changeBoard(found, (board) => {
         const take = board.takes.find((t) => t.n === n)
         if (take) take.look = key
@@ -675,7 +679,13 @@ export function createImageTakes({
           if (!exists && take.n !== chosen?.take) continue
           const there = await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists()
           if (take.look === key && there && take.n !== chosen?.take) continue
-          const made = await renderGame(found, take.n)
+          const made = await renderGame(found, take.n).catch(
+            refusalAnswer('bringing the take to the look failed', (sentence) => `${sentence}.`),
+          )
+          if ('ok' in made) {
+            failure ??= made.message
+            continue
+          }
           if ('error' in made) {
             failure ??= made.error
             continue
@@ -1042,7 +1052,15 @@ export function createImageTakes({
                 .bytes()
                 .catch(() => null)
             : null
-        const png = stored ?? (await renderGame(found, n))
+        const png =
+          stored ??
+          (await renderGame(found, n).catch(
+            refusalAnswer(
+              'bringing the take to the look failed',
+              (sentence) => `Take ${n} could not be brought to the game's look: ${sentence}.`,
+            ),
+          ))
+        if ('ok' in png) return png
         if ('error' in png) {
           return {
             ok: false,
@@ -1302,8 +1320,13 @@ export function createImageTakes({
       void (async () => {
         for (const id of ids) {
           try {
-            const failure = await bringImage(projectFile, id)
-            if (failure) run.failed.push({ id, reason: failure })
+            const failure = await bringImage(projectFile, id).catch(
+              refusalAnswer('bringing the image to the new look failed', (s) => `${s}.`),
+            )
+            if (failure) {
+              const reason = typeof failure === 'string' ? failure : failure.message
+              run.failed.push({ id, reason })
+            }
           } catch (error) {
             run.failed.push({ id, reason: describeFailure(error) })
           }
