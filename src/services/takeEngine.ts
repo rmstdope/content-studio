@@ -54,6 +54,20 @@ export class BoardUnusable extends Error {
   }
 }
 
+/**
+ * A take's file, for every read, write and removal of one: `path` in the project (what a write
+ * takes, and names when it is refused) and `file` on disk, which `resolveInRoot` keeps inside the
+ * project root whatever the folder and the name say.
+ */
+export function takePath(
+  root: string,
+  folder: string,
+  name: string,
+): { path: string; file: string } {
+  const path = `${folder}/${name}`
+  return { path, file: resolveInRoot(root, path) }
+}
+
 /** The refusal of takes whose numbers cannot be reserved, naming what was to be made. */
 export function noneMade(noun: string, reason: string): string {
   return `No ${noun} were made: ${reason}.`

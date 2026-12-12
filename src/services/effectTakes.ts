@@ -50,7 +50,7 @@ import { readEffects } from './effectsLists'
 import type { EffectGenerator } from './effects'
 import type { EffectHealthStore } from './effectHealth'
 import { gpuInUse, gpuQueue, GPU, holdGpu } from './gpu'
-import { createTakeEngine, type BoardAccess, type TakeEntry } from './takeEngine'
+import { createTakeEngine, takePath, type BoardAccess, type TakeEntry } from './takeEngine'
 import { refusalAnswer, refusalSentence, writeOrRefuse } from './files'
 import type { CommitResult } from './musicClips'
 import { createSerial, type Serial } from './serial'
@@ -384,7 +384,7 @@ export function createEffectTakes({
         }
         await engine.save(projectFile, found.id, accessOf(found), {
           root: found.root,
-          path: `${found.folder}/${fileOf(made)}`,
+          path: takePath(found.root, found.folder, fileOf(made)).path,
           bytes,
           stop,
           change(board) {
@@ -490,7 +490,9 @@ export function createEffectTakes({
         if (chosen?.take === take.n && chosen.fp === take.hash) {
           let wav: Uint8Array
           try {
-            wav = new Uint8Array(await Bun.file(join(found.root, found.folder, name)).arrayBuffer())
+            wav = new Uint8Array(
+              await Bun.file(takePath(found.root, found.folder, name).file).arrayBuffer(),
+            )
           } catch {
             return { ok: false, message: `That take’s sound is gone, so it cannot be ${verb}.` }
           }
@@ -567,7 +569,7 @@ export function createEffectTakes({
       const takes: EffectTakeView[] = []
       let inGame: number | null = null
       for (const take of board.takes) {
-        const path = join(root, folder, fileOf(take))
+        const path = takePath(root, folder, fileOf(take)).file
         if (!(await Bun.file(path).exists())) continue
         const loops = Boolean(take.inputs.loops)
         const trimmable =
@@ -724,7 +726,7 @@ export function createEffectTakes({
         ),
       )
       if (!outcome || !('dropped' in outcome)) return outcome
-      await rm(resolveInRoot(found.root, `${found.folder}/${fileOf(outcome.dropped)}`), {
+      await rm(takePath(found.root, found.folder, fileOf(outcome.dropped)).file, {
         force: true,
       })
       return { ok: true }
@@ -751,7 +753,9 @@ export function createEffectTakes({
         }
         let wav: Uint8Array
         try {
-          wav = new Uint8Array(await Bun.file(join(found.root, found.folder, name)).arrayBuffer())
+          wav = new Uint8Array(
+            await Bun.file(takePath(found.root, found.folder, name).file).arrayBuffer(),
+          )
         } catch {
           return { ok: false, message: 'That take’s sound is gone, so it cannot be chosen.' }
         }
@@ -828,7 +832,7 @@ export function createEffectTakes({
           const sound = async () => {
             try {
               return new Uint8Array(
-                await Bun.file(join(found.root, found.folder, name)).arrayBuffer(),
+                await Bun.file(takePath(found.root, found.folder, name).file).arrayBuffer(),
               )
             } catch {
               return null
@@ -1065,7 +1069,7 @@ export function createEffectTakes({
       if (!TAKE_FILE.test(name)) return null
       const found = await resolve(projectFile, id)
       if (!found || !('inputs' in found)) return null
-      const file = join(found.root, found.folder, name)
+      const { file } = takePath(found.root, found.folder, name)
       return (await Bun.file(file).exists()) ? file : null
     },
   }
