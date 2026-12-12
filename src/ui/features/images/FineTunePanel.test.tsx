@@ -677,6 +677,18 @@ describe('looking at, dropping and using fine-tunes', () => {
       expect(line(host)).toBe('Take 4 is in the game now. Left out of date: the image style. Close')
     })
 
+    it('says the studio line alone when Undo accept reaches no studio', async () => {
+      const { host } = await render(ready, (p) => {
+        if (p.endsWith('/unaccept')) throw new TypeError('Failed to fetch')
+        return used({ accepted: true, behind: ['the style'] })
+      })
+      await choose(host, 1)
+      await settle()
+      await act(async () => button(host, 'Undo accept')!.click())
+      await settle()
+      expect(host.querySelector('.adopt-error')?.textContent).toBe(LINE)
+    })
+
     it('keeps Undo accept and says why in red when it failed', async () => {
       const { host } = await render(ready, (p) =>
         p.endsWith('/unaccept')

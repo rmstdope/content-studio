@@ -61,6 +61,7 @@ import { Problems } from '../../components/Problems'
 import { EditModelMenu } from './EditModelMenu'
 import { scrollWithin } from '../../scrollWithin'
 import { orStudioStopped } from '../../studioStopped'
+import { unlessStopped } from '../../studioStopped'
 
 /** How many fine-tunes one press can make. */
 const MAX_AT_ONCE = 10
@@ -148,7 +149,11 @@ function CameAccepted({
   return (
     <>
       <span>{acceptedLineText(answer.behind, answer.from, actName, change)}</span>
-      {undoError !== null && <span className="adopt-error">{undoAcceptFailedText(undoError)}</span>}
+      {undoError !== null && (
+        <span className="adopt-error">
+          {unlessStopped(undoError, undoAcceptFailedText(undoError))}
+        </span>
+      )}
     </>
   )
 }

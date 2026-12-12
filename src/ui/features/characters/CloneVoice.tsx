@@ -21,6 +21,7 @@ import { off } from '../../off'
 import { routeHref } from '../../route'
 import { CLONING, cloneReasons } from '../../voiceOffText'
 import { containerKeys } from '../../components/containerKeys'
+import { unlessStopped } from '../../studioStopped'
 
 /** A file chosen for the voice, with its length read in the browser (null: not audio). */
 interface Chosen extends Recording {
@@ -277,8 +278,10 @@ export function CloneVoice({
         {cannotSpeak && !confirming ? (
           <>
             <span className="adopt-error">
-              The voice was made, but Fish will not speak with it on your account: {sample.error}. A
-              private voice may need a paid Fish account.
+              {unlessStopped(
+                sample.error,
+                `The voice was made, but Fish will not speak with it on your account: ${sample.error}. A private voice may need a paid Fish account.`,
+              )}
             </span>
             <div className="clone-actions">
               <button ref={closeButton} className="btn" type="button" onClick={close}>
@@ -415,9 +418,12 @@ export function CloneVoice({
       </label>
       {refused && (
         <span className="adopt-error">
-          {refused.made === 'no'
-            ? `Fish Audio could not make the voice: ${refused.message}. Nothing was made; your recordings are still here.`
-            : `Cloning did not finish: ${refused.message}. The voice may or may not have been made on your Fish account; your recordings are still here.`}
+          {unlessStopped(
+            refused.message,
+            refused.made === 'no'
+              ? `Fish Audio could not make the voice: ${refused.message}. Nothing was made; your recordings are still here.`
+              : `Cloning did not finish: ${refused.message}. The voice may or may not have been made on your Fish account; your recordings are still here.`,
+          )}
         </span>
       )}
       {cloning && (

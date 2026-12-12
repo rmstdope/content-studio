@@ -8,6 +8,7 @@ import type { ImagePatchesView } from '../../../core/imagePatches'
 import { valuesInEveryWindow } from '../../../../test/stylesheet'
 import { mountPager } from '../../../../test/besidePager'
 import { drawnSize, SAME_SIZE } from '../../../../test/pictureSize'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 import { settle } from '../../../../test/settle'
 
@@ -1165,6 +1166,15 @@ describe('the point of a box', () => {
     )
     expect(at(dotOf(host, 'a')!)).toEqual([50, 50])
     expect(host.querySelector('.named-area-point-centre')).toBeNull()
+  })
+
+  it('says the studio line alone when the box is saved to no studio', async () => {
+    const { host, stage } = await render([placedAt('a', box)])
+    globalThis.fetch = unreached
+    await act(async () => mainOf(host, 0).click())
+    await drag(stage!, [130, 70], [110, 60], dotOf(host, 'a')!)
+    await settle()
+    expect(host.querySelector('[role="alert"]')!.textContent).toBe(LINE)
   })
 
   it('says how to choose where What’s there marks the area', async () => {

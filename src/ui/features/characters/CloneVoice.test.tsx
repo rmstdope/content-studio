@@ -1,5 +1,6 @@
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -92,6 +93,52 @@ describe('CloneVoice', () => {
       ),
     )
     expect(page.form()).toBeNull()
+  })
+
+  /** Makes every chosen file read as `seconds` of speech, until the test ends. */
+  const audioOf = (seconds: number) => {
+    const global = globalThis as { OfflineAudioContext?: unknown }
+    const real = global.OfflineAudioContext
+    global.OfflineAudioContext = class {
+      decodeAudioData = async () => ({ duration: seconds })
+    }
+    return () => void (global.OfflineAudioContext = real)
+  }
+
+  /** Names the voice, ticks the permission and presses Clone voice, with `answer` from then on. */
+  const clone = async (answer: typeof fetch) => {
+    const { container } = page
+    const name = container.querySelector<HTMLInputElement>('input.search')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'Ada')
+      name.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await act(() => container.querySelector<HTMLInputElement>('.clone-permit input')!.click())
+    globalThis.fetch = answer
+    await act(() => container.querySelector<HTMLButtonElement>('button[type=submit]')!.click())
+    await settle()
+    await settle()
+  }
+
+  it('says the studio line alone when the voice is cloned on no studio', async () => {
+    const restore = audioOf(30)
+    page = await cloneForm(['one.wav'])
+    await clone(unreached)
+    expect(page.container.querySelector('form .adopt-error')?.textContent).toBe(LINE)
+    restore()
+  })
+
+  it('says the studio line alone when the new voice’s sample is asked of no studio', async () => {
+    const restore = audioOf(30)
+    page = await cloneForm(['one.wav'])
+    await clone(((url: string) =>
+      url.includes('/takes')
+        ? unreached(url)
+        : Promise.resolve(
+            Response.json({ ok: true, voice: { id: 'v1', name: 'Ada' } }),
+          )) as typeof fetch)
+    expect(page.container.querySelector('.adopt-error')?.textContent).toBe(LINE)
+    restore()
   })
 
   it('closes on Escape after a press on a spot in the form that is not a control', async () => {
