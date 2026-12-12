@@ -552,6 +552,23 @@ async function showRefusing(
 /** A read of the takes that fails. */
 const unreadable = () => new Response('', { status: 500 })
 
+describe('a Choose or Drop while the studio is stopped', () => {
+  const stopped = 'The studio is not running. Start content-studio again in the terminal.'
+  const unreached = () => {
+    throw new TypeError('Failed to fetch')
+  }
+
+  for (const action of ['Choose', 'Drop']) {
+    it(`says so under the comparison after a ${action}, not the browser’s words`, async () => {
+      const s = await showRefusing(view({ takes: three }), unreached, { reread: unreached })
+      await s.click(s.button(action))
+      await s.settle()
+      expect(s.container.querySelector('.adopt-error')?.textContent).toBe(stopped)
+      expect(s.text()).not.toContain('Failed to fetch')
+    })
+  }
+})
+
 describe('a refused Choose and the take compared', () => {
   const refused = 'Take could not be brought to the game’s look.'
   const refusal = () => Response.json({ ok: false, message: refused }, { status: 409 })

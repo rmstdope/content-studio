@@ -1709,6 +1709,11 @@ entry, so the chosen picture counts as made from them and the image is up to dat
 picture; a changed size needs a new take, so the notice says so and offers no Accept, and the
 service refuses it (409), as it does an image with nothing changed or none chosen.
 
+**A stopped studio** (as-gbdc). A Choose, a Drop or an Accept undone on an image take whose request
+reaches no studio says "The studio is not running. Start content-studio again in the terminal." in
+place of the browser's "Failed to fetch" (`fetchStudio` in `ui/api/core.ts`; an answered failure
+keeps its own words).
+
 **An accept stays with its take** (as-9ymz, `docs/ui/as-9ymz-accept-remembered.html`). While a take is
 in the game, the lock alone says what it was accepted for. When the lock's entry is about to be
 replaced or removed (a choose, which includes History, Z, the Takes list and the same take brought to

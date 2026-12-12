@@ -11,6 +11,19 @@ import type { ImageMakingSummary } from '../../core/imageTakes'
 import { type Figures } from '../../core/takeTimes'
 import { useEffect, useRef } from 'react'
 
+/**
+ * `fetch` to the studio, for a request whose failure a person reads: one that reaches no studio
+ * (`fetch` rejects with a TypeError) says so and what to do, not in the browser's words.
+ */
+export async function fetchStudio(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(path, init)
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error
+    throw new Error('The studio is not running. Start content-studio again in the terminal.')
+  }
+}
+
 /** Reads a JSON answer of the studio's API, throwing when the answer is not a success. */
 export async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(path)
