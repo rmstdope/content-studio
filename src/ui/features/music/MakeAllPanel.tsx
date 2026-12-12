@@ -4,6 +4,7 @@ import { planMakeAll, TAKES_EACH } from '../../../core/musicMakeAll'
 import { musicModel } from '../../../core/musicModels'
 import {
   notStartedLine,
+  stopFailedLine,
   useMakeAll,
   useMakeAllBatch,
   useMusicMaking,
@@ -272,7 +273,7 @@ export function MakeAllPanel({
       {question}
       {stop.isError && busy && (
         <p className="make-all-error" role="alert">
-          The takes could not be stopped. They are still being made; try again.
+          {stopFailedLine(stop.error)}
         </p>
       )}
       {make.isError && (

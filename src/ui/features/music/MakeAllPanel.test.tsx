@@ -589,3 +589,26 @@ describe('Make takes for every stinger with no chosen take', () => {
     })
   })
 })
+
+describe('Make all and Stop all while the studio is stopped', () => {
+  const stoppedStudio = 'The studio is not running. Start content-studio again in the terminal.'
+
+  /** A fetch that reaches no studio, as the browser words it. */
+  const unreached = () => Promise.reject(new TypeError('Failed to fetch'))
+
+  it('says so after Make all, not that the takes could not be started', async () => {
+    const page = render(four)
+    globalThis.fetch = unreached as unknown as typeof fetch
+    await page.press('Make 4 takes each')
+    await page.press('Make 8 takes')
+    expect(page.container.querySelector('[role="alert"]')?.textContent).toBe(stoppedStudio)
+  })
+
+  it('says so after Stop all', async () => {
+    const page = render(four, { making: { forest: { takes: 3, left: 600, failed: 0 } } })
+    globalThis.fetch = unreached as unknown as typeof fetch
+    await page.press('Stop all')
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(page.container.querySelector('[role="alert"]')?.textContent).toBe(stoppedStudio)
+  })
+})

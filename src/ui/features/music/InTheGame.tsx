@@ -3,7 +3,7 @@ import type { TrackRow } from '../../../core/music'
 import { envelopePoints, fadesLine, heardAs, type Fades } from '../../../core/fades'
 import { inTheGame, unchooseFailure, unchooseQuestion } from '../../../core/musicChoose'
 import type { MusicTakesView, TakeView } from '../../../core/musicTake'
-import { useChooseTake, useUnchooseTake } from '../../api'
+import { StudioStopped, useChooseTake, useUnchooseTake } from '../../api'
 import { closeFadesFirst, WAIT_FOR_CHANGE } from '../../musicTakesText'
 import { off } from '../../off'
 import { Confirm } from '../../components/Confirm'
@@ -221,15 +221,18 @@ export function InTheGame({
     (state.kind === 'take' || state.kind === 'unknown') &&
     (failed || unchoose.isError) &&
     actions.shows('unchoose')
-      ? unchooseFailure(
-          asked,
-          !failed
-            ? (unchoose.error?.message ?? '')
-            : 'message' in failed
-              ? failed.message
-              : `${failed.file} could not be read`,
-          Boolean(failed && 'gameChanged' in failed),
-        )
+      ? // A studio that is not running has its own line, the same after every take action.
+        unchoose.error instanceof StudioStopped
+        ? unchoose.error.message
+        : unchooseFailure(
+            asked,
+            !failed
+              ? (unchoose.error?.message ?? '')
+              : 'message' in failed
+                ? failed.message
+                : `${failed.file} could not be read`,
+            Boolean(failed && 'gameChanged' in failed),
+          )
       : null
   const cls =
     state.kind === 'nothing'

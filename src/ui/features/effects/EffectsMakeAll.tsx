@@ -8,7 +8,6 @@ import {
   type EffectModelState,
 } from '../../../core/effectModels'
 import {
-  EFFECTS_STOP_FAILED,
   MAKE_ALL_TAKES,
   batchSummary,
   leftOutLines,
@@ -22,6 +21,7 @@ import {
 } from '../../../core/effectsMakeAll'
 import {
   notStartedLine,
+  stopFailedLine,
   useEffectModels,
   useEffectsBatch,
   useEffectsMaking,
@@ -100,7 +100,7 @@ export function EffectsMakeAll({ effects }: { effects: EffectsSummary }) {
         </p>
         {stopAll.isError && (
           <span className="adopt-error" role="alert">
-            {EFFECTS_STOP_FAILED}
+            {stopFailedLine(stopAll.error)}
           </span>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import { MakeAllRefused, makeAllActions, notStartedLine } from './batchHooks'
+import { MakeAllRefused, makeAllActions, notStartedLine, stopFailedLine } from './batchHooks'
+import { StudioStopped } from './core'
 import { sendTake } from './takeHooks'
 
 describe('makeAllActions', () => {
@@ -57,5 +58,20 @@ describe('notStartedLine', () => {
         'The takes could not be started. Nothing was made; try again.',
       )
     }
+  })
+})
+
+describe('with the studio stopped', () => {
+  const stopped = 'The studio is not running. Start content-studio again in the terminal.'
+
+  it('says so for a press that started nothing and for a Stop all that failed', () => {
+    expect(notStartedLine(new StudioStopped())).toBe(stopped)
+    expect(stopFailedLine(new StudioStopped())).toBe(stopped)
+  })
+
+  it('keeps the Stop all line for a studio that answered a failure', () => {
+    expect(stopFailedLine(new Error('stopping the takes answered 500'))).toBe(
+      'The takes could not be stopped. They are still being made; try again.',
+    )
   })
 })

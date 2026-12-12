@@ -1709,10 +1709,13 @@ entry, so the chosen picture counts as made from them and the image is up to dat
 picture; a changed size needs a new take, so the notice says so and offers no Accept, and the
 service refuses it (409), as it does an image with nothing changed or none chosen.
 
-**A stopped studio** (as-gbdc). A Choose, a Drop or an Accept undone on an image take whose request
-reaches no studio says "The studio is not running. Start content-studio again in the terminal." in
-place of the browser's "Failed to fetch" (`fetchStudio` in `ui/api/core.ts`; an answered failure
-keeps its own words).
+**A stopped studio** (as-gbdc, as-a4e5). A take action whose request reaches no studio says "The
+studio is not running. Start content-studio again in the terminal." in place of the browser's "Failed
+to fetch" (`fetchStudio` in `ui/api/core.ts`; an answered failure keeps its own words). That holds
+for every take action sent by `sendTake` (`ui/api/takeHooks.ts`: images, music and sound effects,
+Make all and Stop all among them) and for Choose, Drop and Accept undone on an image take. Where a
+page words a failure itself (Make all, Stop all, Un-choose on a track or an effect, Choose and Drop
+on an effect), it shows that line in place of its own words.
 
 **An accept stays with its take** (as-9ymz, `docs/ui/as-9ymz-accept-remembered.html`). While a take is
 in the game, the lock alone says what it was accepted for. When the lock's entry is about to be
@@ -2759,7 +2762,8 @@ way, so it keeps focus and its words. `useStopFocus` (`src/ui/components/useStop
 focus was on Stop all when the running line ends, whether by the stop or by the takes finishing, and then
 moves it to the summary's Close, or to the panel's button (the panel itself without one) when there is no
 summary; focus anywhere else is left alone. A refused or unreachable stop keeps the running line and Stop
-all and shows "The takes could not be stopped. They are still being made; try again." under the panel until
+all and shows "The takes could not be stopped. They are still being made; try again." (when it reached no
+studio, the line of **A stopped studio**) under the panel until
 the next press, the end of the takes, or a reload. Nothing is persisted.
 
 **An image's page in tabs** (as-kw3x.2; `ui/imageJobs.ts`, `ui/features/images/ImageJobTabs.tsx`, `docs/ui/as-kw3x-image-jobs.html`). Under the title and the notices the page has a row of tabs, Make, Fine-tune, Patches, Named areas and Movement (Patches and Named areas only when the game asks for them; Movement is last and on every image), each with its icon, a state chip (`imageJobTabs`: the chosen take, the unseen fine-tunes, patches chosen and areas placed, "making…" on a tab that is not open while its work runs) and its key 1 to 5 (`jobAtKey`, heard anywhere except in a field or menu and with Command, Control or Option held). The page opens on Make and remembers nothing. Every job's section stays mounted and the closed ones are `hidden`, so their state and running work survive a switch; `TakesSection`'s page-wide keys take `active` and act only in the open tab. The state is read from the same queries the sections use.

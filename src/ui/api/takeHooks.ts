@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Fades } from '../../core/fades'
+import { fetchStudio } from './core'
 
 /** One request to a medium's take routes: its path is relative to the address of the track, effect or image. */
 type TakeRequest = { method: string; path: string; body?: unknown }
@@ -88,10 +89,13 @@ export type TakeMedium = {
   alsoStale?: (id: string) => unknown[][]
 }
 
-/** Sends one take action to the track, effect or image at `base`; a status not tolerated is an error. */
+/**
+ * Sends one take action to the track, effect or image at `base`; a status not tolerated is an error,
+ * and a request that reaches no studio is a `StudioStopped`.
+ */
 export async function sendTake<V, R>(base: string, action: TakeAction<V>, value: V): Promise<R> {
   const { method, path, body } = action.request(value)
-  const response = await fetch(`${base}${path}`, {
+  const response = await fetchStudio(`${base}${path}`, {
     method,
     headers: { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),

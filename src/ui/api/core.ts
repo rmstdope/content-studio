@@ -11,16 +11,31 @@ import type { ImageMakingSummary } from '../../core/imageTakes'
 import { type Figures } from '../../core/takeTimes'
 import { useEffect, useRef } from 'react'
 
+/** A request that reached no studio, saying so and what to do. */
+export class StudioStopped extends Error {
+  constructor() {
+    super('The studio is not running. Start content-studio again in the terminal.')
+  }
+}
+
+/**
+ * The red line under a failed take action on a page with its own words for it: `line`, unless the
+ * request reached no studio, which is said instead.
+ */
+export function orStudioStopped(error: unknown, line: string): string {
+  return error instanceof StudioStopped ? error.message : line
+}
+
 /**
  * `fetch` to the studio, for a request whose failure a person reads: one that reaches no studio
- * (`fetch` rejects with a TypeError) says so and what to do, not in the browser's words.
+ * (`fetch` rejects with a TypeError) throws `StudioStopped`, not the browser's words.
  */
 export async function fetchStudio(path: string, init: RequestInit): Promise<Response> {
   try {
     return await fetch(path, init)
   } catch (error) {
     if (!(error instanceof TypeError)) throw error
-    throw new Error('The studio is not running. Start content-studio again in the terminal.')
+    throw new StudioStopped()
   }
 }
 

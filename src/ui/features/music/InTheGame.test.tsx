@@ -279,6 +279,17 @@ describe('Un-choose', () => {
     expect(document.activeElement).toBe(page.button('Un-choose') ?? null)
   })
 
+  it('says the studio is not running when the request reaches none', async () => {
+    globalThis.fetch = (() =>
+      Promise.reject(new TypeError('Failed to fetch'))) as unknown as typeof fetch
+    const page = chosen()
+    await click(page.button('Un-choose'))
+    await click(page.button('Un-choose'))
+    expect(page.block()!.querySelector('.adopt-error')?.textContent).toBe(
+      'The studio is not running. Start content-studio again in the terminal.',
+    )
+  })
+
   it('keeps the block and says why when it failed', async () => {
     answer = { ok: false, message: 'The disk is full.' }
     const page = chosen()
