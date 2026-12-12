@@ -333,9 +333,8 @@ export function createImagePatches({
 
   /** Edits a window of the image take around the marked area and saves what the edit changed as take `entry.n`. */
   function run(found: Found, entry: Entry, around: Pixels): Promise<void> {
-    // Whether the take is on the board, and the seconds it took from when it started making.
+    // Whether the take is on the board, to be brought to the look after its job.
     let saved = false
-    let took: number | null = null
     const unmark = () => engine.unmark(found.projectFile, found.engineId, entry.n)
     return engine
       .run(found.projectFile, found.engineId, entry, {
@@ -359,7 +358,7 @@ export function createImagePatches({
           )
           if (!made) return
           // Timed from when the take started making, so its wait for the GPU is not counted.
-          took = entry.state === 'making' ? (now() - entry.startedAt) / 1000 : null
+          const took = entry.state === 'making' ? (now() - entry.startedAt) / 1000 : null
           const saving: PatchTake = {
             n: entry.n,
             base: entry.base,
@@ -373,6 +372,7 @@ export function createImagePatches({
           // Marked before it is on the board, so the page never sees it between made and brought.
           engine.mark(found.projectFile, found.engineId, saving.n)
           const onBoard = await engine.save(found.projectFile, found.engineId, accessOf(found), {
+            entry,
             root: found.root,
             path: `${found.folder}/${entry.n}.png`,
             bytes: made.png,
@@ -383,11 +383,18 @@ export function createImagePatches({
               )
             },
             cleanup: unmark,
+            // In the board's turn, so a view never shows the take made with its time not yet
+            // recorded or its model still failed.
+            async written() {
+              failedModels.get(found.key)?.delete(entry.model)
+              if (took !== null) {
+                await recordTakeTime(found.projectFile, timeKeyOfEdit(entry.model), took).catch(
+                  () => {},
+                )
+              }
+            },
           })
-          if (!onBoard) return
-          saved = true
-          // With the entry's end, so a view never shows the take made and its model still failed.
-          failedModels.get(found.key)?.delete(entry.model)
+          if (onBoard) saved = true
         },
         failed() {
           // Called right after the entry shows failed with no await between, so a view never shows the failed take without its model's warning.
@@ -399,10 +406,8 @@ export function createImagePatches({
       })
       .then(async () => {
         if (!saved) return
-        // The take is on the board and no longer an entry; what is left to do cannot undo it.
+        // The take is made and marked until it is brought; what is left to do cannot undo it.
         try {
-          if (took !== null)
-            await recordTakeTime(found.projectFile, timeKeyOfEdit(entry.model), took)
           await bringTake(found, entry.n, entry.base, entry.under)
         } catch {
           // The take stays as the model made it.

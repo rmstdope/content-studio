@@ -17,6 +17,8 @@ import {
   takesUnderWay,
   tempRepo,
   refusedSentence,
+  heldTakeTime,
+  stillWaiting,
 } from '../../test/helpers'
 import type { EditModelId } from '../core/imageModels'
 import {
@@ -1943,5 +1945,24 @@ describe('a patch the game asks for on top of another', () => {
       await patches.unchoose(file, 'inn', 'door')
       expect(listed(root)).toEqual([])
     })
+  })
+})
+
+describe('what a view shows while a patch take’s time is being kept', () => {
+  it('shows the take only once its time is written', async () => {
+    const held = heldTakeTime()
+    try {
+      const { file, patches, work } = setup()
+      await patches.make(file, 'inn', 'door', { count: 1, area })
+      await held.asked
+      const view = patches.view(file, 'inn')
+      expect(await stillWaiting(view)).toBe(true)
+      held.release()
+      expect(await view).toMatchObject({ patches: [{ takes: [{ n: 1 }], making: [] }, {}] })
+      await work()
+    } finally {
+      held.release()
+      held.restore()
+    }
   })
 })

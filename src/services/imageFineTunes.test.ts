@@ -15,6 +15,8 @@ import {
   takesUnderWay,
   tempRepo,
   refusedSentence,
+  heldTakeTime,
+  stillWaiting,
 } from '../../test/helpers'
 import type { EditModelId } from '../core/imageModels'
 import type { FineTunesView } from '../core/imageFineTunes'
@@ -797,5 +799,24 @@ describe('the picture fine-tunes are made from', () => {
     await tunes.make(file, 'inn', { count: 1, words: 'x', area: null })
     await settled()
     expect(existsSync(join(root, 'content-studio/cache/take-times.json'))).toBe(false)
+  })
+})
+
+describe('what a view shows while a fine-tune’s time is being kept', () => {
+  it('shows the fine-tune only once its time is written', async () => {
+    const held = heldTakeTime()
+    try {
+      const { file, tunes, settled } = setup()
+      await tunes.make(file, 'inn', { count: 1, words: 'Add a cat', area })
+      await held.asked
+      const view = tunes.view(file, 'inn')
+      expect(await stillWaiting(view)).toBe(true)
+      held.release()
+      expect(await view).toMatchObject({ tunes: [{ n: 1 }], making: [] })
+      await settled()
+    } finally {
+      held.release()
+      held.restore()
+    }
   })
 })

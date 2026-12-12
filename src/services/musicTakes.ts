@@ -519,6 +519,7 @@ export function createMusicTakes({
           inputs,
         }
         await engine.save(projectFile, found.id, accessOf(found), {
+          entry,
           root: found.root,
           path: takePath(found.root, found.folder, fileOf(made)).path,
           bytes: shaped,

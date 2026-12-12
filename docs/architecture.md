@@ -216,15 +216,17 @@ reserved on a board, the one-at-a-time changes to a board, Stop, the summary of 
 medium marks as being brought to the look, what a view reads and the split it makes of the entries against the board. A view of a
 take board reads it only through `read` (as-16p4): the board in its turn, and at once copies of the entries, the marks and whatever else
 the medium keeps in memory about the takes, so it asks nothing of that state afterwards and never shows a take in a state it never had.
-It therefore waits for a change of that board under way (a Choose being encoded, an image being brought to a new look). The fine-tunes' view
-does not read through it yet. A medium gives it a board's reader and writer and the
+It therefore waits for a change of that board under way (a Choose being encoded, an image being brought to a new look).
+A medium gives it a board's reader and writer and the
 job that makes one take, and keeps what differs: its generator, its hash, its presses (per project for
 effects, per list for music, per act for images) and what choosing, trimming and fading do to the game's files. A board that cannot be saved when numbers are reserved comes back from `reserve` as the failed answer naming it (as-w2cq), so a medium never words it. A take's file in music and sound effects is named by the engine's `takePath` for every read, write and removal (as-0g9n), so `resolveInRoot` holds it in the project root. A fix to how takes
 are queued, made or shown is made there once. A fine-tune keeps its own batches (a press makes the
 fine-tunes of the picture in the game, one press at a time) and waits on the GPU queue as waiting, so its job
 tells the engine when the model starts (`queued`, `began`). Image patches (as-b45w) use it with the id `<image>\0<patch>` and keep their remake presses and the failed-model warnings. Images' own takes (as-tur0) use it with the image's id and keep their presses (per act).
 
-Saving a made take is the engine's too (`save`, as-3za7): the file first, through `writeOrRefuse`, then the board in its turn, and the file is removed again when the take was stopped before the board listed it or could not be saved; a take the board lists keeps its file whenever Stop comes (decided in the board's turn, as-gmgx). A medium may pass `written`, run in that turn once the board lists the take (sound effects clear the model's failure there, and `view` reads through `read`, in the turn, so a take shows only once it is done); it never runs for a take that was stopped or whose board was refused, and must not throw. A take whose file or board cannot be written, or whose board cannot be read after its file (`BoardUnusable`), shows failed with the file named, but is never reported to the medium's model-failure hook: only the model's own failures record a failed model, move to a fallback or warn on the page.
+Saving a made take is the engine's too (`save`, as-3za7): the file first, through `writeOrRefuse`, then the board in its turn, and the file is removed again when the take was stopped before the board listed it or could not be saved; a take the board lists keeps its file whenever Stop comes (decided in the board's turn, as-gmgx). A medium may pass `written`, run in that turn once the board lists the take: what the take's end writes goes there (the model's failure cleared, the take's time kept), so `view`, reading in the turn, shows a take only once it is done; it never runs for a take that was stopped or whose board was refused, and must not throw.
+
+**When a take stops being under way** (as-wb1t): a take is waiting or being made until its job is over, so everything its end writes is written by then, by the job or in `written`; a failed take shows failed only once its failure hook has run. A take the board lists is marked made, so Stop leaves it and does not count it as stopped. A paid music take's price is saved as soon as the model answered, before the take is listed or shows failed, and as `stopped` the moment Stop aborts it (queued in the record's serial, which the Spending page reads through, so it has the row once Stop has answered). The one thing left after a job is bringing a take to the look, which the take's mark shows as `bringing` in every view. A take whose file or board cannot be written, or whose board cannot be read after its file (`BoardUnusable`), shows failed with the file named, but is never reported to the medium's model-failure hook: only the model's own failures record a failed model, move to a fallback or warn on the page.
 
 ---
 
@@ -839,7 +841,10 @@ An audition is for a character, not for a part: the result applies to every part
   (done, stopped, or a failed line), and the dollars charged to its budget (`Budget.spent`: the
   studio's own price estimate as each line was sent, not Fish's bill). A recording that cost
   nothing is not saved, nor is a free model's. A recording running now is not in the file: the page
-  reads it live from the job and its budget, shows it at the top and counts it in the totals. A
+  reads it live from the job and its budget, shows it at the top and counts it in the totals.
+  Running and saved are read in one turn of the record's writes (`SpendLog.read`), and a
+  recording leaves the running ones in the turn that saves it, so it is never listed twice or not
+  at all (as-wb1t). A
   studio killed mid-recording loses that recording's entry. A damaged file is reported with its
   file and path and never written over. The sidebar entry shows the total. With ElevenLabs, the
   record also keeps credits and paid music takes, in its version 2 (§8.6).

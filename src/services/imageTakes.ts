@@ -522,8 +522,8 @@ export function createImageTakes({
     entry: Entry,
     request: { prompt: string; madeFrom: ImageRow['madeFrom'] },
   ): Promise<void> {
-    // Set once the picture is on the board; what follows runs after the take left the entries.
-    let made: { n: number; took: number | null } | null = null
+    // Set once the picture is on the board; it is brought to the look after the take's job.
+    let made: number | null = null
     await engine.run(found.projectFile, found.id, entry, {
       // A take waits for the GPU as `waiting`: it is being made when the model starts.
       queued: true,
@@ -564,6 +564,7 @@ export function createImageTakes({
         // Marked before it is on the board, so the page never sees it between made and brought.
         engine.mark(found.projectFile, found.id, take.n)
         const saved = await engine.save(found.projectFile, found.id, accessOf(found), {
+          entry,
           root: found.root,
           path: pictureOf(found.id, take.n),
           bytes: generated.png,
@@ -574,20 +575,19 @@ export function createImageTakes({
             )
           },
           cleanup: () => engine.unmark(found.projectFile, found.id, take.n),
+          // In the board's turn, so the take shows only once these are written; neither may throw.
+          async written() {
+            if (took !== null) {
+              await recordTakeTime(found.projectFile, entry.model, took).catch(() => {})
+            }
+            await health.clear(found.projectFile, entry.model).catch(() => {})
+          },
         })
-        if (!saved) return
-        made = { n: take.n, took }
-      },
-      async settled() {
-        if (!made) return
-        // The take is made and out of the entries: what fails here must not fail the run.
-        try {
-          if (made.took !== null) await recordTakeTime(found.projectFile, entry.model, made.took)
-          await health.clear(found.projectFile, entry.model).catch(() => {})
-          await bringTake(found, made.n)
-        } catch {}
+        if (saved) made = take.n
       },
     })
+    // The take is made and marked until it is brought: what fails here must not fail the run.
+    if (made !== null) await bringTake(found, made).catch(() => {})
   }
 
   /**

@@ -1,3 +1,4 @@
+import { spyOn } from 'bun:test'
 import { mkdtempSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -5,6 +6,7 @@ import type { Voice } from '../src/core/voiceSearch'
 import type { ElevenAccount } from '../src/core/setup'
 import type { ElevenLabsClient, SpeechRequest } from '../src/services/elevenlabs'
 import { WriteRefused } from '../src/services/files'
+import * as takeTimes from '../src/services/takeTimes'
 
 /** A minimal valid project file; override any top-level key. */
 export function projectJson(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -45,6 +47,29 @@ export function tempRepo(files: Record<string, unknown>): string {
     writeFileSync(full, typeof content === 'string' ? content : JSON.stringify(content, null, 2))
   }
   return root
+}
+
+/**
+ * Holds back the keeping of a take's time until `release`, for a test of what a view shows while
+ * that is being written. `asked` answers once the time is to be kept; `restore` ends the hold.
+ */
+export function heldTakeTime(): { asked: Promise<void>; release: () => void; restore: () => void } {
+  const real = takeTimes.recordTakeTime
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let called = () => {}
+  const asked = new Promise<void>((resolve) => (called = resolve))
+  const spy = spyOn(takeTimes, 'recordTakeTime').mockImplementation(async (...args) => {
+    called()
+    await gate
+    return real(...args)
+  })
+  return { asked, release, restore: () => spy.mockRestore() }
+}
+
+/** Whether `answer` is still waiting a tenth of a second on. */
+export async function stillWaiting(answer: Promise<unknown>): Promise<boolean> {
+  return Promise.race([answer.then(() => false), Bun.sleep(100).then(() => true)])
 }
 
 /** The entries the take engine keeps in `slot` for the takes of the project at `projectFile`. */

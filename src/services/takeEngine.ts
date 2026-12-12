@@ -14,6 +14,8 @@ export interface TakeEntry {
   hash: string
   /** Ends the take while it is being made (Stop). */
   stop?: AbortController
+  /** The board lists the take, so Stop leaves it; it is under way until its job is over. */
+  made?: boolean
 }
 
 /** What every medium's board has in common: the next take number (each names its list of takes itself). */
@@ -29,7 +31,10 @@ export interface BoardAccess<B> {
   write(text: string): Promise<void>
 }
 
-/** What a take's job is told, and what happens around it. */
+/**
+ * What a take's job is told, and what happens around it. A take is under way until its job is over,
+ * so what its end writes is written by the job (or `save`'s `written`), never after it.
+ */
 export interface TakeJob {
   /**
    * Makes the take; ends when it is on the board. The signal is aborted by Stop. `began` marks the
@@ -39,12 +44,10 @@ export interface TakeJob {
   /** The job waits for something (the GPU) before it starts, and calls `began` when that is over. */
   queued?: boolean
   /**
-   * Called with the error when the model's job failed and was not stopped, after the entry shows
-   * failed. Never called for a take that was made but could not be saved: any `WriteRefused` or `BoardUnusable` the job throws (`save`'s refusals) is no news of the model.
+   * Called with the error when the model's job failed and was not stopped; the entry shows failed
+   * once it is done (at once when it returns nothing). Never called for a take that was made but could not be saved: any `WriteRefused` or `BoardUnusable` the job throws (`save`'s refusals) is no news of the model.
    */
   failed?(error: unknown): void | Promise<void>
-  /** Called last, whatever happened. */
-  settled?(): void | Promise<void>
 }
 
 /** A take's board that could not be read after its file was written: no news of the model. */
@@ -125,7 +128,7 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
 
   /** Stops the take, if it is waiting or being made: it ends, is forgotten, and is told to `onStopped`. */
   function stopEntry(entries: Map<number, E>, entry: E, onStopped?: (entry: E) => void): boolean {
-    if (entry.state === 'failed') return false
+    if (entry.state === 'failed' || entry.made) return false
     entry.stop?.abort()
     entries.delete(entry.n)
     onStopped?.(entry)
@@ -266,12 +269,7 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
      * shown failed when `job` throws. A take stopped meanwhile (or while it waited) is never
      * shown failed and never made.
      */
-    async run(
-      projectFile: string,
-      id: string,
-      entry: E,
-      { job, queued, failed, settled }: TakeJob,
-    ) {
+    async run(projectFile: string, id: string, entry: E, { job, queued, failed }: TakeJob) {
       const entries = active.get(keyOf(projectFile, id))
       // Stopped while it waited: it is no longer in the map.
       if (entries?.get(entry.n) !== entry || entry.state !== 'waiting') return
@@ -288,13 +286,18 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
         entries.delete(entry.n)
       } catch (error) {
         if (stop.signal.aborted) return
-        entry.state = 'failed'
         entry.message = describe(error)
-        // The model made it; only saving it failed, which is no news of the model.
-        if (error instanceof WriteRefused) console.error('saving the take failed', error)
-        else if (!(error instanceof BoardUnusable)) await failed?.(error)
-      } finally {
-        await settled?.()
+        try {
+          // The model made it; only saving it failed, which is no news of the model.
+          if (error instanceof WriteRefused) console.error('saving the take failed', error)
+          else if (!(error instanceof BoardUnusable)) {
+            const writing = failed?.(error)
+            // Awaited only when there is something to wait for: a hook that writes nothing leaves no gap.
+            if (writing) await writing
+          }
+        } finally {
+          entry.state = 'failed'
+        }
       }
     },
 
@@ -311,6 +314,8 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
       id: string,
       access: BoardAccess<B>,
       take: {
+        /** The take's entry, marked as made once the board lists it. */
+        entry: E
         root: string
         /** The file's path in the project. */
         path: string
@@ -348,7 +353,9 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
           },
           undefined,
           async () => {
-            if (listed) await take.written?.()
+            if (!listed) return
+            take.entry.made = true
+            await take.written?.()
           },
         )
       } catch (error) {
