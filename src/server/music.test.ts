@@ -192,13 +192,7 @@ describe('server, what music takes cost', () => {
     await after()
     expect((await make({ count: 1, model: 'eleven' })).status).toBe(200)
     await after()
-    // The row is written once the take has left `making` (`settled`), so wait for it, not a fixed time.
-    const spendingNow = async () => (await fetch(new URL('/api/spending', studio.url))).json()
-    let spending = await spendingNow()
-    for (let i = 0; i < 200 && spending.takes < 1; i++) {
-      await Bun.sleep(5)
-      spending = await spendingNow()
-    }
+    const spending = await (await fetch(new URL('/api/spending', studio.url))).json()
     expect(spending).toMatchObject({ ok: true, takes: 1, count: 0 })
     expect(spending.rows).toMatchObject([
       { kind: 'music', part: 'act1', track: 'Hall', model: 'eleven', seconds: 25, state: 'done' },
