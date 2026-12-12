@@ -2182,3 +2182,55 @@ describe('a patch on top of another (as-evwv)', () => {
     expect(sent.map((s) => s.path)).toEqual(['/api/images/inn/patches/vines/choose'])
   })
 })
+
+describe('a patch take action while the studio is stopped', () => {
+  const stopped = 'The studio is not running. Start content-studio again in the terminal.'
+  const stopStudio = () => {
+    globalThis.fetch = (async () => {
+      throw new TypeError('Failed to fetch')
+    }) as unknown as typeof fetch
+  }
+  const errors = (host: Element) => [...host.querySelectorAll('.adopt-error')].map((e) => text(e))
+  const takes = () =>
+    view([work('a', { takes: [takeOf(1), takeOf(2)], chosen: chosenOf(true, 2) })])
+
+  for (const action of ['Make 2 more takes', 'Choose', 'Drop']) {
+    it(`says so after ${action}`, async () => {
+      const { host } = await render([patchRow('a')], takes)
+      await open(host)
+      await act(async () => thumbs(host)[0]!.click())
+      if (action === 'Make 2 more takes') {
+        await drag(stageOf(host), [100, 50], [300, 250])
+      }
+      stopStudio()
+      await act(async () => button(host, action)!.click())
+      await settle()
+      expect(errors(host)).toEqual([stopped])
+    })
+  }
+
+  it('says so after an Un-choose', async () => {
+    const { host } = await render([patchRow('a')], takes)
+    await open(host)
+    await act(async () => button(host, 'Un-choose')!.click())
+    stopStudio()
+    await act(async () => button(host.querySelector('[role="alertdialog"]')!, 'Un-choose')!.click())
+    await settle()
+    expect(errors(host)).toEqual([stopped])
+  })
+
+  it('says so after a Stop', async () => {
+    const making = () =>
+      view([
+        work('a', {
+          making: [{ n: 3, state: 'making', elapsed: 5, expected: 25, area, model: 'klein' }],
+        }),
+      ])
+    const { host } = await render([patchRow('a')], making)
+    await open(host)
+    stopStudio()
+    await act(async () => button(host, 'Stop')!.click())
+    await settle()
+    expect(errors(host)).toEqual([stopped])
+  })
+})

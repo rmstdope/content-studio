@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from 'react'
 import { planRemake, remakeCovered, tieOf, type ImagePatchesView } from '../../../core/imagePatches'
 import type { ImageRow, PatchRow } from '../../../core/images'
 import type { PatchArea } from '../../../core/imagePatches'
-import { notStartedLine, useCloseRemake, useRemakePatches, useStopRemake } from '../../api'
+import {
+  notStartedLine,
+  StudioStopped,
+  useCloseRemake,
+  useRemakePatches,
+  useStopRemake,
+} from '../../api'
 import { off } from '../../off'
 import { modelMissingWhy, WAIT_FOR_CHANGE } from '../../imagesText'
 import { useStopFocus } from '../../components/useStopFocus'
@@ -18,6 +24,16 @@ import {
 
 /** The id of a patch's row button, where focus goes after Close. */
 export const patchRowId = (id: string) => `game-patch-row-${id}`
+
+/** What a Stop or Close of the press says when it reached no studio. */
+function StoppedLine({ error }: { error: Error | null }) {
+  if (!(error instanceof StudioStopped)) return null
+  return (
+    <span className="adopt-error" role="alert">
+      {error.message}
+    </span>
+  )
+}
 
 /**
  * The line under "Patches the game asks for": one press that remakes every patch marked "Make
@@ -82,6 +98,7 @@ export function RemakeLine({
           >
             Stop
           </button>
+          <StoppedLine error={stop.error} />
         </div>
       )
     }
@@ -125,6 +142,7 @@ export function RemakeLine({
         >
           Close
         </button>
+        <StoppedLine error={close.error} />
       </div>
     )
   }
@@ -162,6 +180,8 @@ export function RemakeLine({
   }
   const remake = () => {
     setFailed(null)
+    stop.reset()
+    close.reset()
     make.mutate(
       { count, marks, model },
       {

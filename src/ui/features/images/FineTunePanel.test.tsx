@@ -1342,3 +1342,51 @@ describe('History and Undo', () => {
     }
   })
 })
+
+describe('a fine-tune action while the studio is stopped', () => {
+  const stopped = 'The studio is not running. Start content-studio again in the terminal.'
+  const stopStudio = () => {
+    globalThis.fetch = (async () => {
+      throw new TypeError('Failed to fetch')
+    }) as unknown as typeof fetch
+  }
+  const errors = (host: Element) => [...host.querySelectorAll('.adopt-error')].map((e) => text(e))
+  const ready = () => view({ tunes: [tune(1), tune(2)] })
+
+  it('says so after Make', async () => {
+    const { host } = await render(() => view())
+    await type(wordsBox(host), 'Add a black cat')
+    stopStudio()
+    await act(async () => button(host, 'Make 4 fine-tunes')!.click())
+    await settle()
+    expect(errors(host)).toEqual([stopped])
+  })
+
+  it('says so after a Stop', async () => {
+    const { host } = await render(() =>
+      view({ making: [{ n: 1, state: 'making', elapsed: 5, expected: 25, model: 'klein' }] }),
+    )
+    stopStudio()
+    await act(async () => button(host, 'Stop')!.click())
+    await settle()
+    expect(errors(host)).toEqual([stopped])
+  })
+
+  it('says so after a Drop', async () => {
+    const { host } = await render(ready)
+    const pick = cards(host)[0]!.querySelector('button')!
+    await act(async () => pick.click())
+    stopStudio()
+    await key(pick, 'd')
+    await settle()
+    expect(errors(host)).toEqual([stopped])
+  })
+
+  it('says so after a Use', async () => {
+    const { host } = await render(ready)
+    stopStudio()
+    await choose(host, 0)
+    await settle()
+    expect(errors(host)).toEqual([stopped])
+  })
+})

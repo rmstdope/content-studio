@@ -604,3 +604,18 @@ describe('what plays while a take is moved', () => {
     expect(playing('Play take 3')).not.toBeNull()
   })
 })
+
+describe('a move while the studio is stopped', () => {
+  it('says so, not the browser’s words', async () => {
+    const page = render(village, view([take(3)]))
+    await click(page.buttons('Move…')[0])
+    await click(option("Witch's hut"))
+    globalThis.fetch = (async () => {
+      throw new TypeError('Failed to fetch')
+    }) as unknown as typeof fetch
+    await click(page.buttons('Move take 3')[0])
+    expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe(
+      'The studio is not running. Start content-studio again in the terminal.',
+    )
+  })
+})

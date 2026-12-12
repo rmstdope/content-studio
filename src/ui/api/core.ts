@@ -160,7 +160,7 @@ export function useRemakeChange(imageId: string, what: 'stop' | 'close') {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async () => {
-      const response = await fetch(
+      const response = await fetchStudio(
         `/api/images/${encodeURIComponent(imageId)}/patches/remake/${what}`,
         { method: 'POST' },
       )

@@ -43,6 +43,7 @@ import {
   type ImageModelId,
 } from '../../../core/imageModels'
 import {
+  orStudioStopped,
   useChooseImageTake,
   useCopyImage,
   useDropImageTake,
@@ -396,7 +397,10 @@ export function TakesSection({
         }
       },
       onError: (error) => {
-        setCopyNote({ kind: 'failed', message: copyFailure(source.title, error.message) })
+        setCopyNote({
+          kind: 'failed',
+          message: orStudioStopped(error, copyFailure(source.title, error.message)),
+        })
         copyButton.current?.focus({ preventScroll: true })
       },
     })
