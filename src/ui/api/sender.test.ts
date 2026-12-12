@@ -32,8 +32,9 @@ describe('the one sender to the studio', () => {
     for await (const file of new Glob('**/*.{ts,tsx}').scan(ui)) {
       if (/\.test\.tsx?$/.test(file)) continue
       const source = await Bun.file(join(ui, file)).text()
-      // Not `refetch(` or `own.fetch(`: only the browser's own function.
-      for (const _call of source.matchAll(/(?<![.\w])fetch\(/g)) calls.push(file)
+      // Not `refetch(` or `own.fetch(`: only the browser's own function, by any of its names.
+      const browsers = /(?<![.\w])fetch\(|\b(?:window|globalThis|self)\.fetch\b/g
+      for (const _call of source.matchAll(browsers)) calls.push(file)
     }
     expect(calls).toEqual(['api/core.ts'])
   })

@@ -25,8 +25,7 @@ import { NoMusic } from './NoMusic'
 import { OrphansPanel } from './OrphansPanel'
 import { TrackView } from './TrackView'
 import { fetchStudio } from '../../api/core'
-import { STUDIO_STOPPED } from '../../studioStopped'
-import { StudioStopped } from '../../studioStopped'
+import { STUDIO_STOPPED, StudioStopped } from '../../studioStopped'
 
 /** The chip class of each status: green when chosen, amber when it needs a look. */
 const STATUS_CHIP: Record<TrackStatus, string> = {

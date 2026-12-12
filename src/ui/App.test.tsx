@@ -112,6 +112,48 @@ describe('a page that cannot read with the studio stopped', () => {
   }
 })
 
+describe('a character’s recorded lines with the studio stopped', () => {
+  const character = {
+    id: 'mira',
+    name: 'Mira',
+    voice: null,
+    voiceName: null,
+    style: '',
+    speed: null,
+    keywords: [],
+    appearances: [],
+    totalLines: 1,
+    languages: {
+      en: {
+        voice: null,
+        voiceName: null,
+        clean: false,
+        level: 100,
+        appearances: [{ part: 'act1', lines: 1 }],
+        totalLines: 1,
+        longest: null,
+      },
+    },
+  }
+  const loaded = { ok: true, summary: { ...summary, characters: [character] } }
+  const lines = (container: Element) =>
+    container.querySelector('section.in-game .adopt-error')?.textContent
+
+  it('says the studio line alone when no part reached the studio', async () => {
+    const { container } = await render('#/characters/mira', loaded)
+    expect(lines(container)).toBe(LINE)
+  })
+
+  it('keeps the parts’ names when a part was answered', async () => {
+    const { container, client } = await render('#/characters/mira', loaded)
+    await act(async () => {
+      client.setQueryData(['part', 'act1'], { ok: false, problems: [] })
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    expect(lines(container)).toContain('Could not load the lines of Act I')
+  })
+})
+
 describe('a brief outage of the studio server', () => {
   it('keeps the page open when the project was already loaded and its refetch fails', async () => {
     const { container, client } = await render('#/changes', { ok: true, summary })

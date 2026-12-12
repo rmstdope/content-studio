@@ -60,8 +60,7 @@ import { off } from '../../off'
 import { Problems } from '../../components/Problems'
 import { EditModelMenu } from './EditModelMenu'
 import { scrollWithin } from '../../scrollWithin'
-import { orStudioStopped } from '../../studioStopped'
-import { unlessStopped } from '../../studioStopped'
+import { orStudioStopped, unlessStopped } from '../../studioStopped'
 
 /** How many fine-tunes one press can make. */
 const MAX_AT_ONCE = 10
