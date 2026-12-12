@@ -10,7 +10,13 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { projectJson, tempRepo, refusedSentence } from '../../test/helpers'
+import {
+  projectJson,
+  tempRepo,
+  heldTakeTime,
+  stillWaiting,
+  refusedSentence,
+} from '../../test/helpers'
 import { WriteRefused } from './files'
 import { setImageAreaBox, setImageWords } from './imageEdits'
 import { readImages } from './imageLists'
@@ -2120,5 +2126,25 @@ describe('copying another image', () => {
       ok: false,
       message: 'Hall’s picture is gone from this computer.',
     })
+  })
+})
+
+describe('what a view shows while a take’s time is being kept', () => {
+  it('shows the take only once its time is written', async () => {
+    const held = heldTakeTime()
+    try {
+      const { takes, file, settled, root } = setup()
+      await takes.make(file, 'inn', { count: 1 })
+      await held.asked
+      const view = takes.view(file, 'inn')
+      expect(await stillWaiting(view)).toBe(true)
+      held.release()
+      expect(await view).toMatchObject({ takes: [{ n: 1 }], making: [] })
+      expect(existsSync(join(root, 'content-studio/cache/take-times.json'))).toBe(true)
+      await settled('inn')
+    } finally {
+      held.release()
+      held.restore()
+    }
   })
 })

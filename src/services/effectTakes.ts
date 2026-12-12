@@ -383,6 +383,7 @@ export function createEffectTakes({
           ...(shaped?.quietAt != null && { quietAt: shaped.quietAt }),
         }
         await engine.save(projectFile, found.id, accessOf(found), {
+          entry,
           root: found.root,
           path: takePath(found.root, found.folder, fileOf(made)).path,
           bytes,

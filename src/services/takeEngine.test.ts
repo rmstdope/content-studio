@@ -369,6 +369,84 @@ describe('the take engine', () => {
     expect(ran).toBe(false)
   })
 
+  describe('the end of a take', () => {
+    /** A made take's file, saved through the engine as `entry`, in a folder of its own. */
+    function made() {
+      const root = tempRepo({})
+      mkdirSync(join(root, 'takes'), { recursive: true })
+      return { root, ...setup() }
+    }
+
+    it('is under way while what its save writes is written, and Stop cannot count it then', async () => {
+      const { root, engine, access, entry } = made()
+      const [take] = (await engine.reserve('p', 'x', access, 1, entry)) as TakeEntry[]
+      let during: { entries: number; stopped: number; signal: boolean } | undefined
+      await engine.run('p', 'x', take!, {
+        job: async (stop) => {
+          await engine.save('p', 'x', access, {
+            entry: take!,
+            root,
+            path: 'takes/1.wav',
+            bytes: new Uint8Array([1]),
+            stop,
+            change: () => {},
+            written: async () => {
+              during = {
+                entries: engine.entriesOf('p', 'x').length,
+                stopped: engine.stop('p', 'x'),
+                signal: stop.aborted,
+              }
+            },
+          })
+        },
+      })
+      expect(during).toEqual({ entries: 1, stopped: 0, signal: false })
+      expect(engine.entriesOf('p', 'x')).toEqual([])
+    })
+
+    it('shows a take failed only once what its failure writes is written', async () => {
+      const { engine, access, entry } = setup()
+      const [take] = (await engine.reserve('p', 'x', access, 1, entry)) as TakeEntry[]
+      let written: () => void = () => {}
+      const writing = new Promise<void>((resolve) => (written = resolve))
+      let during: string | undefined
+      let asked: () => void = () => {}
+      const called = new Promise<void>((resolve) => (asked = resolve))
+      const running = engine.run('p', 'x', take!, {
+        job: async () => {
+          throw new Error('boom')
+        },
+        failed: () => {
+          during = take!.state
+          asked()
+          return writing
+        },
+      })
+      await called
+      expect([during, take!.state]).toEqual(['making', 'making'])
+      written()
+      await running
+      expect(take!.state).toBe('failed')
+    })
+
+    it('leaves a failing take to fail when Stop comes while its failure is written', async () => {
+      const { engine, access, entry } = setup()
+      const [take] = (await engine.reserve('p', 'x', access, 1, entry)) as TakeEntry[]
+      let stopped: number | undefined
+      await engine.run('p', 'x', take!, {
+        job: async () => {
+          throw new Error('boom')
+        },
+        failed: async () => void (stopped = engine.stop('p', 'x')),
+      })
+      expect(stopped).toBe(0)
+      expect(engine.entriesOf('p', 'x').map((e) => e.state)).toEqual(['failed'])
+      // Tried again, it can be stopped like any other take.
+      engine.retry('p', 'x', 1, 'a')
+      expect(engine.stop('p', 'x')).toBe(1)
+    })
+  })
+
   describe('saving a made take', () => {
     /** An engine with a folder for the take's file, standing for any medium. */
     function saving() {
@@ -379,8 +457,9 @@ describe('the take engine', () => {
     const file = (root: string) => join(root, 'takes/1.wav')
 
     it('writes the file, then changes the board, and answers true', async () => {
-      const { root, engine, access, writes } = saving()
+      const { root, engine, access, writes, entry } = saving()
       const saved = await engine.save('p', 'x', access, {
+        entry: entry(1),
         root,
         path: 'takes/1.wav',
         bytes: new Uint8Array([1]),
@@ -393,7 +472,7 @@ describe('the take engine', () => {
     })
 
     it('removes the file and throws BoardUnusable naming the board when the board cannot be read', async () => {
-      const { root, engine } = saving()
+      const { root, engine, entry } = saving()
       const broken: BoardAccess<TakeBoard> = {
         read: async () => ({ ok: false, file: 'boards/x.json', problems: [] }),
         write: async () => {},
@@ -401,6 +480,7 @@ describe('the take engine', () => {
       let cleaned = 0
       await expect(
         engine.save('p', 'x', broken, {
+          entry: entry(1),
           root,
           path: 'takes/1.wav',
           bytes: new Uint8Array([1]),
@@ -414,7 +494,7 @@ describe('the take engine', () => {
     })
 
     it('removes the file and rethrows the refusal when the board cannot be written', async () => {
-      const { root, engine, access } = saving()
+      const { root, engine, access, entry } = saving()
       const refusing: BoardAccess<TakeBoard> = {
         read: access.read,
         write: async () => {
@@ -423,6 +503,7 @@ describe('the take engine', () => {
       }
       await expect(
         engine.save('p', 'x', refusing, {
+          entry: entry(1),
           root,
           path: 'takes/1.wav',
           bytes: new Uint8Array([1]),
@@ -434,11 +515,12 @@ describe('the take engine', () => {
     })
 
     it('throws the refusal naming the file, writing nothing to the board, when the file cannot be written', async () => {
-      const { root, engine, access, writes } = saving()
+      const { root, engine, access, writes, entry } = saving()
       chmodSync(join(root, 'takes'), 0o555)
       try {
         await expect(
           engine.save('p', 'x', access, {
+            entry: entry(1),
             root,
             path: 'takes/1.wav',
             bytes: new Uint8Array([1]),
@@ -453,10 +535,11 @@ describe('the take engine', () => {
     })
 
     it('removes the file and answers false when stopped, leaving the board as it was', async () => {
-      const { root, engine, access, writes } = saving()
+      const { root, engine, access, writes, entry } = saving()
       const stop = new AbortController()
       stop.abort()
       const saved = await engine.save('p', 'x', access, {
+        entry: entry(1),
         root,
         path: 'takes/1.wav',
         bytes: new Uint8Array([1]),
@@ -469,9 +552,10 @@ describe('the take engine', () => {
     })
 
     it('keeps the file and answers true when Stop arrives after the board lists the take', async () => {
-      const { root, engine, access, writes } = saving()
+      const { root, engine, access, writes, entry } = saving()
       const stop = new AbortController()
       const saved = await engine.save('p', 'x', access, {
+        entry: entry(1),
         root,
         path: 'takes/1.wav',
         bytes: new Uint8Array([1]),
@@ -488,10 +572,11 @@ describe('the take engine', () => {
     })
 
     it('calls written once the board lists the take, and never when the board is refused or the take stopped', async () => {
-      const { root, engine, access } = saving()
+      const { root, engine, access, entry } = saving()
       let written = 0
       const base = { root, path: 'takes/1.wav', bytes: new Uint8Array([1]), change: () => {} }
       await engine.save('p', 'x', access, {
+        entry: entry(1),
         ...base,
         stop: new AbortController().signal,
         change: (board) => void board.next++,
@@ -506,6 +591,7 @@ describe('the take engine', () => {
       }
       await expect(
         engine.save('p', 'x', refusing, {
+          entry: entry(1),
           ...base,
           stop: new AbortController().signal,
           change: (board) => void board.next++,
@@ -515,6 +601,7 @@ describe('the take engine', () => {
       const stopped = new AbortController()
       stopped.abort()
       await engine.save('p', 'x', access, {
+        entry: entry(1),
         ...base,
         stop: stopped.signal,
         written: async () => void written++,

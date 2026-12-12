@@ -164,7 +164,6 @@ export function createContext({
   images,
   effects,
   sceneRender,
-  spendLog: givenSpendLog,
   computer,
 }: ServerOptions) {
   /** The port the server listens on, set once it does: the guards need it. */
@@ -787,7 +786,7 @@ export function createContext({
   }
 
   /** The paid recordings of this studio: running ones live, finished ones saved. */
-  const spendLog = givenSpendLog ?? createSpendLog(projectFile)
+  const spendLog = createSpendLog(projectFile)
 
   /**
    * Runs one request's recording of a single line, following it in the spend log: it counts as one

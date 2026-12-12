@@ -228,7 +228,6 @@ export function createImageFineTunes({
 
   /** Edits the picture and saves the result as fine-tune `entry.n`. */
   function run(image: Image, entry: Entry, source: Pixels): Promise<void> {
-    let took: number | null = null
     return engine.run(image.projectFile, image.id, entry, {
       // Waits on the GPU queue as waiting; being made from when the model starts.
       queued: true,
@@ -264,7 +263,8 @@ export function createImageFineTunes({
           seen: false,
           model: entry.model,
         }
-        const onBoard = await engine.save(image.projectFile, image.id, accessOf(image), {
+        await engine.save(image.projectFile, image.id, accessOf(image), {
+          entry,
           root: image.root,
           path: `${image.folder}/${entry.n}.png`,
           bytes: made.png,
@@ -274,21 +274,22 @@ export function createImageFineTunes({
               (a, b) => a.n - b.n,
             )
           },
+          // In the board's turn, so the fine-tune shows only once its time is kept.
+          async written() {
+            failedModels.get(image.key)?.delete(entry.model)
+            // A whole-picture edit takes far longer than a patch's window, so only marked ones are
+            // timed under the edit keys. The time is a nicety: losing it fails nothing.
+            if (elapsed === null || !entry.area) return
+            await recordTakeTime(image.projectFile, timeKeyOfEdit(entry.model), elapsed).catch(
+              () => {},
+            )
+          },
         })
-        if (!onBoard) return
-        failedModels.get(image.key)?.delete(entry.model)
-        took = elapsed
       },
       failed() {
         const failed = failedModels.get(image.key) ?? new Set<EditModelId>()
         failed.add(entry.model)
         failedModels.set(image.key, failed)
-      },
-      async settled() {
-        // A whole-picture edit takes far longer than a patch's window, so only marked ones are timed under the edit keys.
-        if (took === null || !entry.area) return
-        // The time is a nicety: the fine-tune is made whether or not it is kept.
-        await recordTakeTime(image.projectFile, timeKeyOfEdit(entry.model), took).catch(() => {})
       },
     })
   }
@@ -374,13 +375,18 @@ export function createImageFineTunes({
     async view(projectFile, id) {
       const image = await resolve(projectFile, id)
       if (!image || 'ok' in image) return image
-      // Before the board: a fine-tune that lands in between then shows as made, never as neither.
-      const entries = engine
-        .entriesOf(image.projectFile, image.id)
-        .filter((e) => e.base === image.base)
-      const board = await readBoard(image)
-      if ('ok' in board) return board
-      const split = engine.split(entries, board.tunes)
+      const read = await engine.read(
+        image.projectFile,
+        image.id,
+        accessOf(image),
+        () => new Set(failedModels.get(image.key)),
+      )
+      if ('ok' in read) return read
+      const { board, also: failedHere } = read
+      const split = engine.split(
+        read.entries.filter((e) => e.base === image.base),
+        board.tunes,
+      )
       const picture = await pictureSize(image)
       const figures = figuresOf(await readTakeTimes(projectFile))
       const problem = await makerProblem()
@@ -433,7 +439,7 @@ export function createImageFineTunes({
           area: e.area,
           model: e.model,
         })),
-        failedModels: EDIT_MODEL_IDS.filter((m) => failedModels.get(image.key)?.has(m)),
+        failedModels: EDIT_MODEL_IDS.filter((m) => failedHere.has(m)),
       } satisfies FineTunesView
     },
 

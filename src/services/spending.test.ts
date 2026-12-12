@@ -12,6 +12,7 @@ import {
   createSpendLog,
   readSpending,
   SPENDING_FILE,
+  type SpendLog,
 } from './spending'
 
 const rec = (id: string, over: Partial<Recording> = {}): Recording => ({
@@ -241,5 +242,44 @@ describe('appendMusic, to a damaged record', () => {
     expect(added.ok).toBe(false)
     expect(!added.ok && added.problems[0]).toMatchObject({ path: 'music[0].id' })
     expect(readFileSync(path, 'utf8')).toContain('"id":1')
+  })
+})
+
+describe('the spend log, read while a recording ends', () => {
+  const recording = (log: SpendLog) => {
+    const budget = createBudget({ model: 's2-pro', dollars: 1 })
+    const followed = log.follow({
+      part: 'act1',
+      language: 'en',
+      model: 's2-pro',
+      stage: 'draft',
+      planned: 1,
+      budget,
+      progress: () => ({ lines: 0 }),
+    })
+    budget.spend('s2-pro', 'x'.repeat(1000), new Date())
+    return followed
+  }
+  /** How often the one recording is in what a read answers, running and saved together. */
+  const listed = async (log: SpendLog) => {
+    const { running, saved } = await log.read()
+    return running.length + (saved.ok ? saved.recordings.length : 0)
+  }
+
+  it('lists it once, however the read falls in the end', async () => {
+    for (const readFirst of [true, false]) {
+      const log = createSpendLog(project())
+      const followed = recording(log)
+      if (readFirst) {
+        const read = listed(log)
+        await followed.end({ lines: 1, outcome: 'done' })
+        expect(await read).toBe(1)
+      } else {
+        const ending = followed.end({ lines: 1, outcome: 'done' })
+        expect(await listed(log)).toBe(1)
+        await ending
+      }
+      expect(log.running()).toEqual([])
+    }
   })
 })

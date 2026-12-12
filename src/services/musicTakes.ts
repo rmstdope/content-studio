@@ -452,26 +452,59 @@ export function createMusicTakes({
     entry: Entry,
     inputs: Inputs,
   ): Promise<void> {
-    // What the take costs, sent once ElevenLabs made it (billed, kept or not), or once it was
+    // What the take costs, saved once ElevenLabs made it (billed, kept or not), or as it is
     // stopped while being made (the request was sent, so it may be billed).
     const price = takePrice(entry.model, inputs)
-    let generated = false
+    let saving: Promise<void> | undefined
+    /** Saves the take's price once; asked again, it answers the first saving. */
+    const save = (outcome: MusicSpend['outcome']): Promise<void> =>
+      (saving ??= (async () => {
+        if (price === null) return
+        // Saving what was spent must never undo or crash the take it describes.
+        try {
+          await spent(projectFile, {
+            id: randomUUID(),
+            at: new Date(now()).toISOString(),
+            part: found.listId,
+            track: found.id,
+            title: found.title,
+            model: entry.model,
+            seconds: generatedSeconds(inputs.kind, inputs.seconds),
+            cost: price,
+            outcome,
+          })
+        } catch (error) {
+          console.error('Content Studio: could not save what a music take cost:', error)
+        }
+      })())
     await engine.run(projectFile, found.id, entry, {
       async job(stop) {
         const seed = newSeed()
-        const take = await generator.generate(
-          {
-            brief: inputs.brief,
-            kind: inputs.kind,
-            seconds: generatedSeconds(inputs.kind, inputs.seconds),
-            bpm: inputs.bpm,
-            key: inputs.key,
-            seed,
-            model: entry.model,
-          },
-          stop,
-        )
-        generated = true
+        // Asked for as Stop is pressed, so the record has it before Stop answers.
+        const stopped = () => void save('stopped')
+        stop.addEventListener('abort', stopped, { once: true })
+        let take: Awaited<ReturnType<typeof generator.generate>>
+        try {
+          take = await generator.generate(
+            {
+              brief: inputs.brief,
+              kind: inputs.kind,
+              seconds: generatedSeconds(inputs.kind, inputs.seconds),
+              bpm: inputs.bpm,
+              key: inputs.key,
+              seed,
+              model: entry.model,
+            },
+            stop,
+          )
+        } catch (error) {
+          await saving
+          throw error
+        } finally {
+          stop.removeEventListener('abort', stopped)
+        }
+        // Before the take is listed or shows failed, so it is never seen ended without its price.
+        await save('done')
         // Stopped while it was made: it is discarded, and no longer in the map.
         if (stop.aborted) return
         const shaped = shapeTake(take.wav, inputs.kind, inputs.seconds)
@@ -486,6 +519,7 @@ export function createMusicTakes({
           inputs,
         }
         await engine.save(projectFile, found.id, accessOf(found), {
+          entry,
           root: found.root,
           path: takePath(found.root, found.folder, fileOf(made)).path,
           bytes: shaped,
@@ -496,28 +530,6 @@ export function createMusicTakes({
             )
           },
         })
-      },
-      async settled() {
-        const stopped = entry.stop?.signal.aborted ?? false
-        const outcome = generated ? 'done' : stopped ? 'stopped' : null
-        if (price !== null && outcome) {
-          // Saving what was spent must never undo or crash the take it describes.
-          try {
-            await spent(projectFile, {
-              id: randomUUID(),
-              at: new Date(now()).toISOString(),
-              part: found.listId,
-              track: found.id,
-              title: found.title,
-              model: entry.model,
-              seconds: generatedSeconds(inputs.kind, inputs.seconds),
-              cost: price,
-              outcome,
-            })
-          } catch (error) {
-            console.error('Content Studio: could not save what a music take cost:', error)
-          }
-        }
       },
     })
   }

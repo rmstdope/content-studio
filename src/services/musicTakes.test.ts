@@ -103,15 +103,12 @@ function setup(
     now: () => 0,
     newSeed: () => seed++,
   })
-  /**
-   * The view once nothing is waiting or being made, and the take engine is done with it too: a take
-   * shows on the board a moment before its job lets go of the GPU and its entry is dropped.
-   */
+  /** The view once nothing is waiting or being made. */
   async function settled(id: string) {
     for (let i = 0; i < 200; i++) {
       const view = await takes.view(file, id)
       if (!view || !('ok' in view) || !view.ok) return view
-      if (!view.making.length && !(await takes.making(file))[id]?.takes) return view
+      if (!view.making.length) return view
       await new Promise((resolve) => setTimeout(resolve, 5))
     }
     throw new Error('takes never finished')
@@ -1061,10 +1058,64 @@ describe('createMusicTakes', () => {
       await Bun.sleep(5)
     }
     await takes.stop(file, 'victory')
-    await Bun.sleep(20)
+    // No wait: what Stop ends writes is on its way before Stop answers.
     expect(spent).toMatchObject([
       { part: 'stingers', track: 'victory', seconds: 10, cost: 0.025, outcome: 'stopped' },
     ])
+  })
+
+  it('saves a paid take as stopped when the model answers after Stop all the same', async () => {
+    const { file } = setup()
+    const spent: MusicSpend[] = []
+    let answer: () => void = () => {}
+    const answering = new Promise<void>((resolve) => (answer = resolve))
+    const inner = fakeGenerator().generator
+    const queue = createSerial()
+    const takes = createMusicTakes({
+      generator: {
+        ...inner,
+        // Takes no notice of Stop.
+        generate: async (request) => (await answering, inner.generate(request)),
+      },
+      queue,
+      newSeed: () => 1,
+      spent: (_file, take) => void spent.push(take),
+    })
+    await takes.make(file, 'victory', { count: 1, model: 'eleven' })
+    for (let i = 0; i < 200; i++) {
+      const view = await takes.view(file, 'victory')
+      if (view && 'ok' in view && view.ok && view.making[0]?.state === 'making') break
+      await Bun.sleep(5)
+    }
+    await takes.stop(file, 'victory')
+    answer()
+    await queue.run('music-cloud', async () => {})
+    expect(spent.map((take) => take.outcome)).toEqual(['stopped'])
+  })
+
+  it('lists a paid take only once its price is saved', async () => {
+    const { file } = setup()
+    let save: () => void = () => {}
+    const saving = new Promise<void>((resolve) => (save = resolve))
+    let asked = false
+    const takes = createMusicTakes({
+      generator: fakeGenerator().generator,
+      queue: createSerial(),
+      newSeed: () => 1,
+      spent: () => ((asked = true), saving),
+    })
+    await takes.make(file, 'victory', { count: 1, model: 'eleven' })
+    for (let i = 0; i < 200 && !asked; i++) await Bun.sleep(5)
+    // Long enough for a take that did not wait to be saved and listed.
+    await Bun.sleep(100)
+    expect(await takes.view(file, 'victory')).toMatchObject({ takes: [], making: [{ n: 1 }] })
+    save()
+    for (let i = 0; i < 200; i++) {
+      const view = await takes.view(file, 'victory')
+      if (view && 'ok' in view && view.ok && view.takes.length) break
+      await Bun.sleep(5)
+    }
+    expect(await takes.view(file, 'victory')).toMatchObject({ takes: [{ n: 1 }], making: [] })
   })
 
   it('refuses a model that is not on this computer, and says which models are', async () => {

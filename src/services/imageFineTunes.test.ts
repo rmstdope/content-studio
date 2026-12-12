@@ -11,10 +11,11 @@ import {
 import { join } from 'node:path'
 import {
   projectJson,
-  takeFailed,
-  takesUnderWay,
+  brokenForOneRead,
   tempRepo,
   refusedSentence,
+  heldTakeTime,
+  stillWaiting,
 } from '../../test/helpers'
 import type { EditModelId } from '../core/imageModels'
 import type { FineTunesView } from '../core/imageFineTunes'
@@ -123,8 +124,7 @@ function setup({
     for (let i = 0; i < 400; i++) {
       const view = await tunes.view(file, 'inn')
       if (!view || !('picture' in view)) throw new Error('no view')
-      // Until the job is over too: a make is refused while the engine still has the take.
-      if (!view.making.length && !takesUnderWay('contentStudioFineTunes', file)) return view
+      if (!view.making.length) return view
       await new Promise((resolve) => setTimeout(resolve, 5))
     }
     throw new Error('never finished')
@@ -181,11 +181,20 @@ describe('a fine-tune the model made but the studio cannot save', () => {
   it('names the board file, removes the picture and does not warn about the model, when the board cannot be read', async () => {
     const { root, file, tunes, settled, onMade } = spoiled()
     const board = join(root, FOLDER, 'board.json')
-    onMade(() => writeFileSync(board, '{ nope'))
-    await tunes.make(file, 'inn', { count: 1, words: 'Add a cat', area })
-    // The view cannot be read while the board is broken: wait for the take to fail on it.
-    await takeFailed('contentStudioFineTunes', file)
-    writeFileSync(board, JSON.stringify({ next: 2 }))
+    let broken: ReturnType<typeof brokenForOneRead> | undefined
+    let done = () => {}
+    const made = new Promise<void>((resolve) => (done = resolve))
+    onMade(() => {
+      broken = brokenForOneRead(board, JSON.stringify({ next: 2 }))
+      done()
+    })
+    try {
+      await tunes.make(file, 'inn', { count: 1, words: 'Add a cat', area })
+      await made
+      await broken!.read
+    } finally {
+      broken?.restore()
+    }
     const view = await settled()
     expect(view.failed[0]!.message).toBe(`${FOLDER}/board.json cannot be used.`)
     expect(view.failedModels).toEqual([])
@@ -797,5 +806,24 @@ describe('the picture fine-tunes are made from', () => {
     await tunes.make(file, 'inn', { count: 1, words: 'x', area: null })
     await settled()
     expect(existsSync(join(root, 'content-studio/cache/take-times.json'))).toBe(false)
+  })
+})
+
+describe('what a view shows while a fine-tune’s time is being kept', () => {
+  it('shows the fine-tune only once its time is written', async () => {
+    const held = heldTakeTime()
+    try {
+      const { file, tunes, settled } = setup()
+      await tunes.make(file, 'inn', { count: 1, words: 'Add a cat', area })
+      await held.asked
+      const view = tunes.view(file, 'inn')
+      expect(await stillWaiting(view)).toBe(true)
+      held.release()
+      expect(await view).toMatchObject({ tunes: [{ n: 1 }], making: [] })
+      await settled()
+    } finally {
+      held.release()
+      held.restore()
+    }
   })
 })
