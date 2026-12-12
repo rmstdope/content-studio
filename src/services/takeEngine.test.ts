@@ -428,6 +428,23 @@ describe('the take engine', () => {
       await running
       expect(take!.state).toBe('failed')
     })
+
+    it('leaves a failing take to fail when Stop comes while its failure is written', async () => {
+      const { engine, access, entry } = setup()
+      const [take] = (await engine.reserve('p', 'x', access, 1, entry)) as TakeEntry[]
+      let stopped: number | undefined
+      await engine.run('p', 'x', take!, {
+        job: async () => {
+          throw new Error('boom')
+        },
+        failed: async () => void (stopped = engine.stop('p', 'x')),
+      })
+      expect(stopped).toBe(0)
+      expect(engine.entriesOf('p', 'x').map((e) => e.state)).toEqual(['failed'])
+      // Tried again, it can be stopped like any other take.
+      engine.retry('p', 'x', 1, 'a')
+      expect(engine.stop('p', 'x')).toBe(1)
+    })
   })
 
   describe('saving a made take', () => {

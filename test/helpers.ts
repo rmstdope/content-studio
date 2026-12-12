@@ -68,7 +68,10 @@ export function heldTakeTime(): { asked: Promise<void>; release: () => void; res
   return { asked, release, restore: () => spy.mockRestore() }
 }
 
-/** Whether `answer` is still waiting a tenth of a second on. */
+/**
+ * Whether `answer` is still waiting a tenth of a second on. That something does not happen can only
+ * be waited for a while: a slow machine could pass this falsely, never fail it.
+ */
 export async function stillWaiting(answer: Promise<unknown>): Promise<boolean> {
   return Promise.race([answer.then(() => false), Bun.sleep(100).then(() => true)])
 }

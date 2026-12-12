@@ -197,10 +197,13 @@ describe.skipIf(process.getuid?.() === 0)(
         broken = brokenForOneRead(join(root, BOARD), JSON.stringify({ next: 2 }))
         done()
       })
-      await patches.make(file, 'inn', 'door', { count: 1, area })
-      await made
-      await broken!.read
-      broken!.restore()
+      try {
+        await patches.make(file, 'inn', 'door', { count: 1, area })
+        await made
+        await broken!.read
+      } finally {
+        broken?.restore()
+      }
       const view = await work()
       expect(view.failed[0]!.message).toBe(`${BOARD} cannot be used.`)
       expect(view.failedModels).toEqual([])

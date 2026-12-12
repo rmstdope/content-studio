@@ -188,10 +188,13 @@ describe('a fine-tune the model made but the studio cannot save', () => {
       broken = brokenForOneRead(board, JSON.stringify({ next: 2 }))
       done()
     })
-    await tunes.make(file, 'inn', { count: 1, words: 'Add a cat', area })
-    await made
-    await broken!.read
-    broken!.restore()
+    try {
+      await tunes.make(file, 'inn', { count: 1, words: 'Add a cat', area })
+      await made
+      await broken!.read
+    } finally {
+      broken?.restore()
+    }
     const view = await settled()
     expect(view.failed[0]!.message).toBe(`${FOLDER}/board.json cannot be used.`)
     expect(view.failedModels).toEqual([])

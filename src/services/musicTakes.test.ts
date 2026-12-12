@@ -1064,6 +1064,35 @@ describe('createMusicTakes', () => {
     ])
   })
 
+  it('saves a paid take as stopped when the model answers after Stop all the same', async () => {
+    const { file } = setup()
+    const spent: MusicSpend[] = []
+    let answer: () => void = () => {}
+    const answering = new Promise<void>((resolve) => (answer = resolve))
+    const inner = fakeGenerator().generator
+    const queue = createSerial()
+    const takes = createMusicTakes({
+      generator: {
+        ...inner,
+        // Takes no notice of Stop.
+        generate: async (request) => (await answering, inner.generate(request)),
+      },
+      queue,
+      newSeed: () => 1,
+      spent: (_file, take) => void spent.push(take),
+    })
+    await takes.make(file, 'victory', { count: 1, model: 'eleven' })
+    for (let i = 0; i < 200; i++) {
+      const view = await takes.view(file, 'victory')
+      if (view && 'ok' in view && view.ok && view.making[0]?.state === 'making') break
+      await Bun.sleep(5)
+    }
+    await takes.stop(file, 'victory')
+    answer()
+    await queue.run('music-cloud', async () => {})
+    expect(spent.map((take) => take.outcome)).toEqual(['stopped'])
+  })
+
   it('lists a paid take only once its price is saved', async () => {
     const { file } = setup()
     let save: () => void = () => {}

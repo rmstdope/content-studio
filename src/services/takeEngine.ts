@@ -14,8 +14,11 @@ export interface TakeEntry {
   hash: string
   /** Ends the take while it is being made (Stop). */
   stop?: AbortController
-  /** The board lists the take, so Stop leaves it; it is under way until its job is over. */
-  made?: boolean
+  /**
+   * How the take ends is decided (the board lists it, or it failed), so Stop leaves it; it is
+   * under way until what that end writes is written.
+   */
+  decided?: boolean
 }
 
 /** What every medium's board has in common: the next take number (each names its list of takes itself). */
@@ -128,7 +131,7 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
 
   /** Stops the take, if it is waiting or being made: it ends, is forgotten, and is told to `onStopped`. */
   function stopEntry(entries: Map<number, E>, entry: E, onStopped?: (entry: E) => void): boolean {
-    if (entry.state === 'failed' || entry.made) return false
+    if (entry.state === 'failed' || entry.decided) return false
     entry.stop?.abort()
     entries.delete(entry.n)
     onStopped?.(entry)
@@ -260,6 +263,7 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
       const entry = active.get(keyOf(projectFile, id))?.get(n)
       if (!entry || entry.state !== 'failed') return null
       entry.state = 'waiting'
+      delete entry.decided
       entry.hash = hash
       return entry
     },
@@ -287,6 +291,7 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
       } catch (error) {
         if (stop.signal.aborted) return
         entry.message = describe(error)
+        entry.decided = true
         try {
           // The model made it; only saving it failed, which is no news of the model.
           if (error instanceof WriteRefused) console.error('saving the take failed', error)
@@ -314,7 +319,7 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
       id: string,
       access: BoardAccess<B>,
       take: {
-        /** The take's entry, marked as made once the board lists it. */
+        /** The take's entry, whose end is decided once the board lists it. */
         entry: E
         root: string
         /** The file's path in the project. */
@@ -354,7 +359,7 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
           undefined,
           async () => {
             if (!listed) return
-            take.entry.made = true
+            take.entry.decided = true
             await take.written?.()
           },
         )
