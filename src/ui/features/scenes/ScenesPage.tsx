@@ -18,6 +18,7 @@ import { LoudnessPanel } from './LoudnessPanel'
 import { PlayBar } from './PlayBar'
 import { SceneDetail } from './SceneDetail'
 import { SceneList } from './SceneList'
+import { STUDIO_STOPPED } from '../../studioStopped'
 
 /** The saved scene's draft, when it has the effects the page has (a press moved their levels, not their number). */
 function levelsBefore(scene: SceneRow, draft: SceneDraft): SceneDraft | null {
@@ -89,8 +90,14 @@ export function ScenesPage({
       <section className="panel refresh-outcome scenes-failed" aria-label="Refresh from the game">
         <div className="refresh-head">
           <div>
-            <strong>Refresh from the game failed.</strong>
-            <span>The scenes shown are from the last refresh.</span>
+            {run.outcome.error === STUDIO_STOPPED ? (
+              <span>{STUDIO_STOPPED}</span>
+            ) : (
+              <>
+                <strong>Refresh from the game failed.</strong>
+                <span>The scenes shown are from the last refresh.</span>
+              </>
+            )}
           </div>
           <button className="btn" type="button" onClick={run.dismiss}>
             Close
@@ -99,12 +106,14 @@ export function ScenesPage({
         {result && 'problems' in result && (
           <Problems title="What the command wrote cannot be used" problems={result.problems} />
         )}
-        <pre className="refresh-output mono">
-          {(result && 'output' in result && result.output) ||
-            (result && 'message' in result && result.message) ||
-            run.outcome.error ||
-            ''}
-        </pre>
+        {run.outcome.error !== STUDIO_STOPPED && (
+          <pre className="refresh-output mono">
+            {(result && 'output' in result && result.output) ||
+              (result && 'message' in result && result.message) ||
+              run.outcome.error ||
+              ''}
+          </pre>
+        )}
       </section>
     ) : null
 
@@ -213,9 +222,15 @@ export function ScenesPage({
       />
       {status.kind === 'failed' && (
         <section className="panel scene-problem" aria-label="Save failed">
-          <strong>Couldn&apos;t save {scene.name}.</strong>
-          <span>Your changes are still here; try Save again.</span>
-          <pre className="refresh-output mono">{status.message}</pre>
+          {status.message === STUDIO_STOPPED ? (
+            <span>{STUDIO_STOPPED}</span>
+          ) : (
+            <>
+              <strong>Couldn&apos;t save {scene.name}.</strong>
+              <span>Your changes are still here; try Save again.</span>
+              <pre className="refresh-output mono">{status.message}</pre>
+            </>
+          )}
         </section>
       )}
       {status.kind === 'conflict' && (

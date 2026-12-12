@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { LINE } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -42,5 +43,18 @@ describe('RefreshOutcome', () => {
     expect(container.querySelector('.notice')?.textContent).toBe(
       'The images manifest could not be read. Fix it, then Refresh from the game again.',
     )
+  })
+
+  it('says the studio line alone, with Close, when the refresh reached no studio', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    cleanups.push(() => act(() => root.unmount()))
+    act(() =>
+      root.render(
+        createElement(RefreshOutcome, { result: null, error: LINE, onClose: () => undefined }),
+      ),
+    )
+    expect(container.textContent).toBe(`${LINE}Close`)
   })
 })

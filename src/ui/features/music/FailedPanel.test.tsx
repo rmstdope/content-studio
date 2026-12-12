@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import { LINE } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -16,14 +17,15 @@ afterAll(async () => {
   await unregisterDom()
 })
 
-function render(result: Parameters<typeof FailedPanel>[0]['result']): HTMLElement {
+function render(
+  result: Parameters<typeof FailedPanel>[0]['result'],
+  error: string | null = null,
+): HTMLElement {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   cleanups.push(() => act(() => root.unmount()))
-  act(() =>
-    root.render(createElement(FailedPanel, { result, error: null, onClose: () => undefined })),
-  )
+  act(() => root.render(createElement(FailedPanel, { result, error, onClose: () => undefined })))
   return container
 }
 
@@ -43,6 +45,11 @@ describe('FailedPanel', () => {
     expect(page.querySelector('.notice')?.textContent).toBe(
       'The images manifest could not be read. Fix it, then Refresh from the game again.',
     )
+  })
+
+  it('says the studio line alone, with Close, when the refresh reached no studio', () => {
+    const page = render(null, LINE)
+    expect(page.textContent).toBe(`${LINE}Close`)
   })
 
   it('keeps its usual label for a refresh that failed otherwise', () => {

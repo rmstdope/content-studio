@@ -23,6 +23,7 @@ import { refreshRunningWhy } from '../../linesText'
 import { routeHref } from '../../route'
 import { REASON, STATUS, reasonCounts } from '../../status'
 import { orStudioStopped } from '../../studioStopped'
+import { STUDIO_STOPPED } from '../../studioStopped'
 
 /** One part: how its clips stand, and a card per character speaking in it. */
 export function PartOverview({
@@ -419,8 +420,14 @@ export function RefreshOutcome({
     <section className="panel refresh-outcome" aria-label="Refresh dialog">
       <div className="refresh-head">
         <div>
-          <span className="label">Refresh dialog failed</span>
-          <strong>{message}</strong>
+          {error === STUDIO_STOPPED ? (
+            <span>{error}</span>
+          ) : (
+            <>
+              <span className="label">Refresh dialog failed</span>
+              <strong>{message}</strong>
+            </>
+          )}
         </div>
         {close}
       </div>
