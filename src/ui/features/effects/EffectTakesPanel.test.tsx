@@ -5,6 +5,7 @@ import type { EffectTakesView, EffectTakeView } from '../../../core/effectTakes'
 import { installFakeWebAudio, started } from '../../../../test/fakeWebAudio'
 import { chosenAmong, type Marked } from '../../../../test/chosen'
 import { NOT_KNOWN } from '../../../core/lockRead'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -1000,6 +1001,16 @@ describe('Trim silence', () => {
     expect(text()).toContain(
       'Choosing, dropping, fading and setting levels wait until the sound effects lock can be read.',
     )
+  })
+
+  it('says the studio line alone when a trim reaches no studio', async () => {
+    const { container, click, buttons } = render(
+      row({ status: 'not-chosen' }),
+      view({ takes: [trimmable(6)] }),
+      () => unreached(''),
+    )
+    await click(buttons('Trim silence')[0]!)
+    expect(container.querySelector('.take .adopt-error')?.textContent).toBe(LINE)
   })
 
   it('says why it failed, next to the button, and the take is as it was', async () => {

@@ -5,6 +5,7 @@ import type { EffectTakesView, EffectTakeView } from '../../../core/effectTakes'
 import { installFakeWebAudio } from '../../../../test/fakeWebAudio'
 import { chosenAmong, type Marked } from '../../../../test/chosen'
 import { NOT_KNOWN } from '../../../core/lockRead'
+import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -281,6 +282,18 @@ describe('the level slider', () => {
     expect(text()).toContain(
       'The level of Take 2 could not be changed: The disk is full. The game still plays it at 120%.',
     )
+  })
+
+  it('says the studio line alone when the level reaches no studio', async () => {
+    const { container, move, release, settle } = render(
+      row(),
+      view({ takes: [card(3, { level: 0.6 })] }),
+      () => unreached('') as never,
+    )
+    await move(3, 150)
+    await release(3)
+    await settle()
+    expect(container.querySelector('.effect-level [role="alert"]')?.textContent).toBe(LINE)
   })
 
   it('puts the slider back and says why when a take not in the game could not be saved', async () => {

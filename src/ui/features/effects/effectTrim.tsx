@@ -6,6 +6,7 @@ import type { EffectTakeView } from '../../../core/effectTakes'
 import { NOTHING_LINE, SILENT_LINE, trimFailure } from '../../../core/musicTrim'
 import { useTrimEffectTake } from '../../api'
 import { useTrackActions } from '../../trackActions'
+import { unlessStopped } from '../../studioStopped'
 
 /** The tag beside a trimmed take's name. */
 export function EffectTrimmedTag({ take }: { take: EffectTakeView }) {
@@ -107,11 +108,14 @@ export function useEffectTrimControl({
     failure:
       reason !== null ? (
         <span className="adopt-error" role="alert">
-          {trimFailure(take.n, reason, {
-            inGame,
-            undo: trim.variables?.undo ?? false,
-            gameChanged: Boolean(trim.data && !trim.data.ok && 'gameChanged' in trim.data),
-          })}
+          {unlessStopped(
+            reason,
+            trimFailure(take.n, reason, {
+              inGame,
+              undo: trim.variables?.undo ?? false,
+              gameChanged: Boolean(trim.data && !trim.data.ok && 'gameChanged' in trim.data),
+            }),
+          )}
         </span>
       ) : null,
   }

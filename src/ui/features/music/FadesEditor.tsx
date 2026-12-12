@@ -19,6 +19,7 @@ import { useSetFades } from '../../api'
 import { off } from '../../off'
 import type { useClipPlayer } from '../../components/useClipPlayer'
 import { containerKeys } from '../../components/containerKeys'
+import { unlessStopped } from '../../studioStopped'
 
 /** Why the editor's controls wait: the fades are being saved. */
 const SAVING_WHY = 'Wait for the fades to be saved.'
@@ -354,11 +355,14 @@ export function FadesEditorBody({
       )}
       {failure && (
         <span className="adopt-error" role="alert">
-          The fades could not be {removing ? 'removed' : 'saved'}. {failure}
-          {chosen &&
-            !set.isError &&
-            !gameChanged &&
-            ` The game still plays Take ${take.n} ${removing ? 'with its fades' : 'as before'}.`}
+          {unlessStopped(
+            failure,
+            `The fades could not be ${removing ? 'removed' : 'saved'}. ${failure}${
+              chosen && !set.isError && !gameChanged
+                ? ` The game still plays Take ${take.n} ${removing ? 'with its fades' : 'as before'}.`
+                : ''
+            }`,
+          )}
         </span>
       )}
       <span className="faint small">

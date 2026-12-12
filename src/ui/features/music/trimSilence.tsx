@@ -12,6 +12,7 @@ import { MUSIC_LOCK_UNREAD, NOT_TRIMMABLE_WHY, WAIT_FOR_TRIM } from '../../music
 import { off } from '../../off'
 import { clock } from '../../format'
 import { useTrackActions } from '../../trackActions'
+import { unlessStopped } from '../../studioStopped'
 
 /** Where a take's sound is: for a trimmed take, only the part between its cuts. */
 export function takeSoundUrl(trackId: string, take: TakeView): string {
@@ -130,11 +131,14 @@ export function useTrimControl({
     failure:
       reason !== null && actions.shows(`trim:${take.n}`) ? (
         <span className="adopt-error" role="alert">
-          {trimFailure(take.n, reason, {
-            inGame,
-            undo: trim.variables?.undo ?? false,
-            gameChanged: Boolean(trim.data && !trim.data.ok && 'gameChanged' in trim.data),
-          })}
+          {unlessStopped(
+            reason,
+            trimFailure(take.n, reason, {
+              inGame,
+              undo: trim.variables?.undo ?? false,
+              gameChanged: Boolean(trim.data && !trim.data.ok && 'gameChanged' in trim.data),
+            }),
+          )}
         </span>
       ) : null,
   }

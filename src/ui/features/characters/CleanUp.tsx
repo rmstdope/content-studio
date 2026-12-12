@@ -19,6 +19,7 @@ import { hearGain } from '../../level'
 import { CleanLines } from './CleanLines'
 import { LevelControl } from './LevelControl'
 import { useCompareLoop, type Side } from './useCompareLoop'
+import { unlessStopped } from '../../studioStopped'
 
 /** The words of the panel, as agreed. */
 const HINT_OFF = 'Lowers the background noise in the pauses of every line recorded from now on.'
@@ -215,7 +216,11 @@ export function CleanUp({
         switchRef={switchRef}
       />
       {putBackError && <p className="adopt-error">{putBackError}</p>}
-      {reason && <p className="adopt-error">Couldn’t save the clean-up: {reason}</p>}
+      {reason && (
+        <p className="adopt-error">
+          {unlessStopped(reason, `Couldn’t save the clean-up: ${reason}`)}
+        </p>
+      )}
 
       <LevelControl
         characterId={characterId}
@@ -288,7 +293,11 @@ export function CleanUp({
           </span>
         </div>
       </div>
-      {failure && <p className="adopt-error">The cleaned version couldn’t be made: {failure}</p>}
+      {failure && (
+        <p className="adopt-error">
+          {unlessStopped(failure, `The cleaned version couldn’t be made: ${failure}`)}
+        </p>
+      )}
     </div>
   )
 }
