@@ -1402,6 +1402,31 @@ describe('a fine-tune action while the studio is stopped', () => {
     expect(errors(host)).toEqual([stopped])
   })
 
+  it('keeps looking at the fine-tune whose Drop could not be sent', async () => {
+    const { host } = await render(ready)
+    const pick = cards(host)[0]!.querySelector('button')!
+    await act(async () => pick.click())
+    stopStudio()
+    await key(pick, 'd')
+    await settle()
+    expect(cards(host)[0]!.dataset.looking).toBe('true')
+    expect(document.activeElement).toBe(pick)
+  })
+
+  it('keeps looking at the fine-tune whose Drop the studio refused', async () => {
+    const { host } = await render(ready, {
+      status: 409,
+      body: { ok: false, message: 'Not that one.' },
+    })
+    const pick = cards(host)[0]!.querySelector('button')!
+    await act(async () => pick.click())
+    await key(pick, 'd')
+    await settle()
+    expect(cards(host)[0]!.dataset.looking).toBe('true')
+    expect(errors(host)).toEqual(['Not that one.'])
+    expect(document.activeElement).toBe(pick)
+  })
+
   it('says so after a Use', async () => {
     const { host } = await render(ready)
     stopStudio()

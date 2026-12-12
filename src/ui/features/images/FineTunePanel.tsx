@@ -403,16 +403,20 @@ export function FineTunePanel({
     const next = strip.includes(n) ? rightAfterDrop(strip, n) : lookingAt
     // After a card being made is stopped, the next one to be made is where focus goes.
     const nextMaking = view.making.find((m) => m.n > n && m.state === 'waiting')
+    const before = lookingAt
     drop.reset()
     setLooking(next)
     changing.current = true
     drop.mutate(n, {
-      onSettled: () => {
+      onSettled: (answer) => {
         changing.current = false
+        // A refused drop leaves the page looking at the fine-tune it was.
+        const refused = !answer?.ok
+        if (refused) setLooking(before)
         focusOn(
           view.making.some((m) => m.n === n) && nextMaking
             ? { stop: nextMaking.n }
-            : (next ?? 'words'),
+            : ((refused ? before : next) ?? 'words'),
           true,
         )
       },

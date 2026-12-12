@@ -423,13 +423,16 @@ export function PatchWorkbench({
   }
   const onDrop = (n: number) => {
     const next = rightAfterDrop(strip, n)
+    const before = lookingAt
     beforeChange()
     setLooking(next)
     changing.current = true
     drop.mutate(n, {
-      onSettled: () => {
+      onSettled: (answer) => {
         changing.current = false
-        focusOn(next ?? 'heading', true)
+        // A refused drop leaves the page looking at the take it was.
+        if (!answer?.ok) setLooking(before)
+        focusOn((answer?.ok ? next : before) ?? 'heading', true)
       },
     })
   }

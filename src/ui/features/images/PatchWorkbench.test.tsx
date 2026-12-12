@@ -2209,6 +2209,31 @@ describe('a patch take action while the studio is stopped', () => {
     })
   }
 
+  it('keeps looking at the take whose Drop could not be sent', async () => {
+    const { host } = await render([patchRow('a')], takes)
+    await open(host)
+    await act(async () => thumbs(host)[0]!.click())
+    stopStudio()
+    await act(async () => button(host, 'Drop')!.click())
+    await settle()
+    expect(heading(host)).toContain('Take 1')
+    expect(document.activeElement).toBe(thumbs(host)[0]!)
+  })
+
+  it('keeps looking at the take whose Drop the studio refused', async () => {
+    const { host } = await render([patchRow('a')], takes, {
+      status: 409,
+      body: { ok: false, message: 'Not that one.' },
+    })
+    await open(host)
+    await act(async () => thumbs(host)[0]!.click())
+    await act(async () => button(host, 'Drop')!.click())
+    await settle()
+    expect(heading(host)).toContain('Take 1')
+    expect(errors(host)).toEqual(['Not that one.'])
+    expect(document.activeElement).toBe(thumbs(host)[0]!)
+  })
+
   it('says so after an Un-choose', async () => {
     const { host } = await render([patchRow('a')], takes)
     await open(host)
