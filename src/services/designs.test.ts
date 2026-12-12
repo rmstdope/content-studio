@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'bun:test'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { describe, expect, it, spyOn } from 'bun:test'
+import { WriteRefused } from './files'
+import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { fakeEleven, projectJson, tempRepo } from '../../test/helpers'
+import {
+  fakeEleven,
+  projectJson,
+  tempRepo,
+  refusedPattern,
+  canRefuseWrites,
+} from '../../test/helpers'
 import { isDesignId } from '../core/design'
 import type { Voice } from '../core/voiceSearch'
 import {
@@ -521,5 +528,71 @@ describe('designs with ElevenLabs', () => {
       message: 'The generated voice ID was not found.',
     })
     expect((await sessionFor(projectFile, 'mira'))?.ok).toBe(true)
+  })
+})
+
+describe('designs the studio cannot keep', () => {
+  it.skipIf(!canRefuseWrites)('fails a Fish design in the one sentence, and logs it', async () => {
+    const { root, projectFile } = setup()
+    const folder = join(root, 'content-studio/cache/designs')
+    const fish = fishThat({
+      design: async () => {
+        chmodSync(folder, 0o555)
+        return [{ id: 'd1', wav: new Uint8Array([1]) }]
+      },
+    })
+    const logged = spyOn(console, 'error').mockImplementation(() => {})
+    let answer
+    try {
+      // The description is kept before Fish is asked: the folder is shut only from then on.
+      answer = await designVoices(projectFile, 'mira', 'old', fish.fishFor, encode)
+    } finally {
+      chmodSync(folder, 0o755)
+    }
+    expect(answer).toEqual({
+      ok: false,
+      reason: 'failed',
+      message: expect.stringMatching(
+        new RegExp(refusedPattern(/content-studio\/cache\/designs\/mira-[0-9a-f]+\.json/)),
+      ),
+    })
+    expect(logged.mock.calls).toEqual([['keeping the designs failed', expect.any(WriteRefused)]])
+    logged.mockRestore()
+  })
+
+  it('fails an ElevenLabs design in the one sentence, and logs it', async () => {
+    const root = tempRepo({
+      ...files,
+      'content-studio/cache/takes': 'a file where the folder should be',
+    })
+    const { client } = fakeEleven()
+    client.designVoices = async () => ({
+      text: 'x'.repeat(120),
+      previews: [{ generated: 'g1', audio: new Uint8Array([1]) }],
+    })
+    const logged = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const result = await designElevenVoices(
+        join(root, 'content-studio.json'),
+        'mira',
+        'An old wizard, gruff and slow',
+        async () => client,
+      )
+      expect(result).toEqual({
+        ok: false,
+        reason: 'failed',
+        message: expect.stringMatching(
+          new RegExp(
+            refusedPattern(
+              /content-studio\/cache\/takes\/[0-9a-f]+\.mp3/,
+              'a file or folder is in the way',
+            ),
+          ),
+        ),
+      })
+      expect(logged.mock.calls).toEqual([['keeping the designs failed', expect.any(WriteRefused)]])
+    } finally {
+      logged.mockRestore()
+    }
   })
 })

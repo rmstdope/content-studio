@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
+import { WriteRefused } from './files'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -7,6 +8,7 @@ import {
   narrationInLanguages,
   projectJson,
   tempRepo,
+  refusedPattern,
 } from '../../test/helpers'
 import { characterVoice } from './auditions'
 import { NO_ELEVENLABS_KEY } from './elevenlabs'
@@ -1131,5 +1133,37 @@ describe('takes on a paid audition model', () => {
     expect(onBoard?.ok && onPage?.ok && onBoard.key !== onPage.key).toBe(true)
     const found = await auditionTakes(projectFile, 'grandmother', ['cur'])
     expect(found?.ok && found.takes).toEqual({ cur: onBoard?.ok ? onBoard.key : '' })
+  })
+})
+
+describe('a take the studio cannot keep', () => {
+  const sentence = new RegExp(
+    refusedPattern(
+      /content-studio\/cache\/takes\/[0-9a-f]+\.mp3/,
+      'a file or folder is in the way',
+    ),
+  )
+  const blocked = { 'content-studio/cache/takes': 'a file where the folder should be' }
+
+  it.each([
+    ['Fish Audio', 'v9', 'fish'],
+    ['ElevenLabs', 'eleven:g1', 'elevenlabs'],
+  ] as const)('is refused in the one sentence for %s, and logged', async (_, voice, reason) => {
+    const root = tempRepo({ ...files, ...blocked })
+    const logged = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const result = await recordTake(
+        join(root, 'content-studio.json'),
+        'grandmother',
+        voice,
+        async () => fakeFish().fish,
+        createLimiter(),
+        { elevenlabs: async () => fakeEleven({}, { speak: () => new Uint8Array([1]) }).client },
+      )
+      expect(result).toEqual({ ok: false, reason, message: expect.stringMatching(sentence) })
+      expect(logged.mock.calls).toEqual([['keeping the take failed', expect.any(WriteRefused)]])
+    } finally {
+      logged.mockRestore()
+    }
   })
 })

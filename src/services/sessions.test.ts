@@ -1,7 +1,14 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
+import { WriteRefused } from './files'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { elevenVoiceOf, fakeEleven, projectJson, tempRepo } from '../../test/helpers'
+import {
+  elevenVoiceOf,
+  fakeEleven,
+  projectJson,
+  tempRepo,
+  refusedSentence,
+} from '../../test/helpers'
 import type { Voice } from '../core/voiceSearch'
 import { NO_ELEVENLABS_KEY } from './elevenlabs'
 import type { FishClient } from './fish'
@@ -605,6 +612,37 @@ describe('castVoice', () => {
     })
     expect(result).toMatchObject({ ok: true, voice: { id: 'eleven:own1', name: 'Warm l1' } })
     expect(saved).toEqual(['eleven:l1'])
+  })
+
+  it('names the file when `saveAs` cannot keep the voice it added, and logs it', async () => {
+    const { projectFile } = await started()
+    const { client } = fakeEleven()
+    client.sharedVoices = async () => ({
+      voices: [{ ...voice('eleven:l1', 'Warm l1'), library: { owner: 'o', added: false } }],
+      more: false,
+    })
+    await moreVoices(projectFile, 'mira', fishFor, undefined, {
+      provider: 'elevenlabs',
+      elevenFor: async () => client,
+    })
+    await moveVoice(projectFile, 'mira', 'eleven:l1', 'shortlist')
+    const logged = spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const result = await castVoice(projectFile, 'mira', 'eleven:l1', undefined, async () => {
+        throw new WriteRefused('content-studio/cache/eleven-voices.json', 'permission denied', null)
+      })
+      expect(result).toEqual({
+        ok: false,
+        reason: 'save',
+        voice: 'eleven:l1',
+        message: refusedSentence('content-studio/cache/eleven-voices.json'),
+      })
+      expect(logged.mock.calls).toEqual([
+        ['keeping the voice added to the library failed', expect.any(WriteRefused)],
+      ])
+    } finally {
+      logged.mockRestore()
+    }
   })
 
   it('asks `saveAs` nothing for a voice not of the library', async () => {
