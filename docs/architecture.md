@@ -1037,7 +1037,7 @@ stays as generated; the cut is kept on its board entry as `trim: { start, end }`
 so it survives a reload and travels with Move…, and **Undo trim** removes it. The view carries `trim` (with the
 length left) or `trimmable` (`cut`, `nothing`, `silent`, scanned once per file and cached in memory); the card
 shows the waveform at its full width with the cut ends hatched, the new length (m:ss.s), a "trimmed" tag and a
-line saying what went from each end. Play uses `GET …/takes/:file?trimmed=1`, the part between the cuts.
+line naming the ends that lost something, to one decimal (`cutLine`). Play uses `GET …/takes/:file?trimmed=1`, the part between the cuts.
 **Choose** cuts the WAV before encoding, so the game's file holds the trimmed sound and the manifest the
 trimmed duration; Trim silence and Undo trim on the take already in the game re-commit it (the same
 `commitChoice`) first and write the board only if that worked, so a failure leaves both as they were. A board

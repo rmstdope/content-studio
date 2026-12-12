@@ -84,9 +84,12 @@ export function trimmedSeconds(seconds: number, trim: Trim): number {
   return Math.max(0, seconds - trim.start - trim.end)
 }
 
-/** The line on a trimmed take: how much went from each end, to one decimal. */
-export function cutLine(trim: Trim): string {
-  return `${trim.start.toFixed(1)} s cut from the start, ${trim.end.toFixed(1)} s from the end`
+/** The line on a trimmed take: how much went from each end that lost something, to `decimals`. */
+export function cutLine(trim: Trim, decimals = 1): string {
+  const start = `${trim.start.toFixed(decimals)} s`
+  const end = `${trim.end.toFixed(decimals)} s`
+  if (trim.start > 0 && trim.end > 0) return `${start} cut from the start, ${end} from the end`
+  return trim.start > 0 ? `${start} cut from the start` : `${end} cut from the end`
 }
 
 /** Why Trim silence is greyed out on a take that starts and ends on its sound. */
