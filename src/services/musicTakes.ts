@@ -56,6 +56,7 @@ import {
 import {
   readResource,
   refusalAnswer,
+  refuseWrite,
   refusalSentence,
   refuseUnwritable,
   writeOrRefuse,
@@ -166,12 +167,14 @@ export function isSafeId(id: string): boolean {
 
 /**
  * Deletes a track's board and its cached takes (the caller holds the track's turn on the board
- * queue). Nothing for an id that is not safe as a file name.
+ * queue). Nothing for an id that is not safe as a file name. A refused removal is a `WriteRefused`.
  */
 export async function deleteBoard(root: string, id: string): Promise<void> {
   if (!isSafeId(id)) return
-  await rm(resolveInRoot(root, `${MUSIC_BOARD_DIR}/${id}.json`), { force: true })
-  await rm(resolveInRoot(root, `${MUSIC_TAKES_DIR}/${id}`), { recursive: true, force: true })
+  const board = `${MUSIC_BOARD_DIR}/${id}.json`
+  await rm(resolveInRoot(root, board), { force: true }).catch(refuseWrite(board))
+  const takes = `${MUSIC_TAKES_DIR}/${id}`
+  await rm(resolveInRoot(root, takes), { recursive: true, force: true }).catch(refuseWrite(takes))
 }
 
 /** What a track's inputs are for the takes: the brief in force, with the kind. */

@@ -20,7 +20,7 @@ import { normalizeCue, withInside, wordsOf } from '../core/cued'
 import { clipInputs } from '../core/fingerprint'
 import { spokenPieces } from '../core/spoken'
 import type { FishFactory } from './auditions'
-import { writeOrRefuse } from './files'
+import { writeOrRefuse, refusalAnswer, WriteRefused } from './files'
 import { createLimiter, type Limiter } from './limit'
 import { loadWorkspace, readPart, type ProjectFailure } from './workspace'
 import { providerId, providerOf } from '../core/voices'
@@ -364,6 +364,10 @@ async function speak(
     }
     return { ...recorded, cached }
   } catch (error) {
+    if (error instanceof WriteRefused) {
+      const refused = refusalAnswer('keeping the take failed', (sentence) => sentence)(error)
+      return { ...refused, reason: 'fish' }
+    }
     return {
       ok: false,
       reason: 'fish',
@@ -528,6 +532,10 @@ async function speakEleven(
     }
     return { ok: true, key, spoken, cached: !paid, ...said, ...(paid && { credits }) }
   } catch (error) {
+    if (error instanceof WriteRefused) {
+      const refused = refusalAnswer('keeping the take failed', (sentence) => sentence)(error)
+      return { ...refused, reason: 'elevenlabs' }
+    }
     return {
       ok: false,
       reason: 'elevenlabs',

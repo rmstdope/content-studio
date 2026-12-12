@@ -1,5 +1,5 @@
 import { createBudget } from '../core/spend'
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
 import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -14,6 +14,7 @@ import {
 import { HEARD_DIR, heardFor } from './heard'
 import { readWav, writeWav } from '../core/wav'
 import type { Encoder } from './audio'
+import { WriteRefused } from './files'
 import type { ElevenLabsClient, SpeechRequest } from './elevenlabs'
 import type { FishClient, TtsRequest } from './fish'
 import { createLimiter, type Limiter } from './limit'
@@ -354,11 +355,18 @@ describe('recordLine', () => {
       await keepWav(wav, file, options)
       chmodSync(lockFolder, 0o555)
     }
+    const logged = spyOn(console, 'error').mockImplementation(() => {})
     try {
       const result = await record(root, 'k1', fakeFish().fish, lockDown)
-      expect(result).toMatchObject({ ok: false, reason: 'write' })
+      expect(result).toEqual({
+        ok: false,
+        reason: 'write',
+        message: refusedSentence('content-studio/narration/act1.lock.json'),
+      })
+      expect(logged.mock.calls).toEqual([['recording the line failed', expect.any(WriteRefused)]])
     } finally {
       chmodSync(lockFolder, 0o755)
+      logged.mockRestore()
     }
     expect(readdirSync(join(root, 'audio/act1')).filter((f) => f.startsWith('.'))).toEqual([])
     expect(readdirSync(lockFolder).filter((f) => f.includes('.tmp'))).toEqual([])

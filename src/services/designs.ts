@@ -20,7 +20,7 @@ import { changeDesigns, designId, designPreviewPath, readDesigns } from './desig
 import { FishError, NO_KEY } from './fish'
 import { ElevenLabsError, NO_ELEVENLABS_KEY, type ElevenLabsFactory } from './elevenlabs'
 import { appendTry } from './spending'
-import { writeOrRefuse } from './files'
+import { writeOrRefuse, refusalAnswer, WriteRefused } from './files'
 import { ruledOutIds } from './ruledOut'
 import { castOwnVoice, changeSession, sessionFor, type CastResult } from './sessions'
 import { auditionIn, castProblems } from './takes'
@@ -140,6 +140,10 @@ export async function designVoices(
     )
     return { ok: true, added: ids.length }
   } catch (error) {
+    if (error instanceof WriteRefused) {
+      const refused = refusalAnswer('keeping the designs failed', (sentence) => sentence)(error)
+      return { ...refused, reason: 'failed' }
+    }
     if (error instanceof FishError) return { ok: false, reason: 'fish', message: error.detail }
     // Not Fish refusing: whether it billed is unknown (it answered, or never did).
     return { ok: false, reason: 'failed', message: errorText(error) }
@@ -286,6 +290,10 @@ export async function designElevenVoices(
     )
     return { ok: true, added: ids.length }
   } catch (error) {
+    if (error instanceof WriteRefused) {
+      const refused = refusalAnswer('keeping the designs failed', (sentence) => sentence)(error)
+      return { ...refused, reason: 'failed' }
+    }
     if (error instanceof ElevenLabsError) {
       return { ok: false, reason: 'elevenlabs', message: error.detail }
     }

@@ -6,7 +6,7 @@ import { resolveInRoot } from '../core/paths'
 import type { Problem } from '../core/project'
 import { LockSchema } from '../core/resources'
 import { gainClip } from './audio'
-import { formatLock, readResource, writeOrRefuse } from './files'
+import { formatLock, readResource, refusalAnswer, WriteRefused, writeOrRefuse } from './files'
 import type { LineResult } from './cleanLines'
 import { inPartTurn } from './partFiles'
 import { readPart } from './workspace'
@@ -68,6 +68,11 @@ export async function levelLine(
       return { ok: true }
     } catch (error) {
       await rm(temporary, { force: true }).catch(() => {})
+      if (error instanceof WriteRefused) {
+        return refusalAnswer('setting the line’s level failed', () => lineFailure(key, error))(
+          error,
+        )
+      }
       return { ok: false, message: lineFailure(key, error) }
     }
   })

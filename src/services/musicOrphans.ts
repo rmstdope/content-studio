@@ -5,7 +5,7 @@ import { formatMusicLock } from '../core/musicChoose'
 import { resolveInRoot } from '../core/paths'
 import { pythonJson } from '../core/pyjson'
 import { MUSIC_EDITS_FILE, MUSIC_LOCK_FILE, type Problem } from '../core/project'
-import { writeOrRefuse } from './files'
+import { refusalAnswer, refuseWrite, writeOrRefuse } from './files'
 import { forgetBriefs } from './briefs'
 import { choices, lockNow, manifestNow, sorted, type CommitResult } from './musicClips'
 import { readMusic } from './musicLists'
@@ -33,9 +33,8 @@ export async function removeOrphan(projectFile: string, id: string): Promise<Rem
     const root = dirname(projectFile)
     const music = project.music
     if (!music) return null
-    const removed = await choices().run(
-      `music-choice\0${projectFile}`,
-      async (): Promise<RemoveResult> => {
+    const removed = await choices()
+      .run(`music-choice\0${projectFile}`, async (): Promise<RemoveResult> => {
         // A lock that cannot be read says nothing of what is chosen: its problems, not "no orphan".
         const found: Problem[] = []
         const lock = await lockNow(root, found)
@@ -44,21 +43,19 @@ export async function removeOrphan(projectFile: string, id: string): Promise<Rem
         if (!summary || !orphanOf(summary.lists, id)) return null
         const manifest = await manifestNow(root, music, found)
         if (!manifest) return { ok: false, file: found[0]!.file, problems: found }
-        try {
-          if (id in manifest) {
-            delete manifest[id]
-            await writeOrRefuse(root, music.manifest, `${pythonJson(sorted(manifest))}\n`)
-          }
-          await rm(resolveInRoot(root, `${music.clips}/${id}.mp3`), { force: true })
-          await deleteBoard(root, id)
-          delete lock[id]
-          await writeOrRefuse(root, MUSIC_LOCK_FILE, formatMusicLock(lock))
-          return { ok: true }
-        } catch (error) {
-          return { ok: false, message: error instanceof Error ? error.message : String(error) }
+        if (id in manifest) {
+          delete manifest[id]
+          await writeOrRefuse(root, music.manifest, `${pythonJson(sorted(manifest))}\n`)
         }
-      },
-    )
+        const clip = `${music.clips}/${id}.mp3`
+        await rm(resolveInRoot(root, clip), { force: true }).catch(refuseWrite(clip))
+        await deleteBoard(root, id)
+        delete lock[id]
+        await writeOrRefuse(root, MUSIC_LOCK_FILE, formatMusicLock(lock))
+        return { ok: true }
+      })
+      // A removal that is refused stops here, and the lock entry keeps the track to press again.
+      .catch(refusalAnswer('removing the music failed', (sentence) => sentence))
     if (!removed?.ok) return removed
     // Outside the choice turn (the briefs' turn is taken before the boards', never inside it). With
     // the lock entry gone the track's brief changes are those of an unlisted track never chosen,

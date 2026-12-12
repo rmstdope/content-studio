@@ -37,7 +37,7 @@ import {
   type FishFactory,
 } from './auditions'
 import { designTakes, readDesigns } from './designStore'
-import { characterFile, readJson, writeOrRefuse } from './files'
+import { characterFile, readJson, writeOrRefuse, refusalAnswer, WriteRefused } from './files'
 import { NO_ELEVENLABS_KEY, type ElevenLabsFactory } from './elevenlabs'
 import { NO_KEY } from './fish'
 import { ruledOutIds, updateRuledOut } from './ruledOut'
@@ -502,6 +502,13 @@ export async function castVoice(
       try {
         id = await saveAs(shown)
       } catch (error) {
+        if (error instanceof WriteRefused) {
+          const refused = refusalAnswer(
+            'keeping the voice added to the library failed',
+            (s) => s,
+          )(error)
+          return { ...refused, reason: 'save', voice: winner }
+        }
         const message = error instanceof Error ? error.message : String(error)
         return { ok: false, reason: 'save', voice: winner, message }
       }

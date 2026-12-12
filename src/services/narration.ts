@@ -43,6 +43,7 @@ import {
   readResource,
   writeOrRefuse,
   refusalAnswer,
+  WriteRefused,
 } from './files'
 import type { Limiter } from './limit'
 import type { Transcriber } from './transcriber'
@@ -629,6 +630,10 @@ export async function commitClip({
       ? { ok: true, key, duration }
       : { ok: true, key, duration, heard: take.heard, takes }
   } catch (error) {
+    if (error instanceof WriteRefused) {
+      const refused = refusalAnswer('recording the line failed', (sentence) => sentence)(error)
+      return { ...refused, reason: 'write' }
+    }
     return { ok: false, reason: 'write', message: messageOf(error) }
   } finally {
     // Gone already once renamed; otherwise never left behind.

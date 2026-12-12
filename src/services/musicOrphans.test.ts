@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'bun:test'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { projectJson, tempRepo } from '../../test/helpers'
+import {
+  canRefuseWrites,
+  projectJson,
+  refusedSentence,
+  refusingWrites,
+  tempRepo,
+} from '../../test/helpers'
 import { MUSIC_MODEL } from '../core/musicTake'
+import { WriteRefused } from './files'
 import { removeOrphan } from './musicOrphans'
 
 const music = {
@@ -137,5 +144,39 @@ describe('removeOrphan', () => {
     expect(await removeOrphan(file, 'fanfare')).toEqual({ ok: true })
     expect(existsSync(join(root, 'audio/music/fanfare.mp3'))).toBe(false)
     expect(json(root, 'content-studio/music/lock.json')).toEqual({})
+  })
+})
+
+describe.skipIf(!canRefuseWrites)('a removal that is refused', () => {
+  it.each([
+    ['the manifest', 'audio/music', 'audio/music/manifest.json'],
+    ['the board', 'content-studio/cache/music', 'content-studio/cache/music/castle-gates.json'],
+    [
+      'the takes',
+      'content-studio/cache/music-takes',
+      'content-studio/cache/music-takes/castle-gates',
+    ],
+    ['the lock', 'content-studio/music', 'content-studio/music/lock.json'],
+  ])('names %s in the one sentence, and logs it', async (_, folder, refused) => {
+    const { root, file } = repo()
+    const { answer, logged } = await refusingWrites(join(root, folder), () =>
+      removeOrphan(file, 'castle-gates'),
+    )
+    expect(answer).toEqual({ ok: false, message: refusedSentence(refused) })
+    expect(logged).toEqual([['removing the music failed', expect.any(WriteRefused)]])
+  })
+
+  it('names the music file when it cannot be deleted', async () => {
+    const { root, file } = repo({
+      'audio/music/manifest.json': { hall: { file: 'hall.mp3', duration: 30 } },
+    })
+    const { answer, logged } = await refusingWrites(join(root, 'audio/music'), () =>
+      removeOrphan(file, 'castle-gates'),
+    )
+    expect(answer).toEqual({
+      ok: false,
+      message: refusedSentence('audio/music/castle-gates.mp3'),
+    })
+    expect(logged).toEqual([['removing the music failed', expect.any(WriteRefused)]])
   })
 })

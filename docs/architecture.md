@@ -101,7 +101,8 @@ retroquest/                      ← user runs `content-studio` here
    is full" or "a file or folder is in the way", and for any other system error only its code, never
    the system's message or a temporary path, so a refused save says what to fix; as-a7m6), and each shape of answer has one adapter over it: `refusalAnswer` (a message),
    `refusalProblems` (the reason as a problem at the file) and `refusalFailed` (`failed`, with the
-   reason). A refusal no caller answers reaches the server's catch-all as the sentence.
+   reason). A catch that also answers other failures hands a refusal to `refusalAnswer` first, keeping
+   its own words where they say more (as-r40s), so every answered refusal is in the server log. A refusal no caller answers reaches the server's catch-all as the sentence.
 5. The API answers only requests addressed to `127.0.0.1` or `localhost` on its port (against DNS
    rebinding), and takes changes (POST) only from its own page (the Origin header).
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { projectJson, tempRepo } from '../../test/helpers'
+import { canRefuseWrites, projectJson, refusingWrites, tempRepo } from '../../test/helpers'
+import { WriteRefused } from './files'
 import { levelLine } from './levelLines'
 
 const lockEntry = (at: string, level?: number) => ({
@@ -101,5 +102,17 @@ describe('levelLine', () => {
       'adopted',
       'at',
     ])
+  })
+})
+
+describe.skipIf(!canRefuseWrites)('levelLine when the lock cannot be written', () => {
+  it('fails the line, leaves the clip and logs the refusal', async () => {
+    const root = tempRepo(files())
+    const { answer, logged } = await refusingWrites(join(root, 'content-studio/narration'), () =>
+      levelLine(join(root, 'content-studio.json'), 'act1', undefined, 'k1', 50, { gain }),
+    )
+    expect(answer).toEqual({ ok: false, message: 'Line k1: the clip could not be read.' })
+    expect(logged).toEqual([['setting the line’s level failed', expect.any(WriteRefused)]])
+    expect(readFileSync(join(root, 'audio/act1/k1.mp3'), 'utf8')).toBe('one')
   })
 })

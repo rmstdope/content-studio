@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { refusalAnswer, WriteRefused } from './files'
 import type { MeasureResult, RecordResult } from './narration'
 
 /** What a job does to each line: record it, measure its clip, or check its weak clip again. */
@@ -189,7 +190,10 @@ async function run(job: Running, options: JobOptions): Promise<void> {
     try {
       state.removed = await options.removeOrphans(options.orphans)
     } catch (error) {
-      state.orphanError = messageOf(error)
+      state.orphanError =
+        error instanceof WriteRefused
+          ? refusalAnswer('removing the orphaned clips failed', (s) => s)(error).message
+          : messageOf(error)
     } finally {
       state.removingOrphans = false
     }

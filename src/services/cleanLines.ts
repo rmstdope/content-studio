@@ -9,7 +9,13 @@ import type { Problem } from '../core/project'
 import { LockSchema } from '../core/resources'
 import { decodeClip, ffmpegEncoder, gainClip, type Encoder } from './audio'
 import { saveCleaned } from './cleanedRecord'
-import { formatEntriesPerLine, readResource, writeOrRefuse } from './files'
+import {
+  formatEntriesPerLine,
+  readResource,
+  refusalAnswer,
+  WriteRefused,
+  writeOrRefuse,
+} from './files'
 import { inPartTurn } from './partFiles'
 import { openProject, readPart, type PartRead } from './workspace'
 
@@ -169,6 +175,9 @@ export async function cleanLine(
         await rm(resolveInRoot(root, originalFile(read.project, partId, read.language, key)), {
           force: true,
         }).catch(() => {})
+      if (error instanceof WriteRefused) {
+        return refusalAnswer('cleaning the line failed', () => lineFailure(key, error))(error)
+      }
       return { ok: false, message: lineFailure(key, error) }
     }
   })
@@ -227,6 +236,11 @@ export async function putBackLine(
       await saveCleaned(root, read.paths, cleaned, [key])
       return { ok: true }
     } catch (error) {
+      if (error instanceof WriteRefused) {
+        return refusalAnswer('putting the line’s original back failed', () =>
+          lineFailure(key, error),
+        )(error)
+      }
       return { ok: false, message: lineFailure(key, error) }
     }
   })
