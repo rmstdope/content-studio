@@ -50,6 +50,7 @@ import {
 import type { MotionState } from '../../api/images'
 import { off } from '../../off'
 import { handFocusOn } from './handFocusOn'
+import { unlessStopped } from '../../studioStopped'
 
 /** A patch of the image as the controls list it: its title and where its chosen take's picture is, if it has one. */
 export interface MovementPatch {
@@ -97,6 +98,10 @@ export interface MotionControlsProps {
   zoom: SavedZoom | undefined
   /** What saving the zoom is doing. */
   zoomStatus: SaveStatus
+  /** Why the failed save of the zoom got no answer: the studio line when the studio is stopped. */
+  zoomWhy: string
+  /** The same for the failed save of the effects and spots. */
+  effectsWhy: string
   /** The zoom's switch is pressed. */
   onZoomOn: (on: boolean) => void
   /** One of the zoom's sliders moves (live: nothing is saved until `onZoomCommit`). */
@@ -589,7 +594,7 @@ function ZoomGroup(props: MotionControlsProps) {
         ))}
       {zoomStatus === 'failed' && (
         <p role="alert" className="movement-save-failed">
-          {ZOOM_WORDS.saveFailed}{' '}
+          {unlessStopped(props.zoomWhy, ZOOM_WORDS.saveFailed)}{' '}
           <button type="button" className="btn" onClick={props.onZoomRetry}>
             {MOVEMENT_WORDS.tryAgain}
           </button>
@@ -676,7 +681,10 @@ function EffectsGroup(props: MotionControlsProps) {
       )}
       {status === 'failed' && (
         <p role="alert" className="movement-save-failed">
-          {props.failedSpot ? SPOT_WORDS.saveFailed : EFFECT_WORDS.saveFailed}{' '}
+          {unlessStopped(
+            props.effectsWhy,
+            props.failedSpot ? SPOT_WORDS.saveFailed : EFFECT_WORDS.saveFailed,
+          )}{' '}
           <button type="button" className="btn" onClick={props.onRetry}>
             {MOVEMENT_WORDS.tryAgain}
           </button>
