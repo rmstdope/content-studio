@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { closeKept, orStudioStopped, StudioStopped, useKeptBatch } from './core'
+import { orStudioStopped, StudioStopped } from '../studioStopped'
+import { closeKept, useKeptBatch } from './core'
 import { sendTake, type TakeAction } from './takeHooks'
 
 /** Where a medium keeps Make all: its address, the queries it makes stale and how often it is read. */

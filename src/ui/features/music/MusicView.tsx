@@ -24,6 +24,7 @@ import { MakeAllPanel } from './MakeAllPanel'
 import { NoMusic } from './NoMusic'
 import { OrphansPanel } from './OrphansPanel'
 import { TrackView } from './TrackView'
+import { fetchStudio } from '../../api/core'
 
 /** The chip class of each status: green when chosen, amber when it needs a look. */
 const STATUS_CHIP: Record<TrackStatus, string> = {
@@ -367,7 +368,7 @@ function currentUrl(id: string): string {
 /** Why a play failed: the file is gone since the page loaded, or it is there but will not open. */
 async function whyFailed(url: string): Promise<PlayFailure> {
   try {
-    const response = await fetch(url)
+    const response = await fetchStudio(url)
     void response.body?.cancel()
     return response.status === 404 ? 'gone' : 'open'
   } catch {

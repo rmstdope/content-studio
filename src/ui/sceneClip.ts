@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { LoopContext } from './loopAudio'
+import { fetchStudio } from './api/core'
 
 /** What a scene clip plays on: a Web Audio context, and how to fetch a clip. */
 export interface SceneClipWeb {
@@ -110,7 +111,7 @@ export function useSceneClip() {
     {
       context: () => new AudioContext(),
       load: async (url) => {
-        const response = await fetch(url)
+        const response = await fetchStudio(url)
         if (!response.ok) throw new Error(`${url} could not be loaded`)
         return response.arrayBuffer()
       },

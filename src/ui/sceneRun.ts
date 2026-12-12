@@ -3,6 +3,7 @@ import { rowProblems, toMix, type SceneDraft } from '../core/sceneEdit'
 import type { RowNow } from '../core/sceneEngine'
 import type { SceneAct, SceneEffectChoice, SceneRow } from '../core/scenes'
 import { createScenePlayback, rowKey, type PlayScene, type PlaybackView } from './scenePlayback'
+import { fetchStudio } from './api/core'
 
 /** The scene as the page has it, ready to play: urls for what can sound, the state it is in. */
 export function playSceneOf(
@@ -112,7 +113,7 @@ export function useScenePlay(
     {
       context: () => new AudioContext(),
       load: async (url) => {
-        const response = await fetch(url)
+        const response = await fetchStudio(url)
         if (!response.ok) throw new Error(`${url} could not be loaded`)
         return response.arrayBuffer()
       },

@@ -10,27 +10,13 @@ import {
 import type { ImageMakingSummary } from '../../core/imageTakes'
 import { type Figures } from '../../core/takeTimes'
 import { useEffect, useRef } from 'react'
-
-/** A request that reached no studio, saying so and what to do. */
-export class StudioStopped extends Error {
-  constructor() {
-    super('The studio is not running. Start content-studio again in the terminal.')
-  }
-}
+import { StudioStopped } from '../studioStopped'
 
 /**
- * The red line under a failed take action on a page with its own words for it: `line`, unless the
- * request reached no studio, which is said instead.
- */
-export function orStudioStopped(error: unknown, line: string): string {
-  return error instanceof StudioStopped ? error.message : line
-}
-
-/**
- * `fetch` to the studio, for a request whose failure a person reads: one that reaches no studio
+ * `fetch` to the studio, which every request of the page goes through: one that reaches no studio
  * (`fetch` rejects with a TypeError) throws `StudioStopped`, not the browser's words.
  */
-export async function fetchStudio(path: string, init: RequestInit): Promise<Response> {
+export async function fetchStudio(path: string, init?: RequestInit): Promise<Response> {
   try {
     return await fetch(path, init)
   } catch (error) {
@@ -41,14 +27,14 @@ export async function fetchStudio(path: string, init: RequestInit): Promise<Resp
 
 /** Reads a JSON answer of the studio's API, throwing when the answer is not a success. */
 export async function getJson<T>(path: string): Promise<T> {
-  const response = await fetch(path)
+  const response = await fetchStudio(path)
   if (!response.ok) throw new Error(`${path} answered ${response.status}`)
   return (await response.json()) as T
 }
 
 /** POSTs to `path`. A 409 is an answer (the request was refused for a reason given in the body). */
 export async function postJson<T>(path: string): Promise<T> {
-  const response = await fetch(path, { method: 'POST' })
+  const response = await fetchStudio(path, { method: 'POST' })
   if (!response.ok && response.status !== 409)
     throw new Error(`${path} answered ${response.status}`)
   return (await response.json()) as T
@@ -70,7 +56,7 @@ export function useRefreshRun<R>(
     mutationKey,
     scope: { id: `refresh\0${mutationKey.join('\0')}` },
     mutationFn: async () => {
-      const response = await fetch(url, { method: 'POST' })
+      const response = await fetchStudio(url, { method: 'POST' })
       if (!response.ok && response.status !== 409) {
         throw new Error(`refreshing answered ${response.status}`)
       }
@@ -105,7 +91,10 @@ export function useRefreshRun<R>(
 export function closeKept(client: QueryClient, key: readonly unknown[], path: string) {
   void client.cancelQueries({ queryKey: key }).then(() => {
     client.setQueryData(key, null)
-    void fetch(path, { method: 'POST' }).finally(() => client.invalidateQueries({ queryKey: key }))
+    void fetchStudio(path, { method: 'POST' })
+      // A studio that is not running has nothing to close: the read below says what is kept.
+      .catch(() => {})
+      .finally(() => client.invalidateQueries({ queryKey: key }))
   })
 }
 
