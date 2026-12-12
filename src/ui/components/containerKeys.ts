@@ -16,8 +16,8 @@ function wrapTab(event: KeyboardEvent<HTMLElement>) {
 }
 
 /**
- * The props that make a window, menu or inline question hear its keys; every one of them takes its
- * Esc from here. Spread them on its container. `tabIndex` makes a press on a spot that is not a
+ * The props that make a window, menu, inline editor or inline question hear its keys; every one of
+ * them takes its Esc from here. Spread them on its container. `tabIndex` makes a press on a spot that is not a
  * control focus the container rather than the page, so its keys (Esc above all) still reach
  * `onKeyDown`; where focus must rest on an element inside (a menu's list), put `tabIndex` there
  * and `onKeyDown` on the outer one.

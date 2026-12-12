@@ -9,6 +9,7 @@ const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
 const { SceneBand } = await import('./SceneBand')
+const { pressBlankThenEscape } = await import('../../../../test/pressBlank')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -77,7 +78,10 @@ function openEditor(
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
   const warning = () => container.querySelector('.scene-warning')?.textContent ?? null
-  return { type, warning, unmount: () => act(() => root.unmount()) }
+  const escapeFrom = (selector: string) =>
+    act(() => pressBlankThenEscape(container.querySelector(selector)!))
+  const editing = () => container.querySelector('.scene-edit') !== null
+  return { type, warning, escapeFrom, editing, unmount: () => act(() => root.unmount()) }
 }
 
 describe('SceneBand', () => {
@@ -103,4 +107,16 @@ describe('SceneBand', () => {
     page.type('[calm]')
     expect(page.warning()).toBe('Saving marks 2 recorded lines for re-recording.')
   })
+
+  for (const [from, spot] of [
+    ['the hint', '.scene-band-head'],
+    ['Cancel', '.cue-actions button[type="button"]'],
+  ] as const) {
+    it(`closes the editor on Escape after a press on ${from}`, () => {
+      page = openEditor()
+      page.type('[calm]')
+      page.escapeFrom(spot)
+      expect(page.editing()).toBe(false)
+    })
+  }
 })

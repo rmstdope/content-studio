@@ -9,6 +9,7 @@ const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
 const { LineWords } = await import('./CueGaps')
+const { pressBlankThenEscape } = await import('../../../../test/pressBlank')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -79,4 +80,17 @@ describe('the cue box buttons', () => {
       'Hear it': false,
     })
   })
+})
+
+describe('the cue box on Escape', () => {
+  for (const [from, spot] of [
+    ['its hint', '.cue-hint'],
+    ['Cancel', '.cue-actions button:nth-of-type(2)'],
+  ] as const) {
+    it(`closes after a press on ${from}`, async () => {
+      const container = openBox(1)
+      await act(async () => pressBlankThenEscape(container.querySelector(spot)!))
+      expect(container.querySelector('.cue-box') !== null).toBe(false)
+    })
+  }
 })
