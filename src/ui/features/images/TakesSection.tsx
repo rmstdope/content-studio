@@ -486,6 +486,14 @@ export function TakesSection({
     for (const mutation of [choose, drop, unchoose]) mutation.reset()
     setAsking(null)
   }
+  /**
+   * Puts take `n` on the right at the person's own step or click. A refused Choose names the take it
+   * was about, so its error goes with the move; while one is on its way it is left to answer.
+   */
+  const compare = (n: number) => {
+    setRight(n)
+    if (n !== onRight && !choose.isPending) choose.reset()
+  }
   keys.current = (event: KeyboardEvent) => {
     const target = event.target
     if (event.defaultPrevented || open || copyOpen) return
@@ -499,7 +507,7 @@ export function TakesSection({
     if (arrow) {
       const next = stepRight(strip, onRight, event.key === 'ArrowLeft' ? -1 : 1)
       event.preventDefault()
-      if (next !== null) setRight(next)
+      if (next !== null) compare(next)
     }
     // Held down, C and D would choose back and forth, or drop take after take.
     if (!rightTake || event.repeat || changing.current) return
@@ -936,7 +944,7 @@ export function TakesSection({
                     if (el) thumbs.current.set(t.n, el)
                     else thumbs.current.delete(t.n)
                   }}
-                  onClick={() => setRight(t.n)}
+                  onClick={() => compare(t.n)}
                 >
                   {picture}
                   {label}

@@ -574,6 +574,60 @@ describe('a refused Choose and the take compared', () => {
     expect(s.text()).toContain('changing the takes answered 500')
     expect(s.right()).toBe('Take 1')
   })
+
+  /** The takes with Choose on take 2 refused, its error shown. */
+  async function refusedOnTake2(answer: () => Response = refusal) {
+    const s = await showRefusing(view({ takes: three }), answer)
+    await s.click(s.thumb(2))
+    await s.click(s.button('Choose'))
+    await s.settle()
+    return s
+  }
+
+  for (const key of ['ArrowLeft', 'ArrowRight']) {
+    it(`removes the error when ${key} steps to another take`, async () => {
+      const s = await refusedOnTake2()
+      await s.key(key)
+      await s.settle()
+      expect(s.right()).not.toBe('Take 2')
+      expect(s.text()).not.toContain(refused)
+    })
+  }
+
+  it('removes the error when another take is clicked', async () => {
+    const s = await refusedOnTake2()
+    await s.click(s.thumb(3))
+    await s.settle()
+    expect(s.right()).toBe('Take 3')
+    expect(s.text()).not.toContain(refused)
+  })
+
+  it('removes the error of a failed request the same way', async () => {
+    const s = await refusedOnTake2(() => new Response('', { status: 500 }))
+    await s.click(s.thumb(3))
+    await s.settle()
+    expect(s.text()).not.toContain('changing the takes answered 500')
+  })
+
+  it('keeps the error while the same take stays compared', async () => {
+    const s = await refusedOnTake2()
+    await s.click(s.thumb(2))
+    await s.settle()
+    expect(s.text()).toContain(refused)
+  })
+
+  it('still puts the refused take back when another is clicked before the answer', async () => {
+    let answer = (_: Response) => {}
+    const later = new Promise<Response>((resolve) => (answer = resolve))
+    const s = await showRefusing(view({ takes: three }), () => later as unknown as Response)
+    await s.click(s.thumb(2))
+    await s.click(s.button('Choose'))
+    await s.click(s.thumb(3))
+    await act(async () => answer(refusal()))
+    await s.settle()
+    expect(s.right()).toBe('Take 2')
+    expect(s.text()).toContain(refused)
+  })
 })
 
 describe('un-choosing', () => {
