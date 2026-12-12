@@ -1282,4 +1282,32 @@ describe('Make all, on the Sound effects list', () => {
     )
     expect(text()).toContain('Made 16 of 16 takes.')
   })
+
+  describe('while the studio is stopped', () => {
+    const stoppedStudio = 'The studio is not running. Start content-studio again in the terminal.'
+    /** A fetch that reaches no studio, as the browser words it. */
+    const unreached = () => Promise.reject(new TypeError('Failed to fetch'))
+
+    it('says so after Make all, not that the takes could not be started', async () => {
+      const { text, button, settle } = render(list, effects({ rows: four }), unreached, seeds())
+      act(() => button('Make 4 takes each').click())
+      act(() => button('Make 16 takes').click())
+      await settle()
+      expect(text()).toContain(stoppedStudio)
+      expect(text()).not.toContain('The takes could not be started')
+    })
+
+    it('says so after Stop all', async () => {
+      const { text, button, settle } = render(
+        list,
+        effects({ rows: four }),
+        unreached,
+        seeds([[['effects-making'], { coins: { takes: 8, left: 20 } }]]),
+      )
+      act(() => button('Stop all').click())
+      await settle()
+      expect(text()).toContain(stoppedStudio)
+      expect(text()).not.toContain('The takes could not be stopped')
+    })
+  })
 })

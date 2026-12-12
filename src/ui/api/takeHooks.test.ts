@@ -84,6 +84,16 @@ describe('sendTake', () => {
     )
   })
 
+  it('says the studio is not running when the request reaches none', async () => {
+    globalThis.fetch = (() =>
+      Promise.reject(new TypeError('Failed to fetch'))) as unknown as typeof fetch
+    for (const action of [actions.make, actions.stop, actions.unchoose, actions.accept]) {
+      await expect(sendTake('/b', action as typeof actions.stop, undefined)).rejects.toThrow(
+        'The studio is not running. Start content-studio again in the terminal.',
+      )
+    }
+  })
+
   it('makes stale the project, the takes and what is being made, per medium', () => {
     const medium = { base: (id: string) => id, takesKey: 'music-takes', makingKey: 'music-making' }
     expect(takeQueryKeys(medium, 't1')).toEqual([

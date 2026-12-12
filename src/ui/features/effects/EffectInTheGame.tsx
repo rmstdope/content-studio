@@ -16,7 +16,7 @@ import {
 } from '../../../core/effectTakes'
 import { fadesLine, heardAs } from '../../../core/fades'
 import { unchooseFailure } from '../../../core/musicChoose'
-import { useChooseEffectTake, useUnchooseEffect } from '../../api'
+import { StudioStopped, useChooseEffectTake, useUnchooseEffect } from '../../api'
 import { Confirm } from '../../components/Confirm'
 import type { useClipPlayer } from '../../components/useClipPlayer'
 import { useFocusWhenClosed } from '../../components/useFocusWhenClosed'
@@ -139,15 +139,18 @@ export function EffectInTheGame({
     actions.shows('unchoose') &&
     (state.kind === 'take' || state.kind === 'unknown') &&
     (failed || unchoose.isError)
-      ? unchooseFailure(
-          asked,
-          !failed
-            ? (unchoose.error?.message ?? '')
-            : 'message' in failed
-              ? failed.message
-              : `${failed.file} could not be read`,
-          Boolean(failed && 'gameChanged' in failed),
-        )
+      ? // A studio that is not running has its own line, the same after every take action.
+        unchoose.error instanceof StudioStopped
+        ? unchoose.error.message
+        : unchooseFailure(
+            asked,
+            !failed
+              ? (unchoose.error?.message ?? '')
+              : 'message' in failed
+                ? failed.message
+                : `${failed.file} could not be read`,
+            Boolean(failed && 'gameChanged' in failed),
+          )
       : null
   const cls =
     state.kind === 'nothing'

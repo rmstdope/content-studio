@@ -160,7 +160,3 @@ export function batchSummary(batch: Omit<EffectBatch, 'running'>): BatchSummary 
     after: ` ${ids.length === 1 ? 'says' : 'say'} why.${stopped ? ` ${stopped}` : ''}`,
   }
 }
-
-/** The line under the panel when Stop all was refused or could not be reached. */
-export const EFFECTS_STOP_FAILED =
-  'The takes could not be stopped. They are still being made; try again.'

@@ -4,6 +4,7 @@ import type { ImagesAct } from '../../../core/images'
 import { planImagesMakeAll, TAKES_EACH } from '../../../core/imagesMakeAll'
 import {
   notStartedLine,
+  stopFailedLine,
   useFigures,
   useImageMaking,
   useImageModelState,
@@ -263,7 +264,7 @@ export function MakeAllPanel({ act, children }: { act: ImagesAct; children: Reac
       {question}
       {stop.isError && busyNow && (
         <p className="make-all-error" role="alert">
-          The takes could not be stopped. They are still being made; try again.
+          {stopFailedLine(stop.error)}
         </p>
       )}
       {make.isError && (

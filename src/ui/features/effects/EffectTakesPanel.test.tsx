@@ -345,6 +345,16 @@ describe('Un-choose', () => {
     expect(container.querySelector('[aria-label="In the game"]')).not.toBeNull()
   })
 
+  it('says the studio is not running when the Un-choose reaches none', async () => {
+    const unreached = () => Promise.reject(new TypeError('Failed to fetch'))
+    const { container, click, button } = render(chosenRow(), data, unreached)
+    await click(button('Un-choose'))
+    await click(container.querySelector<HTMLButtonElement>('[role="alertdialog"] .btn-primary')!)
+    expect(container.querySelector('[aria-label="In the game"] .adopt-error')?.textContent).toBe(
+      'The studio is not running. Start content-studio again in the terminal.',
+    )
+  })
+
   it('claims nothing was changed only when the game’s files were put back', async () => {
     const refuse = () =>
       Response.json(
