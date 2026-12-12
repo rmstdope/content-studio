@@ -1,4 +1,5 @@
 import { spyOn } from 'bun:test'
+import * as fsPromises from 'node:fs/promises'
 import { mkdtempSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -72,35 +73,31 @@ export async function stillWaiting(answer: Promise<unknown>): Promise<boolean> {
   return Promise.race([answer.then(() => false), Bun.sleep(100).then(() => true)])
 }
 
-/** The entries the take engine keeps in `slot` for the takes of the project at `projectFile`. */
-function takeEntries(slot: string, projectFile: string): { state: string }[] {
-  type Slots = Record<string, Map<string, Map<number, { state: string }>> | undefined>
-  const engine = (globalThis as unknown as Slots)[slot]
-  // A renamed slot would read as no takes at all, and every wait on it would pass at once.
-  if (!engine) throw new Error(`no take engine keeps its entries in ${slot}`)
-  return [...engine]
-    .filter(([key]) => key.startsWith(`${projectFile}\0`))
-    .flatMap(([, entries]) => [...entries.values()])
-}
-
 /**
- * Whether the take engine of `slot` still has a take of the project waiting or being made. One that
- * is on the board already shows as made in a view while its job is not yet over.
+ * Spoils the board at `path` for its next read, which puts `text` back: for a test of a take whose
+ * board cannot be read, whose views can then be read again. `read` answers once that has happened,
+ * so ask for no view before it; `restore` ends the watch.
  */
-export function takesUnderWay(slot: string, projectFile: string): boolean {
-  return takeEntries(slot, projectFile).some((entry) => entry.state !== 'failed')
-}
-
-/**
- * Waits until a take of the project shows failed in the engine of `slot`: for a test that has
- * broken the board, so that no view can be read meanwhile.
- */
-export async function takeFailed(slot: string, projectFile: string): Promise<void> {
-  const failed = () => takeEntries(slot, projectFile).some((entry) => entry.state === 'failed')
-  for (const giveUp = Date.now() + 10_000; !failed();) {
-    if (Date.now() > giveUp) throw new Error('the take never failed')
-    await new Promise((resolve) => setTimeout(resolve, 5))
-  }
+export function brokenForOneRead(
+  path: string,
+  text: string,
+): { read: Promise<void>; restore: () => void } {
+  writeFileSync(path, '{ nope')
+  const real = fsPromises.readFile
+  let done = () => {}
+  const read = new Promise<void>((resolve) => (done = resolve))
+  const spy = spyOn(fsPromises, 'readFile').mockImplementation((async (
+    file: string,
+    encoding: 'utf8',
+  ) => {
+    const found = await real(file, encoding)
+    if (file === path) {
+      writeFileSync(path, text)
+      done()
+    }
+    return found
+  }) as typeof fsPromises.readFile)
+  return { read, restore: () => spy.mockRestore() }
 }
 
 /**

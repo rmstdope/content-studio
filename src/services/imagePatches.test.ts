@@ -13,8 +13,7 @@ import * as fsPromises from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   projectJson,
-  takeFailed,
-  takesUnderWay,
+  brokenForOneRead,
   tempRepo,
   refusedSentence,
   heldTakeTime,
@@ -139,19 +138,11 @@ function setup({
   })
   /** The view, once nothing of the patch is waiting or being made. */
   async function settled(patch = 'door'): Promise<ImagePatchesView> {
-    // Two such views in a row: one that read the board just before a take was brought to the look
-    // can still call it old, with nothing left bringing it.
-    let quiet = 0
     for (let i = 0; i < 400; i++) {
       const view = await patches.view(file, 'inn')
       if (!view || !('patches' in view)) throw new Error('no view')
       const mine = view.patches.find((p) => p.id === patch)
-      const idle =
-        !mine?.making.length &&
-        !mine?.takes.some((t) => t.look === 'bringing') &&
-        !takesUnderWay('contentStudioPatchTakes', file)
-      quiet = idle ? quiet + 1 : 0
-      if (quiet === 2) return view
+      if (!mine?.making.length && !mine?.takes.some((t) => t.look === 'bringing')) return view
       await new Promise((resolve) => setTimeout(resolve, 5))
     }
     throw new Error('the takes never finished')
@@ -199,11 +190,17 @@ describe.skipIf(process.getuid?.() === 0)(
 
     it('names the board file, removes the picture and does not warn about the model, when the board cannot be read', async () => {
       const { root, file, patches, work, onMade } = spoiled()
-      onMade(() => writeFileSync(join(root, BOARD), '{ nope'))
+      let broken: ReturnType<typeof brokenForOneRead> | undefined
+      let done = () => {}
+      const made = new Promise<void>((resolve) => (done = resolve))
+      onMade(() => {
+        broken = brokenForOneRead(join(root, BOARD), JSON.stringify({ next: 2 }))
+        done()
+      })
       await patches.make(file, 'inn', 'door', { count: 1, area })
-      // The view cannot be read while the board is broken: wait for the take to fail on it.
-      await takeFailed('contentStudioPatchTakes', file)
-      writeFileSync(join(root, BOARD), JSON.stringify({ next: 2 }))
+      await made
+      await broken!.read
+      broken!.restore()
       const view = await work()
       expect(view.failed[0]!.message).toBe(`${BOARD} cannot be used.`)
       expect(view.failedModels).toEqual([])
@@ -1534,7 +1531,8 @@ describe('remaking patches on a new take', () => {
       if (path === board && ++reads === pressRead) {
         // The take lands now, unless the page holds the board's turn meanwhile.
         release()
-        for (let i = 0; i < 60 && takesUnderWay('contentStudioPatchTakes', file); i++) {
+        for (let i = 0; i < 60; i++) {
+          if ((await realRead(board, 'utf8')).includes('"n": 2')) break
           await new Promise((resolve) => setTimeout(resolve, 5))
         }
       }
