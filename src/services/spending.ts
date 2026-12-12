@@ -47,22 +47,43 @@ export async function readSpending(projectFile: string): Promise<SpendingRead> {
  * recordings alone (which an older studio reads), else as version 2. A damaged record is left as
  * it is (the user may want to repair it) and its problems given instead.
  */
-function appendTo(projectFile: string, add: (read: Saved) => Saved): Promise<SpendingRead> {
+function appendTo(
+  projectFile: string,
+  add: (read: Saved) => Saved,
+  /** Called in the same turn, once the record is written or could not be. */
+  done?: () => void,
+): Promise<SpendingRead> {
   return writes.run(projectFile, async () => {
-    const before = await readSpending(projectFile)
-    if (!before.ok) return before
-    const { recordings, music, tries } = add(before)
-    const saved = needsVersion2(recordings, music, tries)
-      ? { version: 2, recordings, music, tries }
-      : { version: 1, recordings }
-    await writeOrRefuse(dirname(projectFile), SPENDING_FILE, `${JSON.stringify(saved, null, 1)}\n`)
-    return { ok: true, recordings, music, tries }
+    try {
+      const before = await readSpending(projectFile)
+      if (!before.ok) return before
+      const { recordings, music, tries } = add(before)
+      const saved = needsVersion2(recordings, music, tries)
+        ? { version: 2, recordings, music, tries }
+        : { version: 1, recordings }
+      await writeOrRefuse(
+        dirname(projectFile),
+        SPENDING_FILE,
+        `${JSON.stringify(saved, null, 1)}\n`,
+      )
+      return { ok: true, recordings, music, tries }
+    } finally {
+      done?.()
+    }
   })
 }
 
 /** Adds a finished recording to the record. */
-export function appendRecording(projectFile: string, recording: Recording): Promise<SpendingRead> {
-  return appendTo(projectFile, (read) => ({ ...read, recordings: [...read.recordings, recording] }))
+export function appendRecording(
+  projectFile: string,
+  recording: Recording,
+  done?: () => void,
+): Promise<SpendingRead> {
+  return appendTo(
+    projectFile,
+    (read) => ({ ...read, recordings: [...read.recordings, recording] }),
+    done,
+  )
 }
 
 /** Adds a paid music take to the record (version 2). */
@@ -110,11 +131,17 @@ export interface SpendLog {
   }): Followed
   /** The recordings going on now. */
   running(): Running[]
+  /**
+   * The running recordings and the saved record of one moment: a recording that is ending is in
+   * one of them, never in both or neither.
+   */
+  read(): Promise<{ running: Running[]; saved: SpendingRead }>
 }
 
 /** A spend log saving into the project's record. */
 export function createSpendLog(projectFile: string): SpendLog {
   const live = new Map<string, () => Running>()
+  const running = () => [...live.values()].map((read) => read())
   return {
     follow({ part, language, model, stage, planned, budget, credits, progress }) {
       const elevenlabs = credits && credits.dollars > 0 ? credits : null
@@ -140,39 +167,48 @@ export function createSpendLog(projectFile: string): SpendLog {
       }))
       return {
         async end({ lines, outcome }) {
+          // Leaves the running ones in the record's turn that saves it, so `read` sees one or other.
+          const ended = () => void live.delete(id)
           try {
             // Saving the spend must never undo or crash the recording it describes.
             if (budget.spent > 0 || (elevenlabs?.spent ?? 0) > 0) {
-              const saved = await appendRecording(projectFile, {
-                id,
-                at,
-                part,
-                language,
-                model,
-                stage,
-                lines,
-                planned,
-                cost: budget.spent,
-                ...eleven(),
-                outcome,
-              })
+              const saved = await appendRecording(
+                projectFile,
+                {
+                  id,
+                  at,
+                  part,
+                  language,
+                  model,
+                  stage,
+                  lines,
+                  planned,
+                  cost: budget.spent,
+                  ...eleven(),
+                  outcome,
+                },
+                ended,
+              )
               if (!saved.ok) {
                 console.error(
                   'Content Studio: a paid recording was not saved: the spending record is damaged.',
                 )
               }
-            }
+            } else ended()
           } catch (error) {
             console.error(
               'Content Studio: could not save a paid recording to the spending record:',
               error,
             )
-          } finally {
-            live.delete(id)
           }
         },
       }
     },
-    running: () => [...live.values()].map((read) => read()),
+    running,
+    read: () =>
+      writes.run(projectFile, async () => ({
+        running: running(),
+        saved: await readSpending(projectFile),
+      })),
   }
 }

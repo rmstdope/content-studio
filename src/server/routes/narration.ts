@@ -4,7 +4,6 @@ import { providerOf, VOICE_ID } from '../../core/voices'
 import { type ElevenLabsClient } from '../../services/elevenlabs'
 import { isPaid } from '../../core/sitting'
 import { createBudget, spendProblem } from '../../core/spend'
-import { readSpending } from '../../services/spending'
 import { outcomeOf, summariseSpending } from '../../core/spending'
 import { moveCue, moveSceneCue, setCue, setInsideCue, setSceneCue } from '../../services/cues'
 import { isRefreshing, refreshDialog } from '../../services/refresh'
@@ -553,12 +552,9 @@ export function narrationRoutes(c: RouteContext) {
     },
     '/api/spending': {
       GET: guard(async () => {
-        // The running recordings before the record: one that ends while the record is read is
-        // then in one list or both (a running row already saved is shown once), never in neither.
-        const running = spendLog.running()
-        const [project, saved] = await Promise.all([
+        const [project, { running, saved }] = await Promise.all([
           loadProject(projectFile),
-          readSpending(projectFile),
+          spendLog.read(),
         ])
         if (!saved.ok) return Response.json({ ok: false, problems: saved.problems })
         // The acts, and the stingers once a stinger take cost something: a take's list is one.
