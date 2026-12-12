@@ -2215,6 +2215,9 @@ describe('a game version that cannot be written', () => {
       expect(logged.mock.calls).toEqual([
         ['bringing the take to the look failed', expect.any(WriteRefused)],
       ])
+      const board = JSON.parse(s.read('content-studio/cache/images/inn.json'))
+      expect(board.takes).toHaveLength(1)
+      expect(board.takes[0].look).toBeUndefined()
     } finally {
       logged.mockRestore()
     }
