@@ -355,6 +355,24 @@ export function TakesSection({
     setCopyNote((note) => (note?.kind === 'copying' ? note : null))
   }
 
+  /**
+   * Shows a change to the takes before it is saved, and answers the way to put back everything it
+   * may move: the takes, the "was chosen" label and the take on the right.
+   */
+  const showAtOnce = (show: () => void) => {
+    const key = ['image-takes', id]
+    const before = { view: client.getQueryData<ImageTakesView>(key), wasChosen, right: onRight }
+    show()
+    const shownAt = client.getQueryState(key)?.dataUpdateCount
+    return () => {
+      // A read that has arrived since is what the studio holds, newer than what was captured.
+      if (client.getQueryState(key)?.dataUpdateCount === shownAt)
+        client.setQueryData(key, before.view)
+      setWasChosen(before.wasChosen)
+      setRight(before.right)
+    }
+  }
+
   /** Copies another image's picture: the window closes, the copy is the take on the right, focus goes to it. */
   const onCopy = (source: CopySource) => {
     setCopyOpen(false)
@@ -407,11 +425,8 @@ export function TakesSection({
   /** Chooses take `n`; `confirmed` is after the question, which waits for the save before it closes. */
   const onChoose = (n: number, confirmed = false) => {
     const before = chosen?.n ?? null
-    const labelledBefore = wasChosen
     beforeChange()
-    // The page shows the choice at once; a refusal puts it back when the takes are read again, and
-    // puts back here what the takes do not carry: the "was chosen" label, and take `n` on the
-    // right, beside the error that names it.
+    // The page shows the choice at once; a refusal puts it back as it was.
     const show = () => {
       set((v) => ({
         ...v,
@@ -421,7 +436,7 @@ export function TakesSection({
       setWasChosen(before)
       setRight(before ?? rightAfterDrop(strip, n))
     }
-    if (!confirmed) show()
+    const undo = confirmed ? null : showAtOnce(show)
     // Focus is asked for once the save has settled: asked earlier, it would be given to the button
     // just before the button is switched off, and the browser drops it from a disabled button.
     const focus = before !== null || strip.length > 1 ? 'choose' : 'right'
@@ -436,10 +451,7 @@ export function TakesSection({
       },
       onSettled: (answer) => {
         changing.current = false
-        if (!confirmed && !answer?.ok) {
-          setWasChosen(labelledBefore)
-          setRight(n)
-        }
+        if (!answer?.ok) undo?.()
         // Quietly: the page scrolls now, and a key must not move it.
         if (!confirmed || answer?.ok) focusOn(focus, true)
       },
@@ -452,7 +464,7 @@ export function TakesSection({
       set((v) => ({ ...v, takes: v.takes.filter((t) => t.n !== n) }))
       setRight(next)
     }
-    if (!confirmed) show()
+    const undo = confirmed ? null : showAtOnce(show)
     changing.current = true
     drop.mutate(n, {
       onSuccess: (answer) => {
@@ -463,7 +475,10 @@ export function TakesSection({
       },
       onSettled: (answer) => {
         changing.current = false
-        if (!confirmed || answer?.ok) focusOn(next ?? 'right', true)
+        if (!answer?.ok) undo?.()
+        // A refused drop leaves take `n` on the right again.
+        if (answer?.ok) focusOn(next ?? 'right', true)
+        else if (!confirmed) focusOn(n, true)
       },
     })
   }
