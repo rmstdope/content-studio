@@ -365,7 +365,7 @@ function usePatchTakesChange<Input>(
   return useMutation({
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
-      const response = await fetch(
+      const response = await fetchStudio(
         `/api/images/${encodeURIComponent(imageId)}/patches/${encodeURIComponent(patchId)}${path}`,
         {
           method,
@@ -409,11 +409,14 @@ export function useRemakePatches(imageId: string) {
       marks: Record<string, PatchArea>
       model: EditModelId
     }) => {
-      const response = await fetch(`/api/images/${encodeURIComponent(imageId)}/patches/remake`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      })
+      const response = await fetchStudio(
+        `/api/images/${encodeURIComponent(imageId)}/patches/remake`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        },
+      )
       if (!response.ok && response.status !== 409) {
         throw new Error(`remaking the patches answered ${response.status}`)
       }
@@ -505,12 +508,15 @@ function useFineTuneChange<Input, Answer>(
   return useMutation({
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
-      const response = await fetch(`/api/images/${encodeURIComponent(imageId)}/fine-tunes${path}`, {
-        method,
-        ...(body === undefined
-          ? {}
-          : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-      })
+      const response = await fetchStudio(
+        `/api/images/${encodeURIComponent(imageId)}/fine-tunes${path}`,
+        {
+          method,
+          ...(body === undefined
+            ? {}
+            : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+        },
+      )
       if (!response.ok && response.status !== 409) {
         throw new Error(`changing the fine-tunes answered ${response.status}`)
       }
@@ -605,7 +611,7 @@ export function useCopyImage(imageId: string) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async (from: string) => {
-      const response = await fetch(`/api/images/${encodeURIComponent(imageId)}/copy`, {
+      const response = await fetchStudio(`/api/images/${encodeURIComponent(imageId)}/copy`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ from }),

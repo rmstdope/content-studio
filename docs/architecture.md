@@ -1709,13 +1709,15 @@ entry, so the chosen picture counts as made from them and the image is up to dat
 picture; a changed size needs a new take, so the notice says so and offers no Accept, and the
 service refuses it (409), as it does an image with nothing changed or none chosen.
 
-**A stopped studio** (as-gbdc, as-a4e5). A take action whose request reaches no studio says "The
-studio is not running. Start content-studio again in the terminal." in place of the browser's "Failed
-to fetch" (`fetchStudio` in `ui/api/core.ts`; an answered failure keeps its own words). That holds
-for every take action sent by `sendTake` (`ui/api/takeHooks.ts`: images, music and sound effects,
-Make all and Stop all among them) and for Choose, Drop and Accept undone on an image take. Where a
-page words a failure itself (Make all, Stop all, Un-choose on a track or an effect, Choose and Drop
-on an effect), it shows that line in place of its own words.
+**A stopped studio** (as-gbdc, as-a4e5, as-k3uf). A take action whose request reaches no studio says
+"The studio is not running. Start content-studio again in the terminal." in place of the browser's
+"Failed to fetch" (`fetchStudio` in `ui/api/core.ts`; an answered failure keeps its own words). That
+holds for every take action sent by `sendTake` (`ui/api/takeHooks.ts`: images, music and sound
+effects, Make all and Stop all among them), for Choose, Drop and Accept undone on an image take, for
+the takes of a patch, the fine-tunes, Remake patches with its Stop and Close, Copy another image and
+Move a music take. Where a page words a failure itself (Make all, Stop all, Un-choose on a track or
+an effect, Choose and Drop on an effect, Copy another image, Move), it shows that line in place of its
+own words. Stop and Close of a Remake patches press show a line for this only, under their button.
 
 **An accept stays with its take** (as-9ymz, `docs/ui/as-9ymz-accept-remembered.html`). While a take is
 in the game, the lock alone says what it was accepted for. When the lock's entry is about to be

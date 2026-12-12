@@ -2309,6 +2309,23 @@ describe('copying another image', () => {
     expect(s.button('Copy another image…').getAttribute('aria-disabled')).toBeNull()
   })
 
+  it('says the studio is not running when the copy reaches none', async () => {
+    const s = await show(view({ takes: [take(1)] }), {}, undefined, { ok: true }, groups)
+    globalThis.fetch = (async () => {
+      throw new TypeError('Failed to fetch')
+    }) as unknown as typeof fetch
+    await s.click(s.button('Copy another image…'))
+    await act(async () => {
+      document.body
+        .querySelector('[role="option"]')!
+        .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    })
+    await act(async () => await new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(s.container.querySelector('.copy-note')!.textContent).toBe(
+      'The studio is not running. Start content-studio again in the terminal.',
+    )
+  })
+
   it('keeps the opening for a refusal that does not name the picture', async () => {
     const s = await show(
       view({ takes: [take(1)] }),

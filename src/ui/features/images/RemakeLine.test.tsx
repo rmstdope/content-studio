@@ -453,3 +453,28 @@ describe('the model of the remake', () => {
     )
   })
 })
+
+describe('the Remake patches line while the studio is stopped', () => {
+  const stopped = 'The studio is not running. Start content-studio again in the terminal.'
+  const stopStudio = () => {
+    globalThis.fetch = (async () => {
+      throw new TypeError('Failed to fetch')
+    }) as unknown as typeof fetch
+  }
+  const settle = () => act(async () => await new Promise((r) => setTimeout(r, 10)))
+  const error = (host: Element) => text(host.querySelector('.adopt-error[role="alert"]'))
+
+  for (const [label, pressed] of [
+    ['Remake patches on this take', null],
+    ['Stop', press({ running: true })],
+    ['Close', press()],
+  ] as const) {
+    it(`says so after ${label}`, async () => {
+      const { host } = await render({ pressed })
+      stopStudio()
+      await act(async () => button(host, label).click())
+      await settle()
+      expect(error(host)).toBe(stopped)
+    })
+  }
+})

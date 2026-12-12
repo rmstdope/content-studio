@@ -10,7 +10,7 @@ import {
 } from '../../../core/musicMove'
 import type { MakingSummary, TakeView } from '../../../core/musicTake'
 import type { MoveResult } from '../../../services/musicTakes'
-import { useMoveTake } from '../../api'
+import { orStudioStopped, useMoveTake } from '../../api'
 import { off } from '../../off'
 import { useTrackActions } from '../../trackActions'
 import { Overlay } from '../../components/Overlay'
@@ -111,7 +111,12 @@ export function MoveTakeDialog({
       // The server did not answer with a refusal: how far it got is not known, so it is not said
       // that nothing was changed.
       const why = error instanceof Error ? error.message : String(error)
-      setFailure(`Take ${take.n} could not be moved: ${why}. Check the takes on both tracks.`)
+      setFailure(
+        orStudioStopped(
+          error,
+          `Take ${take.n} could not be moved: ${why}. Check the takes on both tracks.`,
+        ),
+      )
       return
     }
     if (answer && answer.ok && 'n' in answer) onMoved({ id: selected, n: answer.n })

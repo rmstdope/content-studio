@@ -6042,6 +6042,9 @@ textarea[aria-disabled='true'][data-why] {
   flex: 1;
   min-width: 200px;
 }
+.remake-line > .adopt-error {
+  flex-basis: 100%;
+}
 .remake-leftout {
   margin: 0 0 12px;
   overflow-wrap: anywhere;
