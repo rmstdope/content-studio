@@ -4,6 +4,7 @@ import { off } from '../../off'
 import { fieldSaveWhy, sceneHearWhy } from '../../linesText'
 import type { SceneState } from '../../../core/planner'
 import { takeUrl, useSetSceneCue, useTryCue } from '../../api'
+import { containerKeys } from '../../components/containerKeys'
 import { Problems } from '../../components/Problems'
 import { bandCount, followersHint, warningText, type SceneBandRow } from '../../sceneBands'
 
@@ -151,6 +152,7 @@ export function SceneBand({
       <td colSpan={columns}>
         <form
           className="scene-edit"
+          {...containerKeys({ onEscape: close })}
           onSubmit={(event) => {
             event.preventDefault()
             save.mutate({ scene: band.scene!, cue: draft }, { onSuccess: done })
@@ -168,7 +170,6 @@ export function SceneBand({
             placeholder="[a cue for this scene]"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => e.key === 'Escape' && close()}
           />
           {warning && <span className="scene-warning">{warning}</span>}
           <div className="cue-actions">

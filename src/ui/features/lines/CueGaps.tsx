@@ -13,6 +13,7 @@ import {
 import type { LineState } from '../../../core/planner'
 import { chunkText } from '../../../core/spoken'
 import { useSetInsideCue, useTryCue, takeUrl } from '../../api'
+import { containerKeys } from '../../components/containerKeys'
 import { Problems } from '../../components/Problems'
 
 /**
@@ -230,13 +231,7 @@ function CueBox({
           event.preventDefault()
           if (cue && !save.isPending && !changed && cue !== placed) write(cue)
         }}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            event.stopPropagation()
-            cancel()
-          }
-        }}
+        {...containerKeys({ onEscape: cancel })}
       >
         <input
           className="mono"

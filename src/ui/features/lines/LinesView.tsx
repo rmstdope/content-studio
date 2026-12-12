@@ -24,6 +24,7 @@ import {
   useSetNote,
   useTryCue,
 } from '../../api'
+import { containerKeys } from '../../components/containerKeys'
 import { ListIcon, PauseIcon, PlayIcon } from '../../components/icons'
 import { Problems } from '../../components/Problems'
 import { StatusDot, StatusPill } from '../../components/StatusBar'
@@ -881,6 +882,7 @@ function CueCell({
   return (
     <form
       className="cue-edit"
+      {...containerKeys({ onEscape: close })}
       onSubmit={(event) => {
         event.preventDefault()
         save.mutate({ key: line.key, cue: draft }, { onSuccess: done })
@@ -895,7 +897,6 @@ function CueCell({
         }
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => e.key === 'Escape' && close()}
       />
       {hint && <span className="cue-hint muted">{hint}</span>}
       <div className="cue-actions">
@@ -1011,6 +1012,7 @@ function NoteCell({
   return (
     <form
       className="note-edit"
+      {...containerKeys({ onEscape: close })}
       onSubmit={(event) => {
         event.preventDefault()
         save.mutate({ key: lineKey, note: draft }, { onSuccess: (r) => r.ok && close() })
@@ -1022,7 +1024,6 @@ function NoteCell({
         placeholder="e.g. too fast; retake after the rewrite"
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => e.key === 'Escape' && close()}
       />
       <div className="cue-actions">
         <button
