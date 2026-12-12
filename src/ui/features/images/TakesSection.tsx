@@ -288,7 +288,7 @@ export function TakesSection({
           <section className="panel image-stage-panel" data-area="stage">
             {!view
               ? query.isError
-                ? 'The takes could not be loaded.'
+                ? orStudioStopped(query.error, 'The takes could not be loaded.')
                 : 'Loading takes…'
               : 'The takes could not be listed.'}
           </section>

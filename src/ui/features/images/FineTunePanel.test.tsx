@@ -8,6 +8,7 @@ import type { ProjectFailure } from '../../../services/workspace'
 
 import { heldClock } from '../../../../test/heldClock'
 import { drawnSize, SAME_SIZE } from '../../../../test/pictureSize'
+import { LINE } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 import { settle } from '../../../../test/settle'
 
@@ -182,6 +183,13 @@ describe('the states of the panel', () => {
       throw new Error('the server went away')
     })
     expect(text(host)).toBe('The takes could not be loaded.')
+  })
+
+  it('says the studio line alone when the board is asked of no studio', async () => {
+    const { host } = await render(() => {
+      throw new TypeError('Failed to fetch')
+    })
+    expect(text(host)).toBe(LINE)
   })
 
   it('says the takes could not be listed, naming the file and the problem, when the board cannot be read', async () => {

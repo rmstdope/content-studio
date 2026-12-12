@@ -60,6 +60,7 @@ import { off } from '../../off'
 import { Problems } from '../../components/Problems'
 import { EditModelMenu } from './EditModelMenu'
 import { scrollWithin } from '../../scrollWithin'
+import { orStudioStopped } from '../../studioStopped'
 
 /** How many fine-tunes one press can make. */
 const MAX_AT_ONCE = 10
@@ -306,7 +307,11 @@ export function FineTunePanel({
   if (query.data && !('picture' in query.data))
     return <Problems title="The takes could not be listed" problems={query.data.problems} />
   if (!query.data && query.isError)
-    return <section className="panel">The takes could not be loaded.</section>
+    return (
+      <section className="panel">
+        {orStudioStopped(query.error, 'The takes could not be loaded.')}
+      </section>
+    )
   if (!view)
     return (
       <section className="panel fine-tune" aria-label="Fine-tune the picture">

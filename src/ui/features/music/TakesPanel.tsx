@@ -70,6 +70,7 @@ import {
 import type { SaveWordsNow } from '../images/WordsField'
 import { MoveTakeDialog } from './MoveTakeDialog'
 import { TrackActionsContext, useTrackActions, useTrackActionsState } from '../../trackActions'
+import { orStudioStopped } from '../../studioStopped'
 
 /**
  * A track's Takes panel: the takes made, played from the start and, for a loop, around their
@@ -142,7 +143,9 @@ export function TakesPanel({
   if (!view)
     return (
       <section className="panel">
-        {takes.isError ? 'The takes could not be loaded.' : 'Loading takes…'}
+        {takes.isError
+          ? orStudioStopped(takes.error, 'The takes could not be loaded.')
+          : 'Loading takes…'}
       </section>
     )
   if (!('making' in view))
