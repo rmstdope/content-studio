@@ -29,7 +29,7 @@
     "@types/bun": "^1.4.4",
     "@types/react": "^19.3.2",
     "@types/react-dom": "^19.3.0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   }
 }
