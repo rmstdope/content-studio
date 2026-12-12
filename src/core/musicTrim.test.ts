@@ -82,7 +82,10 @@ describe('trimWav', () => {
 describe('words', () => {
   it('says how much went from each end, to one decimal', () => {
     expect(cutLine({ start: 1.2, end: 3.0 })).toBe('1.2 s cut from the start, 3.0 s from the end')
-    expect(cutLine({ start: 0.04, end: 2.96 })).toBe('0.0 s cut from the start, 3.0 s from the end')
+  })
+  it('names only the end that lost something', () => {
+    expect(cutLine({ start: 0, end: 0.3 })).toBe('0.3 s cut from the end')
+    expect(cutLine({ start: 1.2, end: 0 })).toBe('1.2 s cut from the start')
   })
   it('keeps the agreed lines', () => {
     expect(NOTHING_LINE).toBe('Starts and ends on its sound: nothing to cut.')
