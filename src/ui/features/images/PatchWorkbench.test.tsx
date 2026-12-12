@@ -2231,6 +2231,7 @@ describe('a patch take action while the studio is stopped', () => {
     await settle()
     expect(heading(host)).toContain('Take 1')
     expect(errors(host)).toEqual(['Not that one.'])
+    expect(document.activeElement).toBe(thumbs(host)[0]!)
   })
 
   it('says so after an Un-choose', async () => {

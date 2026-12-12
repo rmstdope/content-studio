@@ -1404,6 +1404,7 @@ describe('a fine-tune action while the studio is stopped', () => {
     await settle()
     expect(cards(host)[0]!.dataset.looking).toBe('true')
     expect(errors(host)).toEqual(['Not that one.'])
+    expect(document.activeElement).toBe(pick)
   })
 
   it('says so after a Use', async () => {
