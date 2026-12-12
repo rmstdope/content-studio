@@ -78,8 +78,19 @@ function openEditor(
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
   const warning = () => container.querySelector('.scene-warning')?.textContent ?? null
-  const escapeFrom = (selector: string) =>
-    act(() => pressBlankThenEscape(container.querySelector(selector)!))
+  /** Presses on `spot`, then Esc; returns whether the key got past the editor to the page. */
+  const escapeFrom = (spot: string) => {
+    let heard = false
+    const hear = () => (heard = true)
+    document.addEventListener('keydown', hear)
+    const found =
+      spot === 'Cancel'
+        ? [...container.querySelectorAll('button')].find((b) => b.textContent === spot)!
+        : container.querySelector(spot)!
+    act(() => pressBlankThenEscape(found))
+    document.removeEventListener('keydown', hear)
+    return heard
+  }
   const editing = () => container.querySelector('.scene-edit') !== null
   return { type, warning, escapeFrom, editing, unmount: () => act(() => root.unmount()) }
 }
@@ -110,12 +121,12 @@ describe('SceneBand', () => {
 
   for (const [from, spot] of [
     ['the hint', '.scene-band-head'],
-    ['Cancel', '.cue-actions button[type="button"]'],
+    ['Cancel', 'Cancel'],
   ] as const) {
     it(`closes the editor on Escape after a press on ${from}`, () => {
       page = openEditor()
       page.type('[calm]')
-      page.escapeFrom(spot)
+      expect(page.escapeFrom(spot)).toBe(false)
       expect(page.editing()).toBe(false)
     })
   }

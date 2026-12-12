@@ -85,11 +85,20 @@ describe('the cue box buttons', () => {
 describe('the cue box on Escape', () => {
   for (const [from, spot] of [
     ['its hint', '.cue-hint'],
-    ['Cancel', '.cue-actions button:nth-of-type(2)'],
+    ['Cancel', 'Cancel'],
   ] as const) {
     it(`closes after a press on ${from}`, async () => {
       const container = openBox(1)
-      await act(async () => pressBlankThenEscape(container.querySelector(spot)!))
+      const found =
+        spot === 'Cancel'
+          ? [...container.querySelectorAll('button')].find((b) => b.textContent === spot)!
+          : container.querySelector(spot)!
+      let heard = false
+      const hear = () => (heard = true)
+      document.addEventListener('keydown', hear)
+      await act(async () => pressBlankThenEscape(found))
+      document.removeEventListener('keydown', hear)
+      expect(heard).toBe(false)
       expect(container.querySelector('.cue-box') !== null).toBe(false)
     })
   }

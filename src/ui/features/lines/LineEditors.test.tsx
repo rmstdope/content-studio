@@ -72,12 +72,21 @@ for (const [name, opener, editor, hint] of [
   describe(`the editor of ${name}, on Escape`, () => {
     for (const [from, spot] of [
       ['a blank spot', hint],
-      ['Cancel', '.cue-actions button[type="button"]'],
+      ['Cancel', 'Cancel'],
     ] as const) {
       it(`closes after a press on ${from}`, async () => {
         await act(async () => q(opener)!.click())
         expect(q(editor) !== null).toBe(true)
-        await act(async () => pressBlankThenEscape(q(`${editor} ${spot}`)!))
+        const found =
+          spot === 'Cancel'
+            ? [...q(editor)!.querySelectorAll('button')].find((b) => b.textContent === spot)!
+            : q(`${editor} ${spot}`)!
+        let heard = false
+        const hear = () => (heard = true)
+        document.addEventListener('keydown', hear)
+        await act(async () => pressBlankThenEscape(found))
+        document.removeEventListener('keydown', hear)
+        expect(heard).toBe(false)
         expect(q(editor) !== null).toBe(false)
       })
     }
