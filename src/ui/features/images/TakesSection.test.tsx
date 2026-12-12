@@ -520,6 +520,62 @@ describe('comparing takes', () => {
   })
 })
 
+describe('a refused Choose and the take compared', () => {
+  const refused = 'Take could not be brought to the game’s look.'
+
+  /**
+   * Shows `data` with Choose answered by `answer`, and the takes really read again afterwards, as
+   * in the app: the server still holds `data`.
+   */
+  async function showRefusing(data: ImageTakesView, answer: () => Response) {
+    const s = await show(data)
+    globalThis.fetch = (async (url: string) =>
+      String(url).endsWith('/choose') ? answer() : Response.json(data)) as unknown as typeof fetch
+    s.client.setQueryDefaults(['image-takes', 'inn'], { enabled: true, staleTime: Infinity })
+    await s.rerender({})
+    const thumb = (n: number) =>
+      [...s.container.querySelectorAll<HTMLButtonElement>('[data-strip] button')].find((t) =>
+        t.textContent?.includes(`Take ${n}`),
+      )!
+    const settle = () =>
+      act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+    return { ...s, thumb, settle }
+  }
+  const refusal = () => Response.json({ ok: false, message: refused }, { status: 409 })
+
+  it('puts the take that was being chosen back on the right, none chosen before', async () => {
+    const s = await showRefusing(view({ takes: three }), refusal)
+    await s.click(s.thumb(2))
+    await s.click(s.button('Choose'))
+    await s.settle()
+    expect(s.text()).toContain(refused)
+    expect(s.right()).toBe('Take 2')
+  })
+
+  it('puts it back on the right when another take stays chosen', async () => {
+    const s = await showRefusing(
+      view({ takes: [take(1), take(2, { chosen: true }), take(3), take(4)] }),
+      refusal,
+    )
+    await s.click(s.thumb(3))
+    await s.click(s.button('Choose'))
+    await s.settle()
+    expect(s.left()).toBe('Take 2')
+    expect(s.right()).toBe('Take 3')
+  })
+
+  it('puts it back on the right when the request itself fails', async () => {
+    const s = await showRefusing(view({ takes: three }), () => new Response('', { status: 500 }))
+    await s.click(s.thumb(1))
+    await s.click(s.button('Choose'))
+    await s.settle()
+    expect(s.text()).toContain('changing the takes answered 500')
+    expect(s.right()).toBe('Take 1')
+  })
+})
+
 describe('un-choosing', () => {
   const chosen = () =>
     show(view({ takes: [take(2, { chosen: true })] }), { chosenTake: 2, status: 'chosen' })
