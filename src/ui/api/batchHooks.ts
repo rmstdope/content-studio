@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { closeKept, StudioStopped, useKeptBatch } from './core'
+import { closeKept, orStudioStopped, StudioStopped, useKeptBatch } from './core'
 import { sendTake, type TakeAction } from './takeHooks'
 
 /** Where a medium keeps Make all: its address, the queries it makes stale and how often it is read. */
@@ -79,8 +79,10 @@ export function notStartedLine(reason: unknown): string {
 
 /** The red line when Stop all failed: that the studio is not running, or that the takes go on. */
 export function stopFailedLine(error: unknown): string {
-  if (error instanceof StudioStopped) return error.message
-  return 'The takes could not be stopped. They are still being made; try again.'
+  return orStudioStopped(
+    error,
+    'The takes could not be stopped. They are still being made; try again.',
+  )
 }
 
 /** Throws a refusal (`ok: false`) that gives its reason as a `MakeAllRefused`. */

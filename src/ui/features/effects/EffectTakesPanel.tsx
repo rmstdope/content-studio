@@ -33,6 +33,7 @@ import {
   type EffectTakeView,
 } from '../../../core/effectTakes'
 import {
+  orStudioStopped,
   useAcceptEffect,
   useChooseEffectTake,
   useDropEffectTake,
@@ -489,12 +490,16 @@ function TakeCard({
           {trim.failure}
         </>
       )}
-      {failedChoose && <span className="adopt-error">The take could not be chosen.</span>}
+      {failedChoose && (
+        <span className="adopt-error">
+          {orStudioStopped(choose.error, 'The take could not be chosen.')}
+        </span>
+      )}
       {failedDrop && (
         <span className="adopt-error">
           {drop.data && 'message' in drop.data
             ? drop.data.message
-            : 'The take could not be dropped.'}
+            : orStudioStopped(drop.error, 'The take could not be dropped.')}
         </span>
       )}
     </div>

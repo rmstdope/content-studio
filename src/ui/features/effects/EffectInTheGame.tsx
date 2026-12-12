@@ -16,7 +16,7 @@ import {
 } from '../../../core/effectTakes'
 import { fadesLine, heardAs } from '../../../core/fades'
 import { unchooseFailure } from '../../../core/musicChoose'
-import { StudioStopped, useChooseEffectTake, useUnchooseEffect } from '../../api'
+import { orStudioStopped, StudioStopped, useChooseEffectTake, useUnchooseEffect } from '../../api'
 import { Confirm } from '../../components/Confirm'
 import type { useClipPlayer } from '../../components/useClipPlayer'
 import { useFocusWhenClosed } from '../../components/useFocusWhenClosed'
@@ -285,7 +285,9 @@ export function EffectInTheGame({
       {take &&
         actions.shows(`choose:${take.n}`) &&
         (choose.isError || (choose.data && !choose.data.ok)) && (
-          <span className="adopt-error">The take could not be chosen.</span>
+          <span className="adopt-error">
+            {orStudioStopped(choose.error, 'The take could not be chosen.')}
+          </span>
         )}
     </section>
   )

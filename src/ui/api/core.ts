@@ -19,6 +19,14 @@ export class StudioStopped extends Error {
 }
 
 /**
+ * The red line under a failed take action on a page with its own words for it: `line`, unless the
+ * request reached no studio, which is said instead.
+ */
+export function orStudioStopped(error: unknown, line: string): string {
+  return error instanceof StudioStopped ? error.message : line
+}
+
+/**
  * `fetch` to the studio, for a request whose failure a person reads: one that reaches no studio
  * (`fetch` rejects with a TypeError) throws `StudioStopped`, not the browser's words.
  */

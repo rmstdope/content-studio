@@ -222,6 +222,17 @@ describe('takes made, none chosen', () => {
     expect(text()).toContain('nope')
   })
 
+  for (const action of ['Choose', 'Drop']) {
+    it(`says the studio is not running when a ${action} reaches none`, async () => {
+      const unreached = () => Promise.reject(new TypeError('Failed to fetch'))
+      const { container, click, buttons } = render(row({ status: 'not-chosen' }), data, unreached)
+      await click(buttons(action)[0]!)
+      expect(container.querySelector('.take .adopt-error')?.textContent).toBe(
+        'The studio is not running. Start content-studio again in the terminal.',
+      )
+    })
+  }
+
   it('shows only the failure of the action pressed last', async () => {
     let first = true
     const refuseOnce = () => {
@@ -492,6 +503,19 @@ describe('the model is not ready', () => {
 })
 
 describe('the chosen clip is gone', () => {
+  it('says the studio is not running when Choose again reaches none', async () => {
+    const unreached = () => Promise.reject(new TypeError('Failed to fetch'))
+    const { container, click, button } = render(
+      chosenRow({ status: 'missing', current: { kind: 'take', take: 2, exists: false } }),
+      view({ takes: [take(2, { chosen: true })] }),
+      unreached,
+    )
+    await click(button('Choose again'))
+    expect(container.querySelector('[aria-label="In the game"] .adopt-error')?.textContent).toBe(
+      'The studio is not running. Start content-studio again in the terminal.',
+    )
+  })
+
   it('turns the block amber with Choose again, which chooses the take again', async () => {
     const data = view({ takes: [take(2, { chosen: true })] })
     const { container, text, button, click, calls } = render(
