@@ -24,6 +24,11 @@ describe('nowWords', () => {
     expect(nowWords({ kind: 'playing' }, { ...base, gone: true })).toBe('Not played')
     expect(nowWords({ kind: 'playing' }, { ...base, failed: true })).toBe("Couldn't load the clip")
   })
+  test('a clip that reached no studio says so, in the short form of a narrow column', () => {
+    expect(nowWords({ kind: 'playing' }, { ...base, failed: true, unreached: true })).toBe(
+      'The studio is not running',
+    )
+  })
   test('muted and not soloed rows keep their words with a suffix', () => {
     expect(nowWords({ kind: 'playing' }, { ...base, muted: true })).toBe('Playing, muted')
     expect(nowWords({ kind: 'next', seconds: 9 }, { ...base, notSoloed: true })).toBe(

@@ -123,6 +123,44 @@ function render(
   return { button, container }
 }
 
+describe('a play that fails', () => {
+  /** Presses play on Lantern hall, fails the element's load, and answers the row's red line. */
+  async function fail(answer: () => Promise<Response>) {
+    const realFetch = globalThis.fetch
+    const realPlay = HTMLMediaElement.prototype.play
+    const elements: HTMLMediaElement[] = []
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      elements.push(this)
+      return Promise.resolve()
+    }
+    globalThis.fetch = answer as unknown as typeof fetch
+    try {
+      const page = render('act')
+      act(() => page.button('Lantern hall').click())
+      await act(async () => {
+        elements.at(-1)!.dispatchEvent(new Event('error'))
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      })
+      return page.container.querySelector('.music-plays-err[role="status"]')?.textContent
+    } finally {
+      globalThis.fetch = realFetch
+      HTMLMediaElement.prototype.play = realPlay
+    }
+  }
+
+  it('says the studio is not running when the studio is stopped', async () => {
+    expect(await fail(() => Promise.reject(new TypeError('Failed to fetch')))).toBe(
+      "Couldn't play it: the studio is not running. Start content-studio again in the terminal.",
+    )
+  })
+
+  it('still blames the file when the studio answers', async () => {
+    expect(await fail(async () => new Response('no', { status: 500 }))).toBe(
+      "Couldn't play it: the file won't open.",
+    )
+  })
+})
+
 describe.each(['act', 'stingers'] as const)('the play button on a %s page', (kind) => {
   // A fresh page per case, so none starts with another's take playing.
   const button = (title: string) => render(kind).button(title)

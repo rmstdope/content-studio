@@ -72,6 +72,8 @@ export interface ScenePlay {
   rows: RowNow[]
   /** The urls that could not be loaded. */
   failed: Set<string>
+  /** Those of `failed` whose load reached no studio. */
+  unreached: Set<string>
   /** ▶ or ■ of the play bar. */
   toggle: () => void
   fire: (trigger: string) => void
@@ -104,6 +106,7 @@ export function useScenePlay(
     at: 0,
     rows: [],
     failed: new Set(),
+    unreached: new Set(),
   })
   const [chosen, setChosen] = useState<string | null>(null)
   const [muted, setMuted] = useState<Set<string>>(new Set())
@@ -166,6 +169,7 @@ export function useScenePlay(
     },
     rows: view.rows,
     failed: view.failed,
+    unreached: view.unreached,
     toggle: () => {
       if (view.phase !== 'stopped') return run.stop()
       if (!latest.current.playScene) return

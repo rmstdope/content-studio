@@ -1597,6 +1597,28 @@ describe('playing a scene', () => {
     }
   })
 
+  it('says The studio is not running in red where a clip reached no studio', async () => {
+    const real = globalThis.fetch
+    globalThis.fetch = (async (path: string, init?: RequestInit) => {
+      if (String(path).endsWith('/current')) throw new TypeError('Failed to fetch')
+      return real(path, init)
+    }) as typeof fetch
+    try {
+      const page = render(open)
+      press(page, 'Start the scene')
+      await flush()
+      const word = page.querySelector('.scene-music-now')!
+      expect(word.textContent).toBe('The studio is not running')
+      expect(word.classList.contains('scene-now-bad')).toBe(true)
+      const bad = [...page.querySelectorAll('td .scene-now-bad')].map((e) => e.textContent)
+      expect(bad).toContain('The studio is not running')
+      press(page, 'Stop the scene')
+      await flush()
+    } finally {
+      globalThis.fetch = real
+    }
+  })
+
   it('says Couldn’t load the clip in red by the music, and plays the rest', async () => {
     const real = globalThis.fetch
     globalThis.fetch = (async (path: string, init?: RequestInit) =>

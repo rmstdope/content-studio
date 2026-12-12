@@ -7,6 +7,7 @@ import {
 } from '../core/sceneEngine'
 import type { LoopBuffer, LoopContext } from './loopAudio'
 import { audible } from './sceneNow'
+import { StudioStopped } from './studioStopped'
 
 /** How long choosing another music track crossfades, in seconds. */
 export const MUSIC_CROSSFADE_SECONDS = 1
@@ -50,6 +51,8 @@ export interface PlaybackView {
   rows: RowNow[]
   /** The urls that could not be loaded. */
   failed: Set<string>
+  /** Those of `failed` whose load reached no studio. */
+  unreached: Set<string>
 }
 
 /** The part of a Web Audio gain node that ramps; tests may leave the ramps out. */
@@ -97,6 +100,7 @@ export function createScenePlayback(web: PlaybackWeb, onChange: (view: PlaybackV
   // The clips that are decoded, so that sounding one needs no waiting.
   const decoded = new Map<string, LoopBuffer>()
   const failed = new Set<string>()
+  const unreached = new Set<string>()
   let phase: PlaybackView['phase'] = 'stopped'
   let token = 0
   let stopTicking: (() => void) | null = null
@@ -121,6 +125,7 @@ export function createScenePlayback(web: PlaybackWeb, onChange: (view: PlaybackV
     at: phase === 'playing' ? now() : 0,
     rows: phase === 'playing' ? slots.map((slot) => engine.now(slot, now())) : [],
     failed: new Set(failed),
+    unreached: new Set(unreached),
   })
   const emit = () => onChange(view())
 
@@ -144,8 +149,13 @@ export function createScenePlayback(web: PlaybackWeb, onChange: (view: PlaybackV
               (buffer) => {
                 decoded.set(url, buffer)
                 failed.delete(url)
+                unreached.delete(url)
               },
-              () => void failed.add(url),
+              (error: unknown) => {
+                failed.add(url)
+                if (error instanceof StudioStopped) unreached.add(url)
+                else unreached.delete(url)
+              },
             ),
       ),
     )

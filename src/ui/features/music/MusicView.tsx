@@ -26,6 +26,7 @@ import { OrphansPanel } from './OrphansPanel'
 import { TrackView } from './TrackView'
 import { fetchStudio } from '../../api/core'
 import { STUDIO_STOPPED } from '../../studioStopped'
+import { StudioStopped } from '../../studioStopped'
 
 /** The chip class of each status: green when chosen, amber when it needs a look. */
 const STATUS_CHIP: Record<TrackStatus, string> = {
@@ -372,14 +373,17 @@ function currentUrl(id: string): string {
   return `/api/music/tracks/${encodeURIComponent(id)}/current`
 }
 
-/** Why a play failed: the file is gone since the page loaded, or it is there but will not open. */
+/**
+ * Why a play failed: the file is gone since the page loaded, it is there but will not open, or the
+ * studio is not running.
+ */
 async function whyFailed(url: string): Promise<PlayFailure> {
   try {
     const response = await fetchStudio(url)
     void response.body?.cancel()
     return response.status === 404 ? 'gone' : 'open'
-  } catch {
-    return 'open'
+  } catch (error) {
+    return error instanceof StudioStopped ? 'stopped' : 'open'
   }
 }
 

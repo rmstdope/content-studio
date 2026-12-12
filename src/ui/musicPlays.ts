@@ -1,7 +1,10 @@
 import type { CurrentMusic } from '../core/music'
 
-/** Why a press of play failed: the file would not open, or it is gone since the page loaded. */
-export type PlayFailure = 'open' | 'gone'
+/**
+ * Why a press of play failed: the file would not open, it is gone since the page loaded, or no
+ * studio was reached.
+ */
+export type PlayFailure = 'open' | 'gone' | 'stopped'
 
 /** What a row's Plays cell says. */
 export interface PlaysText {
@@ -24,6 +27,8 @@ const NOT_THERE = 'The file is not there.'
 const FAILURE: Record<PlayFailure, string> = {
   open: "Couldn't play it: the file won't open.",
   gone: "Couldn't play it: the file is not there.",
+  stopped:
+    "Couldn't play it: the studio is not running. Start content-studio again in the terminal.",
 }
 
 /** The last part of a path: the file's name as the game's list gives it. */
