@@ -254,14 +254,19 @@ export function MovementPanel({
   })
   useEffect(() => {
     const onResize = () => fit.current()
-    window.addEventListener('resize', onResize)
+    // A resized window rewraps rows nobody is tuning: the one last acted on is forgotten.
+    const onWindow = () => {
+      tuned.current = null
+      onResize()
+    }
+    window.addEventListener('resize', onWindow)
     // What is above the tab can change size, and so move where it starts, without a render here or
     // a resize of the window (a list of problems unfolded). What appears or leaves comes with one.
     const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null
     const page = column.current?.closest('.content')
     for (const part of page ? [...page.children] : []) watch?.observe(part)
     return () => {
-      window.removeEventListener('resize', onResize)
+      window.removeEventListener('resize', onWindow)
       watch?.disconnect()
     }
   }, [])
