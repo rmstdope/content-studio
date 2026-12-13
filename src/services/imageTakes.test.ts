@@ -2353,17 +2353,10 @@ describe('takes the upscaler could not bring', () => {
     }
     expect(seen).toBe(true)
     const summary = (await readImages(s.root, await openProjectOk(s.file), [], weights))!
-    const making = await s.takes.making(s.file)
     release()
     await s.settled('inn')
-    return { ...summary, making, after: await s.takes.making(s.file) }
+    return summary
   }
-
-  it('list a take as being made until it has been upscaled or could not be', async () => {
-    const { making, after } = await heldTake(true)
-    expect(making.inn).toMatchObject({ takes: 0, bringing: 1 })
-    expect(after).toEqual({})
-  })
 
   it('do not include a take that is being upscaled now', async () => {
     const summary = await heldTake(true)

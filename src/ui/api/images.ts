@@ -239,12 +239,9 @@ export function useImageMaking() {
     queryKey: ['image-making'],
     queryFn: () => getJson<Record<string, ImageMakingSummary>>('/api/images/making'),
     refetchInterval: (query) =>
-      Object.values(query.state.data ?? {}).some((m) => onItsWay(m) > 0) ? 3000 : false,
+      Object.values(query.state.data ?? {}).some((m) => m.takes > 0) ? 3000 : false,
   })
 }
-
-/** How many takes of an image are waiting, being made or still being brought to the look. */
-const onItsWay = (image: ImageMakingSummary) => image.takes + (image.bringing ?? 0)
 
 /** Setup's image model, how each model stands, and whether images can be made now. */
 export function useImageModelState() {

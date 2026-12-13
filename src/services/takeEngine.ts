@@ -167,16 +167,6 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
       marks.set(key, (marks.get(key) ?? new Set<number>()).add(n))
     },
 
-    /** How many takes of each id of the project are marked. */
-    marked(projectFile: string): Record<string, number> {
-      const prefix = keyOf(projectFile, '')
-      return Object.fromEntries(
-        [...marks].flatMap(([key, takes]) =>
-          key.startsWith(prefix) ? [[key.slice(prefix.length), takes.size]] : [],
-        ),
-      )
-    },
-
     /** Takes the mark off take `n` of an id, if it has one. */
     unmark(projectFile: string, id: string, n: number): void {
       const key = keyOf(projectFile, id)

@@ -24,19 +24,19 @@ export function LookNotice({ page }: { page: string }) {
   const bring = useBringAll()
   const client = useQueryClient()
   // The "Old look" badges come from the project: when what the notices say changes, or a run is
-  // found going, what carries the badges is read again.
+  // found, what carries the badges is read again.
   const said = reading.data && JSON.stringify(reading.data)
-  const running = Boolean(reading.data?.run)
+  const hasRun = Boolean(reading.data?.run)
   const before = useRef<string>(undefined)
   useEffect(() => {
     if (said === undefined) return
-    const changed = before.current === undefined ? running : before.current !== said
+    const changed = before.current === undefined ? hasRun : before.current !== said
     before.current = said
     if (!changed) return
     void client.invalidateQueries({ queryKey: ['project'] })
     void client.invalidateQueries({ queryKey: ['image-takes'] })
     void client.invalidateQueries({ queryKey: ['image-patches'] })
-  }, [said, running, client])
+  }, [said, hasRun, client])
 
   // A fetch after a failure clears the query's error, so the times say whether the last one failed.
   if (reading.errorUpdatedAt > reading.dataUpdatedAt) {
