@@ -140,7 +140,7 @@ content-studio/
 │   │                       project.ts, projectSchema.ts (the project file), resources.ts (script, cast,
 │   │                       cues, manifest, lock), fingerprint.ts, planner.ts and generation.ts (status
 │   │                       per line, the plan), spoken.ts, align.ts, audition.ts, models.ts, prices.ts,
-│   │                       spend.ts, elevenSpeech.ts; music*.ts, image*.ts, effect*.ts and scene*.ts
+│   │                       spend.ts, elevenSpeech.ts, settingsPage.ts (what Settings shows); music*.ts, image*.ts, effect*.ts and scene*.ts
 │   │                       for the other workspaces; setup.ts (what the machine and project lack)
 │   ├── services/           I/O behind interfaces (fakes in tests): workspace.ts (find and load the
 │   │                       project), files.ts (resolveInRoot, writeOrRefuse, lock formatting),
@@ -149,7 +149,7 @@ content-studio/
 │   │                       stableAudio.ts, elevenMusic.ts and musicTakes.ts; images.ts (mflux) and
 │   │                       imageTakes.ts; effects.ts and effectTakes.ts; takeEngine.ts (what music's,
 │   │                       images', effects', patches' and fine-tunes' takes share: the entries being made, the board's turns, Stop); scenes.ts and
-│   │                       sceneLoudness.ts; refresh.ts (the game's commands), git.ts, setup.ts
+│   │                       sceneLoudness.ts; refresh.ts (the game's commands), git.ts, setup.ts, settingsView.ts
 │   ├── server/             Bun.serve (index.ts: composes the routes, the static UI); context.ts (what
 │   │                       the routes share: generators, queues, guards); shared.ts (request bodies and the small helpers the routes share);
 │   │                       routes/<medium>.ts (the JSON API of §9, one file per medium)
@@ -161,7 +161,7 @@ content-studio/
 │       ├── components/     shared pieces: Sidebar, Pager, WhyTip, Menu, Confirm, SpendConfirm, Problems
 │       └── features/       one folder per page: overview/ (a part), lines/ (the line table, Generate),
 │                           characters/, audition/ (the board), music/, images/, effects/, scenes/,
-│                           setup/ (Setup, the Models panel), spending/, changes/ (git status)
+│                           setup/ (Setup, the Models panel), settings/ (every setting), spending/, changes/ (git status)
 ├── worker/                 long-lived Python workers run with uv, JSON lines on stdin/stdout:
 │                           transcribe.py (mlx-whisper), music.py (ACE-Step), stable_audio.py
 │                           (Stable Audio Open), effects.py (Stable Audio 3 Small SFX)
@@ -236,6 +236,17 @@ Saving a made take is the engine's too (`save`, as-3za7): the file first, throug
 The format the studio reads, version 2, is described for the people who write the files in
 [docs/project-files.md](project-files.md) (epic as-6u9), which is where the format of
 every file is described. This section and §6 say how the studio uses them.
+
+**The Settings page** (as-lpac; `docs/ui/as-lpac-*.html`), its own entry under Setup, shows every
+setting of the file, read-only. It is built from the file's JSON Schema: `GET /api/settings`
+(`services/settingsView.ts`) sends the file as written (an unknown key kept, no default filled in)
+with the schema the studio reads it by, and `core/settingsPage.ts` walks the two together. A
+top-level object with a `from` is a section with its own card; the rest is the Project card; a
+setting the schema does not know is shown where it sits, and a section it does not know in a last
+card. Each setting's name and explanation are the schema's `title` and `description`, so every
+field of `ProjectSchema` has both (`projectSchema.test.ts` holds it to that), and a default the
+studio fills in itself (the models, the take size) is declared as a `default` annotation. A field
+added to the schema appears on the page by itself. It writes nothing.
 
 `content-studio.json` in the consumer repo root. Path templates use `{part}`, so a part only needs
 an id and a title. Its top level, the studio folder and the cache (as-6u9.2), the `narration`
@@ -2352,6 +2363,7 @@ groups.
 
 ```
 GET    /api/project                              the project summary, or the project file's problems
+GET    /api/settings                             the project file as written and its schema, or why it cannot be read
 GET    /api/narration/progress?language=         each act's ok lines out of all, in a language
 GET    /api/parts/:part?language=                the part in a language (default: the first), every line
                                                  with its status and reason, and each language's progress

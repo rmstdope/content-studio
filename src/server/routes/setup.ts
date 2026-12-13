@@ -8,6 +8,7 @@ import {
 } from '../../services/models'
 import { modelsView } from '../../services/modelsView'
 import { MODEL_BODIES } from '../../core/modelBodies'
+import { settingsView } from '../../services/settingsView'
 import { setFishTier } from '../../services/fishTier'
 import { setTakeFade } from '../../services/takeFade'
 import { checkSetup } from '../../services/setup'
@@ -64,6 +65,9 @@ export function setupRoutes(c: RouteContext) {
           ),
         ),
       ),
+    },
+    '/api/settings': {
+      GET: guard(async () => Response.json(await settingsView(projectFile))),
     },
     '/api/changes': {
       GET: guard(async () => Response.json(await gitChanges(projectFile))),

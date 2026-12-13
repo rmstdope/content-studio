@@ -76,6 +76,12 @@ describe('parseRoute', () => {
     expect(parseRoute('#/characters')).toEqual({ view: 'characters' })
   })
 
+  it('reads the settings page, with the section to go to', () => {
+    expect(parseRoute('#/settings')).toEqual({ view: 'settings' })
+    expect(parseRoute('#/settings?section=music')).toEqual({ view: 'settings', section: 'music' })
+    expect(routeHref({ view: 'settings' })).toBe('#/settings')
+    expect(routeHref({ view: 'settings', section: 'music' })).toBe('#/settings?section=music')
+  })
   it('reads the changes view, and writes it back', () => {
     expect(parseRoute('#/changes')).toEqual({ view: 'changes' })
     expect(routeHref({ view: 'changes' })).toBe('#/changes')

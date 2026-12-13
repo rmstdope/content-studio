@@ -1,11 +1,17 @@
 import { z } from 'zod'
 import { DEFAULT_ELEVEN_MODEL, ELEVEN_TTS, isElevenModel } from './elevenSpeech'
 import { knownLanguage } from './languages'
-import { EFFECT_MODEL_IDS } from './effectModels'
-import { IMAGE_MODEL_IDS, MAX_IMAGE_SIDE, MIN_TAKE_LONG_SIDE } from './imageModels'
-import { MUSIC_MODEL_IDS } from './musicModels'
+import { DEFAULT_EFFECT_MODEL, EFFECT_MODEL_IDS } from './effectModels'
+import {
+  DEFAULT_IMAGE_MODEL,
+  IMAGE_MODEL_IDS,
+  MAX_IMAGE_SIDE,
+  MIN_TAKE_LONG_SIDE,
+} from './imageModels'
+import { DEFAULT_MUSIC_MODEL, MUSIC_MODEL_IDS } from './musicModels'
 import { isPriced } from './prices'
 import { SOUND_ALIKE_WORD } from './soundAlikeEdit'
+import { DEFAULT_TAKE_LONG_SIDE } from './takeLongSide'
 
 /** Fish Audio's free model: the only one for auditions, for now. */
 export const FREE_MODELS = ['s2.1-pro-free'] as const
@@ -97,88 +103,198 @@ export const DEFAULT_PHRASE =
   'Come in out of the rain, child. Sit by the fire, and I will tell you how it all began.'
 
 /** Each stage's model of one provider. */
-const stagesOf = (model: typeof recordingModel | typeof elevenModel) =>
-  z.object({ audition: model, draft: model, final: model }).prefault({})
+const stagesOf = (model: typeof recordingModel | typeof elevenModel, provider: string) =>
+  z
+    .object({
+      audition: model.meta({
+        title: 'Audition',
+        description: `The ${provider} model used for auditions.`,
+      }),
+      draft: model.meta({
+        title: 'Draft',
+        description: `The ${provider} model used for draft takes.`,
+      }),
+      final: model.meta({
+        title: 'Final',
+        description: `The ${provider} model used for final takes.`,
+      }),
+    })
+    .prefault({})
+    .meta({ title: provider, description: `The ${provider} model of each stage.` })
 
 const NarrationSchema = z
   .object({
     /** The game's lists: each part's dialog, per language. */
-    from: z.object({ part: partPath }),
+    from: z
+      .object({
+        part: partPath.meta({ title: 'Dialog', description: "Each part's dialog, per language." }),
+      })
+      .meta({
+        title: 'Lists from the game',
+        description: 'The lists the game writes for narration.',
+      }),
     /** Each stage's model, per provider: Fish's, and ElevenLabs' for an ElevenLabs voice. */
     models: z
-      .object({ fish: stagesOf(recordingModel), elevenlabs: stagesOf(elevenModel) })
-      .prefault({}),
+      .object({
+        fish: stagesOf(recordingModel, 'Fish Audio'),
+        elevenlabs: stagesOf(elevenModel, 'ElevenLabs'),
+      })
+      .prefault({})
+      .meta({ title: 'Models', description: 'The models each stage of narration records with.' }),
     output: z
       .object({
-        codec: z.literal('mp3').default('mp3'),
-        bitrate: z.string().default('64k'),
-        channels: z.union([z.literal(1), z.literal(2)]).default(1),
+        codec: z
+          .literal('mp3')
+          .default('mp3')
+          .meta({ title: 'Codec', description: 'The audio format of each clip.' }),
+        bitrate: z.string().default('64k').meta({
+          title: 'Bitrate',
+          description: 'How many bits a second each clip is encoded at.',
+        }),
+        channels: z
+          .union([z.literal(1), z.literal(2)])
+          .default(1)
+          .meta({ title: 'Channels', description: 'Mono (1) or stereo (2).' }),
         /** Loudness each new clip is levelled to (integrated LUFS, as RetroQuest's level.py). */
-        lufs: z.number().min(-70).max(0).nullable().default(null),
+        lufs: z.number().min(-70).max(0).nullable().default(null).meta({
+          title: 'Loudness',
+          description: 'The loudness every clip is evened out to, in LUFS.',
+        }),
       })
-      .prefault({}),
+      .prefault({})
+      .meta({ title: 'Output', description: 'What the clips the studio makes are like.' }),
     /** How takes are made and checked. */
     generate: z
       .object({
         /** Fish's voice settings. */
         fish: z
           .object({
-            temperature: z.number().min(0).max(1).default(0.7),
-            topP: z.number().min(0).max(1).default(0.7),
-            speed: z.number().positive().default(1),
+            temperature: z.number().min(0).max(1).default(0.7).meta({
+              title: 'Temperature',
+              description: 'How much each take varies: higher is livelier, lower is steadier.',
+            }),
+            topP: z.number().min(0).max(1).default(0.7).meta({
+              title: 'Top P',
+              description:
+                'How widely a take picks its sounds: lower keeps to the most likely ones.',
+            }),
+            speed: z.number().positive().default(1).meta({
+              title: 'Speed',
+              description: 'How fast the voice speaks; 1 is its natural pace.',
+            }),
           })
-          .prefault({}),
+          .prefault({})
+          .meta({ title: 'Fish Audio', description: "Fish Audio's voice settings." }),
         /** The voice settings every ElevenLabs voice speaks with, saved from the Models panel. */
         elevenlabs: z
           .object({
             // Eleven v3 takes only these three (Creative, Natural, Robust).
             stability: z
               .union([z.literal(0), z.literal(0.5), z.literal(1)])
-              .default(ELEVEN_TTS.stability),
-            similarityBoost: z.number().min(0).max(1).default(ELEVEN_TTS.similarityBoost),
-            style: z.number().min(0).max(1).default(ELEVEN_TTS.style),
+              .default(ELEVEN_TTS.stability)
+              .meta({
+                title: 'Stability',
+                description: 'How steady the voice is: 0 is creative, 0.5 natural and 1 robust.',
+              }),
+            similarityBoost: z.number().min(0).max(1).default(ELEVEN_TTS.similarityBoost).meta({
+              title: 'Similarity boost',
+              description: "How closely each take keeps to the voice's own sound.",
+            }),
+            style: z
+              .number()
+              .min(0)
+              .max(1)
+              .default(ELEVEN_TTS.style)
+              .meta({ title: 'Style', description: "How much the voice's style is exaggerated." }),
           })
-          .prefault({}),
-        minHeard: z.number().min(0).max(1).default(0.9),
-        takes: z.number().int().min(1).default(3),
+          .prefault({})
+          .meta({
+            title: 'ElevenLabs',
+            description: 'The voice settings every ElevenLabs voice speaks with.',
+          }),
+        minHeard: z.number().min(0).max(1).default(0.9).meta({
+          title: 'Words heard',
+          description: "The share of a line's words Whisper must hear for a take to pass.",
+        }),
+        takes: z.number().int().min(1).default(3).meta({
+          title: 'Takes',
+          description: 'How many takes of a line are tried before the best is kept.',
+        }),
         // At least 100, so the built-in audition phrase always fits in one take.
-        chunkLimit: z.number().int().min(MIN_CHUNK).default(400),
-        parallel: z.number().int().min(1).default(4),
+        chunkLimit: z.number().int().min(MIN_CHUNK).default(400).meta({
+          title: 'Longest piece',
+          description: 'The most characters sent in one request.',
+        }),
+        parallel: z.number().int().min(1).default(4).meta({
+          title: 'Requests at once',
+          description: 'How many requests run at the same time.',
+        }),
         /**
          * How takes are checked: mlx-whisper (Apple silicon, through uv), or none (one take each,
          * word timings spread evenly).
          */
-        transcriber: z.enum(['mlx-whisper', 'none']).default('mlx-whisper'),
-        whisperModel: z.string().min(1).default('mlx-community/whisper-large-v3-turbo'),
+        transcriber: z.enum(['mlx-whisper', 'none']).default('mlx-whisper').meta({
+          title: 'Transcriber',
+          description: 'What checks each take: Whisper, or none, which makes one unchecked take.',
+        }),
+        whisperModel: z.string().min(1).default('mlx-community/whisper-large-v3-turbo').meta({
+          title: 'Whisper model',
+          description: 'The Whisper model that checks each take.',
+        }),
         /**
          * The game's own words that sound the same ("Lyria" and "Liria"), by language, a group
          * each, added to the built-in ones (English): Whisper writing one for another still
          * counts as heard.
          */
-        soundAlike: z.record(z.string(), soundAlikeGroups).default({}),
+        soundAlike: z.record(z.string(), soundAlikeGroups).default({}).meta({
+          title: 'Words that sound the same',
+          description:
+            'Word pairs a transcript may confuse, per language, so a take is not failed for them.',
+        }),
         /**
          * The speakers (cast ids) whose lines follow their scene's cue unless they have a cue of
          * their own; the others keep their own cue or their style. Edited by hand in this file.
          */
-        sceneCueSpeakers: z.array(z.string().min(1)).default(['narrator']),
+        sceneCueSpeakers: z.array(z.string().min(1)).default(['narrator']).meta({
+          title: 'Scene cue speakers',
+          description: "The speakers whose lines follow their scene's cue.",
+        }),
       })
-      .prefault({}),
+      .prefault({})
+      .meta({ title: 'Making takes', description: 'How takes are made and checked.' }),
     audition: z
       .object({
         /**
          * The standard audition phrase, by language. The source language without one has the
          * built-in one (`standardPhrase`); another language without one has none.
          */
-        phrase: z.record(z.string(), z.string().min(1)).default({}),
-        candidatesPerRound: z.number().int().min(1).default(5),
+        phrase: z.record(z.string(), z.string().min(1)).default({}).meta({
+          title: 'Audition phrase',
+          description: 'The phrase every voice is auditioned with, per language.',
+        }),
+        candidatesPerRound: z.number().int().min(1).default(5).meta({
+          title: 'Voices per round',
+          description: 'How many voices an audition round brings in.',
+        }),
         /** The language the voice library is searched in for the source language's voices. */
-        searchLanguage: z.string().default('en'),
+        searchLanguage: z.string().default('en').meta({
+          title: 'Search language',
+          description:
+            "The language the voice library is searched in for the first language's voices.",
+        }),
       })
-      .prefault({}),
+      .prefault({})
+      .meta({ title: 'Audition', description: 'How voices are auditioned.' }),
     /** The folder of a part's clips, per language. */
-    clips: partPath,
+    clips: partPath.meta({
+      title: 'Clips folder',
+      description: "The folder of each part's recorded lines, per language.",
+    }),
     /** That folder's manifest, which the game reads. */
-    manifest: partPath,
+    manifest: partPath.meta({
+      title: 'Manifest',
+      description: 'The list in the clips folder that the game reads.',
+    }),
   })
   .superRefine((narration, context) => {
     const limit = narration.generate.chunkLimit
@@ -214,19 +330,33 @@ const MusicSchema = z.object({
         .refine((path) => path.includes('{part}'), {
           error: 'must contain {part}, or every part would share one file',
         })
-        .optional(),
+        .optional()
+        .meta({ title: 'Loops', description: "Each part's loops." }),
       /** The stingers of the whole game, written by the game. */
-      shared: musicPath.optional(),
+      shared: musicPath
+        .optional()
+        .meta({ title: 'Stingers', description: 'The short pieces for the whole game.' }),
     })
     .refine((from) => from.part !== undefined || from.shared !== undefined, {
       error: 'name the loops (part), the stingers (shared) or both',
-    }),
+    })
+    .meta({ title: 'Lists from the game', description: 'The lists the game writes for music.' }),
   /** The music model new takes are made with unless a track asks for another; absent is Balanced. */
-  model: z.enum(MUSIC_MODEL_IDS).optional(),
+  model: z.enum(MUSIC_MODEL_IDS).optional().meta({
+    title: 'Model',
+    description: 'Which music model makes the takes.',
+    default: DEFAULT_MUSIC_MODEL,
+  }),
   /** The folder the chosen takes are written to, for the game to play. */
-  clips: musicPath,
+  clips: musicPath.meta({
+    title: 'Clips folder',
+    description: 'The folder the chosen takes are written to.',
+  }),
   /** That folder's manifest, which the game reads. */
-  manifest: musicPath,
+  manifest: musicPath.meta({
+    title: 'Manifest',
+    description: 'The list in the clips folder that the game reads.',
+  }),
 })
 
 /** An images path: the same in every language, so it may not contain `{language}`. */
@@ -244,18 +374,27 @@ const imagesPath = z
  */
 const ImagesSchema = z.object({
   /** The game's lists. */
-  from: z.object({
-    /** A part's images, written by the game. */
-    part: imagesPath.refine((path) => path.includes('{part}'), {
-      error: 'must contain {part}, or every part would share one file',
-    }),
-  }),
+  from: z
+    .object({
+      /** A part's images, written by the game. */
+      part: imagesPath
+        .refine((path) => path.includes('{part}'), {
+          error: 'must contain {part}, or every part would share one file',
+        })
+        .meta({ title: 'Images', description: "Each part's images." }),
+    })
+    .meta({ title: 'Lists from the game', description: 'The lists the game writes for images.' }),
   /** The image model new takes are made with unless an image asks for the other; absent is FLUX.2 klein. */
-  model: z.enum(IMAGE_MODEL_IDS).optional(),
+  model: z.enum(IMAGE_MODEL_IDS).optional().meta({
+    title: 'Model',
+    description: 'Which image model makes the takes.',
+    default: DEFAULT_IMAGE_MODEL,
+  }),
   /** The size new takes are painted at; absent is a longer side of 1024. */
   takeSize: z
     .object({
       longSide: z.number().int().min(MIN_TAKE_LONG_SIDE).max(MAX_IMAGE_SIDE).meta({
+        default: DEFAULT_TAKE_LONG_SIDE,
         title: 'Longer side',
         description:
           'The longer side of a new take, in pixels. The other side follows the shape the game lists, and both are rounded to multiples of 16.',
@@ -278,11 +417,21 @@ const ImagesSchema = z.object({
     .refine((path) => !path.includes('{part}') && !path.includes('{language}'), {
       error: 'must not contain {part} or {language}: it is one module for the whole game',
     })
-    .optional(),
+    .optional()
+    .meta({
+      title: 'Motion renderer',
+      description: "The game's module that moves an image as the game shows it.",
+    }),
   /** The folder the game's chosen images are written to, one `<id>.png` each. */
-  clips: imagesPath,
+  clips: imagesPath.meta({
+    title: 'Pictures folder',
+    description: 'The folder the chosen pictures are written to.',
+  }),
   /** What the game reads: `{ image: { file, width, height } }`, in the clips folder. */
-  manifest: imagesPath,
+  manifest: imagesPath.meta({
+    title: 'Manifest',
+    description: 'The list in the clips folder that the game reads.',
+  }),
 })
 
 /** A sound effects path: the same in every part and every language, so it has neither placeholder. */
@@ -300,16 +449,34 @@ const effectsPath = z
  */
 const EffectsSchema = z.object({
   /** The game's list. */
-  from: z.object({
-    /** The game's one list of sound effects, written by the game and read only. */
-    shared: effectsPath,
-  }),
+  from: z
+    .object({
+      /** The game's one list of sound effects, written by the game and read only. */
+      shared: effectsPath.meta({
+        title: 'Sound effects',
+        description: "The game's one list of sound effects.",
+      }),
+    })
+    .meta({
+      title: 'Lists from the game',
+      description: 'The lists the game writes for sound effects.',
+    }),
   /** The effects model new takes are made with unless an effect asks for the other; absent is Small SFX. */
-  model: z.enum(EFFECT_MODEL_IDS).optional(),
+  model: z.enum(EFFECT_MODEL_IDS).optional().meta({
+    title: 'Model',
+    description: "Which model makes the effects' takes.",
+    default: DEFAULT_EFFECT_MODEL,
+  }),
   /** The folder of the chosen effects' clips, which the game plays. */
-  clips: effectsPath,
+  clips: effectsPath.meta({
+    title: 'Clips folder',
+    description: 'The folder the chosen takes are written to.',
+  }),
   /** The manifest in the clips folder, which the game reads: `{ effect: { file, duration } }`. */
-  manifest: effectsPath,
+  manifest: effectsPath.meta({
+    title: 'Manifest',
+    description: 'The list in the clips folder that the game reads.',
+  }),
 })
 
 /** A scenes path: one file per act, the same in every language. */
@@ -327,23 +494,45 @@ const scenesPath = z
  */
 const ScenesSchema = z.object({
   /** The game's lists. */
-  from: z.object({
-    /** A part's scenes with their states and triggers, written by the game and read only. */
-    part: scenesPath,
-  }),
+  from: z
+    .object({
+      /** A part's scenes with their states and triggers, written by the game and read only. */
+      part: scenesPath.meta({
+        title: 'Scenes',
+        description: "Each part's scenes, with their states and triggers.",
+      }),
+    })
+    .meta({ title: 'Lists from the game', description: 'The lists the game writes for scenes.' }),
   /**
    * The loudness the game's scenes should sit at (integrated LUFS) and how far one may be off it
    * (dB). Hand-edited; the studio only reads it. Without it nothing is flagged.
    */
   output: z
     .object({
-      lufs: z.number().min(-70).max(0),
-      tolerance: z.number().min(0),
+      lufs: z
+        .number()
+        .min(-70)
+        .max(0)
+        .meta({ title: 'Loudness', description: 'The loudness a scene should sit at, in LUFS.' }),
+      tolerance: z
+        .number()
+        .min(0)
+        .meta({ title: 'Tolerance', description: 'How far a scene may be off it, in dB.' }),
     })
-    .optional(),
+    .optional()
+    .meta({
+      title: 'Scene loudness',
+      description: "The loudness the game's scenes should sit at.",
+    }),
   /** A part's mix, written by the studio and read by the game. */
-  mix: scenesPath,
+  mix: scenesPath.meta({
+    title: 'Mix',
+    description: 'What plays in each scene and how loud, per part; written by the studio.',
+  }),
 })
+
+/** Marks a setting that is a command line, which Settings shows across the whole card. */
+const COMMAND = { contentMediaType: 'text/x-shellscript' }
 
 /** The project file format the studio reads; any other, or none, is refused. */
 export const PROJECT_VERSION = 2
@@ -356,20 +545,26 @@ const OLD_FORMAT =
 export const ProjectSchema = z
   .object({
     $schema: z.string().optional(),
+    name: z
+      .string()
+      .min(1)
+      .meta({ title: 'Name', description: "The game's name, shown in the studio." }),
+    description: z.string().default('').meta({
+      title: 'Description',
+      description: 'What the game is, in a sentence or two; shown on Setup.',
+    }),
     /** The format's version: the studio reads version 2 only. */
-    version: z.literal(PROJECT_VERSION, { error: OLD_FORMAT }),
-    name: z.string().min(1),
-    description: z.string().default(''),
-    env: z.string().default('.env'),
-    /** What the game calls a part, in the studio's words ("Act", "Chapter"). */
-    partLabel: z.string().min(1).default('Part'),
+    version: z
+      .literal(PROJECT_VERSION, { error: OLD_FORMAT })
+      .meta({ title: 'Format version', description: "The version of this file's format." }),
     /** The parts in play order. */
     parts: z
       .array(PartSchema)
       .min(1)
       .refine((parts) => new Set(parts.map((part) => part.id)).size === parts.length, {
         error: 'part ids must be unique',
-      }),
+      })
+      .meta({ title: 'Parts', description: 'The chapters of the game, in order.' }),
     /**
      * The languages the game is narrated in, by code. The first is the source language: the one a
      * translation is shown beside.
@@ -384,7 +579,20 @@ export const ProjectSchema = z
       .refine((languages) => new Set(languages).size === languages.length, {
         error: 'languages must be unique',
       })
-      .default(['en']),
+      .default(['en'])
+      .meta({
+        title: 'Languages',
+        description: 'The languages narrated; the first is the one the others are translated from.',
+      }),
+    /** What the game calls a part, in the studio's words ("Act", "Chapter"). */
+    partLabel: z.string().min(1).default('Part').meta({
+      title: 'Part label',
+      description: "What the game calls a part, in the studio's words, such as Act or Chapter.",
+    }),
+    env: z.string().default('.env').meta({
+      title: 'Env file',
+      description: "The file in the game's folder that holds the API keys.",
+    }),
     /**
      * The game's commands that write its lists, run in the project root only when the user presses
      * Refresh: `part` writes one part's lists of every kind, `shared` every list of no part.
@@ -397,15 +605,44 @@ export const ProjectSchema = z
           .refine((command) => command.includes('{part}'), {
             error: 'must contain {part}: the command is run for one part, given its id',
           })
-          .optional(),
-        shared: z.string().min(1).optional(),
+          .optional()
+          .meta({
+            title: 'Refresh a part',
+            description: "The game's command that writes a part's lists again.",
+            ...COMMAND,
+          }),
+        shared: z
+          .string()
+          .min(1)
+          .optional()
+          .meta({
+            title: 'Refresh shared lists',
+            description: "The game's command that writes the lists of no part again.",
+            ...COMMAND,
+          }),
       })
-      .optional(),
-    narration: NarrationSchema,
-    music: MusicSchema.optional(),
-    images: ImagesSchema.optional(),
-    effects: EffectsSchema.optional(),
-    scenes: ScenesSchema.optional(),
+      .optional()
+      .meta({
+        title: 'Commands from the game',
+        description: "The game's commands that write its lists.",
+      }),
+    narration: NarrationSchema.meta({
+      title: 'Narration',
+      description: "The game's dialog and its voices.",
+    }),
+    music: MusicSchema.optional().meta({
+      title: 'Music',
+      description: "The game's loops and stingers.",
+    }),
+    images: ImagesSchema.optional().meta({ title: 'Images', description: "The game's pictures." }),
+    effects: EffectsSchema.optional().meta({
+      title: 'Sound effects',
+      description: "The game's sound effects.",
+    }),
+    scenes: ScenesSchema.optional().meta({
+      title: 'Scenes',
+      description: "The game's scenes and their sound.",
+    }),
   })
   .superRefine(({ parts, music }, context) => {
     // The music lock names the stingers' list `shared` (`stingers` inside the studio).

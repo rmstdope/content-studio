@@ -14,6 +14,7 @@ import {
   PeopleIcon,
   SpeakerIcon,
   SpendingIcon,
+  SettingsIcon,
 } from './icons'
 
 /** One act of the open workspace as a pill in the rail. */
@@ -208,6 +209,13 @@ export function SidebarRail({
           badge={
             problems.count > 0 ? { text: String(problems.count), tip: problems.tip } : undefined
           }
+        />
+        <RailItem
+          name="Settings"
+          tip="Settings"
+          href={routeHref({ view: 'settings' })}
+          current={route.view === 'settings'}
+          icon={<SettingsIcon />}
         />
       </nav>
     </aside>

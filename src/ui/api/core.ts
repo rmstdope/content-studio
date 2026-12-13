@@ -9,6 +9,7 @@ import {
   type UseMutationOptions,
 } from '@tanstack/react-query'
 import type { ImageMakingSummary } from '../../core/imageTakes'
+import type { SettingsAnswer } from '../../services/settingsView'
 import { type Figures } from '../../core/takeTimes'
 import { useEffect, useRef } from 'react'
 import {
@@ -227,4 +228,13 @@ export function followAgentChanges(client: QueryClient, every = 2000): () => voi
 export function useAgentChanges(every = 2000) {
   const client = useQueryClient()
   useEffect(() => followAgentChanges(client, every), [client, every])
+}
+
+/** The project file as written with its schema, read again each time the Settings page opens. */
+export function useSettings() {
+  return useQuery({
+    queryKey: ['settings'],
+    queryFn: () => getJson<SettingsAnswer>('/api/settings'),
+    gcTime: 0,
+  })
 }

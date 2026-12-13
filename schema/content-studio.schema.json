@@ -7,26 +7,23 @@
     "$schema": {
       "type": "string"
     },
-    "version": {
-      "type": "number",
-      "const": 2
-    },
     "name": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "title": "Name",
+      "description": "The game's name, shown in the studio."
     },
     "description": {
       "default": "",
+      "title": "Description",
+      "description": "What the game is, in a sentence or two; shown on Setup.",
       "type": "string"
     },
-    "env": {
-      "default": ".env",
-      "type": "string"
-    },
-    "partLabel": {
-      "default": "Part",
-      "type": "string",
-      "minLength": 1
+    "version": {
+      "type": "number",
+      "const": 2,
+      "title": "Format version",
+      "description": "The version of this file's format."
     },
     "parts": {
       "minItems": 1,
@@ -48,26 +45,51 @@
           "title"
         ],
         "additionalProperties": false
-      }
+      },
+      "title": "Parts",
+      "description": "The chapters of the game, in order."
     },
     "languages": {
       "default": [
         "en"
       ],
+      "title": "Languages",
+      "description": "The languages narrated; the first is the one the others are translated from.",
       "minItems": 1,
       "type": "array",
       "items": {
         "type": "string"
       }
     },
+    "partLabel": {
+      "default": "Part",
+      "title": "Part label",
+      "description": "What the game calls a part, in the studio's words, such as Act or Chapter.",
+      "type": "string",
+      "minLength": 1
+    },
+    "env": {
+      "default": ".env",
+      "title": "Env file",
+      "description": "The file in the game's folder that holds the API keys.",
+      "type": "string"
+    },
     "refresh": {
+      "title": "Commands from the game",
+      "description": "The game's commands that write its lists.",
       "type": "object",
       "properties": {
         "part": {
+          "title": "Refresh a part",
+          "description": "The game's command that writes a part's lists again.",
+          "contentMediaType": "text/x-shellscript",
           "type": "string",
           "minLength": 1
         },
         "shared": {
+          "title": "Refresh shared lists",
+          "description": "The game's command that writes the lists of no part again.",
+          "contentMediaType": "text/x-shellscript",
           "type": "string",
           "minLength": 1
         }
@@ -81,51 +103,73 @@
           "type": "object",
           "properties": {
             "part": {
-              "type": "string"
+              "type": "string",
+              "title": "Dialog",
+              "description": "Each part's dialog, per language."
             }
           },
           "required": [
             "part"
           ],
+          "title": "Lists from the game",
+          "description": "The lists the game writes for narration.",
           "additionalProperties": false
         },
         "models": {
+          "title": "Models",
+          "description": "The models each stage of narration records with.",
           "default": {},
           "type": "object",
           "properties": {
             "fish": {
+              "title": "Fish Audio",
+              "description": "The Fish Audio model of each stage.",
               "default": {},
               "type": "object",
               "properties": {
                 "audition": {
                   "default": "s2.1-pro-free",
+                  "title": "Audition",
+                  "description": "The Fish Audio model used for auditions.",
                   "type": "string"
                 },
                 "draft": {
                   "default": "s2.1-pro-free",
+                  "title": "Draft",
+                  "description": "The Fish Audio model used for draft takes.",
                   "type": "string"
                 },
                 "final": {
                   "default": "s2.1-pro-free",
+                  "title": "Final",
+                  "description": "The Fish Audio model used for final takes.",
                   "type": "string"
                 }
               },
               "additionalProperties": false
             },
             "elevenlabs": {
+              "title": "ElevenLabs",
+              "description": "The ElevenLabs model of each stage.",
               "default": {},
               "type": "object",
               "properties": {
                 "audition": {
                   "default": "eleven_v3",
+                  "title": "Audition",
+                  "description": "The ElevenLabs model used for auditions.",
                   "type": "string"
                 },
                 "draft": {
                   "default": "eleven_v3",
+                  "title": "Draft",
+                  "description": "The ElevenLabs model used for draft takes.",
                   "type": "string"
                 },
                 "final": {
                   "default": "eleven_v3",
+                  "title": "Final",
+                  "description": "The ElevenLabs model used for final takes.",
                   "type": "string"
                 }
               },
@@ -135,20 +179,28 @@
           "additionalProperties": false
         },
         "output": {
+          "title": "Output",
+          "description": "What the clips the studio makes are like.",
           "default": {},
           "type": "object",
           "properties": {
             "codec": {
               "default": "mp3",
+              "title": "Codec",
+              "description": "The audio format of each clip.",
               "type": "string",
               "const": "mp3"
             },
             "bitrate": {
               "default": "64k",
+              "title": "Bitrate",
+              "description": "How many bits a second each clip is encoded at.",
               "type": "string"
             },
             "channels": {
               "default": 1,
+              "title": "Channels",
+              "description": "Mono (1) or stereo (2).",
               "anyOf": [
                 {
                   "type": "number",
@@ -162,6 +214,8 @@
             },
             "lufs": {
               "default": null,
+              "title": "Loudness",
+              "description": "The loudness every clip is evened out to, in LUFS.",
               "anyOf": [
                 {
                   "type": "number",
@@ -177,27 +231,37 @@
           "additionalProperties": false
         },
         "generate": {
+          "title": "Making takes",
+          "description": "How takes are made and checked.",
           "default": {},
           "type": "object",
           "properties": {
             "fish": {
+              "title": "Fish Audio",
+              "description": "Fish Audio's voice settings.",
               "default": {},
               "type": "object",
               "properties": {
                 "temperature": {
                   "default": 0.7,
+                  "title": "Temperature",
+                  "description": "How much each take varies: higher is livelier, lower is steadier.",
                   "type": "number",
                   "minimum": 0,
                   "maximum": 1
                 },
                 "topP": {
                   "default": 0.7,
+                  "title": "Top P",
+                  "description": "How widely a take picks its sounds: lower keeps to the most likely ones.",
                   "type": "number",
                   "minimum": 0,
                   "maximum": 1
                 },
                 "speed": {
                   "default": 1,
+                  "title": "Speed",
+                  "description": "How fast the voice speaks; 1 is its natural pace.",
                   "type": "number",
                   "exclusiveMinimum": 0
                 }
@@ -205,11 +269,15 @@
               "additionalProperties": false
             },
             "elevenlabs": {
+              "title": "ElevenLabs",
+              "description": "The voice settings every ElevenLabs voice speaks with.",
               "default": {},
               "type": "object",
               "properties": {
                 "stability": {
                   "default": 0.5,
+                  "title": "Stability",
+                  "description": "How steady the voice is: 0 is creative, 0.5 natural and 1 robust.",
                   "anyOf": [
                     {
                       "type": "number",
@@ -227,12 +295,16 @@
                 },
                 "similarityBoost": {
                   "default": 0.75,
+                  "title": "Similarity boost",
+                  "description": "How closely each take keeps to the voice's own sound.",
                   "type": "number",
                   "minimum": 0,
                   "maximum": 1
                 },
                 "style": {
                   "default": 0,
+                  "title": "Style",
+                  "description": "How much the voice's style is exaggerated.",
                   "type": "number",
                   "minimum": 0,
                   "maximum": 1
@@ -242,30 +314,40 @@
             },
             "minHeard": {
               "default": 0.9,
+              "title": "Words heard",
+              "description": "The share of a line's words Whisper must hear for a take to pass.",
               "type": "number",
               "minimum": 0,
               "maximum": 1
             },
             "takes": {
               "default": 3,
+              "title": "Takes",
+              "description": "How many takes of a line are tried before the best is kept.",
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
             },
             "chunkLimit": {
               "default": 400,
+              "title": "Longest piece",
+              "description": "The most characters sent in one request.",
               "type": "integer",
               "minimum": 100,
               "maximum": 9007199254740991
             },
             "parallel": {
               "default": 4,
+              "title": "Requests at once",
+              "description": "How many requests run at the same time.",
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
             },
             "transcriber": {
               "default": "mlx-whisper",
+              "title": "Transcriber",
+              "description": "What checks each take: Whisper, or none, which makes one unchecked take.",
               "type": "string",
               "enum": [
                 "mlx-whisper",
@@ -274,11 +356,15 @@
             },
             "whisperModel": {
               "default": "mlx-community/whisper-large-v3-turbo",
+              "title": "Whisper model",
+              "description": "The Whisper model that checks each take.",
               "type": "string",
               "minLength": 1
             },
             "soundAlike": {
               "default": {},
+              "title": "Words that sound the same",
+              "description": "Word pairs a transcript may confuse, per language, so a take is not failed for them.",
               "type": "object",
               "propertyNames": {
                 "type": "string"
@@ -299,6 +385,8 @@
               "default": [
                 "narrator"
               ],
+              "title": "Scene cue speakers",
+              "description": "The speakers whose lines follow their scene's cue.",
               "type": "array",
               "items": {
                 "type": "string",
@@ -309,11 +397,15 @@
           "additionalProperties": false
         },
         "audition": {
+          "title": "Audition",
+          "description": "How voices are auditioned.",
           "default": {},
           "type": "object",
           "properties": {
             "phrase": {
               "default": {},
+              "title": "Audition phrase",
+              "description": "The phrase every voice is auditioned with, per language.",
               "type": "object",
               "propertyNames": {
                 "type": "string"
@@ -325,22 +417,30 @@
             },
             "candidatesPerRound": {
               "default": 5,
+              "title": "Voices per round",
+              "description": "How many voices an audition round brings in.",
               "type": "integer",
               "minimum": 1,
               "maximum": 9007199254740991
             },
             "searchLanguage": {
               "default": "en",
+              "title": "Search language",
+              "description": "The language the voice library is searched in for the first language's voices.",
               "type": "string"
             }
           },
           "additionalProperties": false
         },
         "clips": {
-          "type": "string"
+          "type": "string",
+          "title": "Clips folder",
+          "description": "The folder of each part's recorded lines, per language."
         },
         "manifest": {
-          "type": "string"
+          "type": "string",
+          "title": "Manifest",
+          "description": "The list in the clips folder that the game reads."
         }
       },
       "required": [
@@ -348,26 +448,39 @@
         "clips",
         "manifest"
       ],
+      "title": "Narration",
+      "description": "The game's dialog and its voices.",
       "additionalProperties": false
     },
     "music": {
+      "title": "Music",
+      "description": "The game's loops and stingers.",
       "type": "object",
       "properties": {
         "from": {
           "type": "object",
           "properties": {
             "part": {
+              "title": "Loops",
+              "description": "Each part's loops.",
               "type": "string",
               "minLength": 1
             },
             "shared": {
+              "title": "Stingers",
+              "description": "The short pieces for the whole game.",
               "type": "string",
               "minLength": 1
             }
           },
+          "title": "Lists from the game",
+          "description": "The lists the game writes for music.",
           "additionalProperties": false
         },
         "model": {
+          "title": "Model",
+          "description": "Which music model makes the takes.",
+          "default": "balanced",
           "type": "string",
           "enum": [
             "balanced",
@@ -381,11 +494,15 @@
         },
         "clips": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "title": "Clips folder",
+          "description": "The folder the chosen takes are written to."
         },
         "manifest": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "title": "Manifest",
+          "description": "The list in the clips folder that the game reads."
         }
       },
       "required": [
@@ -396,6 +513,8 @@
       "additionalProperties": false
     },
     "images": {
+      "title": "Images",
+      "description": "The game's pictures.",
       "type": "object",
       "properties": {
         "from": {
@@ -403,15 +522,22 @@
           "properties": {
             "part": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "title": "Images",
+              "description": "Each part's images."
             }
           },
           "required": [
             "part"
           ],
+          "title": "Lists from the game",
+          "description": "The lists the game writes for images.",
           "additionalProperties": false
         },
         "model": {
+          "title": "Model",
+          "description": "Which image model makes the takes.",
+          "default": "klein",
           "type": "string",
           "enum": [
             "klein",
@@ -426,6 +552,7 @@
               "type": "integer",
               "minimum": 256,
               "maximum": 2048,
+              "default": 1024,
               "title": "Longer side",
               "description": "The longer side of a new take, in pixels. The other side follows the shape the game lists, and both are rounded to multiples of 16."
             }
@@ -438,16 +565,22 @@
           "additionalProperties": false
         },
         "motion": {
+          "title": "Motion renderer",
+          "description": "The game's module that moves an image as the game shows it.",
           "type": "string",
           "minLength": 1
         },
         "clips": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "title": "Pictures folder",
+          "description": "The folder the chosen pictures are written to."
         },
         "manifest": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "title": "Manifest",
+          "description": "The list in the clips folder that the game reads."
         }
       },
       "required": [
@@ -458,6 +591,8 @@
       "additionalProperties": false
     },
     "effects": {
+      "title": "Sound effects",
+      "description": "The game's sound effects.",
       "type": "object",
       "properties": {
         "from": {
@@ -465,15 +600,22 @@
           "properties": {
             "shared": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "title": "Sound effects",
+              "description": "The game's one list of sound effects."
             }
           },
           "required": [
             "shared"
           ],
+          "title": "Lists from the game",
+          "description": "The lists the game writes for sound effects.",
           "additionalProperties": false
         },
         "model": {
+          "title": "Model",
+          "description": "Which model makes the effects' takes.",
+          "default": "small-sfx",
           "type": "string",
           "enum": [
             "small-sfx",
@@ -482,11 +624,15 @@
         },
         "clips": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "title": "Clips folder",
+          "description": "The folder the chosen takes are written to."
         },
         "manifest": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "title": "Manifest",
+          "description": "The list in the clips folder that the game reads."
         }
       },
       "required": [
@@ -497,6 +643,8 @@
       "additionalProperties": false
     },
     "scenes": {
+      "title": "Scenes",
+      "description": "The game's scenes and their sound.",
       "type": "object",
       "properties": {
         "from": {
@@ -504,25 +652,35 @@
           "properties": {
             "part": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "title": "Scenes",
+              "description": "Each part's scenes, with their states and triggers."
             }
           },
           "required": [
             "part"
           ],
+          "title": "Lists from the game",
+          "description": "The lists the game writes for scenes.",
           "additionalProperties": false
         },
         "output": {
+          "title": "Scene loudness",
+          "description": "The loudness the game's scenes should sit at.",
           "type": "object",
           "properties": {
             "lufs": {
               "type": "number",
               "minimum": -70,
-              "maximum": 0
+              "maximum": 0,
+              "title": "Loudness",
+              "description": "The loudness a scene should sit at, in LUFS."
             },
             "tolerance": {
               "type": "number",
-              "minimum": 0
+              "minimum": 0,
+              "title": "Tolerance",
+              "description": "How far a scene may be off it, in dB."
             }
           },
           "required": [
@@ -533,7 +691,9 @@
         },
         "mix": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "title": "Mix",
+          "description": "What plays in each scene and how loud, per part; written by the studio."
         }
       },
       "required": [
@@ -544,8 +704,8 @@
     }
   },
   "required": [
-    "version",
     "name",
+    "version",
     "parts",
     "narration"
   ],
