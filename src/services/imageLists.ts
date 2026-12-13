@@ -34,6 +34,8 @@ import { gameFilePath } from './musicLists'
 import type { LookSize } from '../core/imageLook'
 import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
 import { missingUpscaler, UPSCALER_DIR } from './upscaler'
+import { patchEngineId } from './imagePatchGame'
+import { IMAGE_TAKES_SLOT, PATCH_TAKES_SLOT, takesBeingBrought } from './takeEngine'
 
 /** Where an image's takes are cached, one folder per image, `<n>.png` the model's picture and `<n>.game.png` the game's version. */
 export const IMAGE_TAKES_DIR = `${CACHE_DIR}/image-takes`
@@ -68,11 +70,13 @@ export async function readStyleLook(
  * What each listed image's takes, and its patches' takes, were brought to (`looks`, null for
  * never), counting only takes whose model picture is there, and a patch take the game has whatever
  * its picture. A take never brought that needs the upscaler for the listed size is in `waiting`
- * instead, as the weights it needs.
+ * instead, as the weights it needs. One being brought now is in neither, unless the weights it
+ * needs are `missing`.
  */
 async function readTakeLooks(
   root: string,
   images: { id: string; width: number; height: number; patches: { id: string }[] }[],
+  missing: UpscaleFactor[],
 ): Promise<{
   looks: Record<string, (string | null)[]>
   waiting: Record<string, UpscaleFactor[]>
@@ -80,17 +84,26 @@ async function readTakeLooks(
   const looks: Record<string, (string | null)[]> = {}
   const waiting: Record<string, UpscaleFactor[]> = {}
   for (const { id, width, height, patches } of images) {
+    // Marks are read before and after a board: a take is marked before it is on its board and
+    // unmarked once its look is noted there, so one of the two readings has it.
+    const early = takesBeingBrought(IMAGE_TAKES_SLOT, root, id)
     const read = await readResource(root, `${IMAGE_BOARD_DIR}/${id}.json`, ImageBoardSchema, [])
+    const bringing = new Set([...early, ...takesBeingBrought(IMAGE_TAKES_SLOT, root, id)])
     const takes = read === 'missing' || read === 'invalid' ? [] : read.takes
     /** Notes what one take was brought to; `size` is its own, or that of the take it is painted on. */
-    const note = (look: string | null, size: LookSize | undefined) => {
+    const note = (look: string | null, size: LookSize | undefined, onItsWay: boolean) => {
       const factor = look === null && size ? upscaleFactor(size, { width, height }) : null
+      if (look === null && onItsWay && (factor === null || !missing.includes(factor))) return
       if (factor === null) (looks[id] ??= []).push(look)
       else (waiting[id] ??= []).push(factor)
     }
     for (const patch of patches) {
       const folder = `${CACHE_DIR}/image-patches/${id}/${patch.id}`
+      const engineId = patchEngineId(id, patch.id)
+      const before = takesBeingBrought(PATCH_TAKES_SLOT, root, engineId)
       const board = await readResource(root, `${folder}/board.json`, PatchBoardSchema, [])
+      const after = takesBeingBrought(PATCH_TAKES_SLOT, root, engineId)
+      const onTheirWay = new Set([...before, ...after])
       if (board === 'missing' || board === 'invalid') continue
       const inGame = new Set(Object.values(board.inGame))
       for (const take of board.takes) {
@@ -102,6 +115,7 @@ async function readTakeLooks(
         note(
           (await Bun.file(game).exists()) ? (take.look ?? null) : null,
           takes.find((t) => t.n === take.base),
+          onTheirWay.has(take.n),
         )
       }
     }
@@ -110,7 +124,7 @@ async function readTakeLooks(
       if (!(await Bun.file(picture).exists())) continue
       // A version that is gone counts as never brought, so Bring all makes it again.
       const game = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.n}.game.png`)
-      note((await Bun.file(game).exists()) ? (take.look ?? null) : null, take)
+      note((await Bun.file(game).exists()) ? (take.look ?? null) : null, take, bringing.has(take.n))
     }
   }
   return { looks, waiting }
@@ -238,7 +252,8 @@ export async function readImages(
   }
   const styleLook = styleLookOf(edits)
   const listed = lists.flatMap((list) => (list.state.status === 'ok' ? list.state.images : []))
-  const takes = await readTakeLooks(root, listed)
+  const upscalerMissing = ([2, 4] as const).filter((f) => missingUpscaler(upscalerDir, f) !== null)
+  const takes = await readTakeLooks(root, listed, upscalerMissing)
   const summary = summarizeImages({
     ...(await readPatchChoices(
       root,
@@ -252,7 +267,7 @@ export async function readImages(
     lookError: styleLook.error,
     takeLooks: takes.looks,
     takeWaiting: takes.waiting,
-    upscalerMissing: ([2, 4] as const).filter((f) => missingUpscaler(upscalerDir, f) !== null),
+    upscalerMissing,
     editsInvalid: edits.styleBroken,
     parts: project.parts,
     lists,

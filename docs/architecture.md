@@ -1723,7 +1723,7 @@ listed size changes. A take never brought that needs the upscaler is not an old 
 notice, but a notice of its own above the act's images and each image's page. While the weights it
 needs are missing it says so with their download commands; once they are there it offers **Bring
 them to the game**, which is Bring all (that also takes these images, unless weights are still to
-be downloaded). `CONTENT_STUDIO_FAKE_IMAGES=1` puts a stand-in in its place.
+be downloaded; while any are, all the waiting images wait for that one download). A take being upscaled now is not waiting unless its weights are missing, and the page reads the project again when a take lands. `CONTENT_STUDIO_FAKE_IMAGES=1` puts a stand-in in its place.
 
 **The game's look** (as-yag.5; `core/imageLook.ts`, `core/imagePixels.ts`, `services/png.ts`). The
 game's version of a take is the model's stored picture (`<n>.png`, never changed) brought to the

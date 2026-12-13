@@ -168,6 +168,16 @@ export function useSetStyleField(field: StyleField) {
   }))
 }
 
+/** Whether `next` has a take that is done with being brought to the look and `before` had not. */
+function takeLanded(
+  before: ImageTakesView | ProjectFailure,
+  next: ImageTakesView | ProjectFailure,
+): boolean {
+  if (!('takes' in before) || !('takes' in next)) return false
+  const done = new Set(before.takes.filter((t) => t.look !== 'bringing').map((t) => t.n))
+  return next.takes.some((t) => t.look !== 'bringing' && !done.has(t.n))
+}
+
 /** An image's takes as its page shows them; polled while any is being made. */
 export function useImageTakes(imageId: string) {
   const client = useQueryClient()
@@ -177,6 +187,12 @@ export function useImageTakes(imageId: string) {
       const view = await getJson<ImageTakesView | ProjectFailure>(
         `/api/images/${encodeURIComponent(imageId)}/takes`,
       )
+      // A take brought, or one that could not be, changes the notices above the images, which the
+      // project carries.
+      const before = client.getQueryData<ImageTakesView | ProjectFailure>(['image-takes', imageId])
+      if (before && takeLanded(before, view)) {
+        void client.invalidateQueries({ queryKey: ['project'] })
+      }
       // Every read of the takes may carry a take just finished, which is a new time figure.
       void client.invalidateQueries({ queryKey: ['image-take-times'] })
       return view
@@ -219,9 +235,20 @@ export function useBringAll() {
 
 /** What is being made for each image of the project, for the lists' status; polled meanwhile. */
 export function useImageMaking() {
+  const client = useQueryClient()
   return useQuery({
     queryKey: ['image-making'],
-    queryFn: () => getJson<Record<string, ImageMakingSummary>>('/api/images/making'),
+    queryFn: async () => {
+      type Making = Record<string, ImageMakingSummary>
+      const making = await getJson<Making>('/api/images/making')
+      const left = (of: Making) => Object.values(of).reduce((sum, image) => sum + image.takes, 0)
+      // A take that left the queue may wait for the upscaler, which the project's notice says.
+      const before = client.getQueryData<Making>(['image-making'])
+      if (before && left(making) < left(before)) {
+        void client.invalidateQueries({ queryKey: ['project'] })
+      }
+      return making
+    },
     refetchInterval: (query) =>
       Object.values(query.state.data ?? {}).some((m) => m.takes > 0) ? 3000 : false,
   })

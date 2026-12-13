@@ -111,6 +111,10 @@ export function LookNotice({
         <div className="notice-text">
           <span>
             <strong>{text.head}</strong> {text.rest}
+            {!missing &&
+              notice &&
+              !run?.failed.length &&
+              ' Bring all to the new look brings them too.'}
           </span>
           {upscale.download.map((command) => (
             <code key={command} className="setup-fix mono">

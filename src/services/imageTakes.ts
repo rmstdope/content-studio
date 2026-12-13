@@ -72,7 +72,13 @@ import { takeOut } from './takeOut'
 import { gameFilePath } from './musicLists'
 import { isSafeId } from './musicTakes'
 import { createSerial, type Serial } from './serial'
-import { createTakeEngine, describeFailure, type BoardAccess, type TakeEntry } from './takeEngine'
+import {
+  createTakeEngine,
+  describeFailure,
+  IMAGE_TAKES_SLOT,
+  type BoardAccess,
+  type TakeEntry,
+} from './takeEngine'
 import { openProject, type ProjectFailure } from './workspace'
 
 export { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, describeFailure }
@@ -289,7 +295,7 @@ export function createImageTakes({
   let pressing = false
   // The entries are kept under the engine's slot on `globalThis`, so a `--dev` reload keeps them.
   const engine = createTakeEngine<Entry, ImageBoard>({
-    slot: 'contentStudioImageTakes',
+    slot: IMAGE_TAKES_SLOT,
     boards: (shared.contentStudioImageBoards ??= createSerial()),
     now,
   })
@@ -1320,8 +1326,8 @@ export function createImageTakes({
         return opened.ok ? null : opened
       }
       const summary = await readImages(dirname(projectFile), opened.project, [], upscalerDir)
-      // Takes waiting for the upscaler are brought too, unless its weights are still to download:
-      // then the page says so, and a run could only fail them.
+      // Takes waiting for the upscaler are brought too, unless any weights they wait for are still
+      // to download: then the page says so with the command, and they all go once it has run.
       const waited = !summary?.upscaleNotice?.download.length
       // an image several acts list has a row in each, and is brought once
       const ids = [

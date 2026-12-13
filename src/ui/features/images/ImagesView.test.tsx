@@ -906,6 +906,18 @@ describe('the game’s look', () => {
     expect(sent.find((c) => c.path === '/api/images/bring-all')).toMatchObject({ method: 'POST' })
   })
 
+  it('points at Bring all for the waiting takes while the look notice is up too', () => {
+    const first = summary().images!.acts[0]!.rows
+    const page = render(
+      act,
+      summary({ chosen: { inn: first[0]!.madeFrom }, lookWas: old, waiting: 'there' }),
+    )
+    const notice = page.querySelector('[aria-label="Takes waiting for the upscaler"]')!
+    expect(text(notice)).toBe(
+      'Waiting to be upscaled. 1 image has takes that have not reached the game yet. Bring all to the new look brings them too.',
+    )
+  })
+
   it('counts waiting takes being brought, and says why some could not be', () => {
     const shown = summary({ waiting: 'there' })
     const running = render(act, shown, {}, { running: true, total: 1, done: 0, failed: [] })

@@ -1,3 +1,4 @@
+import { dirname } from 'node:path'
 import { rm } from 'node:fs/promises'
 import { resolveInRoot } from '../core/paths'
 import { refusalAnswer, WriteRefused, writeOrRefuse } from './files'
@@ -94,6 +95,25 @@ export interface TakeRead<E, B, X> {
 export function describeFailure(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error)
   return /[.!?]$/.test(text) ? text : `${text}.`
+}
+
+/** The slot of the image takes' engine. */
+export const IMAGE_TAKES_SLOT = 'contentStudioImageTakes'
+/** The slot of the patch takes' engine. */
+export const PATCH_TAKES_SLOT = 'contentStudioPatchTakes'
+
+/**
+ * The takes of `id` that the engine in `slot` has marked as being brought to the look, for any
+ * project file in `root`: for a reader that has no engine.
+ */
+export function takesBeingBrought(slot: string, root: string, id: string): number[] {
+  const marks = (globalThis as unknown as Record<string, Map<string, Set<number>> | undefined>)[
+    `${slot}Marks`
+  ]
+  return [...(marks ?? [])].flatMap(([key, takes]) => {
+    const at = key.indexOf('\0')
+    return dirname(key.slice(0, at)) === root && key.slice(at + 1) === id ? [...takes] : []
+  })
 }
 
 /**
