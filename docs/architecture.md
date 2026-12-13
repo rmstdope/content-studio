@@ -246,7 +246,9 @@ setting the schema does not know is shown where it sits, and a section it does n
 card. Each setting's name and explanation are the schema's `title` and `description`, so every
 field of `ProjectSchema` has both (`projectSchema.test.ts` holds it to that), and a default the
 studio fills in itself (the models, the take size) is declared as a `default` annotation. A field
-added to the schema appears on the page by itself. It writes nothing.
+added to the schema appears on the page by itself. It writes nothing. A file that is not JSON is
+reported with the line and column where it breaks (`core/jsonError.ts`, used wherever the studio
+reads JSON from a file of the project), since the engine's own error names no place.
 
 `content-studio.json` in the consumer repo root. Path templates use `{part}`, so a part only needs
 an id and a title. Its top level, the studio folder and the cache (as-6u9.2), the `narration`
