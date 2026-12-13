@@ -137,6 +137,85 @@ describe('the Takes panel’s Stop', () => {
   })
 })
 
+/** The Takes panel of a track with these takes, its Make pressed and answered by `answer`. */
+async function pressMake(count: number, answer: () => Promise<Response>) {
+  const realFetch = globalThis.fetch
+  globalThis.fetch = answer as unknown as typeof fetch
+  cleanups.push(() => (globalThis.fetch = realFetch))
+  const view: MusicTakesView = {
+    ok: true,
+    kind: 'loop',
+    generator: { ok: true },
+    defaultModel: 'balanced',
+    models: [{ id: 'balanced', installed: true }],
+    takes: Array.from({ length: count }, (_, i) => ({
+      n: i + 1,
+      file: `abc.${i + 1}.wav`,
+      seconds: 10,
+      peaks: [0.5],
+      earlier: false,
+      model: 'Balanced · XL turbo · 4B',
+    })),
+    making: [],
+    failed: [],
+    chosen: { known: true, take: null },
+  }
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
+  client.setQueryData(['music-takes', 'hall'], view)
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  cleanups.push(() => act(() => root.unmount()))
+  act(() =>
+    root.render(
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(TakesPanel, { track, lists: [] }),
+      ),
+    ),
+  )
+  const make = [...container.querySelectorAll('button')].find((b) =>
+    /^Make \d/.test(b.textContent!),
+  )!
+  await act(async () => make.click())
+  const panel = container.querySelector('.takes-panel')!
+  // The answer arrives on a later turn; waited for, up to a moment.
+  for (let i = 0; i < 50 && !panel.querySelector('.adopt-error, .problems'); i++)
+    await act(async () => new Promise((done) => setTimeout(done, 5)))
+  return { panel, under: panel.querySelector('.takes-head')!.nextElementSibling }
+}
+
+describe('the Takes panel’s Make', () => {
+  const stopped = () => Promise.reject(new TypeError('Failed to fetch'))
+  for (const [takes, when] of [
+    [8, 'with takes'],
+    [0, 'with no takes yet'],
+  ] as const) {
+    it(`says why it failed directly under the Takes header, ${when}`, async () => {
+      const { under } = await pressMake(takes, stopped)
+      expect(under?.matches('.adopt-error')).toBe(true)
+      expect(under?.textContent).toBe(
+        'The studio is not running. Start content-studio again in the terminal.',
+      )
+    })
+  }
+
+  it('shows the files’ problems directly under the Takes header', async () => {
+    const { under } = await pressMake(3, async () =>
+      Response.json(
+        {
+          ok: false,
+          problems: [{ file: 'content-studio/music/lock.json', path: '', message: 'not JSON' }],
+        },
+        { status: 409 },
+      ),
+    )
+    expect(under?.matches('.problems')).toBe(true)
+    expect(under?.textContent).toContain('The takes could not be made')
+  })
+})
+
 /** An audio element that plays at once, five seconds into a ten-second take. */
 class FakeAudio {
   static made: FakeAudio[] = []

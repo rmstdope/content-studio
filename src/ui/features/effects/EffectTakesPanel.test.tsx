@@ -86,6 +86,7 @@ function render(
   effect: EffectRow,
   data: EffectTakesView,
   answer: (call: Call) => Response | Promise<Response> = () => Response.json({ ok: true }),
+  saveWords?: () => Promise<boolean> | null,
 ) {
   const calls: Call[] = []
   globalThis.fetch = ((url: string, init?: RequestInit) => {
@@ -111,7 +112,7 @@ function render(
       createElement(
         QueryClientProvider,
         { client },
-        createElement(EffectTakesPanel, { row: shown }),
+        createElement(EffectTakesPanel, { row: shown, saveWords }),
       ),
     )
   act(() => draw(effect))
@@ -543,6 +544,93 @@ describe('a Make that fails', () => {
       expect(container.querySelectorAll('.effect-takes .adopt-error')).toHaveLength(1)
     })
   }
+})
+
+describe('the Takes header’s one line at a time', () => {
+  const making = { n: 9, state: 'making' as const, elapsed: 1, expected: 4, model: MODEL }
+  const data = view({ takes: [take(1)], making: [making] })
+  const lines = (container: HTMLElement) =>
+    [...container.querySelectorAll('.effect-takes > .adopt-error')].map((e) => e.textContent)
+  const refuse = (call: Call) =>
+    call.url.endsWith('/stop')
+      ? new Response('', { status: 500 })
+      : Response.json({ ok: false, message: 'Too many takes are waiting.' }, { status: 409 })
+
+  it('drops Stop’s line when Make is pressed, and Make’s when Stop is', async () => {
+    const { container, click, button } = render(row({ status: 'not-chosen' }), data, refuse)
+    await click(button('Stop'))
+    expect(lines(container)).toEqual(['stopping the takes answered 500'])
+    await click(button('Make 4 more takes'))
+    expect(lines(container)).toEqual(['Too many takes are waiting.'])
+    await click(button('Stop'))
+    expect(lines(container)).toEqual(['stopping the takes answered 500'])
+  })
+
+  it('drops the line when another take button is pressed', async () => {
+    const { container, click, button } = render(row({ status: 'not-chosen' }), data, refuse)
+    await click(button('Make 4 more takes'))
+    await click(button('Drop'))
+    expect(lines(container)).toEqual([])
+  })
+
+  it('drops the line when Make is pressed and the words cannot be saved', async () => {
+    let saves = true
+    const { container, click, button } = render(row(), view({ takes: [take(1)] }), refuse, () =>
+      saves ? null : Promise.resolve(false),
+    )
+    await click(button('Make 4 more takes'))
+    expect(lines(container)).toHaveLength(1)
+    saves = false
+    await click(button('Make 4 more takes'))
+    expect(lines(container)).toEqual([])
+  })
+
+  it('answers a failed take’s Try again under the Takes header too', async () => {
+    const { container, click, button } = render(
+      row({ status: 'not-chosen' }),
+      view({ takes: [take(1)], failed: [{ n: 5, message: 'it broke' }] }),
+      refuse,
+    )
+    await click(button('Try again'))
+    const under = container.querySelector('.effect-takes .takes-head')!.nextElementSibling
+    expect(under?.textContent).toBe('Too many takes are waiting.')
+  })
+
+  it('shows the files’ problems directly under the Takes header', async () => {
+    const problems = () =>
+      Response.json(
+        {
+          ok: false,
+          problems: [{ file: 'content-studio/effects/lock.json', path: '', message: 'not JSON' }],
+        },
+        { status: 409 },
+      )
+    const { container, click, button } = render(
+      row({ status: 'not-chosen' }),
+      view({ takes: [take(1)] }),
+      problems,
+    )
+    await click(button('Make 4 more takes'))
+    const under = container.querySelector('.effect-takes .takes-head')!.nextElementSibling
+    expect(under?.matches('.problems')).toBe(true)
+    expect(under?.textContent).toContain('The takes could not be made')
+  })
+
+  it('drops Accept’s line on the next Takes press, and Accept drops the header’s', async () => {
+    const { container, click, button } = render(
+      chosenRow({ changed: ['description'] }),
+      view({ takes: [take(1), take(2, { chosen: true })] }),
+      refuse,
+    )
+    const accept = () => [...container.querySelectorAll('.warnbox .adopt-error')]
+    await click(button('Make 4 more takes'))
+    await click(button('Accept'))
+    expect(accept()).toHaveLength(1)
+    expect(lines(container)).toEqual([])
+    await click(button('Make 4 more takes'))
+    expect(accept()).toHaveLength(0)
+    expect(lines(container)).toHaveLength(1)
+  })
 })
 
 describe('a studio that is running again', () => {

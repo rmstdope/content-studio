@@ -40,9 +40,9 @@ import {
   useMusicTakes,
   useStopTakes,
 } from '../../api'
-import { Failure } from '../../components/Failure'
 import { openTracking } from '../../components/openTracking'
 import { Problems } from '../../components/Problems'
+import { TakesHead } from '../../components/TakesHead'
 import { useClipPlayer } from '../../components/useClipPlayer'
 import {
   failureLine,
@@ -329,28 +329,22 @@ export function TakesPanel({
         fadesOpener={fadesOpener}
       />
       <section className="panel takes-panel">
-        <div className="takes-head">
-          <h2>Takes</h2>
+        <TakesHead
+          stop={{
+            making: view.making.length > 0,
+            pending: stop.isPending,
+            pendingWhy: WAIT_FOR_CHANGE,
+            title:
+              !stop.isPending && view.making.some((m) => m.paid && m.state === 'making')
+                ? 'ElevenLabs may still bill a take that is stopped while it is being made.'
+                : undefined,
+            run: () => stop.mutate(),
+            error: stop.error,
+          }}
+          make={{ result, error: make.error }}
+        >
           {!none && (
-            <div className="takes-controls">
-              {view.making.length > 0 && (
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  {...off(stop.isPending && WAIT_FOR_CHANGE)}
-                  title={
-                    !stop.isPending && view.making.some((m) => m.paid && m.state === 'making')
-                      ? 'ElevenLabs may still bill a take that is stopped while it is being made.'
-                      : undefined
-                  }
-                  onClick={() => {
-                    actions.press('stop')
-                    stop.mutate()
-                  }}
-                >
-                  Stop
-                </button>
-              )}
+            <>
               {menu}
               {countMenu}
               <button
@@ -361,13 +355,9 @@ export function TakesPanel({
               >
                 {takesButton(makeTakesWords(count, true), model, length, count)}
               </button>
-            </div>
+            </>
           )}
-        </div>
-        {/* Under the heading, where Stop is: at the foot it is out of sight below the takes. */}
-        {stop.isError && actions.shows('stop') && (
-          <span className="adopt-error">{stop.error.message}</span>
-        )}
+        </TakesHead>
         {moved && destination && (
           <div className="moved" role="status" tabIndex={-1} ref={movedLine}>
             <span className="grow">
@@ -482,10 +472,6 @@ export function TakesPanel({
               setMoving(null)
             }}
           />
-        )}
-        {actions.shows('make') && <Failure title="The takes could not be made" result={result} />}
-        {make.isError && actions.shows('make') && (
-          <span className="adopt-error">{make.error.message}</span>
         )}
       </section>
     </TrackActionsContext.Provider>
