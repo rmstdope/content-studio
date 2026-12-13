@@ -1,4 +1,3 @@
-import { weightsCommand, type UpscaleFactor } from './upscale'
 import type { z } from 'zod'
 import {
   EFFECT_MODEL_IDS,
@@ -15,6 +14,7 @@ import {
 } from './imageModels'
 import { MUSIC_MODELS, musicModel, type MusicModelId } from './musicModels'
 import type { FishTierSchema } from './project'
+import { weightsCommand, type UpscaleFactor } from './upscale'
 
 /** The name of the variable that holds the Fish Audio API key (`services/env.ts` reads it). */
 const FISH_KEY = 'FISH_AUDIO_API_KEY'

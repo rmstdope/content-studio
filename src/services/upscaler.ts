@@ -10,6 +10,7 @@ import {
   UPSCALER_WEIGHTS,
   upscaledSize,
   upscaleFactor,
+  weightsCommand,
   type UpscaleFactor,
 } from '../core/upscale'
 import { GPU, gpuQueue, holdGpu, onGpuFree } from './gpu'
@@ -35,7 +36,9 @@ export const UPSCALE_WORKER = join(import.meta.dir, '../../worker/upscale.py')
 export function missingUpscaler(dir: string, factor: UpscaleFactor): string | null {
   const { file } = UPSCALER_WEIGHTS[factor]
   if (existsSync(join(dir, file))) return null
-  return `The upscaler is not on this computer: ${file} is missing from ${UPSCALER_HOME}. Setup says how to download it.`
+  // The command is here as well as on Setup: a take made at an earlier size may need other weights
+  // than those the project's take size asks for, which are all Setup names.
+  return `The upscaler is not on this computer: ${file} is missing from ${UPSCALER_HOME}; download it with ${weightsCommand(factor)}, then try again.`
 }
 
 /**
@@ -111,13 +114,19 @@ export function createRealEsrganUpscaler({
       const missing = missingUpscaler(dir, factor)
       if (missing) throw new Error(missing)
       const key = `${factor} ${picture.width}x${picture.height} ${size.width}x${size.height} ${Bun.hash(picture.data)}`
-      return queue.run(GPU, async () => {
-        const answer = kept.get(key) ?? (await holdGpu('image', () => run(picture, factor, size)))
-        kept.delete(key)
-        kept.set(key, answer)
-        if (kept.size > KEPT) kept.delete(kept.keys().next().value!)
-        return answer
-      })
+      // Ahead of the takes still waiting: a made take, or one being chosen, waits for at most the
+      // one being painted.
+      return queue.run(
+        GPU,
+        async () => {
+          const answer = kept.get(key) ?? (await holdGpu('image', () => run(picture, factor, size)))
+          kept.delete(key)
+          kept.set(key, answer)
+          if (kept.size > KEPT) kept.delete(kept.keys().next().value!)
+          return answer
+        },
+        { ahead: true },
+      )
     },
     close: () => worker.close(),
   }

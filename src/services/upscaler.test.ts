@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Pixels } from '../core/imagePixels'
+import { weightsCommand } from '../core/upscale'
+import { GPU } from './gpu'
 import { createSerial } from './serial'
 import { createRealEsrganUpscaler, enlargeFor, missingUpscaler } from './upscaler'
 
@@ -31,7 +33,7 @@ describe('missingUpscaler', () => {
   it('names the weight file that is not there, and where to look', () => {
     expect(missingUpscaler(dir, 2)).toBeNull()
     expect(missingUpscaler(dir, 4)).toContain('RealESRGAN_x4plus.pth is missing from')
-    expect(missingUpscaler(dir, 4)).toContain('Setup says how to download it.')
+    expect(missingUpscaler(dir, 4)).toContain(`download it with ${weightsCommand(4)}`)
   })
 })
 
@@ -50,6 +52,28 @@ describe('createRealEsrganUpscaler', () => {
     expect(again.data[0]).toBe(first.data[0])
     const other = await upscaler.upscale(flat(4, 2, 91), 2, size)
     expect(other.data[0]).not.toBe(first.data[0])
+  })
+
+  it('goes ahead of the takes waiting for the GPU, so a made take is not held behind them', async () => {
+    const queue = createSerial()
+    const shared = createRealEsrganUpscaler({
+      command: [process.execPath, fake],
+      dir,
+      queue,
+      hasUv: () => true,
+    })
+    const log: string[] = []
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const running = queue.run(GPU, () => held)
+    const waiting = queue.run(GPU, async () => void log.push('take'))
+    const upscaled = shared
+      .upscale(flat(4, 2, 7), 2, { width: 8, height: 4 })
+      .then(() => log.push('upscaled'))
+    release()
+    await Promise.all([running, waiting, upscaled])
+    await shared.close()
+    expect(log).toEqual(['upscaled', 'take'])
   })
 
   it('says why it cannot run when the weights are not there', async () => {

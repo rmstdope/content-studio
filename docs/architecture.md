@@ -1708,11 +1708,13 @@ the listed size, else 4 (`RealESRGAN_x4plus`), official weights of xinntao/Real-
 and spandrel through uv, the Mac's GPU, CUDA or the CPU) takes raw RGB files, runs in 512-pixel
 tiles with 32 of overlap and brings the result to the size that makes the cut exactly cover the
 listed size (Lanczos); the ordinary crop and colours follow. The same picture gives the same bytes.
-It waits its turn on the GPU queue, its last two answers are kept (every patch take of an image
+It runs on the GPU queue, ahead of the takes still waiting there (so a made take waits for at
+most the one being painted), its last two answers are kept (every patch take of an image
 upscales the image's take again), and an image take closes it to free the memory. It runs after
-every take is made (the take shows "bringing" meanwhile: about 6 s for a 1024 take on a 48 GB M5
-Pro, the trial below) and again when pictures are written anew. With its weights or uv missing, the
-take is not brought: choosing it, or bringing all, says why, and nothing is written. Versions
+every take is made (the take shows "bringing" meanwhile: the one being painted, when more were
+asked for, then about 6 s for a 1024 take on a 48 GB M5 Pro, the trial below) and again when pictures are written anew. With its weights or uv missing, the
+take is not brought: choosing it, or bringing all, says why with the download command (the weights
+a take of an earlier size needs may not be the ones Setup names), and nothing is written. Versions
 brought before as-lneo are not marked old; they are written again, upscaled, when the look or the
 listed size changes. `CONTENT_STUDIO_FAKE_IMAGES=1` puts a stand-in in its place.
 

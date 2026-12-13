@@ -34,4 +34,20 @@ describe('createSerial', () => {
     await expect(serial.run('k', () => Promise.reject(new Error('no')))).rejects.toThrow('no')
     expect(await serial.run('k', async () => 'yes')).toBe('yes')
   })
+
+  it('lets a job asked to go ahead pass those waiting, not the one running', async () => {
+    const serial = createSerial()
+    const log: string[] = []
+    const job = (name: string) => async () => {
+      await tick(1)
+      log.push(name)
+    }
+    await Promise.all([
+      serial.run('k', job('running')),
+      serial.run('k', job('waiting')),
+      serial.run('k', job('ahead 1'), { ahead: true }),
+      serial.run('k', job('ahead 2'), { ahead: true }),
+    ])
+    expect(log).toEqual(['running', 'ahead 1', 'ahead 2', 'waiting'])
+  })
 })

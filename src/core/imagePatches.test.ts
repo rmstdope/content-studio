@@ -710,6 +710,20 @@ describe('gamePatch', () => {
     expect(alphaAt(out, 2, 2)).toBe(0)
   })
 
+  it('stays near the patch also when nothing is upscaled and the dithering carries it on', () => {
+    const grey = plain(128, 128, [128, 128, 128])
+    const scattered = { ...look, dithering: 'scattered' as const }
+    const out = gamePatch(grey, paint({ x: 8, y: 8, width: 16, height: 16 }), scattered, size)
+    // the patch is 4 to 12 in the game's picture
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if (x >= 12 + PATCH_GAME_MARGIN || y >= 12 + PATCH_GAME_MARGIN) {
+          expect(alphaAt(out, x, y)).toBe(0)
+        }
+      }
+    }
+  })
+
   it('shows no change when the area lies outside what the game shows', () => {
     // a wide take cropped to a square: the sides are cut off
     const wide = plain(256, 128, [0, 0, 0])
