@@ -13,9 +13,19 @@ const { useRecordLines, useTakes } = await import('./narration')
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const realFetch = globalThis.fetch
-afterEach(() => {
+const roots: ReturnType<typeof createRoot>[] = []
+afterEach(async () => {
   globalThis.fetch = realFetch
+  // Unmounted, so that no test's lines still listen in the next one.
+  await act(async () => roots.splice(0).forEach((root) => root.unmount()))
 })
+/** A root in a fresh element, unmounted after the test. */
+function mount() {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  roots.push(root)
+  return { container, root }
+}
 afterAll(unregisterDom)
 
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 10))))
@@ -43,8 +53,7 @@ async function refused() {
     run = () => mutation.mutate()
     return createElement('p', null, mutation.error?.message ?? '')
   }
-  const container = document.createElement('div')
-  const root = createRoot(container)
+  const { container, root } = mount()
   await act(async () =>
     root.render(createElement(QueryClientProvider, { client }, createElement(Line))),
   )
@@ -106,10 +115,9 @@ describe('lines kept by key', () => {
       latest.current = use()
       return null
     }
+    const { root } = mount()
     await act(async () =>
-      createRoot(document.createElement('div')).render(
-        createElement(QueryClientProvider, { client }, createElement(Probe)),
-      ),
+      root.render(createElement(QueryClientProvider, { client }, createElement(Probe))),
     )
     return latest as { current: T }
   }

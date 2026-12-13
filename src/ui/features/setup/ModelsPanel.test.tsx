@@ -202,7 +202,13 @@ describe('the Music row of the Models panel', () => {
     const box = page.container.querySelector('[role="alert"]')!
     expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
     expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain('Try again')
+    // The person is elsewhere by then: dropping the notice takes no focus from there.
+    const elsewhere = document.createElement('button')
+    page.container.append(elsewhere)
+    elsewhere.focus()
     await act(async () => studioAction())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(document.activeElement === elsewhere).toBe(true)
     expect(page.container.textContent).not.toContain(LINE)
   })
 

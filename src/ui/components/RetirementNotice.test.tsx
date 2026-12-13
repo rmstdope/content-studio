@@ -107,7 +107,12 @@ describe('the s1 switch with the studio stopped', () => {
         'Keep s1 for now',
         'Try again',
       ])
+      // The person is elsewhere by then: dropping the notice takes no focus from there.
+      const elsewhere = document.createElement('button')
+      container.append(elsewhere)
+      elsewhere.focus()
       await act(async () => studioAction())
+      expect(document.activeElement === elsewhere).toBe(true)
       expect(container.querySelector('[role="alert"]')).toBeNull()
       expect(container.textContent).not.toContain(LINE)
     } finally {

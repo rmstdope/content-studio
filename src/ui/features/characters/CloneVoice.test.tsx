@@ -121,6 +121,25 @@ describe('CloneVoice', () => {
     await settle()
   }
 
+  it('drops the studio line under the new voice’s buttons at the next action', async () => {
+    const restore = audioOf(30)
+    page = await cloneForm(['one.wav'])
+    await clone((() =>
+      Promise.resolve(
+        Response.json({ ok: true, voice: { id: 'v1', name: 'Ada' } }),
+      )) as unknown as typeof fetch)
+    globalThis.fetch = unreached
+    const bring = [...page.container.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Bring into the audition',
+    )!
+    await act(() => bring.click())
+    await settle()
+    expect(page.container.textContent).toContain(LINE)
+    await act(async () => studioAction())
+    expect(page.container.textContent).not.toContain(LINE)
+    restore()
+  })
+
   it('says the studio line alone when the voice is cloned on no studio', async () => {
     const restore = audioOf(30)
     page = await cloneForm(['one.wav'])
