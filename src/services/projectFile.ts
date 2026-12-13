@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
+import { invalidJson } from '../core/jsonError'
 import { parseProject, type Problem, type Project } from '../core/project'
 import { writeOrRefuse, refusalProblems } from './files'
 import { createSerial } from './serial'
@@ -38,7 +39,7 @@ export async function openProject(projectFile: string): Promise<OpenedProject | 
   try {
     raw = JSON.parse(text)
   } catch (error) {
-    return failure(`not valid JSON: ${(error as Error).message}`)
+    return failure(invalidJson(text, error))
   }
   const current = parseProject(file, raw)
   if (!current.ok) return { ok: false, file, problems: current.problems }

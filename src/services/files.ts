@@ -11,6 +11,7 @@ import {
 } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { z } from 'zod'
+import { invalidJson } from '../core/jsonError'
 import { resolveInRoot } from '../core/paths'
 import { problemsFrom, type Problem } from '../core/project'
 import { orderLockEntry } from '../core/resources'
@@ -33,7 +34,7 @@ export async function readJson(file: string): Promise<JsonRead> {
   try {
     return { status: 'ok', value: JSON.parse(text) }
   } catch (error) {
-    return { status: 'invalid', message: `not valid JSON: ${(error as Error).message}` }
+    return { status: 'invalid', message: invalidJson(text, error) }
   }
 }
 

@@ -25,11 +25,16 @@ describe('server, the settings of the project file', () => {
     expect(readdirSync(root).sort()).toEqual(files)
   })
 
+  it('says the line and column where the JSON broke', async () => {
+    writeFileSync(file, '{\n  "version": 2,\n  name: "x"\n}\n')
+    expect((await read()).reason).toStartWith('not valid JSON at line 3, column 3: ')
+  })
+
   it('reads the file again each time, and says why it cannot be read', async () => {
     writeFileSync(file, '{ "version": 2, }')
     const broken = await read()
     expect(broken.ok).toBe(false)
-    expect(broken.reason).toStartWith('not valid JSON: ')
+    expect(broken.reason).toStartWith('not valid JSON at line 1, column 17: ')
     rmSync(file)
     expect(await read()).toEqual({ ok: false, reason: 'the file is gone' })
   })
