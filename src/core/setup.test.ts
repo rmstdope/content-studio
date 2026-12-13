@@ -1,3 +1,4 @@
+import { weightsCommand } from './upscale'
 import { imageModel } from './imageModels'
 import { describe, expect, it } from 'bun:test'
 import {
@@ -70,11 +71,13 @@ function imageFacts(change: {
   'z-image-turbo'?: Partial<NonNullable<SetupFacts['images']>['models']['z-image-turbo']>
   'qwen-image'?: Partial<NonNullable<SetupFacts['images']>['models']['qwen-image']>
   patchModel?: NonNullable<SetupFacts['images']>['patchModel']
+  upscaler?: NonNullable<SetupFacts['images']>['upscaler']
 }): NonNullable<SetupFacts['images']> {
   return {
     mflux: change.mflux ?? { ok: true },
     model: change.model ?? 'klein',
     patchModel: change.patchModel ?? 'whole',
+    upscaler: change.upscaler ?? [],
     models: {
       klein: { download: 'whole', failure: null, ...change.klein },
       'z-image-turbo': { download: 'whole', failure: null, ...change['z-image-turbo'] },
@@ -444,6 +447,19 @@ describe('the ElevenLabs rows', () => {
 
 describe('the image models check', () => {
   const row = (images: SetupFacts['images']) => byId({ ...ready, images }).imageModels!
+
+  it('is a problem when the game’s pictures need upscaler weights that are not here', () => {
+    const missing = row(imageFacts({ upscaler: [2, 4] }))
+    expect(missing).toMatchObject({ state: 'problem' })
+    expect(missing.detail).toBe('The upscaler for the game’s pictures is not on this computer.')
+    expect(missing.steps!.list.at(-1)!.commands).toEqual([weightsCommand(2), weightsCommand(4)])
+  })
+
+  it('says it after what else is wrong with the image models', () => {
+    const both = row(imageFacts({ klein: { download: 'absent' }, upscaler: [2] }))
+    expect(both.detail).toEndWith(' The upscaler for the game’s pictures is not on this computer.')
+    expect(both.steps!.list.length).toBeGreaterThan(1)
+  })
   const here = { ok: true } as const
   const noMflux = {
     ok: false,

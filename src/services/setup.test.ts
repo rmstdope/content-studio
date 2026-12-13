@@ -503,3 +503,56 @@ describe('checkSetup: the sound-effect models', () => {
     expect(await row(mac, {}, root)).toMatchObject({ state: 'ok' })
   })
 })
+
+describe('checkSetup and the upscaler', () => {
+  const images = {
+    from: { part: 'tts/{part}/images.json' },
+    clips: 'web/images',
+    manifest: 'web/images/manifest.json',
+    takeSize: { longSide: 1024 },
+  }
+  const image = (id: string, width: number, height: number) => ({
+    id,
+    title: id,
+    text: id,
+    width,
+    height,
+  })
+
+  /** The Image models row of a project listing `list`, with the upscaler's weights in `weights`. */
+  async function row(list: unknown[], weights: string[] = []) {
+    const root = tempRepo({
+      'content-studio.json': projectJson({ images }),
+      'tts/act1/images.json': list,
+      ...Object.fromEntries(weights.map((file) => [`upscaler/${file}`, ''])),
+    })
+    const result = await checkSetup(
+      join(root, 'content-studio.json'),
+      credit,
+      mac,
+      {},
+      undefined,
+      undefined,
+      { ready: () => ({ ok: true }), installed: () => true },
+      undefined,
+      undefined,
+      undefined,
+      join(root, 'upscaler'),
+    )
+    if (!result.ok) throw new Error('expected checks')
+    return result.checks.find((c) => c.id === 'imageModels')!
+  }
+
+  it('asks for the weights the listed pictures need', async () => {
+    const needsBoth = await row([image('inn', 1920, 1080), image('hall', 3840, 2160)])
+    expect(needsBoth.state).toBe('problem')
+    expect(needsBoth.steps!.list.at(-1)!.commands!.join('\n')).toContain('RealESRGAN_x2plus.pth')
+    expect(needsBoth.steps!.list.at(-1)!.commands!.join('\n')).toContain('RealESRGAN_x4plus.pth')
+    const oneThere = await row([image('inn', 1920, 1080)], ['RealESRGAN_x2plus.pth'])
+    expect(oneThere.state).toBe('ok')
+  })
+
+  it('asks for nothing while every picture is as large as its take', async () => {
+    expect((await row([image('inn', 1024, 576)])).state).toBe('ok')
+  })
+})
