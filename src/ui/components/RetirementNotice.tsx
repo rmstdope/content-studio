@@ -1,4 +1,5 @@
 import { off } from '../off'
+import { useClearedStoppedLine } from '../studioStopped'
 import { useEffect, useReducer, useRef, type ReactNode } from 'react'
 import {
   bannerWords,
@@ -84,11 +85,21 @@ export function RetirementNotice({
   const dismissButton = useRef<HTMLButtonElement>(null)
   const retryButton = useRef<HTMLButtonElement>(null)
   const previous = useRef(state.phase)
+  // Set when the failure is dropped because a later action came: it takes no focus.
+  const quiet = useRef(false)
+  useClearedStoppedLine(state.phase === 'failed' ? state.reason : null, () => {
+    quiet.current = true
+    dispatch({ type: 'keep' })
+  })
 
   useEffect(() => {
     const was = previous.current
     previous.current = state.phase
     if (was === state.phase) return
+    if (quiet.current) {
+      quiet.current = false
+      return
+    }
     if (state.phase === 'question') confirmButton.current?.focus()
     else if (state.phase === 'done') dismissButton.current?.focus()
     else if (state.phase === 'failed') retryButton.current?.focus()

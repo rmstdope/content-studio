@@ -3,6 +3,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
+import { studioAction } from '../../studioStopped'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
 const { act, createElement } = await import('react')
@@ -125,6 +126,8 @@ describe('CloneVoice', () => {
     page = await cloneForm(['one.wav'])
     await clone(unreached)
     expect(page.container.querySelector('form .adopt-error')?.textContent).toBe(LINE)
+    await act(async () => studioAction())
+    expect(page.container.querySelector('form .adopt-error')).toBeNull()
     restore()
   })
 
@@ -138,6 +141,8 @@ describe('CloneVoice', () => {
             Response.json({ ok: true, voice: { id: 'v1', name: 'Ada' } }),
           )) as typeof fetch)
     expect(page.container.querySelector('.adopt-error')?.textContent).toBe(LINE)
+    await act(async () => studioAction())
+    expect(page.container.querySelector('.adopt-error')).toBeNull()
     restore()
   })
 

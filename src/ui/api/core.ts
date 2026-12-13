@@ -4,7 +4,6 @@ import {
   useMutationState,
   useQuery,
   useQueryClient,
-  type Mutation,
   type MutationState,
   type QueryClient,
   type UseMutationOptions,
@@ -12,61 +11,47 @@ import {
 import type { ImageMakingSummary } from '../../core/imageTakes'
 import { type Figures } from '../../core/takeTimes'
 import { useEffect, useRef } from 'react'
-import { StudioStopped } from '../studioStopped'
+import {
+  STUDIO_STOPPED,
+  studioAction,
+  StudioStopped,
+  useClearedByNextAction,
+  useGoneAfterNextAction,
+} from '../studioStopped'
 
 /**
- * Calls `clear`, while `shown` holds what puts a "not running" line on the page, when a later
- * action reaches the studio (the line is stale) or is refused too (that action's own line is the
- * one to show, unless it is marked `meta.silent`, having none). `shown` is null while there is no such line. A later action is any mutation that
- * had not ended when the line appeared.
- */
-export function useClearedByNextAction(shown: unknown, clear: () => void) {
-  const client = useQueryClient()
-  const latest = useRef(clear)
-  latest.current = clear
-  useEffect(() => {
-    if (!shown) return
-    const cache = client.getMutationCache()
-    const ended = new Set<Mutation<unknown, Error, unknown, unknown>>(
-      cache.getAll().filter((m) => m.state.status === 'success' || m.state.status === 'error'),
-    )
-    return cache.subscribe((event) => {
-      if (event.type !== 'updated' || ended.has(event.mutation)) return
-      const { action } = event
-      if (
-        action.type === 'success' ||
-        (action.type === 'error' &&
-          !(action.error instanceof StudioStopped && event.mutation.meta?.silent))
-      )
-        latest.current()
-    })
-  }, [shown, client])
-}
-
-/**
- * `useMutation` for an action whose "not running" line is read from its `error`: the next action
- * that reaches the studio, or is refused, resets it.
+ * `useMutation` for every action of the page: its "not running" error is gone once a later action
+ * reaches the studio, or is refused too.
  */
 export function useStudioMutation<TData = unknown, TVariables = void, TContext = unknown>(
   options: UseMutationOptions<TData, Error, TVariables, TContext>,
 ) {
   const mutation = useMutation(options)
-  useClearedByNextAction(
+  const gone = useGoneAfterNextAction(
     mutation.error instanceof StudioStopped ? mutation.error : null,
-    mutation.reset,
   )
-  return mutation
+  return gone ? ({ ...mutation, error: null, isError: false } as typeof mutation) : mutation
 }
 
 /**
  * `fetch` to the studio, which every request of the page goes through: one that reaches no studio
  * (`fetch` rejects with a TypeError) throws `StudioStopped`, not the browser's words.
  */
-export async function fetchStudio(path: string, init?: RequestInit): Promise<Response> {
+export async function fetchStudio(
+  path: string,
+  init?: RequestInit,
+  { silent = false }: { silent?: boolean } = {},
+): Promise<Response> {
+  // A read is no action of the person's: it neither clears a "not running" line nor stands for one.
+  const action = (init?.method ?? 'GET') !== 'GET'
   try {
-    return await fetch(path, init)
+    const response = await fetch(path, init)
+    if (action) studioAction()
+    return response
   } catch (error) {
     if (!(error instanceof TypeError)) throw error
+    // A silent request shows no line of its own, so it leaves an earlier one standing.
+    if (action && !silent) studioAction()
     throw new StudioStopped()
   }
 }
@@ -116,17 +101,22 @@ export function useRefreshRun<R>(
     select: (m) => m.state as MutationState<R, Error>,
   }).at(-1)
   const settled = last && last.status !== 'pending' && last.status !== 'idle'
+  // Closing forgets the finished refreshes, so the outcome does not come back on a later visit.
+  const dismiss = () => {
+    const cache = client.getMutationCache()
+    for (const done of cache.findAll({ mutationKey })) {
+      if (done.state.status !== 'pending') cache.remove(done)
+    }
+  }
+  useClearedByNextAction(
+    settled && last.error?.message === STUDIO_STOPPED ? last.error : null,
+    dismiss,
+  )
   return {
     start: () => mutation.mutate(),
     pending,
     outcome: settled ? { result: last.data ?? null, error: last.error?.message ?? null } : null,
-    // Closing forgets the finished refreshes, so the outcome does not come back on a later visit.
-    dismiss: () => {
-      const cache = client.getMutationCache()
-      for (const done of cache.findAll({ mutationKey })) {
-        if (done.state.status !== 'pending') cache.remove(done)
-      }
-    },
+    dismiss,
   }
 }
 
@@ -137,15 +127,7 @@ export function useRefreshRun<R>(
 export function closeKept(client: QueryClient, key: readonly unknown[], path: string) {
   void client.cancelQueries({ queryKey: key }).then(() => {
     client.setQueryData(key, null)
-    // A mutation, so that a "not running" line sees that this action reached the studio. It shows
-    // no line of its own.
-    void client
-      .getMutationCache()
-      .build(client, {
-        mutationFn: () => fetchStudio(path, { method: 'POST' }),
-        meta: { silent: true },
-      })
-      .execute(undefined)
+    void fetchStudio(path, { method: 'POST' }, { silent: true })
       // A studio that is not running has nothing to close: the read below says what is kept.
       .catch(() => {})
       .finally(() => client.invalidateQueries({ queryKey: key }))

@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { SceneMix } from '../../core/scenes'
 import type { SceneSave } from '../../services/scenes'
 import { useEffect, useRef } from 'react'
 
-import { fetchStudio, getJson } from './core'
+import { fetchStudio, getJson, useStudioMutation } from './core'
 
 /**
  * Saves one scene of an act into the act's mix file. A refusal (409) comes back as the answer, not
@@ -12,7 +12,7 @@ import { fetchStudio, getJson } from './core'
  */
 export function useSaveScene(partId: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `scene-${partId}` },
     mutationFn: async (change: {
       sceneId: string
@@ -56,7 +56,7 @@ export function useSceneLoudness(partId: string) {
     queryFn: () => getJson<SceneLoudnessMaking>('/api/scene-loudness'),
     refetchInterval: (query) => (Object.keys(query.state.data ?? {}).length > 0 ? 1000 : false),
   })
-  const start = useMutation({
+  const start = useStudioMutation({
     mutationFn: async (open: { scene: string; entry: SceneMix } | null): Promise<string | null> => {
       const response = await fetchStudio(`/api/scene-loudness/${encodeURIComponent(partId)}`, {
         method: 'POST',

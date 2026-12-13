@@ -8,6 +8,7 @@ import type { MotionRendererAnswer } from '../../../core/motion'
 import { valuesInEveryWindow } from '../../../../test/stylesheet'
 import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
+import { studioAction } from '../../studioStopped'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register({ url: 'http://localhost/' })
 const { act, createElement } = await import('react')
@@ -3813,11 +3814,15 @@ describe('with the studio stopped', () => {
     const { host } = await render({ saved: none })
     await click(switchFor(host, 'Dust'))
     expect(failures(host)).toEqual([LINE])
+    await act(async () => studioAction())
+    expect(failures(host)).toEqual([])
   })
 
   it('says the studio line alone when the slow zoom is saved to none', async () => {
     const { host } = await render({ zoomSaved: none })
     await click(switchFor(host, 'Zoom in and out'))
     expect(failures(host)).toEqual([LINE])
+    await act(async () => studioAction())
+    expect(failures(host)).toEqual([])
   })
 })

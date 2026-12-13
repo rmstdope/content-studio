@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { FineTunesView, UseFineTuneAnswer } from '../../core/imageFineTunes'
 import type { ImagePatchesView, PatchArea } from '../../core/imagePatches'
 import type { ImageMakingSummary, ImageTakesView, LookRunView } from '../../core/imageTakes'
@@ -29,7 +29,7 @@ import { useTakeAction, type TakeMedium } from './takeHooks'
  */
 export function useSetImageModel() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'models' },
     mutationFn: async ({ model, was }: { model: string; was: string }) => {
       const response = await fetchStudio('/api/image-model', {
@@ -58,7 +58,7 @@ function useImageEdit<V>(
   afterSaved?: () => void,
 ) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: scope },
     mutationFn: async (value: V) => {
       const { method, path, body } = request(value)
@@ -201,7 +201,7 @@ export function useLookRun() {
 /** Starts bringing every image and take with an old look to the new one (from the model's stored pictures). */
 export function useBringAll() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async () => {
       const response = await fetchStudio('/api/images/bring-all', { method: 'POST' })
       if (!response.ok && response.status !== 409) {
@@ -297,12 +297,19 @@ function useImageTakesChange<Input>(
   return useStudioMutation({
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
-      const response = await fetchStudio(`/api/images/${encodeURIComponent(imageId)}${path}`, {
-        method,
-        ...(body === undefined
-          ? {}
-          : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-      })
+      const response = await fetchStudio(
+        `/api/images/${encodeURIComponent(imageId)}${path}`,
+        {
+          method,
+          ...(body === undefined
+            ? {}
+            : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+        },
+        {
+          // Marking a take seen shows no line of its own.
+          silent: path.endsWith('/seen'),
+        },
+      )
       if (!response.ok && response.status !== 409) {
         throw new Error(`changing the takes answered ${response.status}`)
       }
@@ -372,6 +379,10 @@ function usePatchTakesChange<Input>(
           ...(body === undefined
             ? {}
             : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+        },
+        {
+          // Marking a take seen shows no line of its own.
+          silent: path.endsWith('/seen'),
         },
       )
       if (!response.ok && response.status !== 409) {
@@ -515,6 +526,10 @@ function useFineTuneChange<Input, Answer>(
           ...(body === undefined
             ? {}
             : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+        },
+        {
+          // Marking a take seen shows no line of its own.
+          silent: path.endsWith('/seen'),
         },
       )
       if (!response.ok && response.status !== 409) {

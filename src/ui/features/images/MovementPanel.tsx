@@ -51,7 +51,7 @@ import { off } from '../../off'
 import { handFocusOn } from './handFocusOn'
 import { useJobOpen } from './ImageJobTabs'
 import { typingIn } from './useWorkbenchKeys'
-import { STUDIO_STOPPED, unlessStopped } from '../../studioStopped'
+import { STUDIO_STOPPED, unlessStopped, useClearedStoppedLine } from '../../studioStopped'
 
 /** An effect's spot link, once its row has been drawn: the full-screen panel's when it is open, else the tab's. */
 const spotLink = (type: string) =>
@@ -150,6 +150,9 @@ export function MovementPanel({
   // Why the latest failed save of the effects, or of the zoom, reached no answer ('' for an answer).
   const [effectsWhy, setEffectsWhy] = useState('')
   const [zoomWhy, setZoomWhy] = useState('')
+  // A save that reached no studio says so only until the next action.
+  useClearedStoppedLine(status === 'failed' ? effectsWhy : null, () => setStatus('idle'))
+  useClearedStoppedLine(zoomStatus === 'failed' ? zoomWhy : null, () => setZoomStatus('idle'))
   // Shapes just taken away, offered back for a moment (never kept past this tab).
   const [removed, setRemoved] = useState<Removed | null>(null)
   const removedRef = useRef<Removed | null>(null)

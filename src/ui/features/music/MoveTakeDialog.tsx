@@ -10,7 +10,7 @@ import {
 } from '../../../core/musicMove'
 import type { MakingSummary, TakeView } from '../../../core/musicTake'
 import type { MoveResult } from '../../../services/musicTakes'
-import { orStudioStopped, useMoveTake } from '../../api'
+import { orStudioStopped, useClearedStoppedLine, useMoveTake } from '../../api'
 import { off } from '../../off'
 import { useTrackActions } from '../../trackActions'
 import { Overlay } from '../../components/Overlay'
@@ -52,6 +52,7 @@ export function MoveTakeDialog({
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  useClearedStoppedLine(failure, () => setFailure(null))
   const root = useRef<HTMLDivElement>(null)
   const search = useRef<HTMLInputElement>(null)
   const { groups: all } = useMemo(

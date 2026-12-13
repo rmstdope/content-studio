@@ -12,6 +12,7 @@ import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 import { settle } from '../../../../test/settle'
 
+import { studioAction } from '../../studioStopped'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register({ url: 'http://localhost/' })
 const isOff = (element: Element) => element.getAttribute('aria-disabled') === 'true'
@@ -1175,6 +1176,8 @@ describe('the point of a box', () => {
     await drag(stage!, [130, 70], [110, 60], dotOf(host, 'a')!)
     await settle()
     expect(host.querySelector('[role="alert"]')!.textContent).toBe(LINE)
+    await act(async () => studioAction())
+    expect(host.querySelector('[role="alert"]')).toBeNull()
   })
 
   it('says how to choose where What’s there marks the area', async () => {

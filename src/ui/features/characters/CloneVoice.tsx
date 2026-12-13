@@ -21,7 +21,12 @@ import { off } from '../../off'
 import { routeHref } from '../../route'
 import { CLONING, cloneReasons } from '../../voiceOffText'
 import { containerKeys } from '../../components/containerKeys'
-import { unlessStopped } from '../../studioStopped'
+import {
+  STUDIO_STOPPED,
+  unlessStopped,
+  useClearedStoppedLine,
+  useGoneAfterNextAction,
+} from '../../studioStopped'
 
 /** A file chosen for the voice, with its length read in the browser (null: not audio). */
 interface Chosen extends Recording {
@@ -123,8 +128,15 @@ export function CloneVoice({
   const [chosen, setChosen] = useState<Chosen[]>([])
   const [permitted, setPermitted] = useState(false)
   const [refused, setRefused] = useState<{ message: string; made: 'no' | 'unknown' } | null>(null)
+  useClearedStoppedLine(refused?.message ?? null, () => setRefused(null))
   const [made, setMade] = useState<{ id: string; name: string } | null>(null)
   const [sample, setSample] = useState<Sample>('recording')
+  // A sample asked of no studio has its line only until the next action.
+  const sampleGone = useGoneAfterNextAction(
+    typeof sample === 'object' && 'error' in sample && sample.error === STUDIO_STOPPED
+      ? sample
+      : null,
+  )
   const [confirming, setConfirming] = useState(false)
   const nameField = useRef<HTMLInputElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -277,12 +289,14 @@ export function CloneVoice({
         </div>
         {cannotSpeak && !confirming ? (
           <>
-            <span className="adopt-error">
-              {unlessStopped(
-                sample.error,
-                `The voice was made, but Fish will not speak with it on your account: ${sample.error}. A private voice may need a paid Fish account.`,
-              )}
-            </span>
+            {!sampleGone && (
+              <span className="adopt-error">
+                {unlessStopped(
+                  sample.error,
+                  `The voice was made, but Fish will not speak with it on your account: ${sample.error}. A private voice may need a paid Fish account.`,
+                )}
+              </span>
+            )}
             <div className="clone-actions">
               <button ref={closeButton} className="btn" type="button" onClick={close}>
                 Close
@@ -485,6 +499,7 @@ function CardButtons({
 }) {
   const session = useSessionAction(characterId, language)
   const [error, setError] = useState<string | null>(null)
+  useClearedStoppedLine(error, () => setError(null))
 
   async function bring() {
     setError(null)

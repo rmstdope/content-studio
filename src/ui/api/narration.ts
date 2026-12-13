@@ -1,8 +1,8 @@
 import type { AuditionSession } from '../../core/audition'
+import { useClearedStoppedLines } from '../studioStopped'
 import type { FreedResult } from '../../services/elevenVoices'
 import {
   keepPreviousData,
-  useMutation,
   useQueries,
   useQuery,
   useQueryClient,
@@ -71,6 +71,7 @@ import {
   useRefreshRun,
   useRemakeChange,
   useTakeTimes,
+  useStudioMutation,
 } from './core'
 
 /** A successful answer about a character's cast voice. */
@@ -185,7 +186,7 @@ export function useParts(partIds: string[], language?: string) {
 /** Saves the project's own words that sound the same, then reloads the project. */
 export function useSetSoundAlike(language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'sound-alike' },
     mutationFn: async (change: { groups: string[][]; was: string[][] }) => {
       const response = await fetchStudio(inLanguage('/api/sound-alike', language), {
@@ -206,7 +207,7 @@ export function useSetSoundAlike(language?: string) {
 /** Switches the takes' models from s1 to s2.1-pro in the project file, then reloads what shows them. */
 export function useSwitchModels() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'models' },
     mutationFn: async (takes: Take[]) => {
       const response = await fetchStudio('/api/models', {
@@ -248,7 +249,7 @@ export function useModelsView() {
  */
 export function useSetStageModel() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'models' },
     mutationFn: async ({ stage, model, was }: { stage: Stage; model: string; was: string }) => {
       const response = await fetchStudio(`/api/models/${stage}`, {
@@ -271,7 +272,7 @@ export function useSetStageModel() {
  */
 export function useSetElevenModel() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'models' },
     mutationFn: async ({ stage, model, was }: { stage: Stage; model: string; was: string }) => {
       const response = await fetchStudio(`/api/models/elevenlabs/${stage}`, {
@@ -294,7 +295,7 @@ export function useSetElevenModel() {
  */
 export function useSetElevenTts() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'models' },
     mutationFn: async ({ tts, was }: { tts: ElevenTts; was: ElevenTts }) => {
       const response = await fetchStudio('/api/elevenlabs/tts', {
@@ -317,7 +318,7 @@ export function useSetElevenTts() {
  */
 export function useCheckAgain(partId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: (key: string) =>
       postJson<MeasureResult>(
         inLanguage(
@@ -336,7 +337,7 @@ export function useCheckAgain(partId: string, language?: string) {
 /** Accepts a weak line's clip as it is, then reloads the part (the line is no longer weak). */
 export function useAccept(partId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: (key: string) =>
       postJson<AcceptResult>(
         inLanguage(
@@ -354,7 +355,7 @@ export function useAccept(partId: string, language?: string) {
 /** Adopts a part's untracked clips, then reloads the part. */
 export function useAdopt(partId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: () =>
       postJson<NonNullable<AdoptResult>>(
         inLanguage(`/api/parts/${encodeURIComponent(partId)}/adopt`, language),
@@ -431,7 +432,7 @@ export function useOtherVoiceTitles(
  */
 export function useSetKeywords(characterId: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `keywords-${characterId}` },
     mutationFn: async (keywords: string[]) => {
       const response = await fetchStudio(`/api/characters/${encodeURIComponent(characterId)}`, {
@@ -453,7 +454,7 @@ export function useSetKeywords(characterId: string) {
 /** Saves a character's own audition phrase (null for the standard one), then reloads its takes. */
 export function useSetPhrase(characterId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `phrase-${characterId}-${language ?? ''}` },
     mutationFn: async (phrase: string | null) => {
       const response = await fetchStudio(
@@ -488,7 +489,7 @@ async function refreshAudition(client: QueryClient, characterId: string) {
 /** Saves a character's style cue (empty to remove it); its lines and audition takes follow it. */
 export function useSetStyle(characterId: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `style-${characterId}` },
     mutationFn: async (style: string) => {
       const response = await fetchStudio(`/api/characters/${encodeURIComponent(characterId)}`, {
@@ -518,7 +519,7 @@ export function useSetStyle(characterId: string) {
 /** Saves a character's own speed (null: the project's), then reloads what it changes. */
 export function useSetSpeed(characterId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `speed-${characterId}-${language ?? ''}` },
     mutationFn: async (speed: number | null) => {
       const response = await fetchStudio(
@@ -554,7 +555,7 @@ export function useSetSpeed(characterId: string, language?: string) {
  */
 export function useSetClean(characterId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `clean-${characterId}-${language ?? ''}` },
     mutationFn: async (clean: boolean) => {
       const response = await fetchStudio(
@@ -587,7 +588,7 @@ export type LevelAnswer =
  */
 export function useSetLevel(characterId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `level-${characterId}-${language ?? ''}` },
     mutationFn: async (level: number): Promise<LevelAnswer> => {
       const response = await fetchStudio(
@@ -687,9 +688,9 @@ export function useCleaningLines(characterId: string, language?: string) {
     mutationFn: () => askCleaning(characterId, action, language),
     onSettled: again,
   })
-  const clean = useMutation(options('clean'))
-  const putBack = useMutation(options('put-back'))
-  const stop = useMutation(options('stop'))
+  const clean = useStudioMutation(options('clean'))
+  const putBack = useStudioMutation(options('put-back'))
+  const stop = useStudioMutation(options('stop'))
   return { clean, putBack, stop }
 }
 
@@ -729,7 +730,7 @@ export function useCleanedCopy(source: CleanSource | null, wanted: boolean, lang
  */
 export function useSetPronunciations(language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'pronounce' },
     mutationFn: async (change: { table: Pronunciation[]; was: Pronunciation[] }) => {
       const response = await fetchStudio(inLanguage('/api/pronounce', language), {
@@ -795,7 +796,7 @@ export function useCloseRemake(imageId: string) {
 /** Gives an orphaned cue to a line (`to`), or removes it (null), then reloads the part. */
 export function useMoveCue(partId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async ({ key, to }: { key: string; to: string | null }) => {
       const response = await fetchStudio(
         inLanguage(
@@ -830,7 +831,7 @@ export function useMoveCue(partId: string, language?: string) {
 /** Gives an orphaned scene cue to the scene `to`, or removes it (null), then reloads the part. */
 export function useMoveSceneCue(partId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async ({ from, to }: { from: string; to: string | null }) => {
       const response = await fetchStudio(
         inLanguage(`/api/parts/${encodeURIComponent(partId)}/scene-cues/move`, language),
@@ -862,7 +863,7 @@ export function useMoveSceneCue(partId: string, language?: string) {
 /** Saves a scene's cue (empty to remove it), then reloads the part. */
 export function useSetSceneCue(partId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async ({ scene, cue }: { scene: string; cue: string }) => {
       const response = await fetchStudio(
         inLanguage(`/api/parts/${encodeURIComponent(partId)}/scene-cues`, language),
@@ -890,7 +891,7 @@ export function useSetSceneCue(partId: string, language?: string) {
 /** Saves the user's note on a line (empty to remove it), then reloads the part. */
 export function useSetNote(partId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async ({ key, note }: { key: string; note: string }) => {
       const response = await fetchStudio(
         inLanguage(
@@ -917,7 +918,7 @@ export function useSetNote(partId: string, language?: string) {
 /** Saves a line's own cue (empty to go back to the character's style), then reloads the part. */
 export function useSetCue(partId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async ({ key, cue }: { key: string; cue: string }) => {
       const response = await fetchStudio(
         inLanguage(
@@ -960,6 +961,7 @@ export function useTakes(characterId: string, board = false, language?: string) 
   const client = useQueryClient()
   const [recording, setRecording] = useState<Set<string>>(new Set())
   const [errors, setErrors] = useState<Record<string, string>>({})
+  useClearedStoppedLines(errors, setErrors)
   const [waiting, setWaiting] = useState<Set<string>>(new Set())
   // When a board take of a library voice not yet added answered: it may have used a voice slot.
   const [mayHaveAdded, setMayHaveAdded] = useState<Map<string, number>>(new Map())
@@ -1105,7 +1107,7 @@ export interface SessionAction {
  */
 export function useSessionAction(characterId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `session-${characterId}-${language ?? ''}` },
     mutationFn: async ({ action, body }: SessionAction) => {
       const base = `/api/auditions/${encodeURIComponent(characterId)}`
@@ -1167,7 +1169,7 @@ export function useSessionAction(characterId: string, language?: string) {
  */
 export function useOwnVoices(characterId: string, language?: string) {
   const client = useQueryClient()
-  const mutation = useMutation({
+  const mutation = useStudioMutation({
     mutationFn: async () => {
       const response = await fetchStudio(
         inLanguage(`/api/auditions/${encodeURIComponent(characterId)}/own`, language),
@@ -1216,7 +1218,7 @@ function droppedBy(body: unknown): string | null {
  */
 export function useCast(characterId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `session-${characterId}-${language ?? ''}` },
     mutationFn: async (voice: string) => {
       const response = await fetchStudio(
@@ -1258,7 +1260,7 @@ export function useCast(characterId: string, language?: string) {
  * judged the files; the server checks again). The answer says what was made, or why not.
  */
 export function useCloneVoice(characterId: string) {
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async ({ title, files }: { title: string; files: File[] }) => {
       const form = new FormData()
       form.set('title', title)
@@ -1307,7 +1309,7 @@ export type DesignAsked =
  */
 export function useDesignVoices(characterId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (asked: DesignAsked) => {
       const response = await fetchStudio(
         inLanguage(`/api/characters/${encodeURIComponent(characterId)}/design`, language),
@@ -1366,7 +1368,7 @@ export async function recordVoiceTake(
  */
 export function useCastOwnVoice(characterId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `session-${characterId}-${language ?? ''}` },
     mutationFn: async (voice: { id: string; name: string }) => {
       const response = await fetchStudio(
@@ -1421,7 +1423,7 @@ function okRuledOut(result: NonNullable<RuledOutResult>) {
  */
 export function useAllowVoices(characterId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `ruled-out-${characterId}-${language ?? ''}` },
     mutationFn: async (voice: string | null) => {
       const base = `/api/characters/${encodeURIComponent(characterId)}/ruled-out`
@@ -1447,7 +1449,7 @@ export function useAllowVoices(characterId: string, language?: string) {
  */
 export function useSetInsideCue(partId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async ({
       key,
       ...body
@@ -1488,7 +1490,7 @@ export function useSetInsideCue(partId: string, language?: string) {
  */
 export function useTryCue(partId: string, language?: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async ({ key, cue, at }: { key: string; cue: string; at?: number }) => {
       const response = await fetchStudio(
         inLanguage(
@@ -1533,7 +1535,7 @@ export function useSetup(fresh = false) {
 /** Saves what the user has paid Fish in total (or clears it), then checks the setup again. */
 export function useSetFishTier() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'fish-tier' },
     mutationFn: async (tier: FishTier | null) => {
       const response = await fetchStudio('/api/fish-tier', {
@@ -1562,7 +1564,7 @@ export function useSetFishTier() {
  */
 export function useSetTakeFade() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'take-fade' },
     mutationFn: async (seconds: number) => {
       const response = await fetchStudio('/api/take-fade', {
@@ -1619,7 +1621,7 @@ export function useLineTakeActions(partId: string, key: string, language?: strin
   } | null>(null)
   const [toConfirm, setToConfirm] = useState<Agreed | null>(null)
   const [refusal, setRefusal] = useState<string | null>(null)
-  const take = useMutation({
+  const take = useStudioMutation({
     mutationFn: async (agreed?: Agreed) => {
       const response = await fetchStudio(inLanguage(base, language), {
         method: 'POST',
@@ -1648,7 +1650,7 @@ export function useLineTakeActions(partId: string, key: string, language?: strin
       return reloadTakes()
     },
   })
-  const use = useMutation({
+  const use = useStudioMutation({
     mutationFn: (id: string) =>
       postJson<NonNullable<UseTakeResult>>(inLanguage(`${base}/${id}/use`, language)),
     onMutate: () => setRefused(null),
@@ -1662,7 +1664,7 @@ export function useLineTakeActions(partId: string, key: string, language?: strin
       }
     },
   })
-  const drop = useMutation({
+  const drop = useStudioMutation({
     mutationFn: async (id: string) => {
       const response = await fetchStudio(inLanguage(`${base}/${id}`, language), {
         method: 'DELETE',
@@ -1731,7 +1733,7 @@ export type FreeAnswer = FreedResult | { ok: false; reason: 'unknown-use'; messa
  */
 export function useFreeVoices() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (voices: string[]) => {
       const response = await fetchStudio('/api/elevenlabs/voices/free', {
         method: 'POST',
@@ -1798,15 +1800,15 @@ export function useSittingActions(characterId: string, language?: string) {
         client.setQueryData<SittingAnswer>(['sitting', characterId, language ?? ''], answer)
     },
   }
-  const resume = useMutation({
+  const resume = useStudioMutation({
     ...options,
     mutationFn: (amount: number) => send('POST', inLanguage(base, language), { amount }),
   })
-  const add = useMutation({
+  const add = useStudioMutation({
     ...options,
     mutationFn: (given: SittingGiven) => send('POST', inLanguage(`${base}/add`, language), given),
   })
-  const end = useMutation({
+  const end = useStudioMutation({
     ...options,
     mutationFn: () => send('DELETE', inLanguage(base, language)),
   })
@@ -1828,6 +1830,7 @@ export function useRecordLines(partId: string, language?: string) {
   const client = useQueryClient()
   const [recording, setRecording] = useState<Set<string>>(new Set())
   const [errors, setErrors] = useState<Record<string, string>>({})
+  useClearedStoppedLines(errors, setErrors)
   const [toConfirm, setToConfirm] = useState<Record<string, Agreed>>({})
   const forget = (key: string) => setToConfirm(({ [key]: _gone, ...rest }) => rest)
 
@@ -1972,7 +1975,7 @@ export function useJob(partId: string, language?: string) {
 /** Starts generating a part, or cancels the running job. */
 export function useJobActions(partId: string, language?: string) {
   const client = useQueryClient()
-  const start = useMutation({
+  const start = useStudioMutation({
     mutationFn: async (options: {
       kind: JobState['kind']
       stage?: 'draft' | 'final'
@@ -2006,7 +2009,7 @@ export function useJobActions(partId: string, language?: string) {
     // Refused (the cost changed, a promotion ended): the plan shows what to confirm now.
     onError: () => client.invalidateQueries({ queryKey: ['plan', partId] }),
   })
-  const cancel = useMutation({
+  const cancel = useStudioMutation({
     mutationFn: async (id: string) => {
       const response = await fetchStudio(`/api/jobs/${encodeURIComponent(id)}`, {
         method: 'DELETE',

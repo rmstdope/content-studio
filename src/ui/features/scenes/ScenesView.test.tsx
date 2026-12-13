@@ -13,6 +13,7 @@ import { useRoute, type ScenesRoute } from '../../route'
 import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
+import { studioAction } from '../../studioStopped'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
 const { act, createElement } = await import('react')
@@ -552,6 +553,8 @@ describe('Refresh from the game', () => {
     act(() => button(page, 'Refresh from the game').click())
     await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
     expect(text(page.querySelector('.scenes-failed'))).toBe(`${LINE}Close`)
+    await act(async () => studioAction())
+    expect(page.querySelector('.scenes-failed')).toBeNull()
   })
 
   it('asks the game for the act’s lists', async () => {
@@ -846,6 +849,8 @@ describe('editing a scene', () => {
     act(() => button(page, 'Save').click())
     await flush()
     expect(text(page.querySelector('[aria-label="Save failed"]'))).toBe(LINE)
+    await act(async () => studioAction())
+    expect(page.querySelector('[aria-label="Save failed"]')).toBeNull()
     expect(status(page)).toBe('Unsaved changes')
   })
 

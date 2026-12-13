@@ -1722,12 +1722,15 @@ and Try again, with the line under it. Play says it in two places only: a Music 
 play it: the studio is not running. …") and a playing scene's Now column, in the short form "The studio
 is not running" (`PlaybackView.unreached`).
 
-The line stands only until the next action on the page reaches the studio, or is refused too, so a
-page never shows it twice (as-3zxt). An action is a mutation in the query cache (`useStudioMutation`
-and `useClearedByNextAction` in `ui/api/core.ts`; Close of a Make all summary is run as one): it
-reached the studio when it succeeds or fails with anything but the browser's `TypeError`. Polls and
-other reads do not clear it. A page that keeps the line in its own state (Copy another image, Remake
-patches, the effects' Make all) asks `useClearedByNextAction` to drop it.
+The line stands only until the next action reaches the studio, or is refused too, so a page never
+shows it twice (as-3zxt). `fetchStudio` announces it (`studioAction` in `ui/studioStopped.ts`) for
+every request but a GET, so polls and other reads do not clear it; playing a track that reaches no
+studio announces itself. A request that shows no line of its own (marking a take seen, Close of a
+Make all summary) is `silent`: its refusal leaves an earlier line standing. Every action is a
+`useStudioMutation` (`ui/api/core.ts`), whose "not running" error then goes; a page that keeps the
+line in its own state uses `useClearedStoppedLine`, `useClearedStoppedLines` or
+`useGoneAfterNextAction`, and a finished refresh that reached no studio is dismissed. A line about
+something that could not be read is not an action's and clears when the read succeeds.
 
 **An accept stays with its take** (as-9ymz, `docs/ui/as-9ymz-accept-remembered.html`). While a take is
 in the game, the lock alone says what it was accepted for. When the lock's entry is about to be

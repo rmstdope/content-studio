@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react'
+
 /** The one line said wherever something failed because no studio was reached. */
 export const STUDIO_STOPPED =
   'The studio is not running. Start content-studio again in the terminal.'
@@ -23,4 +25,60 @@ export function orStudioStopped<L>(error: unknown, line: L): L | string {
  */
 export function unlessStopped(why: string, line: string): string {
   return why === STUDIO_STOPPED ? why : line
+}
+
+const listeners = new Set<() => void>()
+
+/** Hears of each later action (`studioAction`); returns what stops the hearing. */
+export function onStudioAction(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => void listeners.delete(listener)
+}
+
+/**
+ * Says that an action reached the studio, or was refused for want of one: a "not running" line
+ * from before is stale, or the newer action's own line is the one to show.
+ */
+export function studioAction(): void {
+  for (const listener of [...listeners]) listener()
+}
+
+/**
+ * Calls `clear` at the next action, while `shown` holds what puts a "not running" line on the page
+ * (null while there is no such line).
+ */
+export function useClearedByNextAction(shown: unknown, clear: () => void): void {
+  const latest = useRef(clear)
+  latest.current = clear
+  useEffect(() => {
+    if (!shown) return
+    return onStudioAction(() => latest.current())
+  }, [shown])
+}
+
+/**
+ * Whether an action has come since `shown` put its "not running" line on the page, for a line read
+ * from something the page cannot clear (`shown` is that thing, a new one at every failure).
+ */
+export function useGoneAfterNextAction(shown: object | null): boolean {
+  const [gone, setGone] = useState<object | null>(null)
+  useClearedByNextAction(shown === gone ? null : shown, () => setGone(shown))
+  return shown !== null && shown === gone
+}
+
+/** `useClearedByNextAction` for a line kept as text. */
+export function useClearedStoppedLine(line: string | null, clear: () => void): void {
+  useClearedByNextAction(line === STUDIO_STOPPED ? line : null, clear)
+}
+
+/** `useClearedByNextAction` for lines kept by key: the "not running" ones are dropped. */
+export function useClearedStoppedLines(
+  lines: Readonly<Record<string, string>>,
+  set: (change: (now: Record<string, string>) => Record<string, string>) => void,
+): void {
+  useClearedByNextAction(Object.values(lines).includes(STUDIO_STOPPED) ? lines : null, () =>
+    set((now) =>
+      Object.fromEntries(Object.entries(now).filter(([, line]) => line !== STUDIO_STOPPED)),
+    ),
+  )
 }

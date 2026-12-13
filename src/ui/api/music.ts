@@ -1,5 +1,5 @@
 import type { Fades } from '../../core/fades'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { BriefChange } from '../../core/music'
 import type { MusicMakingSummary, MusicTakesView } from '../../core/musicTake'
 import { takesAreBeingMade } from '../musicTakesText'
@@ -33,7 +33,7 @@ import { useTakeAction, type TakeMedium } from './takeHooks'
  */
 export function useSetMusicModel() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'models' },
     mutationFn: async ({ model, was }: { model: string; was: string }) => {
       const response = await fetchStudio('/api/music/model', {
@@ -65,7 +65,7 @@ export function useRefreshShared() {
  */
 export function useSetTrackBrief(trackId: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `brief-${trackId}` },
     mutationFn: async (change: BriefChange) => {
       const response = await fetchStudio(`/api/music/tracks/${encodeURIComponent(trackId)}`, {
@@ -92,7 +92,7 @@ export function useSetTrackBrief(trackId: string) {
  */
 export function useKeepMyBrief(trackId: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `brief-${trackId}` },
     mutationFn: async () => {
       const response = await fetchStudio(
@@ -232,7 +232,7 @@ export function useTrimTake(trackId: string) {
  */
 export function useRemoveOrphan(trackId: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async () => {
       const response = await fetchStudio(
         `/api/music/tracks/${encodeURIComponent(trackId)}/remove`,

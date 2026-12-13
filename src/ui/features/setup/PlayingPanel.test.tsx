@@ -4,6 +4,7 @@ import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 import { settle } from '../../../../test/settle'
 
+import { studioAction } from '../../studioStopped'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
 const { act, createElement } = await import('react')
@@ -180,6 +181,8 @@ describe('the Playing takes panel', () => {
       await pick('1')
       await settle()
       expect(container.querySelector('[role="alert"]')?.textContent).toBe(LINE)
+      await act(async () => studioAction())
+      expect(container.querySelector('[role="alert"]')).toBeNull()
     } finally {
       done()
     }

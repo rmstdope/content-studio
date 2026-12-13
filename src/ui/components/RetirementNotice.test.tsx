@@ -3,6 +3,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { LINE, unreached } from '../../../test/studioStopped'
 import { unregisterDom } from '../../../test/dom'
 
+import { studioAction } from '../studioStopped'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
 const { act, createElement } = await import('react')
@@ -106,6 +107,9 @@ describe('the s1 switch with the studio stopped', () => {
         'Keep s1 for now',
         'Try again',
       ])
+      await act(async () => studioAction())
+      expect(container.querySelector('[role="alert"]')).toBeNull()
+      expect(container.textContent).not.toContain(LINE)
     } finally {
       act(() => root.unmount())
       globalThis.fetch = realFetch
