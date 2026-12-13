@@ -106,6 +106,7 @@ walking up from the folder it is started in.
   },
   "images": {
     "from": { "part": "tts/{part}/images.json" },
+    "takeSize": { "longSide": 1920 },
     "model": "klein",
     "motion": "web/src/motion.ts",
     "clips": "web/public/images/generated",
@@ -205,6 +206,7 @@ effects and scenes are the same in every language, so their paths never do.
 | ------------------- | ------------------------------------------------------------------------------------------------------ | -------- |
 | `from.part`         | Each part's images. An image several parts list is one image.                                          | required |
 | `model`             | The image model takes are made with: `klein`, `z-image-turbo` or `qwen-image`; a take can use another. | `klein`  |
+| `takeSize.longSide` | The longer side new takes are painted at, in pixels (256 to 2048). Takes already made keep their size. | `1024`   |
 | `motion`            | The game's motion renderer, a module in the project (see below). Read only.                            | none     |
 | `clips`, `manifest` | Where the chosen pictures go, one `<id>.png` each, and a chosen patch's `<id>.<patch>.png` beside it.  | required |
 

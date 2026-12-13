@@ -419,6 +419,24 @@
             "qwen-image"
           ]
         },
+        "takeSize": {
+          "type": "object",
+          "properties": {
+            "longSide": {
+              "type": "integer",
+              "minimum": 256,
+              "maximum": 2048,
+              "title": "Longer side",
+              "description": "The longer side of a new take, in pixels. The other side follows the shape the game lists, and both are rounded to multiples of 16."
+            }
+          },
+          "required": [
+            "longSide"
+          ],
+          "title": "Take size",
+          "description": "How large new image takes are painted. Without it the longer side is 1024. Takes already made keep their own size.",
+          "additionalProperties": false
+        },
         "motion": {
           "type": "string",
           "minLength": 1

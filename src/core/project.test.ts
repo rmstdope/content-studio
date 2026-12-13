@@ -492,6 +492,21 @@ describe('the images section', () => {
     expect(problems(images({ model: 'huge' })).map((p) => p.path)).toEqual(['images.model'])
   })
 
+  it('names the long side takes are painted at, or none (1024)', () => {
+    expect(parse(images({ takeSize: { longSide: 1920 } })).data!.images!.takeSize).toEqual({
+      longSide: 1920,
+    })
+    expect(parse(images()).data!.images!.takeSize).toBeUndefined()
+    for (const longSide of [255, 2049, 1000.5, '1920']) {
+      expect(problems(images({ takeSize: { longSide } })).map((p) => p.path)).toEqual([
+        'images.takeSize.longSide',
+      ])
+    }
+    expect(problems(images({ takeSize: {} })).map((p) => p.path)).toEqual([
+      'images.takeSize.longSide',
+    ])
+  })
+
   it('needs the clips folder and the manifest, where chosen images are written', () => {
     const { clips: _clips, manifest: _manifest, ...rest } = section()
     const found = problems(projectJson({ images: rest }))

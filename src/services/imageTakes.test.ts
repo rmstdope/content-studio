@@ -96,11 +96,16 @@ function setup(
     here?: Partial<Record<ImageModelId, boolean>>
     model?: ImageModelId
     pictures?: Pictures
+    takeSize?: { longSide: number }
   } = {},
 ) {
   const root = tempRepo({
     'content-studio.json': projectJson({
-      images: options.model ? { ...images, model: options.model } : images,
+      images: {
+        ...images,
+        ...(options.model && { model: options.model }),
+        ...(options.takeSize && { takeSize: options.takeSize }),
+      },
     }),
     'tts/act1/images.json': [inn, { ...inn, id: 'hall', title: 'Hall' }],
     [EDITS]: { style: STYLE, images: {} },
@@ -267,6 +272,19 @@ describe('making takes', () => {
     const board = JSON.parse(read('content-studio/cache/images/inn.json'))
     expect(board.next).toBe(3)
     expect(board.takes[0].madeFrom).toEqual((await row()).madeFrom)
+  })
+
+  it('paints at the longer side the project file sets', async () => {
+    const { takes, file, requests, settled, read } = setup(undefined, {}, undefined, {
+      takeSize: { longSide: 1920 },
+    })
+    await takes.make(file, 'inn', { count: 1 })
+    await settled('inn')
+    expect(requests[0]).toMatchObject({ width: 1920, height: 1200 })
+    expect(JSON.parse(read('content-studio/cache/images/inn.json')).takes[0]).toMatchObject({
+      width: 1920,
+      height: 1200,
+    })
   })
 
   it('shows takes waiting and being made, and never reuses a number', async () => {

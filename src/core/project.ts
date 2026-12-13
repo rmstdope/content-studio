@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { DEFAULT_ELEVEN_MODEL, ELEVEN_TTS, isElevenModel } from './elevenSpeech'
 import { knownLanguage } from './languages'
 import { EFFECT_MODEL_IDS } from './effectModels'
-import { IMAGE_MODEL_IDS } from './imageModels'
+import { IMAGE_MODEL_IDS, MAX_IMAGE_SIDE, MIN_TAKE_LONG_SIDE } from './imageModels'
 import { MUSIC_MODEL_IDS } from './musicModels'
 import { isPriced } from './prices'
 import { SOUND_ALIKE_WORD } from './soundAlikeEdit'
@@ -252,6 +252,21 @@ const ImagesSchema = z.object({
   }),
   /** The image model new takes are made with unless an image asks for the other; absent is FLUX.2 klein. */
   model: z.enum(IMAGE_MODEL_IDS).optional(),
+  /** The size new takes are painted at; absent is a longer side of 1024. */
+  takeSize: z
+    .object({
+      longSide: z.number().int().min(MIN_TAKE_LONG_SIDE).max(MAX_IMAGE_SIDE).meta({
+        title: 'Longer side',
+        description:
+          'The longer side of a new take, in pixels. The other side follows the shape the game lists, and both are rounded to multiples of 16.',
+      }),
+    })
+    .meta({
+      title: 'Take size',
+      description:
+        'How large new image takes are painted. Without it the longer side is 1024. Takes already made keep their own size.',
+    })
+    .optional(),
   /**
    * The game's motion renderer: a module in the project (TypeScript or JavaScript) that exports
    * `EFFECT_TYPES` and `createMotionScene`, which the studio loads to show an image moving. Read

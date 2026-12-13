@@ -532,7 +532,7 @@ export function createImageTakes({
       // A take waits for the GPU as `waiting`: it is being made when the model starts.
       queued: true,
       async job(stop, began) {
-        const size = takeSize(found.row)
+        const size = takeSize(found.row, found.config.takeSize?.longSide)
         const model = imageModel(entry.model)
         const generated = await makeImageTake(
           { generator, queue, free },

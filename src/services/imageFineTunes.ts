@@ -145,6 +145,8 @@ export function createImageFineTunes({
       id,
       row,
       inGame,
+      /** The longer side new takes are painted at, or undefined for the default. */
+      longSide: opened.project.images.takeSize?.longSide,
       key: `${projectFile}\0${id}`,
       folder: folderOf(id),
       board: `${folderOf(id)}/board.json`,
@@ -190,7 +192,7 @@ export function createImageFineTunes({
       if (!own) return null
       return fitToSize(
         decodePng(new Uint8Array(await Bun.file(own).arrayBuffer())),
-        takeSize(image.row),
+        takeSize(image.row, image.longSide),
       )
     } catch {
       return null
@@ -207,7 +209,7 @@ export function createImageFineTunes({
       const own = image.row.gameFile
         ? await gameFilePath(image.root, image.row.gameFile.file)
         : null
-      return own ? takeSize(image.row) : null
+      return own ? takeSize(image.row, image.longSide) : null
     } catch {
       return null
     }
