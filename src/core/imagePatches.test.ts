@@ -631,6 +631,16 @@ describe('the mark a named area gives a patch', () => {
     const mark = markFromArea({ x: 100, y: 100, width: 4, height: 4 }, size, size)!
     expect(checkPatchArea(mark, size)).toBeNull()
   })
+  it('reaches further on a take painted larger than 1024, in step with it', () => {
+    const take = { width: 1920, height: 1200 }
+    const margin = (PATCH_FEATHER * 1920) / 1024
+    expect(markFromArea({ x: 100, y: 80, width: 50, height: 40 }, size, take)).toEqual({
+      x: 600 - margin,
+      y: 480 - margin,
+      width: 300 + 2 * margin,
+      height: 240 + 2 * margin,
+    })
+  })
   it('scales the area to a take of another size first', () => {
     expect(
       markFromArea({ x: 10, y: 10, width: 20, height: 20 }, size, { width: 640, height: 400 }),

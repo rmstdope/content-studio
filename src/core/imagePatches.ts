@@ -1,12 +1,15 @@
 import { NOT_KNOWN, type Chosen } from './lockRead'
 import type { TakeChange } from './imageSmallMark'
 import { z } from 'zod'
-import { EDIT_MODEL_IDS, type EditModelId, type ImageDownload } from './imageModels'
+import { marginScale, EDIT_MODEL_IDS, type EditModelId, type ImageDownload } from './imageModels'
 import type { AreaBox, AreaRow, ImageRow, PatchRow } from './images'
 import type { Look, LookSize } from './imageLook'
 import { bringToLook, type Pixels } from './imagePixels'
 
-/** How many pixels a mark computed from a named area reaches beyond the area on every side. */
+/**
+ * How many pixels of a default take a mark computed from a named area reaches beyond the area on
+ * every side; more on a larger take.
+ */
 export const PATCH_FEATHER = 24
 
 /** Eases 0 to 1 in and out (a smoothstep). */
@@ -779,7 +782,7 @@ export interface PatchTie {
 
 /**
  * The mark a named area gives a patch on a take: the area (a box in the image's pixels, scaled to
- * the take's), grown on every side by `PATCH_FEATHER` so the model sees the whole thing with a
+ * the take's), grown on every side by `PATCH_FEATHER` (scaled to the take) so the model sees the whole thing with a
  * margin and the lower bar for a change covers it, and stopping at the picture's edges. Null when
  * the result cannot be patched.
  */
@@ -790,10 +793,11 @@ export function markFromArea(
 ): PatchArea | null {
   const sx = take.width / image.width
   const sy = take.height / image.height
-  const x1 = Math.max(0, Math.round(box.x * sx) - PATCH_FEATHER)
-  const y1 = Math.max(0, Math.round(box.y * sy) - PATCH_FEATHER)
-  const x2 = Math.min(take.width, Math.round((box.x + box.width) * sx) + PATCH_FEATHER)
-  const y2 = Math.min(take.height, Math.round((box.y + box.height) * sy) + PATCH_FEATHER)
+  const margin = Math.round(PATCH_FEATHER * marginScale(take))
+  const x1 = Math.max(0, Math.round(box.x * sx) - margin)
+  const y1 = Math.max(0, Math.round(box.y * sy) - margin)
+  const x2 = Math.min(take.width, Math.round((box.x + box.width) * sx) + margin)
+  const y2 = Math.min(take.height, Math.round((box.y + box.height) * sy) + margin)
   const mark = { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
   return checkPatchArea(mark, take) ? null : mark
 }
