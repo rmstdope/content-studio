@@ -34,6 +34,7 @@ export const READABLE: readonly Readable[] = [
   state('Setup', '/api/project', 'the project: its summary, characters, parts, acts and problems'),
   state('Setup', '/api/setup', 'what is set up: keys, tools and models in use'),
   state('Setup', '/api/models', 'the models of the narration stages and their retirement'),
+  state('Setup', '/api/settings', 'the project file as written, with its schema'),
   state('Setup', '/api/changes', 'what git shows changed in the game'),
   state('Setup', '/api/jobs/:id', 'a running or finished job, by its id'),
   state('Setup', '/api/spending', 'what the studio has spent'),
