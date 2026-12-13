@@ -20,6 +20,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { summarizeImages } = await import('../../../core/images')
 const { lookKey, lookOf } = await import('../../../core/imageLook')
 const { ImagesView } = await import('./ImagesView')
+const { weightsCommand } = await import('../../../core/upscale')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -86,6 +87,8 @@ interface Options {
   actTwoImages?: (typeof inn)[]
   /** What the chosen pictures were brought to; the look now when absent. */
   lookWas?: string
+  /** The inn has a take waiting for the upscaler, whose weights are `missing` or there. */
+  waiting?: 'missing' | 'there'
   /** The inn's chosen take, and the takes its patches are chosen on (by patch id) and its board has. */
   gameTake?: number
   choices?: Record<string, number[]>
@@ -148,6 +151,10 @@ function summary(options: Options = {}): ProjectSummary {
           ),
         },
     look: lookOf(style),
+    ...(options.waiting && {
+      takeWaiting: { inn: [4 as const] },
+      upscalerMissing: options.waiting === 'missing' ? [4 as const] : [],
+    }),
     ...(options.choices ? { patchChoices: { inn: options.choices } } : {}),
     ...(options.patchAreas ? { patchAreas: { inn: options.patchAreas } } : {}),
     ...(options.imageTakes ? { imageTakes: { inn: options.imageTakes } } : {}),
@@ -872,6 +879,44 @@ describe('the game’s look', () => {
     act_(() => button(page, 'Bring all to the new look').click())
     await flush()
     expect(sent.find((c) => c.path === '/api/images/bring-all')).toMatchObject({ method: 'POST' })
+  })
+
+  it('says takes wait for the upscaler and what to download, not that the look changed', () => {
+    const page = render(act, summary({ waiting: 'missing' }))
+    const notice = page.querySelector('[aria-label="Takes waiting for the upscaler"]')!
+    expect(text(notice.querySelector('.notice-text span'))).toBe(
+      "Waiting for the upscaler. 1 image has takes that can't reach the game: the upscaler for the game's pictures is not on this computer. Download it, once:",
+    )
+    expect([...notice.querySelectorAll('code')].map((c) => c.textContent)).toEqual([
+      weightsCommand(4),
+    ])
+    expect(notice.querySelector('button')).toBeNull()
+    expect(page.querySelector('[aria-label="The game\'s look changed"]')).toBeNull()
+    expect(text(page)).not.toContain('Old look')
+  })
+
+  it('brings the waiting takes to the game with one button once the upscaler is there', async () => {
+    const page = render(act, summary({ waiting: 'there' }))
+    const notice = page.querySelector('[aria-label="Takes waiting for the upscaler"]')!
+    expect(text(notice)).toBe(
+      'Waiting to be upscaled. 1 image has takes that have not reached the game yet.Bring them to the game',
+    )
+    act_(() => button(page, 'Bring them to the game').click())
+    await flush()
+    expect(sent.find((c) => c.path === '/api/images/bring-all')).toMatchObject({ method: 'POST' })
+  })
+
+  it('counts waiting takes being brought, and says why some could not be', () => {
+    const shown = summary({ waiting: 'there' })
+    const running = render(act, shown, {}, { running: true, total: 1, done: 0, failed: [] })
+    expect(text(running.querySelector('[role="status"]'))).toBe(
+      'Bringing takes to the game… 0 of 1',
+    )
+    const failed = [{ id: 'inn', reason: 'uv is not on the PATH; it runs the upscaler.' }]
+    const after = render(act, shown, {}, { running: false, total: 1, done: 1, failed })
+    expect(text(after.querySelector('[aria-label="Takes waiting for the upscaler"]'))).toContain(
+      "Couldn't be brought: uv is not on the PATH; it runs the upscaler.",
+    )
   })
 
   it('counts while it brings them, and carries on after a reload', () => {

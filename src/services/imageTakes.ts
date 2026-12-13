@@ -259,6 +259,7 @@ export function createImageTakes({
   now = Date.now,
   newSeed = () => Math.floor(Math.random() * 2 ** 31),
   health = createImageHealth(),
+  upscalerDir,
 }: {
   generator: ImageGenerator
   /** Makes a take smaller than the listed size larger on its way to the game. */
@@ -270,6 +271,8 @@ export function createImageTakes({
   newSeed?: () => number
   /** Where the models whose last take failed are remembered (tests). */
   health?: ImageHealthStore
+  /** The folder of the upscaler's weights (tests). */
+  upscalerDir?: string
 }): ImageTakes {
   const shared = globalThis as {
     contentStudioImageBoards?: Serial
@@ -1316,13 +1319,16 @@ export function createImageTakes({
         release()
         return opened.ok ? null : opened
       }
-      const summary = await readImages(dirname(projectFile), opened.project, [])
+      const summary = await readImages(dirname(projectFile), opened.project, [], upscalerDir)
+      // Takes waiting for the upscaler are brought too, unless its weights are still to download:
+      // then the page says so, and a run could only fail them.
+      const waited = !summary?.upscaleNotice?.download.length
       // an image several acts list has a row in each, and is brought once
       const ids = [
         ...new Set(
           (summary?.acts ?? [])
             .flatMap((act) => act.rows)
-            .filter((r) => r.looksOld)
+            .filter((r) => r.looksOld || (waited && r.awaitsUpscaler))
             .map((r) => r.id),
         ),
       ]

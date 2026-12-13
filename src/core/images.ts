@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { describeLook, lookChanges, lookKey, lookOf, type Look } from './imageLook'
+import { weightsCommand, type UpscaleFactor } from './upscale'
 import { stackOf, type Choice, type PatchArea, type StackProblem } from './imagePatches'
 import { chosenOf, lockEntry, type Chosen, type LockRead } from './lockRead'
 import { problemsFrom, type Problem } from './project'
@@ -1162,6 +1163,8 @@ export interface ImageRow {
   look: { line: string; key: string | null; error: string | null }
   /** The game's picture, or one of the takes, was brought to another look than the style asks for now. */
   looksOld: boolean
+  /** Takes of the image wait for the upscaler before they can reach the game (`upscaleNotice`). */
+  awaitsUpscaler?: boolean
 }
 
 /** An act of a shared image that adds a style, and what it adds. */
@@ -1273,6 +1276,12 @@ export interface ImagesSummary {
   style: StyleView
   /** One notice for a change of the game's look; null when every picture is up to date. */
   lookNotice: { count: number; changed: string[] } | null
+  /**
+   * The images with takes never brought to the look because they need the upscaler first, and the
+   * commands that download the weights of it that are not here (none when they all are); null when
+   * no take waits for it.
+   */
+  upscaleNotice: { count: number; download: string[] } | null
 }
 
 /** What `summarizeImages` is given. */
@@ -1294,8 +1303,15 @@ export interface ImagesInput {
   /** The look the style asks for; null when it cannot be used (`lookError` says why). */
   look?: Look | null
   lookError?: string
-  /** What each image's takes (whose model picture is there) were brought to, by image id; null for never. */
+  /**
+   * What each image's takes (whose model picture is there) were brought to, by image id; null for
+   * never. A take never brought that needs the upscaler is in `takeWaiting` instead.
+   */
   takeLooks?: Record<string, (string | null)[]>
+  /** The upscaler weights the takes never brought of each image need, by image id (`takeLooks`). */
+  takeWaiting?: Record<string, UpscaleFactor[]>
+  /** The upscaler weights that are not on this computer. */
+  upscalerMissing?: UpscaleFactor[]
   /** The takes of each image each of its patches has a chosen take on, by image id then patch id. */
   patchChoices?: Record<string, Record<string, number[]>>
   /** The area each patch's chosen take on each take of an image was made with, by image id, patch id, then take of the image. */
@@ -1363,6 +1379,8 @@ export function summarizeImages(input: ImagesInput): {
   }
 
   const oldIds = new Set<string>()
+  const waitingIds = new Set<string>()
+  const waitingFactors = new Set<UpscaleFactor>()
   const lookPairs: [string | null, string][] = []
   /** An image's row as first met; a shared image reuses it in every act. */
   const bases = new Map<string, ImageRow>()
@@ -1403,6 +1421,12 @@ export function summarizeImages(input: ImagesInput): {
     const stale = key === null ? [] : thens.filter((then) => then !== key)
     for (const then of stale) lookPairs.push([then, key!])
     if (stale.length) oldIds.add(image.id)
+    // Takes the upscaler has not brought are not an old look: the look did not change (as-0rhu).
+    const waiting = key === null ? [] : (input.takeWaiting?.[image.id] ?? [])
+    if (waiting.length) {
+      waitingIds.add(image.id)
+      for (const factor of waiting) waitingFactors.add(factor)
+    }
     const wasText = made ? styleParts(withoutPalette(made.style))?.[2] : null
     const boardTakes = input.imageTakes?.[image.id]
     const onBoard = boardTakes ? new Set(boardTakes) : null
@@ -1523,6 +1547,7 @@ export function summarizeImages(input: ImagesInput): {
         error: look ? null : (input.lookError ?? "Can't bring this take to the game's look."),
       },
       looksOld: stale.length > 0,
+      ...(waiting.length > 0 && { awaitsUpscaler: true as const }),
     }
     if (made?.take != null) {
       const take = made.take
@@ -1597,6 +1622,15 @@ export function summarizeImages(input: ImagesInput): {
       },
       lookNotice:
         oldIds.size > 0 ? { count: oldIds.size, changed: lookChangeNames(lookPairs) } : null,
+      upscaleNotice:
+        waitingIds.size > 0
+          ? {
+              count: waitingIds.size,
+              download: ([2, 4] as const)
+                .filter((f) => waitingFactors.has(f) && input.upscalerMissing?.includes(f))
+                .map(weightsCommand),
+            }
+          : null,
     },
     problems,
   }

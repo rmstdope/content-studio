@@ -2708,9 +2708,17 @@ button.cue-chip[aria-expanded='true'] {
 
 .notice-text {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* A download command wraps inside its notice. */
+.notice-text .setup-fix {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .notice-actions {

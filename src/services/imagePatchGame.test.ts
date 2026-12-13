@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join } from 'node:path'
 import { projectJson, refusedSentence, tempRepo } from '../../test/helpers'
 import { makeAgainOf, type ImagePatchesView } from '../core/imagePatches'
+import { weightsCommand } from '../core/upscale'
 import { WriteRefused } from './files'
 import { readImages } from './imageLists'
 import { createImagePatches } from './imagePatches'
@@ -302,6 +303,19 @@ describe('a chosen patch across a new look', () => {
     }
     expect(solid).toBeGreaterThan(0)
     expect((await rowOf(s)).row.looksOld).toBe(false)
+  })
+
+  it('counts a patch take never brought as waiting for the upscaler, not an old look', async () => {
+    const s = chosenPatch()
+    writeFileSync(
+      join(s.root, 'tts/act1/images.json'),
+      JSON.stringify([{ ...inn, width: 3840, height: 2160 }]),
+    )
+    rmSync(join(s.root, FOLDER, '1.game.png'))
+    const opened = await openProject(s.file)
+    if (!opened.ok) throw new Error('project')
+    const summary = await readImages(s.root, opened.project, [], join(s.root, 'no-weights'))
+    expect(summary!.upscaleNotice).toEqual({ count: 1, download: [weightsCommand(4)] })
   })
 
   it('counts the image once and gives the image’s reason when it and its patch both fail', async () => {

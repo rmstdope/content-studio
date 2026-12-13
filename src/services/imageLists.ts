@@ -31,6 +31,9 @@ import {
 import { resolveInRoot } from '../core/paths'
 import { readJson, readResource } from './files'
 import { gameFilePath } from './musicLists'
+import type { LookSize } from '../core/imageLook'
+import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
+import { missingUpscaler, UPSCALER_DIR } from './upscaler'
 
 /** Where an image's takes are cached, one folder per image, `<n>.png` the model's picture and `<n>.game.png` the game's version. */
 export const IMAGE_TAKES_DIR = `${CACHE_DIR}/image-takes`
@@ -62,15 +65,29 @@ export async function readStyleLook(
 }
 
 /**
- * What each listed image's takes, and its patches' takes, were brought to (null for never),
- * counting only takes whose model picture is there, and a patch take the game has whatever its picture.
+ * What each listed image's takes, and its patches' takes, were brought to (`looks`, null for
+ * never), counting only takes whose model picture is there, and a patch take the game has whatever
+ * its picture. A take never brought that needs the upscaler for the listed size is in `waiting`
+ * instead, as the weights it needs.
  */
 async function readTakeLooks(
   root: string,
-  images: { id: string; patches: { id: string }[] }[],
-): Promise<Record<string, (string | null)[]>> {
+  images: { id: string; width: number; height: number; patches: { id: string }[] }[],
+): Promise<{
+  looks: Record<string, (string | null)[]>
+  waiting: Record<string, UpscaleFactor[]>
+}> {
   const looks: Record<string, (string | null)[]> = {}
-  for (const { id, patches } of images) {
+  const waiting: Record<string, UpscaleFactor[]> = {}
+  for (const { id, width, height, patches } of images) {
+    const read = await readResource(root, `${IMAGE_BOARD_DIR}/${id}.json`, ImageBoardSchema, [])
+    const takes = read === 'missing' || read === 'invalid' ? [] : read.takes
+    /** Notes what one take was brought to; `size` is its own, or that of the take it is painted on. */
+    const note = (look: string | null, size: LookSize | undefined) => {
+      const factor = look === null && size ? upscaleFactor(size, { width, height }) : null
+      if (factor === null) (looks[id] ??= []).push(look)
+      else (waiting[id] ??= []).push(factor)
+    }
     for (const patch of patches) {
       const folder = `${CACHE_DIR}/image-patches/${id}/${patch.id}`
       const board = await readResource(root, `${folder}/board.json`, PatchBoardSchema, [])
@@ -82,20 +99,21 @@ async function readTakeLooks(
         const painted = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.base}.png`)
         if (!(await Bun.file(painted).exists()) && !inGame.has(take.n)) continue
         const game = resolveInRoot(root, `${folder}/${take.n}.game.png`)
-        ;(looks[id] ??= []).push((await Bun.file(game).exists()) ? (take.look ?? null) : null)
+        note(
+          (await Bun.file(game).exists()) ? (take.look ?? null) : null,
+          takes.find((t) => t.n === take.base),
+        )
       }
     }
-    const board = await readResource(root, `${IMAGE_BOARD_DIR}/${id}.json`, ImageBoardSchema, [])
-    if (board === 'missing' || board === 'invalid') continue
-    for (const take of board.takes) {
+    for (const take of takes) {
       const picture = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.n}.png`)
       if (!(await Bun.file(picture).exists())) continue
       // A version that is gone counts as never brought, so Bring all makes it again.
       const game = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.n}.game.png`)
-      ;(looks[id] ??= []).push((await Bun.file(game).exists()) ? (take.look ?? null) : null)
+      note((await Bun.file(game).exists()) ? (take.look ?? null) : null, take)
     }
   }
-  return looks
+  return { looks, waiting }
 }
 
 /**
@@ -181,12 +199,14 @@ export async function readImageEdits(root: string): Promise<ImageEditsOnDisk> {
 /**
  * The Images pages of a project, read fresh from disk. Null without an `images` section. Broken
  * files are added to `problems` and left out; a missing list is not a problem, the game has not
- * written it yet, nor are missing edits or a missing style.
+ * written it yet, nor are missing edits or a missing style. `upscalerDir` is the folder of the
+ * upscaler's weights (tests).
  */
 export async function readImages(
   root: string,
   project: Project,
   problems: Problem[],
+  upscalerDir: string = UPSCALER_DIR,
 ): Promise<ImagesSummary | null> {
   const { images } = project
   if (!images) return null
@@ -218,6 +238,7 @@ export async function readImages(
   }
   const styleLook = styleLookOf(edits)
   const listed = lists.flatMap((list) => (list.state.status === 'ok' ? list.state.images : []))
+  const takes = await readTakeLooks(root, listed)
   const summary = summarizeImages({
     ...(await readPatchChoices(
       root,
@@ -229,7 +250,9 @@ export async function readImages(
     gameFiles,
     look: styleLook.look,
     lookError: styleLook.error,
-    takeLooks: await readTakeLooks(root, listed),
+    takeLooks: takes.looks,
+    takeWaiting: takes.waiting,
+    upscalerMissing: ([2, 4] as const).filter((f) => missingUpscaler(upscalerDir, f) !== null),
     editsInvalid: edits.styleBroken,
     parts: project.parts,
     lists,

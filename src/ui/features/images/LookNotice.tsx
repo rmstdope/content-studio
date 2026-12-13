@@ -3,14 +3,29 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { ImagesSummary } from '../../../core/images'
 import { useBringAll, useLookRun } from '../../api'
 import { off } from '../../off'
-import { bringFailureText, bringingText, lookNoticeText, WAIT_FOR_CHANGE } from '../../imagesText'
+import {
+  bringFailureText,
+  bringingText,
+  bringReasons,
+  lookNoticeText,
+  upscaleNoticeText,
+  WAIT_FOR_CHANGE,
+} from '../../imagesText'
 
 /**
- * The one notice above an act's images when the game's look changed: one button brings every take
- * and chosen image to it from the model's stored pictures. While it runs it counts, and it carries
- * on across a reload; images it could not bring are named, with Try again.
+ * The notices above an act's images about takes the game has not got as they should be. When the
+ * game's look changed, one button brings every take and chosen image to it from the model's stored
+ * pictures. When takes wait for the upscaler, the commands that download it, or, once it is there,
+ * one button that brings them. While a run goes it counts, and it carries on across a reload;
+ * images it could not bring are named.
  */
-export function LookNotice({ notice }: { notice: ImagesSummary['lookNotice'] }) {
+export function LookNotice({
+  notice,
+  upscale,
+}: {
+  notice: ImagesSummary['lookNotice']
+  upscale: ImagesSummary['upscaleNotice']
+}) {
   const run = useLookRun().data ?? null
   const bring = useBringAll()
   const client = useQueryClient()
@@ -29,63 +44,89 @@ export function LookNotice({ notice }: { notice: ImagesSummary['lookNotice'] }) 
     return (
       <section
         className="notice notice-warn"
-        aria-label="Bringing images to the new look"
+        aria-label={notice ? 'Bringing images to the new look' : 'Bringing takes to the game'}
         role="status"
       >
         <div className="notice-text">
-          <span>{bringingText(run.done, run.total)}</span>
+          <span>{bringingText(run.done, run.total, notice !== null)}</span>
         </div>
       </section>
     )
   }
+  const refused =
+    bring.data && !bring.data.ok && 'message' in bring.data ? bring.data.message : null
+  /** The button that starts a run, with what stopped it from starting. */
+  const bringButton = (label: string, className: string) => (
+    <div className="notice-actions">
+      <button
+        className={className}
+        type="button"
+        {...off(bring.isPending && WAIT_FOR_CHANGE)}
+        onClick={() => bring.mutate()}
+      >
+        {label}
+      </button>
+      {bring.isError && <span className="adopt-error">{bring.error.message}</span>}
+      {refused && <span className="adopt-error">{refused}</span>}
+    </div>
+  )
+
+  let look = null
   // A failure is shown while something still has the old look; once nothing does it is moot.
   if (run && run.failed.length && notice) {
     const text = bringFailureText(run.total, run.failed)
-    return (
+    look = (
       <section className="notice notice-err" aria-label="Some images could not be brought">
         <div className="notice-text">
           <span>
             <strong>{text.head}</strong> {text.rest}
           </span>
         </div>
-        <div className="notice-actions">
-          <button
-            className="btn"
-            type="button"
-            {...off(bring.isPending && WAIT_FOR_CHANGE)}
-            onClick={() => bring.mutate()}
-          >
-            Try again
-          </button>
-          {bring.isError && <span className="adopt-error">{bring.error.message}</span>}
+        {bringButton('Try again', 'btn')}
+      </section>
+    )
+  } else if (notice) {
+    const text = lookNoticeText(notice.count, notice.changed)
+    look = (
+      <section className="notice notice-warn" aria-label="The game's look changed">
+        <div className="notice-text">
+          <span>
+            <strong>{text.head}</strong>
+            {text.what}. {text.rest}
+          </span>
         </div>
+        {bringButton('Bring all to the new look', 'btn btn-primary')}
       </section>
     )
   }
-  if (!notice) return null
-  const text = lookNoticeText(notice.count, notice.changed)
-  const refused =
-    bring.data && !bring.data.ok && 'message' in bring.data ? bring.data.message : null
+
+  let waiting = null
+  if (upscale) {
+    const missing = upscale.download.length > 0
+    const text = upscaleNoticeText(upscale.count, missing)
+    // With the look notice up, its own failure says why; here only for a run about these takes.
+    const failed = !notice && run?.failed.length ? bringReasons(run.failed) : null
+    waiting = (
+      <section className="notice notice-warn" aria-label="Takes waiting for the upscaler">
+        <div className="notice-text">
+          <span>
+            <strong>{text.head}</strong> {text.rest}
+          </span>
+          {upscale.download.map((command) => (
+            <code key={command} className="setup-fix mono">
+              {command}
+            </code>
+          ))}
+          {failed && <span>Couldn't be brought: {failed}.</span>}
+        </div>
+        {!missing && !notice && bringButton('Bring them to the game', 'btn btn-primary')}
+      </section>
+    )
+  }
   return (
-    <section className="notice notice-warn" aria-label="The game's look changed">
-      <div className="notice-text">
-        <span>
-          <strong>{text.head}</strong>
-          {text.what}. {text.rest}
-        </span>
-      </div>
-      <div className="notice-actions">
-        <button
-          className="btn btn-primary"
-          type="button"
-          {...off(bring.isPending && WAIT_FOR_CHANGE)}
-          onClick={() => bring.mutate()}
-        >
-          Bring all to the new look
-        </button>
-        {bring.isError && <span className="adopt-error">{bring.error.message}</span>}
-        {refused && <span className="adopt-error">{refused}</span>}
-      </div>
-    </section>
+    <>
+      {look}
+      {waiting}
+    </>
   )
 }
