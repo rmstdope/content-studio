@@ -73,13 +73,7 @@ import { takeOut } from './takeOut'
 import { gameFilePath } from './musicLists'
 import { isSafeId } from './musicTakes'
 import { createSerial, type Serial } from './serial'
-import {
-  createTakeEngine,
-  describeFailure,
-  IMAGE_TAKES_SLOT,
-  type BoardAccess,
-  type TakeEntry,
-} from './takeEngine'
+import { createTakeEngine, describeFailure, type BoardAccess, type TakeEntry } from './takeEngine'
 import { openProject, type ProjectFailure } from './workspace'
 
 export { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, describeFailure }
@@ -301,7 +295,7 @@ export function createImageTakes({
   let pressing = false
   // The entries are kept under the engine's slot on `globalThis`, so a `--dev` reload keeps them.
   const engine = createTakeEngine<Entry, ImageBoard>({
-    slot: IMAGE_TAKES_SLOT,
+    slot: 'contentStudioImageTakes',
     boards: (shared.contentStudioImageBoards ??= createSerial()),
     now,
   })
