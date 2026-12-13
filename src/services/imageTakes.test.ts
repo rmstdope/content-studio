@@ -2311,6 +2311,23 @@ describe('takes the upscaler could not bring', () => {
     expect(summary.upscaleNotice).toEqual({ count: 1, download: [weightsCommand(4)] })
   })
 
+  it('are read on their own for the notices, as the disk is now, with the run', async () => {
+    const s = await waitingTake()
+    expect(await s.takes.notices(s.file)).toEqual({
+      lookNotice: null,
+      upscaleNotice: { count: 1, download: [weightsCommand(4)] },
+      run: null,
+    })
+    s.download()
+    expect((await s.takes.notices(s.file))!.upscaleNotice).toEqual({ count: 1, download: [] })
+  })
+
+  it('has no notices to read for a project without images', async () => {
+    const s = await waitingTake()
+    writeFileSync(s.file, JSON.stringify(projectJson({})))
+    expect(await s.takes.notices(s.file)).toBeNull()
+  })
+
   /** A 4K take made and held in the upscaler; `release` lets it through. */
   async function heldTake(weightsThere: boolean) {
     let release = () => {}

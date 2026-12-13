@@ -27,6 +27,7 @@ import {
   type ImageMakingSummary,
   type ImageMakingView,
   type ImageManifest,
+  type ImageNotices,
   type ImageTakesView,
   type LookRunView,
   type ImageTakeView,
@@ -174,6 +175,11 @@ export interface ImageTakes {
   bringAll(projectFile: string): Promise<ImageTakesAnswer>
   /** The run that brings pictures to a new look, as the page polls it; null when none is to be shown. */
   lookRun(projectFile: string): LookRunView | null
+  /**
+   * The notices above an act's images as the disk is now, with the run; null when the project
+   * cannot be read or has no images.
+   */
+  notices(projectFile: string): Promise<ImageNotices | null>
   /** Records that a take has been shown on the right once. */
   markSeen(projectFile: string, id: string, n: number): Promise<ImageTakesAnswer>
   /** What is being made in the project, by image, for the lists' status. */
@@ -1311,6 +1317,19 @@ export function createImageTakes({
 
     lookRun(projectFile) {
       return lookRuns.get(projectFile) ?? null
+    },
+
+    async notices(projectFile) {
+      // The run is copied before the disk is read: it is changed in place, and one that ends while
+      // the disk is read must not be answered as over beside the notices from before its end.
+      const going = lookRuns.get(projectFile)
+      const run = going ? { ...going, failed: [...going.failed] } : null
+      const opened = await openProject(projectFile)
+      if (!opened.ok || !opened.project.images) return null
+      const summary = await readImages(dirname(projectFile), opened.project, [], upscalerDir)
+      if (!summary) return null
+      const { lookNotice, upscaleNotice } = summary
+      return { lookNotice, upscaleNotice, run }
     },
 
     async bringAll(projectFile) {
