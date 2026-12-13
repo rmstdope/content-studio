@@ -521,6 +521,30 @@ describe('a Stop that fails', () => {
   })
 })
 
+describe('a Make that fails', () => {
+  const takes = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => take(n))
+  const unreached = () => Promise.reject(new TypeError('Failed to fetch'))
+  const refused = () =>
+    Response.json({ ok: false, message: 'Too many takes are waiting.' }, { status: 409 })
+  for (const [how, answer, line] of [
+    ['the studio is stopped', unreached, LINE],
+    ['the studio refuses', refused, 'Too many takes are waiting.'],
+  ] as const) {
+    it(`says why directly under the Takes header, above the takes, when ${how}`, async () => {
+      const { container, click, button } = render(
+        row({ status: 'not-chosen' }),
+        view({ takes }),
+        answer,
+      )
+      await click(button('Make 4 more takes'))
+      const under = container.querySelector('.effect-takes .takes-head')!.nextElementSibling
+      expect(under?.matches('.adopt-error')).toBe(true)
+      expect(under?.textContent).toBe(line)
+      expect(container.querySelectorAll('.effect-takes .adopt-error')).toHaveLength(1)
+    })
+  }
+})
+
 describe('the chosen clip is gone', () => {
   it('says the studio is not running when Choose again reaches none', async () => {
     const unreached = () => Promise.reject(new TypeError('Failed to fetch'))
