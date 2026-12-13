@@ -2311,6 +2311,23 @@ describe('takes the upscaler could not bring', () => {
     expect(summary.upscaleNotice).toEqual({ count: 1, download: [weightsCommand(4)] })
   })
 
+  it('are read on their own for the notices, as the disk is now, with the run', async () => {
+    const s = await waitingTake()
+    expect(await s.takes.notices(s.file)).toEqual({
+      lookNotice: null,
+      upscaleNotice: { count: 1, download: [weightsCommand(4)] },
+      run: null,
+    })
+    s.download()
+    expect((await s.takes.notices(s.file))!.upscaleNotice).toEqual({ count: 1, download: [] })
+  })
+
+  it('has no notices to read for a project without images', async () => {
+    const s = await waitingTake()
+    writeFileSync(s.file, JSON.stringify(projectJson({})))
+    expect(await s.takes.notices(s.file)).toBeNull()
+  })
+
   /** A 4K take made and held in the upscaler; `release` lets it through. */
   async function heldTake(weightsThere: boolean) {
     let release = () => {}
@@ -2336,17 +2353,10 @@ describe('takes the upscaler could not bring', () => {
     }
     expect(seen).toBe(true)
     const summary = (await readImages(s.root, await openProjectOk(s.file), [], weights))!
-    const making = await s.takes.making(s.file)
     release()
     await s.settled('inn')
-    return { ...summary, making, after: await s.takes.making(s.file) }
+    return summary
   }
-
-  it('list a take as being made until it has been upscaled or could not be', async () => {
-    const { making, after } = await heldTake(true)
-    expect(making.inn).toMatchObject({ takes: 0, bringing: 1 })
-    expect(after).toEqual({})
-  })
 
   it('do not include a take that is being upscaled now', async () => {
     const summary = await heldTake(true)

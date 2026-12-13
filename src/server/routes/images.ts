@@ -132,6 +132,12 @@ export function imagesRoutes(c: RouteContext) {
     '/api/images/take-times': {
       GET: guard(async () => Response.json(await takeFigures(projectFile))),
     },
+    '/api/images/notices': {
+      GET: guard(async () => {
+        const notices = await imageTakes.notices(projectFile)
+        return notices ? Response.json(notices) : notFound()
+      }),
+    },
     '/api/images/model-state': {
       GET: guard(async () => Response.json(await imageTakes.modelState(projectFile))),
     },

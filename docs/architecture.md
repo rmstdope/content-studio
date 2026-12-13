@@ -1723,7 +1723,19 @@ listed size changes. A take never brought that needs the upscaler is not an old 
 notice, but a notice of its own above the act's images and each image's page. While the weights it
 needs are missing it says so with their download commands; once they are there it offers **Bring
 them to the game**, which is Bring all (that also takes these images, unless weights are still to
-be downloaded; while any are, all the waiting images wait for that one download). A take being upscaled now is not waiting unless its weights are missing, and the page reads the project again when a take lands. `CONTENT_STUDIO_FAKE_IMAGES=1` puts a stand-in in its place.
+be downloaded; while any are, all the waiting images wait for that one download). A take being upscaled now is not waiting unless its weights are missing.
+
+**The notices' own reading** (as-op8g; `useImageNotices`, `LookNotice.tsx`, `GET /api/images/notices`,
+`ImageTakes.notices`; mockups `docs/ui/as-op8g-*.html`). The page does not take the two notices or
+the run from the project summary: `GET /api/images/notices` answers them as the disk is now
+(`{ lookNotice, upscaleNotice, run }`), and the notice component is the only one that reads it, so
+no other hook has to know the notices exist. It is read afresh each time an act's or an image's page
+is reached (keyed by that page, nothing kept, nothing shown until it is back), then every 3 s while
+the page shows (every second while a run goes), so takes that land, an upscaler download and an
+agent's work are seen. A failed read shows "Couldn't check whether every take has reached the
+game." with Try again in place of the notices, and is not repeated by itself. When what it says
+changes, the page reads the project, takes and patches again for the "Old look" tags. The project
+summary still carries `lookNotice` and `upscaleNotice` for Bring all and for agents. `CONTENT_STUDIO_FAKE_IMAGES=1` puts a stand-in in its place.
 
 **The game's look** (as-yag.5; `core/imageLook.ts`, `core/imagePixels.ts`, `services/png.ts`). The
 game's version of a take is the model's stored picture (`<n>.png`, never changed) brought to the
@@ -1875,7 +1887,7 @@ new press or a hand start on an image of the act, and a quit forgets it.
 `GET` and `POST /api/images/:id/takes` (`{ count, model? }` 1 to 10, or `{ retry }`), `PUT /api/image-model`, `GET /api/images/:id/takes/:n`
 (the model's picture), `…/:n/game` (the game's version), `DELETE` it (drop), `POST …/takes/:n/seen`, `POST /api/images/:id/choose` (`{ n }`),
 `/unchoose`, `/accept`, `/unaccept`, `/stop`, `GET /api/images/:id/current`, `GET /api/images/making` and
-`GET`/`POST /api/images/bring-all`, `GET /api/image-acts/:id` (for an agent: one act's images, each with its status, the ids of the patches and named areas still to do on the take in the game, and why it is out of date), `GET /api/images/take-times`, `GET /api/images/model-state`, `GET /api/images/motion` (the project's motion renderer, below) and `POST /api/image-acts/:id/make-all` and
+`GET`/`POST /api/images/bring-all`, `GET /api/images/notices` (the notices above an act's images and the run), `GET /api/image-acts/:id` (for an agent: one act's images, each with its status, the ids of the patches and named areas still to do on the take in the game, and why it is out of date), `GET /api/images/take-times`, `GET /api/images/model-state`, `GET /api/images/motion` (the project's motion renderer, below) and `POST /api/image-acts/:id/make-all` and
 `/stop`; every change from
 the studio's own page only.
 

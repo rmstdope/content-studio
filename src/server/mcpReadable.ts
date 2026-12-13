@@ -78,6 +78,7 @@ export const READABLE: readonly Readable[] = [
   state('Images', '/api/images/take-times', 'how long image takes took here'),
   state('Images', '/api/images/model-state', 'the image model and its state'),
   state('Images', '/api/images/bring-all', 'the run that brings every image in'),
+  state('Images', '/api/images/notices', "the notices above an act's images"),
   state(
     'Images',
     '/api/image-acts/:id',

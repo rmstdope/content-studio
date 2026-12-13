@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { FineTunesView, UseFineTuneAnswer } from '../../core/imageFineTunes'
 import type { ImagePatchesView, PatchArea } from '../../core/imagePatches'
-import type { ImageMakingSummary, ImageTakesView, LookRunView } from '../../core/imageTakes'
+import type { ImageMakingSummary, ImageNotices, ImageTakesView } from '../../core/imageTakes'
 import type { EditModelId } from '../../core/imageModels'
 import type { FineTuneAnswer, FineTuneRequest } from '../../services/imageFineTunes'
 import type { ImagePatchAnswer, PatchMakeRequest } from '../../services/imagePatches'
@@ -168,16 +168,6 @@ export function useSetStyleField(field: StyleField) {
   }))
 }
 
-/** Whether `next` has a take that is done with being brought to the look and `before` had not. */
-function takeLanded(
-  before: ImageTakesView | ProjectFailure,
-  next: ImageTakesView | ProjectFailure,
-): boolean {
-  if (!('takes' in before) || !('takes' in next)) return false
-  const done = new Set(before.takes.filter((t) => t.look !== 'bringing').map((t) => t.n))
-  return next.takes.some((t) => t.look !== 'bringing' && !done.has(t.n))
-}
-
 /** An image's takes as its page shows them; polled while any is being made. */
 export function useImageTakes(imageId: string) {
   const client = useQueryClient()
@@ -187,12 +177,6 @@ export function useImageTakes(imageId: string) {
       const view = await getJson<ImageTakesView | ProjectFailure>(
         `/api/images/${encodeURIComponent(imageId)}/takes`,
       )
-      // A take brought, or one that could not be, changes the notices above the images, which the
-      // project carries.
-      const before = client.getQueryData<ImageTakesView | ProjectFailure>(['image-takes', imageId])
-      if (before && takeLanded(before, view)) {
-        void client.invalidateQueries({ queryKey: ['project'] })
-      }
       // Every read of the takes may carry a take just finished, which is a new time figure.
       void client.invalidateQueries({ queryKey: ['image-take-times'] })
       return view
@@ -205,12 +189,32 @@ export function useImageTakes(imageId: string) {
   })
 }
 
-/** The run that brings the images to the game's new look; polled while it goes, so a reload picks it up. */
-export function useLookRun() {
+/**
+ * How long after a reading of the notices the next is made: a second while a run goes, else a few,
+ * so a take that lands, a download or an agent's change is seen. Never after a failed check, whose
+ * line stays until Try again.
+ */
+export function noticesEvery(reading: {
+  data: ImageNotices | undefined
+  errorUpdatedAt: number
+  dataUpdatedAt: number
+}): number | false {
+  if (reading.errorUpdatedAt > reading.dataUpdatedAt) return false
+  return reading.data?.run?.running ? 1000 : 3000
+}
+
+/**
+ * The notices above an act's images, read for one page (`page` names it) and nothing kept of them
+ * once it is left, so each arrival shows only what has just been checked. No other hook has to
+ * know of them: they are read again as long as they show.
+ */
+export function useImageNotices(page: string) {
   return useQuery({
-    queryKey: ['look-run'],
-    queryFn: () => getJson<LookRunView | null>('/api/images/bring-all'),
-    refetchInterval: (query) => (query.state.data?.running ? 1000 : false),
+    queryKey: ['image-notices', page],
+    queryFn: () => getJson<ImageNotices>('/api/images/notices'),
+    gcTime: 0,
+    staleTime: 0,
+    refetchInterval: (query) => noticesEvery(query.state),
   })
 }
 
@@ -225,38 +229,19 @@ export function useBringAll() {
       }
       return (await response.json()) as NonNullable<ImageTakesAnswer>
     },
-    onSettled: () =>
-      Promise.all([
-        client.invalidateQueries({ queryKey: ['look-run'] }),
-        client.invalidateQueries({ queryKey: ['project'] }),
-      ]),
+    onSettled: () => client.invalidateQueries({ queryKey: ['image-notices'] }),
   })
 }
 
 /** What is being made for each image of the project, for the lists' status; polled meanwhile. */
 export function useImageMaking() {
-  const client = useQueryClient()
   return useQuery({
     queryKey: ['image-making'],
-    queryFn: async () => {
-      type Making = Record<string, ImageMakingSummary>
-      const making = await getJson<Making>('/api/images/making')
-      const left = (of: Making) =>
-        Object.values(of).reduce((sum, image) => sum + onItsWay(image), 0)
-      // A take that has landed may wait for the upscaler, which the project's notice says.
-      const before = client.getQueryData<Making>(['image-making'])
-      if (before && left(making) < left(before)) {
-        void client.invalidateQueries({ queryKey: ['project'] })
-      }
-      return making
-    },
+    queryFn: () => getJson<Record<string, ImageMakingSummary>>('/api/images/making'),
     refetchInterval: (query) =>
-      Object.values(query.state.data ?? {}).some((m) => onItsWay(m) > 0) ? 3000 : false,
+      Object.values(query.state.data ?? {}).some((m) => m.takes > 0) ? 3000 : false,
   })
 }
-
-/** How many takes of an image are waiting, being made or still being brought to the look. */
-const onItsWay = (image: ImageMakingSummary) => image.takes + (image.bringing ?? 0)
 
 /** Setup's image model, how each model stands, and whether images can be made now. */
 export function useImageModelState() {

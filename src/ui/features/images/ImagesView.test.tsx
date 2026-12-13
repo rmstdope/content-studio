@@ -198,7 +198,13 @@ function render(
       ...over,
     })
   }
-  client.setQueryData(['look-run'], run)
+  // The notices are checked by the page itself; here the check is back, saying what `shown` does.
+  if (shown.images && route.view === 'images') {
+    const { lookNotice, upscaleNotice } = shown.images
+    const at = route.page === 'image' ? `/${route.image}` : '/'
+    const act = route.page === 'act' ? route.part : 'act1'
+    client.setQueryData(['image-notices', `${act}${at}`], { lookNotice, upscaleNotice, run })
+  }
   seed?.(client)
   if (modelState) {
     const whole = { download: 'whole', failed: false }
@@ -977,7 +983,11 @@ describe('the game’s look', () => {
     expect(stillRead()).toHaveLength(3)
     // the studio forgets a run that brought every image, so the next poll reads null
     await act_(async () => {
-      client.setQueryData(['look-run'], null)
+      client.setQueryData(['image-notices', 'act1/inn'], {
+        lookNotice: null,
+        upscaleNotice: null,
+        run: null,
+      })
       await new Promise((done) => setTimeout(done, 0))
     })
     expect(stillRead()).toEqual([])
@@ -1531,7 +1541,6 @@ describe('the named areas the game declares', () => {
       defaultOptions: { queries: { retry: false, enabled: false } },
     })
     client.setQueryData(['image-making'], {})
-    client.setQueryData(['look-run'], null)
     const container = document.createElement('div')
     document.body.append(container)
     const root = createRoot(container)

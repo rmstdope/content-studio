@@ -27,6 +27,7 @@ import {
   type ImageMakingSummary,
   type ImageMakingView,
   type ImageManifest,
+  type ImageNotices,
   type ImageTakesView,
   type LookRunView,
   type ImageTakeView,
@@ -174,6 +175,11 @@ export interface ImageTakes {
   bringAll(projectFile: string): Promise<ImageTakesAnswer>
   /** The run that brings pictures to a new look, as the page polls it; null when none is to be shown. */
   lookRun(projectFile: string): LookRunView | null
+  /**
+   * The notices above an act's images as the disk is now, with the run; null when the project
+   * cannot be read or has no images.
+   */
+  notices(projectFile: string): Promise<ImageNotices | null>
   /** Records that a take has been shown on the right once. */
   markSeen(projectFile: string, id: string, n: number): Promise<ImageTakesAnswer>
   /** What is being made in the project, by image, for the lists' status. */
@@ -1287,16 +1293,10 @@ export function createImageTakes({
       const ids = new Set(Object.keys(ofEntries))
       for (const key of stoppedCount.keys())
         if (key.startsWith(prefix)) ids.add(key.slice(prefix.length))
-      // A take made is still on its way while it is brought to the look, which may yet fail.
-      const marked = engine.marked(projectFile)
-      for (const id of Object.keys(marked)) ids.add(id)
       for (const id of ids) {
         const { takes, left, failed } = ofEntries[id] ?? { takes: 0, left: 0, failed: 0 }
         const stopped = stoppedCount.get(`${prefix}${id}`) ?? 0
-        const bringing = marked[id]
-        if (takes || failed || stopped || bringing) {
-          summary[id] = { takes, left, failed, stopped, ...(bringing && { bringing }) }
-        }
+        if (takes || failed || stopped) summary[id] = { takes, left, failed, stopped }
       }
       return summary
     },
@@ -1311,6 +1311,19 @@ export function createImageTakes({
 
     lookRun(projectFile) {
       return lookRuns.get(projectFile) ?? null
+    },
+
+    async notices(projectFile) {
+      // The run is copied before the disk is read: it is changed in place, and one that ends while
+      // the disk is read must not be answered as over beside the notices from before its end.
+      const going = lookRuns.get(projectFile)
+      const run = going ? { ...going, failed: [...going.failed] } : null
+      const opened = await openProject(projectFile)
+      if (!opened.ok || !opened.project.images) return null
+      const summary = await readImages(dirname(projectFile), opened.project, [], upscalerDir)
+      if (!summary) return null
+      const { lookNotice, upscaleNotice } = summary
+      return { lookNotice, upscaleNotice, run }
     },
 
     async bringAll(projectFile) {

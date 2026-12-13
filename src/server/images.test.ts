@@ -325,6 +325,11 @@ describe('the image takes routes', () => {
     expect((await send('POST', '/api/images/take-times')).status).not.toBe(200)
   })
 
+  it('answers the notices above an act’s images, on their own', async () => {
+    const answer = await fetch(new URL('/api/images/notices', studio.url))
+    expect(await answer.json()).toEqual({ lookNotice: null, upscaleNotice: null, run: null })
+  })
+
   it('answers 400 to a remake body that is not { count, marks }, and 409 when nothing needs remaking', async () => {
     expect(
       (await send('POST', '/api/images/inn/patches/remake', { count: 9, marks: {} })).status,

@@ -1,5 +1,6 @@
 import type { Chosen } from './lockRead'
 import { z } from 'zod'
+import type { ImagesSummary } from './images'
 import { outOfDateReasons, type ChosenEntry, type MadeFrom } from './images'
 import { IMAGE_MODEL_IDS, MAX_IMAGE_SIDE, type ImageModelId } from './imageModels'
 import { DEFAULT_TAKE_LONG_SIDE } from './takeLongSide'
@@ -262,8 +263,6 @@ export interface ImageMakingSummary {
   failed: number
   /** Takes of the image stopped since the studio started (only grows; with a stop the image is listed). */
   stopped: number
-  /** Takes of the image made and still being brought to the look; absent when none. */
-  bringing?: number
 }
 
 /**
@@ -307,4 +306,9 @@ export interface LookRunView {
   done: number
   /** Images that could not be brought, with why. */
   failed: { id: string; reason: 'missing' | string }[]
+}
+
+/** The notices above an act's images as the disk is now, with the run that may be going. */
+export type ImageNotices = Pick<ImagesSummary, 'lookNotice' | 'upscaleNotice'> & {
+  run: LookRunView | null
 }
