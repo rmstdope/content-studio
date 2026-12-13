@@ -70,8 +70,10 @@ describe('the project is read again when a take lands, for the notices above the
       { inn: { takes: 2 } },
       { inn: { takes: 2 } },
       { inn: { takes: 1 } },
+      // still being upscaled: not landed yet
+      { inn: { takes: 0, bringing: 1 } },
       {},
     ])
-    expect(seen).toEqual([0, 0, 1, 2])
+    expect(seen).toEqual([0, 0, 1, 1, 2])
   })
 })

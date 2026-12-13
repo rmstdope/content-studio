@@ -335,11 +335,13 @@ describe('a chosen patch across a new look', () => {
     mkdirSync(weights, { recursive: true })
     writeFileSync(join(weights, UPSCALER_WEIGHTS[4].file), '')
     expect(await s.patches.make(s.file, 'inn', 'door', { count: 1, area })).toEqual({ ok: true })
-    for (let i = 0; i < 400; i++) {
+    let seen = false
+    for (let i = 0; i < 400 && !seen; i++) {
       const view = (await s.patches.view(s.file, 'inn')) as ImagePatchesView
-      if (view.patches[0]!.takes.some((t) => t.look === 'bringing')) break
-      await new Promise((resolve) => setTimeout(resolve, 5))
+      seen = view.patches[0]!.takes.some((t) => t.look === 'bringing')
+      if (!seen) await new Promise((resolve) => setTimeout(resolve, 5))
     }
+    expect(seen).toBe(true)
     const opened = await openProject(s.file)
     if (!opened.ok) throw new Error('project')
     const summary = await readImages(root, opened.project, [], weights)

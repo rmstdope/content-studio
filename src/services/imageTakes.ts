@@ -1287,10 +1287,16 @@ export function createImageTakes({
       const ids = new Set(Object.keys(ofEntries))
       for (const key of stoppedCount.keys())
         if (key.startsWith(prefix)) ids.add(key.slice(prefix.length))
+      // A take made is still on its way while it is brought to the look, which may yet fail.
+      const marked = engine.marked(projectFile)
+      for (const id of Object.keys(marked)) ids.add(id)
       for (const id of ids) {
         const { takes, left, failed } = ofEntries[id] ?? { takes: 0, left: 0, failed: 0 }
         const stopped = stoppedCount.get(`${prefix}${id}`) ?? 0
-        if (takes || failed || stopped) summary[id] = { takes, left, failed, stopped }
+        const bringing = marked[id]
+        if (takes || failed || stopped || bringing) {
+          summary[id] = { takes, left, failed, stopped, ...(bringing && { bringing }) }
+        }
       }
       return summary
     },

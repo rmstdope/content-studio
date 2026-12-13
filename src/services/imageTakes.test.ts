@@ -2328,16 +2328,25 @@ describe('takes the upscaler could not bring', () => {
       writeFileSync(join(weights, UPSCALER_WEIGHTS[4].file), '')
     }
     await s.takes.make(s.file, 'inn', { count: 1 })
-    for (let i = 0; i < 400; i++) {
+    let seen = false
+    for (let i = 0; i < 400 && !seen; i++) {
       const view = await s.takes.view(s.file, 'inn')
-      if (view && 'takes' in view && view.takes[0]?.look === 'bringing') break
-      await new Promise((resolve) => setTimeout(resolve, 5))
+      seen = Boolean(view && 'takes' in view && view.takes[0]?.look === 'bringing')
+      if (!seen) await new Promise((resolve) => setTimeout(resolve, 5))
     }
+    expect(seen).toBe(true)
     const summary = (await readImages(s.root, await openProjectOk(s.file), [], weights))!
+    const making = await s.takes.making(s.file)
     release()
     await s.settled('inn')
-    return summary
+    return { ...summary, making, after: await s.takes.making(s.file) }
   }
+
+  it('list a take as being made until it has been upscaled or could not be', async () => {
+    const { making, after } = await heldTake(true)
+    expect(making.inn).toMatchObject({ takes: 0, bringing: 1 })
+    expect(after).toEqual({})
+  })
 
   it('do not include a take that is being upscaled now', async () => {
     const summary = await heldTake(true)

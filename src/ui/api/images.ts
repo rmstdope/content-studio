@@ -241,8 +241,9 @@ export function useImageMaking() {
     queryFn: async () => {
       type Making = Record<string, ImageMakingSummary>
       const making = await getJson<Making>('/api/images/making')
-      const left = (of: Making) => Object.values(of).reduce((sum, image) => sum + image.takes, 0)
-      // A take that left the queue may wait for the upscaler, which the project's notice says.
+      const left = (of: Making) =>
+        Object.values(of).reduce((sum, image) => sum + onItsWay(image), 0)
+      // A take that has landed may wait for the upscaler, which the project's notice says.
       const before = client.getQueryData<Making>(['image-making'])
       if (before && left(making) < left(before)) {
         void client.invalidateQueries({ queryKey: ['project'] })
@@ -250,9 +251,12 @@ export function useImageMaking() {
       return making
     },
     refetchInterval: (query) =>
-      Object.values(query.state.data ?? {}).some((m) => m.takes > 0) ? 3000 : false,
+      Object.values(query.state.data ?? {}).some((m) => onItsWay(m) > 0) ? 3000 : false,
   })
 }
+
+/** How many takes of an image are waiting, being made or still being brought to the look. */
+const onItsWay = (image: ImageMakingSummary) => image.takes + (image.bringing ?? 0)
 
 /** Setup's image model, how each model stands, and whether images can be made now. */
 export function useImageModelState() {

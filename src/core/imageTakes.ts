@@ -262,6 +262,8 @@ export interface ImageMakingSummary {
   failed: number
   /** Takes of the image stopped since the studio started (only grows; with a stop the image is listed). */
   stopped: number
+  /** Takes of the image made and still being brought to the look; absent when none. */
+  bringing?: number
 }
 
 /**
