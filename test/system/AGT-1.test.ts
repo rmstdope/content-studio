@@ -30,6 +30,7 @@ const states = (job: string) => [
   // Setup, with the changes and the spending.
   '/api/project',
   '/api/setup',
+  '/api/settings',
   '/api/models',
   '/api/changes',
   `/api/jobs/${job}`,
