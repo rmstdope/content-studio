@@ -34,7 +34,7 @@ import { changePatchBoard, patchBoardKey } from './imagePatchGame'
 import type { ImageGenerator, ImageReady, ImageRequest } from './images'
 import { fakePng } from './imagesFake'
 import { cropPixels, editWindow } from '../core/imagePixels'
-import { decodePng, encodePng, encodeTransparentPng } from './png'
+import { decodePng, encodePng, encodeTransparentPng, pngSize } from './png'
 import { GPU } from './gpu'
 import { createSerial, type Serial } from './serial'
 import { refreshDialog } from './refresh'
@@ -1639,6 +1639,19 @@ describe('remaking patches on a new take', () => {
       patches: [{ id: 'door', takes: [{ area: earlierArea }] }, { id: 'sign' }],
     })
     expect(requests).toHaveLength(1)
+  })
+
+  it('patches a take painted larger than its siblings, in that take’s own pixels', async () => {
+    const { root, file, patches, requests, settled } = setup()
+    writeFileSync(join(root, TAKE), fakePng(1920, 1200, 9))
+    const mark = { x: 800, y: 500, width: 100, height: 100 }
+    await patches.make(file, 'inn', 'door', { count: 1, area: mark })
+    await settled('door')
+    expect(requests[0]).toMatchObject({ width: 464, height: 464 })
+    expect(pngSize(readFileSync(join(root, FOLDER, '1.png')))).toEqual({
+      width: 1920,
+      height: 1200,
+    })
   })
 
   it('falls back to an older earlier take when the newest one is gone from the board', async () => {
