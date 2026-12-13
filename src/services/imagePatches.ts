@@ -12,7 +12,7 @@ import {
 } from '../core/imageModels'
 import { isCropped, type Pixels } from '../core/imagePixels'
 import { createKeptReader } from './keptRead'
-import { ImageManifestSchema, type ImageManifest } from '../core/imageTakes'
+import { ImageBoardSchema, ImageManifestSchema, type ImageManifest } from '../core/imageTakes'
 import {
   checkPatchArea,
   planRemake,
@@ -32,7 +32,7 @@ import type { ManifestPatch, PatchRow } from '../core/images'
 import { resolveInRoot } from '../core/paths'
 import { readResource, refusalAnswer, writeOrRefuse } from './files'
 import { freeGpu, gpuQueue } from './gpu'
-import { IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
+import { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
 import {
   boardText,
   patchBoardKey,
@@ -537,6 +537,13 @@ export function createImagePatches({
       boards[patch.id] = read.board
     }
     const here = image.base === null ? null : await takePicture(image, image.base)
+    const imageBoard = await readResource(
+      image.root,
+      `${IMAGE_BOARD_DIR}/${image.id}.json`,
+      ImageBoardSchema,
+      [],
+    )
+    const sizes = imageBoard === 'missing' || imageBoard === 'invalid' ? [] : imageBoard.takes
     for (const patch of image.row.patches) {
       const found = patchOf(image, patch)
       const { board, entries, marked, also: failedHere } = reads.get(patch.id)!
@@ -553,8 +560,11 @@ export function createImagePatches({
         .find((t) => t !== undefined)
       if (was) {
         // Takes may differ in size (`images.takeSize`): the mark is brought into this take's pixels.
-        // A patch take is as big as the image take it was painted on.
-        const then = await pictureSize(image.root, `${found.folder}/${was.n}.png`)
+        // The image board knows its takes' sizes; a dropped one has left it, and there the patch
+        // take's picture, as big as the take it was painted on, says.
+        const then =
+          sizes.find((t) => t.n === was.base) ??
+          (await pictureSize(image.root, `${found.folder}/${was.n}.png`))
         earlier[patch.id] = then && here ? scaleArea(was.area, then, here) : was.area
       }
       const choice =

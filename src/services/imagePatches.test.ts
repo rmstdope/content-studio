@@ -1629,7 +1629,12 @@ describe('remaking patches on a new take', () => {
   it('brings an area chosen on a take of another size into the pixels of this one', async () => {
     const { root, file, patches, requests, settled } = setup()
     chosenEarlier(root, ['door'], { x: 64, y: 64, width: 192, height: 192 })
-    // The earlier take is twice as large as this one (256): its patch picture says so.
+    // The earlier take, twice as large as this one (256), has been dropped from the image board:
+    // its patch picture says how large it was.
+    const board = join(root, IMAGE_BOARD)
+    const boarded = JSON.parse(readFileSync(board, 'utf8'))
+    boarded.takes = boarded.takes.filter((t: { n: number }) => t.n !== 2)
+    writeFileSync(board, JSON.stringify(boarded))
     writeFileSync(join(root, FOLDER, '1.png'), fakePng(512, 512, 1))
     const view = (await patches.view(file, 'inn')) as ImagePatchesView
     expect(view.remake.earlier).toEqual({ door: earlierArea })
@@ -1639,6 +1644,17 @@ describe('remaking patches on a new take', () => {
       patches: [{ id: 'door', takes: [{ area: earlierArea }] }, { id: 'sign' }],
     })
     expect(requests).toHaveLength(1)
+  })
+
+  it('reads an earlier take’s size from the image board, without its patch picture', async () => {
+    const { root, file, patches } = setup()
+    chosenEarlier(root, ['door'], { x: 64, y: 64, width: 192, height: 192 })
+    const board = join(root, IMAGE_BOARD)
+    const was = JSON.parse(readFileSync(board, 'utf8'))
+    Object.assign(was.takes[0], { width: 512, height: 512 })
+    writeFileSync(board, JSON.stringify(was))
+    const view = (await patches.view(file, 'inn')) as ImagePatchesView
+    expect(view.remake.earlier).toEqual({ door: earlierArea })
   })
 
   it('patches a take painted larger than its siblings, in that take’s own pixels', async () => {
