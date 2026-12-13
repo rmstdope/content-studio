@@ -1,0 +1,498 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      The upscaler finishes downloading while you&#39;re on the page: does the notice see it? · The
+      notices above an act&#39;s images always match the disk
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        border-radius: 10px;
+        padding: 16px;
+        max-width: 760px;
+      }
+      .cs .crumb {
+        color: #8a90a0;
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+      .cs h2 {
+        margin: 0 0 12px;
+        font-size: 18px;
+      }
+      .cs .notice {
+        border: 1px solid #5a4a1e;
+        background: #2d2412;
+        border-radius: 8px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .cs .notice.err {
+        border-color: #6b2a2a;
+        background: #2a1414;
+      }
+      .cs .notice strong {
+        color: #ffc24b;
+      }
+      .cs .notice.err strong {
+        color: #ff8a8a;
+      }
+      .cs code {
+        display: block;
+        margin-top: 6px;
+        background: #11131b;
+        padding: 4px 8px;
+        border-radius: 5px;
+        font-size: 12px;
+        color: #c7ccd6;
+        overflow-wrap: anywhere;
+      }
+      .cs .btn {
+        border: 0;
+        border-radius: 8px;
+        padding: 7px 12px;
+        font-weight: 600;
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        color: #1a0a02;
+        white-space: nowrap;
+      }
+      .cs .btn.plain {
+        background: #1b1e2a;
+        color: #eceef3;
+        border: 1px solid #333a4d;
+      }
+      .cs .btn.off {
+        opacity: 0.4;
+      }
+      .cs .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+        gap: 8px;
+      }
+      .cs .tile {
+        height: 60px;
+        border-radius: 6px;
+        background: #161925;
+        border: 1px solid #232838;
+        font-size: 11px;
+        color: #8a90a0;
+        padding: 6px;
+      }
+      .cs.steps {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .cs .lbl {
+        margin: 0 0 6px;
+        color: #ff9a6b;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .cs .ctx {
+        margin: 0;
+        color: #8a90a0;
+        font-size: 12px;
+      }
+      .cs .ghost {
+        border: 1px dashed #333a4d;
+        border-radius: 8px;
+        padding: 10px;
+        color: #5d6375;
+        font-size: 12px;
+        margin-bottom: 10px;
+      }
+      .cs .wrong {
+        outline: 2px solid #ff4f4f;
+        outline-offset: 2px;
+        border-radius: 8px;
+      }
+      .cs .why {
+        color: #ff8a8a;
+        font-size: 12px;
+        margin: -4px 0 10px;
+      }
+    </style>
+
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">The notices above an act&#39;s images always match the disk</div>
+        <h1 class="ux-heading">
+          The upscaler finishes downloading while you&#39;re on the page: does the notice see it?
+        </h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — It watches while the commands show<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Only when you come back
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — It watches while the commands show<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">
+            while the download command is shown, the studio looks at the disk every few seconds
+          </p>
+          <p class="ux-why">
+            Recommended: you ran the command the notice gave you, so the notice should move on
+            without a reload
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs steps">
+            <div>
+              <p class="lbl">You run the command in a terminal</p>
+              <div>
+                <div class="crumb">Images › Act 1</div>
+                <h2>Act 1</h2>
+                <div class="notice">
+                  <div>
+                    <strong>Waiting for the upscaler.</strong> 2 images have takes that can't reach
+                    the game: the upscaler for the game's pictures is not on this computer. Download
+                    it, once:<code>uv run worker/upscale.py --download</code>
+                  </div>
+                </div>
+                <div class="grid">
+                  <div class="tile">forest-gate</div>
+                  <div class="tile">old-mill</div>
+                  <div class="tile">river-bank</div>
+                  <div class="tile">tower-top</div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <p class="lbl">A few seconds after it finishes, no reload</p>
+              <div>
+                <div class="crumb">Images › Act 1</div>
+                <h2>Act 1</h2>
+                <div class="notice">
+                  <div>
+                    <strong>Waiting to be upscaled.</strong> 2 images have takes that have not
+                    reached the game yet.
+                  </div>
+                  <button class="btn">Bring them to the game</button>
+                </div>
+                <div class="grid">
+                  <div class="tile">forest-gate</div>
+                  <div class="tile">old-mill</div>
+                  <div class="tile">river-bank</div>
+                  <div class="tile">tower-top</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Only when you come back</h2>
+          <p class="ux-cost">
+            the command keeps showing after the download is done, until you reload or leave the page
+            and come back
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs steps">
+            <div>
+              <p class="lbl">You run the command in a terminal</p>
+              <div>
+                <div class="crumb">Images › Act 1</div>
+                <h2>Act 1</h2>
+                <div class="notice">
+                  <div>
+                    <strong>Waiting for the upscaler.</strong> 2 images have takes that can't reach
+                    the game: the upscaler for the game's pictures is not on this computer. Download
+                    it, once:<code>uv run worker/upscale.py --download</code>
+                  </div>
+                </div>
+                <div class="grid">
+                  <div class="tile">forest-gate</div>
+                  <div class="tile">old-mill</div>
+                  <div class="tile">river-bank</div>
+                  <div class="tile">tower-top</div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <p class="lbl">After it finishes: unchanged</p>
+              <div>
+                <div class="crumb">Images › Act 1</div>
+                <h2>Act 1</h2>
+                <div class="notice">
+                  <div>
+                    <strong>Waiting for the upscaler.</strong> 2 images have takes that can't reach
+                    the game: the upscaler for the game's pictures is not on this computer. Download
+                    it, once:<code>uv run worker/upscale.py --download</code>
+                  </div>
+                </div>
+                <div class="grid">
+                  <div class="tile">forest-gate</div>
+                  <div class="tile">old-mill</div>
+                  <div class="tile">river-bank</div>
+                  <div class="tile">tower-top</div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <p class="lbl">After a reload, or leaving and coming back</p>
+              <div>
+                <div class="crumb">Images › Act 1</div>
+                <h2>Act 1</h2>
+                <div class="notice">
+                  <div>
+                    <strong>Waiting to be upscaled.</strong> 2 images have takes that have not
+                    reached the game yet.
+                  </div>
+                  <button class="btn">Bring them to the game</button>
+                </div>
+                <div class="grid">
+                  <div class="tile">forest-gate</div>
+                  <div class="tile">old-mill</div>
+                  <div class="tile">river-bank</div>
+                  <div class="tile">tower-top</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
