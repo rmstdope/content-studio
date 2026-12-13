@@ -1,7 +1,6 @@
 import { chosenOf } from '../core/lockRead'
 import { rm } from 'node:fs/promises'
-import { figuresOf } from '../core/takeTimes'
-import { readTakeTimes, recordTakeTime } from './takeTimes'
+import { recordTakeTime, takeFigures } from './takeTimes'
 import { dirname, join } from 'node:path'
 import {
   DEFAULT_IMAGE_MODEL,
@@ -392,7 +391,7 @@ export function createImageTakes({
 
   /** What a take of a model is expected to take (seconds), as timed on this computer. */
   const secondsFor = async (projectFile: string) => {
-    const figures = figuresOf(await readTakeTimes(projectFile))
+    const figures = await takeFigures(projectFile)
     return (model: ImageModelId) => figures[model].seconds
   }
 
@@ -761,7 +760,7 @@ export function createImageTakes({
         main: state.main,
         states: state.states,
         ready: state.ready,
-        figures: figuresOf(await readTakeTimes(projectFile)),
+        figures: await takeFigures(projectFile),
       })
       if (plan.kind === 'not-ready') {
         return { ok: false, message: "Images can't be made yet. Setup says what is missing." }

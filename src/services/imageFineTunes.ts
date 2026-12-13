@@ -21,7 +21,7 @@ import { acceptableReasons } from '../core/images'
 import { takeSize } from '../core/imageTakes'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, type Problem } from '../core/project'
-import { figuresOf, timeKeyOfEdit } from '../core/takeTimes'
+import { timeKeyOfEdit } from '../core/takeTimes'
 import { readResource, writeOrRefuse } from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import { IMAGE_TAKES_DIR, readImages } from './imageLists'
@@ -36,7 +36,7 @@ import { decodePng, encodePng, pngSize } from './png'
 import { createKeptReader } from './keptRead'
 import { createSerial, type Serial } from './serial'
 import { createTakeEngine, type BoardAccess, type TakeEntry } from './takeEngine'
-import { recordTakeTime, readTakeTimes } from './takeTimes'
+import { recordTakeTime, takeFigures } from './takeTimes'
 import { openProject, type ProjectFailure } from './workspace'
 
 /** What a change to an image's fine-tunes answered: done, refused with a reason, or a file that cannot be used. */
@@ -390,7 +390,7 @@ export function createImageFineTunes({
         board.tunes,
       )
       const picture = await pictureSize(image)
-      const figures = figuresOf(await readTakeTimes(projectFile))
+      const figures = await takeFigures(projectFile)
       const problem = await makerProblem()
       const tunes: FineTuneView[] = []
       for (const t of board.tunes.filter((t) => t.base === image.base)) {

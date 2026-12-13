@@ -1,7 +1,7 @@
 import { chosenOf } from '../core/lockRead'
 import { rm } from 'node:fs/promises'
-import { figuresOf, timeKeyOfEdit } from '../core/takeTimes'
-import { readTakeTimes, recordTakeTime } from './takeTimes'
+import { timeKeyOfEdit } from '../core/takeTimes'
+import { recordTakeTime, takeFigures } from './takeTimes'
 import { dirname, join } from 'node:path'
 import {
   DEFAULT_EDIT_MODEL,
@@ -519,7 +519,7 @@ export function createImagePatches({
 
   /** Each patch's takes on the chosen take, and the area of its earlier choice; a failure when a board cannot be read. */
   async function workOf(image: Image) {
-    const figures = figuresOf(await readTakeTimes(image.projectFile))
+    const figures = await takeFigures(image.projectFile)
     const patches: PatchWorkView[] = []
     const earlier: Record<string, PatchArea> = {}
     const reads = new Map<string, TakeRead<Entry, PatchBoard, ReadonlySet<EditModelId>>>()
@@ -633,7 +633,7 @@ export function createImagePatches({
   ): Promise<RemakePressView | ProjectFailure | null> {
     const press = presses.get(`${image.projectFile}\0${image.id}`)
     if (!press) return null
-    const figures = figuresOf(await readTakeTimes(image.projectFile))
+    const figures = await takeFigures(image.projectFile)
     let total = 0
     let made = 0
     let running = 0

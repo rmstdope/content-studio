@@ -1,12 +1,8 @@
 import type { Chosen } from './lockRead'
 import { z } from 'zod'
 import { outOfDateReasons, type ChosenEntry, type MadeFrom } from './images'
-import {
-  DEFAULT_TAKE_LONG_SIDE,
-  IMAGE_MODEL_IDS,
-  MAX_IMAGE_SIDE,
-  type ImageModelId,
-} from './imageModels'
+import { IMAGE_MODEL_IDS, MAX_IMAGE_SIDE, type ImageModelId } from './imageModels'
+import { DEFAULT_TAKE_LONG_SIDE } from './takeLongSide'
 
 /**
  * The size a take is made at: the image's shape with the longer side `longSide` (the project's

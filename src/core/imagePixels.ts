@@ -1,5 +1,5 @@
 import type { Look, LookSize, Rgb } from './imageLook'
-import { marginScale } from './imageModels'
+import { marginScale } from './takeLongSide'
 
 /**
  * `Math`, looked up once. Reached through the global object, the loops over every pixel run dozens

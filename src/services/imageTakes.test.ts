@@ -274,6 +274,20 @@ describe('making takes', () => {
     expect(board.takes[0].madeFrom).toEqual((await row()).madeFrom)
   })
 
+  it('guesses what a larger take takes from its number of pixels', async () => {
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const { takes, file, settled } = setup(undefined, {}, gate, {
+      takeSize: { longSide: 2048 },
+    })
+    await takes.make(file, 'inn', { count: 1 })
+    const view = await takes.view(file, 'inn')
+    if (!view || !('making' in view)) throw new Error('no view')
+    expect(view.making[0]!.expected).toBe(80)
+    release()
+    await settled('inn')
+  })
+
   it('paints at the longer side the project file sets', async () => {
     const { takes, file, requests, settled, read } = setup(undefined, {}, undefined, {
       takeSize: { longSide: 1920 },

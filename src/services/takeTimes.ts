@@ -1,9 +1,10 @@
 import { dirname } from 'node:path'
 import { CACHE_DIR } from '../core/project'
-import { cleanTimes, recordTime, TakeTimesSchema } from '../core/takeTimes'
-import type { TakeTimes, TimeKey } from '../core/takeTimes'
+import { cleanTimes, figuresOf, recordTime, TakeTimesSchema } from '../core/takeTimes'
+import type { Figures, TakeTimes, TimeKey } from '../core/takeTimes'
 import { readResource, writeOrRefuse } from './files'
 import { createSerial } from './serial'
+import { openProject } from './workspace'
 
 /** Where the timings are kept: in the studio's cache, so they stay on this computer and are never committed. */
 export const TAKE_TIMES_FILE = `${CACHE_DIR}/take-times.json`
@@ -20,6 +21,16 @@ export async function readTakeTimes(projectFile: string): Promise<TakeTimes> {
     () => 'invalid' as const,
   )
   return read === 'missing' || read === 'invalid' ? {} : cleanTimes(read)
+}
+
+/**
+ * The figures of every thing timed for the project at `projectFile`, its guesses for takes of the
+ * size the project file sets (the default size when the file cannot be read).
+ */
+export async function takeFigures(projectFile: string): Promise<Figures> {
+  const opened = await openProject(projectFile)
+  const longSide = opened.ok ? opened.project.images?.takeSize?.longSide : undefined
+  return figuresOf(await readTakeTimes(projectFile), longSide)
 }
 
 /**
