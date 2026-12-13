@@ -45,6 +45,7 @@ import {
   renderPatchGame,
   restack,
 } from './imagePatchGame'
+import type { Upscaler } from './upscaler'
 import { downloadOf, type ImageGenerator } from './images'
 import { editStep, queuedAnswer } from './imageEditStep'
 import { takeOut } from './takeOut'
@@ -151,12 +152,15 @@ interface Entry extends TakeEntry {
  */
 export function createImagePatches({
   generator,
+  upscaler,
   queue = gpuQueue(),
   free = freeGpu,
   now = Date.now,
   newSeed = () => Math.floor(Math.random() * 2 ** 31),
 }: {
   generator: ImageGenerator
+  /** Makes a take smaller than the listed size larger on its way to the game. */
+  upscaler: Upscaler
   queue?: Serial
   /** Frees the GPU of the other workers before an edit (tests). */
   free?: () => void | Promise<void>
@@ -300,6 +304,7 @@ export function createImagePatches({
         { root: found.root, image: found.id, patch: found.patchId, base, n, under },
         found.look,
         found.row,
+        upscaler,
       ).catch(refusalAnswer('bringing the patch take to the look failed', (sentence) => sentence))
       if ('ok' in made || 'error' in made) return
       await changeBoard(found, (board) => {
@@ -904,6 +909,7 @@ export function createImagePatches({
             { root: found.root, image: id, patch, base: take.base, n, under: take.under },
             found.look,
             found.row,
+            upscaler,
           ).catch(
             refusalAnswer(
               'bringing the patch take to the look failed',

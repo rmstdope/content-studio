@@ -75,6 +75,8 @@ import { createImageHealth } from '../services/imageHealth'
 import { createImageTakes } from '../services/imageTakes'
 import { createMfluxGenerator } from '../services/images'
 import { createFakeImages } from '../services/imagesFake'
+import { sharedUpscaler } from '../services/upscaler'
+import { createFakeUpscaler } from '../services/upscalerFake'
 import { createWhisperWorker, type Transcriber } from '../services/transcriber'
 import { declaredLanguage } from '../core/project'
 import { cacheNameFor, loadProject, openProject, readPart } from '../services/workspace'
@@ -162,6 +164,7 @@ export function createContext({
   music,
   elevenlabs,
   images,
+  upscaler,
   effects,
   sceneRender,
   computer,
@@ -177,9 +180,16 @@ export function createContext({
   const imageGenerator =
     images ??
     (process.env.CONTENT_STUDIO_FAKE_IMAGES === '1' ? createFakeImages() : createMfluxGenerator())
-  const imagePatches = createImagePatches({ generator: imageGenerator })
+  const imageUpscaler =
+    upscaler ??
+    (process.env.CONTENT_STUDIO_FAKE_IMAGES === '1' ? createFakeUpscaler() : sharedUpscaler())
+  const imagePatches = createImagePatches({ generator: imageGenerator, upscaler: imageUpscaler })
   const imageHealth = createImageHealth()
-  const imageTakes = createImageTakes({ generator: imageGenerator, health: imageHealth })
+  const imageTakes = createImageTakes({
+    generator: imageGenerator,
+    upscaler: imageUpscaler,
+    health: imageHealth,
+  })
   const imageFineTunes = createImageFineTunes({ generator: imageGenerator, takes: imageTakes })
   const musicGenerator = music ?? sharedMusic(projectFile)
   const effectGenerator = effects ?? sharedEffects(musicGenerator)

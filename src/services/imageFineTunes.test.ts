@@ -27,6 +27,7 @@ import type { ImageGenerator, ImageRequest } from './images'
 import { fakePng } from './imagesFake'
 import { decodePng, encodePng } from './png'
 import { createSerial, type Serial } from './serial'
+import { createFakeUpscaler } from './upscalerFake'
 
 const images = {
   from: { part: 'tts/{part}/images.json' },
@@ -121,8 +122,8 @@ function setup({
   }
   let seed = 10
   const deps = { generator, queue, free: () => {}, newSeed: () => seed++ }
-  const takes = createImageTakes(deps)
-  const patches = createImagePatches(deps)
+  const takes = createImageTakes({ ...deps, upscaler: createFakeUpscaler() })
+  const patches = createImagePatches({ ...deps, upscaler: createFakeUpscaler() })
   const tunes = createImageFineTunes({ ...deps, takes })
   async function settled(): Promise<FineTunesView> {
     for (let i = 0; i < 400; i++) {

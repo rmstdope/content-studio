@@ -1,0 +1,164 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { readFile, rm, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { LookSize } from '../core/imageLook'
+import type { Pixels } from '../core/imagePixels'
+import {
+  UPSCALER_HOME,
+  UPSCALER_WEIGHTS,
+  upscaledSize,
+  upscaleFactor,
+  type UpscaleFactor,
+} from '../core/upscale'
+import { GPU, gpuQueue, holdGpu, onGpuFree } from './gpu'
+import { createLineWorker } from './lineWorker'
+import type { Serial } from './serial'
+
+/** Makes a picture larger for the game. Behind an interface, so tests use a fake. */
+export interface Upscaler {
+  /**
+   * `picture` upscaled with the factor's weights and brought to exactly `size`, opaque. The same
+   * picture and size give the same bytes. Rejects with the sentence saying why it cannot.
+   */
+  upscale(picture: Pixels, factor: UpscaleFactor, size: LookSize): Promise<Pixels>
+}
+
+/** The folder of the upscaler's weights (`UPSCALER_HOME`); no setting moves it. */
+export const UPSCALER_DIR = join(homedir(), '.cache', 'realesrgan')
+
+/** The worker script, run with uv (which installs torch and spandrel the first time). */
+export const UPSCALE_WORKER = join(import.meta.dir, '../../worker/upscale.py')
+
+/** Why the factor's weights cannot be used from `dir`, or null when they are there. */
+export function missingUpscaler(dir: string, factor: UpscaleFactor): string | null {
+  const { file } = UPSCALER_WEIGHTS[factor]
+  if (existsSync(join(dir, file))) return null
+  return `The upscaler is not on this computer: ${file} is missing from ${UPSCALER_HOME}. Setup says how to download it.`
+}
+
+/**
+ * `picture` as large as `size` needs before it is cut and brought to the look: itself when it is
+ * already that large, else upscaled.
+ */
+export async function enlargeFor(
+  upscaler: Upscaler,
+  picture: Pixels,
+  size: LookSize,
+): Promise<Pixels> {
+  const factor = upscaleFactor(picture, size)
+  return factor === null ? picture : upscaler.upscale(picture, factor, upscaledSize(picture, size))
+}
+
+/** How many answers are kept: a patch's take upscales the image's take and the painted one. */
+const KEPT = 2
+
+/**
+ * A Real-ESRGAN worker (worker/upscale.py), started on first use and kept until an image take
+ * needs the memory. Pictures wait their turn on the GPU queue. Its last answers are kept, since
+ * every patch of an image upscales the image's take again. `command` replaces the worker, `dir`
+ * the folder of the weights, `hasUv` the check for uv (tests).
+ */
+export function createRealEsrganUpscaler({
+  command = ['uv', 'run', '--quiet', '--script', UPSCALE_WORKER],
+  timeoutMs = 30 * 60_000,
+  dir = UPSCALER_DIR,
+  queue = gpuQueue(),
+  hasUv = () => Bun.which('uv') !== null,
+}: {
+  command?: string[]
+  timeoutMs?: number
+  dir?: string
+  queue?: Serial
+  hasUv?: () => boolean
+} = {}): Upscaler & { close(): Promise<void> } {
+  const worker = createLineWorker({
+    name: 'The upscaler',
+    command,
+    timeoutMs,
+    couldNotStart: (why) => `The upscaler could not start (${why}). It needs uv.`,
+    killed:
+      'The upscaler was stopped by the computer, most likely because it ran out of memory. Close other programs, then try again.',
+  })
+  const kept = new Map<string, Pixels>()
+
+  async function run(picture: Pixels, factor: UpscaleFactor, size: LookSize): Promise<Pixels> {
+    const id = randomUUID()
+    const input = join(tmpdir(), `content-studio-upscale-${id}.in`)
+    const output = join(tmpdir(), `content-studio-upscale-${id}.out`)
+    try {
+      await writeFile(input, toRgb(picture))
+      await worker.request({
+        weights: join(dir, UPSCALER_WEIGHTS[factor].file),
+        input,
+        width: picture.width,
+        height: picture.height,
+        output,
+        outWidth: size.width,
+        outHeight: size.height,
+      })
+      return fromRgb(await readFile(output), size)
+    } finally {
+      await rm(input, { force: true })
+      await rm(output, { force: true })
+    }
+  }
+
+  return {
+    async upscale(picture, factor, size) {
+      if (!hasUv()) throw new Error('uv is not on the PATH; it runs the upscaler.')
+      const missing = missingUpscaler(dir, factor)
+      if (missing) throw new Error(missing)
+      const key = `${factor} ${picture.width}x${picture.height} ${size.width}x${size.height} ${Bun.hash(picture.data)}`
+      return queue.run(GPU, async () => {
+        const answer = kept.get(key) ?? (await holdGpu('image', () => run(picture, factor, size)))
+        kept.delete(key)
+        kept.set(key, answer)
+        if (kept.size > KEPT) kept.delete(kept.keys().next().value!)
+        return answer
+      })
+    },
+    close: () => worker.close(),
+  }
+}
+
+/** A picture's colours as raw bytes, three to a pixel, as the worker reads them. */
+function toRgb({ width, height, data }: Pixels): Uint8Array {
+  const out = new Uint8Array(width * height * 3)
+  for (let i = 0, o = 0; o < out.length; i += 4, o += 3) {
+    out[o] = data[i]!
+    out[o + 1] = data[i + 1]!
+    out[o + 2] = data[i + 2]!
+  }
+  return out
+}
+
+/** The worker's raw bytes as an opaque picture of the size asked; throws when they are not it. */
+function fromRgb(bytes: Uint8Array, { width, height }: LookSize): Pixels {
+  if (bytes.length !== width * height * 3) {
+    throw new Error(`The upscaler gave back a picture that is not ${width} × ${height}.`)
+  }
+  const data = new Uint8Array(width * height * 4)
+  for (let i = 0, o = 0; o < bytes.length; i += 4, o += 3) {
+    data[i] = bytes[o]!
+    data[i + 1] = bytes[o + 1]!
+    data[i + 2] = bytes[o + 2]!
+    data[i + 3] = 255
+  }
+  return { width, height, data }
+}
+
+/**
+ * The process's one upscaler, kept across `--dev` reloads like the music generators; an image take
+ * frees its memory, and it starts again on the next picture.
+ */
+export function sharedUpscaler(): Upscaler {
+  const state = globalThis as { contentStudioUpscaler?: Upscaler }
+  if (!state.contentStudioUpscaler) {
+    const upscaler = createRealEsrganUpscaler()
+    onGpuFree(() => upscaler.close())
+    state.contentStudioUpscaler = upscaler
+  }
+  return state.contentStudioUpscaler
+}

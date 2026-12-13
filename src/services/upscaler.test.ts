@@ -1,0 +1,80 @@
+import { afterAll, describe, expect, it } from 'bun:test'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import type { Pixels } from '../core/imagePixels'
+import { createSerial } from './serial'
+import { createRealEsrganUpscaler, enlargeFor, missingUpscaler } from './upscaler'
+
+const fake = join(import.meta.dir, '../../test/fixtures/fake-upscaler.ts')
+const dir = mkdtempSync(join(tmpdir(), 'cs-upscaler-'))
+writeFileSync(join(dir, 'RealESRGAN_x2plus.pth'), '')
+const upscaler = createRealEsrganUpscaler({
+  command: [process.execPath, fake],
+  dir,
+  queue: createSerial(),
+  hasUv: () => true,
+})
+afterAll(async () => {
+  await upscaler.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+/** A picture of one colour. */
+function flat(width: number, height: number, r: number): Pixels {
+  const data = new Uint8Array(width * height * 4)
+  for (let i = 0; i < data.length; i += 4) data.set([r, 20, 30, 255], i)
+  return { width, height, data }
+}
+
+describe('missingUpscaler', () => {
+  it('names the weight file that is not there, and where to look', () => {
+    expect(missingUpscaler(dir, 2)).toBeNull()
+    expect(missingUpscaler(dir, 4)).toContain('RealESRGAN_x4plus.pth is missing from')
+    expect(missingUpscaler(dir, 4)).toContain('Setup says how to download it.')
+  })
+})
+
+describe('createRealEsrganUpscaler', () => {
+  it('gives the worker the picture and gives back the size asked, opaque', async () => {
+    const out = await upscaler.upscale(flat(4, 2, 200), 2, { width: 8, height: 4 })
+    expect([out.width, out.height, out.data.length]).toEqual([8, 4, 8 * 4 * 4])
+    expect([...out.data.subarray(4, 8)]).toEqual([200, 20, 30, 255])
+  })
+
+  it('keeps its last answers, so one picture is not upscaled twice', async () => {
+    const picture = flat(4, 2, 90)
+    const size = { width: 8, height: 4 }
+    const first = await upscaler.upscale(picture, 2, size)
+    const again = await upscaler.upscale(flat(4, 2, 90), 2, size)
+    expect(again.data[0]).toBe(first.data[0])
+    const other = await upscaler.upscale(flat(4, 2, 91), 2, size)
+    expect(other.data[0]).not.toBe(first.data[0])
+  })
+
+  it('says why it cannot run when the weights are not there', async () => {
+    await expect(upscaler.upscale(flat(4, 2, 1), 4, { width: 16, height: 8 })).rejects.toThrow(
+      'RealESRGAN_x4plus.pth is missing',
+    )
+  })
+
+  it('says uv is missing', async () => {
+    const without = createRealEsrganUpscaler({ dir, hasUv: () => false })
+    await expect(without.upscale(flat(4, 2, 1), 2, { width: 8, height: 4 })).rejects.toThrow(
+      'uv is not on the PATH',
+    )
+  })
+})
+
+describe('enlargeFor', () => {
+  it('leaves a picture that is large enough alone, asking nothing of the upscaler', async () => {
+    const picture = flat(8, 4, 1)
+    const never = { upscale: () => Promise.reject(new Error('asked')) }
+    expect(await enlargeFor(never, picture, { width: 8, height: 4 })).toBe(picture)
+  })
+
+  it('upscales a smaller one so its cut covers the size', async () => {
+    const out = await enlargeFor(upscaler, flat(4, 2, 5), { width: 6, height: 3 })
+    expect([out.width, out.height]).toEqual([6, 3])
+  })
+})

@@ -6,6 +6,7 @@ import { startServer, type ServerOptions } from '../../src/server/index'
 import { encode, fish } from '../../src/server/test-support'
 import { createFakeEffects } from '../../src/services/effectsFake'
 import { createFakeImages } from '../../src/services/imagesFake'
+import { createFakeUpscaler } from '../../src/services/upscalerFake'
 import { createFakeMusic } from '../../src/services/musicFake'
 import { fakeEleven, tempRepo } from '../helpers'
 
@@ -109,6 +110,7 @@ export function startStudio(
     music: createFakeMusic(0),
     effects: createFakeEffects(0),
     images: createFakeImages(0),
+    upscaler: createFakeUpscaler(),
     sceneRender: async () => silence,
     ...fakes,
   }
