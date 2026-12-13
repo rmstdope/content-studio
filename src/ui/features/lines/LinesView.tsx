@@ -49,7 +49,7 @@ import { routeHref } from '../../route'
 import { STATUS, percent, seconds, statusDetail } from '../../status'
 import { clipsInTurn, playthroughButton } from '../../playthrough'
 import { LINE_KEYS, isTyping, lineKeyAction } from '../../lineKeys'
-import { orStudioStopped } from '../../studioStopped'
+import { orStudioStopped, useClearedStoppedLines } from '../../studioStopped'
 
 type Filter = 'all' | 'attention' | LineStatus | 'orphans' | 'notes'
 
@@ -94,6 +94,7 @@ export function LinesView({
   // The lines Whisper is checking again, and why a line's last Accept or Check again failed.
   const [checking, setChecking] = useState<ReadonlySet<string>>(new Set())
   const [refused, setRefused] = useState<Record<string, string>>({})
+  useClearedStoppedLines(refused, setRefused)
   const onRow = async (
     key: string,
     action: (key: string) => Promise<{ ok: boolean } | null>,

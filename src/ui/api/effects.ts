@@ -1,5 +1,5 @@
 import type { Fades } from '../../core/fades'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { RefreshEffectsResult } from '../../services/refresh'
 import type { EffectEditResult } from '../../services/effectWords'
 import type { EffectMakingSummary, EffectModelsView, EffectTakesView } from '../../core/effectTakes'
@@ -17,7 +17,7 @@ import type { ModelsChange } from '../../services/models'
 import type { ProjectFailure } from '../../services/workspace'
 
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
-import { fetchStudio, getJson, useRefreshRun } from './core'
+import { fetchStudio, getJson, useRefreshRun, useStudioMutation } from './core'
 import { useTakeAction, type TakeMedium } from './takeHooks'
 
 /**
@@ -26,7 +26,7 @@ import { useTakeAction, type TakeMedium } from './takeHooks'
  */
 export function useSetEffectModel() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'models' },
     mutationFn: async ({ model, was }: { model: string; was: string }) => {
       const response = await fetchStudio('/api/effect-model', {
@@ -61,7 +61,7 @@ function useEffectEdit<V>(
   request: (value: V) => { method: string; path: string; body?: unknown },
 ) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: `effect-${id}` },
     mutationFn: async (value: V) => {
       const { method, path, body } = request(value)

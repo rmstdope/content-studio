@@ -6,6 +6,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ImageRow } from '../../../core/images'
 import type { CopyGroup } from '../../../core/imageCopy'
 import type { ImageTakeView, ImageTakesView } from '../../../core/imageTakes'
+import { studioAction } from '../../studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -2324,6 +2325,9 @@ describe('copying another image', () => {
     expect(s.container.querySelector('.copy-note')!.textContent).toBe(
       'The studio is not running. Start content-studio again in the terminal.',
     )
+    act(() => studioAction())
+    await act(async () => await new Promise((resolve) => setTimeout(resolve, 5)))
+    expect(s.container.querySelector('.copy-note')).toBeNull()
   })
 
   it.each(['refused', 'unreachable'])(

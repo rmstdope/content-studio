@@ -25,7 +25,12 @@ import { NoMusic } from './NoMusic'
 import { OrphansPanel } from './OrphansPanel'
 import { TrackView } from './TrackView'
 import { fetchStudio } from '../../api/core'
-import { STUDIO_STOPPED, StudioStopped } from '../../studioStopped'
+import {
+  STUDIO_STOPPED,
+  studioAction,
+  StudioStopped,
+  useClearedByNextAction,
+} from '../../studioStopped'
 
 /** The chip class of each status: green when chosen, amber when it needs a look. */
 const STATUS_CHIP: Record<TrackStatus, string> = {
@@ -156,6 +161,11 @@ function ListPage({
     list.kind === 'stingers' && list.tracks.some((t) => (making[t.id]?.takes ?? 0) > 0)
   // Why the last press of play failed, by track; cleared when the row is pressed again.
   const [failed, setFailed] = useState<Record<string, PlayFailure>>({})
+  useClearedByNextAction(Object.values(failed).includes('stopped') ? failed : null, () =>
+    setFailed((now) =>
+      Object.fromEntries(Object.entries(now).filter(([, why]) => why !== 'stopped')),
+    ),
+  )
   const player = useClipPlayer((id) => {
     void whyFailed(currentUrl(id)).then((why) => setFailed((was) => ({ ...was, [id]: why })))
   })
@@ -382,7 +392,10 @@ async function whyFailed(url: string): Promise<PlayFailure> {
     void response.body?.cancel()
     return response.status === 404 ? 'gone' : 'open'
   } catch (error) {
-    return error instanceof StudioStopped ? 'stopped' : 'open'
+    if (!(error instanceof StudioStopped)) return 'open'
+    // Play is an action too: an earlier "not running" line makes way for this row's.
+    studioAction()
+    return 'stopped'
   }
 }
 

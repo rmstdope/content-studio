@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { orStudioStopped, StudioStopped } from '../studioStopped'
-import { closeKept, useKeptBatch } from './core'
+import { closeKept, useKeptBatch, useStudioMutation } from './core'
 import { sendTake, type TakeAction } from './takeHooks'
 
 /** Where a medium keeps Make all: its address, the queries it makes stale and how often it is read. */
@@ -106,7 +106,7 @@ export function useMakeAllRequest<V, R>(
 ) {
   const client = useQueryClient()
   const { make } = makeAllActions(medium.stop, medium.tolerated)
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (value: V) => {
       const answer = await sendTake<unknown, R>(medium.base, make, bodyOf(value))
       throwRefusal(answer)
@@ -123,7 +123,7 @@ export function useMakeAllRequest<V, R>(
 export function useStopAllRequest<R>(medium: MakeAllMedium) {
   const client = useQueryClient()
   const { stop } = makeAllActions(medium.stop, medium.tolerated)
-  return useMutation({
+  return useStudioMutation({
     mutationFn: () => sendTake<void, R>(medium.base, stop, undefined),
     onSettled: () =>
       Promise.all(staleKeys(medium).map((queryKey) => client.invalidateQueries({ queryKey }))),

@@ -3,6 +3,7 @@ import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ImagePatchesView, PatchWorkView, RemakePressView } from '../../../core/imagePatches'
 import type { ImageRow, PatchRow } from '../../../core/images'
+import { studioAction } from '../../studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -475,6 +476,16 @@ describe('the Remake patches line while the studio is stopped', () => {
       await act(async () => button(host, label).click())
       await settle()
       expect(error(host)).toBe(stopped)
+    })
+
+    it(`clears the line after ${label} once a later action reaches the studio`, async () => {
+      const { host } = await render({ pressed })
+      stopStudio()
+      await act(async () => button(host, label).click())
+      await settle()
+      act(() => studioAction())
+      await settle()
+      expect(error(host)).toBe('')
     })
   }
 })

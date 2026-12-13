@@ -7,6 +7,7 @@ import type { PatchArea } from '../../../core/imagePatches'
 import {
   notStartedLine,
   StudioStopped,
+  useClearedStoppedLine,
   useCloseRemake,
   useRemakePatches,
   useStopRemake,
@@ -61,6 +62,7 @@ export function RemakeLine({
   const [count, setCount] = useState(2)
   // The red line when the press started nothing, null when none shows.
   const [failed, setFailed] = useState<string | null>(null)
+  useClearedStoppedLine(failed, () => setFailed(null))
   const [land, setLand] = useState<'stop' | 'close' | null>(null)
   const make = useRemakePatches(row.id)
   const stop = useStopRemake(row.id)

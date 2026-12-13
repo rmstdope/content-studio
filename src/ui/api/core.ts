@@ -6,21 +6,52 @@ import {
   useQueryClient,
   type MutationState,
   type QueryClient,
+  type UseMutationOptions,
 } from '@tanstack/react-query'
 import type { ImageMakingSummary } from '../../core/imageTakes'
 import { type Figures } from '../../core/takeTimes'
 import { useEffect, useRef } from 'react'
-import { StudioStopped } from '../studioStopped'
+import {
+  STUDIO_STOPPED,
+  studioAction,
+  StudioStopped,
+  useClearedByNextAction,
+  useGoneAfterNextAction,
+} from '../studioStopped'
+
+/**
+ * `useMutation` for every action of the page: its "not running" error is gone once a later action
+ * reaches the studio, or is refused too.
+ */
+export function useStudioMutation<TData = unknown, TVariables = void, TContext = unknown>(
+  options: UseMutationOptions<TData, Error, TVariables, TContext>,
+) {
+  const mutation = useMutation(options)
+  const gone = useGoneAfterNextAction(
+    mutation.error instanceof StudioStopped ? mutation.error : null,
+  )
+  return gone ? ({ ...mutation, error: null, isError: false } as typeof mutation) : mutation
+}
 
 /**
  * `fetch` to the studio, which every request of the page goes through: one that reaches no studio
  * (`fetch` rejects with a TypeError) throws `StudioStopped`, not the browser's words.
  */
-export async function fetchStudio(path: string, init?: RequestInit): Promise<Response> {
+export async function fetchStudio(
+  path: string,
+  init?: RequestInit,
+  { silent = false }: { silent?: boolean } = {},
+): Promise<Response> {
+  // A read is no action of the person's: it neither clears a "not running" line nor stands for one.
+  const action = (init?.method ?? 'GET') !== 'GET'
   try {
-    return await fetch(path, init)
+    const response = await fetch(path, init)
+    if (action) studioAction()
+    return response
   } catch (error) {
     if (!(error instanceof TypeError)) throw error
+    // A silent request shows no line of its own, so it leaves an earlier one standing.
+    if (action && !silent) studioAction()
     throw new StudioStopped()
   }
 }
@@ -70,17 +101,22 @@ export function useRefreshRun<R>(
     select: (m) => m.state as MutationState<R, Error>,
   }).at(-1)
   const settled = last && last.status !== 'pending' && last.status !== 'idle'
+  // Closing forgets the finished refreshes, so the outcome does not come back on a later visit.
+  const dismiss = () => {
+    const cache = client.getMutationCache()
+    for (const done of cache.findAll({ mutationKey })) {
+      if (done.state.status !== 'pending') cache.remove(done)
+    }
+  }
+  useClearedByNextAction(
+    settled && last.error?.message === STUDIO_STOPPED ? last.error : null,
+    dismiss,
+  )
   return {
     start: () => mutation.mutate(),
     pending,
     outcome: settled ? { result: last.data ?? null, error: last.error?.message ?? null } : null,
-    // Closing forgets the finished refreshes, so the outcome does not come back on a later visit.
-    dismiss: () => {
-      const cache = client.getMutationCache()
-      for (const done of cache.findAll({ mutationKey })) {
-        if (done.state.status !== 'pending') cache.remove(done)
-      }
-    },
+    dismiss,
   }
 }
 
@@ -91,7 +127,7 @@ export function useRefreshRun<R>(
 export function closeKept(client: QueryClient, key: readonly unknown[], path: string) {
   void client.cancelQueries({ queryKey: key }).then(() => {
     client.setQueryData(key, null)
-    void fetchStudio(path, { method: 'POST' })
+    void fetchStudio(path, { method: 'POST' }, { silent: true })
       // A studio that is not running has nothing to close: the read below says what is kept.
       .catch(() => {})
       .finally(() => client.invalidateQueries({ queryKey: key }))
@@ -147,7 +183,7 @@ export function useTakeTimes() {
 /** A POST to the remake route of an image that answers nothing the page needs, then reloads its patches. */
 export function useRemakeChange(imageId: string, what: 'stop' | 'close') {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async () => {
       const response = await fetchStudio(
         `/api/images/${encodeURIComponent(imageId)}/patches/remake/${what}`,

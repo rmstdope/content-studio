@@ -19,7 +19,7 @@ import { hearGain } from '../../level'
 import { CleanLines } from './CleanLines'
 import { LevelControl } from './LevelControl'
 import { useCompareLoop, type Side } from './useCompareLoop'
-import { unlessStopped } from '../../studioStopped'
+import { unlessStopped, useClearedStoppedLine } from '../../studioStopped'
 
 /** The words of the panel, as agreed. */
 const HINT_OFF = 'Lowers the background noise in the pauses of every line recorded from now on.'
@@ -71,6 +71,7 @@ export function CleanUp({
     return () => onAskingOff?.(false)
   }, [switchedOff, onAskingOff])
   const [putBackError, setPutBackError] = useState<string | null>(null)
+  useClearedStoppedLine(putBackError, () => setPutBackError(null))
   const saved = save.isPending ? save.variables : clean
   const shown = switchedOff ? false : saved
   const reason = save.isError

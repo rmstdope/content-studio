@@ -8,6 +8,7 @@ import type { MusicRoute } from '../../route'
 import { minWidthsInEveryWindow, valuesInEveryWindow } from '../../../../test/stylesheet'
 import { unregisterDom } from '../../../../test/dom'
 
+import { studioAction } from '../../studioStopped'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
 const { act, createElement } = await import('react')
@@ -125,7 +126,10 @@ function render(
 
 describe('a play that fails', () => {
   /** Presses play on Lantern hall, fails the element's load, and answers the row's red line. */
-  async function fail(answer: () => Promise<Response>) {
+  async function fail(
+    answer: () => Promise<Response>,
+    then?: (container: Element) => Promise<void>,
+  ) {
     const realFetch = globalThis.fetch
     const realPlay = HTMLMediaElement.prototype.play
     const elements: HTMLMediaElement[] = []
@@ -141,7 +145,9 @@ describe('a play that fails', () => {
         elements.at(-1)!.dispatchEvent(new Event('error'))
         await new Promise((resolve) => setTimeout(resolve, 10))
       })
-      return page.container.querySelector('.music-plays-err[role="status"]')?.textContent
+      const line = page.container.querySelector('.music-plays-err[role="status"]')?.textContent
+      await then?.(page.container)
+      return line
     } finally {
       globalThis.fetch = realFetch
       HTMLMediaElement.prototype.play = realPlay
@@ -152,6 +158,17 @@ describe('a play that fails', () => {
     expect(await fail(() => Promise.reject(new TypeError('Failed to fetch')))).toBe(
       "Couldn't play it: the studio is not running. Start content-studio again in the terminal.",
     )
+  })
+
+  it('drops that line at the next action', async () => {
+    const line = await fail(
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      async (container) => {
+        await act(async () => studioAction())
+        expect(container.querySelector('.music-plays-err[role="status"]')).toBeNull()
+      },
+    )
+    expect(line).toContain('the studio is not running')
   })
 
   it('still blames the file when the studio answers', async () => {

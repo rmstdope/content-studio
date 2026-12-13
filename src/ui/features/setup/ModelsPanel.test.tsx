@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ModelsAnswer } from '../../api'
 import { LINE, unreached } from '../../../../test/studioStopped'
+import { studioAction } from '../../studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -201,6 +202,14 @@ describe('the Music row of the Models panel', () => {
     const box = page.container.querySelector('[role="alert"]')!
     expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
     expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain('Try again')
+    // The person is elsewhere by then: dropping the notice takes no focus from there.
+    const elsewhere = document.createElement('button')
+    page.container.append(elsewhere)
+    elsewhere.focus()
+    await act(async () => studioAction())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(document.activeElement === elsewhere).toBe(true)
+    expect(page.container.textContent).not.toContain(LINE)
   })
 
   it('marks a model this computer lacks, which can still be the project’s default', async () => {
@@ -413,6 +422,8 @@ describe('the Images row of the Models panel', () => {
     const box = page.container.querySelector('[role="alert"]')!
     expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
     expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain('Try again')
+    await act(async () => studioAction())
+    expect(page.container.textContent).not.toContain(LINE)
   })
 })
 
@@ -562,6 +573,8 @@ describe('the Sound effects row of the Models panel', () => {
     const box = page.container.querySelector('[role="alert"]')!
     expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
     expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain('Try again')
+    await act(async () => studioAction())
+    expect(page.container.textContent).not.toContain(LINE)
   })
 })
 
@@ -741,6 +754,8 @@ describe('the ElevenLabs rows of the Models panel', () => {
     const box = page.container.querySelector('[role="alert"]')!
     expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
     expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain('Try again')
+    await act(async () => studioAction())
+    expect(page.container.textContent).not.toContain(LINE)
   })
 
   it('says an audition switch failed in its own words, and Try again saves it again', async () => {
@@ -890,6 +905,8 @@ describe('the ElevenLabs voice row of the Models panel', () => {
     const box = page.container.querySelector('[role="alert"]')!
     expect(box.querySelector('.notice-text')!.textContent).toBe(LINE)
     expect([...box.querySelectorAll('button')].map((b) => b.textContent)).toContain('Try again')
+    await act(async () => studioAction())
+    expect(page.container.textContent).not.toContain(LINE)
   })
 
   it('says a save failed, with Keep the saved settings and Try again', async () => {

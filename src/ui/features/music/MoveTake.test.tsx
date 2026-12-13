@@ -5,6 +5,7 @@ import type { MusicTakesView, TakeView } from '../../../core/musicTake'
 import { chosenAmong, type Marked } from '../../../../test/chosen'
 import { NOT_KNOWN } from '../../../core/lockRead'
 import { unregisterDom } from '../../../../test/dom'
+import { studioAction } from '../../studioStopped'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
@@ -617,5 +618,7 @@ describe('a move while the studio is stopped', () => {
     expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe(
       'The studio is not running. Start content-studio again in the terminal.',
     )
+    await act(async () => studioAction())
+    expect(dialog()!.querySelector('[role="alert"]')).toBeNull()
   })
 })

@@ -44,6 +44,7 @@ import {
 } from '../../../core/imageModels'
 import {
   orStudioStopped,
+  useClearedStoppedLine,
   useChooseImageTake,
   useCopyImage,
   useDropImageTake,
@@ -220,6 +221,9 @@ export function TakesSection({
     | { kind: 'failed'; message: string }
     | null
   >(null)
+  useClearedStoppedLine(copyNote?.kind === 'failed' ? copyNote.message : null, () =>
+    setCopyNote(null),
+  )
   const copyButton = useRef<HTMLButtonElement>(null)
   const focusOn = usePendingFocus<'choose' | 'right' | number>((want) =>
     want === 'choose'

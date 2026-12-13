@@ -3,6 +3,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { LINE, unreached } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 
+import { studioAction } from '../../studioStopped'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
 const { act, createElement } = await import('react')
@@ -204,6 +205,8 @@ describe('CleanUp', () => {
     await act(() => flip.click())
     await page.settle(() => page.text().includes(LINE))
     expect(page.text()).not.toContain('Couldn’t save the clean-up')
+    await act(async () => studioAction())
+    expect(page.text()).not.toContain(LINE)
   })
 
   it('loops the line as recorded, then brings in the cleaned copy and flips without starting over', async () => {

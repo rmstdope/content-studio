@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { SETTINGS_FILE } from '../../../core/settings'
 import { fadeEntries, fadeSaveFailure } from '../../../core/takeFade'
 import { useProject, useSetTakeFade } from '../../api'
-import { unlessStopped } from '../../studioStopped'
+import { unlessStopped, useClearedStoppedLine } from '../../studioStopped'
 
 /**
  * The Playing takes panel on Setup: how long music takes fade in and out when played in the
@@ -15,6 +15,7 @@ export function PlayingPanel() {
   const save = useSetTakeFade()
   // The last failure stays until a save succeeds, not just until the next one starts.
   const [failure, setFailure] = useState<string | null>(null)
+  useClearedStoppedLine(failure, () => setFailure(null))
   if (!project.data?.ok) return null
   const { takeFade } = project.data.summary
   const shown = save.isPending ? save.variables : takeFade

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { FineTunesView, UseFineTuneAnswer } from '../../core/imageFineTunes'
 import type { ImagePatchesView, PatchArea } from '../../core/imagePatches'
 import type { ImageMakingSummary, ImageTakesView, LookRunView } from '../../core/imageTakes'
@@ -20,7 +20,7 @@ import type { ProjectFailure } from '../../services/workspace'
 import type { MotionRendererAnswer } from '../../core/motion'
 import { loadMotionModule, type MotionModule } from '../motionModule'
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
-import { fetchStudio, getJson } from './core'
+import { fetchStudio, getJson, useStudioMutation } from './core'
 import { useTakeAction, type TakeMedium } from './takeHooks'
 
 /**
@@ -29,7 +29,7 @@ import { useTakeAction, type TakeMedium } from './takeHooks'
  */
 export function useSetImageModel() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: 'models' },
     mutationFn: async ({ model, was }: { model: string; was: string }) => {
       const response = await fetchStudio('/api/image-model', {
@@ -58,7 +58,7 @@ function useImageEdit<V>(
   afterSaved?: () => void,
 ) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     scope: { id: scope },
     mutationFn: async (value: V) => {
       const { method, path, body } = request(value)
@@ -201,7 +201,7 @@ export function useLookRun() {
 /** Starts bringing every image and take with an old look to the new one (from the model's stored pictures). */
 export function useBringAll() {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async () => {
       const response = await fetchStudio('/api/images/bring-all', { method: 'POST' })
       if (!response.ok && response.status !== 409) {
@@ -294,15 +294,22 @@ function useImageTakesChange<Input>(
   project: boolean,
 ) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
-      const response = await fetchStudio(`/api/images/${encodeURIComponent(imageId)}${path}`, {
-        method,
-        ...(body === undefined
-          ? {}
-          : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
-      })
+      const response = await fetchStudio(
+        `/api/images/${encodeURIComponent(imageId)}${path}`,
+        {
+          method,
+          ...(body === undefined
+            ? {}
+            : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+        },
+        {
+          // Marking a take seen shows no line of its own.
+          silent: path.endsWith('/seen'),
+        },
+      )
       if (!response.ok && response.status !== 409) {
         throw new Error(`changing the takes answered ${response.status}`)
       }
@@ -362,7 +369,7 @@ function usePatchTakesChange<Input>(
   choice = false,
 ) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
       const response = await fetchStudio(
@@ -372,6 +379,10 @@ function usePatchTakesChange<Input>(
           ...(body === undefined
             ? {}
             : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+        },
+        {
+          // Marking a take seen shows no line of its own.
+          silent: path.endsWith('/seen'),
         },
       )
       if (!response.ok && response.status !== 409) {
@@ -403,7 +414,7 @@ export function useMakePatchTakes(imageId: string, patchId: string) {
  */
 export function useRemakePatches(imageId: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (body: {
       count: number
       marks: Record<string, PatchArea>
@@ -505,7 +516,7 @@ function useFineTuneChange<Input, Answer>(
   used = false,
 ) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
       const response = await fetchStudio(
@@ -515,6 +526,10 @@ function useFineTuneChange<Input, Answer>(
           ...(body === undefined
             ? {}
             : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+        },
+        {
+          // Marking a take seen shows no line of its own.
+          silent: path.endsWith('/seen'),
         },
       )
       if (!response.ok && response.status !== 409) {
@@ -609,7 +624,7 @@ export function useChooseImageTake(imageId: string) {
 /** Copies another image's chosen picture into this image as its next take (the answer says which). */
 export function useCopyImage(imageId: string) {
   const client = useQueryClient()
-  return useMutation({
+  return useStudioMutation({
     mutationFn: async (from: string) => {
       const response = await fetchStudio(`/api/images/${encodeURIComponent(imageId)}/copy`, {
         method: 'POST',

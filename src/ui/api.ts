@@ -9,5 +9,12 @@ export * from './api/narration'
 export * from './api/scenes'
 // What the pages use from the shared helpers; the rest of core.ts is for the files here.
 export { useAgentChanges, useTakeTimes } from './api/core'
-export { orStudioStopped, StudioStopped, unlessStopped } from './studioStopped'
+export {
+  orStudioStopped,
+  STUDIO_STOPPED,
+  StudioStopped,
+  unlessStopped,
+  useClearedStoppedLine,
+  useClearedStoppedLines,
+} from './studioStopped'
 export { notStartedLine, stopFailedLine } from './api/batchHooks'

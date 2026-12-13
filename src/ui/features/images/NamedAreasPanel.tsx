@@ -39,7 +39,7 @@ import {
   areasCountText,
   placeAgainLine,
 } from '../../imagesText'
-import { unlessStopped } from '../../studioStopped'
+import { unlessStopped, useClearedStoppedLine } from '../../studioStopped'
 
 /** A patch the game asks for, which can be laid over the picture for looking when it has a chosen take. */
 interface ListedPatch {
@@ -154,6 +154,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   // Boxes asked for and not yet seen in the row, by area; null is a clear.
   const [pending, setPending] = useState<Record<string, AreaBox | null>>({})
   const [failure, setFailure] = useState<string | null>(null)
+  useClearedStoppedLine(failure, () => setFailure(null))
   const [unreadable, setUnreadable] = useState<number | null>(null)
   const [shown, setShown] = useState<Set<string>>(new Set())
   const stage = useRef<HTMLDivElement>(null)

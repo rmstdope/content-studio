@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import type { Fades } from '../../core/fades'
-import { fetchStudio } from './core'
+import { fetchStudio, useStudioMutation } from './core'
 
 /** One request to a medium's take routes: its path is relative to the address of the track, effect or image. */
 type TakeRequest = { method: string; path: string; body?: unknown }
@@ -125,7 +125,7 @@ export function useTakeAction<V, R>(
 ) {
   const client = useQueryClient()
   const chosen = action(takeActions())
-  return useMutation({
+  return useStudioMutation({
     mutationFn: (value: V) => sendTake<V, R>(medium.base(id), chosen, value),
     onSettled: () =>
       Promise.all(

@@ -68,11 +68,25 @@ import { Confirm } from '../../components/Confirm'
 import { off, type Why } from '../../off'
 import { OTHER_ROW, SAVING } from '../../voiceOffText'
 import { markSwitched } from '../../retirementSwitched'
-import { focusAfter, rowReducer, startRow } from '../../modelsRow'
+import { focusAfter, rowReducer, startRow, type RowAction, type RowState } from '../../modelsRow'
+import { useClearedStoppedLine } from '../../studioStopped'
 import { containerKeys } from '../../components/containerKeys'
 import { NoticeText } from '../../components/NoticeText'
 
 type View = Extract<ModelsAnswer, { ok: true }>
+
+/**
+ * Drops a row's "not running" notice at the next action, as Keep does; the answered ref says so to
+ * the focus effect, which then leaves the focus where it is.
+ */
+function useStaleRowFailure(state: RowState, dispatch: (action: RowAction) => void) {
+  const quiet = useRef(false)
+  useClearedStoppedLine(state.phase === 'failed' ? state.reason : null, () => {
+    quiet.current = true
+    dispatch({ type: 'keep' })
+  })
+  return quiet
+}
 
 /** Text with the model names and the project file's name set in the mono face. */
 function Mono({ text, words }: { text: string; words: string[] }) {
@@ -164,6 +178,7 @@ export function ModelsPanel() {
 function MusicRow({ file, music }: { file: string; music: NonNullable<View['music']> }) {
   const save = useSetMusicModel()
   const [state, dispatch] = useReducer(rowReducer, startRow)
+  const quiet = useStaleRowFailure(state, dispatch)
   const retry = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLSelectElement>(null)
   const previous = useRef(state)
@@ -174,6 +189,11 @@ function MusicRow({ file, music }: { file: string; music: NonNullable<View['musi
   useEffect(() => {
     const target = focusAfter(previous.current, state)
     previous.current = state
+    // A failure dropped because a later action came takes no focus: the person is elsewhere.
+    if (quiet.current) {
+      quiet.current = false
+      return
+    }
     if (target === 'menu') requestAnimationFrame(() => menu.current?.focus())
     else if (target === 'retry') retry.current?.focus()
   }, [state])
@@ -357,6 +377,7 @@ function LocalModelRow<Id extends string>({
   save: (model: string, was: string) => Promise<ModelsChange>
 }) {
   const [state, dispatch] = useReducer(rowReducer, startRow)
+  const quiet = useStaleRowFailure(state, dispatch)
   const retry = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLSelectElement>(null)
   const previous = useRef(state)
@@ -366,6 +387,11 @@ function LocalModelRow<Id extends string>({
   useEffect(() => {
     const target = focusAfter(previous.current, state)
     previous.current = state
+    // A failure dropped because a later action came takes no focus: the person is elsewhere.
+    if (quiet.current) {
+      quiet.current = false
+      return
+    }
     if (target === 'menu') requestAnimationFrame(() => menu.current?.focus())
     else if (target === 'retry') retry.current?.focus()
   }, [state])
@@ -461,6 +487,7 @@ function StageRow({
   save: (model: string, was: string) => Promise<{ ok: boolean; problems?: { message: string }[] }>
 }) {
   const [state, dispatch] = useReducer(rowReducer, startRow)
+  const quiet = useStaleRowFailure(state, dispatch)
   const menu = useRef<HTMLSelectElement>(null)
   const confirm = useRef<HTMLButtonElement>(null)
   const retry = useRef<HTMLButtonElement>(null)
@@ -473,6 +500,11 @@ function StageRow({
   useEffect(() => {
     const target = focusAfter(previous.current, state)
     previous.current = state
+    // A failure dropped because a later action came takes no focus: the person is elsewhere.
+    if (quiet.current) {
+      quiet.current = false
+      return
+    }
     if (target === 'confirm') confirm.current?.focus()
     else if (target === 'menu') requestAnimationFrame(() => menu.current?.focus())
     else if (target === 'retry') retry.current?.focus()
@@ -703,6 +735,7 @@ function ElevenRow({
 }) {
   const save = useSetElevenModel()
   const [state, dispatch] = useReducer(rowReducer, startRow)
+  const quiet = useStaleRowFailure(state, dispatch)
   const menu = useRef<HTMLSelectElement>(null)
   const confirm = useRef<HTMLButtonElement>(null)
   const retry = useRef<HTMLButtonElement>(null)
@@ -714,6 +747,11 @@ function ElevenRow({
   useEffect(() => {
     const target = focusAfter(previous.current, state)
     previous.current = state
+    // A failure dropped because a later action came takes no focus: the person is elsewhere.
+    if (quiet.current) {
+      quiet.current = false
+      return
+    }
     if (target === 'confirm') confirm.current?.focus()
     else if (target === 'menu') requestAnimationFrame(() => menu.current?.focus())
     else if (target === 'retry') retry.current?.focus()
@@ -879,6 +917,9 @@ function ElevenVoiceRow({ view, locked }: { view: View; locked: boolean }) {
   const saved = view.elevenTts
   const [edited, setEdited] = useState<ElevenTts | null>(null)
   const [state, setState] = useState<VoicePhase>({ phase: 'editing' })
+  useClearedStoppedLine(state.phase === 'failed' ? state.reason : null, () =>
+    setState({ phase: 'editing' }),
+  )
   const stability = useRef<HTMLSelectElement>(null)
   const confirm = useRef<HTMLButtonElement>(null)
   const retry = useRef<HTMLButtonElement>(null)

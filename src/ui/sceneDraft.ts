@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useClearedStoppedLine } from './studioStopped'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { draftOf, redRows, sameDraft, toMix, type SceneDraft } from '../core/sceneEdit'
 import type { SceneMix, SceneRow } from '../core/scenes'
@@ -61,6 +62,9 @@ export function useSceneEditor(partId: string, scene: SceneRow | undefined): Sce
   const client = useQueryClient()
   const saving = useSaveScene(partId)
   const [held, setHeld] = useState<Held | null>(null)
+  useClearedStoppedLine(held?.status.kind === 'failed' ? held.status.message : null, () =>
+    setHeld((now) => now && { ...now, status: { kind: 'idle' } }),
+  )
   const sceneId = scene?.id ?? ''
   const mine: Held =
     held?.sceneId === sceneId
