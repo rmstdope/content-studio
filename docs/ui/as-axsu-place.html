@@ -1,0 +1,511 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Where does a failed Make&#39;s red line go? · A failed Make on a music track says so under the
+      Takes heading
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .ax-page {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        padding: 16px;
+        border-radius: 10px;
+      }
+      .ax-cap {
+        color: #8a91a0;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin: 18px 0 6px;
+      }
+      .ax-cap:first-child {
+        margin-top: 0;
+      }
+      .ax-panel {
+        background: #10121a;
+        border: 1px solid rgb(255 255 255/8%);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .ax-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .ax-head h2 {
+        margin: 0;
+        font-size: 17px;
+        flex: 1;
+      }
+      .ax-btn {
+        border: 1px solid rgb(255 255 255/11%);
+        background: #191c24;
+        color: #eceef3;
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-size: 13px;
+      }
+      .ax-primary {
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        color: #1a0a02;
+        border-color: transparent;
+        font-weight: 600;
+      }
+      .ax-err {
+        display: block;
+        color: #ff8a8a;
+        margin: 8px 0 2px;
+        font-size: 13.5px;
+      }
+      .ax-err.ax-new {
+        outline: 2px dashed #7aa7ff;
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      .ax-takes {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .ax-take {
+        background: #191c24;
+        border-radius: 8px;
+        padding: 8px;
+        font-size: 12.5px;
+        color: #c7ccd6;
+      }
+      .ax-wave {
+        height: 22px;
+        margin-top: 6px;
+        border-radius: 4px;
+        background: repeating-linear-gradient(90deg, #3a3f4c 0 2px, transparent 2px 5px);
+      }
+      .ax-empty {
+        text-align: center;
+        padding: 16px 8px;
+        border: 1px dashed rgb(255 255 255/11%);
+        border-radius: 10px;
+        margin-top: 10px;
+      }
+      .ax-empty strong {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .ax-muted {
+        color: #a9b0bd;
+        font-size: 13px;
+      }
+      .ax-make {
+        margin-top: 10px;
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+      }
+      .ax-note {
+        color: #7aa7ff;
+        font-size: 12px;
+        margin-top: 6px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">A failed Make on a music track says so under the Takes heading</div>
+        <h1 class="ux-heading">Where does a failed Make&#39;s red line go?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Under the heading, always<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Under the button that was pressed
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Under the heading, always<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">
+            With no takes yet, the line sits above the &quot;No takes yet&quot; box rather than
+            right under its Make button.
+          </p>
+          <p class="ux-why">
+            Recommended: One place for every header button, on every takes page, so it cannot drift
+            to the foot again; the empty box is short, so the line is still in sight of its button.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ax-page">
+            <div class="ax-cap">With 8 takes, studio stopped, Make pressed</div>
+            <div class="ax-panel">
+              <div class="ax-head">
+                <h2>Takes</h2>
+                <button class="ax-btn">Model ▾</button><button class="ax-btn">3 ▾</button
+                ><button class="ax-btn ax-primary">Make 3 more takes</button>
+              </div>
+              <span class="ax-err ax-new"
+                >The studio is not running. Start content-studio again in the terminal.</span
+              >
+              <div class="ax-takes">
+                <div class="ax-take">
+                  Take 1
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 2
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 3
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 4
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 5
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 6
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 7
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 8
+                  <div class="ax-wave"></div>
+                </div>
+              </div>
+            </div>
+            <div class="ax-note">Today this line is drawn below Take 8, out of sight.</div>
+            <div class="ax-cap">No takes yet, studio stopped, Make pressed</div>
+            <div class="ax-panel">
+              <div class="ax-head"><h2>Takes</h2></div>
+              <span class="ax-err ax-new"
+                >The studio is not running. Start content-studio again in the terminal.</span
+              >
+              <div class="ax-empty">
+                <strong>No takes yet</strong
+                ><span class="ax-muted"
+                  >Each take is new music made from the brief.<br />Make a few, listen, and choose
+                  the one the game plays.</span
+                >
+                <div class="ax-make">
+                  <button class="ax-btn">Model ▾</button><button class="ax-btn">3 ▾</button
+                  ><button class="ax-btn ax-primary">Make 3 takes</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Under the button that was pressed</h2>
+          <p class="ux-cost">
+            Two places again: under the heading with takes, inside the &quot;No takes yet&quot; box
+            without — the kind of split this work removes.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ax-page">
+            <div class="ax-cap">With 8 takes, studio stopped, Make pressed</div>
+            <div class="ax-panel">
+              <div class="ax-head">
+                <h2>Takes</h2>
+                <button class="ax-btn">Model ▾</button><button class="ax-btn">3 ▾</button
+                ><button class="ax-btn ax-primary">Make 3 more takes</button>
+              </div>
+              <span class="ax-err ax-new"
+                >The studio is not running. Start content-studio again in the terminal.</span
+              >
+              <div class="ax-takes">
+                <div class="ax-take">
+                  Take 1
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 2
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 3
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 4
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 5
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 6
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 7
+                  <div class="ax-wave"></div>
+                </div>
+                <div class="ax-take">
+                  Take 8
+                  <div class="ax-wave"></div>
+                </div>
+              </div>
+            </div>
+            <div class="ax-cap">No takes yet, studio stopped, Make pressed</div>
+            <div class="ax-panel">
+              <div class="ax-head"><h2>Takes</h2></div>
+              <div class="ax-empty">
+                <strong>No takes yet</strong
+                ><span class="ax-muted"
+                  >Each take is new music made from the brief.<br />Make a few, listen, and choose
+                  the one the game plays.</span
+                >
+                <div class="ax-make">
+                  <button class="ax-btn">Model ▾</button><button class="ax-btn">3 ▾</button
+                  ><button class="ax-btn ax-primary">Make 3 takes</button>
+                </div>
+                <span class="ax-err ax-new"
+                  >The studio is not running. Start content-studio again in the terminal.</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
