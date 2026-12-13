@@ -2,6 +2,7 @@ import type { Chosen } from './lockRead'
 import { describe, expect, it } from 'bun:test'
 import { lookKey, lookOf } from './imageLook'
 import { LOCK_UNREAD } from './lockRead'
+import { weightsCommand } from './upscale'
 import {
   ImageEditsSchema,
   actImageReport,
@@ -478,6 +479,27 @@ describe('the game’s look in the rows', () => {
     expect(named(was({}, 160, 100))).toContain("an image's size")
     expect(named(was({ palette: [], colourDepth: '8-bit' }))).toContain('its palette')
     expect(named(null)).toContain('its look')
+  })
+  it('keeps an image whose takes wait for the upscaler out of the look notice', () => {
+    const images = row({ takeWaiting: { [inn.id]: [2] }, upscalerMissing: [4] })
+    expect(images.acts[0]!.rows[0]).toMatchObject({ looksOld: false, awaitsUpscaler: true })
+    expect(images.lookNotice).toBeNull()
+    // only weights a take waits for are asked for
+    expect(images.upscaleNotice).toEqual({ count: 1, download: [] })
+  })
+  it('names an image in both notices when it is old and has a take waiting', () => {
+    const other = lookKey(lookOf({ ...style, palette: ['#000000'] }), size)
+    const images = row({
+      chosen: chosenAs(other),
+      takeWaiting: { [inn.id]: [4, 4] },
+      upscalerMissing: [2, 4],
+    })
+    expect(images.lookNotice?.count).toBe(1)
+    expect(images.upscaleNotice).toEqual({ count: 1, download: [weightsCommand(4)] })
+  })
+  it('has nothing waiting while the style cannot be used', () => {
+    const images = row({ look: null, lookError: 'no', takeWaiting: { [inn.id]: [4] } })
+    expect(images.upscaleNotice).toBeNull()
   })
   it('has no look to compare, and no notice, while the style cannot be used', () => {
     const images = row({ look: null, lookError: 'no', chosen: chosenAs(undefined) })

@@ -20,7 +20,7 @@ export function ImagesView({ summary, route }: { summary: ProjectSummary; route:
     route.page === 'image' ? act.conflicts.find((c) => c.id === route.image) : undefined
   return (
     <>
-      <LookNotice notice={images.lookNotice} />
+      <LookNotice notice={images.lookNotice} upscale={images.upscaleNotice} />
       {conflict ? (
         <ConflictPage act={act} conflict={conflict} />
       ) : row ? (

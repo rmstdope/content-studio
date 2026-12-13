@@ -72,7 +72,13 @@ import { takeOut } from './takeOut'
 import { gameFilePath } from './musicLists'
 import { isSafeId } from './musicTakes'
 import { createSerial, type Serial } from './serial'
-import { createTakeEngine, describeFailure, type BoardAccess, type TakeEntry } from './takeEngine'
+import {
+  createTakeEngine,
+  describeFailure,
+  IMAGE_TAKES_SLOT,
+  type BoardAccess,
+  type TakeEntry,
+} from './takeEngine'
 import { openProject, type ProjectFailure } from './workspace'
 
 export { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, describeFailure }
@@ -259,6 +265,7 @@ export function createImageTakes({
   now = Date.now,
   newSeed = () => Math.floor(Math.random() * 2 ** 31),
   health = createImageHealth(),
+  upscalerDir,
 }: {
   generator: ImageGenerator
   /** Makes a take smaller than the listed size larger on its way to the game. */
@@ -270,6 +277,8 @@ export function createImageTakes({
   newSeed?: () => number
   /** Where the models whose last take failed are remembered (tests). */
   health?: ImageHealthStore
+  /** The folder of the upscaler's weights (tests). */
+  upscalerDir?: string
 }): ImageTakes {
   const shared = globalThis as {
     contentStudioImageBoards?: Serial
@@ -286,7 +295,7 @@ export function createImageTakes({
   let pressing = false
   // The entries are kept under the engine's slot on `globalThis`, so a `--dev` reload keeps them.
   const engine = createTakeEngine<Entry, ImageBoard>({
-    slot: 'contentStudioImageTakes',
+    slot: IMAGE_TAKES_SLOT,
     boards: (shared.contentStudioImageBoards ??= createSerial()),
     now,
   })
@@ -1278,10 +1287,16 @@ export function createImageTakes({
       const ids = new Set(Object.keys(ofEntries))
       for (const key of stoppedCount.keys())
         if (key.startsWith(prefix)) ids.add(key.slice(prefix.length))
+      // A take made is still on its way while it is brought to the look, which may yet fail.
+      const marked = engine.marked(projectFile)
+      for (const id of Object.keys(marked)) ids.add(id)
       for (const id of ids) {
         const { takes, left, failed } = ofEntries[id] ?? { takes: 0, left: 0, failed: 0 }
         const stopped = stoppedCount.get(`${prefix}${id}`) ?? 0
-        if (takes || failed || stopped) summary[id] = { takes, left, failed, stopped }
+        const bringing = marked[id]
+        if (takes || failed || stopped || bringing) {
+          summary[id] = { takes, left, failed, stopped, ...(bringing && { bringing }) }
+        }
       }
       return summary
     },
@@ -1316,13 +1331,16 @@ export function createImageTakes({
         release()
         return opened.ok ? null : opened
       }
-      const summary = await readImages(dirname(projectFile), opened.project, [])
+      const summary = await readImages(dirname(projectFile), opened.project, [], upscalerDir)
+      // Takes waiting for the upscaler are brought too, unless any weights they wait for are still
+      // to download: then the page says so with the command, and they all go once it has run.
+      const waited = !summary?.upscaleNotice?.download.length
       // an image several acts list has a row in each, and is brought once
       const ids = [
         ...new Set(
           (summary?.acts ?? [])
             .flatMap((act) => act.rows)
-            .filter((r) => r.looksOld)
+            .filter((r) => r.looksOld || (waited && r.awaitsUpscaler))
             .map((r) => r.id),
         ),
       ]

@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join } from 'node:path'
 import { projectJson, refusedSentence, tempRepo } from '../../test/helpers'
 import { makeAgainOf, type ImagePatchesView } from '../core/imagePatches'
+import { UPSCALER_WEIGHTS, weightsCommand } from '../core/upscale'
 import { WriteRefused } from './files'
 import { readImages } from './imageLists'
 import { createImagePatches } from './imagePatches'
@@ -12,6 +13,7 @@ import { fakePng } from './imagesFake'
 import { decodePng, encodePng } from './png'
 import { createSerial } from './serial'
 import { openProject } from './workspace'
+import type { Upscaler } from './upscaler'
 import { createFakeUpscaler } from './upscalerFake'
 
 const images = {
@@ -54,12 +56,12 @@ const generator: ImageGenerator = {
 }
 
 /** Fresh services on the repository at `root`, their fake model seeded from `firstSeed` on. */
-function studio(root: string, firstSeed: number) {
+function studio(root: string, firstSeed: number, upscaler: Upscaler = createFakeUpscaler()) {
   const file = join(root, 'content-studio.json')
   let seed = firstSeed
   const common = {
     generator,
-    upscaler: createFakeUpscaler(),
+    upscaler,
     queue: createSerial(),
     free: () => {},
     newSeed: () => seed++,
@@ -302,6 +304,50 @@ describe('a chosen patch across a new look', () => {
     }
     expect(solid).toBeGreaterThan(0)
     expect((await rowOf(s)).row.looksOld).toBe(false)
+  })
+
+  it('counts a patch take never brought as waiting for the upscaler, not an old look', async () => {
+    const s = chosenPatch()
+    writeFileSync(
+      join(s.root, 'tts/act1/images.json'),
+      JSON.stringify([{ ...inn, width: 3840, height: 2160 }]),
+    )
+    rmSync(join(s.root, FOLDER, '1.game.png'))
+    const opened = await openProject(s.file)
+    if (!opened.ok) throw new Error('project')
+    const summary = await readImages(s.root, opened.project, [], join(s.root, 'no-weights'))
+    expect(summary!.upscaleNotice).toEqual({ count: 1, download: [weightsCommand(4)] })
+  })
+
+  it('does not count a patch take that is being upscaled now as waiting', async () => {
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const fake = createFakeUpscaler()
+    const { root } = chosenPatch()
+    const s = studio(root, start.nextSeed, {
+      upscale: async (...asked) => (await gate, fake.upscale(...asked)),
+    })
+    writeFileSync(
+      join(root, 'tts/act1/images.json'),
+      JSON.stringify([{ ...inn, width: 3840, height: 2160 }]),
+    )
+    const weights = join(root, 'weights')
+    mkdirSync(weights, { recursive: true })
+    writeFileSync(join(weights, UPSCALER_WEIGHTS[4].file), '')
+    expect(await s.patches.make(s.file, 'inn', 'door', { count: 1, area })).toEqual({ ok: true })
+    let seen = false
+    for (let i = 0; i < 400 && !seen; i++) {
+      const view = (await s.patches.view(s.file, 'inn')) as ImagePatchesView
+      seen = view.patches[0]!.takes.some((t) => t.look === 'bringing')
+      if (!seen) await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(seen).toBe(true)
+    const opened = await openProject(s.file)
+    if (!opened.ok) throw new Error('project')
+    const summary = await readImages(root, opened.project, [], weights)
+    release()
+    await s.wait()
+    expect(summary!.upscaleNotice).toBeNull()
   })
 
   it('counts the image once and gives the image’s reason when it and its patch both fail', async () => {

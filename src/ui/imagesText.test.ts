@@ -141,6 +141,10 @@ describe('the game’s look words', () => {
       '1 image and its takes still have the old look. Nothing needs making again.',
     )
     expect(bringingText(6, 14)).toBe('Bringing images to the new look… 6 of 14')
+    // a reason that is a whole sentence closes the notice's sentence only once
+    expect(bringFailureText(1, [{ reason: 'uv is missing.' }]).rest).toBe(
+      "1 couldn't be: uv is missing. Its old look stays until you make new takes.",
+    )
     expect(bringFailureText(14, Array(5).fill({ reason: 'missing' }))).toEqual({
       head: 'Brought 9 of 14 images to the new look.',
       rest: "5 couldn't be: the model's picture for each is missing. Their old look stays until you make new takes.",

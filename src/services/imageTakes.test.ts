@@ -22,6 +22,7 @@ import {
 import { WriteRefused } from './files'
 import { setImageAreaBox, setImageWords } from './imageEdits'
 import { readImages } from './imageLists'
+import { UPSCALER_WEIGHTS, weightsCommand } from '../core/upscale'
 import { createImageTakes } from './imageTakes'
 import { patchFolder, patchGameOf } from './imagePatchGame'
 import type { EditModelId, ImageModelId } from '../core/imageModels'
@@ -31,6 +32,7 @@ import { decodePng, pngSize } from './png'
 import { fakePng } from './imagesFake'
 import { createSerial } from './serial'
 import { openProject } from './workspace'
+import type { Upscaler } from './upscaler'
 import { createFakeUpscaler } from './upscalerFake'
 
 const images = {
@@ -98,6 +100,7 @@ function setup(
     model?: ImageModelId
     pictures?: Pictures
     takeSize?: { longSide: number }
+    upscaler?: Upscaler
   } = {},
 ) {
   const root = tempRepo({
@@ -117,7 +120,8 @@ function setup(
   const clock = { now: 0 }
   let seed = 100
   const takes = createImageTakes({
-    upscaler: createFakeUpscaler(),
+    upscaler: options.upscaler ?? createFakeUpscaler(),
+    upscalerDir: join(root, 'upscaler'),
     generator,
     queue: createSerial(),
     free: () => {},
@@ -2256,5 +2260,110 @@ describe('a game version that cannot be written', () => {
     } finally {
       logged.mockRestore()
     }
+  })
+})
+
+describe('takes the upscaler could not bring', () => {
+  /** A project whose inn is listed at 4K, with one take made while the upscaler was not there. */
+  async function waitingTake() {
+    let there = false
+    const fake = createFakeUpscaler()
+    const s = setup(
+      undefined,
+      { 'tts/act1/images.json': [{ ...inn, width: 3840, height: 2160 }] },
+      undefined,
+      {
+        upscaler: {
+          upscale: (...asked) =>
+            there
+              ? fake.upscale(...asked)
+              : Promise.reject(new Error('The upscaler is not on this computer.')),
+        },
+      },
+    )
+    await s.takes.make(s.file, 'inn', { count: 1 })
+    await s.settled('inn')
+    const weights = join(s.root, 'upscaler')
+    const summary = async () =>
+      (await readImages(s.root, await openProjectOk(s.file), [], weights))!
+    const download = () => {
+      mkdirSync(weights, { recursive: true })
+      writeFileSync(join(weights, UPSCALER_WEIGHTS[4].file), '')
+      there = true
+    }
+    const bringAll = async () => {
+      expect(await s.takes.bringAll(s.file)).toEqual({ ok: true })
+      for (let i = 0; i < 400; i++) {
+        const run = s.takes.lookRun(s.file)
+        if (!run || !run.running) return run
+        await new Promise((resolve) => setTimeout(resolve, 5))
+      }
+      throw new Error('the run never ended')
+    }
+    return { ...s, summary, download, bringAll }
+  }
+
+  it('are waiting for the upscaler, not an old look', async () => {
+    const s = await waitingTake()
+    const summary = await s.summary()
+    expect(summary.acts[0]!.rows[0]!.looksOld).toBe(false)
+    expect(summary.lookNotice).toBeNull()
+    expect(summary.upscaleNotice).toEqual({ count: 1, download: [weightsCommand(4)] })
+  })
+
+  /** A 4K take made and held in the upscaler; `release` lets it through. */
+  async function heldTake(weightsThere: boolean) {
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const fake = createFakeUpscaler()
+    const s = setup(
+      undefined,
+      { 'tts/act1/images.json': [{ ...inn, width: 3840, height: 2160 }] },
+      undefined,
+      { upscaler: { upscale: async (...asked) => (await gate, fake.upscale(...asked)) } },
+    )
+    const weights = join(s.root, 'upscaler')
+    if (weightsThere) {
+      mkdirSync(weights, { recursive: true })
+      writeFileSync(join(weights, UPSCALER_WEIGHTS[4].file), '')
+    }
+    await s.takes.make(s.file, 'inn', { count: 1 })
+    let seen = false
+    for (let i = 0; i < 400 && !seen; i++) {
+      const view = await s.takes.view(s.file, 'inn')
+      seen = Boolean(view && 'takes' in view && view.takes[0]?.look === 'bringing')
+      if (!seen) await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(seen).toBe(true)
+    const summary = (await readImages(s.root, await openProjectOk(s.file), [], weights))!
+    const making = await s.takes.making(s.file)
+    release()
+    await s.settled('inn')
+    return { ...summary, making, after: await s.takes.making(s.file) }
+  }
+
+  it('list a take as being made until it has been upscaled or could not be', async () => {
+    const { making, after } = await heldTake(true)
+    expect(making.inn).toMatchObject({ takes: 0, bringing: 1 })
+    expect(after).toEqual({})
+  })
+
+  it('do not include a take that is being upscaled now', async () => {
+    const summary = await heldTake(true)
+    expect(summary.upscaleNotice).toBeNull()
+    expect(summary.lookNotice).toBeNull()
+  })
+
+  it('include a take on its way to an upscaler that has no weights', async () => {
+    expect((await heldTake(false)).upscaleNotice?.count).toBe(1)
+  })
+
+  it('are brought by Bring all once the weights are there', async () => {
+    const s = await waitingTake()
+    s.download()
+    expect((await s.summary()).upscaleNotice).toEqual({ count: 1, download: [] })
+    expect(await s.bringAll()).toBeNull()
+    expect((await s.summary()).upscaleNotice).toBeNull()
+    expect((await s.summary()).lookNotice).toBeNull()
   })
 })

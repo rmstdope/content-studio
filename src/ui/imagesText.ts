@@ -360,9 +360,30 @@ export function lookNoticeText(
   }
 }
 
-/** The notice while images are being brought to the new look. */
-export function bringingText(done: number, total: number): string {
-  return `Bringing images to the new look… ${done} of ${total}`
+/**
+ * The notice while images are being brought to the new look, or, when the look did not change,
+ * while takes that waited for the upscaler are being brought to the game.
+ */
+export function bringingText(done: number, total: number, lookChanged = true): string {
+  const what = lookChanged ? 'images to the new look' : 'takes to the game'
+  return `Bringing ${what}… ${done} of ${total}`
+}
+
+/**
+ * The notice about takes waiting for the upscaler: bold, then the rest. `missing` while its weights
+ * are still to be downloaded.
+ */
+export function upscaleNoticeText(count: number, missing: boolean): { head: string; rest: string } {
+  const images = count === 1 ? '1 image has' : `${count} images have`
+  return missing
+    ? {
+        head: 'Waiting for the upscaler.',
+        rest: `${images} takes that can't reach the game: the upscaler for the game's pictures is not on this computer. Download it, once:`,
+      }
+    : {
+        head: 'Waiting to be upscaled.',
+        rest: `${images} takes that have not reached the game yet.`,
+      }
 }
 
 /** The notice when some images could not be brought: what was done, and why the rest could not be. */
@@ -370,21 +391,23 @@ export function bringFailureText(
   total: number,
   failed: { reason: string }[],
 ): { head: string; rest: string } {
-  const reasons = [
-    ...new Set(
-      failed.map((f) =>
-        f.reason === 'missing'
-          ? failed.length === 1
-            ? "the model's picture is missing"
-            : "the model's picture for each is missing"
-          : f.reason,
-      ),
-    ),
-  ]
   return {
     head: `Brought ${total - failed.length} of ${total} images to the new look.`,
-    rest: `${failed.length} couldn't be: ${reasons.join('; ')}. ${failed.length === 1 ? 'Its' : 'Their'} old look stays until you make new takes.`,
+    rest: `${failed.length} couldn't be: ${bringReasons(failed)}. ${failed.length === 1 ? 'Its' : 'Their'} old look stays until you make new takes.`,
   }
+}
+
+/** Why the images of a run could not be brought, each reason said once. */
+export function bringReasons(failed: { reason: string }[]): string {
+  const reasons = failed.map((f) =>
+    f.reason === 'missing'
+      ? failed.length === 1
+        ? "the model's picture is missing"
+        : "the model's picture for each is missing"
+      : f.reason,
+  )
+  // The sentence closes itself after the last reason.
+  return [...new Set(reasons)].join('; ').replace(/\.$/, '')
 }
 
 /** The line under the picture of the Named areas panel: what can be done now. */
