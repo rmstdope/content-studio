@@ -73,6 +73,10 @@ type Json = Record<string, unknown>
 const isObject = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** Whether the schema names `name`: its own key, not one every object inherits. */
+const has = (properties: object | undefined, name: string): boolean =>
+  Object.hasOwn(properties ?? {}, name)
+
 /** A value as JSON on one line, spaced so that it can wrap. */
 function spaced(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(spaced).join(', ')}]`
@@ -222,13 +226,17 @@ function groupsOf(
   for (const [name, node] of Object.entries(schema.properties ?? {})) {
     const at = [...path, name]
     if (node.properties) {
+      // A plain value where the schema has a group is still shown, as written.
+      if (written[name] !== undefined && !isObject(written[name])) {
+        own.push(known(at, node, written[name]))
+      }
       nested.push(...groupsOf(node, written[name], at, [...heading, node.title ?? name]))
     } else {
       own.push(known(at, node, written[name]))
     }
   }
   for (const [name, value] of Object.entries(written)) {
-    if (!(name in (schema.properties ?? {}))) {
+    if (!has(schema.properties, name)) {
       own.push(unknownSetting([...path, name], value, false))
     }
   }
@@ -246,14 +254,15 @@ export function settingsSections(file: unknown, schema: SchemaNode): SettingsSec
   const written = isObject(file) ? file : {}
   const properties = Object.entries(schema.properties ?? {}).filter(([name]) => name !== '$schema')
   const strange = Object.entries(written).filter(
-    ([name]) => !(name in (schema.properties ?? {})) && name !== '$schema',
+    ([name]) => !has(schema.properties, name) && name !== '$schema',
   )
   const strangeSections = strange.filter(([, value]) => isObject(value))
 
   const own = Object.fromEntries(properties.filter(([, node]) => !isSection(node)))
   const ownFile = Object.fromEntries(
     Object.entries(written).filter(
-      ([name]) => name in own || strange.some(([key, value]) => key === name && !isObject(value)),
+      ([name]) =>
+        has(own, name) || strange.some(([key, value]) => key === name && !isObject(value)),
     ),
   )
   const sections: SettingsSection[] = [

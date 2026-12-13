@@ -89,6 +89,7 @@ describe('the settings page’s cards', () => {
     }
     walk(SAMPLE, '')
     expect(missing).toEqual([])
+    expect(settingsOf(settingsSections(SAMPLE, SCHEMA))).toHaveLength(shown.size)
   })
 
   it('shows a section the file leaves out, every setting of it left out', () => {
@@ -265,6 +266,23 @@ describe('what the studio does not know', () => {
     })
     const output = settingsSections(file, SCHEMA)[1]!.groups.find((g) => g.heading[0] === 'Output')
     expect(output!.settings.at(-1)!.key).toBe('narration.output.colour')
+  })
+
+  it('shows a key named like something every object has', () => {
+    const file = { constructor: 'x', narration: { output: { valueOf: 3 } }, toString: { a: 1 } }
+    const keys = settingsOf(settingsSections(file, SCHEMA))
+      .filter((s) => !s.known)
+      .map((s) => s.key)
+    expect(keys).toEqual(['constructor', 'narration.output.valueOf', 'toString'])
+  })
+
+  it('shows what the file has where the schema has a group but the file a plain value', () => {
+    const output = setting({ narration: { output: 'loud' } }, 'narration.output')
+    expect(output).toMatchObject({
+      name: 'Output',
+      inFile: true,
+      value: { kind: 'short', text: 'loud' },
+    })
   })
 
   it('puts an unknown setting of the project in the first card', () => {
