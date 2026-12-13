@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
   createTakeEngine,
+  readWithMarks,
   takePath,
   type BoardAccess,
   type TakeBoard,
@@ -638,6 +639,92 @@ describe('the take engine', () => {
       })
       expect(blamed).toBe(1)
     })
+  })
+})
+
+describe('readWithMarks', () => {
+  /** An engine whose marks a reader without an engine can ask for, in a project root of its own. */
+  function marking(slot: 'contentStudioImageTakes' | 'contentStudioPatchTakes') {
+    const root = `/roots/${slots++}`
+    const engine = createTakeEngine<TakeEntry, TakeBoard>({
+      slot,
+      boards: createSerial(),
+      now: () => 0,
+    })
+    return { engine, root, file: join(root, 'content-studio.json') }
+  }
+
+  /** A read held until `release`. */
+  function held() {
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    return { read: async () => (await gate, 'the board'), release }
+  }
+
+  it('answers the board and the takes marked when the read began', async () => {
+    const { engine, root, file } = marking('contentStudioImageTakes')
+    engine.mark(file, 'inn', 1)
+    const read = await readWithMarks('contentStudioImageTakes', root, 'inn', async () => 'board')
+    expect(read).toEqual({ board: 'board', marked: new Set([1]) })
+    engine.unmark(file, 'inn', 1)
+  })
+
+  it('answers a take marked and unmarked while the board is read', async () => {
+    const { engine, root, file } = marking('contentStudioImageTakes')
+    const slow = held()
+    const reading = readWithMarks('contentStudioImageTakes', root, 'inn', slow.read)
+    engine.mark(file, 'inn', 2)
+    engine.unmark(file, 'inn', 2)
+    slow.release()
+    expect((await reading).marked).toEqual(new Set([2]))
+  })
+
+  it('answers a take unmarked while the board is read', async () => {
+    const { engine, root, file } = marking('contentStudioPatchTakes')
+    engine.mark(file, 'inn', 3)
+    const slow = held()
+    const reading = readWithMarks('contentStudioPatchTakes', root, 'inn', slow.read)
+    engine.unmark(file, 'inn', 3)
+    slow.release()
+    expect((await reading).marked).toEqual(new Set([3]))
+  })
+
+  it('does not wait for the board’s turn', async () => {
+    const { engine, root, file } = marking('contentStudioImageTakes')
+    const turn = held()
+    const holding = engine.inTurn(file, 'inn', turn.read)
+    const read = await readWithMarks('contentStudioImageTakes', root, 'inn', async () => 'board')
+    expect(read.board).toBe('board')
+    turn.release()
+    await holding
+  })
+
+  it('answers only the marks of that slot, id and project root', async () => {
+    const images = marking('contentStudioImageTakes')
+    const patches = marking('contentStudioPatchTakes')
+    const other = marking('contentStudioImageTakes')
+    const slow = held()
+    const reading = readWithMarks('contentStudioImageTakes', images.root, 'inn', slow.read)
+    images.engine.mark(images.file, 'hall', 1)
+    patches.engine.mark(images.file, 'inn', 2)
+    other.engine.mark(other.file, 'inn', 3)
+    slow.release()
+    expect((await reading).marked).toEqual(new Set())
+    images.engine.unmark(images.file, 'hall', 1)
+    patches.engine.unmark(images.file, 'inn', 2)
+    other.engine.unmark(other.file, 'inn', 3)
+  })
+
+  it('keeps its answer when a take is marked after the read, and after a read that fails', async () => {
+    const { engine, root, file } = marking('contentStudioImageTakes')
+    const read = await readWithMarks('contentStudioImageTakes', root, 'inn', async () => 'board')
+    const failing = readWithMarks('contentStudioImageTakes', root, 'inn', async () => {
+      throw new Error('broken')
+    })
+    await expect(failing).rejects.toThrow('broken')
+    engine.mark(file, 'inn', 4)
+    expect(read.marked).toEqual(new Set())
+    engine.unmark(file, 'inn', 4)
   })
 })
 

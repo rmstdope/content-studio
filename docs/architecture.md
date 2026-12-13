@@ -219,6 +219,9 @@ medium marks as being brought to the look, what a view reads and the split it ma
 take board reads it only through `read` (as-16p4): the board in its turn, and at once copies of the entries, the marks and whatever else
 the medium keeps in memory about the takes, so it asks nothing of that state afterwards and never shows a take in a state it never had.
 It therefore waits for a change of that board under way (a Choose being encoded, an image being brought to a new look).
+A reader that has no engine, the Images summary (`services/imageLists.ts`), reads a take board with its marks only through `readWithMarks` (as-bbql): the board,
+with every take marked at any moment while it was read. It does not wait for the board's turn, which a Choose or a bring holds while it encodes and which the summary
+is itself read in; nothing outside the engine reaches the marks.
 A medium gives it a board's reader and writer and the
 job that makes one take, and keeps what differs: its generator, its hash, its presses (per project for
 effects, per list for music, per act for images) and what choosing, trimming and fading do to the game's files. A board that cannot be saved when numbers are reserved comes back from `reserve` as the failed answer naming it (as-w2cq), so a medium never words it. A take's file in music and sound effects is named by the engine's `takePath` for every read, write and removal (as-0g9n), so `resolveInRoot` holds it in the project root. A fix to how takes

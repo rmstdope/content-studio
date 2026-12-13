@@ -53,13 +53,7 @@ import { choices, sorted } from './musicClips'
 import { boardQueue, isSafeId } from './musicTakes'
 import { pngSize } from './png'
 import type { Serial } from './serial'
-import {
-  createTakeEngine,
-  PATCH_TAKES_SLOT,
-  type TakeRead,
-  type BoardAccess,
-  type TakeEntry,
-} from './takeEngine'
+import { createTakeEngine, type TakeRead, type BoardAccess, type TakeEntry } from './takeEngine'
 import { openProject, type ProjectFailure } from './workspace'
 
 /** The model that made every take before there was a choice, so a board take without `model` reads as this. */
@@ -176,7 +170,7 @@ export function createImagePatches({
   // The entries are kept across `--dev` reloads, as the takes being made are. A patch's id is
   // `<image>\0<patch>`; its board is changed in the engine's turn, as `changePatchBoard` does.
   const engine = createTakeEngine<Entry, PatchBoard>({
-    slot: PATCH_TAKES_SLOT,
+    slot: 'contentStudioPatchTakes',
     boards: boardQueue(),
     now,
   })

@@ -97,23 +97,54 @@ export function describeFailure(error: unknown): string {
   return /[.!?]$/.test(text) ? text : `${text}.`
 }
 
-/** The slot of the image takes' engine. */
-export const IMAGE_TAKES_SLOT = 'contentStudioImageTakes'
-/** The slot of the patch takes' engine. */
-export const PATCH_TAKES_SLOT = 'contentStudioPatchTakes'
+/** The slots of the engines whose takes are marked, for a reader that has no engine. */
+export type MarkedSlot = 'contentStudioImageTakes' | 'contentStudioPatchTakes'
+
+/** The marked takes of each id of the engine in `slot`, on `globalThis` like its entries. */
+function marksOf(slot: string): Map<string, Set<number>> {
+  const shared = globalThis as unknown as Record<string, Map<string, Set<number>> | undefined>
+  return (shared[`${slot}Marks`] ??= new Map())
+}
+
+/** What each read under way in `readWithMarks` is told of a take being marked. */
+type MarkWatcher = (slot: string, key: string, n: number) => void
+
+/** The reads under way, on `globalThis` with the marks. */
+function markWatchers(): Set<MarkWatcher> {
+  const shared = globalThis as unknown as { contentStudioMarkWatchers?: Set<MarkWatcher> }
+  return (shared.contentStudioMarkWatchers ??= new Set())
+}
 
 /**
- * The takes of `id` that the engine in `slot` has marked as being brought to the look, for any
- * project file in `root`: for a reader that has no engine.
+ * A take board and its marks, for a reader that has no engine (a page's view has `read`): `board`
+ * is what `read` answers, `marked` every take of `id` the engine in `slot` has marked, for any
+ * project file in `root`, at any moment until `read` is over. It does not wait for the board's
+ * turn: a take is marked before it is on its board and unmarked once its look is noted there, so
+ * no take the board shows as being brought to the look is missing from `marked`.
  */
-export function takesBeingBrought(slot: string, root: string, id: string): number[] {
-  const marks = (globalThis as unknown as Record<string, Map<string, Set<number>> | undefined>)[
-    `${slot}Marks`
-  ]
-  return [...(marks ?? [])].flatMap(([key, takes]) => {
+export async function readWithMarks<B>(
+  slot: MarkedSlot,
+  root: string,
+  id: string,
+  read: () => Promise<B>,
+): Promise<{ board: B; marked: ReadonlySet<number> }> {
+  const marked = new Set<number>()
+  const isAsked = (key: string) => {
     const at = key.indexOf('\0')
-    return dirname(key.slice(0, at)) === root && key.slice(at + 1) === id ? [...takes] : []
-  })
+    return dirname(key.slice(0, at)) === root && key.slice(at + 1) === id
+  }
+  const watch: MarkWatcher = (of, key, n) => {
+    if (of === slot && isAsked(key)) marked.add(n)
+  }
+  markWatchers().add(watch)
+  try {
+    for (const [key, takes] of marksOf(slot)) {
+      if (isAsked(key)) for (const n of takes) marked.add(n)
+    }
+    return { board: await read(), marked }
+  } finally {
+    markWatchers().delete(watch)
+  }
 }
 
 /**
@@ -139,9 +170,7 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
   const shared = globalThis as unknown as Record<string, Map<string, Map<number, E>> | undefined>
   const active = (shared[slot] ??= new Map<string, Map<number, E>>())
   // The marked takes of each id, kept like the entries.
-  const marks = ((globalThis as unknown as Record<string, Map<string, Set<number>> | undefined>)[
-    `${slot}Marks`
-  ] ??= new Map<string, Set<number>>())
+  const marks = marksOf(slot)
   const keyOf = (projectFile: string, id: string) => `${projectFile}\0${id}`
 
   /** An id's entries: waiting, being made, or failed. */
@@ -165,6 +194,7 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
     mark(projectFile: string, id: string, n: number): void {
       const key = keyOf(projectFile, id)
       marks.set(key, (marks.get(key) ?? new Set<number>()).add(n))
+      for (const watch of markWatchers()) watch(slot, key, n)
     },
 
     /** Takes the mark off take `n` of an id, if it has one. */

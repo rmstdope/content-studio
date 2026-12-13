@@ -35,13 +35,28 @@ import type { LookSize } from '../core/imageLook'
 import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
 import { missingUpscaler, UPSCALER_DIR } from './upscaler'
 import { patchEngineId } from './imagePatchGame'
-import { IMAGE_TAKES_SLOT, PATCH_TAKES_SLOT, takesBeingBrought } from './takeEngine'
+import { readWithMarks } from './takeEngine'
 
 /** Where an image's takes are cached, one folder per image, `<n>.png` the model's picture and `<n>.game.png` the game's version. */
 export const IMAGE_TAKES_DIR = `${CACHE_DIR}/image-takes`
 
 /** Where an image's board is saved: one file per image (an id is a slug, so a safe file name). */
 export const IMAGE_BOARD_DIR = `${CACHE_DIR}/images`
+
+/** An image's board, with the takes of it being brought to the look. */
+function readImageBoard(root: string, id: string) {
+  return readWithMarks('contentStudioImageTakes', root, id, () =>
+    readResource(root, `${IMAGE_BOARD_DIR}/${id}.json`, ImageBoardSchema, []),
+  )
+}
+
+/** A patch's board, with the takes of it being brought to the look. */
+function readPatchTakes(root: string, id: string, patch: string) {
+  const file = `${CACHE_DIR}/image-patches/${id}/${patch}/board.json`
+  return readWithMarks('contentStudioPatchTakes', root, patchEngineId(id, patch), () =>
+    readResource(root, file, PatchBoardSchema, []),
+  )
+}
 
 /** The images edits as read from disk, with the style as written, to say why it cannot be used. */
 export interface ImageEditsOnDisk extends ImageEditsRead {
@@ -84,11 +99,7 @@ async function readTakeLooks(
   const looks: Record<string, (string | null)[]> = {}
   const waiting: Record<string, UpscaleFactor[]> = {}
   for (const { id, width, height, patches } of images) {
-    // Marks are read before and after a board: a take is marked before it is on its board and
-    // unmarked once its look is noted there, so one of the two readings has it.
-    const early = takesBeingBrought(IMAGE_TAKES_SLOT, root, id)
-    const read = await readResource(root, `${IMAGE_BOARD_DIR}/${id}.json`, ImageBoardSchema, [])
-    const bringing = new Set([...early, ...takesBeingBrought(IMAGE_TAKES_SLOT, root, id)])
+    const { board: read, marked: bringing } = await readImageBoard(root, id)
     const takes = read === 'missing' || read === 'invalid' ? [] : read.takes
     /** Notes what one take was brought to; `size` is its own, or that of the take it is painted on. */
     const note = (look: string | null, size: LookSize | undefined, onItsWay: boolean) => {
@@ -99,11 +110,7 @@ async function readTakeLooks(
     }
     for (const patch of patches) {
       const folder = `${CACHE_DIR}/image-patches/${id}/${patch.id}`
-      const engineId = patchEngineId(id, patch.id)
-      const before = takesBeingBrought(PATCH_TAKES_SLOT, root, engineId)
-      const board = await readResource(root, `${folder}/board.json`, PatchBoardSchema, [])
-      const after = takesBeingBrought(PATCH_TAKES_SLOT, root, engineId)
-      const onTheirWay = new Set([...before, ...after])
+      const { board, marked: onTheirWay } = await readPatchTakes(root, id, patch.id)
       if (board === 'missing' || board === 'invalid') continue
       const inGame = new Set(Object.values(board.inGame))
       for (const take of board.takes) {
@@ -157,8 +164,7 @@ export async function readPatchChoices(
     if (patches.length === 0 && !withBoxes.has(id)) continue
     const boards: Record<string, PatchBoard> = {}
     for (const patch of patches) {
-      const folder = `${CACHE_DIR}/image-patches/${id}/${patch.id}`
-      const board = await readResource(root, `${folder}/board.json`, PatchBoardSchema, [])
+      const { board } = await readPatchTakes(root, id, patch.id)
       if (board === 'missing' || board === 'invalid') continue
       boards[patch.id] = board
     }
@@ -184,7 +190,7 @@ export async function readPatchChoices(
     }
     const carried = carriesOf(patches, choices)
     if (Object.keys(carried).length) patchCarries[id] = carried
-    const board = await readResource(root, `${IMAGE_BOARD_DIR}/${id}.json`, ImageBoardSchema, [])
+    const { board } = await readImageBoard(root, id)
     if (board !== 'missing' && board !== 'invalid') imageTakes[id] = board.takes.map((t) => t.n)
   }
   return { patchChoices, patchChoice, patchCarries, patchAreas, imageTakes }
