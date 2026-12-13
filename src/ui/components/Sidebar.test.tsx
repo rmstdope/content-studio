@@ -409,6 +409,7 @@ describe('folding the sidebar', () => {
       'Changes',
       'Spending',
       'Setup',
+      'Settings',
     ])
     expect(container.querySelector('.rail-sep')).not.toBeNull()
     act(() => (container.querySelector('.rail-fold') as HTMLElement).click())
@@ -430,6 +431,7 @@ describe('folding the sidebar', () => {
       'Changes',
       'Spending',
       'Setup',
+      'Settings',
     ])
     expect(container.querySelector('.rail-mark')!.getAttribute('title')).toBe(
       'Sample · sample · $41.80 credit for paid models',
@@ -546,5 +548,15 @@ describe('folding the sidebar', () => {
     press('[')
     expect(second.container.querySelector('.rail-item')).toBeNull()
     expect(render({ view: 'setup' }).container.querySelector('.rail-item')).toBeNull()
+  })
+})
+
+describe('the Settings entry', () => {
+  it('sits at the foot, directly under Setup, and is marked as the open page', () => {
+    const { links } = render({ view: 'settings' })
+    expect(links.slice(-2).map((l) => [l.text, l.href, l.current])).toEqual([
+      ['Setup', '#/setup', false],
+      ['Settings', '#/settings', true],
+    ])
   })
 })

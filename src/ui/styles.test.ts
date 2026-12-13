@@ -105,6 +105,7 @@ const sectionNames = [
   'Sound effects',
   'Scenes',
   'Setup',
+  'Settings',
   'End of the sections',
 ]
 
@@ -138,6 +139,7 @@ const featurePrefixes: Record<string, string[]> = {
   'Sound effects': ['effect', 'effects'],
   Scenes: ['scene', 'scenes'],
   Setup: ['setup'],
+  Settings: ['setting', 'settings'],
 }
 
 /** Classes that carry one feature's prefix but that several features draw with. */

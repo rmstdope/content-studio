@@ -15,6 +15,7 @@ import {
   SpendingIcon,
   CheckIcon,
   ChevronsLeftIcon,
+  SettingsIcon,
 } from './icons'
 import { SidebarRail, type RailAct } from './SidebarRail'
 import { actPillLabel, railDot, useSidebarFolded } from '../sidebarFold'
@@ -318,6 +319,13 @@ export function Sidebar({
               {problems}
             </span>
           )}
+        </a>
+        <a
+          className="nav-item"
+          href={routeHref({ view: 'settings' })}
+          aria-current={route.view === 'settings' ? 'page' : undefined}
+        >
+          <SettingsIcon /> <span className="grow">Settings</span>
         </a>
       </nav>
     </aside>

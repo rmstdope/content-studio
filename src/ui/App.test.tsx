@@ -98,6 +98,7 @@ describe('a page that cannot read with the studio stopped', () => {
     ['#/changes', 'Could not ask git'],
     ['#/spending', 'what was spent'],
     ['#/setup', 'Could not check'],
+    ['#/settings', 'read the project file:'],
     ['#/parts/act1', 'Could not load the part'],
     ['#/parts/act1/lines', 'Could not load the part'],
     ['#/characters/mira', 'Could not'],

@@ -18,6 +18,7 @@ import { MusicView } from './features/music/MusicView'
 import { ScenesView } from './features/scenes/ScenesView'
 import { PartOverview } from './features/overview/PartOverview'
 import { SpendingView } from './features/spending/SpendingView'
+import { SettingsView } from './features/settings/SettingsView'
 import { SetupView } from './features/setup/SetupView'
 import { useRoute } from './route'
 
@@ -58,7 +59,7 @@ export function App() {
 
   const result = project.data
   if (!result.ok) {
-    return (
+    const fix = (
       <div className="center-page">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Problems title="The project file needs fixing" problems={result.problems} fatal />
@@ -71,6 +72,14 @@ export function App() {
           </button>
         </div>
       </div>
+    )
+    // Settings says itself why the file cannot be read; one that reads is fixed as everywhere.
+    return route.view === 'settings' ? (
+      <main className="content">
+        <SettingsView unfit={fix} />
+      </main>
+    ) : (
+      fix
     )
   }
 
@@ -111,6 +120,8 @@ export function App() {
             <ImagesView summary={summary} route={route} />
           ) : route.view === 'setup' ? (
             <SetupView />
+          ) : route.view === 'settings' ? (
+            <SettingsView section={route.section} />
           ) : route.view === 'characters' ? (
             <CharactersView summary={summary} asked={route.language} />
           ) : route.view === 'character' ? (
