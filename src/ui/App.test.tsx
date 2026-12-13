@@ -45,11 +45,16 @@ const summary = {
   effects: { status: 'ok', done: { done: 0, total: 0, needs: [] } },
 } as unknown as ProjectSummary
 
-/** Renders the studio on `hash`, with `loaded` as the project already read; every request fails. */
-async function render(hash: string, loaded: unknown) {
+/**
+ * Renders the studio on `hash`, with `loaded` as the project already read; every request fails,
+ * unless `answer` answers it.
+ */
+async function render(hash: string, loaded: unknown, answer?: unknown) {
   window.location.hash = hash
   globalThis.fetch = (() =>
-    Promise.reject(new TypeError('Failed to fetch'))) as unknown as typeof fetch
+    answer === undefined
+      ? Promise.reject(new TypeError('Failed to fetch'))
+      : Promise.resolve(Response.json(answer))) as unknown as typeof fetch
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['project'], loaded)
   const container = document.createElement('div')
@@ -164,5 +169,25 @@ describe('a brief outage of the studio server', () => {
     expect(client.getQueryState(['project'])?.status).toBe('error')
     expect(container.textContent).not.toContain('The studio server did not answer')
     expect(container.querySelector('h1')?.textContent).toBe('Changes')
+  })
+})
+
+describe('Settings with a project file the studio refuses', () => {
+  const problem = { file: 'content-studio.json', path: 'name', message: 'name is missing' }
+  const refused = { ok: false, file: 'content-studio.json', problems: [problem] }
+
+  it('says why the file cannot be read', async () => {
+    const answer = { ok: false, reason: 'not valid JSON: oh' }
+    const { container } = await render('#/settings', refused, answer)
+    expect(container.querySelector('[role="alert"] strong')?.textContent).toBe(
+      "Couldn't read the project file.",
+    )
+  })
+
+  it('shows what to fix, as every page does, when the file can be read', async () => {
+    const answer = { ok: true, file: {}, schema: {} }
+    const { container } = await render('#/settings', refused, answer)
+    expect(container.textContent).toContain('The project file needs fixing')
+    expect(container.querySelector('h1')).toBeNull()
   })
 })
