@@ -47,14 +47,14 @@ const summary = {
 
 /**
  * Renders the studio on `hash`, with `loaded` as the project already read; every request fails,
- * unless `answer` answers it.
+ * except the settings one when `settings` is its answer.
  */
-async function render(hash: string, loaded: unknown, answer?: unknown) {
+async function render(hash: string, loaded: unknown, settings?: unknown) {
   window.location.hash = hash
-  globalThis.fetch = (() =>
-    answer === undefined
-      ? Promise.reject(new TypeError('Failed to fetch'))
-      : Promise.resolve(Response.json(answer))) as unknown as typeof fetch
+  globalThis.fetch = ((path: string) =>
+    settings !== undefined && path === '/api/settings'
+      ? Promise.resolve(Response.json(settings))
+      : Promise.reject(new TypeError('Failed to fetch'))) as unknown as typeof fetch
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['project'], loaded)
   const container = document.createElement('div')
