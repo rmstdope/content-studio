@@ -155,6 +155,7 @@ const sharedClasses = new Set([
   'music-subnav',
   'scene-level',
   'setup-problems',
+  'setup-fix',
 ])
 
 /** The feature whose prefix a selector carries in one of its classes, or undefined. */
