@@ -5,7 +5,7 @@ import type { MusicListSummary, OrphanRow, TrackRow } from '../../../core/music'
 import type { TrackStatus } from '../../../core/musicChoose'
 import type { ProjectSummary } from '../../../core/summary'
 import type { MusicRoute } from '../../route'
-import { minWidthsInEveryWindow } from '../../../../test/stylesheet'
+import { minWidthsInEveryWindow, valuesInEveryWindow } from '../../../../test/stylesheet'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -308,6 +308,23 @@ describe('a track’s status while takes are made', () => {
         .querySelector('td:last-child')!.textContent
     expect(status('Roof')).toBe('making 2 takes · about 2 min')
     expect(status('Cellar')).toBe('changed since chosen')
+  })
+})
+
+// A narrow row, or a long play failure in Plays, squeezes the Status column: 'not chosen' broke onto
+// two lines and its pill into two pieces (as-awb6).
+describe('a track’s status pill in a squeezed row', () => {
+  it('stays on one line, for every status and while takes are made', () => {
+    const { container } = render('act', undefined, [], {
+      roof: { takes: 2, left: 120, failed: 0 },
+    })
+    const pills = [...container.querySelectorAll('.music-table td:last-child > .chip')]
+    expect(pills).toHaveLength(5)
+    for (const pill of pills) {
+      expect(valuesInEveryWindow(pill, 'white-space')).toContainEqual(
+        expect.stringMatching(/: nowrap$/),
+      )
+    }
   })
 })
 
