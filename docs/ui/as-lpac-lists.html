@@ -1,0 +1,729 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      How do lists and long values read? · Seeing every setting in the game&#39;s project file
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        --bg: #06070c;
+        --panel: #10121a;
+        --raised: #191c24;
+        --line: rgb(255 255 255/7%);
+        --line-strong: rgb(255 255 255/11%);
+        --text: #eceef3;
+        --soft: #c7ccd6;
+        --muted: #a9b0bd;
+        --faint: #8a91a0;
+        --accent: #ff6b2c;
+        --warn: #ffc24b;
+        --att: #ffb38f;
+        --att-bg: rgb(255 122 61/10%);
+        --att-line: rgb(255 122 61/25%);
+        --chip: #1a1d26;
+        --danger: #ff94a8;
+        --danger-bg: #2e1720;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.45 Inter,
+          system-ui,
+          sans-serif;
+        border-radius: 10px;
+        overflow: hidden;
+        display: flex;
+        min-height: 420px;
+      }
+      .cs * {
+        box-sizing: border-box;
+      }
+      .cs .side {
+        width: 190px;
+        flex: none;
+        background: rgb(10 11 18);
+        border-right: 1px solid var(--line);
+        padding: 14px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 13px;
+      }
+      .cs .side .lab {
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        color: var(--faint);
+        text-transform: uppercase;
+        margin: 8px 8px 4px;
+      }
+      .cs .side a {
+        color: var(--soft);
+        padding: 7px 8px;
+        border-radius: 7px;
+        text-decoration: none;
+        display: block;
+      }
+      .cs .side a.on {
+        background: var(--raised);
+        color: var(--text);
+        border: 1px solid var(--line-strong);
+      }
+      .cs .side .grow {
+        flex: 1;
+      }
+      .cs .main {
+        flex: 1;
+        min-width: 0;
+        padding: 18px 22px;
+      }
+      .cs .crumb {
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .cs h1 {
+        font-size: 26px;
+        margin: 2px 0 4px;
+        font-weight: 650;
+      }
+      .cs .lead {
+        color: var(--muted);
+        margin: 0 0 12px;
+      }
+      .cs .jump {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0 0 14px;
+      }
+      .cs .jump a {
+        font-size: 12px;
+        color: var(--soft);
+        background: var(--chip);
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        padding: 3px 10px;
+        text-decoration: none;
+      }
+      .cs .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 6px 16px;
+        margin: 0 0 14px;
+      }
+      .cs .card h2 {
+        font-size: 15px;
+        margin: 10px 0 2px;
+        font-weight: 600;
+      }
+      .cs .sub {
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--faint);
+        margin: 14px 0 2px;
+      }
+      .cs .row {
+        display: flex;
+        gap: 16px;
+        padding: 10px 0;
+        border-top: 1px solid var(--line);
+        align-items: flex-start;
+      }
+      .cs .nm {
+        flex: 1;
+        min-width: 0;
+      }
+      .cs .nm b {
+        font-weight: 550;
+      }
+      .cs .nm .d {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .cs .key {
+        font:
+          11.5px ui-monospace,
+          Menlo,
+          monospace;
+        color: var(--faint);
+      }
+      .cs .val {
+        flex: none;
+        max-width: 48%;
+        text-align: right;
+        font:
+          13px ui-monospace,
+          Menlo,
+          monospace;
+        color: var(--text);
+        overflow-wrap: anywhere;
+      }
+      .cs .val .meta {
+        display: block;
+        font:
+          12px Inter,
+          system-ui,
+          sans-serif;
+        color: var(--faint);
+        margin-top: 2px;
+      }
+      .cs .dim {
+        color: var(--faint);
+      }
+      .cs .pill {
+        display: inline-block;
+        font:
+          11.5px Inter,
+          system-ui,
+          sans-serif;
+        border-radius: 99px;
+        padding: 1px 8px;
+        border: 1px solid var(--line-strong);
+        color: var(--muted);
+        background: var(--chip);
+      }
+      .cs .pill.att {
+        color: var(--att);
+        background: var(--att-bg);
+        border-color: var(--att-line);
+      }
+      .cs .chips {
+        display: flex;
+        gap: 4px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        margin-top: 3px;
+      }
+      .cs .chips span {
+        font:
+          11.5px ui-monospace,
+          Menlo,
+          monospace;
+        padding: 0 6px;
+        border-radius: 5px;
+        background: var(--chip);
+        color: var(--muted);
+        border: 1px solid var(--line);
+      }
+      .cs .chips span.is {
+        color: var(--text);
+        border-color: var(--accent);
+      }
+      .cs table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      .cs th {
+        text-align: left;
+        font-weight: 500;
+        color: var(--faint);
+        font-size: 12px;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--line);
+      }
+      .cs td {
+        padding: 8px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      .cs td.m {
+        font-family: ui-monospace, Menlo, monospace;
+      }
+      .cs .indent {
+        margin-left: 6px;
+        border-left: 1px solid var(--line-strong);
+        padding-left: 12px;
+      }
+      .cs .disc {
+        color: var(--faint);
+        margin-right: 6px;
+      }
+      .cs .lnk {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .cs .chk {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 16px;
+        margin: 0 0 10px;
+        color: var(--soft);
+      }
+      .cs .err {
+        background: var(--danger-bg);
+        color: var(--danger);
+        border-radius: 12px;
+        padding: 12px 16px;
+        margin: 0 0 14px;
+      }
+      .cs .err .key {
+        color: var(--danger);
+        opacity: 0.8;
+      }
+      .cs .lbtn {
+        float: right;
+        font-size: 12px;
+        color: var(--soft);
+        background: var(--chip);
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        padding: 4px 10px;
+      }
+      @media (max-width: 640px) {
+        .cs .side {
+          display: none;
+        }
+        .cs .main {
+          padding: 14px 12px;
+        }
+        .cs .row {
+          flex-direction: column;
+          gap: 4px;
+        }
+        .cs .val {
+          max-width: 100%;
+          text-align: left;
+        }
+        .cs .chips {
+          justify-content: flex-start;
+        }
+        .cs table {
+          display: block;
+          overflow-x: auto;
+        }
+      }
+    </style>
+    <style>
+      .cs .box {
+        background: #0d0f14;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font:
+          12.5px ui-monospace,
+          Menlo,
+          monospace;
+        color: var(--text);
+        overflow-wrap: anywhere;
+        width: 100%;
+      }
+      .cs .box .li {
+        display: flex;
+        gap: 12px;
+        padding: 2px 0;
+      }
+      .cs .box .li .k {
+        color: var(--muted);
+        min-width: 56px;
+      }
+      .cs .meta-l {
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .cs .vl {
+        font:
+          13px ui-monospace,
+          Menlo,
+          monospace;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Seeing every setting in the game&#39;s project file</div>
+        <h1 class="ux-heading">How do lists and long values read?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Long values below the name, full width<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Everything in the value column
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Long values below the name, full width<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">Two layouts of row on one page</p>
+          <p class="ux-why">
+            Recommended: Long commands and lists get the whole width; short values stay on the right
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="side">
+              <div class="lab">Project</div>
+              <a><b>RetroQuest</b></a>
+              <div class="lab">Workspace</div>
+              <a>Narration</a><a>Music</a><a>Images</a><a>Sound effects</a><a>Scenes</a>
+              <div class="grow"></div>
+              <a class="">All characters</a><a class="">Changes</a><a class="">Spending</a
+              ><a class="">Setup</a><a class="on">Settings</a>
+            </div>
+            <div class="main">
+              <div class="crumb">Project</div>
+              <h1>Settings</h1>
+              <p class="lead">
+                Every setting in this game's project file, content-studio.json. To change one, edit
+                the file.
+              </p>
+              <div class="jump">
+                <a>Project</a><a>Narration</a><a>Music</a><a>Images</a><a>Sound effects</a
+                ><a>Scenes</a>
+              </div>
+              <div class="card">
+                <h2>Project</h2>
+                <div class="sub">Parts and languages</div>
+                <div class="row" style="flex-direction: column; gap: 6px">
+                  <div class="nm">
+                    <b>Parts</b>
+                    <div class="d">The chapters of the game, in order.</div>
+                    <div class="key">parts</div>
+                  </div>
+                  <div class="box">
+                    <div class="li">
+                      <span class="k">act1</span><span>Act I: The Call to Adventure</span>
+                    </div>
+                    <div class="li">
+                      <span class="k">act2</span><span>Act II: The Gathering Storm</span>
+                    </div>
+                    <div class="li">
+                      <span class="k">act3</span><span>Act III: Trials and Revelations</span>
+                    </div>
+                    <div class="li">
+                      <span class="k">act4</span><span>Act IV: The Final Confrontation</span>
+                    </div>
+                  </div>
+                  <div class="meta-l">4 parts</div>
+                </div>
+                <div class="row">
+                  <div class="nm">
+                    <b>Languages</b>
+                    <div class="d">
+                      The languages narrated; the first is the one the others are translated from.
+                    </div>
+                    <div class="key">languages</div>
+                  </div>
+                  <div class="val">
+                    <span class="">en</span><span class="meta">Default en</span>
+                  </div>
+                </div>
+                <div class="sub">Commands from the game</div>
+                <div class="row" style="flex-direction: column; gap: 6px">
+                  <div class="nm">
+                    <b>Refresh a part</b>
+                    <div class="d">The game's command that writes a part's lists again.</div>
+                    <div class="key">refresh.part</div>
+                  </div>
+                  <div class="box">
+                    p={part}; cd web &amp;&amp; npx -y tsx@4.23.15 --tsconfig tsconfig.json
+                    ../tts/extract-act.ts ${p#act}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Everything in the value column</h2>
+          <p class="ux-cost">Long commands and lists wrap into a narrow column</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="side">
+              <div class="lab">Project</div>
+              <a><b>RetroQuest</b></a>
+              <div class="lab">Workspace</div>
+              <a>Narration</a><a>Music</a><a>Images</a><a>Sound effects</a><a>Scenes</a>
+              <div class="grow"></div>
+              <a class="">All characters</a><a class="">Changes</a><a class="">Spending</a
+              ><a class="">Setup</a><a class="on">Settings</a>
+            </div>
+            <div class="main">
+              <div class="crumb">Project</div>
+              <h1>Settings</h1>
+              <p class="lead">
+                Every setting in this game's project file, content-studio.json. To change one, edit
+                the file.
+              </p>
+              <div class="jump">
+                <a>Project</a><a>Narration</a><a>Music</a><a>Images</a><a>Sound effects</a
+                ><a>Scenes</a>
+              </div>
+              <div class="card">
+                <h2>Project</h2>
+                <div class="sub">Parts and languages</div>
+                <div class="row">
+                  <div class="nm">
+                    <b>Parts</b>
+                    <div class="d">The chapters of the game, in order.</div>
+                    <div class="key">parts</div>
+                  </div>
+                  <div class="val">
+                    <span class=""
+                      >act1 · Act I: The Call to Adventure<br />act2 · Act II: The Gathering
+                      Storm<br />act3 · Act III: Trials and Revelations<br />act4 · Act IV: The
+                      Final Confrontation</span
+                    ><span class="meta">4 parts</span>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="nm">
+                    <b>Languages</b>
+                    <div class="d">
+                      The languages narrated; the first is the one the others are translated from.
+                    </div>
+                    <div class="key">languages</div>
+                  </div>
+                  <div class="val">
+                    <span class="">en</span><span class="meta">Default en</span>
+                  </div>
+                </div>
+                <div class="sub">Commands from the game</div>
+                <div class="row">
+                  <div class="nm">
+                    <b>Refresh a part</b>
+                    <div class="d">The game's command that writes a part's lists again.</div>
+                    <div class="key">refresh.part</div>
+                  </div>
+                  <div class="val">
+                    <span class=""
+                      >p={part}; cd web &amp;&amp; npx -y tsx@4.23.15 --tsconfig tsconfig.json
+                      ../tts/extract-act.ts ${p#act}</span
+                    ><span class="meta"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
