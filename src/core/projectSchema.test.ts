@@ -22,7 +22,7 @@ describe('the project file’s JSON Schema', () => {
     )
     expect(schema.title).toBe('content-studio.json')
     expect(schema.properties.version!.const).toBe(2)
-    expect(schema.required).toEqual(['version', 'name', 'parts', 'narration'])
+    expect(schema.required).toEqual(['name', 'version', 'parts', 'narration'])
   })
 
   it('allows no key it does not name, so a leftover of version 1 is flagged', () => {
@@ -43,5 +43,36 @@ describe('the project file’s JSON Schema', () => {
     const schema = JSON.parse(projectJsonSchema()) as Node
     const byLanguage = schema.properties!.narration!.properties!.generate!.properties!.soundAlike!
     expect(typeof byLanguage.additionalProperties).toBe('object')
+  })
+
+  it('gives every field and group a title and a description, which Settings shows', () => {
+    type Node = {
+      title?: string
+      description?: string
+      properties?: Record<string, Node>
+    }
+    const bare: string[] = []
+    const walk = (node: Node, path: string) => {
+      for (const [key, child] of Object.entries(node.properties ?? {})) {
+        const at = path ? `${path}.${key}` : key
+        if (at !== '$schema' && !(child.title && child.description)) bare.push(at)
+        walk(child, at)
+      }
+    }
+    walk(JSON.parse(projectJsonSchema()) as Node, '')
+    expect(bare).toEqual([])
+  })
+
+  it('declares the defaults the studio fills in itself, so Settings can show them', () => {
+    type Node = { default?: unknown; properties?: Record<string, Node> }
+    const schema = JSON.parse(projectJsonSchema()) as Node
+    const of = (section: string, key: string) =>
+      schema.properties![section]!.properties![key]!.default
+    expect(of('music', 'model')).toBe('balanced')
+    expect(of('images', 'model')).toBe('klein')
+    expect(of('effects', 'model')).toBe('small-sfx')
+    expect(schema.properties!.images!.properties!.takeSize!.properties!.longSide!.default).toBe(
+      1024,
+    )
   })
 })
