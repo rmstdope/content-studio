@@ -65,6 +65,7 @@ import {
   patchGameOf,
   renderPatchGame,
 } from './imagePatchGame'
+import { enlargeFor, type Upscaler } from './upscaler'
 import { decodePng, encodePng, pngSize } from './png'
 import { choices, sorted } from './musicClips'
 import { takeOut } from './takeOut'
@@ -252,6 +253,7 @@ const gameOf = (id: string, n: number) => `${IMAGE_TAKES_DIR}/${id}/${n}.game.pn
  */
 export function createImageTakes({
   generator,
+  upscaler,
   queue = gpuQueue(),
   free = freeGpu,
   now = Date.now,
@@ -259,6 +261,8 @@ export function createImageTakes({
   health = createImageHealth(),
 }: {
   generator: ImageGenerator
+  /** Makes a take smaller than the listed size larger on its way to the game. */
+  upscaler: Upscaler
   queue?: Serial
   /** Frees the GPU of the other workers before a take (tests). */
   free?: () => void | Promise<void>
@@ -494,7 +498,8 @@ export function createImageTakes({
     }
     let png: Uint8Array
     try {
-      png = encodePng(bringToLook(decodePng(source), found.look, found.row))
+      const picture = await enlargeFor(upscaler, decodePng(source), found.row)
+      png = encodePng(bringToLook(picture, found.look, found.row))
     } catch (error) {
       return { error: describeFailure(error) }
     }
@@ -637,6 +642,7 @@ export function createImageTakes({
             },
             look,
             found.row,
+            upscaler,
           ).catch(
             refusalAnswer(
               'bringing the patch take to the look failed',

@@ -5,7 +5,7 @@ import { EDIT_MODEL_IDS, type EditModelId, type ImageDownload } from './imageMod
 import { marginScale } from './takeLongSide'
 import type { AreaBox, AreaRow, ImageRow, PatchRow } from './images'
 import type { Look, LookSize } from './imageLook'
-import { bringToLook, type Pixels } from './imagePixels'
+import { bringToLook, cropWindow, type Pixels } from './imagePixels'
 
 /**
  * How many pixels of a default take a mark computed from a named area reaches beyond the area on
@@ -823,26 +823,62 @@ export function markFromArea(
 }
 
 /**
+ * How many dots of the game's picture round what a patch keeps may still differ in its game
+ * version. An upscaler reads widely round each pixel, so the change spreads faintly over the whole
+ * picture; further out than this it is left to the picture underneath.
+ */
+export const PATCH_GAME_MARGIN = 8
+
+/** The dots of the game's picture a patch may change: round what it keeps, or null when nothing. */
+function patchReach(patch: Pixels, size: LookSize): PatchArea | null {
+  const box = keptBox(patch)
+  if (!box) return null
+  const crop = cropWindow(patch, size)
+  const side = (start: number, length: number, from: number, cut: number, whole: number) => {
+    const scale = whole / cut
+    const low = Math.max(0, Math.floor((start - from) * scale) - PATCH_GAME_MARGIN)
+    const high = Math.min(whole, Math.ceil((start + length - from) * scale) + PATCH_GAME_MARGIN)
+    return { low, length: Math.max(0, high - low) }
+  }
+  const across = side(box.x, box.width, crop.x, crop.width, size.width)
+  const down = side(box.y, box.height, crop.y, crop.height, size.height)
+  return { x: across.low, y: down.low, width: across.length, height: down.length }
+}
+
+/**
  * The patch as the game gets it: a transparent picture of the game's size that keeps only the dots
  * the patch changes. The take with the patch painted in (the patch blended over it by its own
  * transparency) and the take alone are both brought to the look, and a dot of the first that
- * differs from the second is kept, fully solid; every other dot is fully transparent. The soft
- * edge thus fades out in the look's own dither, and laid over the take's game version the result
- * is exactly the painted take brought to the look.
+ * differs from the second is kept, fully solid, when it is at or within `PATCH_GAME_MARGIN` of
+ * what the patch keeps; every other dot is fully transparent. The soft edge thus fades out in the
+ * look's own dither, and laid over the take's game version the result is the painted take brought
+ * to the look, round the patch exactly. `sources` are the two pictures brought from, upscaled when
+ * the take is smaller than the game's size; `take` and `patch` are always at the take's size.
  */
-export function gamePatch(take: Pixels, patch: Pixels, look: Look, size: LookSize): Pixels {
-  const before = bringToLook(take, look, size)
-  const after = bringToLook(layerPatch(take, patch), look, size)
+export function gamePatch(
+  take: Pixels,
+  patch: Pixels,
+  look: Look,
+  size: LookSize,
+  sources: { take: Pixels; painted: Pixels } = { take, painted: layerPatch(take, patch) },
+): Pixels {
   const data = new Uint8Array(size.width * size.height * 4)
-  for (let i = 0; i < data.length; i += 4) {
-    if (
-      before.data[i] === after.data[i] &&
-      before.data[i + 1] === after.data[i + 1] &&
-      before.data[i + 2] === after.data[i + 2]
-    ) {
-      continue
+  const reach = patchReach(patch, size)
+  if (!reach) return { width: size.width, height: size.height, data }
+  const before = bringToLook(sources.take, look, size)
+  const after = bringToLook(sources.painted, look, size)
+  for (let y = reach.y; y < reach.y + reach.height; y++) {
+    for (let x: number = reach.x; x < reach.x + reach.width; x++) {
+      const i = (y * size.width + x) * 4
+      if (
+        before.data[i] === after.data[i] &&
+        before.data[i + 1] === after.data[i + 1] &&
+        before.data[i + 2] === after.data[i + 2]
+      ) {
+        continue
+      }
+      data.set([after.data[i]!, after.data[i + 1]!, after.data[i + 2]!, 255], i)
     }
-    data.set([after.data[i]!, after.data[i + 1]!, after.data[i + 2]!, 255], i)
   }
   return { width: size.width, height: size.height, data }
 }

@@ -5,6 +5,7 @@ import {
   checkPatchArea,
   type PatchArea,
   gamePatch,
+  PATCH_GAME_MARGIN,
   ChoosePatchTakeBody,
   keepChanged,
   isWholeArea,
@@ -709,6 +710,20 @@ describe('gamePatch', () => {
     expect(alphaAt(out, 2, 2)).toBe(0)
   })
 
+  it('stays near the patch also when nothing is upscaled and the dithering carries it on', () => {
+    const grey = plain(128, 128, [128, 128, 128])
+    const scattered = { ...look, dithering: 'scattered' as const }
+    const out = gamePatch(grey, paint({ x: 8, y: 8, width: 16, height: 16 }), scattered, size)
+    // the patch is 4 to 12 in the game's picture
+    for (let y = 0; y < 64; y++) {
+      for (let x = 0; x < 64; x++) {
+        if (x >= 12 + PATCH_GAME_MARGIN || y >= 12 + PATCH_GAME_MARGIN) {
+          expect(alphaAt(out, x, y)).toBe(0)
+        }
+      }
+    }
+  })
+
   it('shows no change when the area lies outside what the game shows', () => {
     // a wide take cropped to a square: the sides are cut off
     const wide = plain(256, 128, [0, 0, 0])
@@ -719,6 +734,46 @@ describe('gamePatch', () => {
     )
     const out = gamePatch(wide, edge, look, size)
     expect([...out.data].filter((_, i) => i % 4 === 3 && out.data[i] !== 0)).toEqual([])
+  })
+})
+
+describe('gamePatch of an upscaled take', () => {
+  const look = { colours: { kind: 'full' as const }, dithering: 'flat' as const }
+  const size = { width: 256, height: 256 }
+  const take = plain(128, 128, [0, 0, 0])
+  const patch = withBox(transparent(128, 128), { x: 40, y: 40, width: 16, height: 16 }, [200, 0, 0])
+  // what an upscaler gives: the painted take, here with a faint change far from the patch too
+  const painted = withBox(
+    withBox(plain(256, 256, [0, 0, 0]), { x: 80, y: 80, width: 32, height: 32 }, [200, 0, 0]),
+    { x: 200, y: 200, width: 8, height: 8 },
+    [3, 3, 3],
+  )
+  const out = gamePatch(take, patch, look, size, { take: plain(256, 256, [0, 0, 0]), painted })
+
+  it('keeps what differs at and just round the patch', () => {
+    expect(alphaAt(out, 96, 96)).toBe(255)
+    expect(out.width).toBe(256)
+  })
+
+  it('is transparent away from the patch, however the upscaler spread the change', () => {
+    expect(alphaAt(out, 204, 204)).toBe(0)
+  })
+
+  it('reaches a few dots past the patch’s edge and no further', () => {
+    const spread = withBox(
+      plain(256, 256, [0, 0, 0]),
+      { x: 0, y: 0, width: 256, height: 256 },
+      [9, 9, 9],
+    )
+    const all = gamePatch(take, patch, look, size, {
+      take: plain(256, 256, [0, 0, 0]),
+      painted: spread,
+    })
+    // the patch is 80 to 112 in the game's picture
+    expect(alphaAt(all, 80 - PATCH_GAME_MARGIN, 96)).toBe(255)
+    expect(alphaAt(all, 79 - PATCH_GAME_MARGIN, 96)).toBe(0)
+    expect(alphaAt(all, 111 + PATCH_GAME_MARGIN, 96)).toBe(255)
+    expect(alphaAt(all, 112 + PATCH_GAME_MARGIN, 96)).toBe(0)
   })
 })
 

@@ -4,6 +4,7 @@ import { fakePng } from '../services/imagesFake'
 import { dirname, join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { startServer } from './index'
+import { createFakeUpscaler } from '../services/upscalerFake'
 import { encode, fish } from './test-support'
 
 describe('the images routes', () => {
@@ -285,6 +286,7 @@ describe('the image takes routes', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
       installed: () => true,
@@ -430,6 +432,7 @@ describe('the image takes routes', () => {
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       transcriber: null,
+      upscaler: createFakeUpscaler(),
       images: {
         ready: () => ({
           ok: false,
@@ -518,6 +521,7 @@ describe('the image fine-tune routes', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
       installed: () => true,
@@ -619,6 +623,7 @@ describe('the image patch routes', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
       installed: () => true,
@@ -696,6 +701,7 @@ describe('the image model routes', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
       installed: (model) => model !== 'klein',
@@ -833,6 +839,7 @@ describe('the image copy route', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
       installed: () => true,

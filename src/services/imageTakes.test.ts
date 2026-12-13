@@ -31,6 +31,7 @@ import { decodePng, pngSize } from './png'
 import { fakePng } from './imagesFake'
 import { createSerial } from './serial'
 import { openProject } from './workspace'
+import { createFakeUpscaler } from './upscalerFake'
 
 const images = {
   from: { part: 'tts/{part}/images.json' },
@@ -116,6 +117,7 @@ function setup(
   const clock = { now: 0 }
   let seed = 100
   const takes = createImageTakes({
+    upscaler: createFakeUpscaler(),
     generator,
     queue: createSerial(),
     free: () => {},
@@ -1948,6 +1950,7 @@ describe('going back to an accepted take', () => {
     const { takes, file, row } = await acceptedOne()
     await takes.choose(file, 'inn', 2)
     const restarted = createImageTakes({
+      upscaler: createFakeUpscaler(),
       generator: fakeGenerator().generator,
       queue: createSerial(),
       free: () => {},

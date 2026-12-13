@@ -16,6 +16,7 @@ import { readResource, writeOrRefuse } from './files'
 import { IMAGE_TAKES_DIR } from './imageLists'
 import { boardQueue } from './musicTakes'
 import { decodePng, encodeTransparentPng } from './png'
+import { enlargeFor, type Upscaler } from './upscaler'
 import type { ProjectFailure } from './workspace'
 
 /** The folder of a patch's takes: the studio's cache, never committed and never read by the game. */
@@ -81,7 +82,8 @@ export function changePatchBoard<T>(
 
 /**
  * Makes a patch take's game version: the image take it was painted on and the take's picture,
- * both brought to the look, keeping the dots that differ (`gamePatch`). Writes it beside the take
+ * both upscaled when smaller than the listed size and brought to the look, keeping the dots that
+ * differ round the patch (`gamePatch`). Writes it beside the take
  * and returns the PNG, or the sentence saying why not ('missing' when a picture is gone). A write
  * that is refused is a `WriteRefused`, which the caller answers.
  */
@@ -97,6 +99,7 @@ export async function renderPatchGame(
   },
   look: Look,
   size: { width: number; height: number },
+  upscaler: Upscaler,
 ): Promise<Uint8Array | { error: string }> {
   const { root, image, patch, base, n, under } = where
   let take: Pixels
@@ -109,7 +112,12 @@ export async function renderPatchGame(
   }
   let png: Uint8Array
   try {
-    png = encodeTransparentPng(gamePatch(take, decodePng(picture), look, size))
+    const patchPixels = decodePng(picture)
+    const sources = {
+      take: await enlargeFor(upscaler, take, size),
+      painted: await enlargeFor(upscaler, layerPatch(take, patchPixels), size),
+    }
+    png = encodeTransparentPng(gamePatch(take, patchPixels, look, size, sources))
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   }

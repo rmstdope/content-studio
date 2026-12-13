@@ -12,6 +12,7 @@ import { fakePng } from './imagesFake'
 import { decodePng, encodePng } from './png'
 import { createSerial } from './serial'
 import { openProject } from './workspace'
+import { createFakeUpscaler } from './upscalerFake'
 
 const images = {
   from: { part: 'tts/{part}/images.json' },
@@ -56,7 +57,13 @@ const generator: ImageGenerator = {
 function studio(root: string, firstSeed: number) {
   const file = join(root, 'content-studio.json')
   let seed = firstSeed
-  const common = { generator, queue: createSerial(), free: () => {}, newSeed: () => seed++ }
+  const common = {
+    generator,
+    upscaler: createFakeUpscaler(),
+    queue: createSerial(),
+    free: () => {},
+    newSeed: () => seed++,
+  }
   const takes = createImageTakes(common)
   const patches = createImagePatches(common)
   const wait = async () => {

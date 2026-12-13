@@ -39,6 +39,7 @@ import { GPU } from './gpu'
 import { createSerial, type Serial } from './serial'
 import { refreshDialog } from './refresh'
 import { openProject } from './workspace'
+import { createFakeUpscaler } from './upscalerFake'
 
 const images = {
   from: { part: 'tts/{part}/images.json' },
@@ -130,6 +131,7 @@ function setup({
   }
   let seed = 0
   const patches = createImagePatches({
+    upscaler: createFakeUpscaler(),
     generator,
     queue,
     free: () => {},

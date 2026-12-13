@@ -14,6 +14,7 @@ import {
 } from './imageModels'
 import { MUSIC_MODELS, musicModel, type MusicModelId } from './musicModels'
 import type { FishTierSchema } from './project'
+import { weightsCommand, type UpscaleFactor } from './upscale'
 
 /** The name of the variable that holds the Fish Audio API key (`services/env.ts` reads it). */
 const FISH_KEY = 'FISH_AUDIO_API_KEY'
@@ -99,6 +100,8 @@ export interface SetupFacts {
     model: ImageModelId
     /** How much of the optional patch model, Qwen Image Edit, is here: it only makes patches. */
     patchModel: ImageDownload
+    /** The upscaler weights the game's pictures need that are not on this computer. */
+    upscaler: UpscaleFactor[]
     /** Each image model: how much of its download is here, and its last take if that failed. */
     models: Record<
       ImageModelId,
@@ -515,11 +518,34 @@ function finishStep(model: Download): SetupStep {
 const EXTRA_IMAGE_MODEL: ImageModelId = 'qwen-image'
 
 /**
+ * The image models row, a problem as well while the game lists pictures larger than their takes
+ * and the upscaler's weights for them are not on this computer (as-lneo).
+ */
+function imageModels(facts: SetupFacts): SetupCheck {
+  const check = imageModelRow(facts)
+  const missing = facts.images?.upscaler ?? []
+  if (!missing.length) return check
+  const sentence = 'The upscaler for the game’s pictures is not on this computer.'
+  return {
+    ...check,
+    state: 'problem',
+    detail: check.state === 'problem' ? `${check.detail} ${sentence}` : sentence,
+    steps: {
+      list: [
+        ...(check.steps?.list ?? []),
+        { parts: ['Download the upscaler, once:'], commands: missing.map(weightsCommand) },
+      ],
+      note: check.steps?.note ?? 'Then press Check again.',
+    },
+  }
+}
+
+/**
  * The image models check, with the optional extras' lines and download steps after the rest:
  * Qwen-Image for an image's takes (while it is not the project's model and not whole), then the
  * patch model for patches.
  */
-function imageModels(facts: SetupFacts): SetupCheck {
+function imageModelRow(facts: SetupFacts): SetupCheck {
   const check = mainImageModels(facts)
   if (!facts.images?.mflux.ok) return check
   const notes: string[] = []

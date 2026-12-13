@@ -9,6 +9,10 @@ import { DEFAULT_EFFECT_MODEL, EFFECT_MODEL_IDS, type EffectModelId } from '../c
 import { effectDownload } from './effects'
 import { readEffects } from './effectsLists'
 import { createEffectHealth, type EffectHealthStore } from './effectHealth'
+import type { LookSize } from '../core/imageLook'
+import { takeSize } from '../core/imageTakes'
+import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
+import { missingUpscaler, UPSCALER_DIR } from './upscaler'
 import { createImageHealth, type ImageHealthStore } from './imageHealth'
 import { readImages } from './imageLists'
 import { HUB_DIR } from './hubCache'
@@ -81,6 +85,8 @@ export async function checkSetup(
   effectModels: { download: (model: EffectModelId) => ImageDownload | Promise<ImageDownload> } = {
     download: (model) => effectDownload(model, HUB_DIR, stableAudioDir),
   },
+  /** The folder of the upscaler's weights. */
+  upscalerDir: string = UPSCALER_DIR,
 ): Promise<SetupResult> {
   const opened = await openProject(projectFile)
   if (!opened.ok) return opened
@@ -117,7 +123,9 @@ export async function checkSetup(
           ).map(({ id }) => id),
         }
       : null,
-    images: project.images ? await imageFacts(projectFile, project, images, health) : null,
+    images: project.images
+      ? await imageFacts(projectFile, project, images, health, upscalerDir)
+      : null,
     effects: await effectFacts(projectFile, project, machine, effectHealth, effectModels),
     elevenlabs: elevenAnswer,
   }
@@ -130,13 +138,12 @@ async function imageFacts(
   project: Parameters<typeof readImages>[1],
   images: Pick<ImageGenerator, 'installed' | 'ready' | 'download'>,
   health: Pick<ImageHealthStore, 'read'>,
+  upscalerDir: string,
 ): Promise<NonNullable<SetupFacts['images']>> {
   const failures = await health.read(projectFile)
-  // The lists are read only to name the image of a failure.
-  const lists = Object.keys(failures).length
-    ? await readImages(dirname(projectFile), project, [])
-    : null
-  const titles = new Map(lists?.acts.flatMap((a) => a.rows).map((r) => [r.id, r.title]))
+  const lists = await readImages(dirname(projectFile), project, [])
+  const rows = lists?.acts.flatMap((a) => a.rows) ?? []
+  const titles = new Map(rows.map((r) => [r.id, r.title]))
   const models = Object.fromEntries(
     await Promise.all(
       IMAGE_MODEL_IDS.map(async (id) => {
@@ -162,7 +169,16 @@ async function imageFacts(
     model: project.images?.model ?? DEFAULT_IMAGE_MODEL,
     patchModel: await downloadOf(images, 'qwen-edit'),
     models,
+    upscaler: upscalerNeeded(rows, project.images?.takeSize?.longSide).filter(
+      (factor) => missingUpscaler(upscalerDir, factor) !== null,
+    ),
   }
+}
+
+/** The upscaler weights the listed pictures need from takes of the size the project asks for. */
+function upscalerNeeded(rows: LookSize[], longSide: number | undefined): UpscaleFactor[] {
+  const needed = rows.map((row) => upscaleFactor(takeSize(row, longSide), row))
+  return ([2, 4] as const).filter((factor) => needed.includes(factor))
 }
 
 /** The sound-effect models' facts: uv, whether the game lists effects, the main model, and for each model its download and its failed last effect, if any. */
