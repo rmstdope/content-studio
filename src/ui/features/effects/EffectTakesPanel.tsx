@@ -43,6 +43,7 @@ import {
 } from '../../api'
 import { fadesLine } from '../../../core/fades'
 import { Problems } from '../../components/Problems'
+import { TakesHead } from '../../components/TakesHead'
 import { useClipPlayer } from '../../components/useClipPlayer'
 import { failureLine, progressOf } from '../../musicTakesText'
 import { routeHref } from '../../route'
@@ -144,7 +145,13 @@ export function EffectTakesPanel({
   const makeState = { canMake, busy, waitingForWords, pending: make.isPending }
   const makeWhy = effectsMakeWhy(makeState)
   const countWhy = effectsMakeWhy({ ...makeState, pending: false })
-  const makeBatch = () => afterWordsSaved(() => make.mutate({ count, model }))
+  /** Takes are made from the saved words, so `ask` waits until they are the words in the fields. */
+  const afterSaved = (ask: () => void) => {
+    actions.press('make')
+    make.reset() // a press that ends up asking for nothing leaves no earlier failure behind
+    afterWordsSaved(ask)
+  }
+  const makeBatch = () => afterSaved(() => make.mutate({ count, model }))
   const menu = (
     <>
       <select
@@ -219,7 +226,7 @@ export function EffectTakesPanel({
             {...off(
               effectsMakeWhy({ canMake, busy: false, waitingForWords, pending: make.isPending }),
             )}
-            onClick={() => afterWordsSaved(() => make.mutate({ retry: failed.n }))}
+            onClick={() => afterSaved(() => make.mutate({ retry: failed.n }))}
           >
             Try again
           </button>
@@ -235,18 +242,23 @@ export function EffectTakesPanel({
                 type="button"
                 className="btn btn-small"
                 {...off(accept.isPending && EFFECTS_PENDING)}
-                onClick={() => accept.mutate()}
+                onClick={() => {
+                  actions.press('accept')
+                  accept.mutate()
+                }}
               >
                 Accept
               </button>
-              {accept.data && !accept.data.ok && (
+              {accept.data && !accept.data.ok && actions.shows('accept') && (
                 <span className="adopt-error">
                   {'message' in accept.data
                     ? accept.data.message
                     : 'The change could not be accepted.'}
                 </span>
               )}
-              {accept.error && <span className="adopt-error">{accept.error.message}</span>}
+              {accept.error && actions.shows('accept') && (
+                <span className="adopt-error">{accept.error.message}</span>
+              )}
             </div>
           )}
         </div>
@@ -261,32 +273,23 @@ export function EffectTakesPanel({
         fadesOpener={fadesOpener}
       />
       <section className="panel takes-panel effect-takes" aria-label="Takes">
-        <div className="takes-head">
-          <h2>Takes</h2>
+        <TakesHead
+          stop={{
+            making: busy,
+            pending: stop.isPending,
+            pendingWhy: EFFECTS_PENDING,
+            run: () => stop.mutate(),
+            error: stop.error,
+          }}
+          make={{ result: make.data, error: make.error }}
+        >
           {!none && (
-            <div className="takes-controls">
-              {busy && (
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  {...off(stop.isPending && EFFECTS_PENDING)}
-                  onClick={() => stop.mutate()}
-                >
-                  Stop
-                </button>
-              )}
+            <>
               {menu}
               {button(view.takes.length > 0)}
-            </div>
+            </>
           )}
-        </div>
-        {/* Under the heading, where Stop and Make are: at the foot they are out of sight below
-            the takes. */}
-        {stop.isError && <span className="adopt-error">{stop.error.message}</span>}
-        {make.data && !make.data.ok && 'message' in make.data && (
-          <span className="adopt-error">{make.data.message}</span>
-        )}
-        {make.isError && <span className="adopt-error">{make.error.message}</span>}
+        </TakesHead>
         {switchedReason && canMake && (
           <span className="faint small">
             {effectSwitchedLine(view.projectModel, fallback, switchedReason)}
