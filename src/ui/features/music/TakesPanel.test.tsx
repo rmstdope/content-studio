@@ -39,14 +39,14 @@ const track: TrackRow = {
 }
 
 /** The Takes panel's Stop button, with these takes being made. */
-function stopButton(making: MakingView[]) {
+function stopButton(making: MakingView[], takes: MusicTakesView['takes'] = []) {
   const view: MusicTakesView = {
     ok: true,
     kind: 'loop',
     generator: { ok: true },
     defaultModel: 'balanced',
     models: [{ id: 'balanced', installed: true }],
-    takes: [],
+    takes,
     making,
     failed: [],
     chosen: { known: true, take: null },
@@ -70,6 +70,35 @@ function stopButton(making: MakingView[]) {
 }
 
 describe('the Takes panel’s Stop', () => {
+  it('says why it failed directly under the Takes header, above the takes', async () => {
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (() =>
+      Promise.reject(new TypeError('Failed to fetch'))) as unknown as typeof fetch
+    cleanups.push(() => (globalThis.fetch = realFetch))
+    const making = { n: 9, state: 'making' as const, elapsed: 1, expected: 4, paid: false }
+    const stop = stopButton(
+      [{ ...making, model: 'Balanced · XL turbo · 4B' }],
+      [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
+        n,
+        file: `abc.${n}.wav`,
+        seconds: 10,
+        peaks: [0.5],
+        earlier: false,
+        model: 'Balanced · XL turbo · 4B',
+      })),
+    )!
+    const panel = stop.closest('.takes-panel')!
+    await act(async () => stop.click())
+    // The refusal arrives on a later turn; waited for, up to a moment.
+    for (let i = 0; i < 50 && !panel.querySelector('.adopt-error'); i++)
+      await act(async () => new Promise((done) => setTimeout(done, 5)))
+    const under = panel.querySelector('.takes-head')!.nextElementSibling
+    expect(under?.matches('.adopt-error')).toBe(true)
+    expect(under?.textContent).toBe(
+      'The studio is not running. Start content-studio again in the terminal.',
+    )
+  })
+
   it('can stop the last take while it is being made, with none waiting', () => {
     expect(
       stopButton([
