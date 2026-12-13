@@ -1626,6 +1626,21 @@ describe('remaking patches on a new take', () => {
     })
   })
 
+  it('brings an area chosen on a take of another size into the pixels of this one', async () => {
+    const { root, file, patches, requests, settled } = setup()
+    chosenEarlier(root, ['door'], { x: 64, y: 64, width: 192, height: 192 })
+    // The earlier take is twice as large as this one (256): its patch picture says so.
+    writeFileSync(join(root, FOLDER, '1.png'), fakePng(512, 512, 1))
+    const view = (await patches.view(file, 'inn')) as ImagePatchesView
+    expect(view.remake.earlier).toEqual({ door: earlierArea })
+    await patches.remake(file, 'inn', { count: 1, marks: {} })
+    await settled('door')
+    expect(await patches.view(file, 'inn')).toMatchObject({
+      patches: [{ id: 'door', takes: [{ area: earlierArea }] }, { id: 'sign' }],
+    })
+    expect(requests).toHaveLength(1)
+  })
+
   it('falls back to an older earlier take when the newest one is gone from the board', async () => {
     const { root, file, patches } = setup()
     chosenEarlier(root, ['door'])

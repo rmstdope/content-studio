@@ -780,6 +780,24 @@ export interface PatchTie {
   box: AreaBox | null
 }
 
+/** A mark drawn on a picture of one size, in the pixels of another of the same shape, kept inside it. */
+export function scaleArea(
+  area: PatchArea,
+  from: { width: number; height: number },
+  to: { width: number; height: number },
+): PatchArea {
+  const sx = to.width / from.width
+  const sy = to.height / from.height
+  const x = Math.min(to.width, Math.round(area.x * sx))
+  const y = Math.min(to.height, Math.round(area.y * sy))
+  return {
+    x,
+    y,
+    width: Math.min(to.width, Math.round((area.x + area.width) * sx)) - x,
+    height: Math.min(to.height, Math.round((area.y + area.height) * sy)) - y,
+  }
+}
+
 /**
  * The mark a named area gives a patch on a take: the area (a box in the image's pixels, scaled to
  * the take's), grown on every side by `PATCH_FEATHER` (scaled to the take) so the model sees the whole thing with a

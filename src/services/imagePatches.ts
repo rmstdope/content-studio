@@ -26,6 +26,7 @@ import {
   type PatchWorkView,
   choiceOn,
   stackOf,
+  scaleArea,
 } from '../core/imagePatches'
 import type { ManifestPatch, PatchRow } from '../core/images'
 import { resolveInRoot } from '../core/paths'
@@ -259,11 +260,16 @@ export function createImagePatches({
 
   /** The image take's picture and size, or null when it is not there or is no picture. */
   async function takePicture(image: Image, n: number) {
-    const path = resolveInRoot(image.root, `${IMAGE_TAKES_DIR}/${image.id}/${n}.png`)
-    const file = Bun.file(path)
-    if (!(await file.exists())) return null
+    const file = `${IMAGE_TAKES_DIR}/${image.id}/${n}.png`
+    const size = await pictureSize(image.root, file)
+    return size && { path: resolveInRoot(image.root, file), ...size }
+  }
+
+  /** The size of a picture, read from its header; null when it is not there or is no picture. */
+  async function pictureSize(root: string, file: string) {
     try {
-      return { path, ...pngSize(new Uint8Array(await file.slice(0, 33).arrayBuffer())) }
+      const head = Bun.file(resolveInRoot(root, file)).slice(0, 33)
+      return pngSize(new Uint8Array(await head.arrayBuffer()))
     } catch {
       return null
     }
@@ -530,6 +536,7 @@ export function createImagePatches({
       reads.set(patch.id, read)
       boards[patch.id] = read.board
     }
+    const here = image.base === null ? null : await takePicture(image, image.base)
     for (const patch of image.row.patches) {
       const found = patchOf(image, patch)
       const { board, entries, marked, also: failedHere } = reads.get(patch.id)!
@@ -544,7 +551,12 @@ export function createImagePatches({
         .sort((a, b) => b - a)
         .map((base) => board.takes.find((t) => t.n === board.chosen[String(base)]))
         .find((t) => t !== undefined)
-      if (was) earlier[patch.id] = was.area
+      if (was) {
+        // Takes may differ in size (`images.takeSize`): the mark is brought into this take's pixels.
+        // A patch take is as big as the image take it was painted on.
+        const then = await pictureSize(image.root, `${found.folder}/${was.n}.png`)
+        earlier[patch.id] = then && here ? scaleArea(was.area, then, here) : was.area
+      }
       const choice =
         image.base === null ? null : choiceOn(image.row.patches, boards, patch.id, image.base)
       const chosen = choice?.valid ? choice.n : undefined

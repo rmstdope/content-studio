@@ -17,6 +17,7 @@ import {
   markFromArea,
   matchToTake,
   PATCH_FEATHER,
+  scaleArea,
   PatchBoardSchema,
   imageChosen,
   makeAgainOf,
@@ -645,6 +646,28 @@ describe('the mark a named area gives a patch', () => {
     expect(
       markFromArea({ x: 10, y: 10, width: 20, height: 20 }, size, { width: 640, height: 400 }),
     ).toEqual({ x: 0, y: 0, width: 20 * 2 + 20 + PATCH_FEATHER, height: 40 + 20 + PATCH_FEATHER })
+  })
+})
+
+describe('a mark in another take’s pixels', () => {
+  const small = { width: 1024, height: 640 }
+  const large = { width: 1920, height: 1200 }
+  it('is scaled with the picture', () => {
+    expect(scaleArea({ x: 64, y: 32, width: 256, height: 128 }, small, large)).toEqual({
+      x: 120,
+      y: 60,
+      width: 480,
+      height: 240,
+    })
+  })
+  it('stays inside the picture it is brought to', () => {
+    expect(
+      scaleArea({ x: 0, y: 0, width: 1024, height: 640 }, small, { ...small, width: 1008 }),
+    ).toEqual({ x: 0, y: 0, width: 1008, height: 640 })
+  })
+  it('is left alone between pictures of one size', () => {
+    const area = { x: 3, y: 5, width: 7, height: 9 }
+    expect(scaleArea(area, small, small)).toEqual(area)
   })
 })
 
