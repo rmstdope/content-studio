@@ -16,8 +16,7 @@ import {
 } from '../../services/imageEdits'
 import { ActStyleBody, CompareBody, StyleFieldBody, WordsBody } from '../../core/images'
 import { readActImages } from '../../services/imageActs'
-import { figuresOf } from '../../core/takeTimes'
-import { readTakeTimes } from '../../services/takeTimes'
+import { takeFigures } from '../../services/takeTimes'
 import { readMotionRenderer } from '../../services/motionRenderer'
 import type { RouteContext } from '../context'
 import { makeAllRoutes } from '../makeAllRoutes'
@@ -131,7 +130,7 @@ export function imagesRoutes(c: RouteContext) {
       GET: guard(async () => Response.json(await imageTakes.making(projectFile))),
     },
     '/api/images/take-times': {
-      GET: guard(async () => Response.json(figuresOf(await readTakeTimes(projectFile)))),
+      GET: guard(async () => Response.json(await takeFigures(projectFile))),
     },
     '/api/images/model-state': {
       GET: guard(async () => Response.json(await imageTakes.modelState(projectFile))),

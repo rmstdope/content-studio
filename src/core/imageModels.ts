@@ -296,6 +296,9 @@ export function imageSwitchedLine(main: ImageModelId, to: ImageModelId): string 
 /** The largest side of an image take, in pixels. */
 export const MAX_IMAGE_SIDE = 2048
 
+/** The smallest longer side a game may ask takes to be painted at. */
+export const MIN_TAKE_LONG_SIDE = 256
+
 /**
  * What stops these inputs making a take, in a sentence, or null when they are fine: a prompt,
  * sides that are multiples of 16 up to `MAX_IMAGE_SIDE`, a whole non-negative seed.

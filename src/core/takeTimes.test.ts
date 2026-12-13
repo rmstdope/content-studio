@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import {
   figureOf,
+  figuresOf,
   forTakesText,
   perTakeText,
   recordTime,
@@ -34,6 +35,18 @@ describe('figureOf', () => {
     expect(figureOf(times, 'klein').seconds).toBe(20)
     expect(figureOf(times, 'klein-edit').seconds).toBe(90)
     expect(figureOf(times, 'z-image-turbo').guess).toBe(true)
+  })
+})
+
+describe('figures for takes of another size', () => {
+  it('scales a guess with the number of pixels', () => {
+    expect(figuresOf({}, 2048).klein).toEqual({ seconds: 80, guess: true })
+    expect(figuresOf({}, 1920)['qwen-edit']).toEqual({ seconds: 1688, guess: true })
+    expect(figuresOf({}, 1024).klein.seconds).toBe(20)
+    expect(figuresOf({}).klein.seconds).toBe(20)
+  })
+  it('leaves a time this computer has measured as measured', () => {
+    expect(figuresOf({ klein: [23] }, 2048).klein).toEqual({ seconds: 23, guess: false })
   })
 })
 

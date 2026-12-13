@@ -2,11 +2,30 @@ import { describe, expect, it } from 'bun:test'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
-import { readTakeTimes, recordTakeTime } from './takeTimes'
+import { readTakeTimes, recordTakeTime, takeFigures } from './takeTimes'
 
 const repo = () => tempRepo({ 'content-studio.json': projectJson() })
 const fileOf = (root: string) => join(root, 'content-studio.json')
 const timesFile = (root: string) => join(root, 'content-studio/cache/take-times.json')
+
+describe('the take figures', () => {
+  const images = {
+    from: { part: 'tts/{part}/images.json' },
+    clips: 'web/images',
+    manifest: 'web/images/manifest.json',
+    takeSize: { longSide: 2048 },
+  }
+
+  it('guess for the size the project file sets', async () => {
+    const root = tempRepo({ 'content-studio.json': projectJson({ images }) })
+    expect((await takeFigures(fileOf(root))).klein).toEqual({ seconds: 80, guess: true })
+  })
+
+  it('guess for the default size when the project file cannot be read', async () => {
+    const root = tempRepo({ 'content-studio.json': '{' })
+    expect((await takeFigures(fileOf(root))).klein).toEqual({ seconds: 20, guess: true })
+  })
+})
 
 describe('the take timings', () => {
   it('are none when there is no file', async () => {

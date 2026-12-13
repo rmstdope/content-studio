@@ -1,4 +1,5 @@
 import type { Look, LookSize, Rgb } from './imageLook'
+import { marginScale } from './takeLongSide'
 
 /**
  * `Math`, looked up once. Reached through the global object, the loops over every pixel run dozens
@@ -80,7 +81,10 @@ export interface Window {
   height: number
 }
 
-/** The context an edit is given around the marked area: at least this many pixels, or half the area's side. */
+/**
+ * The context an edit is given around the marked area: at least this many pixels of a default take
+ * (more on a larger picture), or half the area's side.
+ */
 const EDIT_CONTEXT = 96
 
 /**
@@ -89,8 +93,9 @@ const EDIT_CONTEXT = 96
  * picture's own whole side. A smaller picture for the model is faster and shows what is marked larger.
  */
 export function editWindow(area: Window, size: LookSize): Window {
+  const context = math.round(EDIT_CONTEXT * marginScale(size))
   const side = (start: number, length: number, whole: number) => {
-    const pad = math.max(EDIT_CONTEXT, math.ceil(length / 2))
+    const pad = math.max(context, math.ceil(length / 2))
     const from = math.max(0, start - pad)
     const to = math.min(whole, start + length + pad)
     const wanted = math.ceil((to - from) / 16) * 16

@@ -224,6 +224,17 @@ describe('editWindow', () => {
     expect(w.height % 16).toBe(0)
     expect(w.width * w.height).toBeLessThan(picture.width * picture.height)
   })
+  it('gives the context in step with a picture larger than 1024', () => {
+    const area = { x: 800, y: 500, width: 100, height: 100 }
+    // 96 pixels of context at 1024 is 180 at 1920, each way (then up to a multiple of 16).
+    expect(editWindow(area, { width: 1920, height: 1200 })).toEqual({
+      x: 620,
+      y: 320,
+      width: 464,
+      height: 464,
+    })
+    expect(editWindow(area, { width: 1024, height: 640 })).toMatchObject({ width: 304 })
+  })
   it('is the whole picture when the area and its context fill it', () => {
     expect(editWindow({ x: 10, y: 10, width: 1000, height: 600 }, picture)).toEqual({
       x: 0,

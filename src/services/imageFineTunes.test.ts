@@ -80,6 +80,7 @@ function setup({
   queue = createSerial(),
   makes = (request: ImageRequest) => fakePng(request.width, request.height, 1),
   extra = {},
+  takeSize,
   hold,
 }: {
   chosen?: boolean
@@ -87,11 +88,14 @@ function setup({
   queue?: Serial
   makes?: (request: ImageRequest) => Uint8Array
   extra?: Record<string, unknown>
+  takeSize?: { longSide: number }
   /** Holds each request of the fake generator until it resolves. */
   hold?: (request: ImageRequest) => Promise<void>
 } = {}) {
   const root = tempRepo({
-    'content-studio.json': projectJson({ images }),
+    'content-studio.json': projectJson({
+      images: { ...images, ...(takeSize && { takeSize }) },
+    }),
     'tts/act1/images.json': [inn],
     [EDITS]: { style: { look: 'pixel art', keepOut: 'text', palette: ['#000000'] }, images: {} },
     [MANIFEST]: { inn: { file: 'inn.png', width: 320, height: 200 } },
@@ -799,6 +803,17 @@ describe('the picture fine-tunes are made from', () => {
     })
     rmGame(own.root)
     expect(await own.tunes.base(own.file, 'inn')).toBeNull()
+  })
+
+  it('fits the game’s own image to the longer side the project file sets', async () => {
+    const own = setup({ chosen: false, takeSize: { longSide: 1920 } })
+    expect(decodePng((await own.tunes.base(own.file, 'inn'))!)).toMatchObject({
+      width: 1920,
+      height: 1200,
+    })
+    await own.tunes.make(own.file, 'inn', { count: 1, words: 'snow', area: null })
+    const view = await own.settled()
+    expect(view.picture).toMatchObject({ width: 1920, height: 1200 })
   })
 
   it('times only marked fine-tunes, whose window is a patch’s', async () => {

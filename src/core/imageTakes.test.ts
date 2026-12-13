@@ -19,6 +19,12 @@ describe('takeSize', () => {
     expect(takeSize({ width: 160, height: 200 })).toEqual({ width: 816, height: 1024 })
     expect(takeSize({ width: 100, height: 100 })).toEqual({ width: 1024, height: 1024 })
   })
+  it('takes the longer side the game asks for, still in multiples of 16', () => {
+    expect(takeSize({ width: 320, height: 200 }, 1920)).toEqual({ width: 1920, height: 1200 })
+    expect(takeSize({ width: 1920, height: 1080 }, 1920)).toEqual({ width: 1920, height: 1088 })
+    expect(takeSize({ width: 160, height: 200 }, 512)).toEqual({ width: 416, height: 512 })
+    expect(takeSize({ width: 320, height: 200 }, undefined)).toEqual({ width: 1024, height: 640 })
+  })
   it('never makes a side smaller than 16, and is always a size the generator accepts', () => {
     const size = takeSize({ width: 4000, height: 10 })
     expect(size).toEqual({ width: 1024, height: 16 })

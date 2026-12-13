@@ -2,20 +2,22 @@ import type { Chosen } from './lockRead'
 import { z } from 'zod'
 import { outOfDateReasons, type ChosenEntry, type MadeFrom } from './images'
 import { IMAGE_MODEL_IDS, MAX_IMAGE_SIDE, type ImageModelId } from './imageModels'
-
-/** The longer side of a take as the model makes it, in pixels. */
-const TAKE_LONG_SIDE = 1024
+import { DEFAULT_TAKE_LONG_SIDE } from './takeLongSide'
 
 /**
- * The size a take is made at: the image's shape with the longer side 1024, each side a multiple of
- * 16 (the models' rule) and at least 16. The game's listed sizes are not multiples of 16; bringing
- * a take to the listed size is as-yag.5's.
+ * The size a take is made at: the image's shape with the longer side `longSide` (the project's
+ * `images.takeSize.longSide`, 1024 without one), each side a multiple of 16 (the models' rule) and
+ * at least 16. The game's listed sizes are not multiples of 16; bringing a take to the listed size
+ * is as-yag.5's.
  */
-export function takeSize(image: { width: number; height: number }): {
+export function takeSize(
+  image: { width: number; height: number },
+  longSide: number = DEFAULT_TAKE_LONG_SIDE,
+): {
   width: number
   height: number
 } {
-  const scale = TAKE_LONG_SIDE / Math.max(image.width, image.height)
+  const scale = longSide / Math.max(image.width, image.height)
   const side = (pixels: number) =>
     Math.min(MAX_IMAGE_SIDE, Math.max(16, Math.round((pixels * scale) / 16) * 16))
   return { width: side(image.width), height: side(image.height) }

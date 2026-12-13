@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { DEFAULT_TAKE_LONG_SIDE } from './takeLongSide'
 
 /**
  * What image takes are timed for: each model apart, and FLUX.2 klein's patches apart from its
@@ -62,9 +63,21 @@ export function figureOf(times: TakeTimes, key: TimeKey): Figure {
   return { seconds, guess: false }
 }
 
-/** Every thing timed with its figure. */
-export function figuresOf(times: TakeTimes): Figures {
-  return Object.fromEntries(TIME_KEYS.map((k) => [k, figureOf(times, k)])) as Figures
+/**
+ * Every thing timed with its figure. A guess is for a take of the default size: with takes painted
+ * at `longSide` it grows (or shrinks) with the number of pixels. A time measured here is as measured.
+ */
+export function figuresOf(times: TakeTimes, longSide: number = DEFAULT_TAKE_LONG_SIDE): Figures {
+  const pixels = (longSide / DEFAULT_TAKE_LONG_SIDE) ** 2
+  return Object.fromEntries(
+    TIME_KEYS.map((key) => {
+      const figure = figureOf(times, key)
+      return [
+        key,
+        figure.guess ? { ...figure, seconds: Math.round(figure.seconds * pixels) } : figure,
+      ]
+    }),
+  ) as Figures
 }
 
 /**
