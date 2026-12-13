@@ -4267,6 +4267,9 @@ textarea[aria-disabled='true'][data-why] {
 .music-table {
   min-width: 640px;
 }
+.music-table .chip {
+  white-space: nowrap; /* a squeezed column broke a status into two half pills (as-awb6) */
+}
 .music-plays {
   min-width: 140px;
 }
