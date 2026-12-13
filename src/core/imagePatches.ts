@@ -786,6 +786,7 @@ export function scaleArea(
   from: { width: number; height: number },
   to: { width: number; height: number },
 ): PatchArea {
+  if (from.width === to.width && from.height === to.height) return area
   const sx = to.width / from.width
   const sy = to.height / from.height
   const x = Math.min(to.width, Math.round(area.x * sx))

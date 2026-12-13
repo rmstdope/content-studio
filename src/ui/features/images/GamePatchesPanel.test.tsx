@@ -114,7 +114,12 @@ async function render(
     act(() => root.unmount())
     host.remove()
   })
-  return { host, sent, draw }
+  /** Reads the patches again, after `view` was changed. */
+  const reread = async () => {
+    await act(async () => void (await client.invalidateQueries()))
+    for (let i = 0; i < 3; i++) await act(async () => await new Promise((r) => setTimeout(r, 5)))
+  }
+  return { host, sent, draw, reread }
 }
 
 /**
@@ -573,5 +578,30 @@ describe('GamePatchesPanel', () => {
       await act(async () => pickButtons(host)[2]!.click())
       expect(host.querySelector('.line-warn')).toBeNull()
     })
+  })
+})
+
+describe('a mark kept while the chosen take changes size', () => {
+  const chosenSize = (n: number, side: number) =>
+    chosenOf(true, { n, width: side, height: side, cropped: false })
+  it('stays where it was drawn on the picture', async () => {
+    const view: Record<string, unknown> = {
+      chosen: chosenSize(1, 256),
+      game: { width: 320, height: 320 },
+      lookError: null,
+      lookKey: null,
+      patches: [{ id: 'a', takes: [], making: [], failed: [], failedModels: [], oldLook: false }],
+    }
+    const shape = { width: 320, height: 320, chosenTake: 1 }
+    const { host, reread } = await render([patch('a')], undefined, view, shape)
+    const link = [...host.querySelectorAll('button')].find((b) =>
+      text(b).toLowerCase().startsWith('mark the whole picture'),
+    )!
+    await act(async () => link.click())
+    const line = () => text(host.querySelector('.patch-mark-line'))
+    expect(line()).toStartWith('The whole picture is marked.')
+    Object.assign(view, { chosen: chosenSize(2, 512) })
+    await reread()
+    expect(line()).toStartWith('The whole picture is marked.')
   })
 })

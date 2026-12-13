@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { imageChosen, makeAgainOf, overlappingPatches, tieOf } from '../../../core/imagePatches'
+import type { LookSize } from '../../../core/imageLook'
+import {
+  imageChosen,
+  makeAgainOf,
+  overlappingPatches,
+  scaleArea,
+  tieOf,
+} from '../../../core/imagePatches'
 import type { ImageRow, PatchRow } from '../../../core/images'
 import { off } from '../../off'
 import { WAIT_FOR_CHANGE } from '../../imagesText'
@@ -242,7 +249,8 @@ export function GamePatchesPanel({ row }: { row: ImageRow }) {
   const [saved, setSaved] = useState(false)
   const query = useImagePatches(row.id)
   // The marks the person made their own live here, not in the open patch, so switching patches keeps them.
-  const [marks, setMarks] = useState<Record<string, PatchArea>>({})
+  // Each is kept with the size of the take it was drawn on: takes may differ in size.
+  const [drawn, setDrawn] = useState<Record<string, { area: PatchArea; on: LookSize | null }>>({})
   // The box "What the game gets" of each patch lives here too; every box is ticked when the page opens.
   const [games, setGames] = useState<Record<string, boolean>>({})
   // The model picked in each patch's menu: not remembered past the page, so each starts on klein (`startEditModel`).
@@ -250,6 +258,13 @@ export function GamePatchesPanel({ row }: { row: ImageRow }) {
   const [remakePick, setRemakePick] = useState<EditModelId | null>(null)
   const layout = useRoom()
   const view = query.data && 'patches' in query.data ? query.data : null
+  const size = view?.chosen.known ? view.chosen.take : null
+  const marks = Object.fromEntries(
+    Object.entries(drawn).map(([id, { area, on }]) => [
+      id,
+      on && size ? scaleArea(area, on, size) : area,
+    ]),
+  )
   // Nothing is said until the patches are loaded, nor when the lock cannot be read: unread, it gives no take as chosen.
   const chosen = imageChosen(row, view)
   const again = new Set(
@@ -403,8 +418,8 @@ export function GamePatchesPanel({ row }: { row: ImageRow }) {
           view={view}
           work={workOf(patch.id)}
           mark={marks[patch.id] ?? null}
-          onMark={(area) => setMarks((now) => ({ ...now, [patch.id]: area }))}
-          onBackToArea={() => setMarks(({ [patch.id]: _own, ...others }) => others)}
+          onMark={(area) => setDrawn((now) => ({ ...now, [patch.id]: { area, on: size } }))}
+          onBackToArea={() => setDrawn(({ [patch.id]: _own, ...others }) => others)}
           tie={tieOf(row, patch)}
           imageSize={row}
           game={games[patch.id] ?? true}
