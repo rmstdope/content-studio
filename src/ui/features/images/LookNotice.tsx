@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { ImagesSummary } from '../../../core/images'
-import { useBringAll, useLookRun } from '../../api'
+import { useBringAll, useImageNotices } from '../../api'
 import { off } from '../../off'
 import {
   bringFailureText,
@@ -17,28 +16,52 @@ import {
  * game's look changed, one button brings every take and chosen image to it from the model's stored
  * pictures. When takes wait for the upscaler, the commands that download it, or, once it is there,
  * one button that brings them. While a run goes it counts, and it carries on across a reload;
- * images it could not bring are named.
+ * images it could not bring are named. The notices are checked afresh for each `page` they are
+ * reached on, and nothing shows until the check is back; a check that fails says so.
  */
-export function LookNotice({
-  notice,
-  upscale,
-}: {
-  notice: ImagesSummary['lookNotice']
-  upscale: ImagesSummary['upscaleNotice']
-}) {
-  const run = useLookRun().data ?? null
+export function LookNotice({ page }: { page: string }) {
+  const reading = useImageNotices(page)
   const bring = useBringAll()
   const client = useQueryClient()
-  // Images already brought lose their tag as they finish, on the lists, the takes and the patches
-  // alike. A run that brought every image is forgotten, so its end reads as no run at all.
-  const followed = useRef(false)
+  // The "Old look" badges come from the project: when what the notices say changes, or a run is
+  // found going, what carries the badges is read again.
+  const said = reading.data && JSON.stringify(reading.data)
+  const running = Boolean(reading.data?.run)
+  const before = useRef<string>(undefined)
   useEffect(() => {
-    if (!run && !followed.current) return
-    followed.current = run !== null
+    if (said === undefined) return
+    const changed = before.current === undefined ? running : before.current !== said
+    before.current = said
+    if (!changed) return
     void client.invalidateQueries({ queryKey: ['project'] })
     void client.invalidateQueries({ queryKey: ['image-takes'] })
     void client.invalidateQueries({ queryKey: ['image-patches'] })
-  }, [run === null, run?.done, run?.running, client])
+  }, [said, running, client])
+
+  // A fetch after a failure clears the query's error, so the times say whether the last one failed.
+  if (reading.errorUpdatedAt > reading.dataUpdatedAt) {
+    return (
+      <section className="notice notice-err" aria-label="The takes could not be checked">
+        <div className="notice-text">
+          <span>
+            <strong>Couldn't check whether every take has reached the game.</strong>
+          </span>
+        </div>
+        <div className="notice-actions">
+          <button
+            className="btn"
+            type="button"
+            {...off(reading.isFetching && 'Wait for the check to finish.')}
+            onClick={() => void reading.refetch()}
+          >
+            Try again
+          </button>
+        </div>
+      </section>
+    )
+  }
+  if (!reading.data) return null
+  const { lookNotice: notice, upscaleNotice: upscale, run } = reading.data
 
   if (run?.running) {
     return (
