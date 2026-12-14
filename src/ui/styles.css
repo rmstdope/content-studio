@@ -7600,9 +7600,32 @@ textarea[aria-disabled='true'][data-why] {
     gap: 6px;
   }
 
+  .setting-editor-top {
+    align-items: stretch;
+  }
+
   .setting-control {
     align-items: flex-start;
+    min-width: 0;
+  }
+
+  .setting-phrases {
+    align-self: stretch;
+  }
+
+  .setting-phrases input,
+  .setting-control .setting-words {
+    flex: 1;
+    min-width: 0;
     max-width: 100%;
+  }
+
+  .setting-number {
+    max-width: 100%;
+  }
+
+  .setting-number input[type='range'] {
+    min-width: 0;
   }
 
   .setting-actions {
