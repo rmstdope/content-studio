@@ -1,7 +1,6 @@
 import {
-  expectedFigures,
+  keptFigures,
   sceneVerdict,
-  shiftStates,
   type LoudnessTarget,
   type SceneMeasure,
   type Suggestion,
@@ -49,17 +48,6 @@ export function listCount(
   if (verdict) return { text: verdict, red: false, warn: true }
   const n = scene.effects.length
   return { text: n === 0 ? 'none' : n === 1 ? '1 effect' : `${n} effects`, red: false }
-}
-
-/** The figures the list judges a scene by: the saved measure (moved, if a saved press still holds), else the draft's. */
-function keptFigures(scene: SceneRow): SceneMeasure | null {
-  const saved = scene.loudness.saved
-  const moved = saved?.moved
-  return saved &&
-    moved &&
-    expectedFigures(saved, moved, { entry: scene.entry, clips: scene.clips }) === 'expected'
-    ? shiftStates(saved, moved.db)
-    : (saved ?? scene.loudness.draft)
 }
 
 /** The line under a scene's name: its states and its triggers, or that it has none. */
