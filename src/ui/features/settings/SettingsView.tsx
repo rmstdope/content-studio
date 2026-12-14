@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { settingsSections, type Setting, type SettingsSection } from '../../../core/settingsPage'
 import { useSettings } from '../../api'
+import { arriveAt } from '../../arrive'
 import { routeHref } from '../../route'
 import { orStudioStopped } from '../../studioStopped'
 
@@ -52,9 +53,7 @@ export function SettingsView({ section, unfit }: { section?: string; unfit?: Rea
 function Cards({ sections, to }: { sections: SettingsSection[]; to?: string }) {
   const headings = useRef(new Map<string, HTMLHeadingElement>())
   const jump = useCallback((id: string) => {
-    const heading = headings.current.get(id)
-    heading?.scrollIntoView({ block: 'start' })
-    heading?.focus({ preventScroll: true })
+    arriveAt(headings.current.get(id))
   }, [])
   useEffect(() => {
     if (to) jump(to)

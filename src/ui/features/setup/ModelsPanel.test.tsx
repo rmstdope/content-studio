@@ -67,14 +67,16 @@ beforeEach(() => {
   }) as typeof fetch
 })
 
-function render(data: ModelsAnswer) {
+function render(data: ModelsAnswer, props: { section?: 'models' | 'voice' } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
   client.setQueryData(['models'], data)
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   cleanups.push(() => act(() => root.unmount()))
-  act(() => root.render(createElement(QueryClientProvider, { client }, createElement(ModelsPanel))))
+  act(() =>
+    root.render(createElement(QueryClientProvider, { client }, createElement(ModelsPanel, props))),
+  )
   const menu = () => container.querySelector<HTMLSelectElement>('select[aria-label="Music model"]')
   const pick = (value: string) =>
     act(async () => {
@@ -998,5 +1000,22 @@ describe('the ElevenLabs voice row of the Models panel', () => {
     expect(field<HTMLSelectElement>(page.container, 'stability').getAttribute('data-why')).toBe(
       'Another model is being saved. Wait for it to finish.',
     )
+  })
+})
+
+describe('arriving at the Models panel from Settings', () => {
+  it('goes to the panel’s heading', () => {
+    render(answer(null), { section: 'models' })
+    expect(document.activeElement!.textContent).toBe('Models')
+  })
+
+  it('goes to the panel when nobody has an ElevenLabs voice', () => {
+    render(answer(null), { section: 'voice' })
+    expect(document.activeElement!.textContent).toBe('Models')
+  })
+
+  it('goes to the ElevenLabs voice row', () => {
+    render({ ...answer(null), castsEleven: true } as ModelsAnswer, { section: 'voice' })
+    expect(document.activeElement!.querySelector('.mname')!.textContent).toBe('ElevenLabs voice')
   })
 })

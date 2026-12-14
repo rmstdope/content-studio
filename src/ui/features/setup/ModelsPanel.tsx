@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode } from 'react'
+import { arriveAt } from '../../arrive'
 import { MenuFace } from '../../components/MenuFace'
 import {
   busyWords,
@@ -114,15 +115,23 @@ function Mono({ text, words }: { text: string; words: string[] }) {
  * stages, with what each costs, and a menu for each that saves the choice in the project file.
  * Shows nothing until the models are read; the page shows it only while the project file reads.
  */
-export function ModelsPanel() {
+export function ModelsPanel({ section }: { section?: 'models' | 'voice' }) {
   const view = useModelsView()
   const save = useSetStageModel()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const ready = view.data?.ok === true
+  // Once the panel is there: the ElevenLabs voice row where a link named it and it is shown.
+  useEffect(() => {
+    if (!section || !ready) return
+    const voice = section === 'voice' ? document.getElementById('elevenlabs-voice') : null
+    arriveAt(voice ?? heading.current)
+  }, [section, ready])
   if (!view.data?.ok) return null
   const { busy } = view.data
   const locked = busy !== null || save.isPending
   return (
     <section className="panel models" aria-labelledby="models-heading">
-      <h2 id="models-heading" className="section-title">
+      <h2 id="models-heading" className="section-title" ref={heading} tabIndex={-1}>
         Models
       </h2>
       <span className="muted">
@@ -974,7 +983,7 @@ function ElevenVoiceRow({ view, locked }: { view: View; locked: boolean }) {
   }
   const words = state.phase === 'asking' || state.phase === 'saving' ? state.words : null
   return (
-    <div className="mrow">
+    <div className="mrow" id="elevenlabs-voice" tabIndex={-1}>
       <div className="mname">ElevenLabs voice</div>
       <div className="mtx">
         <span className="muted">How every ElevenLabs voice speaks, at every stage.</span>
