@@ -1,0 +1,594 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      The words — every out-of-date notice, old → new · Out-of-date notices say what it was and what
+      it is now
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .w-page {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        padding: 18px;
+        border-radius: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .w-page h3 {
+        margin: 0;
+        font-size: 16px;
+        color: #a9b0bd;
+        font-weight: 500;
+      }
+      .w-n {
+        background: #2d2412;
+        border: 1px solid #5a4a1e;
+        border-radius: 8px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .w-n strong {
+        color: #ffc24b;
+        font-weight: 600;
+      }
+      .w-n span {
+        color: #c7ccd6;
+      }
+      .w-ok {
+        background: #11251a;
+        border: 1px solid #1f4a30;
+        border-radius: 8px;
+        padding: 10px 14px;
+        color: #c7ccd6;
+      }
+      .w-err {
+        color: #ff8a8a;
+      }
+      .w-n mark,
+      .w-row mark,
+      .w-ok mark,
+      .w-tip mark {
+        background: #5a4a1e;
+        color: #ffe3a3;
+        border-radius: 3px;
+        padding: 0 2px;
+      }
+      .w-row {
+        border-top: 1px solid #23262f;
+        padding: 8px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .w-row b {
+        font-weight: 600;
+      }
+      .w-pill {
+        display: inline-block;
+        font-size: 11px;
+        padding: 1px 8px;
+        border-radius: 999px;
+        background: #2d2412;
+        color: #ffc24b;
+        margin-right: 6px;
+      }
+      .w-tip {
+        background: #1b1e27;
+        border: 1px solid #3a3f4c;
+        border-radius: 6px;
+        padding: 8px 10px;
+        color: #c7ccd6;
+        font-size: 13px;
+      }
+      .w-mcp {
+        font:
+          12.5px/1.5 ui-monospace,
+          monospace;
+        background: #12141b;
+        border: 1px solid #23262f;
+        border-radius: 6px;
+        padding: 8px 10px;
+        color: #c7ccd6;
+      }
+      .w-h {
+        font-size: 12px;
+        color: #a9b0bd;
+        margin: 6px 0 -6px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Out-of-date notices say what it was and what it is now</div>
+        <h1 class="ux-heading">The words — every out-of-date notice, old → new</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="1"
+            id="ux-tab-1"
+            aria-controls="ux-panel-1"
+            aria-selected="true"
+            tabindex="0"
+          >
+            Images
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="2"
+            id="ux-tab-2"
+            aria-controls="ux-panel-2"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Music
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="3"
+            id="ux-tab-3"
+            aria-controls="ux-panel-3"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Sound effects
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="4"
+            id="ux-tab-4"
+            aria-controls="ux-panel-4"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Narration
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="5"
+            id="ux-tab-5"
+            aria-controls="ux-panel-5"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Scenes
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+        <div class="ux-intro">
+          <h2 class="ux-name">Images</h2>
+          <p class="ux-cost">
+            The image page&#39;s notice, the green line after Accept or Undo, and the refusal. The
+            act&#39;s style keeps its act name as today.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w-page">
+            <div class="w-n">
+              <strong
+                >Out of date since it was chosen: the size, 1280×720 → 1920×1080, and the words, “…a
+                <mark>calm</mark> harbour at dawn, gulls over…” → “…a <mark>stormy</mark> harbour at
+                dawn, gulls over…”.</strong
+              >
+              <span
+                >The game shows the chosen image until you choose another. A changed size needs a
+                new take.</span
+              >
+            </div>
+            <div class="w-n">
+              <strong
+                >Out of date since it was chosen: the image style, “ink wash,
+                <mark>muted</mark> blues” → “ink wash, <mark>bright</mark> blues”, and Act 2's style
+                instead of Act 1's, “…<mark>foggy</mark> coast…” → “…<mark>sunlit</mark>
+                coast…”.</strong
+              >
+              <span
+                >The game shows the chosen image until you choose another. Accept counts it as up to
+                date as it is.</span
+              >
+            </div>
+            <div class="w-h">After Accept, Undo, or a refusal</div>
+            <div class="w-ok">
+              Take 5 is in the game now. Counted as up to date with the words, “…a
+              <mark>calm</mark> harbour…” → “…a <mark>stormy</mark> harbour…”, which changed after
+              Take 3 was made.
+            </div>
+            <div class="w-ok">
+              Left out of date: the words, “…a <mark>calm</mark> harbour…” → “…a
+              <mark>stormy</mark> harbour…”.
+            </div>
+            <div class="w-ok">
+              It is still out of date: the size, 1280×720 → 1920×1080, needs a new take.
+            </div>
+            <div class="w-ok">
+              <span class="w-err"
+                >A changed size cannot be accepted: the image was made at 1280×720 and is now
+                1920×1080. It needs a new take.</span
+              >
+            </div>
+            <div class="w-h">For an agent</div>
+            <div class="w-mcp">
+              Not accepted: out of date for the size, 1280×720 → 1920×1080; a changed size needs a
+              new take.
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Music</h2>
+          <p class="ux-cost">
+            The take panel&#39;s box and the refusal. The advice names what changed instead of
+            always “the new brief”.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w-page">
+            <div class="w-n">
+              <strong
+                >Changed since its take was chosen: the brief, “Slow strings, a
+                <mark>lonely</mark> theme…” → “Slow strings, a <mark>hopeful</mark> theme…”, the
+                tempo, 72 → 84 BPM, and the key, D minor → F major.</strong
+              >
+              <span
+                >The game plays the chosen take until you choose another. Make more takes to hear
+                the new brief, tempo and key, or Accept to count the chosen take as up to
+                date.</span
+              >
+            </div>
+            <div class="w-n">
+              <strong>Changed since its take was chosen: the length, 1:30 → 2:00.</strong>
+              <span
+                >The game plays the chosen take until you choose another. Make more takes to hear
+                the new length. A changed length needs a new take.</span
+              >
+            </div>
+            <div class="w-ok">
+              <span class="w-err"
+                >A changed length cannot be accepted: the take was made 1:30 long and the track is
+                now 2:00. It needs a new take.</span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Sound effects</h2>
+          <p class="ux-cost">
+            “How it plays” is the effect looping or playing once. Each change now says “the”, as
+            music and images do.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w-page">
+            <div class="w-n">
+              <strong
+                >Changed since its take was chosen: the description, “glass <mark>breaking</mark> on
+                stone” → “glass <mark>clinking</mark> on stone”, and the length, 2.0 s → 3.5
+                s.</strong
+              >
+              <span
+                >The game plays the chosen take until you choose another. Make more takes to hear
+                the new description and length. A changed length needs a new take.</span
+              >
+            </div>
+            <div class="w-n">
+              <strong>Changed since its take was chosen: how it plays, once → looping.</strong>
+              <span
+                >The game plays the chosen take until you choose another. Make more takes that loop.
+                A take made to play once can't loop without a jump.</span
+              >
+            </div>
+            <div class="w-ok">
+              <span class="w-err"
+                >A change of how the effect plays cannot be accepted: the take was made to play once
+                and the effect now loops. It needs a new take.</span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Narration</h2>
+          <p class="ux-cost">
+            Each line&#39;s row says what changed for that line; several changes are separated by
+            semicolons. Only the settings that changed are named.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w-page">
+            <h3>Act 1 · Lines</h3>
+            <div class="w-row">
+              <b>“Back to the boats!”</b
+              ><span
+                ><span class="w-pill">Stale</span>the wording, “Back to the <mark>boat</mark>!” →
+                “Back to the <mark>boats</mark>!”</span
+              >
+            </div>
+            <div class="w-row">
+              <b>“Who goes there?”</b
+              ><span
+                ><span class="w-pill">Stale</span>the voice, Old Tom → Harbourmaster; the model, S1
+                → S2.1 Pro</span
+              >
+            </div>
+            <div class="w-row">
+              <b>“Keep your voice down.”</b
+              ><span
+                ><span class="w-pill">Stale</span>the delivery cue, “<mark>weary</mark>” → “<mark
+                  >whispered, tense</mark
+                >”; the settings, speed 1.0 → 1.1, stability 0.5 → 0.6</span
+              >
+            </div>
+            <div class="w-row">
+              <b>“To Capel, then.”</b
+              ><span
+                ><span class="w-pill">Stale</span>the pronunciation, “<mark>Kay</mark>-pel” →
+                “<mark>Cap</mark>-el”</span
+              >
+            </div>
+            <div class="w-row">
+              <b>“Mind the nets, they're still drying.”</b
+              ><span
+                ><span class="w-pill">Stale</span>the wording, not known → “Mind the nets, they're
+                still drying.”</span
+              >
+            </div>
+            <div class="w-h">A take of a line, when the line has changed since</div>
+            <div class="w-tip">
+              This take was made before the line changed: the wording, “Back to the
+              <mark>boat</mark>!” → “Back to the <mark>boats</mark>!”. Take it again to use a take.
+            </div>
+            <div class="w-tip">
+              This take was made before the line changed; what changed is not known. Take it again
+              to use a take.
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Scenes</h2>
+          <p class="ux-cost">
+            The Loudness panel&#39;s note. Levels are written as the mixer writes them; a sound
+            added or left out says so.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w-page">
+            <h3>
+              Loudness
+              <span style="color: #ffc24b; font-size: 13px"> · changed since measured</span>
+            </h3>
+            <div class="w-tip">
+              The scene changed since it was measured: rain's level, 60% → 85%, harbour-theme, Take
+              2 → Take 3, and glass-clink added. Measure loudness again for a suggestion.
+            </div>
+            <div class="w-tip">
+              The scene changed since it was measured: the music, harbour-theme → storm-theme, and
+              gulls left out. Measure loudness again for a suggestion.
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>

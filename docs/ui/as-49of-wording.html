@@ -1,0 +1,424 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      How does a changed wording show inside the sentence? · Out-of-date notices say what it was and
+      what it is now
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .wd-page {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        padding: 18px;
+        border-radius: 8px;
+      }
+      .wd-page h3 {
+        margin: 0 0 12px;
+        font-size: 18px;
+      }
+      .wd-n {
+        background: #2d2412;
+        border: 1px solid #5a4a1e;
+        border-radius: 8px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-bottom: 12px;
+      }
+      .wd-n strong {
+        color: #ffc24b;
+        font-weight: 600;
+      }
+      .wd-n span {
+        color: #c7ccd6;
+      }
+      .wd-n q {
+        quotes: '\201C' '\201D';
+      }
+      .wd-n mark {
+        background: #5a4a1e;
+        color: #ffe3a3;
+        border-radius: 3px;
+        padding: 0 2px;
+      }
+      .wd-cap {
+        color: #a9b0bd;
+        font-size: 12px;
+        margin: 4px 0 14px;
+      }
+      .wd-btn {
+        align-self: flex-start;
+        margin-top: 6px;
+        background: #1b1e27;
+        color: #eceef3;
+        border: 1px solid #3a3f4c;
+        border-radius: 6px;
+        padding: 4px 12px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Out-of-date notices say what it was and what it is now</div>
+        <h1 class="ux-heading">How does a changed wording show inside the sentence?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Around the change<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — The start of each
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="C"
+            id="ux-tab-C"
+            aria-controls="ux-panel-C"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            C — The whole wording
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Around the change<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">a few words either side; the rest of the wording is left out</p>
+          <p class="ux-why">
+            Recommended: shows exactly what differs and stays short however long the wording is
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="wd-page">
+            <h3>Harbour at dawn</h3>
+            <div class="wd-n">
+              <strong
+                >Out of date since it was chosen: the size, 1280×720 → 1920×1080, and the words,
+                <q>…a <mark>calm</mark> harbour at dawn, gulls over…</q> →
+                <q>…a <mark>stormy</mark> harbour at dawn, gulls over…</q>.</strong
+              >
+              <span
+                >The game shows the chosen image until you choose another. A changed size needs a
+                new take.</span
+              >
+            </div>
+            <div class="wd-cap">
+              A short wording (under about 12 words) is shown whole. A long one keeps the first
+              changed words with about four words either side, and marks the words that changed.
+              Several separate changes: the first one is shown, then “and more”.
+            </div>
+            <div class="wd-n">
+              <strong
+                >Changed since its take was chosen: the brief,
+                <q>Slow strings, a <mark>lonely</mark> theme…</q> →
+                <q>Slow strings, a <mark>hopeful</mark> theme…</q>, and the tempo, 72 → 84
+                BPM.</strong
+              >
+              <span
+                >The game plays the chosen take until you choose another. Make more takes to hear
+                the new brief and tempo, or Accept to count the chosen take as up to date.</span
+              >
+              <button class="wd-btn">Accept</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — The start of each</h2>
+          <p class="ux-cost">when the change is near the end, the two look the same</p>
+        </div>
+        <div class="ux-draw">
+          <div class="wd-page">
+            <h3>Harbour at dawn</h3>
+            <div class="wd-n">
+              <strong
+                >Out of date since it was chosen: the size, 1280×720 → 1920×1080, and the words,
+                <q>A wide view of a calm harbour at dawn…</q> →
+                <q>A wide view of a stormy harbour at dawn…</q>.</strong
+              >
+              <span
+                >The game shows the chosen image until you choose another. A changed size needs a
+                new take.</span
+              >
+            </div>
+            <div class="wd-cap">
+              Each wording cut after its first eight words. Nothing is marked.
+            </div>
+            <div class="wd-n">
+              <strong
+                >Changed since its take was chosen: the brief,
+                <q>Slow strings over a soft piano bed, a lonely…</q> →
+                <q>Slow strings over a soft piano bed, a hopeful…</q>, and the tempo, 72 → 84
+                BPM.</strong
+              >
+              <span
+                >The game plays the chosen take until you choose another. Make more takes to hear
+                the new brief and tempo, or Accept to count the chosen take as up to date.</span
+              >
+              <button class="wd-btn">Accept</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">C — The whole wording</h2>
+          <p class="ux-cost">a long brief or description makes the notice several lines long</p>
+        </div>
+        <div class="ux-draw">
+          <div class="wd-page">
+            <h3>Harbour at dawn</h3>
+            <div class="wd-n">
+              <strong
+                >Out of date since it was chosen: the size, 1280×720 → 1920×1080, and the words,
+                <q
+                  >A wide view of a calm harbour at dawn, gulls over the masts, fishing boats tied
+                  up along the quay, mist on the water.</q
+                >
+                →
+                <q
+                  >A wide view of a stormy harbour at dawn, gulls over the masts, fishing boats tied
+                  up along the quay, mist on the water.</q
+                >.</strong
+              >
+              <span
+                >The game shows the chosen image until you choose another. A changed size needs a
+                new take.</span
+              >
+            </div>
+            <div class="wd-cap">Both wordings in full, the changed words marked.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
