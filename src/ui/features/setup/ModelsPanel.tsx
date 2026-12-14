@@ -123,7 +123,10 @@ export function ModelsPanel({ section }: { section?: 'models' | 'voice' }) {
   // Once the panel is there: the ElevenLabs voice row where a link named it and it is shown.
   useEffect(() => {
     if (!section || !ready) return
-    const voice = section === 'voice' ? document.getElementById('elevenlabs-voice') : null
+    const voice =
+      section === 'voice'
+        ? heading.current?.parentElement?.querySelector('#elevenlabs-voice')
+        : null
     arriveAt(voice ?? heading.current)
   }, [section, ready])
   if (!view.data?.ok) return null
