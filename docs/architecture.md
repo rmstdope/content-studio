@@ -91,8 +91,8 @@ retroquest/                      ← user runs `content-studio` here
    own words that sound the same (`narration.generate.soundAlike`), from the characters page (§8.3),
    the models (`narration.models.fish`, `narration.models.elevenlabs`, ElevenLabs' voice settings
    `narration.generate.elevenlabs`, `music.model`, `images.model` and `effects.model`) from Setup's
-   Models panel, and the retirement
-   switch of `s1`. The Fish tier and the take fade are the person's own, not the project's: they are
+   Models panel, the retirement
+   switch of `s1`, and one setting at a time of those the Settings page changes (§5). The Fish tier and the take fade are the person's own, not the project's: they are
    kept in the cache (`content-studio/cache/settings.json`), never in the project file.
    A write that fails is one typed refusal, `WriteRefused` (`services/files.ts`): `writeOrRefuse`,
    the only write the module exports, raises it naming the file's path in the project and the reason,
@@ -242,7 +242,7 @@ The format the studio reads, version 2, is described for the people who write th
 every file is described. This section and §6 say how the studio uses them.
 
 **The Settings page** (as-lpac; `docs/ui/as-lpac-*.html`), its own entry under Setup, shows every
-setting of the file, read-only. It is built from the file's JSON Schema: `GET /api/settings`
+setting of the file, and changes the agreed ones (below). It is built from the file's JSON Schema: `GET /api/settings`
 (`services/settingsView.ts`) sends the file as written (an unknown key kept, no default filled in)
 with the schema the studio reads it by, and `core/settingsPage.ts` walks the two together. A
 top-level object with a `from` is a section with its own card; the rest is the Project card; a
@@ -250,9 +250,22 @@ setting the schema does not know is shown where it sits, and a section it does n
 card. Each setting's name and explanation are the schema's `title` and `description`, so every
 field of `ProjectSchema` has both (`projectSchema.test.ts` holds it to that), and a default the
 studio fills in itself (the models, the take size) is declared as a `default` annotation. A field
-added to the schema appears on the page by itself. It writes nothing. A file that is not JSON is
+added to the schema appears on the page by itself. Reading it writes nothing. A file that is not JSON is
 reported with the line and column where it breaks (`core/jsonError.ts`, the same sentence for every
 file the studio reports as not valid JSON), since the engine's own error names no place.
+
+**Changing a setting** (as-e48q; `docs/ui/as-e48q-*.html`). Some settings are changed on their own
+row, one at a time; which, with what control and within which limits, is `core/settingsEdit.ts`
+(`settingLink`: here, on Setup, on Characters, or only in the file; a field added to the schema is
+only in the file until it is added there). A section the file does not have is not started from the
+page, nor the scenes' loudness while the file lacks a figure of the two. `services/settingsEdit.ts`
+says what a value would affect before it is saved (`GET /api/settings/effect`): the clips that are
+up to date now and would be stale (each part and language planned twice by `planPart`), the lines
+not heard well, or the scenes the list would show off their loudness, before and after
+(`offLoudness`, the list's own rule); a setting that only changes what is made later affects
+nothing, and the page says so without asking. `PUT /api/settings` (`{ key, value, was }`) writes
+that one key, in the file's indentation and line endings, refusing a value the file's `was` no
+longer holds; nothing is made, mixed or recorded again.
 
 `content-studio.json` in the consumer repo root. Path templates use `{part}`, so a part only needs
 an id and a title. Its top level, the studio folder and the cache (as-6u9.2), the `narration`
@@ -2423,6 +2436,8 @@ groups.
 ```
 GET    /api/project                              the project summary, or the project file's problems
 GET    /api/settings                             the project file as written and its schema, or why it cannot be read
+PUT    /api/settings                             { key, value, was } one setting of the project file (§5)
+GET    /api/settings/effect?key=&value=          what saving that value (JSON) would affect; writes nothing
 GET    /api/narration/progress?language=         each act's ok lines out of all, in a language
 GET    /api/parts/:part?language=                the part in a language (default: the first), every line
                                                  with its status and reason, and each language's progress
