@@ -554,6 +554,8 @@ describe('Refresh from the game', () => {
     await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
     expect(text(page.querySelector('.scenes-failed'))).toBe(`${LINE}Close`)
     await act(async () => studioAction())
+    // react-query tells the page on a timer, which `act` does not wait for.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
     expect(page.querySelector('.scenes-failed')).toBeNull()
   })
 
