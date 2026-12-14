@@ -421,3 +421,42 @@ export function splitClipPaths(message: string): { text: string; path: boolean }
   }
   return [{ text: message, path: false }]
 }
+
+/**
+ * The figures the list judges a scene by: the saved measure (moved, if a saved press still
+ * holds), else the draft's.
+ */
+export function keptFigures(scene: {
+  entry: SceneMix | null
+  clips: Record<string, string>
+  loudness: SceneKept
+}): SceneMeasure | null {
+  const saved = scene.loudness.saved
+  const moved = saved?.moved
+  return saved &&
+    moved &&
+    expectedFigures(saved, moved, { entry: scene.entry, clips: scene.clips }) === 'expected'
+    ? shiftStates(saved, moved.db)
+    : (saved ?? scene.loudness.draft)
+}
+
+/**
+ * Which way the scene list says a scene is off its loudness: by its `expected` figures (of a press
+ * not yet saved), else its kept ones. Null when it is not off, and when the row has something
+ * worse to say (unreadable, something gone or silent).
+ */
+export function listVerdict(
+  scene: {
+    unreadable: boolean
+    gone: number
+    silent: number
+    entry: SceneMix | null
+    clips: Record<string, string>
+    loudness: SceneKept
+  },
+  target: LoudnessTarget,
+  expected: SceneMeasure | null = null,
+): ReturnType<typeof sceneVerdict> {
+  if (scene.unreadable || scene.gone > 0 || scene.silent > 0) return null
+  return sceneVerdict(expected ?? keptFigures(scene), target)
+}

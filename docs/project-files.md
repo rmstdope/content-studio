@@ -50,7 +50,8 @@ inside the studio folder, so every game's studio folder looks the same.
 
 The file in the game's root that tells the studio where everything is. The studio finds it by
 walking up from the folder it is started in. Its Settings page shows every setting in it, each
-named and explained as its JSON Schema (`$schema`) does.
+named and explained as its JSON Schema (`$schema`) does, and changes some of them one at a time;
+the others are changed on Setup, on Characters or here in the file.
 
 ```json
 {

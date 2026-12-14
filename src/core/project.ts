@@ -11,7 +11,10 @@ import {
 import { DEFAULT_MUSIC_MODEL, MUSIC_MODEL_IDS } from './musicModels'
 import { isPriced } from './prices'
 import { SOUND_ALIKE_WORD } from './soundAlikeEdit'
+import { DEFAULT_PHRASE } from './standardPhrase'
 import { DEFAULT_TAKE_LONG_SIDE } from './takeLongSide'
+
+export { DEFAULT_PHRASE }
 
 /** Fish Audio's free model: the only one for auditions, for now. */
 export const FREE_MODELS = ['s2.1-pro-free'] as const
@@ -97,10 +100,6 @@ const PartSchema = z.object({
     ),
   title: z.string().min(1),
 })
-
-/** The standard audition phrase of the source language when the project gives none. */
-export const DEFAULT_PHRASE =
-  'Come in out of the rain, child. Sit by the fire, and I will tell you how it all began.'
 
 /** Each stage's model of one provider. */
 const stagesOf = (model: typeof recordingModel | typeof elevenModel, provider: string) =>

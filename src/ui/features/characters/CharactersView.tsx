@@ -11,10 +11,13 @@ import { SoundAlikePanel } from './SoundAlikePanel'
 export function CharactersView({
   summary,
   asked,
+  section,
 }: {
   summary: ProjectSummary
   /** The language the address names, if any. */
   asked?: string
+  /** The panel a link named, to go to as the page opens. */
+  section?: 'sound-alike'
 }) {
   const several = isMultilingual(summary.languages)
   const language = languageShown(summary.languages, asked)
@@ -77,6 +80,7 @@ export function CharactersView({
         language={inOther}
         code={language}
         builtIn={language === 'en'}
+        arrive={section === 'sound-alike'}
       />
       {summary.characters.length ? (
         <div className="cards">

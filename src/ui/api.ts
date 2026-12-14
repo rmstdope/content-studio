@@ -8,7 +8,13 @@ export * from './api/music'
 export * from './api/narration'
 export * from './api/scenes'
 // What the pages use from the shared helpers; the rest of core.ts is for the files here.
-export { useAgentChanges, useSettings, useTakeTimes } from './api/core'
+export {
+  useAgentChanges,
+  useSaveSetting,
+  useSettingEffect,
+  useSettings,
+  useTakeTimes,
+} from './api/core'
 export {
   orStudioStopped,
   STUDIO_STOPPED,

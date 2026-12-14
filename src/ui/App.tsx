@@ -119,11 +119,11 @@ export function App() {
           ) : route.view === 'images' ? (
             <ImagesView summary={summary} route={route} />
           ) : route.view === 'setup' ? (
-            <SetupView />
+            <SetupView section={route.section} />
           ) : route.view === 'settings' ? (
             <SettingsView section={route.section} />
           ) : route.view === 'characters' ? (
-            <CharactersView summary={summary} asked={route.language} />
+            <CharactersView summary={summary} asked={route.language} section={route.section} />
           ) : route.view === 'character' ? (
             <CharacterView
               key={route.character}

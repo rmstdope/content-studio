@@ -1,3 +1,4 @@
+import { EDITABLE_KEYS } from '../core/settingsEdit'
 import { EffectEditSchema, ZoomEditSchema } from '../core/images'
 import { z } from 'zod'
 import { bodyAllowed, bodyShape } from '../core/bodyText'
@@ -75,6 +76,18 @@ export const FishTierBody = z
 
 /** How long takes fade in the studio, in seconds. */
 export const TakeFadeBody = z.object({ seconds: z.number().min(0) }).strict()
+
+/** A setting's value as its row holds it: a number, a word, or a phrase per language. */
+const SettingValue = z.union([z.number(), z.string(), z.record(z.string(), z.string())])
+
+/** One setting of the Settings page changed, and the value the page showed. */
+export const SettingBody = z
+  .object({
+    key: z.enum(EDITABLE_KEYS),
+    value: SettingValue,
+    was: SettingValue.meta({ description: 'the value as you read it, the default if left out' }),
+  })
+  .strict()
 
 /** The takes whose model the page offered to switch from s1. */
 export const ModelsBody = z

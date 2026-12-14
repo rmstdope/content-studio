@@ -95,7 +95,7 @@ bundle breaks.
   `effects`, §8.7).
   The studio runs nothing else of the consumer's. The Scenes page writes one file of an act, the
   mix (`scenes.mix`, §8.11), and never the declarations the game writes.
-- The project file itself is read, and changed in seven kinds of places only: the words that sound
+- The project file itself is read, and changed in eight kinds of places only: the words that sound
   the same (`narration.generate.soundAlike.<language>`), saved from the Words that sound the same
   panel, `narration.models.fish.draft` / `final`, moved from `s1` to `s2.1-pro` when the user
   confirms the retirement banner, `narration.models.fish.audition` / `draft` / `final`, saved from
@@ -103,7 +103,8 @@ bundle breaks.
   `narration.generate.elevenlabs`, saved from that panel's ElevenLabs rows,
   `music.model`, saved from the Music row of the same panel,
   `images.model`, saved from the Images row of the same panel,
-  and `effects.model`, saved from the Sound effects row of the same panel. Each save
+  `effects.model`, saved from the Sound effects row of the same panel, and one setting at a time
+  of those the Settings page changes (`EDITABLE` in `src/core/settingsEdit.ts`, §5). Each save
   writes the whole file again in its own indentation and line endings (a hand-compacted object is
   written out).
 - The studio also reads the motion renderer the project names (`images.motion`) and what it

@@ -19,7 +19,7 @@ const STATE: Record<SetupCheck['state'], string> = {
  * it: ffmpeg, uv for Whisper, the Fish key, whether Fish answers, the refresh command, the music
  * generators, and the optional ElevenLabs key and account.
  */
-export function SetupView() {
+export function SetupView({ section }: { section?: 'models' | 'voice' }) {
   const setup = useSetup(true)
   const models = useModelsView()
   return (
@@ -54,7 +54,7 @@ export function SetupView() {
         <p className="panel muted">The project file cannot be read; fix it first.</p>
       ) : (
         <>
-          <ModelsPanel />
+          <ModelsPanel section={section} />
           <PlayingPanel />
           <ul className="setup-list">
             {setup.data.checks.map((check) => (

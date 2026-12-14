@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { groupsProblem, sameGroups } from '../../../core/soundAlikeEdit'
 import { useSetSoundAlike } from '../../api'
+import { arriveAt } from '../../arrive'
 import { Problems } from '../../components/Problems'
 import { plural } from '../../format'
 import {
@@ -26,6 +27,7 @@ export function SoundAlikePanel({
   language = null,
   code,
   builtIn = true,
+  arrive = false,
 }: {
   groups: string[][]
   projectFile: string
@@ -35,7 +37,13 @@ export function SoundAlikePanel({
   language?: { id: string; name: string } | null
   /** Whether the studio's built-in English groups apply here, so the panel says so. */
   builtIn?: boolean
+  /** A link named this panel: the page goes to it as it opens. */
+  arrive?: boolean
 }) {
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (arrive) arriveAt(panel.current)
+  }, [arrive])
   const save = useSetSoundAlike(language?.id)
   const [draft, setDraft] = useState<SoundAlikeDraft | null>(null)
   const rows = draft?.rows ?? startDraft(groups).rows
@@ -56,7 +64,12 @@ export function SoundAlikePanel({
   }
 
   return (
-    <section className="panel pronounce" aria-label="Words that sound the same">
+    <section
+      className="panel pronounce"
+      aria-label="Words that sound the same"
+      ref={panel}
+      tabIndex={-1}
+    >
       <div className="pronounce-head">
         <div>
           <span className="label">

@@ -35,6 +35,11 @@ export const READABLE: readonly Readable[] = [
   state('Setup', '/api/setup', 'what is set up: keys, tools and models in use'),
   state('Setup', '/api/models', 'the models of the narration stages and their retirement'),
   state('Setup', '/api/settings', 'the project file as written, with its schema'),
+  state(
+    'Setup',
+    '/api/settings/effect',
+    'what saving ?key=&value=<JSON> on the Settings page would affect',
+  ),
   state('Setup', '/api/changes', 'what git shows changed in the game'),
   state('Setup', '/api/jobs/:id', 'a running or finished job, by its id'),
   state('Setup', '/api/spending', 'what the studio has spent'),

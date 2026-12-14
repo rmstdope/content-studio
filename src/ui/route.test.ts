@@ -201,3 +201,18 @@ describe('the Scenes routes', () => {
     for (const route of routes) expect(parseRoute(routeHref(route))).toEqual(route)
   })
 })
+
+describe('arriving at a panel another page links to', () => {
+  it('keeps the panel of Setup in the address', () => {
+    expect(parseRoute('#/setup?section=voice')).toEqual({ view: 'setup', section: 'voice' })
+    expect(routeHref({ view: 'setup', section: 'models' })).toBe('#/setup?section=models')
+    expect(parseRoute('#/setup?section=nonsense')).toEqual({ view: 'setup' })
+    expect(routeHref({ view: 'setup' })).toBe('#/setup')
+  })
+
+  it('keeps the words that sound the same of one language', () => {
+    const route = { view: 'characters', language: 'sv', section: 'sound-alike' } as const
+    expect(routeHref(route)).toBe('#/characters?language=sv&section=sound-alike')
+    expect(parseRoute('#/characters?language=sv&section=sound-alike')).toEqual(route)
+  })
+})

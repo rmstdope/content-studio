@@ -9,6 +9,7 @@ import {
   type UseMutationOptions,
 } from '@tanstack/react-query'
 import type { ImageMakingSummary } from '../../core/imageTakes'
+import type { EffectResult } from '../../services/settingsEdit'
 import type { SettingsAnswer } from '../../services/settingsView'
 import { type Figures } from '../../core/takeTimes'
 import { useEffect, useRef } from 'react'
@@ -236,5 +237,56 @@ export function useSettings() {
     queryKey: ['settings'],
     queryFn: () => getJson<SettingsAnswer>('/api/settings'),
     gcTime: 0,
+  })
+}
+
+/**
+ * What saving `value` at `key` would affect, asked while `enabled`: counted afresh each time, since
+ * the clips it counts change under it.
+ */
+export function useSettingEffect(key: string, value: unknown, enabled: boolean) {
+  const json = JSON.stringify(value)
+  return useQuery({
+    queryKey: ['settings-effect', key, json],
+    queryFn: async () => {
+      const query = new URLSearchParams({ key, value: json })
+      const response = await fetchStudio(`/api/settings/effect?${query}`)
+      // A 409 is an answer: why it cannot be counted.
+      if (!response.ok && response.status !== 409) {
+        throw new Error(`counting answered ${response.status}`)
+      }
+      return (await response.json()) as EffectResult
+    },
+    enabled,
+    gcTime: 0,
+    retry: false,
+  })
+}
+
+/**
+ * Saves one setting. The page's file is read again before the save is done, so the row shows the
+ * new value at once; everything else the setting may change is read again after.
+ */
+export function useSaveSetting() {
+  const client = useQueryClient()
+  return useStudioMutation({
+    mutationFn: async (change: { key: string; value: unknown; was: unknown }) => {
+      const response = await fetchStudio('/api/settings', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(change),
+      })
+      if (!response.ok && response.status !== 409) {
+        throw new Error(`saving answered ${response.status}`)
+      }
+      return (await response.json()) as EffectResult
+    },
+    onSettled: async () => {
+      await client.invalidateQueries({ queryKey: ['settings'] })
+      void client.invalidateQueries({
+        predicate: ({ queryKey: [first] }) =>
+          first !== 'settings' && first !== 'settings-effect' && first !== 'credit',
+      })
+    },
   })
 }
