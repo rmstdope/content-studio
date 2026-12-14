@@ -158,6 +158,21 @@ export function editField(file: unknown, schema: SchemaNode, key: string): EditF
 /** The number of characters as the project file counts them. */
 const length = (text: string) => [...text].length
 
+/** Whether what a value of `key` affects must be counted; the rest only change what is made later. */
+export function isCounted(key: string): boolean {
+  return COUNTED.includes(key) || key.startsWith('scenes.') || key === 'narration.generate.minHeard'
+}
+
+/** The settings that put clips out of date. */
+const COUNTED = [
+  'narration.generate.fish.temperature',
+  'narration.generate.fish.topP',
+  'narration.generate.fish.speed',
+  CHUNK_KEY,
+  'narration.output.bitrate',
+  'narration.output.channels',
+]
+
 /** Why `value` cannot be saved, or null if it can. `value` is null for an empty number field. */
 export function settingProblem(file: unknown, field: EditField, value: unknown): string | null {
   const { control, key, range } = field

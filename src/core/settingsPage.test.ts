@@ -309,3 +309,16 @@ describe('what the studio does not know', () => {
     ])
   })
 })
+
+describe('the scenes’ loudness left out of the file', () => {
+  it('reads "not set", without the Default tag', () => {
+    const schema = JSON.parse(projectJsonSchema()) as SchemaNode
+    const scenes = settingsSections({ scenes: {} }, schema).find((s) => s.id === 'scenes')!
+    const rows = scenes.groups.flatMap((g) => g.settings)
+    for (const key of ['scenes.output.lufs', 'scenes.output.tolerance']) {
+      const row = rows.find((r) => r.key === key)!
+      expect(row.value).toEqual({ kind: 'short', text: 'not set' })
+      expect(row.untagged).toBe(true)
+    }
+  })
+})

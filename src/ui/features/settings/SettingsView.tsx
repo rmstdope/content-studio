@@ -1,15 +1,24 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react'
-import { settingsSections, type Setting, type SettingsSection } from '../../../core/settingsPage'
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { editField, settingLink, written } from '../../../core/settingsEdit'
+import {
+  settingsSections,
+  words,
+  type SchemaNode,
+  type Setting,
+  type SettingsSection,
+} from '../../../core/settingsPage'
 import { useSettings } from '../../api'
 import { arriveAt } from '../../arrive'
 import { routeHref } from '../../route'
 import { orStudioStopped } from '../../studioStopped'
+import { SettingEditor } from './SettingEditor'
 
 /** The file the page shows, by the name the studio looks for. */
 const FILE = 'content-studio.json'
 
 /**
- * Every setting of the game's project file, read-only, a card for each section. With `unfit` (what
+ * Every setting of the game's project file, a card for each section, the agreed ones changed one
+ * at a time on their own row. With `unfit` (what
  * to show of a file the studio refuses) that is shown instead, unless the file cannot be read at
  * all.
  */
@@ -23,7 +32,8 @@ export function SettingsView({ section, unfit }: { section?: string; unfit?: Rea
           <span className="crumbs">Project</span>
           <h1>Settings</h1>
           <span className="muted">
-            Every setting in this game&apos;s project file, {FILE}. To change one, edit the file.
+            Every setting in this game&apos;s project file, {FILE}. Change one where it says Change;
+            the rest are changed in the file.
           </span>
         </div>
       </header>
@@ -43,14 +53,31 @@ export function SettingsView({ section, unfit }: { section?: string; unfit?: Rea
           <span className="mono small">{FILE}</span>
         </section>
       ) : (
-        <Cards sections={settingsSections(settings.data.file, settings.data.schema)} to={section} />
+        <Cards file={settings.data.file} schema={settings.data.schema} to={section} />
       )}
     </>
   )
 }
 
 /** The jump links and the cards; `to` is the card to go to as the page opens. */
-function Cards({ sections, to }: { sections: SettingsSection[]; to?: string }) {
+function Cards({ file, schema, to }: { file: unknown; schema: SchemaNode; to?: string }) {
+  const sections: SettingsSection[] = settingsSections(file, schema)
+  // One row is open at a time, and one line says what the last save affected.
+  const [open, setOpen] = useState<string | null>(null)
+  const [saved, setSaved] = useState<{ key: string; line: string } | null>(null)
+  // The row whose Change takes the focus back as its panel closes.
+  const [back, setBack] = useState<string | null>(null)
+  const changes = useRef(new Map<string, HTMLButtonElement>())
+  useEffect(() => {
+    if (back === null) return
+    changes.current.get(back)?.focus()
+    setBack(null)
+  }, [back])
+  const close = (key: string) => {
+    setOpen(null)
+    setBack(key)
+  }
+  const partLabel = written(file, 'partLabel')
   const headings = useRef(new Map<string, HTMLHeadingElement>())
   const jump = useCallback((id: string) => {
     arriveAt(headings.current.get(id))
@@ -93,9 +120,39 @@ function Cards({ sections, to }: { sections: SettingsSection[]; to?: string }) {
           {s.groups.map((group) => (
             <div key={group.heading.join(' · ')}>
               {group.heading.length > 0 && <h3>{group.heading.join(' · ')}</h3>}
-              {group.settings.map((setting) => (
-                <Row key={setting.key} setting={setting} />
-              ))}
+              {group.settings.map((setting) => {
+                const { key } = setting
+                const field = open === key ? editField(file, schema, key) : null
+                return (
+                  <Fragment key={key}>
+                    <Row
+                      setting={setting}
+                      file={file}
+                      saved={saved?.key === key ? saved.line : null}
+                      open={field !== null}
+                      changeRef={(button) => {
+                        if (button) changes.current.set(key, button)
+                      }}
+                      onChange={() => {
+                        setOpen(key)
+                        setSaved(null)
+                      }}
+                    />
+                    {field && (
+                      <SettingEditor
+                        field={field}
+                        file={file}
+                        partLabel={typeof partLabel === 'string' ? partLabel : 'Part'}
+                        onClose={() => close(key)}
+                        onSaved={(line) => {
+                          setSaved({ key, line })
+                          close(key)
+                        }}
+                      />
+                    )}
+                  </Fragment>
+                )
+              })}
             </div>
           ))}
         </section>
@@ -109,9 +166,52 @@ function UnknownTag() {
   return <span className="setting-tag unknown">Not a setting the studio knows</span>
 }
 
-/** One setting: its names and explanation, and its value beside them or in a box below. */
-function Row({ setting }: { setting: Setting }) {
-  const { value } = setting
+/**
+ * One setting: its names and explanation, and its value beside them or in a box below, with where
+ * it is changed.
+ */
+function Row({
+  setting,
+  file,
+  saved,
+  open,
+  changeRef,
+  onChange,
+}: {
+  setting: Setting
+  file: unknown
+  /** What its last save affected, or null. */
+  saved: string | null
+  /** Its panel is open below, so it has no Change link. */
+  open: boolean
+  changeRef: (button: HTMLButtonElement | null) => void
+  onChange: () => void
+}) {
+  const link = setting.known ? settingLink(file, setting.key) : null
+  const action = link?.to === 'here' && !open && (
+    <button type="button" className="setting-change" ref={changeRef} onClick={onChange}>
+      Change
+    </button>
+  )
+  const onSetup = link?.to === 'setup' && (
+    <a className="setting-change" href={routeHref({ view: 'setup', section: link.section })}>
+      Change on Setup
+    </a>
+  )
+  // The words that sound the same are changed per language, on each one's own panel.
+  const languages =
+    link?.to === 'characters' ? ((written(file, 'languages') ?? ['en']) as string[]) : null
+  const value: Setting['value'] = languages
+    ? {
+        kind: 'box',
+        lines: languages.map((language) => ({
+          label: language,
+          text: words(
+            (written(file, setting.key) as Record<string, unknown> | undefined)?.[language],
+          ),
+        })),
+      }
+    : setting.value
   const meta = [value.kind === 'box' ? value.count : undefined, ...setting.meta]
     .filter(Boolean)
     .join(' · ')
@@ -127,6 +227,9 @@ function Row({ setting }: { setting: Setting }) {
         </span>
       )}
       {meta && <span className="setting-meta">{meta}</span>}
+      <span className="setting-saved" role="status">
+        {saved}
+      </span>
     </>
   )
   return (
@@ -139,7 +242,7 @@ function Row({ setting }: { setting: Setting }) {
           {!setting.known ? (
             <UnknownTag />
           ) : (
-            !setting.inFile && <span className="setting-tag">Default</span>
+            !setting.inFile && !setting.untagged && <span className="setting-tag">Default</span>
           )}
         </span>
         {setting.description && <span className="setting-about">{setting.description}</span>}
@@ -147,7 +250,11 @@ function Row({ setting }: { setting: Setting }) {
       </div>
       {value.kind === 'short' ? (
         <div className="setting-value">
-          <span className="setting-text mono">{value.text}</span>
+          <span>
+            <span className="setting-text mono">{value.text}</span>
+            {action}
+            {onSetup}
+          </span>
           {under}
         </div>
       ) : (
@@ -163,9 +270,27 @@ function Row({ setting }: { setting: Setting }) {
                     <UnknownTag />
                   </span>
                 ))}
+                {languages && (
+                  <a
+                    className="setting-change"
+                    href={routeHref({
+                      view: 'characters',
+                      language: line.label,
+                      section: 'sound-alike',
+                    })}
+                  >
+                    Change on Characters
+                  </a>
+                )}
               </li>
             ))}
           </ul>
+          {(action || onSetup) && (
+            <span>
+              {action}
+              {onSetup}
+            </span>
+          )}
           {under}
         </>
       )}

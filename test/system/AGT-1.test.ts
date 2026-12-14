@@ -31,6 +31,7 @@ const states = (job: string) => [
   '/api/project',
   '/api/setup',
   '/api/settings',
+  '/api/settings/effect?key=narration.generate.takes&value=4',
   '/api/models',
   '/api/changes',
   `/api/jobs/${job}`,

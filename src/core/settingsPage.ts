@@ -44,6 +44,8 @@ export interface Setting {
   known: boolean
   /** False for a setting the file leaves out, whose value is then the default. */
   inFile: boolean
+  /** Set on a left-out setting that has no default, so it is not tagged Default. */
+  untagged?: true
   value: SettingValue
   /** What the line under the value says, its parts to be joined. */
   meta: string[]
@@ -94,7 +96,7 @@ const isNone = (value: unknown): boolean =>
   (isObject(value) && Object.keys(value).length === 0)
 
 /** A value in words: groups of words that sound the same as `a = b · c = d`. */
-function words(value: unknown): string {
+export function words(value: unknown): string {
   if (isNone(value)) return 'none'
   if (typeof value === 'string') return value
   if (!Array.isArray(value)) return spaced(value)
@@ -177,12 +179,16 @@ function choices(schema: SchemaNode, value: unknown): Setting['choices'] {
     : undefined
 }
 
+/** The settings that are off until set in the file, and read "not set" until then. */
+const OFF_UNTIL_SET = ['scenes.output.lufs', 'scenes.output.tolerance']
+
 /** The row of a setting the schema knows; `raw` is what the file has, undefined when left out. */
 function known(key: string[], schema: SchemaNode, raw: unknown): Setting {
   const name = key.at(-1)!
   const inFile = raw !== undefined
   const value = inFile ? raw : schema.default
   const listed = choices(schema, value)
+  const unset = !inFile && OFF_UNTIL_SET.includes(key.join('.'))
   const meta = [
     !inFile ? 'Not in the file' : 'default' in schema ? `Default ${words(schema.default)}` : null,
     numberRange(schema),
@@ -193,7 +199,8 @@ function known(key: string[], schema: SchemaNode, raw: unknown): Setting {
     ...(schema.description && { description: schema.description }),
     known: true,
     inFile,
-    value: shownValue(value, schema, name),
+    value: unset ? { kind: 'short', text: 'not set' } : shownValue(value, schema, name),
+    ...(unset && { untagged: true as const }),
     meta,
     ...(listed && { choices: listed }),
   }

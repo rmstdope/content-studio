@@ -62,7 +62,7 @@ const textOf = (element: Element, selector: string) =>
   [...element.querySelectorAll(selector)].map((e) => e.textContent)
 
 const LEAD =
-  "Every setting in this game's project file, content-studio.json. To change one, edit the file."
+  "Every setting in this game's project file, content-studio.json. Change one where it says Change; the rest are changed in the file."
 
 describe('the Settings page', () => {
   it('has its heading and lead line, and says it is reading until the file is here', async () => {
@@ -140,5 +140,237 @@ describe('the Settings page', () => {
     const broken = await render({ ok: false, reason: 'gone' }, { unfit: 'Fix the file' })
     expect(broken.textContent).not.toContain('Fix the file')
     expect(broken.querySelector('[role="alert"]')).not.toBeNull()
+  })
+})
+
+const editable = {
+  version: 2,
+  name: 'Sample Quest',
+  partLabel: 'Act',
+  parts: [{ id: 'act1', title: 'Act I' }],
+  languages: ['en', 'sv'],
+  narration: { generate: { soundAlike: { en: [['read', 'red']] } } },
+  music: {},
+  scenes: {},
+}
+
+/** The studio as the editing tests answer it, and what it was sent. */
+const studio = {
+  file: editable as Record<string, unknown>,
+  effect: {
+    ok: true,
+    effect: { kind: 'clips', wording: 'fish', count: 162, voices: 4, parts: [1, 2] },
+  } as unknown,
+  saved: null as unknown,
+  asked: [] as string[],
+  put: [] as unknown[],
+}
+
+/** Renders the page against `studio`, whose save writes into its file unless it refuses. */
+async function open(file: Record<string, unknown> = editable) {
+  Object.assign(studio, { file, asked: [], put: [], saved: null })
+  studio.effect = {
+    ok: true,
+    effect: { kind: 'clips', wording: 'fish', count: 162, voices: 4, parts: [1, 2] },
+  }
+  const container = await render(undefined)
+  cleanups.splice(0).forEach((c) => c())
+  container.remove()
+  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') {
+      studio.put.push(JSON.parse(String(init.body)))
+      return Response.json(studio.saved ?? studio.effect)
+    }
+    if (url.startsWith('/api/settings/effect')) {
+      studio.asked.push(url)
+      return Response.json(studio.effect)
+    }
+    return Response.json({ ok: true, file: studio.file, schema })
+  }) as unknown as typeof fetch
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const page = document.createElement('div')
+  document.body.append(page)
+  const root = createRoot(page)
+  cleanups.push(() => {
+    act(() => root.unmount())
+    page.remove()
+  })
+  act(() =>
+    root.render(createElement(QueryClientProvider, { client }, createElement(SettingsView, {}))),
+  )
+  await until(() => page.querySelector('.setting'))
+  return page
+}
+
+/** Waits for `done` to be truthy. */
+async function until(done: () => unknown) {
+  for (let i = 0; i < 200 && !done(); i++) {
+    await act(() => new Promise<void>((r) => setTimeout(r, 10)))
+  }
+  expect(Boolean(done())).toBe(true)
+}
+
+const TEMPERATURE = 'narration.generate.fish.temperature'
+
+const change = (page: Element, key: string) =>
+  row(page, key).querySelector<HTMLButtonElement>('button.setting-change')!
+
+const panel = (page: Element) => page.querySelector<HTMLFormElement>('form.setting-editor')
+
+const press = (page: Element, name: string) =>
+  act(async () =>
+    [...panel(page)!.querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent === name)!
+      .click(),
+  )
+
+const saveButton = (page: Element) =>
+  [...panel(page)!.querySelectorAll('button')].find((b) => b.type === 'submit')!
+
+/** Types into a field of the panel, as React hears it. */
+const type = (page: Element, label: string, value: string) =>
+  act(async () => {
+    const input = panel(page)!.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+
+const box = (page: Element) => panel(page)!.querySelector('.setting-fx')?.textContent
+
+describe('changing a setting', () => {
+  it('has a Change link on the changeable rows only, and links elsewhere for the rest', async () => {
+    const page = await open()
+    expect(change(page, TEMPERATURE).textContent).toBe('Change')
+    expect(change(page, 'name')).toBeNull()
+    expect(change(page, 'narration.output.lufs')).toBeNull()
+    expect(change(page, 'scenes.output.lufs')).toBeNull()
+    const link = (key: string) =>
+      [...row(page, key).querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])
+    expect(link('narration.models.fish.draft')).toEqual([
+      ['Change on Setup', '#/setup?section=models'],
+    ])
+    expect(link('narration.generate.elevenlabs.style')).toEqual([
+      ['Change on Setup', '#/setup?section=voice'],
+    ])
+    expect(link('narration.generate.soundAlike')).toEqual([
+      ['Change on Characters', '#/characters?language=en&section=sound-alike'],
+      ['Change on Characters', '#/characters?language=sv&section=sound-alike'],
+    ])
+    expect(textOf(row(page, 'narration.generate.soundAlike'), '.setting-text')).toEqual([
+      'read = red',
+      'none',
+    ])
+  })
+
+  it('opens one row at a time under it, with the focus in its control', async () => {
+    const page = await open()
+    await act(async () => change(page, TEMPERATURE).click())
+    expect(panel(page)!.querySelector('.setting-editor-title')!.textContent).toBe('New temperature')
+    expect(panel(page)!.textContent).toContain('Now 0.7 · from 0 to 1')
+    expect(document.activeElement!.getAttribute('aria-label')).toBe('New temperature')
+    expect(change(page, TEMPERATURE)).toBeNull()
+    expect(box(page)).toBe('That’s the value it has now.'.replace('’', "'"))
+    expect(saveButton(page).getAttribute('aria-disabled')).toBe('true')
+
+    await act(async () => change(page, 'narration.generate.takes').click())
+    expect(page.querySelectorAll('form.setting-editor').length).toBe(1)
+    expect(panel(page)!.querySelector('.setting-editor-title')!.textContent).toBe('New takes')
+  })
+
+  it('works out what the value affects, and saves it', async () => {
+    const page = await open()
+    await act(async () => change(page, TEMPERATURE).click())
+    await type(page, 'New temperature', '0.8')
+    expect(box(page)).toBe('Working out what this affects…')
+    expect(saveButton(page).getAttribute('aria-disabled')).toBe('true')
+    await until(() => box(page)!.startsWith('162 narration clips will be out of date.'))
+    expect(panel(page)!.querySelector('.setting-fx')!.classList.contains('warm')).toBe(true)
+    studio.file = { ...editable, description: 'saved' }
+    await act(async () => saveButton(page).click())
+    await until(() => !panel(page))
+    expect(studio.put).toEqual([{ key: TEMPERATURE, value: 0.8, was: 0.7 }])
+    expect(row(page, TEMPERATURE).textContent).toContain('Saved · 162 clips now out of date')
+    expect(document.activeElement).toBe(change(page, TEMPERATURE))
+    // Opening another row drops the line.
+    await act(async () => change(page, 'description').click())
+    expect(page.textContent).not.toContain('Saved ·')
+  })
+
+  it('says a value is not allowed, and offers the default', async () => {
+    const page = await open()
+    await act(async () => change(page, TEMPERATURE).click())
+    await type(page, 'New temperature', '1.4')
+    expect(panel(page)!.querySelector('.setting-problem')!.textContent).toBe('Must be from 0 to 1.')
+    expect(box(page)).toBeUndefined()
+    expect(saveButton(page).getAttribute('aria-disabled')).toBe('true')
+    await type(page, 'New temperature', '')
+    expect(panel(page)!.querySelector('.setting-problem')!.textContent).toBe('Must be from 0 to 1.')
+    await press(page, 'Use default (0.7)')
+    expect(panel(page)!.querySelector('.setting-problem')).toBeNull()
+    expect(box(page)).toBe("That's the value it has now.")
+    expect(studio.asked).toEqual([])
+  })
+
+  it('says what changes from now on without asking the studio', async () => {
+    const page = await open()
+    await act(async () => change(page, 'narration.generate.transcriber').click())
+    await press(page, 'none')
+    expect(box(page)).toBe(
+      'Nothing already made is affected. Takes made from now on are checked with it.',
+    )
+    expect(studio.asked).toEqual([])
+    expect(saveButton(page).getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('has a phrase field for each language', async () => {
+    const page = await open()
+    await act(async () => change(page, 'narration.audition.phrase').click())
+    await type(page, 'New audition phrase, sv', 'Hej.')
+    await act(async () => saveButton(page).click())
+    await until(() => studio.put.length)
+    expect(studio.put).toEqual([
+      { key: 'narration.audition.phrase', value: { sv: 'Hej.' }, was: {} },
+    ])
+  })
+
+  it('closes on Cancel and Escape without writing, and gives the focus back', async () => {
+    const page = await open()
+    await act(async () => change(page, TEMPERATURE).click())
+    await press(page, 'Cancel')
+    expect(panel(page)).toBeNull()
+    expect(document.activeElement).toBe(change(page, TEMPERATURE))
+    await act(async () => change(page, TEMPERATURE).click())
+    await act(async () => {
+      panel(page)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(panel(page)).toBeNull()
+    expect(studio.put).toEqual([])
+  })
+
+  it('keeps the value and says why when the file could not be written', async () => {
+    const page = await open()
+    studio.saved = { ok: false, problems: [{ message: 'permission denied' }] }
+    await act(async () => change(page, TEMPERATURE).click())
+    await type(page, 'New temperature', '0.8')
+    await until(() => box(page)!.startsWith('162'))
+    await act(async () => saveButton(page).click())
+    await until(() => panel(page)!.querySelector('[role="alert"]'))
+    const alert = panel(page)!.querySelector('[role="alert"]')!
+    expect(textOf(alert, 'strong')).toEqual(["Couldn't save the project file."])
+    expect(textOf(alert, 'span')).toEqual(['permission denied'])
+    expect(panel(page)!.querySelector('.setting-fx.warm')!.textContent).toStartWith('162')
+    expect(saveButton(page).getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('says why when what a value affects cannot be worked out', async () => {
+    const page = await open()
+    studio.effect = { ok: false, problems: [{ message: 'the file is gone' }] }
+    await act(async () => change(page, TEMPERATURE).click())
+    await type(page, 'New temperature', '0.8')
+    await until(() => panel(page)!.querySelector('[role="alert"]'))
+    expect(panel(page)!.querySelector('[role="alert"]')!.textContent).toBe(
+      "Couldn't work out what this affects.the file is gone",
+    )
+    expect(saveButton(page).getAttribute('aria-disabled')).toBe('true')
   })
 })

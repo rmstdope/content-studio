@@ -1,0 +1,108 @@
+/** The words of a setting opened on the Settings page: what it affects, and what a save did. */
+import type { SettingData } from '../core/settingsEdit'
+import type { SettingEffect } from '../services/settingsEdit'
+import { plural } from './format'
+
+/** What the effect box says: warm when something made is affected, its first words in bold. */
+export interface EffectWords {
+  tone: 'warm' | 'calm'
+  strong?: string
+  rest: string
+}
+
+const NOTHING = 'Nothing already made is affected. '
+
+/** What changes from now on, for a setting that affects nothing made. */
+function later(key: string): string {
+  if (key === 'narration.generate.takes') return 'Lines recorded from now on get this many takes.'
+  if (key === 'narration.generate.parallel') {
+    return 'Work started from now on runs this many requests at once.'
+  }
+  if (key === 'narration.generate.transcriber' || key === 'narration.generate.whisperModel') {
+    return 'Takes made from now on are checked with it.'
+  }
+  if (key.startsWith('narration.audition.')) return 'Auditions from now on use it.'
+  if (key.startsWith('images.')) return 'Image takes made from now on are this size.'
+  return 'Only the words the studio shows change.'
+}
+
+/** Parts by their place in play order, as the game names them: "Act 1, Act 2 and Act 3". */
+function partsText(label: string, parts: number[]): string {
+  const names = parts.map((part) => `${label} ${part}`)
+  const last = names.pop()!
+  return names.length ? `${names.join(', ')} and ${last}` : last
+}
+
+/** Whose clips go out of date, and where. */
+function which(effect: Extract<SettingEffect, { kind: 'clips' }>, partLabel: string): string {
+  const { wording, count, voices } = effect
+  const where = partsText(partLabel, effect.parts)
+  if (wording === 'all') {
+    return `every clip in ${where}, in ${voices === 1 ? 'one voice' : `all ${voices} voices`}`
+  }
+  const theClips = count === 1 ? 'the clip of' : 'the clips of'
+  if (wording === 'fish') {
+    return `${theClips} ${voices === 1 ? 'the Fish voice' : `the ${voices} Fish voices`}, in ${where}`
+  }
+  const own =
+    voices === 1
+      ? "the voice that doesn't set its own speed"
+      : `the ${voices} voices that don't set their own speed`
+  return `${theClips} ${own}, in ${where}`
+}
+
+/** "3 scenes will show as off their loudness" and its singular. */
+const offScenes = (count: number) => `${count === 1 ? 'its' : 'their'} loudness`
+
+/** What the effect box says of an effect of the setting at `key`. */
+export function effectWords(effect: SettingEffect, key: string, partLabel: string): EffectWords {
+  if (effect.kind === 'none') return { tone: 'calm', rest: `${NOTHING}${later(key)}` }
+  if (effect.kind === 'clips') {
+    const { count } = effect
+    if (!count) return { tone: 'calm', rest: `${NOTHING}Clips made from now on use it.` }
+    const one = count === 1
+    return {
+      tone: 'warm',
+      strong: `${plural(count, 'narration clip')} will be out of date.`,
+      rest: ` ${one ? "It's" : "They're"} ${which(effect, partLabel)}. ${one ? 'It' : 'Each'} will show as needing a new take; nothing is made again until you make it.`,
+    }
+  }
+  if (effect.kind === 'lines') {
+    return {
+      tone: 'warm',
+      strong: `${plural(effect.after, 'line')} will show as not heard well`,
+      rest: `, instead of ${effect.now} now. Nothing is made again; you choose what to record again.`,
+    }
+  }
+  return {
+    tone: 'warm',
+    strong: `${plural(effect.after, 'scene')} will show as off ${offScenes(effect.after)}`,
+    rest: `, instead of ${effect.now} now. Nothing is mixed again.`,
+  }
+}
+
+/** The line under a row after its save. */
+export function savedWords(effect: SettingEffect): string {
+  if (effect.kind === 'clips' && effect.count) {
+    return `Saved · ${plural(effect.count, 'clip')} now out of date`
+  }
+  if (effect.kind === 'lines' && effect.after) {
+    return `Saved · ${plural(effect.after, 'line')} now not heard well`
+  }
+  if (effect.kind === 'scenes' && effect.after) {
+    return `Saved · ${plural(effect.after, 'scene')} now off ${offScenes(effect.after)}`
+  }
+  return 'Saved'
+}
+
+/** The title of an opened row: the setting's name with its first letter lowered. */
+export function newName(name: string): string {
+  return `New ${name.startsWith('Whisper') ? name : name.charAt(0).toLowerCase() + name.slice(1)}`
+}
+
+/** A setting's value in words. */
+export function valueWords(value: SettingData): string {
+  if (typeof value !== 'object') return value === '' ? 'none' : String(value)
+  const phrases = Object.entries(value).map(([code, phrase]) => `${code}: ${phrase}`)
+  return phrases.length ? phrases.join(' · ') : 'none'
+}
