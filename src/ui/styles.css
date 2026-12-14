@@ -7597,11 +7597,8 @@ textarea[aria-disabled='true'][data-why] {
 @container panel (max-width: 600px) {
   .setting-editor-top {
     flex-direction: column;
-    gap: 6px;
-  }
-
-  .setting-editor-top {
     align-items: stretch;
+    gap: 6px;
   }
 
   .setting-control {
