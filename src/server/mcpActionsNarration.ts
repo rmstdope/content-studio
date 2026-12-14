@@ -11,6 +11,7 @@ import {
   DesignBody,
   ElevenTtsBody,
   FishTierBody,
+  SettingBody,
   FreeBody,
   InsideCueBody,
   JobBody,
@@ -59,6 +60,14 @@ export const SETUP_AND_NARRATION_ACTIONS: readonly Action[] = [
     method: 'DELETE',
     path: '/api/jobs/:id',
     about: 'stop or clear a job by its id',
+  },
+  {
+    page: 'Setup',
+    method: 'PUT',
+    path: '/api/settings',
+    about:
+      'change one setting of the Settings page; read /api/settings/effect?key=&value=<JSON> first to see what it affects',
+    body: SettingBody,
   },
   {
     page: 'Setup',

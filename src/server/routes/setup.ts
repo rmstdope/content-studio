@@ -9,12 +9,22 @@ import {
 import { modelsView } from '../../services/modelsView'
 import { MODEL_BODIES } from '../../core/modelBodies'
 import { settingsView } from '../../services/settingsView'
+import { saveSetting, settingEffect } from '../../services/settingsEdit'
 import { setFishTier } from '../../services/fishTier'
 import { setTakeFade } from '../../services/takeFade'
 import { checkSetup } from '../../services/setup'
 import { loadProject } from '../../services/workspace'
 import type { RouteContext } from '../context'
-import { FishTierBody, ModelsBody, TakeFadeBody, badBody, notFound } from '../shared'
+import { FishTierBody, ModelsBody, SettingBody, TakeFadeBody, badBody, notFound } from '../shared'
+
+/** What `text` holds as JSON; undefined when it is none. */
+function jsonOf(text: string | null): unknown {
+  try {
+    return JSON.parse(text ?? '') as unknown
+  } catch {
+    return undefined
+  }
+}
 
 /** The setup routes. */
 export function setupRoutes(c: RouteContext) {
@@ -68,6 +78,28 @@ export function setupRoutes(c: RouteContext) {
     },
     '/api/settings': {
       GET: guard(async () => Response.json(await settingsView(projectFile))),
+      PUT: fromOwnPage(async (request) => {
+        const body = SettingBody.safeParse(await request.json().catch(() => null))
+        if (!body.success) {
+          return badBody(SettingBody, body.error)
+        }
+        const { key, value, was } = body.data
+        const result = await saveSetting(projectFile, key, value, was)
+        return Response.json(result, { status: result.ok ? 200 : 409 })
+      }),
+    },
+    '/api/settings/effect': {
+      // A refusal is an answer: the row shows why instead of what the value affects.
+      GET: guard(async (request) => {
+        const query = new URL(request.url).searchParams
+        const key = query.get('key')
+        const value = jsonOf(query.get('value'))
+        if (!key || value === undefined) {
+          return Response.json({ error: 'expected ?key=&value=<JSON>' }, { status: 400 })
+        }
+        const result = await settingEffect(projectFile, key, value)
+        return Response.json(result, { status: result.ok ? 200 : 409 })
+      }),
     },
     '/api/changes': {
       GET: guard(async () => Response.json(await gitChanges(projectFile))),

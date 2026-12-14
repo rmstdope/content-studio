@@ -9,6 +9,7 @@ import { ACTIONS } from './mcpActions'
  */
 const ASKS_NOTHING = [
   'DELETE /api/jobs/:id',
+  'PUT /api/settings',
   'PATCH /api/fish-tier',
   'PATCH /api/take-fade',
   'PUT /api/image-model',
