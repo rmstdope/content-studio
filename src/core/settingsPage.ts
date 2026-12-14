@@ -150,7 +150,7 @@ function shownValue(value: unknown, schema: SchemaNode, name: string): SettingVa
 }
 
 /** What a number may be, in words; the limits a whole number has anyway are not worth saying. */
-function range(schema: SchemaNode): string | null {
+export function numberRange(schema: SchemaNode): string | null {
   const node =
     schema.anyOf?.find((n) => n.minimum !== undefined || n.maximum !== undefined) ?? schema
   const real = (limit: number | undefined) =>
@@ -185,7 +185,7 @@ function known(key: string[], schema: SchemaNode, raw: unknown): Setting {
   const listed = choices(schema, value)
   const meta = [
     !inFile ? 'Not in the file' : 'default' in schema ? `Default ${words(schema.default)}` : null,
-    range(schema),
+    numberRange(schema),
   ].filter((part) => part !== null)
   return {
     key: key.join('.'),
