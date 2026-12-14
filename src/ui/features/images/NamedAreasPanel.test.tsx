@@ -263,6 +263,23 @@ describe('the named areas panel', () => {
     })
   })
 
+  describe('on a picture written larger than the game’s pixels', () => {
+    const size = { width: 3840, height: 2160 }
+
+    it('draws a box in game pixels where it lies on the picture', async () => {
+      const box = { x: 480, y: 270, width: 960, height: 540 }
+      const { host } = await render([placedAt('a', box)], { size })
+      const { left, top, width, height } = tagOf(host, 'a').style
+      expect([left, top, width, height]).toEqual(['25%', '25%', '50%', '50%'])
+    })
+
+    it('saves a drawn box in game pixels', async () => {
+      const { stage, puts } = await render([area('a')], { size })
+      await drag(stage!, [80, 50], [240, 150])
+      expect(puts.map((p) => p.body.box)).toEqual([{ x: 480, y: 270, width: 960, height: 540 }])
+    })
+  })
+
   describe('without a picture to mark on', () => {
     it('says to choose a take, and selects and lines nothing', async () => {
       const { host } = await render([area('a')], { answer: view({ take: null }) })

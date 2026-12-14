@@ -101,7 +101,10 @@ export const AreaBoxBody = z.object({
       point: z.object({ x: z.number(), y: z.number() }).optional(),
     })
     .nullable()
-    .meta({ description: 'fractions of the picture; null takes the box away' }),
+    .meta({
+      description:
+        "whole game pixels: the image's listed size, or for a larger one its shape fitted inside 1920 x 1080; null takes the box away",
+    }),
 })
 
 /** The effects of an image as the page saves them: the whole set, by effect type; an empty one takes them all away. */

@@ -621,6 +621,12 @@ describe('the mark a named area gives a patch', () => {
       height: 40 + 2 * PATCH_FEATHER,
     })
   })
+  it('is in the same place on a picture written larger than the game’s pixels', () => {
+    const box = { x: 600, y: 300, width: 200, height: 100 }
+    const take = { width: 1920, height: 1088 }
+    const inGame = markFromArea(box, { width: 1920, height: 1080 }, take)
+    expect(markFromArea(box, { width: 3840, height: 2160 }, take)).toEqual(inGame)
+  })
   it('stops at the picture’s edges', () => {
     expect(markFromArea({ x: 0, y: 150, width: 300, height: 50 }, size, size)).toEqual({
       x: 0,

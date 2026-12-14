@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { areaSpace } from './areaSpace'
 import { describeLook, lookChanges, lookKey, lookOf, type Look } from './imageLook'
 import { weightsCommand, type UpscaleFactor } from './upscale'
 import { stackOf, type Choice, type PatchArea, type StackProblem } from './imagePatches'
@@ -125,12 +126,12 @@ export const StyleSchema = z.object({
 /** The user's words for one patch over the game's, with the game's words they were written over. */
 const PatchEditSchema = z.object({ text: z.string().min(1), gameWas: z.string() })
 
-/** The smallest side of a box marked for a named area, in the image's pixels. */
+/** The smallest side of a box marked for a named area, in the game's pixels. */
 export const MIN_AREA_SIZE = 4
 
 /**
- * Where a named area is on its image: a rectangle in the image's own pixels (the game's size),
- * and optionally its `point`, where the game marks the thing, in the image's pixels too and inside
+ * Where a named area is on its image: a rectangle in the game's pixels (`areaSpace` of the image's
+ * size), and optionally its `point`, where the game marks the thing, in the same pixels and inside
  * the rectangle. No point means the centre.
  */
 const AreaBoxSchema = z
@@ -148,6 +149,7 @@ export type AreaBox = z.infer<typeof AreaBoxSchema>
 
 /** Why a box cannot be kept on an image of this size (outside it, not whole pixels, too small); null when it can. */
 export function checkAreaBox(box: AreaBox, size: { width: number; height: number }): string | null {
+  const space = areaSpace(size)
   const whole = [box.x, box.y, box.width, box.height].every(Number.isInteger)
   if (!whole) return 'a box is made of whole pixels'
   if (box.width < MIN_AREA_SIZE || box.height < MIN_AREA_SIZE) {
@@ -156,8 +158,8 @@ export function checkAreaBox(box: AreaBox, size: { width: number; height: number
   if (
     box.x < 0 ||
     box.y < 0 ||
-    box.x + box.width > size.width ||
-    box.y + box.height > size.height
+    box.x + box.width > space.width ||
+    box.y + box.height > space.height
   ) {
     return 'a box lies inside the picture'
   }
@@ -818,16 +820,17 @@ export function areaFractions(
 ): Record<string, AreaFractions> | undefined {
   const placed = areas.flatMap((a) => (a.box ? [[a.id, a.box] as const] : []))
   if (!placed.length) return undefined
+  const space = areaSpace(size)
   return Object.fromEntries(
     placed.map(([id, b]) => [
       id,
       {
-        x: fraction(b.x, size.width),
-        y: fraction(b.y, size.height),
-        width: fraction(b.width, size.width),
-        height: fraction(b.height, size.height),
+        x: fraction(b.x, space.width),
+        y: fraction(b.y, space.height),
+        width: fraction(b.width, space.width),
+        height: fraction(b.height, space.height),
         ...(b.point && {
-          mark: { x: fraction(b.point.x, size.width), y: fraction(b.point.y, size.height) },
+          mark: { x: fraction(b.point.x, space.width), y: fraction(b.point.y, space.height) },
         }),
       },
     ]),
@@ -1087,7 +1090,7 @@ export interface AreaRow {
   title: string
   /** The area has been placed on the picture. */
   placed: boolean
-  /** Where it is on the take in the game, in the image's pixels; null while it is still to place. */
+  /** Where it is on the take in the game, in the game's pixels (`areaSpace`); null while it is still to place. */
   box: AreaBox | null
   /** The boxes it has on the takes still on the image's board, by take number (the take in the game's too). */
   boxes: Record<number, AreaBox>
