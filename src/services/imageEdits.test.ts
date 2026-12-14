@@ -424,6 +424,24 @@ describe('the box of a named area', () => {
     expect(await setImageAreaBox(file, 'inn', 'ghost', box)).toBeNull()
   })
 
+  it('is saved in the game’s pixels on a picture written larger than them', async () => {
+    const big = { width: 3840, height: 2160 }
+    const { file, read } = repo({
+      'tts/act1/images.json': [{ ...inn, ...big, areas: [{ id: 'fountain', title: 'Fountain' }] }],
+      [MANIFEST]: { inn: { ...entry, ...big } },
+    })
+    const all = { x: 0, y: 0, width: 1920, height: 1080 }
+    expect(await setImageAreaBox(file, 'inn', 'fountain', all)).toEqual({ ok: true })
+    expect(JSON.parse(read(MANIFEST)).inn.areas.fountain).toEqual({
+      x: 0,
+      y: 0,
+      width: 1,
+      height: 1,
+    })
+    const out = await setImageAreaBox(file, 'inn', 'fountain', { ...all, width: 1921 })
+    expect(out).toMatchObject({ ok: false })
+  })
+
   it('reaches the game in the same save, and leaves with a clear', async () => {
     const { file, read } = withArea()
     await setImageAreaBox(file, 'inn', 'fountain', box)

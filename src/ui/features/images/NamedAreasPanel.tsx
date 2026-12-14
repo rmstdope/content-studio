@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react'
+import { areaSpace } from '../../../core/areaSpace'
 import type { AreaBox, AreaRow, ImageRow } from '../../../core/images'
 import { useImagePatches, useSetImageAreaBox } from '../../api'
 import {
@@ -125,13 +126,13 @@ function pointStyle(box: AreaBox) {
   }
 }
 
-/** A box as the percentages of the picture it is drawn with. */
-function placedStyle(box: AreaBox, row: { width: number; height: number }) {
+/** A box as the percentages of the picture it is drawn with; `size` is what boxes are measured in. */
+function placedStyle(box: AreaBox, size: { width: number; height: number }) {
   return {
-    left: `${(box.x / row.width) * 100}%`,
-    top: `${(box.y / row.height) * 100}%`,
-    width: `${(box.width / row.width) * 100}%`,
-    height: `${(box.height / row.height) * 100}%`,
+    left: `${(box.x / size.width) * 100}%`,
+    top: `${(box.y / size.height) * 100}%`,
+    width: `${(box.width / size.width) * 100}%`,
+    height: `${(box.height / size.height) * 100}%`,
   }
 }
 
@@ -160,7 +161,8 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   const stage = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const rowButtons = useRef<Record<string, HTMLButtonElement | null>>({})
-  const size = { width: row.width, height: row.height }
+  // Boxes are in the game's pixels, which a picture listed larger than them is not.
+  const size = areaSpace(row)
 
   // A pending box is settled once the row carries it.
   useEffect(() => {
@@ -450,8 +452,8 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
     return (
       !!shown &&
       shown.width > 0 &&
-      ((box.width / row.width) * shown.width < limit ||
-        (box.height / row.height) * shown.height < limit)
+      ((box.width / size.width) * shown.width < limit ||
+        (box.height / size.height) * shown.height < limit)
     )
   }
   /** The box is too small for the full-size point. */
@@ -615,14 +617,14 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
               {ordered.map(({ area, box }) => {
                 const isSelected = area.id === selected
                 const edge = [
-                  box.y / row.height < 0.08 ? ' low' : '',
-                  box.x / row.width > 0.5 ? ' right' : '',
+                  box.y / size.height < 0.08 ? ' low' : '',
+                  box.x / size.width > 0.5 ? ' right' : '',
                 ].join('')
                 return (
                   <div
                     key={area.id}
                     className={`named-area-box${isSelected ? ' selected' : ''}${edge}`}
-                    style={placedStyle(box, row)}
+                    style={placedStyle(box, size)}
                     data-area={area.id}
                   >
                     <span title={area.title} data-tag-of={area.id}>
@@ -649,7 +651,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
                 )
               })}
               {drawing && !clean && (
-                <div className="named-area-box drawing" style={placedStyle(drawing, row)} />
+                <div className="named-area-box drawing" style={placedStyle(drawing, size)} />
               )}
             </FitPicture>
             <p className="muted named-area-line">{areaCaptionText(take.n, current)}</p>

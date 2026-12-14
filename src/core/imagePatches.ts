@@ -1,3 +1,4 @@
+import { areaSpace } from './areaSpace'
 import { NOT_KNOWN, type Chosen } from './lockRead'
 import type { TakeChange } from './imageSmallMark'
 import { z } from 'zod'
@@ -801,8 +802,8 @@ export function scaleArea(
 }
 
 /**
- * The mark a named area gives a patch on a take: the area (a box in the image's pixels, scaled to
- * the take's), grown on every side by `PATCH_FEATHER` (scaled to the take) so the model sees the whole thing with a
+ * The mark a named area gives a patch on a take: the area (a box in the game's pixels, `areaSpace`
+ * of the image's size, scaled to the take's), grown on every side by `PATCH_FEATHER` (scaled to the take) so the model sees the whole thing with a
  * margin and the lower bar for a change covers it, and stopping at the picture's edges. Null when
  * the result cannot be patched.
  */
@@ -811,8 +812,9 @@ export function markFromArea(
   image: { width: number; height: number },
   take: { width: number; height: number },
 ): PatchArea | null {
-  const sx = take.width / image.width
-  const sy = take.height / image.height
+  const space = areaSpace(image)
+  const sx = take.width / space.width
+  const sy = take.height / space.height
   const margin = Math.round(PATCH_FEATHER * marginScale(take))
   const x1 = Math.max(0, Math.round(box.x * sx) - margin)
   const y1 = Math.max(0, Math.round(box.y * sy) - margin)

@@ -1446,6 +1446,16 @@ describe('the boxes marked for named areas', () => {
   })
 })
 
+describe('a box on a picture written larger than the game’s pixels', () => {
+  const size = { width: 3840, height: 2160 }
+
+  it('lies inside 1920 × 1080, the game’s pixels', () => {
+    expect(checkAreaBox({ x: 0, y: 0, width: 1920, height: 1080 }, size)).toBeNull()
+    expect(checkAreaBox({ x: 1900, y: 0, width: 30, height: 10 }, size)).not.toBeNull()
+    expect(checkAreaBox({ x: 0, y: 1075, width: 10, height: 10 }, size)).not.toBeNull()
+  })
+})
+
 describe('the boxes of each take', () => {
   const box = { x: 10, y: 20, width: 50, height: 40 }
   const other = { x: 100, y: 20, width: 50, height: 40 }

@@ -48,6 +48,22 @@ describe('syncImageEntries', () => {
     })
   })
 
+  it('writes the same fractions whatever size the picture is written at', async () => {
+    const inGamePixels = { x: 480, y: 270, width: 960, height: 540, point: { x: 576, y: 324 } }
+    const written = async (width: number, height: number) => {
+      const { run, read } = repo({
+        'tts/act1/images.json': [{ ...inn, width, height, areas: [fountain] }],
+        [MANIFEST]: { inn: { file: 'inn.png', width, height } },
+        [EDITS]: { images: { inn: { areas: { fountain: inGamePixels } } } },
+      })
+      expect(await run(['inn'])).toEqual({ ok: true })
+      return read().inn.areas
+    }
+    const fractions = { x: 0.25, y: 0.25, width: 0.5, height: 0.5, mark: { x: 0.3, y: 0.3 } }
+    expect(await written(1920, 1080)).toEqual({ fountain: fractions })
+    expect(await written(3840, 2160)).toEqual({ fountain: fractions })
+  })
+
   it('writes a placed area’s point as its mark, over an entry that has the box without it', async () => {
     const fractions = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }
     const { run, read } = repo({

@@ -1,6 +1,6 @@
 import { MIN_AREA_SIZE, type AreaBox } from '../core/images'
 
-/** A point, in the image's pixels unless said otherwise. */
+/** A point, in the pixels boxes are measured in (`areaSpace`) unless said otherwise. */
 export interface Point {
   x: number
   y: number
@@ -26,7 +26,7 @@ export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
 /** Every handle, in the order they are drawn. */
 export const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
 
-/** How far an arrow key moves a box, or with Shift resizes it, in the image's pixels. */
+/** How far an arrow key moves a box, or with Shift resizes it, in the pixels boxes are measured in. */
 export const ARROW_STEP = 4
 
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
