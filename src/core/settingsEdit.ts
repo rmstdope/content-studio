@@ -158,20 +158,27 @@ export function editField(file: unknown, schema: SchemaNode, key: string): EditF
 /** The number of characters as the project file counts them. */
 const length = (text: string) => [...text].length
 
-/** Whether what a value of `key` affects must be counted; the rest only change what is made later. */
-export function isCounted(key: string): boolean {
-  return COUNTED.includes(key) || key.startsWith('scenes.') || key === 'narration.generate.minHeard'
+/** Which voices' clips a setting puts out of date, for the words that say so. */
+export type ClipWording = 'fish' | 'speed' | 'all'
+
+/** The settings that put clips out of date, each with whose. */
+export const CLIP_WORDINGS: Record<string, ClipWording> = {
+  'narration.generate.fish.temperature': 'fish',
+  'narration.generate.fish.topP': 'fish',
+  'narration.generate.fish.speed': 'speed',
+  [CHUNK_KEY]: 'all',
+  'narration.output.bitrate': 'all',
+  'narration.output.channels': 'all',
 }
 
-/** The settings that put clips out of date. */
-const COUNTED = [
-  'narration.generate.fish.temperature',
-  'narration.generate.fish.topP',
-  'narration.generate.fish.speed',
-  CHUNK_KEY,
-  'narration.output.bitrate',
-  'narration.output.channels',
-]
+/** Whether what a value of `key` affects must be counted; the rest only change what is made later. */
+export function isCounted(key: string): boolean {
+  return (
+    Object.hasOwn(CLIP_WORDINGS, key) ||
+    key === 'narration.generate.minHeard' ||
+    key.startsWith('scenes.')
+  )
+}
 
 /** Why `value` cannot be saved, or null if it can. `value` is null for an empty number field. */
 export function settingProblem(file: unknown, field: EditField, value: unknown): string | null {
@@ -194,7 +201,7 @@ export function settingProblem(file: unknown, field: EditField, value: unknown):
     if (typeof value !== 'string') return 'Must be words.'
     // The part label and the model's name may not be empty; a description and a language may.
     const required = key === 'partLabel' || key === 'narration.generate.whisperModel'
-    return required && !value ? 'Must be at least 1 character.' : null
+    return required && !value.trim() ? 'Must be at least 1 character.' : null
   }
   const node = NUMBERS[key]!
   const number = typeof value === 'number' && Number.isFinite(value) ? value : null

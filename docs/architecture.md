@@ -262,7 +262,7 @@ page, nor the scenes' loudness while the file lacks a figure of the two. `servic
 says what a value would affect before it is saved (`GET /api/settings/effect`): the clips that are
 up to date now and would be stale (each part and language planned twice by `planPart`), the lines
 not heard well, or the scenes the list would show off their loudness, before and after
-(`offLoudness`, the list's own rule); a setting that only changes what is made later affects
+(`listVerdict`, the list's own rule); a setting that only changes what is made later affects
 nothing, and the page says so without asking. `PUT /api/settings` (`{ key, value, was }`) writes
 that one key, in the file's indentation and line endings, refusing a value the file's `was` no
 longer holds; nothing is made, mixed or recorded again.

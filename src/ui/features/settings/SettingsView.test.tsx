@@ -362,6 +362,21 @@ describe('changing a setting', () => {
     expect(saveButton(page).getAttribute('aria-disabled')).toBeNull()
   })
 
+  it('stays refused after the file changed under the panel, however often Save is pressed', async () => {
+    const page = await open()
+    studio.saved = { ok: false, problems: [{ message: 'changed since the page was read' }] }
+    await act(async () => change(page, TEMPERATURE).click())
+    await type(page, 'New temperature', '0.8')
+    await until(() => box(page)!.startsWith('162'))
+    // Somebody writes another value by hand, which the refused save brings to the page.
+    studio.file = { ...editable, narration: { generate: { fish: { temperature: 0.2 } } } }
+    await act(async () => saveButton(page).click())
+    await until(() => panel(page)!.textContent!.includes('Now 0.2'))
+    await act(async () => saveButton(page).click())
+    await until(() => studio.put.length === 2)
+    expect(studio.put.map((p) => (p as { was: unknown }).was)).toEqual([0.7, 0.7])
+  })
+
   it('says why when what a value affects cannot be worked out', async () => {
     const page = await open()
     studio.effect = { ok: false, problems: [{ message: 'the file is gone' }] }

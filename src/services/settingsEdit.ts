@@ -5,12 +5,14 @@
 import { basename } from 'node:path'
 import { planPart, type PlanInput, type PartState } from '../core/planner'
 import { ProjectSchema, problemsFrom, type Problem, type Project } from '../core/project'
-import { offLoudness } from '../core/sceneLoudness'
+import { listVerdict } from '../core/sceneLoudness'
 import {
+  CLIP_WORDINGS,
   editField,
   sameValue,
   settingProblem,
   withSetting,
+  type ClipWording,
   type EditField,
 } from '../core/settingsEdit'
 import type { SchemaNode } from '../core/settingsPage'
@@ -18,9 +20,6 @@ import { projectJsonSchema } from '../core/projectSchema'
 import { openProject, projectJson, projectWrites, saveProject } from './projectFile'
 import type { OpenedProject } from './projectFile'
 import { loadWorkspace, readPart, type ProjectFailure } from './workspace'
-
-/** Which voices' clips a setting puts out of date, for the words that say so. */
-export type ClipWording = 'fish' | 'speed' | 'all'
 
 /** What saving a setting affects. */
 export type SettingEffect =
@@ -41,15 +40,6 @@ export type SettingEffect =
 /** What a setting affects, or why that cannot be said. */
 export type EffectResult =
   { ok: true; effect: SettingEffect } | { ok: false; problems: Problem[] } | ProjectFailure
-
-const CLIPS: Record<string, ClipWording> = {
-  'narration.generate.fish.temperature': 'fish',
-  'narration.generate.fish.topP': 'fish',
-  'narration.generate.fish.speed': 'speed',
-  'narration.generate.chunkLimit': 'all',
-  'narration.output.bitrate': 'all',
-  'narration.output.channels': 'all',
-}
 
 /** A change that can be made: the field, the file as read and as it would be, and the project. */
 interface Change {
@@ -140,14 +130,14 @@ async function offScenes(projectFile: string, change: Change): Promise<SettingEf
   const scenes = loaded.ok ? (loaded.summary.scenes?.acts.flatMap((a) => a.scenes) ?? []) : []
   const count = ({ scenes: config }: Project) => {
     const { lufs, tolerance } = config!.output!
-    return scenes.filter((scene) => offLoudness(scene, { target: lufs, tolerance })).length
+    return scenes.filter((scene) => listVerdict(scene, { target: lufs, tolerance })).length
   }
   return { kind: 'scenes', after: count(change.project), now: count(change.opened.project) }
 }
 
 /** What the change affects. */
 function affected(projectFile: string, key: string, change: Change): Promise<SettingEffect> {
-  const wording = CLIPS[key]
+  const wording = CLIP_WORDINGS[key]
   if (wording) return staleClips(projectFile, change, wording)
   if (key === 'narration.generate.minHeard') return weakLines(projectFile, change)
   if (key.startsWith('scenes.')) return offScenes(projectFile, change)

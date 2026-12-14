@@ -7410,10 +7410,6 @@ textarea[aria-disabled='true'][data-why] {
   font-size: 12px;
 }
 
-.setting-saved:empty {
-  display: none;
-}
-
 .setting-editor {
   display: flex;
   flex-direction: column;

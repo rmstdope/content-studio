@@ -441,10 +441,11 @@ export function keptFigures(scene: {
 }
 
 /**
- * Whether the scene list says a scene is off its loudness: its kept figures are off the target,
- * and the row has nothing worse to say (unreadable, something gone or silent).
+ * Which way the scene list says a scene is off its loudness: by its `expected` figures (of a press
+ * not yet saved), else its kept ones. Null when it is not off, and when the row has something
+ * worse to say (unreadable, something gone or silent).
  */
-export function offLoudness(
+export function listVerdict(
   scene: {
     unreadable: boolean
     gone: number
@@ -454,7 +455,8 @@ export function offLoudness(
     loudness: SceneKept
   },
   target: LoudnessTarget,
-): boolean {
-  if (scene.unreadable || scene.gone > 0 || scene.silent > 0) return false
-  return sceneVerdict(keptFigures(scene), target) !== null
+  expected: SceneMeasure | null = null,
+): ReturnType<typeof sceneVerdict> {
+  if (scene.unreadable || scene.gone > 0 || scene.silent > 0) return null
+  return sceneVerdict(expected ?? keptFigures(scene), target)
 }

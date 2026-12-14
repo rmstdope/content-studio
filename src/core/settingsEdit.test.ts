@@ -169,6 +169,9 @@ describe('a value that is not allowed', () => {
 
   it('refuses an empty word where one is required, and a choice that is not offered', () => {
     expect(problem('partLabel', '')).toBe('Must be at least 1 character.')
+    // Blank is as good as empty: the studio could not use it.
+    expect(problem('partLabel', '  ')).toBe('Must be at least 1 character.')
+    expect(problem('narration.generate.whisperModel', ' ')).toBe('Must be at least 1 character.')
     expect(problem('description', '')).toBeNull()
     expect(problem('narration.output.channels', 3)).toBe('Must be one of 1, 2.')
     expect(problem('narration.output.bitrate', '80k')).toStartWith('Must be one of 32k, 48k')

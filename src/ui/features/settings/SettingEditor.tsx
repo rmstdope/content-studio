@@ -62,6 +62,9 @@ export function SettingEditor({
   const [draft, setDraft] = useState<Draft>(() =>
     field.control === 'slider' || field.control === 'number' ? String(field.value) : field.value,
   )
+  // The value as the panel opened: a save over one written by hand since is refused every time,
+  // until the panel is opened again on it.
+  const [was] = useState(field.value)
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => {
     const control =
@@ -105,7 +108,7 @@ export function SettingEditor({
   const submit = () => {
     if (why !== null) return
     save.mutate(
-      { key: field.key, value, was: field.value },
+      { key: field.key, value, was },
       { onSuccess: (result) => result.ok && onSaved(savedWords(result.effect)) },
     )
   }

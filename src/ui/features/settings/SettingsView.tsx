@@ -87,6 +87,10 @@ function Cards({ file, schema, to }: { file: unknown; schema: SchemaNode; to?: s
   }, [to, jump])
   return (
     <>
+      {/* One region, there before the line it announces. */}
+      <span className="sr-only" role="status">
+        {saved?.line}
+      </span>
       <nav className="settings-jumps" aria-label="Sections">
         {sections
           .filter((s) => s.id !== 'unknown')
@@ -227,9 +231,7 @@ function Row({
         </span>
       )}
       {meta && <span className="setting-meta">{meta}</span>}
-      <span className="setting-saved" role="status">
-        {saved}
-      </span>
+      {saved && <span className="setting-saved">{saved}</span>}
     </>
   )
   return (

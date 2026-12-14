@@ -1,6 +1,5 @@
 import {
-  keptFigures,
-  sceneVerdict,
+  listVerdict,
   type LoudnessTarget,
   type SceneMeasure,
   type Suggestion,
@@ -44,7 +43,7 @@ export function listCount(
   if (scene.silent > 0) return { text: `${scene.silent} silent`, red: true }
   // Off the target, from the last measure of the saved scene (else of the unsaved one), stays until measured again.
   // A saved "Make … louder / quieter" shows the figures it expects while the scene is as it was saved.
-  const verdict = target && sceneVerdict(expected ?? keptFigures(scene), target)
+  const verdict = target && listVerdict(scene, target, expected)
   if (verdict) return { text: verdict, red: false, warn: true }
   const n = scene.effects.length
   return { text: n === 0 ? 'none' : n === 1 ? '1 effect' : `${n} effects`, red: false }
