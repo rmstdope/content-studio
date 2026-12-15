@@ -44,6 +44,15 @@ describe('the box saying what changed since a take was chosen', () => {
     unmount()
   })
 
+  it('keeps saying why Accept was refused once the change can no longer be accepted', () => {
+    const { container, unmount } = show(false, {
+      data: { ok: false, message: 'Needs a new take.' },
+    })
+    expect(container.querySelector('button')).toBeNull()
+    expect(container.querySelector('.adopt-error')?.textContent).toBe('Needs a new take.')
+    unmount()
+  })
+
   it('runs the accept on a press of Accept', () => {
     let pressed = 0
     const { container, unmount } = show(true, {}, () => pressed++)
