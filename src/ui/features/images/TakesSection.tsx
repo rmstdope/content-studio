@@ -863,7 +863,9 @@ export function TakesSection({
                     />
                   )}
                   {lookError !== null && (
-                    <span className="faint small">Fix the style to choose this take.</span>
+                    <div className="image-notes">
+                      <span className="faint small">Fix the style to choose this take.</span>
+                    </div>
                   )}
                 </>
               ) : (
@@ -1059,8 +1061,10 @@ function LeftSide({
         ) : (
           <EmptyFrame title="The file is not there." {...size} />
         )}
-        <span className="mono muted small">{row.gameFile.file}</span>
-        <span className="faint small">Choose a take and the game shows it instead.</span>
+        <div className="image-notes">
+          <span className="mono muted small">{row.gameFile.file}</span>
+          <span className="faint small">Choose a take and the game shows it instead.</span>
+        </div>
       </>
     )
   }

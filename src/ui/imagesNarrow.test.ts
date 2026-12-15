@@ -32,14 +32,17 @@ describe('the two sides of an image’s takes', () => {
 
 describe('the two heading lines of the stage', () => {
   it('share one row, so a heading that wraps in one half moves both pictures down together', () => {
-    expect(rule('.image-stage')).toMatch(/grid-template-rows:\s*auto auto/)
+    expect(rule('.image-stage')).toMatch(/grid-template-rows:\s*auto auto auto/)
     const side = rule('.image-side')
     expect(side).toMatch(/display:\s*grid/)
-    expect(side).toMatch(/grid-row:\s*span 2/)
+    expect(side).toMatch(/grid-row:\s*span 3/)
     expect(side).toMatch(/grid-template-rows:\s*subgrid/)
     // A side that is one panel (a question being asked, the lock unreadable) spans both rows, or it
     // would fill the heading row and push the other side's picture far down.
-    expect(rule('.image-side > :only-child')).toMatch(/grid-row:\s*1 \/ span 2/)
+    // What stands under a picture (the game's file name, a note) is one block in the third row, so
+    // it is read beneath the picture and not drawn over it.
+    expect(rule('.image-notes')).toMatch(/grid-row:\s*3/)
+    expect(rule('.image-side > :only-child')).toMatch(/grid-row:\s*1 \/ span 3/)
   })
 })
 
