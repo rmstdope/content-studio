@@ -14,7 +14,7 @@ export type AcceptAction = {
 
 /**
  * The box under a take's page saying what changed since the take was chosen: the line of changes,
- * the advice, and, when the change can be accepted, Accept with the reason it was refused. Music and
+ * the advice, Accept when the change can be accepted, and the reason a refused Accept gave (kept once the change can no longer be accepted). Music and
  * sound effects both show it; each says its own `advice`, and `wait` is why Accept is off while a
  * change is being made.
  */
@@ -40,8 +40,8 @@ export function ChangedBox({
         <Pieces pieces={changedPieces(changes)} />
       </strong>{' '}
       <span className="muted small">{advice}</span>{' '}
-      {canAccept && (
-        <div className="warnbox-actions">
+      <div className="warnbox-actions">
+        {canAccept && (
           <button
             type="button"
             className="btn btn-small"
@@ -52,15 +52,15 @@ export function ChangedBox({
             }}
           >
             Accept
-          </button>{' '}
-          {accept.data && !accept.data.ok && actions.shows('accept') && (
-            <span className="adopt-error">{accept.data.message ?? unaccepted}</span>
-          )}
-          {accept.error && actions.shows('accept') && (
-            <span className="adopt-error">{accept.error.message}</span>
-          )}
-        </div>
-      )}
+          </button>
+        )}
+        {accept.data && !accept.data.ok && actions.shows('accept') && (
+          <span className="adopt-error">{accept.data.message ?? unaccepted}</span>
+        )}
+        {accept.error && actions.shows('accept') && (
+          <span className="adopt-error">{accept.error.message}</span>
+        )}
+      </div>
     </div>
   )
 }
