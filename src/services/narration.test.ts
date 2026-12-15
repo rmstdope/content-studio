@@ -237,6 +237,15 @@ describe('recordLine', () => {
     })
     const part = await loadPart(join(root, 'content-studio.json'), 'act1')
     expect(part?.ok && part.part.lines.find((l) => l.key === 'k1')?.status).toBe('ok')
+    // The lock keeps what the clip was made from, to say what it was once it changes.
+    const lock = JSON.parse(
+      readFileSync(join(root, 'content-studio/narration/act1.lock.json'), 'utf8'),
+    )
+    expect(lock.k1.made).toMatchObject({
+      cue: '[warm]',
+      text: 'Elior wakes up.',
+      said: 'El-ee-or wakes up.',
+    })
   })
 
   it('records a long line in sentence-sized pieces, joined with a short pause', async () => {
