@@ -5275,7 +5275,8 @@ textarea[aria-disabled='true'][data-why] {
 .image-stage {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-rows: auto auto;
+  gap: 0 14px;
   align-items: start;
 }
 .look-side {
@@ -5315,10 +5316,13 @@ textarea[aria-disabled='true'][data-why] {
   gap: 8px;
   align-items: center;
 }
+/* Both halves share the stage's two rows (heading line, then picture), so a heading line that
+   wraps in one half pushes both pictures down and they stay level. */
 .image-side {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  row-gap: 6px;
   min-width: 0;
 }
 .image-side .take-row {

@@ -30,6 +30,16 @@ describe('the two sides of an image’s takes', () => {
   })
 })
 
+describe('the two heading lines of the stage', () => {
+  it('share one row, so a heading that wraps in one half moves both pictures down together', () => {
+    expect(rule('.image-stage')).toMatch(/grid-template-rows:\s*auto auto/)
+    const side = rule('.image-side')
+    expect(side).toMatch(/display:\s*grid/)
+    expect(side).toMatch(/grid-row:\s*span 2/)
+    expect(side).toMatch(/grid-template-rows:\s*subgrid/)
+  })
+})
+
 describe('the pictures on the stage', () => {
   it('are centred in their halves and drawn smooth', () => {
     expect(css).toMatch(
