@@ -1,0 +1,775 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      What does the box say when clips only come back up to date? · The Settings page says when a
+      change brings clips back up to date
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        --bg: #06070c;
+        --panel: #10121a;
+        --raised: #191c24;
+        --line: rgb(255 255 255/7%);
+        --line-strong: rgb(255 255 255/11%);
+        --text: #eceef3;
+        --soft: #c7ccd6;
+        --muted: #a9b0bd;
+        --faint: #8a91a0;
+        --accent: #ff6b2c;
+        --warn: #ffc24b;
+        --att: #ffb38f;
+        --att-bg: rgb(255 122 61/10%);
+        --att-line: rgb(255 122 61/25%);
+        --chip: #1a1d26;
+        --danger: #ff94a8;
+        --danger-bg: #2e1720;
+        --ok: #7ee2a8;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.45 Inter,
+          system-ui,
+          sans-serif;
+        border-radius: 10px;
+        padding: 18px 22px;
+      }
+      .cs * {
+        box-sizing: border-box;
+      }
+      .cs .crumb {
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .cs h1 {
+        font-size: 24px;
+        margin: 2px 0 4px;
+        font-weight: 650;
+      }
+      .cs .lead {
+        color: var(--muted);
+        margin: 0 0 12px;
+      }
+      .cs .card {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 6px 16px;
+        margin: 0 0 14px;
+      }
+      .cs .card h2 {
+        font-size: 15px;
+        margin: 10px 0 2px;
+        font-weight: 600;
+      }
+      .cs .sub {
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--faint);
+        margin: 14px 0 2px;
+      }
+      .cs .row {
+        display: flex;
+        gap: 16px;
+        padding: 10px 0;
+        border-top: 1px solid var(--line);
+        align-items: flex-start;
+      }
+      .cs .nm {
+        flex: 1;
+        min-width: 0;
+      }
+      .cs .nm b {
+        font-weight: 550;
+      }
+      .cs .nm .d {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .cs .key {
+        font:
+          11.5px ui-monospace,
+          Menlo,
+          monospace;
+        color: var(--faint);
+      }
+      .cs .val {
+        flex: none;
+        max-width: 48%;
+        text-align: right;
+        font:
+          13px ui-monospace,
+          Menlo,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      .cs .val .meta {
+        display: block;
+        font:
+          12px Inter,
+          system-ui,
+          sans-serif;
+        color: var(--faint);
+        margin-top: 2px;
+      }
+      .cs .chg {
+        font:
+          12.5px Inter,
+          system-ui,
+          sans-serif;
+        color: var(--accent);
+        margin-left: 10px;
+        text-decoration: none;
+      }
+      .cs .open {
+        background: var(--raised);
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin: 4px -8px 10px;
+      }
+      .cs .open .top {
+        display: flex;
+        gap: 16px;
+        align-items: flex-start;
+      }
+      .cs .ed {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 4px;
+        flex: none;
+      }
+      .cs input.f {
+        font:
+          13px ui-monospace,
+          Menlo,
+          monospace;
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--accent);
+        border-radius: 7px;
+        padding: 5px 8px;
+        width: 120px;
+        text-align: right;
+      }
+      .cs input.f.bad {
+        border-color: var(--danger);
+      }
+      .cs .now {
+        font:
+          12px Inter,
+          system-ui,
+          sans-serif;
+        color: var(--faint);
+      }
+      .cs .fx {
+        margin-top: 10px;
+        border-radius: 9px;
+        padding: 9px 12px;
+        font-size: 13px;
+      }
+      .cs .fx.att {
+        background: var(--att-bg);
+        border: 1px solid var(--att-line);
+        color: var(--att);
+      }
+      .cs .fx.calm {
+        background: var(--chip);
+        border: 1px solid var(--line);
+        color: var(--soft);
+      }
+      .cs .fx.bad {
+        background: var(--danger-bg);
+        color: var(--danger);
+      }
+      .cs .fx b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .cs .fx ul {
+        margin: 4px 0 0;
+        padding-left: 18px;
+      }
+      .cs .btns {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 10px;
+        flex-wrap: wrap;
+      }
+      .cs .btn {
+        font:
+          13px Inter,
+          system-ui,
+          sans-serif;
+        border-radius: 8px;
+        padding: 6px 14px;
+        border: 1px solid var(--line-strong);
+        background: var(--chip);
+        color: var(--soft);
+      }
+      .cs .btn.pri {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #1a0c05;
+        font-weight: 600;
+      }
+      .cs .btn.off {
+        opacity: 0.4;
+      }
+      .cs .seg {
+        display: inline-flex;
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .cs .seg span {
+        font:
+          12.5px ui-monospace,
+          Menlo,
+          monospace;
+        padding: 4px 11px;
+        color: var(--muted);
+        border-left: 1px solid var(--line-strong);
+      }
+      .cs .seg span:first-child {
+        border-left: none;
+      }
+      .cs .seg span.is {
+        background: var(--accent);
+        color: #1a0c05;
+        font-weight: 600;
+      }
+      .cs .done {
+        font:
+          12px Inter,
+          system-ui,
+          sans-serif;
+        color: var(--ok);
+        display: block;
+        margin-top: 2px;
+      }
+      .cs .lnk {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      .cs .modal {
+        background: rgb(0 0 0/55%);
+        border-radius: 10px;
+        padding: 28px 16px;
+        margin-top: -6px;
+      }
+      .cs .dlg {
+        max-width: 420px;
+        margin: 0 auto;
+        background: var(--raised);
+        border: 1px solid var(--line-strong);
+        border-radius: 12px;
+        padding: 16px 18px;
+      }
+      .cs .dlg h3 {
+        margin: 0 0 6px;
+        font-size: 16px;
+      }
+      @media (max-width: 640px) {
+        .cs {
+          padding: 14px 12px;
+        }
+        .cs .row,
+        .cs .open .top {
+          flex-direction: column;
+          gap: 4px;
+        }
+        .cs .val {
+          text-align: left;
+          max-width: 100%;
+        }
+        .cs .ed {
+          align-items: flex-start;
+        }
+        .cs .btns {
+          justify-content: flex-start;
+        }
+      }
+
+      .cs .rng {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .cs .rng .bar {
+        width: 150px;
+        height: 4px;
+        border-radius: 2px;
+        background: var(--line-strong);
+        position: relative;
+      }
+      .cs .rng .bar i {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: var(--p);
+        background: var(--accent);
+        border-radius: 2px;
+      }
+      .cs .rng .bar b {
+        position: absolute;
+        left: var(--p);
+        top: -6px;
+        width: 16px;
+        height: 16px;
+        margin-left: -8px;
+        border-radius: 50%;
+        background: var(--text);
+      }
+      .cs input.s {
+        width: 70px;
+      }
+      .cs .errl {
+        font:
+          12px Inter,
+          system-ui,
+          sans-serif;
+        color: var(--danger);
+      }
+      .cs .spin {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border: 2px solid var(--faint);
+        border-top-color: transparent;
+        border-radius: 50%;
+        margin-right: 6px;
+        vertical-align: -1px;
+      }
+      .cs .fx.good {
+        background: #10291f;
+        border: 1px solid rgb(61 220 151 / 30%);
+        color: #5be3ae;
+      }
+      .cs .fx.good b {
+        color: #eceef3;
+      }
+      .cap {
+        font:
+          12px system-ui,
+          sans-serif;
+        color: #a9b0bd;
+        margin: 14px 0 4px;
+      }
+      .cs .fx + .fx {
+        margin-top: 6px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">The Settings page says when a change brings clips back up to date</div>
+        <h1 class="ux-heading">What does the box say when clips only come back up to date?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Says whose clips and where<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Count and reason only
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Says whose clips and where<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">A longer box, but it reads like the out-of-date words</p>
+          <p class="ux-why">
+            Recommended: The box says the same things whichever way the change goes: how many,
+            whose, which parts
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cap">
+            4 clips in Act 1 were made at 0.6, and are out of date since 0.4 was saved. The box's
+            colour is the next question.
+          </div>
+          <div class="cs">
+            <div class="card">
+              <h2>Narration</h2>
+              <div class="sub">Making takes · Fish Audio</div>
+              <div class="row">
+                <div class="nm">
+                  <b>Temperature</b>
+                  <div class="d">
+                    How much each take varies: higher is livelier, lower is steadier.
+                  </div>
+                  <div class="key">narration.generate.fish.temperature</div>
+                </div>
+                <div class="val">0.4<span class="meta">Default 0.7 · from 0 to 1</span></div>
+              </div>
+              <div class="open">
+                <div class="top">
+                  <div class="nm"><b>New temperature</b></div>
+                  <div class="ed">
+                    <div class="rng">
+                      <span class="bar" style="--p: 60%"><i></i><b></b></span
+                      ><input class="f s" value="0.6" />
+                    </div>
+                    <span class="now">Now 0.4 · from 0 to 1</span>
+                  </div>
+                </div>
+                <div class="fx calm">
+                  <b>4 narration clips will be up to date again.</b> They're the clips of the 2 Fish
+                  voices, in Act 1, made with this value. Nothing is made again.
+                </div>
+                <div class="btns">
+                  <span class="btn">Cancel</span><span class="btn pri">Save</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="cap">Just one clip</div>
+          <div class="cs">
+            <div class="card">
+              <h2>Narration</h2>
+              <div class="sub">Making takes · Fish Audio</div>
+              <div class="row">
+                <div class="nm">
+                  <b>Temperature</b>
+                  <div class="d">
+                    How much each take varies: higher is livelier, lower is steadier.
+                  </div>
+                  <div class="key">narration.generate.fish.temperature</div>
+                </div>
+                <div class="val">0.4<span class="meta">Default 0.7 · from 0 to 1</span></div>
+              </div>
+              <div class="open">
+                <div class="top">
+                  <div class="nm"><b>New temperature</b></div>
+                  <div class="ed">
+                    <div class="rng">
+                      <span class="bar" style="--p: 60%"><i></i><b></b></span
+                      ><input class="f s" value="0.6" />
+                    </div>
+                    <span class="now">Now 0.4 · from 0 to 1</span>
+                  </div>
+                </div>
+                <div class="fx calm">
+                  <b>1 narration clip will be up to date again.</b> It's the clip of the Fish voice,
+                  in Act 1, made with this value. Nothing is made again.
+                </div>
+                <div class="btns">
+                  <span class="btn">Cancel</span><span class="btn pri">Save</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Count and reason only</h2>
+          <p class="ux-cost">
+            Doesn&#39;t say whose clips or which parts, unlike the out-of-date words
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cap">
+            4 clips in Act 1 were made at 0.6, and are out of date since 0.4 was saved. The box's
+            colour is the next question.
+          </div>
+          <div class="cs">
+            <div class="card">
+              <h2>Narration</h2>
+              <div class="sub">Making takes · Fish Audio</div>
+              <div class="row">
+                <div class="nm">
+                  <b>Temperature</b>
+                  <div class="d">
+                    How much each take varies: higher is livelier, lower is steadier.
+                  </div>
+                  <div class="key">narration.generate.fish.temperature</div>
+                </div>
+                <div class="val">0.4<span class="meta">Default 0.7 · from 0 to 1</span></div>
+              </div>
+              <div class="open">
+                <div class="top">
+                  <div class="nm"><b>New temperature</b></div>
+                  <div class="ed">
+                    <div class="rng">
+                      <span class="bar" style="--p: 60%"><i></i><b></b></span
+                      ><input class="f s" value="0.6" />
+                    </div>
+                    <span class="now">Now 0.4 · from 0 to 1</span>
+                  </div>
+                </div>
+                <div class="fx calm">
+                  <b>4 narration clips will be up to date again</b>: they were made with this value.
+                </div>
+                <div class="btns">
+                  <span class="btn">Cancel</span><span class="btn pri">Save</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="cap">Just one clip</div>
+          <div class="cs">
+            <div class="card">
+              <h2>Narration</h2>
+              <div class="sub">Making takes · Fish Audio</div>
+              <div class="row">
+                <div class="nm">
+                  <b>Temperature</b>
+                  <div class="d">
+                    How much each take varies: higher is livelier, lower is steadier.
+                  </div>
+                  <div class="key">narration.generate.fish.temperature</div>
+                </div>
+                <div class="val">0.4<span class="meta">Default 0.7 · from 0 to 1</span></div>
+              </div>
+              <div class="open">
+                <div class="top">
+                  <div class="nm"><b>New temperature</b></div>
+                  <div class="ed">
+                    <div class="rng">
+                      <span class="bar" style="--p: 60%"><i></i><b></b></span
+                      ><input class="f s" value="0.6" />
+                    </div>
+                    <span class="now">Now 0.4 · from 0 to 1</span>
+                  </div>
+                </div>
+                <div class="fx calm">
+                  <b>1 narration clip will be up to date again</b>: it was made with this value.
+                </div>
+                <div class="btns">
+                  <span class="btn">Cancel</span><span class="btn pri">Save</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
