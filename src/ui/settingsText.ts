@@ -38,7 +38,8 @@ function which(effect: Extract<SettingEffect, { kind: 'clips' }>, partLabel: str
   const { wording, count, voices } = effect
   const where = partsText(partLabel, effect.parts)
   if (wording === 'all') {
-    return `every clip in ${where}, in ${voices === 1 ? 'one voice' : `all ${voices} voices`}`
+    const every = voices === 1 ? 'one voice' : voices === 2 ? 'both voices' : `all ${voices} voices`
+    return `every clip in ${where}, in ${every}`
   }
   const theClips = count === 1 ? 'the clip of' : 'the clips of'
   if (wording === 'fish') {
