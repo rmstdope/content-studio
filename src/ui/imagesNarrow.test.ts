@@ -37,6 +37,9 @@ describe('the two heading lines of the stage', () => {
     expect(side).toMatch(/display:\s*grid/)
     expect(side).toMatch(/grid-row:\s*span 2/)
     expect(side).toMatch(/grid-template-rows:\s*subgrid/)
+    // A side that is one panel (a question being asked, the lock unreadable) spans both rows, or it
+    // would fill the heading row and push the other side's picture far down.
+    expect(rule('.image-side > :only-child')).toMatch(/grid-row:\s*1 \/ span 2/)
   })
 })
 

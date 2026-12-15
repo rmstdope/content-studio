@@ -5318,6 +5318,9 @@ textarea[aria-disabled='true'][data-why] {
 }
 /* Both halves share the stage's two rows (heading line, then picture), so a heading line that
    wraps in one half pushes both pictures down and they stay level. */
+.image-side > :only-child {
+  grid-row: 1 / span 2;
+}
 .image-side {
   display: grid;
   grid-row: span 2;
