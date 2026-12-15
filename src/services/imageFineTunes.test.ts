@@ -628,7 +628,7 @@ describe('using a fine-tune', () => {
     expect(JSON.parse(read(LOCK)).inn.take).toBe(4)
   })
 
-  it('accepts nothing when the size is behind, and names every reason', async () => {
+  it('does not count a changed size as behind: choosing brings the new take to it', async () => {
     const { file, tunes, settled, read } = setup({
       extra: { 'tts/act1/images.json': [{ ...inn, width: 160 }] },
     })
@@ -638,7 +638,7 @@ describe('using a fine-tune', () => {
     const answer = await tunes.use(file, 'inn', 1)
     expect(answer).toMatchObject({ ok: true, accepted: false })
     if (!answer || !answer.ok) throw new Error('no answer')
-    expect(answer.behind).toContain('the size')
+    expect(answer.behind).not.toContain('the size')
     expect(JSON.parse(read(LOCK)).inn.inputs.width).toBe(JSON.parse(before).inn.inputs.width)
   })
 

@@ -366,8 +366,14 @@ describe('an act’s page', () => {
   it('shows chosen and out of date', () => {
     const first = summary().images!.acts[0]!.rows
     const chosen = { inn: first[0]!.madeFrom, barn: { ...first[1]!.madeFrom, width: 1 } }
-    const page = render({ view: 'images', page: 'act', part: 'act1' }, summary({ chosen }))
-    const chips = [...page.querySelectorAll('.images-status .chip')].map((c) => c.textContent)
+    const page = render(
+      { view: 'images', page: 'act', part: 'act1' },
+      summary({ chosen, lookWas: lookKey(lookOf(style), { width: 1, height: 1 }) }),
+    )
+    const chips = [...page.querySelectorAll('.images-status .chip')]
+      .map((c) => c.textContent)
+      .filter((c) => c !== 'Old look')
+    // both were brought to another size than the game asks for now, so neither is settled for size
     expect(chips).toEqual(['chosen', 'out of date'])
     expect(text(page.querySelector('.page-header .muted'))).toContain('1 of 2 finished')
   })
@@ -1320,8 +1326,15 @@ describe('accepting what changed since an image’s take was chosen', () => {
   }
 
   it('offers no Accept when the size changed, and says bringing it to the look settles it', () => {
-    const page = render(route, summary({ chosen: { inn: { ...made(), width: 16 } } }))
-    const notice = page.querySelector('.notice-warn')!
+    const page = render(
+      route,
+      summary({
+        chosen: { inn: { ...made(), width: 16 } },
+        lookWas: lookKey(lookOf(style), { width: 16, height: 16 }),
+      }),
+    )
+    // the look notice sits above the image's own, which is the last
+    const notice = [...page.querySelectorAll('.notice-warn')].at(-1)!
     expect([...notice.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Accept')
     expect(text(notice)).toContain('Bring it to the game’s look to settle a changed size.')
   })
@@ -1601,6 +1614,7 @@ describe('the named areas the game declares', () => {
     const old = summary({
       areas: [fountain],
       chosen: { inn: { ...taken.inn, width: 1 } },
+      lookWas: lookKey(lookOf(style), { width: 1, height: 1 }),
     })
     const page = render(act, old)
     expect(text(page.querySelector('.images-status .chip'))).toBe('out of date')

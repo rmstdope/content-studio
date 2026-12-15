@@ -1461,12 +1461,17 @@ export function summarizeImages(input: ImagesInput): {
     const madeFrom = madeFromNow(words, image, eff)
     const standing = lockEntry(chosen, image.id)
     const made = standing.standing === 'chosen' ? standing.entry : undefined
-    const reasons = made ? outOfDateReasons(madeFrom, made) : []
     const look =
       input.look === undefined
         ? ({ colours: { kind: 'full' }, dithering: 'patterned' } as Look)
         : input.look
     const key = look ? lookKey(look, image) : null
+    // A picture brought to the size the game asks for needs no new take for it: bringing is enough.
+    const reasons = made
+      ? outOfDateReasons(madeFrom, made).filter(
+          (reason) => reason !== 'the size' || key === null || made.look !== key,
+        )
+      : []
     const thens: (string | null)[] = [
       ...(made ? [made.look ?? null] : []),
       ...(input.takeLooks?.[image.id] ?? []),
