@@ -1666,9 +1666,19 @@ describe('a take’s picture', () => {
   })
 
   it('shows the picture the game has now for the chosen take, tagging an old look', async () => {
-    const s = await show(view({ takes: [take(1, { chosen: true })] }), { looksOld: true })
+    const s = await show(view({ takes: [take(1, { chosen: true, look: 'old' })] }), {
+      looksOld: true,
+    })
     expect(sources(s, '[data-side="left"]')).toEqual(['/api/images/inn/current'])
     expect(s.container.querySelector('[data-side="left"]')?.textContent).toContain('Old look')
+  })
+
+  it('marks the take with the old look, not the one in the game that is up to date (as-bpal)', async () => {
+    const s = await show(view({ takes: [take(1, { look: 'old' }), take(2, { chosen: true })] }), {
+      looksOld: true,
+    })
+    expect(s.container.querySelector('[data-side="left"]')?.textContent).not.toContain('Old look')
+    expect(s.container.querySelector('[data-strip]')?.textContent).toContain('Old look')
   })
 
   it('says it is bringing the take to the look, and cannot be chosen until it is done', async () => {

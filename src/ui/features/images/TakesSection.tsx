@@ -947,6 +947,7 @@ export function TakesSection({
                   {t.copiedFrom && (
                     <span className="faint">{copiedFromThumb(t.copiedFrom.title)}</span>
                   )}
+                  {t.look === 'old' && <span className="chip chip-warn">Old look</span>}
                   {t.isNew && <span className="chip chip-new">new</span>}
                 </span>
               )
@@ -1060,7 +1061,7 @@ function LeftSide({
           {label}
           <span aria-hidden="true">{' · '}</span>
           <b>Take {chosen.n}</b>
-          {row.looksOld && <span className="chip chip-warn">Old look</span>}
+          {chosen.look === 'old' && <span className="chip chip-warn">Old look</span>}
           <ModelName id={chosen.model} />
           <FineTunedFrom take={chosen} />
           <CopiedFrom take={chosen} />
