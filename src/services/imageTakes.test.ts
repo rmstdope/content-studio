@@ -957,7 +957,8 @@ describe('choosing', () => {
     const before = read(LOCK)
     expect(await takes.accept(file, 'inn')).toEqual({
       ok: false,
-      message: 'A changed size cannot be accepted: the image needs a new take.',
+      message:
+        'A changed size cannot be accepted: the image was made at 320×200 and is now 160×200. It needs a new take.',
     })
     expect(read(LOCK)).toBe(before)
     expect((await row()).status).toBe('out of date')

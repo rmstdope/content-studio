@@ -1,10 +1,13 @@
-import type {
-  ConflictKind,
-  ImageRow,
-  ImageStatus,
-  ImagesSummary,
-  MissingParts,
+import {
+  namedChanges,
+  type ActStyleNames,
+  type ConflictKind,
+  type ImageStatus,
+  type ImagesSummary,
+  type MissingParts,
 } from '../core/images'
+export type { ActStyleNames }
+import { listPieces, type Change, type Piece } from '../core/whatChanged'
 import type { OnTopQuestion, SetAsideAsk, SetAsideQuestion } from '../core/imagePatches'
 import type { ImagesRoute } from './route'
 
@@ -35,68 +38,56 @@ export function listSeparator(index: number, count: number): string {
   return index === 0 ? '' : index === count - 1 ? ' and ' : ', '
 }
 
-/** The reasons an image is out of date, each named; the act's style with the act's name, or its change for a shared image. */
-function namedReasons(
-  reasons: ImageRow['reasons'],
-  actName: string,
-  change?: { now: string | null; was: string | null } | null,
-): string[] {
-  const actStyle = !change
-    ? `${actName}'s style`
-    : change.now !== null
-      ? `${change.now}'s style${change.was !== null && change.was !== change.now ? ` instead of ${change.was}'s` : ''}`
-      : change.was !== null
-        ? `${change.was}'s style left out`
-        : 'the act style'
-  return reasons.map((r) => (r === 'the act style' ? actStyle : r))
+/** `lead`, what changed, then `end`. */
+function sentenceOf(lead: string, changes: Change[], end: string): Piece[] {
+  return [{ text: lead }, ...listPieces(changes), { text: end }]
 }
 
 /**
- * What an out-of-date image changed since it was chosen; the act's style is named with the act's
- * short name, or for a shared image with the acts it was taken from now and when it was chosen.
+ * What an out-of-date image changed since it was chosen, old and new; the act's style is named with
+ * the act's short name, or for a shared image with the acts it was taken from now and when it was
+ * chosen.
  */
-export function outOfDateText(
-  reasons: ImageRow['reasons'],
+export function outOfDatePieces(
+  changes: Change[],
   actName: string,
-  change?: { now: string | null; was: string | null } | null,
-): string {
-  return `Out of date since it was chosen: ${joined(namedReasons(reasons, actName, change))}.`
-}
-
-/** The reasons as the green line names them: the style is the image style there. */
-function lineReasons(
-  reasons: ImageRow['reasons'],
-  actName: string,
-  change?: { now: string | null; was: string | null } | null,
-): string {
-  return joined(
-    namedReasons(reasons, actName, change).map((r) => (r === 'the style' ? 'the image style' : r)),
+  change?: ActStyleNames | null,
+): Piece[] {
+  return sentenceOf(
+    'Out of date since it was chosen: ',
+    namedChanges(changes, actName, change),
+    '.',
   )
 }
 
 /** The green line's second sentence when the chosen fine-tune was counted as up to date. */
-export function acceptedLineText(
-  reasons: ImageRow['reasons'],
+export function acceptedLinePieces(
+  changes: Change[],
   from: number | null,
   actName: string,
-  change?: { now: string | null; was: string | null } | null,
-): string {
+  change?: ActStyleNames | null,
+): Piece[] {
   const was = from === null ? 'it was made' : `Take ${from} was made`
-  return `Counted as up to date with ${lineReasons(reasons, actName, change)}, which changed after ${was}.`
+  return sentenceOf(
+    'Counted as up to date with ',
+    namedChanges(changes, actName, change),
+    `, which changed after ${was}.`,
+  )
 }
 
 /** The green line's second sentence after Undo accept. */
-export function leftOutOfDateText(
-  reasons: ImageRow['reasons'],
+export function leftOutOfDatePieces(
+  changes: Change[],
   actName: string,
-  change?: { now: string | null; was: string | null } | null,
-): string {
-  return `Left out of date: ${lineReasons(reasons, actName, change)}.`
+  change?: ActStyleNames | null,
+): Piece[] {
+  return sentenceOf('Left out of date: ', namedChanges(changes, actName, change), '.')
 }
 
 /** The green line's second sentence when a changed size kept the take from being accepted. */
-export function sizeStillOutText(): string {
-  return 'It is still out of date: its size changed, which needs a new take.'
+export function sizeStillOutPieces(changes: Change[]): Piece[] {
+  const size = changes.filter((c) => 'name' in c && c.name === 'the size')
+  return sentenceOf('It is still out of date: ', size, ', needs a new take.')
 }
 
 /** A reason from the server as the end of a sentence: with one full stop. */
@@ -105,13 +96,17 @@ const sentence = (why: string) => (why.endsWith('.') ? why : `${why}.`)
 /** The green line when the take went in but counting it as up to date failed: the reason (shown red), then what is left. */
 export function acceptFailedText(
   why: string,
-  reasons: ImageRow['reasons'],
+  changes: Change[],
   actName: string,
-  change?: { now: string | null; was: string | null } | null,
-): { why: string; rest: string } {
+  change?: ActStyleNames | null,
+): { why: string; rest: Piece[] } {
   return {
     why: `It could not be counted as up to date: ${sentence(why)}`,
-    rest: `It is out of date for ${lineReasons(reasons, actName, change)}; Accept is at the top of the page.`,
+    rest: sentenceOf(
+      'It is out of date for ',
+      namedChanges(changes, actName, change),
+      '; Accept is at the top of the page.',
+    ),
   }
 }
 

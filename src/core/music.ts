@@ -1,6 +1,8 @@
+import type { Change } from './whatChanged'
 import { z } from 'zod'
 import {
   changedFields,
+  trackChanges,
   trackStatus,
   type ChangedField,
   type LockEntry,
@@ -180,6 +182,8 @@ export interface TrackRow {
   status: TrackStatus
   /** What changed since the take was chosen; empty unless the status is `changed`. */
   changed: ChangedField[]
+  /** The same, each with its old and new value, for the box. */
+  changes: Change[]
   /** When the take was chosen (ISO time); null when none is. */
   chosenAt: string | null
   /** What the play button plays now. */
@@ -383,6 +387,7 @@ function rowOf(
     ...row,
     status,
     changed: status === 'changed' ? changedFields(chosen!.lock, current) : [],
+    changes: status === 'changed' ? trackChanges(chosen!.lock, current) : [],
     chosenAt: chosen?.lock.at ?? null,
     current:
       standing.standing === 'unknown'

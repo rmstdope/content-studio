@@ -243,7 +243,7 @@ export function AuditionView({
 }
 
 /** What casting did: the new voice, and the lines it made stale, per part. */
-function CastBanner({
+export function CastBanner({
   result,
   summary,
   name,
@@ -264,14 +264,14 @@ function CastBanner({
           {result.changed
             ? `${result.voice.name} is now ${name}’s ${language ? `${nameOf(summary.languages, language)} ` : ''}voice`
             : `${name} keeps ${result.voice.name}`}
-        </strong>
+        </strong>{' '}
         <span>
           {result.changed
             ? language
               ? castSaved(summary.languages, language, lines)
               : `Saved to the cast for every ${summary.partLabel.toLowerCase()}. ${plural(lines, 'line')} ${lines === 1 ? 'is' : 'are'} now stale and need recording again.`
             : 'Nothing changed in the cast.'}
-        </span>
+        </span>{' '}
         {result.stale.length > 0 && (
           <span className="chips">
             {result.stale.map((a) => (

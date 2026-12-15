@@ -162,7 +162,7 @@ describe('OVW-1: a part’s overview shows what is missing or out of date, and s
     expect(await overview('act1')).toEqual({
       upToDate: '1 / 3',
       left: ['Stale 1', 'Missing 1'],
-      why: ['Stale because: wording changed (1)'],
+      why: ['Stale because: the wording (1)'],
       generate: ['Generate 2 lines'],
       cast: { Narrator: 'all up to date', Guide: '1 missing · 1 stale' },
     })

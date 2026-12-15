@@ -4,7 +4,8 @@ import {
   effectAcceptable,
   effectChangedAdvice,
   effectChangedFields,
-  effectChangedLine,
+  effectChangedPieces,
+  effectChanges,
   effectInTheGame,
   effectMakingStatus,
   effectTakeLength,
@@ -23,6 +24,7 @@ import {
   effectFadesOf,
   type EffectLockEntry,
 } from './effectTakes'
+import { piecesText } from './whatChanged'
 
 const lock: EffectLockEntry = {
   fp: 'a'.repeat(16),
@@ -54,20 +56,32 @@ describe('what changed since a take was chosen', () => {
     expect(effectAcceptable([])).toBe(false)
   })
 
-  it('words the box as agreed', () => {
-    expect(effectChangedLine(['description'])).toBe(
-      'Changed since its take was chosen: description.',
+  const line = (over: Partial<typeof now> & { loops?: boolean }) =>
+    piecesText(effectChangedPieces(effectChanges(lock, { ...now, ...over })))
+  const head = 'Changed since its take was chosen:'
+
+  it('gives the description and the length old and new', () => {
+    expect(line({ seconds: 3.5 })).toBe(`${head} the length, ${now.seconds.toFixed(1)} s → 3.5 s.`)
+    expect(line({ description: 'A slam' })).toBe(
+      `${head} the description, “${now.description}” → “A slam”.`,
     )
-    expect(effectChangedLine(['description', 'length'])).toBe(
-      'Changed since its take was chosen: description and length.',
-    )
+  })
+
+  it('shows the seconds as declared when two lengths round to the same', () => {
+    const seconds = now.seconds + 0.02
+    expect(line({ seconds })).toBe(`${head} the length, ${now.seconds} s → ${seconds} s.`)
+  })
+
+  it('advises what to make, and Accept only for the description', () => {
     expect(effectChangedAdvice(['description'])).toBe(
       'The game plays the chosen take until you choose another. Make more takes to hear the new description, or Accept to count the chosen take as up to date.',
     )
     expect(effectChangedAdvice(['length'])).toBe(
       'The game plays the chosen take until you choose another. Make more takes to hear the new length. A changed length needs a new take.',
     )
-    expect(effectChangedAdvice(['description', 'length'])).toBe(effectChangedAdvice(['length']))
+    expect(effectChangedAdvice(['description', 'length'])).toBe(
+      'The game plays the chosen take until you choose another. Make more takes to hear the new description and length. A changed length needs a new take.',
+    )
   })
 })
 
@@ -91,19 +105,13 @@ describe('how an effect plays, once or looping', () => {
     expect(effectAcceptable(['no longer loops'])).toBe(false)
   })
 
-  it('words the box as agreed, alone and with the description or length', () => {
+  it('says how it plays, old and new', () => {
     const head = 'Changed since its take was chosen:'
-    expect(effectChangedLine(['now loops'])).toBe(`${head} now loops.`)
-    expect(effectChangedLine(['no longer loops'])).toBe(`${head} no longer loops.`)
-    expect(effectChangedLine(['description', 'now loops'])).toBe(
-      `${head} description, and now loops.`,
-    )
-    expect(effectChangedLine(['length', 'no longer loops'])).toBe(
-      `${head} length, and no longer loops.`,
-    )
-    expect(effectChangedLine(['description', 'length', 'now loops'])).toBe(
-      `${head} description and length, and now loops.`,
-    )
+    const said = (over: object, was = lock) =>
+      piecesText(effectChangedPieces(effectChanges(was, { ...now, ...over })))
+    expect(said({ loops: true })).toBe(`${head} how it plays, once → looping.`)
+    const looping = { ...lock, inputs: { ...lock.inputs, loops: true } }
+    expect(said({}, looping)).toBe(`${head} how it plays, looping → once.`)
   })
 
   it('gives the advice for the direction of the change', () => {

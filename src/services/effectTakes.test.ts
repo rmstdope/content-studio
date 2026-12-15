@@ -890,7 +890,8 @@ describe('takes of an effect that loops', () => {
     const accepted = await takes.accept(file, 'rain')
     expect(accepted).toEqual({
       ok: false,
-      message: 'A change of how the effect plays cannot be accepted: the effect needs a new take.',
+      message:
+        'A change of how the effect plays cannot be accepted: the take was made to loop and the effect now plays once. It needs a new take.',
     })
   })
 })

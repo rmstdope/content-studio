@@ -30,6 +30,7 @@ function line(
     unspokenCues: null,
     status,
     reasons,
+    changes: [],
     heard: null,
     accepted: false,
     duration: null,

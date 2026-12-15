@@ -48,6 +48,7 @@ const track = (id: string, title: string, status: TrackStatus): TrackRow => ({
   gameWas: null,
   status,
   changed: status === 'changed' ? ['brief'] : [],
+  changes: [],
   chosenAt: status === 'not-chosen' ? null : '2026-10-01T10:00:00.000Z',
   current:
     status === 'not-chosen'

@@ -1,5 +1,6 @@
 import type { StaleReason } from '../core/fingerprint'
 import type { LineState, LineStatus } from '../core/planner'
+import { piecesText, rowPieces } from '../core/whatChanged'
 import { displayName } from '../core/summary'
 
 /** How each status looks: its name, and the colour tokens of its dot, pill and bar segment. */
@@ -31,6 +32,16 @@ export const REASON: Record<StaleReason, string> = {
   settings: 'generation settings changed',
 }
 
+/** What each reason is called where stale lines are only counted: a part's overview. */
+export const STALE_NAME: Record<StaleReason, string> = {
+  voice: 'the voice',
+  model: 'the model',
+  cue: 'the delivery cue',
+  text: 'the wording',
+  pronunciation: 'the pronunciation',
+  settings: 'the settings',
+}
+
 /** How many stale lines have each reason, most common first. */
 export function reasonCounts(lines: LineState[]): [StaleReason, number][] {
   const counts = new Map<StaleReason, number>()
@@ -44,7 +55,7 @@ export function reasonCounts(lines: LineState[]): [StaleReason, number][] {
 export function statusDetail(line: LineState, minHeard: number, language?: string): string {
   switch (line.status) {
     case 'stale':
-      return line.reasons.map((r) => REASON[r]).join(', ')
+      return piecesText(rowPieces(line.changes))
     case 'weak':
       return `best take heard ${percent(line.heard)}, below ${percent(minHeard)}`
     case 'missing':

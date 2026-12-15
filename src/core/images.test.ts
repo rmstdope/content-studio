@@ -35,6 +35,7 @@ import {
   readImageEditsValue,
   acceptableReasons,
   imagesDone,
+  outOfDateChanges,
   outOfDateReasons,
   resolveCompare,
   resolvePatchCompare,
@@ -281,6 +282,46 @@ describe('out of date', () => {
     expect(outOfDateReasons({ ...made, width: 1, style: 'z' }, made)).toEqual([
       'the size',
       'the style',
+    ])
+  })
+})
+
+describe('what an image’s out-of-date notice says changed', () => {
+  const chosen: MadeFrom = {
+    words: 'a calm harbour',
+    style: JSON.stringify(['ink wash', 'text', 'foggy coast']),
+    width: 1280,
+    height: 720,
+  }
+  it('gives the old and new size and words', () => {
+    expect(
+      outOfDateChanges({ ...chosen, words: 'a stormy harbour', width: 1920, height: 1080 }, chosen),
+    ).toEqual([
+      { name: 'the words', was: 'a calm harbour', now: 'a stormy harbour', wording: true },
+      { name: 'the size', was: '1280×720', now: '1920×1080' },
+    ])
+  })
+  it('gives the old and new image style, with what is kept out, and the act’s addition', () => {
+    const now = { ...chosen, style: JSON.stringify(['pixel art', 'text', null]) }
+    expect(outOfDateChanges(now, chosen)).toEqual([
+      {
+        name: 'the style',
+        was: 'ink wash. Kept out: text',
+        now: 'pixel art. Kept out: text',
+        wording: true,
+      },
+      { name: 'the act style', was: 'foggy coast', now: '', wording: true },
+    ])
+  })
+  it('has no old style for an image made without one', () => {
+    expect(outOfDateChanges(chosen, { ...chosen, style: '' })).toEqual([
+      { name: 'the style', was: '', now: 'ink wash. Kept out: text. foggy coast', wording: true },
+    ])
+  })
+  it('keeps the act’s addition in the wording when the style before has no parts', () => {
+    const now = { ...chosen, style: JSON.stringify(['', '', 'foggy coast']) }
+    expect(outOfDateChanges(now, { ...chosen, style: '' })).toEqual([
+      { name: 'the style', was: '', now: 'foggy coast', wording: true },
     ])
   })
 })

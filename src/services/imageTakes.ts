@@ -1143,7 +1143,7 @@ export function createImageTakes({
           if (!acceptableReasons(reasons)) {
             return {
               ok: false,
-              message: 'A changed size cannot be accepted: the image needs a new take.',
+              message: `A changed size cannot be accepted: the image was made at ${chosen.width}×${chosen.height} and is now ${now.width}×${now.height}. It needs a new take.`,
             }
           }
           lock[id] = { ...chosen, words: now.words, style: now.style }

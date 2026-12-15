@@ -453,6 +453,7 @@ describe('GamePatchesPanel', () => {
     expect(text(notice.querySelector('strong'))).toBe(
       "The game changed this patch's words since you wrote your own.",
     )
+    expect(notice.textContent).toContain('wrote your own. Your words')
     expect(text(notice)).toContain('Your words (used now)My door')
     expect(text(notice)).toContain("The game's new wordsNew door wordsBefore: Old door words")
     expect([...notice.querySelectorAll('button')].map((b) => text(b))).toEqual([

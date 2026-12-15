@@ -35,6 +35,7 @@ const track: TrackRow = {
   gameWas: null,
   status: 'chosen',
   changed: [],
+  changes: [],
   chosenAt: '2026-01-01T00:00:00.000Z',
   current: { kind: 'take', take: 1, exists: true },
   gameFile: null,

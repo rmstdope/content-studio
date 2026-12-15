@@ -38,6 +38,7 @@ const track = (id: string, title: string, status: TrackStatus, seconds = 30): Tr
   gameWas: null,
   status,
   changed: [],
+  changes: [],
   chosenAt: null,
   current: { kind: 'none' },
   gameFile: null,

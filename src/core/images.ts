@@ -1,3 +1,4 @@
+import type { Change } from './whatChanged'
 import { z } from 'zod'
 import { areaSpace } from './areaSpace'
 import { describeLook, lookChanges, lookKey, lookOf, type Look } from './imageLook'
@@ -637,6 +638,53 @@ export function outOfDateReasons(now: MadeFrom, chosen: MadeFrom): ImageReason[]
   return reasons
 }
 
+/**
+ * A style key's look and kept-out as one wording, and with `whole` its act addition too; null for a
+ * key that is not one of ours.
+ */
+function styleWords(key: string, whole: boolean): string | null {
+  if (key === '') return ''
+  const parts = styleParts(key)
+  if (!parts) return null
+  const [look, keepOut, addition] = parts as [string, string, string | null]
+  return [look, keepOut && `Kept out: ${keepOut}`, whole && addition]
+    .filter((part) => typeof part === 'string' && part !== '')
+    .reduce<string>((said, part) => {
+      if (!said) return part as string
+      return `${said}${/[.!?…]$/.test(said) ? '' : '.'} ${part as string}`
+    }, '')
+}
+
+/** A style key's act addition, empty when the act added none. */
+function additionWords(key: string): string | null {
+  if (key === '') return ''
+  const parts = styleParts(key)
+  return parts ? ((parts[2] as string | null) ?? '') : null
+}
+
+/** What `outOfDateReasons` names, each with its old and new value, in the same order. */
+export function outOfDateChanges(now: MadeFrom, chosen: MadeFrom): Change[] {
+  const [a, b] = [withoutPalette(now.style), withoutPalette(chosen.style)]
+  // With nothing to compare part by part, the act's addition is told as part of the style.
+  const whole = !styleParts(a) || !styleParts(b)
+  return outOfDateReasons(now, chosen).map((name): Change => {
+    switch (name) {
+      case 'the words':
+        return { name, was: chosen.words, now: now.words, wording: true }
+      case 'the size':
+        return {
+          name,
+          was: `${chosen.width}×${chosen.height}`,
+          now: `${now.width}×${now.height}`,
+        }
+      case 'the style':
+        return { name, was: styleWords(b, whole), now: styleWords(a, whole) ?? '', wording: true }
+      case 'the act style':
+        return { name, was: additionWords(b), now: additionWords(a) ?? '', wording: true }
+    }
+  })
+}
+
 /** What makes an image out of date; 'the act style' is the act's addition, which the page names with the act. */
 export type ImageReason = 'the words' | 'the size' | 'the style' | 'the act style'
 
@@ -1162,6 +1210,8 @@ export interface ImageRow {
   missing: MissingParts
   status: ImageStatus
   reasons: ImageReason[]
+  /** The same, each with its old and new value, for the notice. */
+  changes: Change[]
   /** The game's look for this image: the line under its title, what it is brought to, or why it cannot be. */
   look: { line: string; key: string | null; error: string | null }
   /** The game's picture, or one of the takes, was brought to another look than the style asks for now. */
@@ -1544,6 +1594,7 @@ export function summarizeImages(input: ImagesInput): {
               ? 'out of date'
               : 'chosen',
       reasons,
+      changes: made ? outOfDateChanges(madeFrom, made) : [],
       look: {
         line: describeLook(look, image),
         key,
@@ -1660,3 +1711,31 @@ export const ActStyleBody = z.union([
   z.object({ on: z.boolean() }).strict(),
   z.object({ from: z.string().nullable() }).strict(),
 ])
+
+/** A shared image's change of act style, by the acts' names. */
+export type ActStyleNames = { now: string | null; was: string | null }
+
+/**
+ * What changed, each named as a notice or an agent's answer says it: the image style, and the act's
+ * style with the act's name, or for a shared image its change from act to act.
+ */
+export function namedChanges(
+  changes: Change[],
+  actName: string,
+  change?: ActStyleNames | null,
+): Change[] {
+  const actStyle = !change
+    ? `${actName}'s style`
+    : change.now !== null
+      ? `${change.now}'s style${change.was !== null && change.was !== change.now ? ` instead of ${change.was}'s` : ''}`
+      : change.was !== null
+        ? `${change.was}'s style left out`
+        : 'the act style'
+  return changes.map((c) =>
+    'name' in c && c.name === 'the act style'
+      ? { ...c, name: actStyle }
+      : 'name' in c && c.name === 'the style'
+        ? { ...c, name: 'the image style' }
+        : c,
+  )
+}

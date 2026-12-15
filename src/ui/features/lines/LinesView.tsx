@@ -47,6 +47,8 @@ import { SceneBand } from './SceneBand'
 import { useBannerProblems } from '../../components/ProblemScope'
 import { routeHref } from '../../route'
 import { STATUS, percent, seconds, statusDetail } from '../../status'
+import { rowPieces } from '../../../core/whatChanged'
+import { Pieces } from '../../components/Pieces'
 import { clipsInTurn, playthroughButton } from '../../playthrough'
 import { LINE_KEYS, isTyping, lineKeyAction } from '../../lineKeys'
 import { orStudioStopped, useClearedStoppedLines } from '../../studioStopped'
@@ -514,7 +516,11 @@ export function LinesView({
                               className="line-detail"
                               style={{ color: STATUS[line.status].color }}
                             >
-                              {statusDetail(line, loaded.minHeard, asked && active.name)}
+                              {line.status === 'stale' ? (
+                                <Pieces pieces={rowPieces(line.changes)} />
+                              ) : (
+                                statusDetail(line, loaded.minHeard, asked && active.name)
+                              )}
                             </span>
                           )}
                         <NoteCell

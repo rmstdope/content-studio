@@ -1,6 +1,8 @@
+import type { Change } from './whatChanged'
 import { z } from 'zod'
 import {
   effectChangedFields,
+  effectChanges,
   effectStatus,
   type EffectChangedField,
   type EffectCurrent,
@@ -183,6 +185,8 @@ export interface EffectRow {
   current: EffectCurrent
   /** What differs from the chosen take's inputs (empty when none is chosen). */
   changed: EffectChangedField[]
+  /** The same, each with its old and new value, for the box. */
+  changes: Change[]
 }
 
 /** What the studio knows of the effects' takes, read from the lock, the clips folder and the boards. */
@@ -275,6 +279,7 @@ export function summarizeEffects(input: {
             ? ({ kind: 'take', take: entry.lock.take, exists: entry.fileExists } as const)
             : ({ kind: 'nothing' } as const),
       changed: entry ? effectChangedFields(entry.lock, now) : [],
+      changes: entry ? effectChanges(entry.lock, now) : [],
     }
   })
   const listed = new Set([...rows.map((r) => r.id), ...list.seenIds])

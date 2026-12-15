@@ -30,6 +30,7 @@ function line(overrides: Partial<LineState>): LineState {
     unspokenCues: null,
     status: 'ok',
     reasons: [],
+    changes: [],
     heard: null,
     accepted: false,
     duration: null,
@@ -53,8 +54,12 @@ describe('reasonCounts', () => {
 
 describe('statusDetail', () => {
   it('names the reasons of a stale line', () => {
-    expect(statusDetail(line({ status: 'stale', reasons: ['voice', 'pronunciation'] }), 0.9)).toBe(
-      'voice changed, pronunciation changed',
+    const changes = [
+      { name: 'the voice', was: 'Old Tom', now: 'Harbourmaster' },
+      { name: 'the model', was: 'S1', now: 'S2.1 Pro' },
+    ]
+    expect(statusDetail(line({ status: 'stale', reasons: ['voice', 'model'], changes }), 0.9)).toBe(
+      'the voice, Old Tom → Harbourmaster; the model, S1 → S2.1 Pro',
     )
   })
 

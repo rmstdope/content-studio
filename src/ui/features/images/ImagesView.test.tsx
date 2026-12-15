@@ -663,7 +663,9 @@ describe('an image’s page', () => {
       const row = summary().images!.acts[0]!.rows[0]!
       const edits = { inn: { partStyle: null } }
       const page = render(route, summary({ edits, chosen: { inn: row.madeFrom } }))
-      expect(text(page)).toContain("Out of date since it was chosen: Act I's style.")
+      expect(text(page)).toContain(
+        "Out of date since it was chosen: Act I's style, “lantern light” → none. The game",
+      )
     })
     it('ignores a second click while the first save is on its way, and keeps focus', async () => {
       let answer: (r: Response) => void = () => {}
@@ -699,7 +701,10 @@ describe('an image’s page', () => {
     const row = summary().images!.acts[0]!.rows[0]!
     const chosen = { inn: { ...row.madeFrom, words: 'x', width: 1 } }
     const page = render(route, summary({ chosen }))
-    expect(text(page)).toContain('Out of date since it was chosen: the words and the size.')
+    // The bold sentence and the one after it are apart, so they read and copy as two.
+    expect(text(page)).toContain(
+      'Out of date since it was chosen: the words, “x” → “a low inn”, and the size, 1×200 → 320×200. The game',
+    )
     expect(text(page)).toContain('The game shows the chosen image until you choose another.')
   })
 
@@ -710,7 +715,7 @@ describe('an image’s page', () => {
     expect(text(notice)).toContain(
       "The game changed this image's description since you wrote your own.",
     )
-    expect(text(notice)).toContain('Your words (used now)')
+    expect(notice.textContent).toContain('wrote your own. Your words')
     expect(text(notice)).toContain("The game's new words")
     expect(text(notice)).toContain('Before: older')
     const buttons = [...notice.querySelectorAll('button')].map((b) => b.textContent)
@@ -1154,7 +1159,7 @@ describe('an image the game lists in two acts', () => {
         edits: { inn: { partStyle: 'act2' } },
       })
       expect(text(render(route, picked))).toContain(
-        "Out of date since it was chosen: Act II's style instead of Act I's.",
+        "Out of date since it was chosen: Act II's style instead of Act I's, “lantern light” → “dawn”.",
       )
       const none = summary({
         ...both,
@@ -1163,7 +1168,7 @@ describe('an image the game lists in two acts', () => {
         edits: { inn: { partStyle: null } },
       })
       expect(text(render(route, none))).toContain(
-        "Out of date since it was chosen: Act I's style left out.",
+        "Out of date since it was chosen: Act I's style left out, “lantern light” → none.",
       )
     })
   })

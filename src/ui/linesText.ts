@@ -1,3 +1,4 @@
+import { takeStaleText, type Change } from '../core/whatChanged'
 /** Why a refresh from the game is running: the sentence the studio already uses for it. */
 export function refreshRunningWhy(running: boolean): string | false {
   return running && 'Wait for the refresh from the game to finish.'
@@ -49,9 +50,12 @@ export function sceneHearWhy(now: { following: boolean; pending: boolean }): str
 }
 
 /** Why Use this take is greyed: the line changed since, or a use is under way. */
-export function takeUseWhy(now: { current: boolean; pending: boolean }): string | false {
-  if (!now.current)
-    return 'The line’s cue, text, voice or settings changed since. Take it again to use a take.'
+export function takeUseWhy(now: {
+  current: boolean
+  pending: boolean
+  changes?: Change[] | null | undefined
+}): string | false {
+  if (!now.current) return takeStaleText(now.changes)
   return now.pending && 'This take is being used as the clip. Wait for it to finish.'
 }
 

@@ -90,9 +90,12 @@ export function LineTakes({
                 <button
                   type="button"
                   className="btn"
-                  {...off(takeUseWhy({ current: t.current, pending: use.isPending }))}
+                  {...off(
+                    takeUseWhy({ current: t.current, pending: use.isPending, changes: t.changes }),
+                  )}
                   title={
-                    t.current && !takeUseWhy({ current: t.current, pending: use.isPending })
+                    t.current &&
+                    !takeUseWhy({ current: t.current, pending: use.isPending, changes: t.changes })
                       ? 'Make this take the line’s clip: encoded and written as a recording is'
                       : undefined
                   }

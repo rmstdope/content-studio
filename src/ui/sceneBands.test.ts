@@ -27,6 +27,7 @@ function line(key: string, scene: string | null): LineState {
     unspokenCues: null,
     status: 'missing',
     reasons: [],
+    changes: [],
     heard: null,
     accepted: false,
     duration: null,

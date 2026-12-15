@@ -298,7 +298,13 @@ describe('useLineTake', () => {
     const used = await useLineTake(projectFileOf(root), 'act1', 'k1', made.take.id, {
       encode: keepWav,
     })
-    expect(used).toMatchObject({ ok: false, reason: 'stale' })
+    expect(used).toMatchObject({
+      ok: false,
+      reason: 'stale',
+      message: expect.stringMatching(
+        /^This take was made before the line changed: the delivery cue, “.*” → “hushed”\. Take it again to use a take\.$/,
+      ),
+    })
     expect(existsSync(join(root, 'audio/act1/manifest.json'))).toBe(false)
   })
 

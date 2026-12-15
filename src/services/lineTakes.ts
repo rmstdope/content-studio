@@ -1,8 +1,16 @@
 import { randomBytes } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { clipInputs, fingerprint, type ClipInputs } from '../core/fingerprint'
-import { LineTakeSchema, takesView, type LineTake, type LineTakeView } from '../core/lineTakes'
+import { clipInputs, fingerprint, madeFrom, type ClipInputs } from '../core/fingerprint'
+import {
+  LineTakeSchema,
+  takeChanges,
+  takesView,
+  type LineTake,
+  type LineTakeView,
+} from '../core/lineTakes'
+import { takeStaleText } from '../core/whatChanged'
+import { voiceNames } from '../core/planner'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, partCacheName, type Problem } from '../core/project'
 import type { Line } from '../core/resources'
@@ -65,7 +73,10 @@ export async function listLineTakes(
   if (found.kind === 'problems') return { ok: false, problems: found.problems }
   if (found.kind === 'failed') return found.failure
   const takes = await readTakes(dirname(projectFile), found.read.cacheName, key)
-  return { ok: true, takes: takesView(takes, found.fp) }
+  const now = found.inputs
+    ? { inputs: found.inputs, names: voiceNames(found.read.input.cast) }
+    : undefined
+  return { ok: true, takes: takesView(takes, found.fp, now) }
 }
 
 /**
@@ -154,6 +165,8 @@ export async function takeLine(
     at: new Date().toISOString(),
     fp,
     model: inputs.model,
+    voice: inputs.voice,
+    made: madeFrom(inputs),
     seconds: checked.clip.seconds,
     heard: checked.heard,
     timed: checked.timed,
@@ -215,8 +228,7 @@ export async function useLineTake(
     return {
       ok: false,
       reason: 'stale',
-      message:
-        'This take was made before the line changed (its cue, text, voice or settings); take it again.',
+      message: takeStaleText(takeChanges(take, { inputs, names: voiceNames(cast) })),
     }
   }
   const wav = new Uint8Array(

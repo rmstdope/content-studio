@@ -60,6 +60,7 @@ const row: ImageRow = {
   missing: { patches: 0, areas: 0 },
   status: 'none yet',
   reasons: [],
+  changes: [],
   look: {
     line: "320 × 200 · the game's palette, 2 colours · patterned dithering",
     key: 'k',

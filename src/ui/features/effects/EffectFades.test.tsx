@@ -69,6 +69,7 @@ const row = (over: Partial<EffectRow> = {}): EffectRow => ({
   status: 'none-yet',
   current: { kind: 'nothing' },
   changed: [],
+  changes: [],
   ...over,
 })
 const chosenRow = (over: Partial<EffectRow> = {}) =>

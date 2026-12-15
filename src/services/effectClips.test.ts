@@ -255,7 +255,8 @@ describe('acceptEffect', () => {
     })
     expect(await accept(root, { ...now, seconds: 4 })).toEqual({
       ok: false,
-      message: 'A changed length cannot be accepted: the effect needs a new take.',
+      message:
+        'A changed length cannot be accepted: the take was made 3.0 s long and the effect is now 4.0 s. It needs a new take.',
     })
   })
 })

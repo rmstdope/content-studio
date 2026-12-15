@@ -33,6 +33,7 @@ const track: TrackRow = {
   gameWas: 'the game’s old lute',
   status: 'not-chosen',
   changed: [],
+  changes: [],
   chosenAt: null,
   current: { kind: 'none' },
   gameFile: null,
@@ -74,7 +75,8 @@ describe('a track whose brief the game changed', () => {
     const { notice } = render(track)
     expect(notice()!.textContent).toContain("The game's brief changed since you changed yours.")
     expect(notice()!.textContent).toContain('the game’s new lute')
-    expect(notice()!.textContent).toContain('Yours is still the one used.')
+    // The bold sentence and the one after it are apart, so they read and copy as two.
+    expect(notice()!.textContent).toContain('changed yours. Yours is still the one used.')
   })
 
   it('takes the game’s brief with Use the game’s', async () => {

@@ -70,12 +70,22 @@ const row = (over: Partial<EffectRow> = {}): EffectRow => ({
   status: 'none-yet',
   current: { kind: 'nothing' },
   changed: [],
+  changes: [],
   ...over,
 })
+/** The old and new values the studio would send for each thing that changed. */
+const CHANGES = {
+  description: { name: 'the description', was: 'creak', now: 'slam', wording: true },
+  length: { name: 'the length', was: '2.0 s', now: '3.5 s' },
+  'now loops': { name: 'how it plays', was: 'once', now: 'looping' },
+  'no longer loops': { name: 'how it plays', was: 'looping', now: 'once' },
+}
+
 const chosenRow = (over: Partial<EffectRow> = {}) =>
   row({
     status: 'chosen',
     current: { kind: 'take', take: 2, exists: true },
+    changes: (over.changed ?? []).map((field) => CHANGES[field]),
     ...over,
   })
 
@@ -397,7 +407,9 @@ describe('out of date', () => {
       chosenRow({ status: 'changed', changed: ['description'] }),
       data,
     )
-    expect(text()).toContain('Changed since its take was chosen: description.')
+    expect(text()).toContain(
+      'Changed since its take was chosen: the description, “creak” → “slam”.',
+    )
     expect(text()).toContain(
       'Make more takes to hear the new description, or Accept to count the chosen take as up to date.',
     )
@@ -422,7 +434,9 @@ describe('out of date', () => {
       chosenRow({ status: 'changed', changed: ['description', 'length'] }),
       data,
     )
-    expect(text()).toContain('Changed since its take was chosen: description and length.')
+    expect(text()).toContain(
+      'Changed since its take was chosen: the description, “creak” → “slam”, and the length, 2.0 s → 3.5 s.',
+    )
   })
 
   it('has no box when nothing changed', () => {
@@ -844,7 +858,7 @@ describe('the game changed how an effect plays', () => {
         ],
       }),
     )
-    expect(text()).toContain('Changed since its take was chosen: now loops.')
+    expect(text()).toContain('Changed since its take was chosen: how it plays, once → looping.')
     expect(text()).toContain(
       "The game plays the chosen take until you choose another. Make more takes that loop. A take made to play once can't loop without a jump.",
     )
@@ -881,7 +895,7 @@ describe('the game changed how an effect plays', () => {
         ],
       }),
     )
-    expect(text()).toContain('Changed since its take was chosen: no longer loops.')
+    expect(text()).toContain('Changed since its take was chosen: how it plays, looping → once.')
     expect(text()).toContain(
       'A take made to loop runs to the full length instead of ending with its sound.',
     )
@@ -900,7 +914,9 @@ describe('the game changed how an effect plays', () => {
       changedRow(['description', 'now loops'], true),
       view({ takes: [chosenTake()] }),
     )
-    expect(text()).toContain('Changed since its take was chosen: description, and now loops.')
+    expect(text()).toContain(
+      'Changed since its take was chosen: the description, “creak” → “slam”, and how it plays, once → looping.',
+    )
     expect(buttons('Accept')).toHaveLength(0)
   })
 

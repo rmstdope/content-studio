@@ -22,7 +22,7 @@ import {
   effectChipLine,
   effectAcceptable,
   effectChangedAdvice,
-  effectChangedLine,
+  effectChangedPieces,
   effectCountEntry,
   effectFadable,
   effectFadesOf,
@@ -32,6 +32,7 @@ import {
   type EffectMakingView,
   type EffectTakeView,
 } from '../../../core/effectTakes'
+import { Pieces } from '../../components/Pieces'
 import {
   orStudioStopped,
   useAcceptEffect,
@@ -197,6 +198,7 @@ export function EffectTakesPanel({
     player.playInTurn(compareClips(id, chosen, take, row.loops))
   }
   const changed = row.changed
+  const changes = row.changes
   return (
     <TrackActionsContext.Provider value={actions}>
       {!canMake && (
@@ -234,8 +236,10 @@ export function EffectTakesPanel({
       ))}
       {changed.length > 0 && row.current.kind === 'take' && (
         <div className="warnbox" role="status">
-          <strong>{effectChangedLine(changed)}</strong>
-          <span className="muted small">{effectChangedAdvice(changed)}</span>
+          <strong>
+            <Pieces pieces={effectChangedPieces(changes)} />
+          </strong>{' '}
+          <span className="muted small">{effectChangedAdvice(changed)}</span>{' '}
           {effectAcceptable(changed) && (
             <div className="warnbox-actions">
               <button
@@ -248,7 +252,7 @@ export function EffectTakesPanel({
                 }}
               >
                 Accept
-              </button>
+              </button>{' '}
               {accept.data && !accept.data.ok && actions.shows('accept') && (
                 <span className="adopt-error">
                   {'message' in accept.data

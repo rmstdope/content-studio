@@ -24,6 +24,7 @@ const summary = (extra: Partial<EffectsSummary> = {}): EffectsSummary => ({
     status: 'none-yet' as const,
     current: { kind: 'nothing' as const },
     changed: [],
+    changes: [],
   })),
   dropped: [],
   unreadable: 0,

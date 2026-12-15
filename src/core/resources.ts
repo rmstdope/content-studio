@@ -329,6 +329,22 @@ export interface WrittenClip {
 export const ManifestSchema = z.record(z.string(), ManifestEntrySchema)
 
 /**
+ * The values a clip was made from, kept so an out-of-date notice can say what they were: the voice's
+ * name, the cue and the cues inside, the words as shown and as said, and the voice settings.
+ */
+export const MadeSchema = z.object({
+  voiceName: z.string().optional(),
+  cue: z.string(),
+  inside: z.array(z.object({ at: z.number().int().min(0), cue: z.string() })).optional(),
+  text: z.string(),
+  said: z.string(),
+  settings: z.string(),
+})
+
+/** The values a clip was made from. */
+export type Made = z.infer<typeof MadeSchema>
+
+/**
  * What a clip was made from: its fingerprint, voice and model, and short hashes of the rest.
  * Unknown fields are kept, so rewriting the lock never drops what a newer version put there.
  */
@@ -337,6 +353,8 @@ export const LockEntrySchema = z.looseObject({
   voice: z.string(),
   model: z.string(),
   hashes: z.object({ cue: z.string(), text: z.string(), said: z.string(), settings: z.string() }),
+  /** Absent for a clip made before the values were kept. */
+  made: MadeSchema.optional(),
   /** Share of the words Whisper heard in the kept take; absent for adopted clips. */
   heard: z.number().min(0).max(1).optional(),
   takes: z.number().int().min(1).optional(),
@@ -355,6 +373,7 @@ const LOCK_FIELD_ORDER = [
   'voice',
   'model',
   'hashes',
+  'made',
   'heard',
   'takes',
   'level',

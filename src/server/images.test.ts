@@ -577,7 +577,7 @@ describe('the image fine-tune routes', () => {
       carried: { areas: 0, patches: 0 },
       accepted: true,
       behind: ['the style'],
-      note: 'Accepted: counted as up to date with the style, which changed after Take 3 was made.',
+      note: 'Accepted: counted as up to date with the image style, none → “pixel art. Kept out: text”, which changed after Take 3 was made.',
     })
     expect(((await (await send('GET', '')).json()) as { tunes: unknown[] }).tunes).toEqual([])
     expect((await send('POST', '/stop')).status).toBe(200)

@@ -7,6 +7,7 @@ import {
   suggestChange,
   formatLufs,
   measureChanged,
+  sceneChanges,
   planStateMix,
   sceneStateNames,
   sceneVerdict,
@@ -20,6 +21,7 @@ import {
   SceneLockSchema,
 } from './sceneLoudness'
 import type { SceneMix } from './scenes'
+import { listPieces, piecesText } from './whatChanged'
 
 const effect = (over: Partial<PlanEffect>): PlanEffect => ({
   id: 'bell',
@@ -177,6 +179,74 @@ describe('measureChanged', () => {
     ).toBe(true)
     expect(measureChanged(was, { ...now, clips: { 'effect:a': 'take 2' } })).toBe(true)
     expect(measureChanged(was, { ...now, clips: {} })).toBe(true)
+  })
+})
+
+describe('sceneChanges', () => {
+  const loop = { mode: 'loop' as const }
+  const effect = (id: string, level = 1) => ({ id, play: loop, level })
+  const said = (
+    was: { entry: SceneMix | null; clips: Record<string, string> },
+    now: { entry: SceneMix | null; clips: Record<string, string> },
+  ) => piecesText(listPieces(sceneChanges(measure([-20], was), now)))
+  const music = (track: string | null, level = 1) => ({ track, level })
+
+  it('names each changed level, take and added sound', () => {
+    const was = {
+      entry: { music: music('harbour-theme'), effects: [effect('rain', 0.6)] },
+      clips: { 'music:harbour-theme': 'take 2', 'effect:rain': 'take 1' },
+    }
+    const now = {
+      entry: {
+        music: music('harbour-theme'),
+        effects: [effect('rain', 0.85), effect('glass-clink')],
+      },
+      clips: {
+        'music:harbour-theme': 'take 3',
+        'effect:rain': 'take 1',
+        'effect:glass-clink': 'take 1',
+      },
+    }
+    expect(said(was, now)).toBe(
+      "rain's level, 60% → 85%, harbour-theme, Take 2 → Take 3, and glass-clink added",
+    )
+  })
+
+  it('names another track and a sound left out', () => {
+    const was = { entry: { music: music('harbour-theme'), effects: [effect('gulls')] }, clips: {} }
+    const now = { entry: { music: music('storm-theme'), effects: [] }, clips: {} }
+    expect(said(was, now)).toBe('the music, harbour-theme → storm-theme, and gulls left out')
+  })
+
+  it('takes a scene with no saved entry to play its own track', () => {
+    const was = { entry: null, clips: { 'music:hall': 'file music/hall.mp3' } }
+    const now = {
+      entry: { music: music('hall', 0.8), effects: [] },
+      clips: { 'music:hall': 'take 1' },
+    }
+    expect(said(was, now)).toBe("hall's level, 100% → 80%, and hall, the game's file → Take 1")
+  })
+
+  it('names how an effect plays and the state it plays in', () => {
+    const was = { entry: { effects: [{ ...effect('hum'), state: 'day' }] }, clips: {} }
+    const play = { mode: 'once' as const, afterSeconds: 3 }
+    const now = { entry: { effects: [{ ...effect('hum'), state: 'night', play }] }, clips: {} }
+    expect(said(was, now)).toBe(
+      "hum's play, Round and round → Once, 3 s after entering, and hum's state, day → night",
+    )
+  })
+
+  it('says which state’s entry it means when a scene has the effect twice', () => {
+    const at = (state: string, level: number) => ({ ...effect('bell', level), state })
+    const was = { entry: { effects: [at('day', 1), at('night', 1)] }, clips: {} }
+    const now = { entry: { effects: [at('day', 1), at('night', 0.5)] }, clips: {} }
+    expect(said(was, now)).toBe("bell's level in night, 100% → 50%")
+  })
+
+  it('is empty when nothing it can name changed', () => {
+    const same = { entry: { effects: [effect('a'), effect('b')] }, clips: {} }
+    const swapped = { entry: { effects: [effect('b'), effect('a')] }, clips: {} }
+    expect(sceneChanges(measure([-20], same), swapped)).toEqual([])
   })
 })
 
