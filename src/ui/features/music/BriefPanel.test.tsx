@@ -33,6 +33,7 @@ const track: TrackRow = {
   gameWas: 'the game’s old lute',
   status: 'not-chosen',
   changed: [],
+  changes: [],
   chosenAt: null,
   current: { kind: 'none' },
   gameFile: null,

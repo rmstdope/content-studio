@@ -37,6 +37,7 @@ const row = (id: string, title: string, over: Partial<TrackRow> = {}): TrackRow 
   gameWas: null,
   status: 'not-chosen',
   changed: [],
+  changes: [],
   chosenAt: null,
   current: { kind: 'none' },
   gameFile: null,

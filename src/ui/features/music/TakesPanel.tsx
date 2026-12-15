@@ -1,6 +1,7 @@
 import { useAfterSaved } from '../../useAfterSaved'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { acceptable, changedLine } from '../../../core/musicChoose'
+import { acceptable, changedAdvice, changedPieces } from '../../../core/musicChoose'
+import { Pieces } from '../../components/Pieces'
 import { fadesLine, heardAs } from '../../../core/fades'
 import { trackFor, type MusicListSummary, type TrackRow } from '../../../core/music'
 import {
@@ -284,14 +285,10 @@ export function TakesPanel({
       ))}
       {track.status === 'changed' && (
         <div className="warnbox" role="status">
-          <strong>{changedLine(track.changed)}</strong>
-          <span className="muted small">
-            The game plays the chosen take until you choose another. Make more takes to hear the new
-            brief
-            {acceptable(track.changed)
-              ? ', or Accept to count the chosen take as up to date.'
-              : '. A changed length needs a new take.'}
-          </span>
+          <strong>
+            <Pieces pieces={changedPieces(track.changes)} />
+          </strong>{' '}
+          <span className="muted small">{changedAdvice(track.changed)}</span>{' '}
           {acceptable(track.changed) && (
             <div className="warnbox-actions">
               <button
@@ -304,7 +301,7 @@ export function TakesPanel({
                 }}
               >
                 Accept
-              </button>
+              </button>{' '}
               {accept.data && !accept.data.ok && actions.shows('accept') && (
                 <span className="adopt-error">
                   {'message' in accept.data

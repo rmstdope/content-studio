@@ -6,7 +6,9 @@ import {
   changedFields,
   acceptable,
   tracksDone,
-  changedLine,
+  changedAdvice,
+  changedPieces,
+  trackChanges,
   chosenLine,
   inTheGame,
   unchooseFailure,
@@ -15,6 +17,7 @@ import {
   type LockEntry,
 } from './musicChoose'
 import { MUSIC_MODEL, type TakeInputs } from './musicTake'
+import { piecesText } from './whatChanged'
 
 const inputs: TakeInputs = { brief: 'calm', kind: 'loop', seconds: 80, bpm: 84, key: 'D major' }
 
@@ -40,14 +43,31 @@ describe('changedFields', () => {
   })
 })
 
-describe('changedLine', () => {
-  it('words one, two and three changes', () => {
-    expect(changedLine(['brief'])).toBe('Changed since its take was chosen: the brief.')
-    expect(changedLine(['brief', 'length'])).toBe(
-      'Changed since its take was chosen: the brief and the length.',
+describe('what the box says changed', () => {
+  const now: TakeInputs = { brief: 'hopeful', kind: 'loop', seconds: 120, bpm: 90, key: null }
+
+  it('gives each change its old and new value', () => {
+    expect(trackChanges(entry(), now)).toEqual([
+      { name: 'the brief', was: 'calm', now: 'hopeful', wording: true },
+      { name: 'the length', was: '1:20', now: '2:00' },
+      { name: 'the tempo', was: '84', now: '90 BPM' },
+      { name: 'the key', was: 'D major', now: 'none' },
+    ])
+  })
+
+  it('says it as one sentence', () => {
+    expect(piecesText(changedPieces(trackChanges(entry(), { ...inputs, seconds: 120 })))).toBe(
+      'Changed since its take was chosen: the length, 1:20 → 2:00.',
     )
-    expect(changedLine(['brief', 'length', 'tempo'])).toBe(
-      'Changed since its take was chosen: the brief, the length and the tempo.',
+  })
+
+  it('advises hearing what changed, and Accept unless the length changed', () => {
+    const meanwhile = 'The game plays the chosen take until you choose another.'
+    expect(changedAdvice(['brief', 'tempo', 'key'])).toBe(
+      `${meanwhile} Make more takes to hear the new brief, tempo and key, or Accept to count the chosen take as up to date.`,
+    )
+    expect(changedAdvice(['length'])).toBe(
+      `${meanwhile} Make more takes to hear the new length. A changed length needs a new take.`,
     )
   })
 })

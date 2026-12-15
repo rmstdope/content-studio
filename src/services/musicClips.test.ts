@@ -462,7 +462,9 @@ describe('acceptChange', () => {
       const result = await acceptChange({ root, id: 'hall', now })
       expect(result).toEqual({
         ok: false,
-        message: 'A changed length cannot be accepted: the track needs a new take.',
+        message: expect.stringMatching(
+          /^A changed length cannot be accepted: the take was made \d+:\d\d long and the track is now \d+:\d\d\. It needs a new take\.$/,
+        ),
       })
     }
     expect(lockOf(root).hall!.inputs).toEqual(inputs)

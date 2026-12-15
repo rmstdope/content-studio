@@ -36,6 +36,7 @@ const row = (over: Partial<TrackRow> = {}): TrackRow => ({
   gameWas: null,
   status: 'chosen',
   changed: [],
+  changes: [],
   chosenAt: '2026-10-01T10:00:00.000Z',
   current: { kind: 'take', take: 3, exists: true },
   gameFile: { file: GAME_FILE, exists: true },
