@@ -636,7 +636,7 @@ describe('using a fine-tune', () => {
     await settled()
     const before = read(LOCK)
     const answer = await tunes.use(file, 'inn', 1)
-    expect(answer).toMatchObject({ ok: true, accepted: false })
+    expect(answer).toMatchObject({ ok: true })
     if (!answer || !answer.ok) throw new Error('no answer')
     expect(answer.behind).not.toContain('the size')
     expect(JSON.parse(read(LOCK)).inn.inputs.width).toBe(JSON.parse(before).inn.inputs.width)

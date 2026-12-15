@@ -706,7 +706,10 @@ describe('an image’s page', () => {
   it('says what is out of date', () => {
     const row = summary().images!.acts[0]!.rows[0]!
     const chosen = { inn: { ...row.madeFrom, words: 'x', width: 1 } }
-    const page = render(route, summary({ chosen }))
+    const page = render(
+      route,
+      summary({ chosen, lookWas: lookKey(lookOf(style), { width: 1, height: 200 }) }),
+    )
     // The bold sentence and the one after it are apart, so they read and copy as two.
     expect(text(page)).toContain(
       'Out of date since it was chosen: the words, “x” → “a low inn”, and the size, 1×200 → 320×200. The game',

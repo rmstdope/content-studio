@@ -1923,6 +1923,24 @@ describe('going back to an accepted take', () => {
     expect((await row()).reasons).toEqual([])
   })
 
+  it('accepts a words change on a take brought to a new size, never refusing for the size', async () => {
+    const { takes, file, root, row } = await acceptedOne()
+    await takes.choose(file, 'inn', 2)
+    writeFileSync(
+      join(root, 'tts/act1/images.json'),
+      JSON.stringify([
+        { ...inn, text: 'a high inn', width: 160 },
+        { ...inn, id: 'hall', title: 'Hall' },
+      ]),
+    )
+    await takes.choose(file, 'inn', 1)
+    await setImageWords(file, 'inn', 'a very high inn')
+    const changes = (await row()).changes.map((c) => ('name' in c ? c.name : c.note))
+    expect(changes).not.toContain('the size')
+    expect(await takes.accept(file, 'inn')).toEqual({ ok: true })
+    expect((await row()).reasons).toEqual([])
+  })
+
   it('shows nothing changed after a resize once the take is chosen, brought to the size', async () => {
     const { takes, file, root, row } = await acceptedOne()
     await takes.choose(file, 'inn', 2)

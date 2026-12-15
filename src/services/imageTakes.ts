@@ -1140,7 +1140,7 @@ export function createImageTakes({
           if (!fresh || !('row' in fresh))
             return { ok: false, message: 'The image could not be read again.' }
           const now = fresh.row.madeFrom
-          const reasons = outOfDateReasons(now, chosen)
+          const reasons = outOfDateReasons(now, chosen, fresh.row.look.key)
           if (!reasons.length)
             return { ok: false, message: 'Nothing has changed since the take was chosen.' }
           if (!acceptableReasons(reasons)) {

@@ -622,10 +622,18 @@ function withoutPalette(key: string): string {
 }
 
 /** What differs between what an image would be made from and what its chosen take was. */
-export function outOfDateReasons(now: MadeFrom, chosen: MadeFrom): ImageReason[] {
+export function outOfDateReasons(
+  now: MadeFrom,
+  chosen: MadeFrom & { look?: string },
+  lookNow: string | null = null,
+): ImageReason[] {
   const reasons: ImageReason[] = []
   if (now.words !== chosen.words) reasons.push('the words')
-  if (now.width !== chosen.width || now.height !== chosen.height) reasons.push('the size')
+  // A picture brought to the size the game asks for needs no new take for it: bringing is enough
+  // (the look key holds the size).
+  const brought = lookNow !== null && chosen.look === lookNow
+  if (!brought && (now.width !== chosen.width || now.height !== chosen.height))
+    reasons.push('the size')
   const [a, b] = [withoutPalette(now.style), withoutPalette(chosen.style)]
   if (a !== b) {
     const [pa, pb] = [styleParts(a), styleParts(b)]
@@ -663,11 +671,15 @@ function additionWords(key: string): string | null {
 }
 
 /** What `outOfDateReasons` names, each with its old and new value, in the same order. */
-export function outOfDateChanges(now: MadeFrom, chosen: MadeFrom): Change[] {
+export function outOfDateChanges(
+  now: MadeFrom,
+  chosen: MadeFrom & { look?: string },
+  lookNow: string | null = null,
+): Change[] {
   const [a, b] = [withoutPalette(now.style), withoutPalette(chosen.style)]
   // With nothing to compare part by part, the act's addition is told as part of the style.
   const whole = !styleParts(a) || !styleParts(b)
-  return outOfDateReasons(now, chosen).map((name): Change => {
+  return outOfDateReasons(now, chosen, lookNow).map((name): Change => {
     switch (name) {
       case 'the words':
         return { name, was: chosen.words, now: now.words, wording: true }
@@ -1466,12 +1478,7 @@ export function summarizeImages(input: ImagesInput): {
         ? ({ colours: { kind: 'full' }, dithering: 'patterned' } as Look)
         : input.look
     const key = look ? lookKey(look, image) : null
-    // A picture brought to the size the game asks for needs no new take for it: bringing is enough.
-    const reasons = made
-      ? outOfDateReasons(madeFrom, made).filter(
-          (reason) => reason !== 'the size' || key === null || made.look !== key,
-        )
-      : []
+    const reasons = made ? outOfDateReasons(madeFrom, made, key) : []
     const thens: (string | null)[] = [
       ...(made ? [made.look ?? null] : []),
       ...(input.takeLooks?.[image.id] ?? []),
@@ -1599,7 +1606,7 @@ export function summarizeImages(input: ImagesInput): {
               ? 'out of date'
               : 'chosen',
       reasons,
-      changes: made ? outOfDateChanges(madeFrom, made) : [],
+      changes: made ? outOfDateChanges(madeFrom, made, key) : [],
       look: {
         line: describeLook(look, image),
         key,
