@@ -1681,6 +1681,21 @@ describe('a take’s picture', () => {
     expect(s.container.querySelector('[data-strip]')?.textContent).toContain('Old look')
   })
 
+  it('marks the Comparing take with the old look, and not an up-to-date one (as-0iz3)', async () => {
+    const old = await show(view({ takes: [take(1, { chosen: true }), take(2, { look: 'old' })] }), {
+      looksOld: true,
+    })
+    expect(old.container.querySelector('[data-side="right"] .take-row')?.textContent).toContain(
+      'Old look',
+    )
+    const fresh = await show(view({ takes: [take(1, { chosen: true, look: 'old' }), take(2)] }), {
+      looksOld: true,
+    })
+    expect(
+      fresh.container.querySelector('[data-side="right"] .take-row')?.textContent,
+    ).not.toContain('Old look')
+  })
+
   it('says it is bringing the take to the look, and cannot be chosen until it is done', async () => {
     const s = await show(view({ takes: [take(5, { look: 'bringing' })] }))
     expect(s.text()).toContain("Bringing to the game's look…")
