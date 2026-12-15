@@ -611,6 +611,35 @@ describe('the game’s look in the rows', () => {
       summarizeImages(input({ chosen: { [inn.id]: changed } })).images.acts[0]!.rows[0]!.reasons,
     ).toEqual(['the style'])
   })
+  it('shows the look notice and no size reason for a picture brought to the game size when only the palette changes', () => {
+    const small = { width: 160, height: 100 }
+    const smallInn = { ...inn, ...small }
+    const withInn = (over: InputOver = {}) =>
+      input({
+        lists: [
+          {
+            ...input().lists[0]!,
+            state: { status: 'ok', images: [smallInn] },
+          },
+        ],
+        ...over,
+      })
+    const first = summarizeImages(withInn()).images.acts[0]!.rows[0]!
+    // Made at the old size, brought to the game's size under the old palette, then chosen.
+    const broughtKey = lookKey(lookOf(style), small)
+    const chosen = {
+      [inn.id]: { ...first.madeFrom, width: 320, height: 200, take: 1, look: broughtKey },
+    }
+    const changed = { ...style, palette: ['#ff0000'] }
+    const images = summarizeImages(
+      withInn({ style: changed, chosen, look: lookOf(changed) }),
+    ).images
+    const shown = images.acts[0]!.rows[0]!
+    expect(shown.reasons).toEqual([])
+    expect(shown.changes).toEqual([])
+    expect(shown.looksOld).toBe(true)
+    expect(images.lookNotice).toEqual({ count: 1, changed: ['its palette'] })
+  })
   it('does not make an image out of date when only the palette changes', () => {
     const chosen = chosenAs(nowKey)
     const changed = { ...style, palette: ['#ff0000'] }
