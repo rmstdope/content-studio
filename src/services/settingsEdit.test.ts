@@ -95,6 +95,19 @@ describe('what a setting affects', () => {
     expect(await settingEffect(project, key, 0.5)).toMatchObject({ effect: { back: none } })
   })
 
+  it('does not count as coming back a clip that is stale for another reason too', async () => {
+    const project = await recorded()
+    const key = 'narration.generate.fish.temperature'
+    await saveSetting(project, key, 0.4, 0.7)
+    await Bun.write(
+      join(project, '..', 'tts/act2/script.json'),
+      JSON.stringify([{ id: 'd', speaker: 'narrator', text: 'Other words.' }]),
+    )
+    expect(await settingEffect(project, key, 0.7)).toMatchObject({
+      effect: { count: 0, back: { count: 2, voices: 2, parts: [1] } },
+    })
+  })
+
   it('counts both ways when one value brings clips back and puts others out of date', async () => {
     const project = await recorded()
     const key = 'narration.generate.fish.temperature'

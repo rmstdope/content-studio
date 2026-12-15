@@ -260,9 +260,9 @@ row, one at a time; which, with what control and within which limits, is `core/s
 only in the file until it is added there). A section the file does not have is not started from the
 page, nor the scenes' loudness while the file lacks a figure of the two. `services/settingsEdit.ts`
 says what a value would affect before it is saved (`GET /api/settings/effect`): the clips that are
-up to date now and would be stale, and the stale ones that would be up to date again (`back`,
-as-vnfi), with whose they are and which parts (each part and language planned twice by `planPart`), the lines
-not heard well, or the scenes the list would show off their loudness, before and after
+up to date now and would be stale, and the stale ones that would be up to date again (`back`), each
+with its voices and parts (each part and language is planned twice by `planPart`; as-vnfi); the lines
+not heard well; or the scenes the list would show off their loudness, before and after
 (`listVerdict`, the list's own rule); a setting that only changes what is made later affects
 nothing, and the page says so without asking. `PUT /api/settings` (`{ key, value, was }`) writes
 that one key, in the file's indentation and line endings, refusing a value the file's `was` no
