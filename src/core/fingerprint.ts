@@ -1,9 +1,10 @@
-import { modelForStage, readsCues } from './elevenSpeech'
+import { elevenModelName, modelForStage, readsCues } from './elevenSpeech'
 import { providerOf } from './voices'
 import { createHash } from 'node:crypto'
 import type { Project } from './project'
-import { openingFor, parseCued, type InsideCue } from './cued'
-import { cueFor, sceneKey, ttsFor, type Character, type LockEntry } from './resources'
+import { composeCued, openingFor, parseCued, type InsideCue } from './cued'
+import { cueFor, sceneKey, ttsFor, type Character, type LockEntry, type Made } from './resources'
+import type { Change } from './whatChanged'
 import { REPLACEMENT_MODEL, RETIRED_MODEL, sameModel } from './retirement'
 import { saidText } from './spoken'
 
@@ -11,6 +12,8 @@ import { saidText } from './spoken'
 export interface ClipInputs {
   model: string
   voice: string
+  /** The voice's name in the cast, kept with the clip; it changes no audio. */
+  voiceName?: string
   /** The delivery cue: the line's own cue, else its scene's, else the character's style. */
   cue: string
   /** The cues placed inside the line's words; none for most lines. */
@@ -101,6 +104,7 @@ export function clipInputs(
   return {
     model: made,
     voice,
+    ...(character.voiceName === undefined ? {} : { voiceName: character.voiceName }),
     cue,
     inside,
     text: line.text,
@@ -162,6 +166,125 @@ export function staleReasons(entry: LockEntry, inputs: ClipInputs): StaleReason[
   else if (entry.hashes.said !== hashes.said) reasons.push('pronunciation')
   if (entry.hashes.settings !== hashes.settings) reasons.push('settings')
   return reasons
+}
+
+/** The values of a clip's inputs as the lock keeps them. */
+export function madeFrom(inputs: ClipInputs): Made {
+  return {
+    ...(inputs.voiceName === undefined ? {} : { voiceName: inputs.voiceName }),
+    cue: inputs.cue,
+    ...(inputs.inside.length ? { inside: inputs.inside } : {}),
+    text: inputs.text,
+    said: inputs.said,
+    settings: inputs.settings,
+  }
+}
+
+/** What a clip was made with, as far as the studio kept it. */
+export interface MadeClip {
+  voice: string
+  model: string
+  made?: Made | undefined
+}
+
+/** What the studio calls a model in a sentence. */
+function modelName(model: string): string {
+  const fish: Record<string, string> = {
+    s1: 'S1',
+    's2.1-pro': 'S2.1 Pro',
+    's2.1-pro-free': 'S2.1 Pro free',
+  }
+  return Object.hasOwn(fish, model) ? fish[model]! : elevenModelName(model)
+}
+
+/** A cue as a sentence shows it: without its brackets, or the cued line when cues are inside. */
+function cueWords(cue: string, inside: InsideCue[], text: string): string {
+  return inside.length ? composeCued(cue, inside, text) : cue.replace(/[[\]]/g, '').trim()
+}
+
+/** The names of the voice settings in the order `clipInputs` writes them, by provider. */
+function settingNames(voice: string): { names: string[]; delivery: number } {
+  const delivery =
+    providerOf(voice) === 'elevenlabs'
+      ? ['stability', 'similarity boost', 'style', 'speed']
+      : ['temperature', 'top-p', 'speed']
+  return {
+    names: [...delivery, 'chunk limit', 'codec', 'bitrate', 'channels'],
+    delivery: delivery.length,
+  }
+}
+
+/** The settings string as names and values, in order. */
+function settingValues(voice: string, settings: string): [string, string][] {
+  const { names, delivery } = settingNames(voice)
+  let values: unknown
+  try {
+    values = JSON.parse(settings)
+  } catch {
+    return []
+  }
+  if (!Array.isArray(values)) return []
+  return values.map((value, i): [string, string] => [
+    names[i] ?? `setting ${i + 1}`,
+    i < delivery && typeof value === 'number' && Number.isInteger(value)
+      ? value.toFixed(1)
+      : String(value),
+  ])
+}
+
+/** The settings that differ; when the old ones are not known, the voice's delivery settings now. */
+function settingChange(was: MadeClip, now: ClipInputs): Change {
+  const name = 'the settings'
+  const next = settingValues(now.voice, now.settings)
+  if (!was.made) {
+    const delivery = next.slice(0, settingNames(now.voice).delivery)
+    return { name, was: null, now: delivery.map(([n, v]) => `${n} ${v}`).join(', ') }
+  }
+  const before = new Map(settingValues(was.voice, was.made.settings))
+  const after = new Map(next)
+  const parts = [...new Set([...before.keys(), ...after.keys()])]
+    .map((n) => ({ name: n, was: before.get(n) ?? 'none', now: after.get(n) ?? 'none' }))
+    .filter((part) => part.was !== part.now)
+  return { name, parts }
+}
+
+/**
+ * What changed between a clip and its line now, one change for each of `reasons`, old and new.
+ * `names` gives voices their names by id, for a clip that did not keep its voice's.
+ */
+export function staleChanges(
+  reasons: StaleReason[],
+  was: MadeClip,
+  now: ClipInputs,
+  names: Record<string, string> = {},
+): Change[] {
+  const old = was.made
+  const nameOf = (voice: string) => (Object.hasOwn(names, voice) ? names[voice]! : null)
+  return reasons.map((reason): Change => {
+    switch (reason) {
+      case 'voice':
+        return {
+          name: 'the voice',
+          was: old?.voiceName ?? nameOf(was.voice),
+          now: now.voiceName ?? nameOf(now.voice) ?? now.voice,
+        }
+      case 'model':
+        return { name: 'the model', was: modelName(was.model), now: modelName(now.model) }
+      case 'cue':
+        return {
+          name: 'the delivery cue',
+          was: old ? cueWords(old.cue, old.inside ?? [], old.text) : null,
+          now: cueWords(now.cue, now.inside, now.text),
+          wording: true,
+        }
+      case 'text':
+        return { name: 'the wording', was: old?.text ?? null, now: now.text, wording: true }
+      case 'pronunciation':
+        return { name: 'the pronunciation', was: old?.said ?? null, now: now.said, wording: true }
+      case 'settings':
+        return settingChange(was, now)
+    }
+  })
 }
 
 function hash(value: string, length: number): string {

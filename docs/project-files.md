@@ -705,8 +705,9 @@ Two more locks record something else, in the same layout.
 
 #### The narration lock
 
-`narration/<part>[.<language>].lock.json`, by line id. It keeps short hashes, not the words, which
-would copy the whole script into the lock. A line has one clip, so it has no `take` or `seed`.
+`narration/<part>[.<language>].lock.json`, by line id. It keeps short hashes, which say what
+changed, and the values themselves, which say what they were. A line has one clip, so it has no
+`take` or `seed`.
 
 | Field      | What it is                                                                                 |
 | ---------- | ------------------------------------------------------------------------------------------ |
@@ -714,6 +715,7 @@ would copy the whole script into the lock. A line has one clip, so it has no `ta
 | `voice`    | The voice that spoke it.                                                                   |
 | `model`    | The model that made it.                                                                    |
 | `hashes`   | Short hashes of its `cue`, its `text`, what was `said` and the voice `settings`.           |
+| `made`     | The values it was made from (below); absent for a clip made before they were kept.         |
 | `heard`    | The share of the words Whisper heard, 0 to 1; absent for an adopted clip.                  |
 | `takes`    | How many takes were tried.                                                                 |
 | `level`    | The level the clip is at, in percent, as recorded or as set on it since; no key means 100. |
@@ -721,10 +723,15 @@ would copy the whole script into the lock. A line has one clip, so it has no `ta
 | `accepted` | `true` when a weak clip was accepted as it is.                                             |
 | `at`       | When it was recorded.                                                                      |
 
+In `made`: `voiceName`, the voice's name in the cast; `cue`, the line's opening cue; `inside`, the
+cues placed inside its words (`at` words come before each `cue`), absent when there are none;
+`text`, the words as shown; `said`, the words as spoken; `settings`, the voice and output settings
+as one string.
+
 <!-- prettier-ignore -->
 ```json
 {
- "a1": {"fp":"5d2c1a9e0b7f4c63","voice":"7d805071401d4b738334f332a8c320c2","model":"s2.1-pro-free","hashes":{"cue":"9a0c","text":"41be","said":"77d2","settings":"c013"},"heard":0.82,"takes":3,"level":80,"accepted":true,"at":"2026-11-04T08:12:09.511Z"},
+ "a1": {"fp":"5d2c1a9e0b7f4c63","voice":"7d805071401d4b738334f332a8c320c2","model":"s2.1-pro-free","hashes":{"cue":"9a0c","text":"41be","said":"77d2","settings":"c013"},"made":{"voiceName":"Old Tom","cue":"[weary]","inside":[{"at":1,"cue":"[sighs]"}],"text":"Back to the boat!","said":"Back to the boat!","settings":"[0.7,0.7,1,200,\"mp3\",128,1]"},"heard":0.82,"takes":3,"level":80,"accepted":true,"at":"2026-11-04T08:12:09.511Z"},
  "a2": {"fp":"e4b7092c6d1a8f35","voice":"7d805071401d4b738334f332a8c320c2","model":"s2.1-pro-free","hashes":{"cue":"9a0c","text":"d5f1","said":"0b6a","settings":"c013"},"adopted":true,"at":"2026-10-01T12:00:00.000Z"}
 }
 ```

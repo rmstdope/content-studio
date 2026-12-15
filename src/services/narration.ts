@@ -13,7 +13,7 @@ import {
 } from '../core/align'
 import { LEVEL, levelDb } from '../core/level'
 import { CleanedSchema, type Cleaned } from '../core/cleanedLines'
-import { clipInputs, fingerprint, type ClipInputs } from '../core/fingerprint'
+import { clipInputs, fingerprint, madeFrom, type ClipInputs } from '../core/fingerprint'
 import { languageName } from '../core/languages'
 import { planPart } from '../core/planner'
 import { resolveInRoot } from '../core/paths'
@@ -610,6 +610,7 @@ export async function commitClip({
           voice: inputs.voice,
           model: inputs.model,
           hashes,
+          made: madeFrom(inputs),
           takes,
           ...(take.heard === null ? {} : { heard: take.heard }),
           ...(level === LEVEL.default ? {} : { level }),

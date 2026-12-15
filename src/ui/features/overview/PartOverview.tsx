@@ -21,7 +21,7 @@ import { useBannerProblems } from '../../components/ProblemScope'
 import { off } from '../../off'
 import { refreshRunningWhy } from '../../linesText'
 import { routeHref } from '../../route'
-import { REASON, STATUS, reasonCounts } from '../../status'
+import { STALE_NAME, STATUS, reasonCounts } from '../../status'
 import { orStudioStopped, STUDIO_STOPPED } from '../../studioStopped'
 
 /** One part: how its clips stand, and a card per character speaking in it. */
@@ -234,7 +234,7 @@ export function StatusPanel({ part, language }: { part: PartDetail; language?: s
       {reasons.length > 0 && (
         <p className="status-note">
           <AlertIcon />
-          Stale because: {reasons.map(([reason, n]) => `${REASON[reason]} (${n})`).join(' · ')}
+          Stale because: {reasons.map(([reason, n]) => `${STALE_NAME[reason]} (${n})`).join(' · ')}
         </p>
       )}
       {part.orphans.length > 0 && (

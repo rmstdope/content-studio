@@ -1,3 +1,4 @@
+import type { Change } from './whatChanged'
 import { finalStepFor, modelForStage, readsCues, voicesOf } from './elevenSpeech'
 import {
   clipInputs,
@@ -5,6 +6,8 @@ import {
   sceneCueFor,
   fingerprint,
   fingerprintMatches,
+  madeFrom,
+  staleChanges,
   staleReasons,
   type StaleReason,
 } from './fingerprint'
@@ -89,6 +92,8 @@ export interface LineState {
   unspokenCues: 'draft' | 'final' | 'both' | null
   status: LineStatus
   reasons: StaleReason[]
+  /** The same, each with its old and new value; empty unless the line is stale. */
+  changes: Change[]
   heard: number | null
   /** Whether the user accepted the clip though it was heard below the bar. */
   accepted: boolean
@@ -202,6 +207,7 @@ export function planPart(input: PlanInput): PartState {
         unspokenCues: null,
         status: 'untranslated',
         reasons: [],
+        changes: [],
         heard: null,
         accepted: false,
         duration: null,
@@ -235,16 +241,16 @@ export function planPart(input: PlanInput): PartState {
     )
     let status: LineStatus
     let reasons: StaleReason[] = []
+    let changes: Change[] = []
     if (!inputs) status = 'uncast'
     else if (!file) status = 'missing'
     else if (!entry) status = 'untracked'
     else if (!final && !fingerprintMatches(entry, inputs)) {
       status = 'stale'
       // Made with the final model: stale for what changed besides the model it may be made with.
-      reasons = staleReasons(
-        entry,
-        finalInputs && sameModel(entry.model, finalModel) ? finalInputs : inputs,
-      )
+      const against = finalInputs && sameModel(entry.model, finalModel) ? finalInputs : inputs
+      reasons = staleReasons(entry, against)
+      changes = staleChanges(reasons, entry, against, voiceNames(cast))
     } else if (
       entry.heard !== undefined &&
       entry.heard < narration.generate.minHeard &&
@@ -272,6 +278,7 @@ export function planPart(input: PlanInput): PartState {
       final,
       status,
       reasons,
+      changes,
       heard: file ? (entry?.heard ?? null) : null,
       accepted: status === 'ok' && Boolean(entry?.accepted),
       duration: file ? (clip?.duration ?? null) : null,
@@ -408,11 +415,21 @@ export function adoptUntracked(input: PlanInput, now: string): { lock: Lock; ado
       voice: inputs.voice,
       model: inputs.model,
       hashes,
+      made: madeFrom(inputs),
       adopted: true,
       at: now,
     }
   }
   return { lock, adopted: untracked.size }
+}
+
+/** The cast's voices by id, as far as any character names them. */
+export function voiceNames(cast: PlanInput['cast']): Record<string, string> {
+  return Object.fromEntries(
+    Object.values(cast.speakers).flatMap((c) =>
+      c.voice && c.voiceName ? [[c.voice, c.voiceName]] : [],
+    ),
+  )
 }
 
 /** The stages whose model would speak a line's cues, from whether its draft and final read them. */

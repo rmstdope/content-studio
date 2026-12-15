@@ -20,6 +20,7 @@ function line(key: string, overrides: Partial<LineState> = {}): LineState {
     unspokenCues: null,
     status: 'missing',
     reasons: [],
+    changes: [],
     heard: null,
     accepted: false,
     duration: null,
