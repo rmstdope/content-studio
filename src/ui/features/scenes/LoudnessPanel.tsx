@@ -130,9 +130,9 @@ export function LoudnessPanel({
     kept &&
     target &&
     (moved !== null || suggestChange(kept, target, now.entry ?? page) !== null)
-  // What the note names: against the page once it was edited, else what the measure is compared with.
+  // What the note names (whenever the heading says the scene changed, on target or not): against the page once it was edited, else what the measure is compared with.
   const changes =
-    stale && kept
+    figuresOff && kept
       ? sceneChanges(
           kept,
           edited
@@ -292,7 +292,7 @@ export function LoudnessPanel({
         </div>
       )}
       {justMade && <p className="faint scene-suggest-note">{justMade}</p>}
-      {stale && (
+      {figuresOff && (
         <p className="faint scene-suggest-note">
           The scene changed since it was measured
           {changes.length > 0 && (
@@ -300,7 +300,7 @@ export function LoudnessPanel({
               : <Pieces pieces={listPieces(changes)} />
             </>
           )}
-          . Measure loudness again for a suggestion.
+          . Measure loudness again{stale ? ' for a suggestion' : ''}.
         </p>
       )}
       <p className="faint scene-loud-when">{when}</p>
