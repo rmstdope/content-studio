@@ -1697,6 +1697,59 @@ describe('a take’s picture', () => {
     ).not.toContain('Old look')
   })
 
+  it('writes a take’s marks the same on the In the game heading, the Comparing heading and the strip (as-x54i)', async () => {
+    const marks = (s: Awaited<ReturnType<typeof show>>, where: string) =>
+      [...s.container.querySelectorAll(`${where} .chip`)].map((c) => c.textContent)
+    const old = await show(
+      view({
+        takes: [
+          take(1, { chosen: true, look: 'old' }),
+          take(2, { look: 'old', isNew: true, earlier: true }),
+        ],
+      }),
+      { looksOld: true },
+    )
+    expect(marks(old, '[data-side="left"] .take-row')).toEqual(['Old look'])
+    expect(marks(old, '[data-side="right"] .take-row')).toEqual(['new', 'Old look'])
+    expect(marks(old, '[data-strip] .image-thumb:nth-child(1)')).toEqual(['Old look'])
+    expect(marks(old, '[data-strip] .image-thumb:nth-child(2)')).toEqual(['Old look', 'new'])
+    expect(old.container.querySelector('[data-side="right"] .take-row')?.textContent).toContain(
+      'earlier words',
+    )
+    expect(old.container.querySelector('[data-strip]')?.textContent).toContain('earlier words')
+    expect(old.container.querySelector('[data-side="left"] .take-row')?.textContent).toContain(
+      'FLUX.2 klein',
+    )
+    const fresh = await show(view({ takes: [take(1, { chosen: true }), take(2)] }))
+    for (const where of [
+      '[data-side="left"] .take-row',
+      '[data-side="right"] .take-row',
+      '[data-strip]',
+    ])
+      expect(fresh.container.querySelector(where)?.textContent).not.toContain('Old look')
+  })
+
+  it('keeps what each label leaves out: In the game shows no new or earlier words, and a copy’s caption is shorter in the strip (as-x54i)', async () => {
+    const s = await show(
+      view({
+        takes: [
+          take(1, { chosen: true, isNew: true, earlier: true }),
+          take(2, { copiedFrom: { title: 'Cellar', take: 3 } }),
+        ],
+      }),
+    )
+    const game = s.container.querySelector('[data-side="left"] .take-row')?.textContent ?? ''
+    expect(game).not.toContain('new')
+    expect(game).not.toContain('earlier words')
+    const heading = s.container.querySelector('[data-side="right"] .take-row')?.textContent ?? ''
+    const thumb =
+      s.container.querySelector('[data-strip] .image-thumb:nth-child(2)')?.textContent ?? ''
+    expect(heading).toContain('Cellar')
+    expect(thumb).toContain('Cellar')
+    expect(heading).not.toBe(thumb)
+    expect(thumb).not.toContain('FLUX.2 klein')
+  })
+
   it('says it is bringing the take to the look, and cannot be chosen until it is done', async () => {
     const s = await show(view({ takes: [take(5, { look: 'bringing' })] }))
     expect(s.text()).toContain("Bringing to the game's look…")
