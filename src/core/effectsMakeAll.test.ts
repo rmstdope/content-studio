@@ -25,6 +25,7 @@ function row(id: string, over: Partial<EffectRow> = {}): EffectRow {
     status: 'none-yet',
     current: { kind: 'nothing' },
     changed: [],
+    changes: [],
     ...over,
   }
 }

@@ -1,3 +1,4 @@
+import { listPieces, type Change, type Piece } from './whatChanged'
 import type { Chosen } from './lockRead'
 import { z } from 'zod'
 import { FadesSchema, hasFades, type Fades } from './fades'
@@ -179,12 +180,28 @@ export function effectStatus(input: {
 const playChange = (fields: EffectChangedField[]) =>
   fields.find((f) => f === 'now loops' || f === 'no longer loops')
 
+/** What `effectChangedFields` names, each with its old and new value, in the same order. */
+export function effectChanges(lock: EffectLockEntry, now: EffectInputs): Change[] {
+  const then = lock.inputs
+  return effectChangedFields(lock, now).map((field): Change => {
+    if (field === 'description') {
+      return { name: 'the description', was: then.description, now: now.description, wording: true }
+    }
+    if (field === 'length') {
+      return {
+        name: 'the length',
+        was: effectTakeLength(then.seconds),
+        now: effectTakeLength(now.seconds),
+      }
+    }
+    const way = (loops: boolean) => (loops ? 'looping' : 'once')
+    return { name: 'how it plays', was: way(!now.loops), now: way(Boolean(now.loops)) }
+  })
+}
+
 /** The first line of the box saying what changed since the take was chosen. */
-export function effectChangedLine(fields: EffectChangedField[]): string {
-  const play = playChange(fields)
-  const named = fields.filter((f) => f === 'description' || f === 'length').join(' and ')
-  const what = !play ? named : named ? `${named}, and ${play}` : play
-  return `Changed since its take was chosen: ${what}.`
+export function effectChangedPieces(changes: Change[]): Piece[] {
+  return [{ text: 'Changed since its take was chosen: ' }, ...listPieces(changes), { text: '.' }]
 }
 
 /** The rest of that box: what the game plays meanwhile, and what to do. */
@@ -197,9 +214,11 @@ export function effectChangedAdvice(fields: EffectChangedField[]): string {
   if (play === 'no longer loops') {
     return `${meanwhile} Make more takes that play once. A take made to loop runs to the full length instead of ending with its sound.`
   }
-  return effectAcceptable(fields)
-    ? `${meanwhile} Make more takes to hear the new description, or Accept to count the chosen take as up to date.`
-    : `${meanwhile} Make more takes to hear the new length. A changed length needs a new take.`
+  const heard = fields.filter((f) => f === 'description' || f === 'length').join(' and ')
+  const then = effectAcceptable(fields)
+    ? ', or Accept to count the chosen take as up to date.'
+    : '. A changed length needs a new take.'
+  return `${meanwhile} Make more takes to hear the new ${heard}${then}`
 }
 
 /** The chip on a take made the other way from how the effect plays now, or null when it is the right kind. */

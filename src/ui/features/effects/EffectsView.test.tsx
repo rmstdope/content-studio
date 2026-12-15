@@ -46,6 +46,7 @@ const row = (id: string, extra: Partial<EffectRow> = {}): EffectRow => ({
   status: 'none-yet',
   current: { kind: 'nothing' },
   changed: [],
+  changes: [],
   ...extra,
 })
 
