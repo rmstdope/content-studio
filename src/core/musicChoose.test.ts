@@ -7,7 +7,6 @@ import {
   acceptable,
   tracksDone,
   changedAdvice,
-  changedPieces,
   trackChanges,
   chosenLine,
   inTheGame,
@@ -17,7 +16,7 @@ import {
   type LockEntry,
 } from './musicChoose'
 import { MUSIC_MODEL, type TakeInputs } from './musicTake'
-import { piecesText } from './whatChanged'
+import { changedPieces, piecesText } from './whatChanged'
 
 const inputs: TakeInputs = { brief: 'calm', kind: 'loop', seconds: 80, bpm: 84, key: 'D major' }
 

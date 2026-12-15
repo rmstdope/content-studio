@@ -1,7 +1,7 @@
 import { useAfterSaved } from '../../useAfterSaved'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { acceptable, changedAdvice, changedPieces } from '../../../core/musicChoose'
-import { Pieces } from '../../components/Pieces'
+import { acceptable, changedAdvice } from '../../../core/musicChoose'
+import { ChangedBox } from '../../components/ChangedBox'
 import { fadesLine, heardAs } from '../../../core/fades'
 import { trackFor, type MusicListSummary, type TrackRow } from '../../../core/music'
 import {
@@ -284,37 +284,14 @@ export function TakesPanel({
         </div>
       ))}
       {track.status === 'changed' && (
-        <div className="warnbox" role="status">
-          <strong>
-            <Pieces pieces={changedPieces(track.changes)} />
-          </strong>{' '}
-          <span className="muted small">{changedAdvice(track.changed)}</span>{' '}
-          {acceptable(track.changed) && (
-            <div className="warnbox-actions">
-              <button
-                type="button"
-                className="btn btn-small"
-                {...off(accept.isPending && WAIT_FOR_CHANGE)}
-                onClick={() => {
-                  actions.press('accept')
-                  accept.mutate()
-                }}
-              >
-                Accept
-              </button>{' '}
-              {accept.data && !accept.data.ok && actions.shows('accept') && (
-                <span className="adopt-error">
-                  {'message' in accept.data
-                    ? accept.data.message
-                    : 'The project file could not be read, so nothing was changed.'}
-                </span>
-              )}
-              {accept.error && actions.shows('accept') && (
-                <span className="adopt-error">{accept.error.message}</span>
-              )}
-            </div>
-          )}
-        </div>
+        <ChangedBox
+          changes={track.changes}
+          advice={changedAdvice(track.changed)}
+          canAccept={acceptable(track.changed)}
+          accept={accept}
+          wait={WAIT_FOR_CHANGE}
+          unaccepted="The project file could not be read, so nothing was changed."
+        />
       )}
       <InTheGame
         track={track}

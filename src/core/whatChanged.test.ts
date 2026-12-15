@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import {
+  changedAdviceText,
+  changedPieces,
+  lengthRefusal,
   listPieces,
   piecesText,
   rowPieces,
@@ -130,5 +133,30 @@ describe('a changed wording', () => {
 
   it('keeps one line', () => {
     expect(wordsText('a\n b')).toBe('a b')
+  })
+})
+
+describe('the box saying what changed since a take was chosen', () => {
+  it('opens with the changes, worded as a sentence', () => {
+    expect(piecesText(changedPieces([size]))).toBe(
+      'Changed since its take was chosen: the size, 1280×720 → 1920×1080.',
+    )
+  })
+
+  it('says what the game plays meanwhile, and offers Accept only when it can be', () => {
+    expect(changedAdviceText('brief', true)).toBe(
+      'The game plays the chosen take until you choose another. Make more takes to hear the new brief, or Accept to count the chosen take as up to date.',
+    )
+    expect(changedAdviceText('length', false)).toBe(
+      'The game plays the chosen take until you choose another. Make more takes to hear the new length. A changed length needs a new take.',
+    )
+  })
+
+  it('refuses a changed length naming what has it, the old and the new', () => {
+    const show = (s: number) => `${s} s`
+    expect(lengthRefusal('track', 60, 90, show)).toBe(
+      'A changed length cannot be accepted: the take was made 60 s long and the track is now 90 s. It needs a new take.',
+    )
+    expect(lengthRefusal('effect', 1, 2, show)).toContain('the effect is now 2 s')
   })
 })

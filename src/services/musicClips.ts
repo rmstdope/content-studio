@@ -10,11 +10,12 @@ import {
   formatMusicLock,
   acceptable,
   changedFields,
-  lengthRefusal,
+  lengthText,
   type LockEntry,
   type MusicLock,
   type MusicManifest,
 } from '../core/musicChoose'
+import { lengthRefusal } from '../core/whatChanged'
 import { MUSIC_MODEL, type BoardTake, type TakeInputs } from '../core/musicTake'
 import { resolveInRoot } from '../core/paths'
 import { MUSIC_LOCK_FILE, type MusicConfig, type Problem } from '../core/project'
@@ -278,7 +279,7 @@ export async function acceptChange({
       if (!acceptable(changed)) {
         return {
           ok: false,
-          message: lengthRefusal(entry.inputs.seconds, now.seconds),
+          message: lengthRefusal('track', entry.inputs.seconds, now.seconds, lengthText),
         }
       }
       lock[id] = {

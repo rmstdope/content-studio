@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { TakeInputs } from './musicTake'
 import type { TrackRow } from './music'
-import { lengthsText, listPieces, type Change, type Piece } from './whatChanged'
+import { changedAdviceText, lengthsText, type Change } from './whatChanged'
 
 /**
  * What a chosen take was made from, as the lock file holds it: the brief as `text`. Read as the
@@ -146,12 +146,6 @@ export function lengthText(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
-/** Why a changed length cannot be accepted, with the old and the new length. */
-export function lengthRefusal(was: number, now: number): string {
-  const text = lengthsText(was, now, lengthText)
-  return `A changed length cannot be accepted: the take was made ${text.was} long and the track is now ${text.now}. It needs a new take.`
-}
-
 /** What `changedFields` names, each with its old and new value, in the same order. */
 export function trackChanges(lock: LockEntry, now: TakeInputs): Change[] {
   const then = lock.inputs
@@ -174,19 +168,12 @@ export function trackChanges(lock: LockEntry, now: TakeInputs): Change[] {
   })
 }
 
-/** The first line of the box saying what changed since the take was chosen. */
-export function changedPieces(changes: Change[]): Piece[] {
-  return [{ text: 'Changed since its take was chosen: ' }, ...listPieces(changes), { text: '.' }]
-}
-
 /** The rest of that box: what the game plays meanwhile, and what to do. */
 export function changedAdvice(fields: ChangedField[]): string {
   const names: string[] = fields.map((field) => NAMES[field].replace('the ', ''))
-  const heard = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
-  const then = acceptable(fields)
-    ? ', or Accept to count the chosen take as up to date.'
-    : '. A changed length needs a new take.'
-  return `The game plays the chosen take until you choose another. Make more takes to hear the new ${heard}${then}`
+  const heard =
+    names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
+  return changedAdviceText(heard, acceptable(fields))
 }
 
 /** The words of a status chip. */

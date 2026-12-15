@@ -4,7 +4,6 @@ import {
   effectAcceptable,
   effectChangedAdvice,
   effectChangedFields,
-  effectChangedPieces,
   effectChanges,
   effectInTheGame,
   effectMakingStatus,
@@ -24,7 +23,7 @@ import {
   effectFadesOf,
   type EffectLockEntry,
 } from './effectTakes'
-import { piecesText } from './whatChanged'
+import { changedPieces, piecesText } from './whatChanged'
 
 const lock: EffectLockEntry = {
   fp: 'a'.repeat(16),
@@ -57,7 +56,7 @@ describe('what changed since a take was chosen', () => {
   })
 
   const line = (over: Partial<typeof now> & { loops?: boolean }) =>
-    piecesText(effectChangedPieces(effectChanges(lock, { ...now, ...over })))
+    piecesText(changedPieces(effectChanges(lock, { ...now, ...over })))
   const head = 'Changed since its take was chosen:'
 
   it('gives the description and the length old and new', () => {
@@ -108,7 +107,7 @@ describe('how an effect plays, once or looping', () => {
   it('says how it plays, old and new', () => {
     const head = 'Changed since its take was chosen:'
     const said = (over: object, was = lock) =>
-      piecesText(effectChangedPieces(effectChanges(was, { ...now, ...over })))
+      piecesText(changedPieces(effectChanges(was, { ...now, ...over })))
     expect(said({ loops: true })).toBe(`${head} how it plays, once → looping.`)
     const looping = { ...lock, inputs: { ...lock.inputs, loops: true } }
     expect(said({}, looping)).toBe(`${head} how it plays, looping → once.`)
