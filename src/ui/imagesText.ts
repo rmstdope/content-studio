@@ -351,7 +351,10 @@ export function lookNoticeText(
   return {
     head: "The game's look changed",
     what: changed.length ? ` (${joined(changed)})` : '',
-    rest: `${still} Nothing needs making again.`,
+    // Bringing an image to the new look cannot give it another size: that needs a new take.
+    rest: changed.includes("an image's size")
+      ? `${still} Bringing them does not change the size: a changed size needs a new take.`
+      : `${still} Nothing needs making again.`,
   }
 }
 
