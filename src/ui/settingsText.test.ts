@@ -30,6 +30,12 @@ describe('what the effect box says', () => {
     )
   })
 
+  it('says both voices for exactly two', () => {
+    expect(said(clips('all', 4, 2))[1]).toContain(
+      "They're every clip in Part 1 and Part 2, in both voices.",
+    )
+  })
+
   it('uses the singular for one', () => {
     expect(said(clips('fish', 1, 1, [2]))[1]).toBe(
       "1 narration clip will be out of date. It's the clip of the Fish voice, in Part 2. It will show as needing a new take; nothing is made again until you make it.",
