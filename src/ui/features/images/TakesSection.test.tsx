@@ -1729,6 +1729,27 @@ describe('a take’s picture', () => {
       expect(fresh.container.querySelector(where)?.textContent).not.toContain('Old look')
   })
 
+  it('keeps what each label leaves out: In the game shows no new or earlier words, and a copy’s caption is shorter in the strip (as-x54i)', async () => {
+    const s = await show(
+      view({
+        takes: [
+          take(1, { chosen: true, isNew: true, earlier: true }),
+          take(2, { copiedFrom: { title: 'Cellar', take: 3 } }),
+        ],
+      }),
+    )
+    const game = s.container.querySelector('[data-side="left"] .take-row')?.textContent ?? ''
+    expect(game).not.toContain('new')
+    expect(game).not.toContain('earlier words')
+    const heading = s.container.querySelector('[data-side="right"] .take-row')?.textContent ?? ''
+    const thumb =
+      s.container.querySelector('[data-strip] .image-thumb:nth-child(2)')?.textContent ?? ''
+    expect(heading).toContain('Cellar')
+    expect(thumb).toContain('Cellar')
+    expect(heading).not.toBe(thumb)
+    expect(thumb).not.toContain('FLUX.2 klein')
+  })
+
   it('says it is bringing the take to the look, and cannot be chosen until it is done', async () => {
     const s = await show(view({ takes: [take(5, { look: 'bringing' })] }))
     expect(s.text()).toContain("Bringing to the game's look…")
