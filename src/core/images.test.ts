@@ -284,6 +284,18 @@ describe('out of date', () => {
       'the style',
     ])
   })
+
+  it('leaves out the size when the picture was brought to the size the game asks for', () => {
+    const now = { ...made, width: 160, words: 'x' }
+    const brought = { ...made, look: 'at-160' }
+    expect(outOfDateReasons(now, brought, 'at-160')).toEqual(['the words'])
+    expect(
+      outOfDateChanges(now, brought, 'at-160').map((c) => ('name' in c ? c.name : c.note)),
+    ).toEqual(['the words'])
+    expect(outOfDateReasons(now, brought, 'at-200')).toEqual(['the words', 'the size'])
+    expect(outOfDateReasons(now, made, 'at-160')).toEqual(['the words', 'the size'])
+    expect(outOfDateReasons(now, brought, null)).toEqual(['the words', 'the size'])
+  })
 })
 
 describe('what an image’s out-of-date notice says changed', () => {

@@ -1545,7 +1545,8 @@ describe('bringing everything to a new look', () => {
     const s = await chosenImages()
     resizeInn(s.root)
     expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
-    expect((await s.row('inn')).reasons).toEqual(['the size'])
+    // Take 1 was brought to the size the game asks for, so choosing it leaves nothing out of date.
+    expect((await s.row('inn')).reasons).toEqual([])
     expect(JSON.parse(s.read(LOCK)).inn.inputs).toMatchObject({
       width: 320,
       height: 200,
@@ -1827,7 +1828,7 @@ describe('adding a fine-tuned take', () => {
     const board = JSON.parse(read('content-studio/cache/images/inn.json'))
     expect(board.takes[2].madeFrom).toEqual(board.takes[1].madeFrom)
   })
-  it('of the chosen take after an accept, still shows a size changed since as the only reason', async () => {
+  it('of the chosen take after an accept and a resize, is up to date: choosing brings the take to the size', async () => {
     const { takes, file, row, settled, root } = setup()
     await takes.make(file, 'inn', { count: 1 })
     await settled('inn')
@@ -1843,7 +1844,7 @@ describe('adding a fine-tuned take', () => {
     )
     expect(await takes.addTake(file, 'inn', { ...made, from: 1 })).toEqual({ ok: true, n: 2 })
     expect(await takes.choose(file, 'inn', 2)).toEqual({ ok: true })
-    expect((await row()).reasons).toEqual(['the size'])
+    expect((await row()).reasons).toEqual([])
   })
   it('is null for an image the game does not list', async () => {
     const { takes, file } = setup()
@@ -1922,7 +1923,7 @@ describe('going back to an accepted take', () => {
     expect((await row()).reasons).toEqual([])
   })
 
-  it('shows a size changed since the accept as the only reason, with nothing to accept', async () => {
+  it('accepts a words change on a take brought to a new size, never refusing for the size', async () => {
     const { takes, file, root, row } = await acceptedOne()
     await takes.choose(file, 'inn', 2)
     writeFileSync(
@@ -1933,8 +1934,25 @@ describe('going back to an accepted take', () => {
       ]),
     )
     await takes.choose(file, 'inn', 1)
-    expect((await row()).reasons).toEqual(['the size'])
-    expect(await takes.accept(file, 'inn')).toMatchObject({ ok: false })
+    await setImageWords(file, 'inn', 'a very high inn')
+    const changes = (await row()).changes.map((c) => ('name' in c ? c.name : c.note))
+    expect(changes).not.toContain('the size')
+    expect(await takes.accept(file, 'inn')).toEqual({ ok: true })
+    expect((await row()).reasons).toEqual([])
+  })
+
+  it('shows nothing changed after a resize once the take is chosen, brought to the size', async () => {
+    const { takes, file, root, row } = await acceptedOne()
+    await takes.choose(file, 'inn', 2)
+    writeFileSync(
+      join(root, 'tts/act1/images.json'),
+      JSON.stringify([
+        { ...inn, text: 'a high inn', width: 160 },
+        { ...inn, id: 'hall', title: 'Hall' },
+      ]),
+    )
+    await takes.choose(file, 'inn', 1)
+    expect((await row()).reasons).toEqual([])
   })
 
   it('leaves a take never accepted out of date for everything', async () => {
