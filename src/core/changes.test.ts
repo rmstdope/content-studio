@@ -1,127 +1,229 @@
 import { describe, expect, it } from 'bun:test'
-import { listPieces, piecesText, rowPieces, wordsText, type Change, type Piece } from './changes'
+import { projectJson } from '../../test/helpers'
+import { groupChanges, parsePorcelain, projectPaths } from './changes'
+import { ProjectSchema } from './project'
 
-/** The text with each marked piece between asterisks. */
-const marked = (pieces: Piece[]) => pieces.map((p) => (p.mark ? `*${p.text}*` : p.text)).join('')
+const project = ProjectSchema.parse(projectJson())
 
-const size: Change = { name: 'the size', was: '1280×720', now: '1920×1080' }
-const words = (was: string | null, now: string): Change => ({
-  name: 'the words',
-  was,
-  now,
-  wording: true,
+describe('parsePorcelain', () => {
+  it('reads git status --porcelain -z, renames included', () => {
+    const text = [
+      ' M content-studio/narration/cast.json',
+      '?? content-studio/narration/act1.edits.json',
+      'A  audio/act1/a.mp3',
+      ' D audio/act1/old.mp3',
+      'R  audio/act1/new.mp3',
+      'audio/act1/was.mp3',
+      'MM content-studio.json',
+      '',
+    ].join('\0')
+    expect(parsePorcelain(text)).toEqual([
+      { path: 'content-studio/narration/cast.json', change: 'modified' },
+      { path: 'content-studio/narration/act1.edits.json', change: 'new' },
+      { path: 'audio/act1/a.mp3', change: 'new' },
+      { path: 'audio/act1/old.mp3', change: 'deleted' },
+      { path: 'audio/act1/new.mp3', change: 'renamed', from: 'audio/act1/was.mp3' },
+      { path: 'content-studio.json', change: 'modified' },
+    ])
+  })
+
+  it('marks conflicts, and reads a file added then deleted as deleted', () => {
+    const text = [
+      'UU content-studio/narration/act1.lock.json',
+      'AA content-studio/narration/cast.json',
+      'AD audio/act1/a.mp3',
+      '',
+    ].join('\0')
+    expect(parsePorcelain(text).map((c) => c.change)).toEqual(['conflict', 'conflict', 'deleted'])
+  })
+
+  it('gives paths from the project root, renames included', () => {
+    const text = [
+      'R  game/audio/act1/new.mp3',
+      'game/audio/act1/was.mp3',
+      ' M game/content-studio/narration/cast.json',
+      '',
+    ].join('\0')
+    expect(parsePorcelain(text, 'game/')).toEqual([
+      { path: 'audio/act1/new.mp3', change: 'renamed', from: 'audio/act1/was.mp3' },
+      { path: 'content-studio/narration/cast.json', change: 'modified' },
+    ])
+  })
+
+  it('reads nothing as no changes', () => {
+    expect(parsePorcelain('')).toEqual([])
+  })
 })
 
-describe('a changed value', () => {
-  it('reads name, old → new', () => {
-    expect(piecesText(listPieces([size]))).toBe('the size, 1280×720 → 1920×1080')
-  })
-
-  it('says not known when the old value was never kept', () => {
-    expect(piecesText(listPieces([{ name: 'the tempo', was: null, now: '84 BPM' }]))).toBe(
-      'the tempo, not known → 84 BPM',
-    )
-  })
-})
-
-describe('several changes', () => {
-  const tempo: Change = { name: 'the tempo', was: '72', now: '84 BPM' }
-  const key: Change = { name: 'the key', was: 'D minor', now: 'F major' }
-
-  it('joins them as "a, b, and c" since each holds a comma', () => {
-    expect(piecesText(listPieces([size, tempo, key]))).toBe(
-      'the size, 1280×720 → 1920×1080, the tempo, 72 → 84 BPM, and the key, D minor → F major',
-    )
-    expect(piecesText(listPieces([size, tempo]))).toBe(
-      'the size, 1280×720 → 1920×1080, and the tempo, 72 → 84 BPM',
-    )
-  })
-
-  it('joins plain notes as "a and b", and a note after a value with ", and"', () => {
-    expect(piecesText(listPieces([{ note: 'gulls added' }, { note: 'rain left out' }]))).toBe(
-      'gulls added and rain left out',
-    )
-    expect(piecesText(listPieces([size, { note: 'gulls left out' }]))).toBe(
-      'the size, 1280×720 → 1920×1080, and gulls left out',
-    )
-  })
-
-  it('separates them with semicolons on a row', () => {
-    expect(piecesText(rowPieces([size, key]))).toBe(
-      'the size, 1280×720 → 1920×1080; the key, D minor → F major',
-    )
-  })
-
-  it('names each changed setting under "the settings"', () => {
-    const settings: Change = {
-      name: 'the settings',
-      parts: [
-        { name: 'speed', was: '1.0', now: '1.1' },
-        { name: 'stability', was: '0.5', now: '0.6' },
+describe('groupChanges', () => {
+  it('puts each changed file with the project, the cast or its part', () => {
+    const groups = groupChanges(project, 'content-studio.json', [
+      { path: 'content-studio.json', change: 'modified' },
+      { path: 'content-studio/narration/cast.json', change: 'modified' },
+      { path: 'content-studio/narration/act1.edits.json', change: 'new' },
+      { path: 'content-studio/narration/act1.lock.json', change: 'modified' },
+      { path: 'audio/act1/manifest.json', change: 'modified' },
+      { path: 'audio/act1/a.mp3', change: 'new' },
+      { path: 'audio/act1/b.mp3', change: 'modified' },
+      { path: 'audio/act2/c.mp3', change: 'deleted' },
+    ])
+    expect(groups.total).toBe(8)
+    expect(groups.project.map((c) => c.path)).toEqual([
+      'content-studio.json',
+      'content-studio/narration/cast.json',
+    ])
+    expect(groups.parts[0]).toMatchObject({
+      id: 'act1',
+      files: [
+        { path: 'content-studio/narration/act1.edits.json', role: 'cues', change: 'new' },
+        { path: 'content-studio/narration/act1.lock.json', role: 'lock', change: 'modified' },
+        { path: 'audio/act1/manifest.json', role: 'manifest', change: 'modified' },
       ],
-    }
-    expect(piecesText(rowPieces([settings]))).toBe(
-      'the settings, speed 1.0 → 1.1, stability 0.5 → 0.6',
+      clips: { new: 1, modified: 1, deleted: 0, renamed: 0 },
+    })
+    expect(groups.parts[1]).toMatchObject({ id: 'act2', files: [], clips: { deleted: 1 } })
+  })
+
+  it('matches paths written with ./ or doubled slashes in the project file', () => {
+    const odd = ProjectSchema.parse(
+      projectJson({
+        narration: {
+          ...(projectJson().narration as object),
+          from: { part: './tts//{part}/script.json' },
+        },
+      }),
     )
+    const groups = groupChanges(odd, 'content-studio.json', [
+      { path: 'content-studio/narration/cast.json', change: 'modified' },
+      { path: 'tts/act1/script.json', change: 'new' },
+    ])
+    expect(groups.total).toBe(2)
+  })
+
+  it('leaves out parts without changes', () => {
+    expect(groupChanges(project, 'content-studio.json', []).parts).toEqual([])
   })
 })
 
-describe('a changed wording', () => {
-  it('shows a short wording whole with the changed words marked', () => {
-    expect(marked(listPieces([words('Back to the boat!', 'Back to the boats!')]))).toBe(
-      'the words, “Back to the *boat*!” → “Back to the *boats*!”',
+describe('projectPaths', () => {
+  it('lists the project’s own paths, normalised, each part’s clips as a folder', () => {
+    const paths = projectPaths(project, 'content-studio.json')
+    expect(paths.own).toEqual(['content-studio.json', 'content-studio/narration/cast.json'])
+    expect(paths.parts[0]).toEqual({
+      id: 'act1',
+      title: 'Act I',
+      files: {
+        'tts/act1/script.json': 'dialog',
+        'content-studio/narration/act1.edits.json': 'cues',
+        'content-studio/narration/act1.lock.json': 'lock',
+        'audio/act1/manifest.json': 'manifest',
+      },
+      clips: ['audio/act1/'],
+    })
+  })
+})
+
+describe('projectPaths with several languages', () => {
+  it('lists every language’s files and clips folder', () => {
+    const many = ProjectSchema.parse(
+      projectJson({
+        languages: ['en', 'sv'],
+        narration: {
+          ...(projectJson().narration as object),
+          from: { part: 'tts/{part}/{language}/script.json' },
+          clips: 'audio/{part}/{language}',
+          manifest: 'audio/{part}/{language}/manifest.json',
+        },
+      }),
     )
+    const part = projectPaths(many, 'content-studio.json').parts[0]!
+    expect(part.clips).toEqual(['audio/act1/en/', 'audio/act1/sv/'])
+    expect(Object.keys(part.files)).toContain('tts/act1/sv/script.json')
+    expect(Object.keys(part.files)).toHaveLength(8)
+  })
+})
+
+describe('the music files in the changes', () => {
+  const withMusic = ProjectSchema.parse(
+    projectJson({
+      music: {
+        from: { part: 'tts/{part}/music.json', shared: 'tts/stingers.json' },
+        clips: 'web/audio/music',
+        manifest: 'web/audio/music/manifest.json',
+      },
+    }),
+  )
+
+  it('lists the music files by role and counts the music clips', () => {
+    const groups = groupChanges(withMusic, 'content-studio.json', [
+      { path: 'tts/act1/music.json', change: 'modified' },
+      { path: 'tts/stingers.json', change: 'new' },
+      { path: 'content-studio/music/edits.json', change: 'modified' },
+      { path: 'content-studio/music/lock.json', change: 'modified' },
+      { path: 'web/audio/music/manifest.json', change: 'modified' },
+      { path: 'web/audio/music/a.mp3', change: 'new' },
+      { path: 'web/audio/music/b.mp3', change: 'modified' },
+      { path: 'web/audio/music/notes.txt', change: 'new' },
+    ])
+    expect(groups.total).toBe(7)
+    expect(groups.music?.files.map((f) => [f.path, f.role])).toEqual([
+      ['tts/act1/music.json', 'list'],
+      ['tts/stingers.json', 'list'],
+      ['content-studio/music/edits.json', 'briefs'],
+      ['content-studio/music/lock.json', 'lock'],
+      ['web/audio/music/manifest.json', 'manifest'],
+    ])
+    expect(groups.music?.clips).toMatchObject({ new: 1, modified: 1, deleted: 0 })
   })
 
-  it('marks a run of changed words as one', () => {
-    expect(marked(listPieces([words('weary', 'whispered, tense')]))).toBe(
-      'the words, “*weary*” → “*whispered, tense*”',
-    )
+  it('does not count the hidden file an encode is writing as a clip', () => {
+    const groups = groupChanges(withMusic, 'content-studio.json', [
+      { path: 'web/audio/music/.hall.1234.mp3', change: 'new' },
+    ])
+    expect(groups.music).toBeNull()
   })
 
-  it('cuts a long wording to four words either side of the first change', () => {
-    const was =
-      'A wide view of a calm harbour at dawn, gulls over the masts, boats tied up along the quay.'
-    const now = was.replace('calm', 'stormy')
-    expect(marked(listPieces([words(was, now)]))).toBe(
-      'the words, “…wide view of a *calm* harbour at dawn, gulls…” → “…wide view of a *stormy* harbour at dawn, gulls…”',
-    )
+  it('has no music group without changes or without a music section', () => {
+    expect(groupChanges(withMusic, 'content-studio.json', []).music).toBeNull()
+    expect(groupChanges(project, 'content-studio.json', []).music).toBeNull()
   })
 
-  it('adds "and more" when another change lies further on', () => {
-    const was =
-      'A wide view of a calm harbour at dawn, gulls over the masts, boats tied up along the quay.'
-    const now = was.replace('calm', 'stormy').replace('quay', 'pier')
-    expect(piecesText(listPieces([words(was, now)]))).toEndWith('harbour at dawn, gulls…” and more')
+  it('names the music paths for git to ask about', () => {
+    const paths = projectPaths(withMusic, 'content-studio.json')
+    expect(paths.music?.clips).toBe('web/audio/music/')
+    expect(Object.keys(paths.music!.files)).toContain('content-studio/music/lock.json')
+    expect(projectPaths(project, 'content-studio.json').music).toBeNull()
+  })
+})
+
+describe('the images files in the changes', () => {
+  const withImages = ProjectSchema.parse(
+    projectJson({
+      images: {
+        from: { part: 'tts/{part}/images.json' },
+        clips: 'web/public/images/generated',
+        manifest: 'web/public/images/generated/manifest.json',
+      },
+    }),
+  )
+
+  it('lists the images files by role', () => {
+    const groups = groupChanges(withImages, 'content-studio.json', [
+      { path: 'tts/act1/images.json', change: 'modified' },
+      { path: 'content-studio/images/edits.json', change: 'modified' },
+      { path: 'content-studio/images/lock.json', change: 'modified' },
+      { path: 'images/style.json', change: 'new' },
+    ])
+    expect(groups.total).toBe(3)
+    expect(groups.images?.files.map((f) => [f.path, f.role])).toEqual([
+      ['tts/act1/images.json', 'images'],
+      ['content-studio/images/edits.json', 'edits'],
+      ['content-studio/images/lock.json', 'lock'],
+    ])
   })
 
-  it('cuts both sides at the same place when words were only added', () => {
-    const was = 'one two three four five six seven eight nine ten eleven twelve thirteen'
-    const now = 'one two three four five six EXTRA seven eight nine ten eleven twelve thirteen'
-    expect(marked(listPieces([words(was, now)]))).toBe(
-      'the words, “…three four five six seven eight nine ten…” → “…three four five six *EXTRA* seven eight nine ten…”',
-    )
-  })
-
-  it('cuts a rewritten stretch that is itself long', () => {
-    const was = Array.from({ length: 30 }, (_, i) => `a${i}`).join(' ')
-    const now = Array.from({ length: 30 }, (_, i) => `b${i}`).join(' ')
-    expect(piecesText(listPieces([words(was, now)]))).toContain('a11…” → “b0')
-  })
-
-  it('shows the new wording unmarked when the old one is not known', () => {
-    expect(marked(listPieces([words(null, 'Mind the nets, they’re still drying.')]))).toBe(
-      'the words, not known → “Mind the nets, they’re still drying.”',
-    )
-  })
-
-  it('says none for a wording that is not there', () => {
-    expect(piecesText(listPieces([words('', 'rain on the roof')]))).toBe(
-      'the words, none → “rain on the roof”',
-    )
-  })
-
-  it('keeps one line', () => {
-    expect(wordsText('a\n b')).toBe('a b')
+  it('has no images group without changes or without an images section', () => {
+    expect(groupChanges(withImages, 'content-studio.json', []).images).toBeNull()
+    expect(groupChanges(project, 'content-studio.json', []).images).toBeNull()
   })
 })

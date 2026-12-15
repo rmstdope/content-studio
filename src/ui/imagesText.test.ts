@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import {
-  acceptedLineText,
+  acceptedLinePieces,
   acceptFailedText,
-  leftOutOfDateText,
-  sizeStillOutText,
+  leftOutOfDatePieces,
+  sizeStillOutPieces,
   undoAcceptFailedText,
   areaRowWhy,
   imageMakeWhy,
@@ -24,7 +24,7 @@ import {
   lookNoticeText,
   makeTakesText,
   modelCaption,
-  outOfDateText,
+  outOfDatePieces,
   paletteText,
   takeCountText,
   unchooseNote,
@@ -53,9 +53,17 @@ import {
   setAsideSentence,
   setAsideTitle,
 } from './imagesText'
+import { piecesText, type Change, type Piece } from '../core/whatChanged'
 import type { SetAsideQuestion } from '../core/imagePatches'
 import { parseRoute, routeHref } from './route'
 import { openWorkspace } from './sidebarActs'
+
+/** Changes with old and new values, as the studio sends them. */
+const WORDS: Change = { name: 'the words', was: 'calm', now: 'stormy', wording: true }
+const SIZE: Change = { name: 'the size', was: '1280×720', now: '1920×1080' }
+const STYLE: Change = { name: 'the style', was: 'muted', now: 'bright', wording: true }
+const ACT: Change = { name: 'the act style', was: 'foggy', now: 'sunlit', wording: true }
+const text = (pieces: Piece[]) => piecesText(pieces)
 
 describe('the images words', () => {
   it('says how many are finished', () => {
@@ -67,20 +75,20 @@ describe('the images words', () => {
     // Which are chosen is not known while the lock cannot be read: no count to give.
     expect(finishedLine('Act I', 4, null)).toBe('The images the game asks for in Act I.')
   })
-  it('names what an out-of-date image changed, joined with "and"', () => {
-    expect(outOfDateText(['the words'], 'Act I')).toBe(
-      'Out of date since it was chosen: the words.',
+  it('says what an out-of-date image changed, old and new', () => {
+    expect(text(outOfDatePieces([SIZE], 'Act I'))).toBe(
+      'Out of date since it was chosen: the size, 1280×720 → 1920×1080.',
     )
-    expect(outOfDateText(['the words', 'the size'], 'Act I')).toBe(
-      'Out of date since it was chosen: the words and the size.',
+    expect(text(outOfDatePieces([SIZE, WORDS], 'Act I'))).toBe(
+      'Out of date since it was chosen: the size, 1280×720 → 1920×1080, and the words, “calm” → “stormy”.',
     )
-    expect(outOfDateText(['the words', 'the size', 'the style'], 'Act I')).toBe(
-      'Out of date since it was chosen: the words, the size and the style.',
+    expect(text(outOfDatePieces([STYLE], 'Act I'))).toBe(
+      'Out of date since it was chosen: the image style, “muted” → “bright”.',
     )
   })
   it('names the act’s style with the act’s name', () => {
-    expect(outOfDateText(['the words', 'the act style'], 'Act IV')).toBe(
-      "Out of date since it was chosen: the words and Act IV's style.",
+    expect(text(outOfDatePieces([ACT], 'Act IV'))).toBe(
+      "Out of date since it was chosen: Act IV's style, “foggy” → “sunlit”.",
     )
   })
   it('joins what changed with and', () => {
@@ -167,14 +175,16 @@ describe('the words of an image several acts list', () => {
   })
   it('names the act style change when a picture is out of date because of it', () => {
     const change = (now: string | null, was: string | null) => ({ now, was })
-    expect(outOfDateText(['the act style'], 'Act I', change('Act III', 'Act I'))).toBe(
-      "Out of date since it was chosen: Act III's style instead of Act I's.",
+    const lead = 'Out of date since it was chosen: '
+    const values = ', “foggy” → “sunlit”.'
+    expect(text(outOfDatePieces([ACT], 'Act I', change('Act III', 'Act I')))).toBe(
+      `${lead}Act III's style instead of Act I's${values}`,
     )
-    expect(outOfDateText(['the act style'], 'Act I', change(null, 'Act I'))).toBe(
-      "Out of date since it was chosen: Act I's style left out.",
+    expect(text(outOfDatePieces([ACT], 'Act I', change(null, 'Act I')))).toBe(
+      `${lead}Act I's style left out${values}`,
     )
-    expect(outOfDateText(['the words', 'the act style'], 'Act I', change('Act III', null))).toBe(
-      "Out of date since it was chosen: the words and Act III's style.",
+    expect(text(outOfDatePieces([ACT], 'Act I', change(null, null)))).toBe(
+      `${lead}the act style${values}`,
     )
   })
   it('says what the lists disagree about', () => {
@@ -655,26 +665,27 @@ describe('chosenTakeLabel', () => {
 
 describe('the green line after a fine-tune is chosen', () => {
   it('says what was counted as up to date, as the top notice names it', () => {
-    expect(acceptedLineText(['the style'], 6, 'Act 2')).toBe(
-      'Counted as up to date with the image style, which changed after Take 6 was made.',
+    expect(text(acceptedLinePieces([STYLE], 6, 'Act 2'))).toBe(
+      'Counted as up to date with the image style, “muted” → “bright”, which changed after Take 6 was made.',
     )
-    expect(
-      acceptedLineText(['the words', 'the act style'], 6, 'Act 2', { now: 'Act 2', was: 'Act 1' }),
-    ).toBe(
-      "Counted as up to date with the words and Act 2's style instead of Act 1's, which changed after Take 6 was made.",
+    expect(text(acceptedLinePieces([ACT], 6, 'Act 2', { now: 'Act 2', was: 'Act 1' }))).toBe(
+      "Counted as up to date with Act 2's style instead of Act 1's, “foggy” → “sunlit”, which changed after Take 6 was made.",
     )
   })
   it('says what Undo accept left out of date', () => {
-    expect(leftOutOfDateText(['the style'], 'Act 2')).toBe('Left out of date: the image style.')
+    expect(text(leftOutOfDatePieces([WORDS], 'Act 2'))).toBe(
+      'Left out of date: the words, “calm” → “stormy”.',
+    )
   })
   it('says the size needs a new take, and the failures with their reason', () => {
-    expect(sizeStillOutText()).toBe(
-      'It is still out of date: its size changed, which needs a new take.',
+    expect(text(sizeStillOutPieces([WORDS, SIZE]))).toBe(
+      'It is still out of date: the size, 1280×720 → 1920×1080, needs a new take.',
     )
-    expect(acceptFailedText('The lock is broken.', ['the style'], 'Act 2')).toEqual({
-      why: 'It could not be counted as up to date: The lock is broken.',
-      rest: 'It is out of date for the image style; Accept is at the top of the page.',
-    })
+    const failed = acceptFailedText('The lock is broken.', [WORDS], 'Act 2')
+    expect(failed.why).toBe('It could not be counted as up to date: The lock is broken.')
+    expect(text(failed.rest)).toBe(
+      'It is out of date for the words, “calm” → “stormy”; Accept is at the top of the page.',
+    )
     expect(undoAcceptFailedText('changing the takes answered 500')).toBe(
       'It could not be put back out of date: changing the takes answered 500.',
     )

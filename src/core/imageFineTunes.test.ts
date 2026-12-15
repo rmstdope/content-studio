@@ -1,3 +1,5 @@
+import type { Change } from './whatChanged'
+import type { ImageReason } from './images'
 import { describe, expect, test } from 'bun:test'
 import {
   acceptNote,
@@ -157,31 +159,40 @@ describe('fineTuneHistory', () => {
 
 describe('acceptNote', () => {
   const ok = { ok: true as const, take: 7, from: 6, carried: { areas: 0, patches: 0 } }
-  const answer = (rest: object) => ({
+  const changes: Record<string, object> = {
+    'the words': { name: 'the words', was: 'calm', now: 'stormy', wording: true },
+    'the style': { name: 'the style', was: 'muted', now: 'bright', wording: true },
+    'the size': { name: 'the size', was: '1280×720', now: '1920×1080' },
+  }
+  const answer = ({ behind = [], ...rest }: { behind?: string[]; [key: string]: unknown }) => ({
     ...ok,
-    behind: [],
+    behind: behind as ImageReason[],
+    behindChanges: behind.map((b) => changes[b]) as Change[],
     actStyleChange: null,
     accepted: false,
     ...rest,
   })
+  const WORDS = 'the words, “calm” → “stormy”'
+  const STYLE = 'the image style, “muted” → “bright”'
+  const SIZE = 'the size, 1280×720 → 1920×1080'
   test('says what was accepted, and what it was behind', () => {
     expect(acceptNote(answer({ accepted: true, behind: ['the words', 'the style'] }))).toBe(
-      'Accepted: counted as up to date with the words and the style, which changed after Take 6 was made.',
+      `Accepted: counted as up to date with ${WORDS}, and ${STYLE}, which changed after Take 6 was made.`,
     )
   })
   test('says nothing was accepted when the size is behind', () => {
-    expect(acceptNote(answer({ behind: ['the style', 'the size'] }))).toBe(
-      'Not accepted: out of date for the style and the size; a changed size needs a new take.',
+    expect(acceptNote(answer({ behind: ['the size'] }))).toBe(
+      `Not accepted: out of date for ${SIZE}; a changed size needs a new take.`,
     )
   })
   test('says it was not accepted as asked', () => {
     expect(acceptNote(answer({ behind: ['the style'] }))).toBe(
-      'Not accepted as asked: the image is out of date for the style.',
+      `Not accepted as asked: the image is out of date for ${STYLE}.`,
     )
   })
-  test('says why the accept failed', () => {
-    expect(acceptNote(answer({ behind: ['the style'], acceptFailed: 'The lock is broken.' }))).toBe(
-      'Not accepted: The lock is broken. The image is out of date for the style.',
+  test('says why the accept failed, ending it with a full stop', () => {
+    expect(acceptNote(answer({ behind: ['the style'], acceptFailed: 'The lock is broken' }))).toBe(
+      `Not accepted: The lock is broken. The image is out of date for ${STYLE}.`,
     )
   })
   test('has nothing to say when nothing was behind', () => {

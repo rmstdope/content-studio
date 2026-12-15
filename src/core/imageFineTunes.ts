@@ -1,3 +1,4 @@
+import { listPieces, piecesText, type Change } from './whatChanged'
 import { z } from 'zod'
 import { EDIT_MODEL_IDS, type EditModelId, type ImageDownload } from './imageModels'
 import { PatchAreaSchema, type PatchArea } from './imagePatches'
@@ -97,8 +98,13 @@ export function cameAlongLine(
 export function acceptNote(answer: Extract<UseFineTuneAnswer, { ok: true }>): string | null {
   const { behind, from } = answer
   if (behind.length === 0) return null
-  const named =
-    behind.length < 2 ? behind[0] : `${behind.slice(0, -1).join(', ')} and ${behind.at(-1)}`
+  const named = piecesText(
+    listPieces(
+      answer.behindChanges.map((c) =>
+        'name' in c && c.name === 'the style' ? { ...c, name: 'the image style' } : c,
+      ),
+    ),
+  )
   if (answer.accepted) {
     return `Accepted: counted as up to date with ${named}, which changed after Take ${from} was made.`
   }
@@ -106,7 +112,8 @@ export function acceptNote(answer: Extract<UseFineTuneAnswer, { ok: true }>): st
     return `Not accepted: out of date for ${named}; a changed size needs a new take.`
   }
   if (answer.acceptFailed !== undefined) {
-    return `Not accepted: ${answer.acceptFailed} The image is out of date for ${named}.`
+    const why = answer.acceptFailed.replace(/\.*$/, '.')
+    return `Not accepted: ${why} The image is out of date for ${named}.`
   }
   return `Not accepted as asked: the image is out of date for ${named}.`
 }
@@ -175,6 +182,8 @@ export type UseFineTuneAnswer =
       carried: { areas: number; patches: number }
       /** What the new take was behind by when chosen: the words, the size, the styles; none when current. */
       behind: ImageReason[]
+      /** The same, each with its old and new value. */
+      behindChanges: Change[]
       /** The act style's change for a shared image, as the image's row says it, for naming `behind`. */
       actStyleChange: ImageRow['actStyleChange']
       /** The take was counted as up to date in the same step. */

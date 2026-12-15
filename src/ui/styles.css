@@ -2721,6 +2721,16 @@ button.cue-chip[aria-expanded='true'] {
   overflow-wrap: anywhere;
 }
 
+/* A word that differs between an old and a new wording. */
+.changed-mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
 .notice-actions {
   display: flex;
   gap: 8px;

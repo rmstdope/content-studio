@@ -39,15 +39,15 @@ import {
   useUseFineTune,
 } from '../../api'
 import {
-  acceptedLineText,
+  acceptedLinePieces,
   acceptFailedText,
   FINE_TUNE_MARK_LEAD,
   FINE_TUNE_NO_MARK,
   FINE_TUNE_WHOLE,
   MARK_WHOLE_LINK,
   IMAGES_LOCK_WHY,
-  leftOutOfDateText,
-  sizeStillOutText,
+  leftOutOfDatePieces,
+  sizeStillOutPieces,
   undoAcceptFailedText,
   JUST_FINISHED,
   modelMissingWhy,
@@ -55,6 +55,7 @@ import {
   STYLE_BROKEN_WHY,
   WAIT_FOR_CHANGE,
 } from '../../imagesText'
+import { Pieces } from '../../components/Pieces'
 import { progressOf } from '../../musicTakesText'
 import { off } from '../../off'
 import { Problems } from '../../components/Problems'
@@ -134,24 +135,40 @@ function CameAccepted({
     now: actNameOf(answer.actStyleChange.now),
     was: actNameOf(answer.actStyleChange.was),
   }
-  if (answer.behind.includes('the size')) return <span>{sizeStillOutText()}</span>
-  if (answer.acceptFailed !== undefined) {
-    const failed = acceptFailedText(answer.acceptFailed, answer.behind, actName, change)
+  const changes = answer.behindChanges
+  if (answer.behind.includes('the size'))
     return (
       <span>
-        <span className="adopt-error">{failed.why}</span> {failed.rest}
+        <Pieces pieces={sizeStillOutPieces(changes)} />
+      </span>
+    )
+  if (answer.acceptFailed !== undefined) {
+    const failed = acceptFailedText(answer.acceptFailed, changes, actName, change)
+    return (
+      <span>
+        <span className="adopt-error">{failed.why}</span> <Pieces pieces={failed.rest} />
       </span>
     )
   }
   if (!answer.accepted) return null
-  if (undone) return <span>{leftOutOfDateText(answer.behind, actName, change)}</span>
+  if (undone)
+    return (
+      <span>
+        <Pieces pieces={leftOutOfDatePieces(changes, actName, change)} />
+      </span>
+    )
   return (
     <>
-      <span>{acceptedLineText(answer.behind, answer.from, actName, change)}</span>
+      <span>
+        <Pieces pieces={acceptedLinePieces(changes, answer.from, actName, change)} />
+      </span>
       {undoError !== null && (
-        <span className="adopt-error">
-          {unlessStopped(undoError, undoAcceptFailedText(undoError))}
-        </span>
+        <>
+          {' '}
+          <span className="adopt-error">
+            {unlessStopped(undoError, undoAcceptFailedText(undoError))}
+          </span>
+        </>
       )}
     </>
   )
@@ -511,7 +528,7 @@ export function FineTunePanel({
       {cameHere && (
         <section className="notice notice-ok" aria-label="Fine-tune used" role="status">
           <div className="notice-text">
-            <strong>{cameAlongLine(cameHere.take, cameHere.carried, cameHere.from)}</strong>
+            <strong>{cameAlongLine(cameHere.take, cameHere.carried, cameHere.from)}</strong>{' '}
             {cameHere.behind.length > 0 && (
               <CameAccepted
                 answer={cameHere}

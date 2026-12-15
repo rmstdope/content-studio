@@ -19,7 +19,8 @@ import {
 import { imageJobTabs, type ImageJob } from '../../imageJobs'
 import { shortTitle } from '../../format'
 import { off } from '../../off'
-import { outOfDateText, WAIT_FOR_CHANGE } from '../../imagesText'
+import { outOfDatePieces, WAIT_FOR_CHANGE, type ActStyleNames } from '../../imagesText'
+import { Pieces } from '../../components/Pieces'
 import { pagerFor } from '../../pager'
 import { routeHref } from '../../route'
 import { ActStyleBox } from './ActStyleBox'
@@ -56,14 +57,16 @@ function OutOfDateNotice({
   /** The act's short name, for its style among the reasons. */
   actName: string
   /** A shared image's change of act style, by the acts' names. */
-  change: Parameters<typeof outOfDateText>[2]
+  change: ActStyleNames | null
 }) {
   const accept = useAcceptImageChange(row.id)
   const canAccept = acceptableReasons(row.reasons)
   return (
     <section className="notice notice-warn">
       <div className="notice-text">
-        <strong>{outOfDateText(row.reasons, actName, change)}</strong>
+        <strong>
+          <Pieces pieces={outOfDatePieces(row.changes, actName, change)} />
+        </strong>{' '}
         <span>
           The game shows the chosen image until you choose another.{' '}
           {canAccept
@@ -71,9 +74,17 @@ function OutOfDateNotice({
             : 'A changed size needs a new take.'}
         </span>
         {accept.data && !accept.data.ok && 'message' in accept.data && (
-          <span className="adopt-error">{accept.data.message}</span>
+          <>
+            {' '}
+            <span className="adopt-error">{accept.data.message}</span>
+          </>
         )}
-        {accept.error && <span className="adopt-error">{accept.error.message}</span>}
+        {accept.error && (
+          <>
+            {' '}
+            <span className="adopt-error">{accept.error.message}</span>
+          </>
+        )}
       </div>
       {canAccept && (
         <div className="notice-actions">

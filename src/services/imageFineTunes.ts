@@ -644,15 +644,17 @@ export function createImageFineTunes({
     // What the new take is behind by is read again: it carries the old take's words and styles, or those accepted for it.
     const now = await resolve(projectFile, id)
     const behind = now && !('ok' in now) ? now.row.reasons : []
+    const behindChanges = now && !('ok' in now) ? now.row.changes : []
     const actStyleChange = now && !('ok' in now) ? now.row.actStyleChange : null
     const done = { ok: true as const, take: added.n, from, carried: { areas, patches } }
     if (!accept || !acceptableReasons(behind)) {
-      return { ...done, behind, actStyleChange, accepted: false }
+      return { ...done, behind, behindChanges, actStyleChange, accepted: false }
     }
     const counted = await takes.accept(projectFile, id)
-    if (counted && counted.ok) return { ...done, behind, actStyleChange, accepted: true }
+    if (counted && counted.ok)
+      return { ...done, behind, behindChanges, actStyleChange, accepted: true }
     const acceptFailed =
       counted && 'message' in counted ? counted.message : 'It could not be saved.'
-    return { ...done, behind, actStyleChange, accepted: false, acceptFailed }
+    return { ...done, behind, behindChanges, actStyleChange, accepted: false, acceptFailed }
   }
 }
