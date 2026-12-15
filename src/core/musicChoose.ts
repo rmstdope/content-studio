@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { TakeInputs } from './musicTake'
 import type { TrackRow } from './music'
-import { listPieces, type Change, type Piece } from './whatChanged'
+import { lengthsText, listPieces, type Change, type Piece } from './whatChanged'
 
 /**
  * What a chosen take was made from, as the lock file holds it: the brief as `text`. Read as the
@@ -146,6 +146,12 @@ export function lengthText(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
+/** Why a changed length cannot be accepted, with the old and the new length. */
+export function lengthRefusal(was: number, now: number): string {
+  const text = lengthsText(was, now, lengthText)
+  return `A changed length cannot be accepted: the take was made ${text.was} long and the track is now ${text.now}. It needs a new take.`
+}
+
 /** What `changedFields` names, each with its old and new value, in the same order. */
 export function trackChanges(lock: LockEntry, now: TakeInputs): Change[] {
   const then = lock.inputs
@@ -155,7 +161,7 @@ export function trackChanges(lock: LockEntry, now: TakeInputs): Change[] {
       case 'brief':
         return { name, was: then.brief, now: now.brief, wording: true }
       case 'length':
-        return { name, was: lengthText(then.seconds), now: lengthText(now.seconds) }
+        return { name, ...lengthsText(then.seconds, now.seconds, lengthText) }
       case 'tempo':
         return {
           name,

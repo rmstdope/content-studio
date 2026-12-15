@@ -1,4 +1,12 @@
-import type { ConflictKind, ImageStatus, ImagesSummary, MissingParts } from '../core/images'
+import {
+  namedChanges,
+  type ActStyleNames,
+  type ConflictKind,
+  type ImageStatus,
+  type ImagesSummary,
+  type MissingParts,
+} from '../core/images'
+export type { ActStyleNames }
 import { listPieces, type Change, type Piece } from '../core/whatChanged'
 import type { OnTopQuestion, SetAsideAsk, SetAsideQuestion } from '../core/imagePatches'
 import type { ImagesRoute } from './route'
@@ -30,27 +38,6 @@ export function listSeparator(index: number, count: number): string {
   return index === 0 ? '' : index === count - 1 ? ' and ' : ', '
 }
 
-/** What changed, each named for the page: the image style, and the act's style with the act's name, or its change for a shared image. */
-function named(changes: Change[], actName: string, change?: ActStyleNames | null): Change[] {
-  const actStyle = !change
-    ? `${actName}'s style`
-    : change.now !== null
-      ? `${change.now}'s style${change.was !== null && change.was !== change.now ? ` instead of ${change.was}'s` : ''}`
-      : change.was !== null
-        ? `${change.was}'s style left out`
-        : 'the act style'
-  return changes.map((c) =>
-    'name' in c && c.name === 'the act style'
-      ? { ...c, name: actStyle }
-      : 'name' in c && c.name === 'the style'
-        ? { ...c, name: 'the image style' }
-        : c,
-  )
-}
-
-/** A shared image's change of act style, by the acts' names. */
-export type ActStyleNames = { now: string | null; was: string | null }
-
 /** `lead`, what changed, then `end`. */
 function sentenceOf(lead: string, changes: Change[], end: string): Piece[] {
   return [{ text: lead }, ...listPieces(changes), { text: end }]
@@ -66,7 +53,11 @@ export function outOfDatePieces(
   actName: string,
   change?: ActStyleNames | null,
 ): Piece[] {
-  return sentenceOf('Out of date since it was chosen: ', named(changes, actName, change), '.')
+  return sentenceOf(
+    'Out of date since it was chosen: ',
+    namedChanges(changes, actName, change),
+    '.',
+  )
 }
 
 /** The green line's second sentence when the chosen fine-tune was counted as up to date. */
@@ -79,7 +70,7 @@ export function acceptedLinePieces(
   const was = from === null ? 'it was made' : `Take ${from} was made`
   return sentenceOf(
     'Counted as up to date with ',
-    named(changes, actName, change),
+    namedChanges(changes, actName, change),
     `, which changed after ${was}.`,
   )
 }
@@ -90,7 +81,7 @@ export function leftOutOfDatePieces(
   actName: string,
   change?: ActStyleNames | null,
 ): Piece[] {
-  return sentenceOf('Left out of date: ', named(changes, actName, change), '.')
+  return sentenceOf('Left out of date: ', namedChanges(changes, actName, change), '.')
 }
 
 /** The green line's second sentence when a changed size kept the take from being accepted. */
@@ -113,7 +104,7 @@ export function acceptFailedText(
     why: `It could not be counted as up to date: ${sentence(why)}`,
     rest: sentenceOf(
       'It is out of date for ',
-      named(changes, actName, change),
+      namedChanges(changes, actName, change),
       '; Accept is at the top of the page.',
     ),
   }

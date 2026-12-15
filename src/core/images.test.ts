@@ -306,8 +306,8 @@ describe('what an image’s out-of-date notice says changed', () => {
     expect(outOfDateChanges(now, chosen)).toEqual([
       {
         name: 'the style',
-        was: 'ink wash Kept out: text',
-        now: 'pixel art Kept out: text',
+        was: 'ink wash. Kept out: text',
+        now: 'pixel art. Kept out: text',
         wording: true,
       },
       { name: 'the act style', was: 'foggy coast', now: '', wording: true },
@@ -315,7 +315,13 @@ describe('what an image’s out-of-date notice says changed', () => {
   })
   it('has no old style for an image made without one', () => {
     expect(outOfDateChanges(chosen, { ...chosen, style: '' })).toEqual([
-      { name: 'the style', was: '', now: 'ink wash Kept out: text', wording: true },
+      { name: 'the style', was: '', now: 'ink wash. Kept out: text. foggy coast', wording: true },
+    ])
+  })
+  it('keeps the act’s addition in the wording when the style before has no parts', () => {
+    const now = { ...chosen, style: JSON.stringify(['', '', 'foggy coast']) }
+    expect(outOfDateChanges(now, { ...chosen, style: '' })).toEqual([
+      { name: 'the style', was: '', now: 'foggy coast', wording: true },
     ])
   })
 })

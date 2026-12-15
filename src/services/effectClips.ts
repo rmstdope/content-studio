@@ -7,7 +7,7 @@ import {
   EffectManifestSchema,
   effectAcceptable,
   effectChangedFields,
-  effectTakeLength,
+  lengthRefusal,
   type EffectBoardTake,
   type EffectInputs,
   type EffectLock,
@@ -292,7 +292,7 @@ export async function acceptEffect({
           ok: false,
           message: plays
             ? `A change of how the effect plays cannot be accepted: the take was made to ${now.loops ? 'play once and the effect now loops' : 'loop and the effect now plays once'}. It needs a new take.`
-            : `A changed length cannot be accepted: the take was made ${effectTakeLength(entry.inputs.seconds)} long and the effect is now ${effectTakeLength(now.seconds)}. It needs a new take.`,
+            : lengthRefusal(entry.inputs.seconds, now.seconds),
         }
       }
       lock[id] = { ...entry, inputs: { ...entry.inputs, description: now.description } }

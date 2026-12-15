@@ -169,6 +169,8 @@ describe('acceptNote', () => {
     behind: behind as ImageReason[],
     behindChanges: behind.map((b) => changes[b]) as Change[],
     actStyleChange: null,
+    actName: 'Act I',
+    actStyleNames: null,
     accepted: false,
     ...rest,
   })
@@ -178,6 +180,18 @@ describe('acceptNote', () => {
   test('says what was accepted, and what it was behind', () => {
     expect(acceptNote(answer({ accepted: true, behind: ['the words', 'the style'] }))).toBe(
       `Accepted: counted as up to date with ${WORDS}, and ${STYLE}, which changed after Take 6 was made.`,
+    )
+  })
+  test('names every change when a style and the size are behind', () => {
+    expect(acceptNote(answer({ behind: ['the style', 'the size'] }))).toBe(
+      `Not accepted: out of date for ${STYLE}, and ${SIZE}; a changed size needs a new take.`,
+    )
+  })
+  test('names the act’s style with the act’s name, as the page does', () => {
+    const given = answer({})
+    const change = { name: 'the act style', was: 'fog', now: 'sun', wording: true }
+    expect(acceptNote({ ...given, behind: ['the act style'], behindChanges: [change] })).toBe(
+      "Not accepted as asked: the image is out of date for Act I's style, “fog” → “sun”.",
     )
   })
   test('says nothing was accepted when the size is behind', () => {

@@ -2,7 +2,7 @@ import { listPieces, piecesText, type Change } from './whatChanged'
 import { z } from 'zod'
 import { EDIT_MODEL_IDS, type EditModelId, type ImageDownload } from './imageModels'
 import { PatchAreaSchema, type PatchArea } from './imagePatches'
-import type { ImageReason, ImageRow } from './images'
+import { namedChanges, type ActStyleNames, type ImageReason, type ImageRow } from './images'
 import type { TakeChange } from './imageSmallMark'
 import type { ImageTakeView } from './imageTakes'
 
@@ -99,11 +99,7 @@ export function acceptNote(answer: Extract<UseFineTuneAnswer, { ok: true }>): st
   const { behind, from } = answer
   if (behind.length === 0) return null
   const named = piecesText(
-    listPieces(
-      answer.behindChanges.map((c) =>
-        'name' in c && c.name === 'the style' ? { ...c, name: 'the image style' } : c,
-      ),
-    ),
+    listPieces(namedChanges(answer.behindChanges, answer.actName, answer.actStyleNames)),
   )
   if (answer.accepted) {
     return `Accepted: counted as up to date with ${named}, which changed after Take ${from} was made.`
@@ -186,6 +182,9 @@ export type UseFineTuneAnswer =
       behindChanges: Change[]
       /** The act style's change for a shared image, as the image's row says it, for naming `behind`. */
       actStyleChange: ImageRow['actStyleChange']
+      /** The image's act, and for a shared image the acts its style changed between, by name. */
+      actName: string
+      actStyleNames: ActStyleNames | null
       /** The take was counted as up to date in the same step. */
       accepted: boolean
       /** Why counting it as up to date failed, the take being in the game all the same. */

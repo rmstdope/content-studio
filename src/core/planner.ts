@@ -182,6 +182,7 @@ export function planPart(input: PlanInput): PartState {
   // Whether the part has a final step: a voice it is recorded with has a final model of its own.
   const partFinalStep = finalStepFor(narration, voicesOf(input.lines, cast.speakers))
 
+  const names = voiceNames(cast)
   const states = lines.map(({ line, english }): LineState => {
     const scene = line.scene ?? null
     const followsScene =
@@ -250,7 +251,7 @@ export function planPart(input: PlanInput): PartState {
       // Made with the final model: stale for what changed besides the model it may be made with.
       const against = finalInputs && sameModel(entry.model, finalModel) ? finalInputs : inputs
       reasons = staleReasons(entry, against)
-      changes = staleChanges(reasons, entry, against, voiceNames(cast))
+      changes = staleChanges(reasons, entry, against, names)
     } else if (
       entry.heard !== undefined &&
       entry.heard < narration.generate.minHeard &&

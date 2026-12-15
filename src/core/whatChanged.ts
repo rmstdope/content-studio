@@ -198,6 +198,19 @@ export function piecesText(pieces: Piece[]): string {
   return pieces.map((p) => p.text).join('')
 }
 
+/**
+ * A changed length, old and new, as `show` words each; the seconds as declared when rounding would
+ * word both the same.
+ */
+export function lengthsText(
+  was: number,
+  now: number,
+  show: (seconds: number) => string,
+): { was: string; now: string } {
+  const [a, b] = [show(was), show(now)]
+  return a === b ? { was: `${was} s`, now: `${now} s` } : { was: a, now: b }
+}
+
 /** Why a take of a line that has changed since cannot be used: what changed, when that is known. */
 export function takeStaleText(changes: Change[] | null | undefined): string {
   const what = changes?.length

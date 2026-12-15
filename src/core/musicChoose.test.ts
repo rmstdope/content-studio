@@ -61,6 +61,12 @@ describe('what the box says changed', () => {
     )
   })
 
+  it('shows the seconds as declared when two lengths round to the same', () => {
+    expect(piecesText(changedPieces(trackChanges(entry(), { ...inputs, seconds: 80.4 })))).toBe(
+      'Changed since its take was chosen: the length, 80 s → 80.4 s.',
+    )
+  })
+
   it('advises hearing what changed, and Accept unless the length changed', () => {
     const meanwhile = 'The game plays the chosen take until you choose another.'
     expect(changedAdvice(['brief', 'tempo', 'key'])).toBe(

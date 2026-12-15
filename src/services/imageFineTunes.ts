@@ -135,8 +135,14 @@ export function createImageFineTunes({
     if (!opened.project.images) return null
     const root = dirname(projectFile)
     const summary = await readImages(root, opened.project, [])
-    const row = summary?.acts.flatMap((act) => act.rows).find((r) => r.id === id)
-    if (!row) return null
+    const act = summary?.acts.find((a) => a.rows.some((r) => r.id === id))
+    const row = act?.rows.find((r) => r.id === id)
+    if (!summary || !act || !row) return null
+    // An act's name as the page says it: its title before the colon.
+    const nameOf = (actId: string | null) => {
+      const title = summary.acts.find((a) => a.id === actId)?.title
+      return title === undefined ? null : title.split(':')[0]!
+    }
     // The take in the game: none when none is chosen, or while that is not known.
     const inGame = row.chosen.known ? row.chosen.take : null
     return {
@@ -144,6 +150,12 @@ export function createImageFineTunes({
       root,
       id,
       row,
+      /** The image's act and the acts its style changed between, by name, for naming `behind`. */
+      actName: nameOf(act.id) ?? act.title,
+      actStyleNames: row.actStyleChange && {
+        now: nameOf(row.actStyleChange.now),
+        was: nameOf(row.actStyleChange.was),
+      },
       inGame,
       /** The longer side new takes are painted at, or undefined for the default. */
       longSide: opened.project.images.takeSize?.longSide,
@@ -646,15 +658,42 @@ export function createImageFineTunes({
     const behind = now && !('ok' in now) ? now.row.reasons : []
     const behindChanges = now && !('ok' in now) ? now.row.changes : []
     const actStyleChange = now && !('ok' in now) ? now.row.actStyleChange : null
+    const actName = now && !('ok' in now) ? now.actName : ''
+    const actStyleNames = now && !('ok' in now) ? now.actStyleNames : null
     const done = { ok: true as const, take: added.n, from, carried: { areas, patches } }
     if (!accept || !acceptableReasons(behind)) {
-      return { ...done, behind, behindChanges, actStyleChange, accepted: false }
+      return {
+        ...done,
+        behind,
+        behindChanges,
+        actStyleChange,
+        actName,
+        actStyleNames,
+        accepted: false,
+      }
     }
     const counted = await takes.accept(projectFile, id)
     if (counted && counted.ok)
-      return { ...done, behind, behindChanges, actStyleChange, accepted: true }
+      return {
+        ...done,
+        behind,
+        behindChanges,
+        actStyleChange,
+        actName,
+        actStyleNames,
+        accepted: true,
+      }
     const acceptFailed =
       counted && 'message' in counted ? counted.message : 'It could not be saved.'
-    return { ...done, behind, behindChanges, actStyleChange, accepted: false, acceptFailed }
+    return {
+      ...done,
+      behind,
+      behindChanges,
+      actStyleChange,
+      actName,
+      actStyleNames,
+      accepted: false,
+      acceptFailed,
+    }
   }
 }

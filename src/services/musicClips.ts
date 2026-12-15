@@ -10,7 +10,7 @@ import {
   formatMusicLock,
   acceptable,
   changedFields,
-  lengthText,
+  lengthRefusal,
   type LockEntry,
   type MusicLock,
   type MusicManifest,
@@ -278,7 +278,7 @@ export async function acceptChange({
       if (!acceptable(changed)) {
         return {
           ok: false,
-          message: `A changed length cannot be accepted: the take was made ${lengthText(entry.inputs.seconds)} long and the track is now ${lengthText(now.seconds)}. It needs a new take.`,
+          message: lengthRefusal(entry.inputs.seconds, now.seconds),
         }
       }
       lock[id] = {

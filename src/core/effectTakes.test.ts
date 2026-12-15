@@ -67,6 +67,11 @@ describe('what changed since a take was chosen', () => {
     )
   })
 
+  it('shows the seconds as declared when two lengths round to the same', () => {
+    const seconds = now.seconds + 0.02
+    expect(line({ seconds })).toBe(`${head} the length, ${now.seconds} s → ${seconds} s.`)
+  })
+
   it('advises what to make, and Accept only for the description', () => {
     expect(effectChangedAdvice(['description'])).toBe(
       'The game plays the chosen take until you choose another. Make more takes to hear the new description, or Accept to count the chosen take as up to date.',

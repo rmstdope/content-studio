@@ -1,4 +1,4 @@
-import { listPieces, type Change, type Piece } from './whatChanged'
+import { lengthsText, listPieces, type Change, type Piece } from './whatChanged'
 import type { Chosen } from './lockRead'
 import { z } from 'zod'
 import { FadesSchema, hasFades, type Fades } from './fades'
@@ -180,7 +180,13 @@ export function effectStatus(input: {
 const playChange = (fields: EffectChangedField[]) =>
   fields.find((f) => f === 'now loops' || f === 'no longer loops')
 
-/** What `effectChangedFields` names, each with its old and new value, in the same order. */
+/** Why a changed length cannot be accepted, with the old and the new length. */
+export function lengthRefusal(was: number, now: number): string {
+  const text = lengthsText(was, now, effectTakeLength)
+  return `A changed length cannot be accepted: the take was made ${text.was} long and the effect is now ${text.now}. It needs a new take.`
+}
+
+/** What `effectChangedFields` names, each with its old and new value. */
 export function effectChanges(lock: EffectLockEntry, now: EffectInputs): Change[] {
   const then = lock.inputs
   return effectChangedFields(lock, now).map((field): Change => {
@@ -190,8 +196,7 @@ export function effectChanges(lock: EffectLockEntry, now: EffectInputs): Change[
     if (field === 'length') {
       return {
         name: 'the length',
-        was: effectTakeLength(then.seconds),
-        now: effectTakeLength(now.seconds),
+        ...lengthsText(then.seconds, now.seconds, effectTakeLength),
       }
     }
     const way = (loops: boolean) => (loops ? 'looping' : 'once')

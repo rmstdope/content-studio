@@ -348,7 +348,11 @@ describe('playing a take', () => {
 })
 
 describe('accepting what changed since the take was chosen', () => {
-  function panel(changed: TrackRow['changed'], answer: unknown = { ok: true }) {
+  function panel(
+    changed: TrackRow['changed'],
+    answer: unknown = { ok: true },
+    changes: TrackRow['changes'] = [],
+  ) {
     const view: MusicTakesView = {
       ok: true,
       kind: 'loop',
@@ -375,7 +379,7 @@ describe('accepting what changed since the take was chosen', () => {
     document.body.append(container)
     const root = createRoot(container)
     cleanups.push(() => act(() => root.unmount()))
-    const changedTrack: TrackRow = { ...track, status: 'changed', changed }
+    const changedTrack: TrackRow = { ...track, status: 'changed', changed, changes }
     act(() =>
       root.render(
         createElement(
@@ -395,6 +399,17 @@ describe('accepting what changed since the take was chosen', () => {
     expect(box.textContent).toContain('or Accept to count the chosen take as up to date.')
     await act(async () => accept!.click())
     expect(calls).toContain('POST /api/music/tracks/hall/accept')
+  })
+
+  it('says what changed, old and new, with the changed words marked, and a space before the advice', () => {
+    const { box } = panel(['brief', 'tempo'], { ok: true }, [
+      { name: 'the brief', was: 'a calm harbour', now: 'a stormy harbour', wording: true },
+      { name: 'the tempo', was: '72', now: '84 BPM' },
+    ])
+    expect(box.textContent).toContain(
+      'Changed since its take was chosen: the brief, “a calm harbour” → “a stormy harbour”, and the tempo, 72 → 84 BPM. The game plays the chosen take',
+    )
+    expect([...box.querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['calm', 'stormy'])
   })
 
   it('says why when Accept could not read the project', async () => {
