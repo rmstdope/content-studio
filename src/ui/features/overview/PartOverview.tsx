@@ -257,7 +257,7 @@ export function AdoptBanner({ part, language }: { part: PartDetail; language?: s
   return (
     <div className="adopt">
       <div className="adopt-text">
-        <strong>{plural(count, 'clip')} recorded outside the studio</strong>
+        <strong>{plural(count, 'clip')} recorded outside the studio</strong>{' '}
         <span>
           Nothing says which voice, cue and settings {count === 1 ? 'it was' : 'they were'} made
           with. Adopt {count === 1 ? 'it' : 'them'} as made with today’s settings, so only lines

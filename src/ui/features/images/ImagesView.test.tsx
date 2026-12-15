@@ -715,7 +715,7 @@ describe('an image’s page', () => {
     expect(text(notice)).toContain(
       "The game changed this image's description since you wrote your own.",
     )
-    expect(text(notice)).toContain('Your words (used now)')
+    expect(notice.textContent).toContain('wrote your own. Your words')
     expect(text(notice)).toContain("The game's new words")
     expect(text(notice)).toContain('Before: older')
     const buttons = [...notice.querySelectorAll('button')].map((b) => b.textContent)

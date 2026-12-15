@@ -110,7 +110,7 @@ function PatchBody({
           aria-label="The game's words changed"
         >
           <div className="notice-text">
-            <strong>The game changed this patch&apos;s words since you wrote your own.</strong>
+            <strong>The game changed this patch&apos;s words since you wrote your own.</strong>{' '}
             <div className="images-cmp">
               <div>
                 <span className="label">Your words (used now)</span>

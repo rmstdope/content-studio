@@ -97,7 +97,7 @@ function GameChanged({ track }: { track: TrackRow }) {
   return (
     <section className="notice notice-warn" aria-label="The game's brief changed">
       <div className="notice-text">
-        <strong>The game&apos;s brief changed since you changed yours.</strong>
+        <strong>The game&apos;s brief changed since you changed yours.</strong>{' '}
         <span className="muted">
           Yours is still the one used. The game&apos;s now says: {track.game.brief}
         </span>

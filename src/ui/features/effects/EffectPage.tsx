@@ -67,7 +67,7 @@ function Found({ row, pager }: { row: EffectRow; pager: PagerProps | null }) {
       {row.gameChanged && (
         <section className="notice notice-warn" aria-label="The game's description changed">
           <div className="notice-text">
-            <strong>The game&apos;s description changed since you changed yours.</strong>
+            <strong>The game&apos;s description changed since you changed yours.</strong>{' '}
             <span className="muted">
               Yours is still the one used. The game&apos;s now says: {row.gameDescription}
             </span>

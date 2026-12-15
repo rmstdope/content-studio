@@ -48,5 +48,6 @@ describe('the studio page', () => {
     expect(container.querySelector('strong')!.textContent).toBe(
       '2 clips recorded outside the studio',
     )
+    expect(container.textContent).toContain('recorded outside the studio Nothing says')
   })
 })

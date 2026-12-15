@@ -210,7 +210,7 @@ export function ImagePage({
           <div className="notice-text">
             <strong>
               The game changed this image&apos;s description since you wrote your own.
-            </strong>
+            </strong>{' '}
             <div className="images-cmp">
               <div>
                 <span className="label">Your words (used now)</span>

@@ -814,7 +814,7 @@ describe("an effect's page", () => {
       }),
     ]
     const { text, button, calls, settle } = render(page('door-creak'), effects({ rows }))
-    expect(text()).toContain("The game's description changed since you changed yours.")
+    expect(text()).toContain("The game's description changed since you changed yours. Yours")
     expect(text()).toContain("Yours is still the one used. The game's now says: Fresh words")
     act(() => button('Keep mine').click())
     await settle()
