@@ -1350,7 +1350,7 @@ export function createImageTakes({
         ...new Set(
           (summary?.acts ?? [])
             .flatMap((act) => act.rows)
-            .filter((r) => r.looksOld || (waited && r.awaitsUpscaler))
+            .filter((r) => r.takesOld || (waited && r.awaitsUpscaler))
             .map((r) => r.id),
         ),
       ]

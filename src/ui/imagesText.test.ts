@@ -152,6 +152,13 @@ describe('the game’s look words', () => {
     const size = lookNoticeText(1, ["an image's size"]).rest
     expect(size).toBe('1 image and its takes still have the old look. Nothing needs making again.')
     expect(size).not.toContain('needs a new take')
+    // only other takes old: the image itself is not called old (as-j9uw)
+    expect(lookNoticeText(0, ['its palette'], 1).rest).toBe(
+      '1 image has takes that still have the old look. Nothing needs making again.',
+    )
+    expect(lookNoticeText(2, ['its palette'], 3).rest).toBe(
+      '2 images and their takes still have the old look. 3 more images have takes that still have the old look. Nothing needs making again.',
+    )
     expect(bringingText(6, 14)).toBe('Bringing images to the new look… 6 of 14')
     // a reason that is a whole sentence closes the notice's sentence only once
     expect(bringFailureText(1, [{ reason: 'uv is missing.' }]).rest).toBe(

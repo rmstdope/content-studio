@@ -190,7 +190,7 @@ describe('IMG-7: the chosen pictures and their patches are brought to the new lo
     )
 
     expect(await looks()).toEqual({
-      notice: { count: 3, changed: ['its palette'] },
+      notice: { count: 3, takesOnly: 0, changed: ['its palette'] },
       old: ['inn', 'mill', 'well'],
     })
     const after = game()
@@ -235,7 +235,7 @@ describe('IMG-7: the chosen pictures and their patches are brought to the new lo
     })
     expect(manifest()).toEqual(everything)
     expect(await looks()).toEqual({
-      notice: { count: 1, changed: ['its palette'] },
+      notice: { count: 1, takesOnly: 0, changed: ['its palette'] },
       old: ['mill'],
     })
     // Brought from the pictures the studio kept: nothing was made again.
