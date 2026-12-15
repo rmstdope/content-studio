@@ -805,6 +805,7 @@ export function TakesSection({
                     <span aria-hidden="true">{' · '}</span>
                     <b>Take {rightTake.n}</b>
                     {rightTake.isNew && <span className="chip chip-new">new</span>}
+                    {rightTake.look === 'old' && <span className="chip chip-warn">Old look</span>}
                     <ModelName id={rightTake.model} />
                     {rightTake.earlier && <span className="faint small">earlier words</span>}
                     <FineTunedFrom take={rightTake} />
