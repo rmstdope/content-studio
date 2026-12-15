@@ -483,7 +483,9 @@ This is what the game reads.
 **Lock** (`content-studio/narration/<part>[.<lang>].lock.json`, written, committed): one entry per
 clip, recording what it was made from. Written one entry per line, keys sorted, so a re-recorded
 clip is a one-line diff. `hashes` are short hashes of the inputs that are not kept in the clear
-(`cue`, `text`, `said`, `settings`), so the planner can say which one changed. `heard` and `takes`
+(`cue`, `text`, `said`, `settings`), so the planner can say which one changed. `made` holds those
+values themselves, with the voice's name, so an out-of-date notice can say what each was; a clip made
+before they were kept has none, and its old values read "not known". `heard` and `takes`
 are absent, and `adopted` is true, for clips made before the studio. `accepted` is true when the
 user accepted a weak clip as it is (Accept on the lines page); recording the line again writes a
 new entry without it.
@@ -844,7 +846,8 @@ An audition is for a character, not for a part: the result applies to every part
   by score and length, and **Use this take** makes it the line's clip, encoded and written with the
   manifest and lock exactly as a recording is (the same `commitClip`), or dropped. A take made from
   other inputs than today's (the cue, text, voice or settings changed) is marked stale: heard, not
-  used. A take is a draft one: a line whose clip is final is never taken back to the draft model
+  used; a take keeps those values, so the reason names each old and new one (a take made before
+  they were kept says that what changed is not known). A take is a draft one: a line whose clip is final is never taken back to the draft model
   (§8.4), so Use is refused for it, and a final clip landing meanwhile is kept as a recording
   keeps it. A broken file of the part is reported with its path, as a recording reports it. With a paid
   draft model Another take first asks what it can cost (the same `admit` as Record, priced for one

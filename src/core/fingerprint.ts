@@ -156,7 +156,10 @@ export function fingerprintMatches(entry: LockEntry, inputs: ClipInputs): boolea
  * Which inputs differ between the clip in the lock and the line now. A changed pronunciation shows
  * only when the words themselves are the same, since new words change how they are said too.
  */
-export function staleReasons(entry: LockEntry, inputs: ClipInputs): StaleReason[] {
+export function staleReasons(
+  entry: Pick<LockEntry, 'voice' | 'model' | 'hashes'>,
+  inputs: ClipInputs,
+): StaleReason[] {
   const { hashes } = fingerprint(inputs)
   const reasons: StaleReason[] = []
   if (entry.voice !== inputs.voice) reasons.push('voice')

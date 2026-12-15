@@ -50,7 +50,18 @@ describe('the reasons a line control is greyed', () => {
   })
 
   it('Use this take names a changed line before a use under way', () => {
-    expect(takeUseWhy({ current: false, pending: true })).toContain('changed since')
+    expect(takeUseWhy({ current: false, pending: true })).toBe(
+      'This take was made before the line changed; what changed is not known. Take it again to use a take.',
+    )
+    expect(
+      takeUseWhy({
+        current: false,
+        pending: false,
+        changes: [{ name: 'the wording', was: 'boat', now: 'boats', wording: true }],
+      }),
+    ).toBe(
+      'This take was made before the line changed: the wording, “boat” → “boats”. Take it again to use a take.',
+    )
     expect(takeUseWhy({ current: true, pending: true })).toBe(
       'This take is being used as the clip. Wait for it to finish.',
     )

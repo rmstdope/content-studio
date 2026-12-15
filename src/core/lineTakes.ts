@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { fingerprint, staleChanges, staleReasons, type ClipInputs } from './fingerprint'
+import { MadeSchema } from './resources'
+import type { Change } from './whatChanged'
 
 /**
  * One of a line's extra takes, as kept in the tool cache beside its WAV: when and from what it was
@@ -12,6 +15,9 @@ export const LineTakeSchema = z.object({
   /** The fingerprint of the line's inputs when the take was made; another now makes it stale. */
   fp: z.string(),
   model: z.string(),
+  /** The voice and values the take was made from; absent on a take made before they were kept. */
+  voice: z.string().optional(),
+  made: MadeSchema.optional(),
   seconds: z.number().nonnegative(),
   /** The share of words heard, or null for a take not checked. */
   heard: z.number().min(0).max(1).nullable(),
@@ -31,17 +37,40 @@ export interface LineTakeView {
   heard: number | null
   /** Made from the line's inputs as they are now; a stale take can be heard but not used. */
   current: boolean
+  /** For a take that is not current: what changed since it was made; null when that is not known. */
+  changes?: Change[] | null
+}
+
+/** What a take is compared with to name what changed: the line's inputs now, and voices' names. */
+export interface LineNow {
+  inputs: ClipInputs
+  names?: Record<string, string>
+}
+
+/** What changed since a take was made, or null when the take does not say what it was made from. */
+export function takeChanges(take: LineTake, now: LineNow | undefined): Change[] | null {
+  const { made, voice, model } = take
+  if (!now || !made || voice === undefined) return null
+  const { hashes } = fingerprint({ ...made, inside: made.inside ?? [], voice, model })
+  const was = { voice, model, made, hashes }
+  const changes = staleChanges(staleReasons(was, now.inputs), was, now.inputs, now.names)
+  return changes.length ? changes : null
 }
 
 /** The takes as listed: newest first, each marked current when made from today's inputs (`fp`). */
-export function takesView(takes: LineTake[], fp: string): LineTakeView[] {
+export function takesView(takes: LineTake[], fp: string, now?: LineNow): LineTakeView[] {
   return [...takes]
     .sort((a, b) => b.at.localeCompare(a.at))
-    .map(({ id, at, seconds, heard, fp: made }) => ({
-      id,
-      at,
-      seconds,
-      heard,
-      current: made === fp,
-    }))
+    .map((take) => {
+      const { id, at, seconds, heard, fp: made } = take
+      const current = made === fp
+      return {
+        id,
+        at,
+        seconds,
+        heard,
+        current,
+        ...(current ? {} : { changes: takeChanges(take, now) }),
+      }
+    })
 }

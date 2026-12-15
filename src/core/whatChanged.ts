@@ -197,3 +197,11 @@ export function rowPieces(changes: Change[]): Piece[] {
 export function piecesText(pieces: Piece[]): string {
   return pieces.map((p) => p.text).join('')
 }
+
+/** Why a take of a line that has changed since cannot be used: what changed, when that is known. */
+export function takeStaleText(changes: Change[] | null | undefined): string {
+  const what = changes?.length
+    ? `: ${piecesText(listPieces(changes))}.`
+    : '; what changed is not known.'
+  return `This take was made before the line changed${what} Take it again to use a take.`
+}
