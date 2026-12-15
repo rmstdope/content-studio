@@ -71,7 +71,7 @@ function OutOfDateNotice({
           The game shows the chosen image until you choose another.{' '}
           {canAccept
             ? 'Accept counts it as up to date as it is.'
-            : 'A changed size needs a new take.'}
+            : 'Bring it to the game’s look to settle a changed size.'}
         </span>
         {accept.data && !accept.data.ok && 'message' in accept.data && (
           <>

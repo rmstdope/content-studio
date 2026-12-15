@@ -724,7 +724,7 @@ describe('looking at, dropping and using fine-tunes', () => {
       await choose(host, 1)
       await settle()
       expect(line(host)).toBe(
-        'Take 4 is in the game now. It is still out of date: the size, 1280×720 → 1920×1080, needs a new take.',
+        'Take 4 is in the game now. It is still out of date: the size, 1280×720 → 1920×1080, bring it to the look to settle it.',
       )
       expect(button(host, 'Undo accept')).toBeUndefined()
     })

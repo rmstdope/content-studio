@@ -153,7 +153,7 @@ export interface ImageTakes {
   unchoose(projectFile: string, id: string): Promise<ImageTakesAnswer>
   /**
    * Accepts changed words or style: the chosen take counts as made from the image's words and
-   * style now, and the image is up to date with the same picture. A changed size is refused.
+   * style now, and the image is up to date with the same picture. A changed size is refused: bringing the image to the game's look settles it.
    */
   accept(projectFile: string, id: string): Promise<ImageTakesAnswer>
   /**
@@ -722,7 +722,10 @@ export function createImageTakes({
         if (chosen && chosen.look !== key) {
           if (!chosenPng) return 'missing'
           const answer = await publish(found, chosenPng, (previous) =>
-            previous && previous.look !== key ? { ...previous, look: key } : null,
+            previous && previous.look !== key
+              ? // The picture now has the size asked for, so a changed size is settled with it.
+                { ...previous, look: key, width: found.row.width, height: found.row.height }
+              : null,
           )
           if (!answer.ok) return answer.message
         } else if (chosen) {
@@ -1143,7 +1146,7 @@ export function createImageTakes({
           if (!acceptableReasons(reasons)) {
             return {
               ok: false,
-              message: `A changed size cannot be accepted: the image was made at ${chosen.width}×${chosen.height} and is now ${now.width}×${now.height}. It needs a new take.`,
+              message: `A changed size cannot be accepted: the image was made at ${chosen.width}×${chosen.height} and is now ${now.width}×${now.height}. Bring the image to the game's look instead.`,
             }
           }
           lock[id] = { ...chosen, words: now.words, style: now.style }

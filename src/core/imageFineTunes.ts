@@ -105,7 +105,7 @@ export function acceptNote(answer: Extract<UseFineTuneAnswer, { ok: true }>): st
     return `Accepted: counted as up to date with ${named}, which changed after Take ${from} was made.`
   }
   if (behind.includes('the size')) {
-    return `Not accepted: out of date for ${named}; a changed size needs a new take.`
+    return `Not accepted: out of date for ${named}; bring the image to the game's look to settle a changed size.`
   }
   if (answer.acceptFailed !== undefined) {
     const why = answer.acceptFailed.replace(/\.*$/, '.')

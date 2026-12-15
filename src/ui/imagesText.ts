@@ -87,7 +87,7 @@ export function leftOutOfDatePieces(
 /** The green line's second sentence when a changed size kept the take from being accepted. */
 export function sizeStillOutPieces(changes: Change[]): Piece[] {
   const size = changes.filter((c) => 'name' in c && c.name === 'the size')
-  return sentenceOf('It is still out of date: ', size, ', needs a new take.')
+  return sentenceOf('It is still out of date: ', size, ', bring it to the look to settle it.')
 }
 
 /** A reason from the server as the end of a sentence: with one full stop. */
@@ -351,10 +351,8 @@ export function lookNoticeText(
   return {
     head: "The game's look changed",
     what: changed.length ? ` (${joined(changed)})` : '',
-    // Bringing an image to the new look cannot give it another size: that needs a new take.
-    rest: changed.includes("an image's size")
-      ? `${still} Bringing them does not change the size: a changed size needs a new take.`
-      : `${still} Nothing needs making again.`,
+    // Bringing an image to the new look resizes it too, so no new take is needed for a size.
+    rest: `${still} Nothing needs making again.`,
   }
 }
 

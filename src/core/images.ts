@@ -1068,7 +1068,7 @@ function differences(images: GameImage[]): ConflictKind[] {
 
 /**
  * Whether what changed since an image's take was chosen can be accepted (the picture kept as it
- * is): changed words or styles; a changed size needs a new take.
+ * is): changed words or styles; a changed size is settled by bringing the image to the game's look.
  */
 export function acceptableReasons(reasons: ImageReason[]): boolean {
   return reasons.length > 0 && !reasons.includes('the size')
