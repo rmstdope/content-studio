@@ -212,6 +212,11 @@ Rule of thumb: `core/` decides, `services/` does, `server/` exposes, `ui/` shows
 imports from the others, so the rules for status, staleness and alignment are tested without
 audio, network or disk.
 
+Every out-of-date notice, in every medium, names what changed with the old value and the new one
+inside its own sentence. Each medium's core lists the changes and `core/whatChanged.ts` words them
+(long words are cut to the part that differs, with those words marked), so a page, a refusal and an
+agent's answer say the same. An old value the studio did not keep reads "not known".
+
 The takes of music, of sound effects, of images, of image patches and the fine-tunes of an image share one engine, `services/takeEngine.ts` (as-viyc, as-tur0): the entries
 waiting, being made and failed (in memory, on `globalThis`, so a `--dev` reload keeps them), the numbers
 reserved on a board, the one-at-a-time changes to a board, Stop, the summary of what is being made, the takes a
@@ -2384,7 +2389,9 @@ measure with its unsaved changes, kept beside it so Discard puts the saved figur
 one scene per line in id order through `formatEntriesPerLine`. Each measure remembers the scene's entry
 and the clip each sound played (its take or the game's file); the page says "changed since
 measured" when the saved entry or one of those clips is no longer the same, or, before Save, when
-the levels on the page differ from those measured. A Save makes a draft
+the levels on the page differ from those measured. The note then names each changed sound, old and
+new (`sceneChanges` in `core/sceneLoudness.ts`), or says only that the scene changed when it can
+name none. A Save makes a draft
 measured from exactly the saved entry the saved figures, and drops any other draft
 (`services/sceneMeasures.ts`). A lock only holds figures that can be measured again, so one that
 cannot be read is reported and read as empty, never written over, and Measure loudness on its act
