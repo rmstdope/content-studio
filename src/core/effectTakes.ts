@@ -1,4 +1,4 @@
-import { lengthsText, listPieces, type Change, type Piece } from './whatChanged'
+import { changedAdviceText, lengthsText, type Change } from './whatChanged'
 import type { Chosen } from './lockRead'
 import { z } from 'zod'
 import { FadesSchema, hasFades, type Fades } from './fades'
@@ -180,12 +180,6 @@ export function effectStatus(input: {
 const playChange = (fields: EffectChangedField[]) =>
   fields.find((f) => f === 'now loops' || f === 'no longer loops')
 
-/** Why a changed length cannot be accepted, with the old and the new length. */
-export function lengthRefusal(was: number, now: number): string {
-  const text = lengthsText(was, now, effectTakeLength)
-  return `A changed length cannot be accepted: the take was made ${text.was} long and the effect is now ${text.now}. It needs a new take.`
-}
-
 /** What `effectChangedFields` names, each with its old and new value. */
 export function effectChanges(lock: EffectLockEntry, now: EffectInputs): Change[] {
   const then = lock.inputs
@@ -204,11 +198,6 @@ export function effectChanges(lock: EffectLockEntry, now: EffectInputs): Change[
   })
 }
 
-/** The first line of the box saying what changed since the take was chosen. */
-export function effectChangedPieces(changes: Change[]): Piece[] {
-  return [{ text: 'Changed since its take was chosen: ' }, ...listPieces(changes), { text: '.' }]
-}
-
 /** The rest of that box: what the game plays meanwhile, and what to do. */
 export function effectChangedAdvice(fields: EffectChangedField[]): string {
   const meanwhile = 'The game plays the chosen take until you choose another.'
@@ -220,10 +209,7 @@ export function effectChangedAdvice(fields: EffectChangedField[]): string {
     return `${meanwhile} Make more takes that play once. A take made to loop runs to the full length instead of ending with its sound.`
   }
   const heard = fields.filter((f) => f === 'description' || f === 'length').join(' and ')
-  const then = effectAcceptable(fields)
-    ? ', or Accept to count the chosen take as up to date.'
-    : '. A changed length needs a new take.'
-  return `${meanwhile} Make more takes to hear the new ${heard}${then}`
+  return changedAdviceText(heard, effectAcceptable(fields))
 }
 
 /** The chip on a take made the other way from how the effect plays now, or null when it is the right kind. */

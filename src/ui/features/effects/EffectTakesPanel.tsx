@@ -22,7 +22,6 @@ import {
   effectChipLine,
   effectAcceptable,
   effectChangedAdvice,
-  effectChangedPieces,
   effectCountEntry,
   effectFadable,
   effectFadesOf,
@@ -32,7 +31,7 @@ import {
   type EffectMakingView,
   type EffectTakeView,
 } from '../../../core/effectTakes'
-import { Pieces } from '../../components/Pieces'
+import { ChangedBox } from '../../components/ChangedBox'
 import {
   orStudioStopped,
   useAcceptEffect,
@@ -235,37 +234,14 @@ export function EffectTakesPanel({
         </div>
       ))}
       {changed.length > 0 && row.current.kind === 'take' && (
-        <div className="warnbox" role="status">
-          <strong>
-            <Pieces pieces={effectChangedPieces(changes)} />
-          </strong>{' '}
-          <span className="muted small">{effectChangedAdvice(changed)}</span>{' '}
-          {effectAcceptable(changed) && (
-            <div className="warnbox-actions">
-              <button
-                type="button"
-                className="btn btn-small"
-                {...off(accept.isPending && EFFECTS_PENDING)}
-                onClick={() => {
-                  actions.press('accept')
-                  accept.mutate()
-                }}
-              >
-                Accept
-              </button>{' '}
-              {accept.data && !accept.data.ok && actions.shows('accept') && (
-                <span className="adopt-error">
-                  {'message' in accept.data
-                    ? accept.data.message
-                    : 'The change could not be accepted.'}
-                </span>
-              )}
-              {accept.error && actions.shows('accept') && (
-                <span className="adopt-error">{accept.error.message}</span>
-              )}
-            </div>
-          )}
-        </div>
+        <ChangedBox
+          changes={changes}
+          advice={effectChangedAdvice(changed)}
+          canAccept={effectAcceptable(changed)}
+          accept={accept}
+          wait={EFFECTS_PENDING}
+          unaccepted="The change could not be accepted."
+        />
       )}
       <EffectInTheGame
         row={row}

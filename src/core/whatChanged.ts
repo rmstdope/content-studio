@@ -218,3 +218,33 @@ export function takeStaleText(changes: Change[] | null | undefined): string {
     : '; what changed is not known.'
   return `This take was made before the line changed${what} Take it again to use a take.`
 }
+
+/** The first line of the box saying what changed since a take was chosen. */
+export function changedPieces(changes: Change[]): Piece[] {
+  return [{ text: 'Changed since its take was chosen: ' }, ...listPieces(changes), { text: '.' }]
+}
+
+/**
+ * The advice of that box: what the game plays meanwhile, and what to do. `heard` is what the new
+ * takes will have changed ("brief and tempo"), `acceptable` whether Accept is offered.
+ */
+export function changedAdviceText(heard: string, acceptable: boolean): string {
+  const then = acceptable
+    ? ', or Accept to count the chosen take as up to date.'
+    : '. A changed length needs a new take.'
+  return `The game plays the chosen take until you choose another. Make more takes to hear the new ${heard}${then}`
+}
+
+/**
+ * Why a changed length cannot be accepted, with the old and the new length, worded by `show`; `noun`
+ * is what has the length ("track", "effect").
+ */
+export function lengthRefusal(
+  noun: string,
+  was: number,
+  now: number,
+  show: (seconds: number) => string,
+): string {
+  const text = lengthsText(was, now, show)
+  return `A changed length cannot be accepted: the take was made ${text.was} long and the ${noun} is now ${text.now}. It needs a new take.`
+}
