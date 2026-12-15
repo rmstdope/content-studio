@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'bun:test'
+import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
-import { settingEffect } from './settingsEdit'
+import { saveSetting, settingEffect } from './settingsEdit'
 import { adoptPart } from './workspace'
 
 const lines = (ids: [string, string][]) =>
   ids.map(([id, speaker]) => ({ id, speaker, text: `Line ${id}.` }))
+
+const none = { count: 0, voices: 0, parts: [] }
 
 const clips = (ids: string[]) =>
   Object.fromEntries(ids.map((id) => [id, { file: `${id}.mp3`, duration: 1 }]))
@@ -49,7 +52,7 @@ describe('what a setting affects', () => {
     const project = await recorded()
     expect(await settingEffect(project, 'narration.generate.fish.temperature', 0.8)).toEqual({
       ok: true,
-      effect: { kind: 'clips', wording: 'fish', count: 3, voices: 2, parts: [1, 2] },
+      effect: { kind: 'clips', wording: 'fish', count: 3, voices: 2, parts: [1, 2], back: none },
     })
   })
 
@@ -57,7 +60,7 @@ describe('what a setting affects', () => {
     const project = await recorded()
     expect(await settingEffect(project, 'narration.generate.fish.speed', 1.2)).toEqual({
       ok: true,
-      effect: { kind: 'clips', wording: 'speed', count: 3, voices: 2, parts: [1, 2] },
+      effect: { kind: 'clips', wording: 'speed', count: 3, voices: 2, parts: [1, 2], back: none },
     })
   })
 
@@ -70,9 +73,46 @@ describe('what a setting affects', () => {
     ] as const) {
       expect(await settingEffect(project, key, value)).toEqual({
         ok: true,
-        effect: { kind: 'clips', wording: 'all', count: 4, voices: 3, parts: [1, 2] },
+        effect: { kind: 'clips', wording: 'all', count: 4, voices: 3, parts: [1, 2], back: none },
       })
     }
+  })
+
+  it('counts the clips that come back when a setting returns to what they were made with', async () => {
+    const project = await recorded()
+    const key = 'narration.generate.fish.temperature'
+    expect(await saveSetting(project, key, 0.4, 0.7)).toMatchObject({ ok: true })
+    expect(await settingEffect(project, key, 0.7)).toEqual({
+      ok: true,
+      effect: {
+        kind: 'clips',
+        wording: 'fish',
+        ...none,
+        back: { count: 3, voices: 2, parts: [1, 2] },
+      },
+    })
+    // A value none of them was made with brings none back.
+    expect(await settingEffect(project, key, 0.5)).toMatchObject({ effect: { back: none } })
+  })
+
+  it('counts both ways when one value brings clips back and puts others out of date', async () => {
+    const project = await recorded()
+    const key = 'narration.generate.fish.temperature'
+    await saveSetting(project, key, 0.4, 0.7)
+    // Act II's clip is made again at 0.4, so going back to 0.7 puts it out of date.
+    rmSync(join(project, '..', 'content-studio/narration/act2.lock.json'))
+    await adoptPart(project, 'act2')
+    expect(await settingEffect(project, key, 0.7)).toEqual({
+      ok: true,
+      effect: {
+        kind: 'clips',
+        wording: 'fish',
+        count: 1,
+        voices: 1,
+        parts: [2],
+        back: { count: 2, voices: 2, parts: [1] },
+      },
+    })
   })
 
   it('counts nothing for a setting that only changes what is made from now on', async () => {
