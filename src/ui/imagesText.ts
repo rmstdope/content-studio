@@ -349,8 +349,15 @@ export function lookNoticeText(
     count === 1
       ? '1 image and its takes still have the old look.'
       : `${count} images and their takes still have the old look.`
-  const images = takesOnly === 1 ? '1 image has' : `${takesOnly} images have`
-  const takes = `${count > 0 ? `${takesOnly === 1 ? '1 more image has' : `${takesOnly} more images have`}` : images} takes that still have the old look.`
+  const who =
+    count > 0
+      ? takesOnly === 1
+        ? '1 more image has'
+        : `${takesOnly} more images have`
+      : takesOnly === 1
+        ? '1 image has'
+        : `${takesOnly} images have`
+  const takes = `${who} takes that still have the old look.`
   const still = count === 0 ? takes : takesOnly > 0 ? `${picture} ${takes}` : picture
   return {
     head: "The game's look changed",

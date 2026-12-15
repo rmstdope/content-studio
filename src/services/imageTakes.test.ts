@@ -1551,7 +1551,9 @@ describe('bringing everything to a new look', () => {
       height: 200,
       look: { width: 160, height: 200 },
     })
-    // Take 2 is still at the old size; once it is brought, nothing looks old.
+    // Take 2 is still at the old size: the game's picture is not old, only that take is (as-j9uw).
+    expect(await s.row('inn')).toMatchObject({ looksOld: false, takesOld: true })
+    // Once it is brought, nothing looks old.
     expect(await takes_bringAll(s, { palette: warm })).toBeNull()
     expect((await s.row('inn')).looksOld).toBe(false)
   })
