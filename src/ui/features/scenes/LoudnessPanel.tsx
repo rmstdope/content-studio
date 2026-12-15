@@ -130,7 +130,8 @@ export function LoudnessPanel({
     kept &&
     target &&
     (moved !== null || suggestChange(kept, target, now.entry ?? page) !== null)
-  // What the note names (whenever the heading says the scene changed, on target or not): against the page once it was edited, else what the measure is compared with.
+  // What the note names whenever the heading says the scene changed: against the page once it
+  // was edited, else what the measure is compared with.
   const changes =
     figuresOff && kept
       ? sceneChanges(

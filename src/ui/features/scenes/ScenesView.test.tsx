@@ -1768,6 +1768,9 @@ describe('the Loudness panel', () => {
     const page = render(open, summary('ok', true, { target, loudness: loudness(changed) }))
     expect(text(panel(page).querySelector('h2'))).toContain('· changed since measured')
     expect(panel(page).querySelectorAll('tbody tr').length).toBe(2)
+    expect(text(panel(page))).toMatch(
+      /The scene changed since it was measured: .*shop-bell.*\. Measure loudness again/,
+    )
   })
 
   it('shows "couldn’t measure" and the reason in a red box when a scene could not be measured', () => {
