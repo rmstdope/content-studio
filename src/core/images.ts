@@ -1,7 +1,7 @@
 import type { Change } from './whatChanged'
 import { z } from 'zod'
 import { areaSpace } from './areaSpace'
-import { describeLook, lookChanges, lookKey, lookOf, type Look } from './imageLook'
+import { describeLook, lookChanges, lookKey, lookKeySize, lookOf, type Look } from './imageLook'
 import { weightsCommand, type UpscaleFactor } from './upscale'
 import { stackOf, type Choice, type PatchArea, type StackProblem } from './imagePatches'
 import { chosenOf, lockEntry, type Chosen, type LockRead } from './lockRead'
@@ -621,19 +621,27 @@ function withoutPalette(key: string): string {
   return key
 }
 
+/**
+ * The size a chosen take's picture is at: the size its look was brought to, else (a lock with no
+ * look) the size it was made at. The one answer to whether a picture is at the game's size.
+ */
+export function sizeOfPicture(chosen: MadeFrom & { look?: string }): {
+  width: number
+  height: number
+} {
+  return (chosen.look === undefined ? null : lookKeySize(chosen.look)) ?? chosen
+}
+
 /** What differs between what an image would be made from and what its chosen take was. */
 export function outOfDateReasons(
   now: MadeFrom,
   chosen: MadeFrom & { look?: string },
-  lookNow: string | null = null,
 ): ImageReason[] {
   const reasons: ImageReason[] = []
   if (now.words !== chosen.words) reasons.push('the words')
-  // A picture brought to the size the game asks for needs no new take for it: bringing is enough
-  // (the look key holds the size).
-  const brought = lookNow !== null && chosen.look === lookNow
-  if (!brought && (now.width !== chosen.width || now.height !== chosen.height))
-    reasons.push('the size')
+  // A picture brought to the size the game asks for needs no new take for it: bringing is enough.
+  const at = sizeOfPicture(chosen)
+  if (now.width !== at.width || now.height !== at.height) reasons.push('the size')
   const [a, b] = [withoutPalette(now.style), withoutPalette(chosen.style)]
   if (a !== b) {
     const [pa, pb] = [styleParts(a), styleParts(b)]
@@ -671,22 +679,18 @@ function additionWords(key: string): string | null {
 }
 
 /** What `outOfDateReasons` names, each with its old and new value, in the same order. */
-export function outOfDateChanges(
-  now: MadeFrom,
-  chosen: MadeFrom & { look?: string },
-  lookNow: string | null = null,
-): Change[] {
+export function outOfDateChanges(now: MadeFrom, chosen: MadeFrom & { look?: string }): Change[] {
   const [a, b] = [withoutPalette(now.style), withoutPalette(chosen.style)]
   // With nothing to compare part by part, the act's addition is told as part of the style.
   const whole = !styleParts(a) || !styleParts(b)
-  return outOfDateReasons(now, chosen, lookNow).map((name): Change => {
+  return outOfDateReasons(now, chosen).map((name): Change => {
     switch (name) {
       case 'the words':
         return { name, was: chosen.words, now: now.words, wording: true }
       case 'the size':
         return {
           name,
-          was: `${chosen.width}×${chosen.height}`,
+          was: `${sizeOfPicture(chosen).width}×${sizeOfPicture(chosen).height}`,
           now: `${now.width}×${now.height}`,
         }
       case 'the style':
@@ -1478,7 +1482,7 @@ export function summarizeImages(input: ImagesInput): {
         ? ({ colours: { kind: 'full' }, dithering: 'patterned' } as Look)
         : input.look
     const key = look ? lookKey(look, image) : null
-    const reasons = made ? outOfDateReasons(madeFrom, made, key) : []
+    const reasons = made ? outOfDateReasons(madeFrom, made) : []
     const thens: (string | null)[] = [
       ...(made ? [made.look ?? null] : []),
       ...(input.takeLooks?.[image.id] ?? []),
@@ -1606,7 +1610,7 @@ export function summarizeImages(input: ImagesInput): {
               ? 'out of date'
               : 'chosen',
       reasons,
-      changes: made ? outOfDateChanges(madeFrom, made, key) : [],
+      changes: made ? outOfDateChanges(madeFrom, made) : [],
       look: {
         line: describeLook(look, image),
         key,

@@ -1526,13 +1526,12 @@ describe('bringing everything to a new look', () => {
     expect((await s.row('inn')).reasons).toEqual([])
     expect((await s.row('inn')).status).toBe('chosen')
     expect((await readImages(s.root, await openProjectOk(s.file), []))!.lookNotice).toBeNull()
-    // the look's size is kept only when it differs from the size the take counts as made at
+    // the made-at size stays as it was: the look holds the size the picture was brought to
     expect(JSON.parse(s.read(LOCK)).inn.inputs).toMatchObject({
-      width: 160,
+      width: 320,
       height: 200,
-      look: { palette: warm, dithering: 'patterned' },
+      look: { palette: warm, dithering: 'patterned', width: 160, height: 200 },
     })
-    expect(JSON.parse(s.read(LOCK)).inn.inputs.look.width).toBeUndefined()
     const clip = statSync(join(s.root, 'web/images/inn.png')).mtimeMs
     const lock = s.read(LOCK)
     await new Promise((resolve) => setTimeout(resolve, 5))

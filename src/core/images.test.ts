@@ -285,16 +285,39 @@ describe('out of date', () => {
     ])
   })
 
-  it('leaves out the size when the picture was brought to the size the game asks for', () => {
-    const now = { ...made, width: 160, words: 'x' }
-    const brought = { ...made, look: 'at-160' }
-    expect(outOfDateReasons(now, brought, 'at-160')).toEqual(['the words'])
-    expect(
-      outOfDateChanges(now, brought, 'at-160').map((c) => ('name' in c ? c.name : c.note)),
-    ).toEqual(['the words'])
-    expect(outOfDateReasons(now, brought, 'at-200')).toEqual(['the words', 'the size'])
-    expect(outOfDateReasons(now, made, 'at-160')).toEqual(['the words', 'the size'])
-    expect(outOfDateReasons(now, brought, null)).toEqual(['the words', 'the size'])
+  it('reads the size a picture is at from the look it was brought to, else from where it was made', () => {
+    const look = (w: number, h: number, c: unknown = 'full') =>
+      JSON.stringify({ w, h, c, d: 'none' })
+    const now = { ...made, width: 160, height: 100, words: 'x' }
+    const names = (c: ReturnType<typeof outOfDateChanges>) =>
+      c.map((x) => ('name' in x ? x.name : x.note))
+    // Brought to the game's size: the size is settled, whatever size it was made at.
+    const brought = { ...made, look: look(160, 100) }
+    expect(outOfDateReasons(now, brought)).toEqual(['the words'])
+    expect(names(outOfDateChanges(now, brought))).toEqual(['the words'])
+    // A look at another size is no settlement, and the change names the size it is at.
+    const other = { ...made, look: look(200, 120) }
+    expect(outOfDateReasons(now, other)).toEqual(['the words', 'the size'])
+    expect(outOfDateChanges(now, other)[1]).toMatchObject({ was: '200×120', now: '160×100' })
+    // Made at the game's size with no look (a lock written by #823 and before) is up to date,
+    // and so is one made at another size with no look the old way: the size.
+    expect(outOfDateReasons(now, { ...made, width: 160, height: 100 })).toEqual(['the words'])
+    expect(outOfDateReasons(now, made)).toEqual(['the words', 'the size'])
+    // A look that cannot be read says nothing of the size: where it was made decides.
+    expect(outOfDateReasons(now, { ...made, look: 'not json' })).toEqual(['the words', 'the size'])
+  })
+
+  it('does not call a settled size out of date when only the palette changed', () => {
+    const palette = (c: number[][]) => JSON.stringify({ w: 160, h: 100, c, d: 'flat' })
+    // Inputs old, look at the new size (Choose, an earlier Bring all) and inputs new with a look
+    // at the new size (#823's Bring all): neither reads the size as changed with the palette.
+    for (const inputs of [
+      { width: 320, height: 200 },
+      { width: 160, height: 100 },
+    ]) {
+      const entry = { ...made, ...inputs, look: palette([[0, 0, 0]]) }
+      expect(outOfDateReasons({ ...made, width: 160, height: 100 }, entry)).toEqual([])
+    }
   })
 })
 

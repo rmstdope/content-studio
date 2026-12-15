@@ -374,8 +374,8 @@ describe('an act’s page', () => {
       .map((c) => c.textContent)
       .filter((c) => c !== 'Old look')
     // both were brought to another size than the game asks for now, so neither is settled for size
-    expect(chips).toEqual(['chosen', 'out of date'])
-    expect(text(page.querySelector('.page-header .muted'))).toContain('1 of 2 finished')
+    expect(chips).toEqual(['out of date', 'out of date'])
+    expect(text(page.querySelector('.page-header .muted'))).toContain('0 of 2 finished')
   })
 })
 
