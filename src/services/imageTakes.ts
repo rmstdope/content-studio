@@ -44,6 +44,7 @@ import {
   zoomForGame,
   formatImageLock,
   outOfDateReasons,
+  sizeOfPicture,
   type ChosenEntry,
   type ImageLock,
   type ImageReason,
@@ -722,10 +723,8 @@ export function createImageTakes({
         if (chosen && chosen.look !== key) {
           if (!chosenPng) return 'missing'
           const answer = await publish(found, chosenPng, (previous) =>
-            previous && previous.look !== key
-              ? // The picture now has the size asked for, so a changed size is settled with it.
-                { ...previous, look: key, width: found.row.width, height: found.row.height }
-              : null,
+            // The look holds the size the picture now has, so a changed size is settled with it.
+            previous && previous.look !== key ? { ...previous, look: key } : null,
           )
           if (!answer.ok) return answer.message
         } else if (chosen) {
@@ -1140,13 +1139,14 @@ export function createImageTakes({
           if (!fresh || !('row' in fresh))
             return { ok: false, message: 'The image could not be read again.' }
           const now = fresh.row.madeFrom
-          const reasons = outOfDateReasons(now, chosen, fresh.row.look.key)
+          const reasons = outOfDateReasons(now, chosen)
           if (!reasons.length)
             return { ok: false, message: 'Nothing has changed since the take was chosen.' }
           if (!acceptableReasons(reasons)) {
+            const at = sizeOfPicture(chosen)
             return {
               ok: false,
-              message: `A changed size cannot be accepted: the image was made at ${chosen.width}×${chosen.height} and is now ${now.width}×${now.height}. Bring the image to the game's look instead.`,
+              message: `A changed size cannot be accepted: the image was made at ${at.width}×${at.height} and is now ${now.width}×${now.height}. Bring the image to the game's look instead.`,
             }
           }
           lock[id] = { ...chosen, words: now.words, style: now.style }

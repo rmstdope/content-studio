@@ -71,6 +71,18 @@ export function lookKey(look: Look, size: LookSize): string {
   })
 }
 
+/** The size a look key says a picture was brought to; null for a key that is not one of ours. */
+export function lookKeySize(key: string): LookSize | null {
+  try {
+    const parsed: unknown = JSON.parse(key)
+    if (typeof parsed !== 'object' || parsed === null) return null
+    const { w, h } = parsed as { w?: unknown; h?: unknown }
+    return typeof w === 'number' && typeof h === 'number' ? { width: w, height: h } : null
+  } catch {
+    return null
+  }
+}
+
 /** What differs between two looks, named for the notice; `null` is a picture never brought to one. */
 export function lookChanges(then: string | null, now: string): string[] {
   if (then === null) return ['its look']

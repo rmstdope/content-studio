@@ -1654,7 +1654,7 @@ depth and dithering are not in it, since they decide how a take is brought to th
 not what the model is asked for), in the lock, which writes it in the clear (`inputs.text`,
 `inputs.style: { look, keepOut, part }`, below) and reads it back into the same key
 (`ImageLockSchema`). An image is out of date when what a new take would be made from differs: the words
-(the user's included), the size or the style. A size is settled by bringing: a chosen take whose lock look was brought to the size the game now asks for (the look key holds the size) is not out of date for the size, whether Bring all brought it, Choose did (which renders the take at the game's size), or an earlier version wrote the lock with the look at the new size and the inputs at the old (as-0tol). The game changing a description under the user's own
+(the user's included), the size or the style. A size is settled by bringing: the size a chosen picture is at is read from one record, the size its lock look was brought to (`sizeOfPicture`; the look key holds it), else, for a lock with no look, the size it was made at in `inputs`. Bring all and Choose write the look only and never the made-at size, and a change of palette or dithering leaves a settled size settled (as-0tol, as-yfo8). The game changing a description under the user's own
 words changes nothing the prompt uses, so it does not make an image out of date.
 
 There is no notice for a changed style: the style is the studio's, so the images made with the old
