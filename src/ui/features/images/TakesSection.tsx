@@ -16,14 +16,11 @@ import {
   type SetAsideAsk,
   type SetAsideQuestion,
 } from '../../../core/imagePatches'
-import { fineTuneCaption } from '../../../core/imageFineTunes'
 import {
   COPYING_WHY,
   COPY_LOCK_WHY,
   COPY_STYLE_WHY,
   NO_OTHER_PICTURE,
-  copiedFromCaption,
-  copiedFromThumb,
   copiedLine,
   copyFailure,
   copyRefusal,
@@ -55,6 +52,7 @@ import {
   useStopImageTakes,
   useUnchooseImageTake,
 } from '../../api'
+import { TakeMarks } from './TakeMarks'
 import { Confirm } from '../../components/Confirm'
 import { off } from '../../off'
 import { MenuFace } from '../../components/MenuFace'
@@ -804,12 +802,7 @@ export function TakesSection({
                   <>
                     <span aria-hidden="true">{' · '}</span>
                     <b>Take {rightTake.n}</b>
-                    {rightTake.isNew && <span className="chip chip-new">new</span>}
-                    {rightTake.look === 'old' && <span className="chip chip-warn">Old look</span>}
-                    <ModelName id={rightTake.model} />
-                    {rightTake.earlier && <span className="faint small">earlier words</span>}
-                    <FineTunedFrom take={rightTake} />
-                    <CopiedFrom take={rightTake} />
+                    <TakeMarks take={rightTake} kind="heading" />
                     <div className="image-take-actions">
                       <button
                         type="button"
@@ -935,21 +928,7 @@ export function TakesSection({
               const label = (
                 <span className="image-thumb-label">
                   <span className="grow">Take {t.n}</span>
-                  {t.earlier && <span className="faint">earlier words</span>}
-                  {t.n === wasChosen && <span className="faint">was chosen</span>}
-                  {t.fineTunedFrom && (
-                    <span className="faint">
-                      fine-tuned from{' '}
-                      {t.fineTunedFrom.take === null
-                        ? "the game's own image"
-                        : `Take ${t.fineTunedFrom.take}`}
-                    </span>
-                  )}
-                  {t.copiedFrom && (
-                    <span className="faint">{copiedFromThumb(t.copiedFrom.title)}</span>
-                  )}
-                  {t.look === 'old' && <span className="chip chip-warn">Old look</span>}
-                  {t.isNew && <span className="chip chip-new">new</span>}
+                  <TakeMarks take={t} kind="thumb" wasChosen={t.n === wasChosen} />
                 </span>
               )
               // The chosen take already stands on the left: it is marked here, not pressed.
@@ -983,31 +962,6 @@ export function TakesSection({
       </div>
     </>
   )
-}
-
-/** Where a fine-tuned take came from and the words used; nothing for a take made from the prompt. */
-function FineTunedFrom({ take }: { take: ImageTakeView }) {
-  if (!take.fineTunedFrom) return null
-  return (
-    <span className="faint small fine-tuned-from">
-      {fineTuneCaption(take.fineTunedFrom.take, take.fineTunedFrom.words)}
-    </span>
-  )
-}
-
-/** Where a copied take came from; nothing for a take made by a model. */
-function CopiedFrom({ take }: { take: ImageTakeView }) {
-  if (!take.copiedFrom) return null
-  return (
-    <span className="faint small fine-tuned-from">
-      {copiedFromCaption(take.copiedFrom.title, take.copiedFrom.take)}
-    </span>
-  )
-}
-
-/** The model that made a take, in faint text after its name; nothing for a model the studio does not know. */
-function ModelName({ id }: { id: ImageModelId | null }) {
-  return id ? <span className="faint small">{imageModel(id).short}</span> : null
 }
 
 /** The left side: the chosen take, the game's own image, or nothing. */
@@ -1062,10 +1016,7 @@ function LeftSide({
           {label}
           <span aria-hidden="true">{' · '}</span>
           <b>Take {chosen.n}</b>
-          {chosen.look === 'old' && <span className="chip chip-warn">Old look</span>}
-          <ModelName id={chosen.model} />
-          <FineTunedFrom take={chosen} />
-          <CopiedFrom take={chosen} />
+          <TakeMarks take={chosen} kind="heading" inGame />
           <div className="image-take-actions">
             <button
               type="button"
