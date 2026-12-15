@@ -1232,8 +1232,10 @@ export interface ImageRow {
   changes: Change[]
   /** The game's look for this image: the line under its title, what it is brought to, or why it cannot be. */
   look: { line: string; key: string | null; error: string | null }
-  /** The game's picture, or one of the takes, was brought to another look than the style asks for now. */
+  /** The game's picture (the chosen take) was brought to another look than the style asks for now. */
   looksOld: boolean
+  /** Some take of the image, chosen or not, was brought to another look than the style asks for now. */
+  takesOld: boolean
   /** Takes of the image wait for the upscaler before they can reach the game (`upscaleNotice`). */
   awaitsUpscaler?: boolean
 }
@@ -1346,7 +1348,7 @@ export interface ImagesSummary {
   acts: ImagesAct[]
   style: StyleView
   /** One notice for a change of the game's look; null when every picture is up to date. */
-  lookNotice: { count: number; changed: string[] } | null
+  lookNotice: { count: number; takesOnly: number; changed: string[] } | null
   /**
    * The images with takes never brought to the look because they need the upscaler first, and the
    * commands that download the weights of it that are not here (none when they all are); null when
@@ -1450,6 +1452,7 @@ export function summarizeImages(input: ImagesInput): {
   }
 
   const oldIds = new Set<string>()
+  const pictureIds = new Set<string>()
   const waitingIds = new Set<string>()
   const waitingFactors = new Set<UpscaleFactor>()
   const lookPairs: [string | null, string][] = []
@@ -1492,6 +1495,9 @@ export function summarizeImages(input: ImagesInput): {
     const stale = key === null ? [] : thens.filter((then) => then !== key)
     for (const then of stale) lookPairs.push([then, key!])
     if (stale.length) oldIds.add(image.id)
+    // The game's picture is old only when the chosen take is; another take alone does not make it so.
+    const pictureOld = key !== null && made !== undefined && (made.look ?? null) !== key
+    if (pictureOld) pictureIds.add(image.id)
     // Takes the upscaler has not brought are not an old look: the look did not change (as-0rhu).
     const waiting = key === null ? [] : (input.takeWaiting?.[image.id] ?? [])
     if (waiting.length) {
@@ -1618,7 +1624,8 @@ export function summarizeImages(input: ImagesInput): {
         key,
         error: look ? null : (input.lookError ?? "Can't bring this take to the game's look."),
       },
-      looksOld: stale.length > 0,
+      looksOld: pictureOld,
+      takesOld: stale.length > 0,
       ...(waiting.length > 0 && { awaitsUpscaler: true as const }),
     }
     if (made?.take != null) {
@@ -1693,7 +1700,13 @@ export function summarizeImages(input: ImagesInput): {
         })),
       },
       lookNotice:
-        oldIds.size > 0 ? { count: oldIds.size, changed: lookChangeNames(lookPairs) } : null,
+        oldIds.size > 0
+          ? {
+              count: pictureIds.size,
+              takesOnly: oldIds.size - pictureIds.size,
+              changed: lookChangeNames(lookPairs),
+            }
+          : null,
       upscaleNotice:
         waitingIds.size > 0
           ? {

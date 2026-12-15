@@ -24,7 +24,10 @@ afterAll(async () => {
 
 const nothing: ImageNotices = { lookNotice: null, upscaleNotice: null, run: null }
 const waiting: ImageNotices = { ...nothing, upscaleNotice: { count: 1, download: [] } }
-const looks: ImageNotices = { ...nothing, lookNotice: { count: 2, changed: ['its palette'] } }
+const looks: ImageNotices = {
+  ...nothing,
+  lookNotice: { count: 2, takesOnly: 0, changed: ['its palette'] },
+}
 
 /** The studio's answers to the notices, held until the test gives one. */
 function studio() {

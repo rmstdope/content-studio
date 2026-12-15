@@ -67,6 +67,7 @@ const row: ImageRow = {
     error: null,
   },
   looksOld: false,
+  takesOld: false,
 }
 
 const take = (n: number, over: Partial<Marked<ImageTakeView>> = {}): Marked<ImageTakeView> => ({

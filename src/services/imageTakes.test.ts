@@ -1415,8 +1415,8 @@ describe('the game’s look', () => {
     const s = await made()
     rmSync(join(s.root, 'content-studio/cache/image-takes/inn/1.game.png'))
     expect((await takesOf(s)).takes.map((t) => t.look)).toEqual(['missing', 'ready'])
-    // the image counts as old, and Bring all makes the version again
-    expect((await s.row()).looksOld).toBe(true)
+    // none is chosen, so only its takes count as old, and Bring all makes the version again
+    expect(await s.row()).toMatchObject({ looksOld: false, takesOld: true })
     expect(await takes_bringAll(s, { palette: warm })).toBeNull()
     expect(existsSync(join(s.root, 'content-studio/cache/image-takes/inn/1.game.png'))).toBe(true)
     expect((await takesOf(s)).takes.map((t) => t.look)).toEqual(['ready', 'ready'])
@@ -1566,7 +1566,7 @@ describe('bringing everything to a new look', () => {
       parts: {},
     })
     const summary = await readImages(s.root, await openProjectOk(s.file), [])
-    expect(summary!.lookNotice).toEqual({ count: 2, changed: ['its palette'] })
+    expect(summary!.lookNotice).toEqual({ count: 1, takesOnly: 1, changed: ['its palette'] })
     expect((await s.row('inn')).looksOld).toBe(true)
     // the game keeps what it has until the button is pressed
     expect(colours(s, 'web/images/inn.png')).not.toContain('0,255,0')

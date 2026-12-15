@@ -543,8 +543,15 @@ describe('the game’s look in the rows', () => {
     const other = lookKey(lookOf({ ...style, palette: ['#000000'] }), size)
     const chosen = row({ chosen: chosenAs(other), takeLooks: { [inn.id]: [other, other] } })
     expect(chosen.acts[0]!.rows[0]!.looksOld).toBe(true)
-    expect(chosen.lookNotice).toEqual({ count: 1, changed: ['its palette'] })
-    expect(row({ takeLooks: { [inn.id]: [nowKey, other] } }).acts[0]!.rows[0]!.looksOld).toBe(true)
+    expect(chosen.lookNotice).toEqual({ count: 1, takesOnly: 0, changed: ['its palette'] })
+  })
+  it('does not call the image old when only another take has the old look (as-j9uw)', () => {
+    const other = lookKey(lookOf({ ...style, palette: ['#000000'] }), size)
+    const images = row({ chosen: chosenAs(nowKey), takeLooks: { [inn.id]: [nowKey, other] } })
+    expect(images.acts[0]!.rows[0]).toMatchObject({ looksOld: false, takesOld: true })
+    expect(images.lookNotice).toEqual({ count: 0, takesOnly: 1, changed: ['its palette'] })
+    const both = row({ chosen: chosenAs(other), takeLooks: { [inn.id]: [other] } })
+    expect(both.acts[0]!.rows[0]).toMatchObject({ looksOld: true, takesOld: true })
   })
   it('names what changed: depth, dithering, size, and a picture that never had a look', () => {
     const named = (then: string | null) =>
@@ -643,7 +650,7 @@ describe('the game’s look in the rows', () => {
       expect(shown.reasons).toEqual([])
       expect(shown.changes).toEqual([])
       expect(shown.looksOld).toBe(true)
-      expect(images.lookNotice).toEqual({ count: 1, changed: [named] })
+      expect(images.lookNotice).toEqual({ count: 1, takesOnly: 0, changed: [named] })
     }
   })
   it('does not make an image out of date when only the palette changes', () => {
