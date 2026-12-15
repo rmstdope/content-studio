@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { sameMix, scaleLevel } from './sceneEdit'
 import { SceneMixSchema, type Play, type SceneMix } from './scenes'
+import type { Change } from './whatChanged'
 
 /** How much of a scene's sound is measured: a steady-state minute in each state. */
 export const WINDOW_SECONDS = 60
@@ -238,6 +239,100 @@ export function measureChanged(
   const was = Object.keys(measure.clips)
   const now = Object.keys(scene.clips)
   return was.length !== now.length || was.some((key) => measure.clips[key] !== scene.clips[key])
+}
+
+/** How an effect plays, as the Scenes page words it. */
+export function howItPlays(play: Play): string {
+  switch (play.mode) {
+    case 'loop':
+      return 'Round and round'
+    case 'random':
+      return `Now and then, every ${play.everySeconds[0]}–${play.everySeconds[1]} s`
+    case 'once':
+      return `Once, ${play.afterSeconds} s after entering`
+    case 'trigger':
+      return `On a trigger: ${play.trigger}`
+  }
+}
+
+/** A sound's clip as a sentence shows it: "Take 3", or the game's own file. */
+function clipName(clip: string | undefined): string {
+  if (clip === undefined) return 'none'
+  return clip.startsWith('take ') ? `Take ${clip.slice(5)}` : "the game's file"
+}
+
+/** The track a scene plays: the entry's, else the scene's own, which only its clip names. */
+function trackOf(entry: SceneMix | null, clips: Record<string, string>): string | null {
+  if (entry?.music) return entry.music.track
+  const own = Object.keys(clips).find((key) => key.startsWith('music:'))
+  return own ? own.slice('music:'.length) : null
+}
+
+/** The effects of two mixes, paired by id: the same state first, then the rest in order. */
+function pairEffects(was: SceneMix['effects'], now: SceneMix['effects']) {
+  const left = [...was]
+  const take = (match: (e: SceneMix['effects'][number]) => boolean) => {
+    const at = left.findIndex(match)
+    return at < 0 ? undefined : left.splice(at, 1)[0]
+  }
+  const sameState = now.map((e) => take((w) => w.id === e.id && w.state === e.state))
+  const pairs = now.map((e, i) => ({ now: e, was: sameState[i] ?? take((w) => w.id === e.id) }))
+  return { pairs, gone: left }
+}
+
+/**
+ * What changed in a scene since it was measured, sound by sound: another track, levels, how or in
+ * which state an effect plays, other takes, and sounds added or left out. Empty when the difference
+ * is none of these.
+ */
+export function sceneChanges(
+  measure: SceneMeasure,
+  scene: { entry: SceneMix | null; clips: Record<string, string> },
+): Change[] {
+  const track = trackOf(measure.entry, measure.clips)
+  const next = trackOf(scene.entry, scene.clips)
+  const swapped: Change[] = []
+  const levels: Change[] = []
+  const plays: Change[] = []
+  const takes: Change[] = []
+  const change = (into: Change[], name: string, was: string, now: string) => {
+    if (was !== now) into.push({ name, was, now })
+  }
+  const clip = (name: string, key: string) =>
+    change(takes, name, clipName(measure.clips[key]), clipName(scene.clips[key]))
+  const percent = (level: number) => `${Math.round(level * 100)}%`
+
+  if (track !== next) change(swapped, 'the music', track ?? 'none', next ?? 'none')
+  else if (track !== null) {
+    change(
+      levels,
+      `${track}'s level`,
+      percent(measure.entry?.music?.level ?? 1),
+      percent(scene.entry?.music?.level ?? 1),
+    )
+    clip(track, `music:${track}`)
+  }
+
+  const { pairs, gone } = pairEffects(measure.entry?.effects ?? [], scene.entry?.effects ?? [])
+  const added: Change[] = []
+  const heard = new Set<string>()
+  for (const { was, now } of pairs) {
+    const { id } = now
+    if (!was) {
+      added.push({ note: `${id} added` })
+      continue
+    }
+    // An effect listed once for each state is told apart by it.
+    const twice = pairs.filter((p) => p.now.id === id).length > 1
+    const where = twice && now.state ? ` in ${now.state}` : ''
+    change(levels, `${id}'s level${where}`, percent(was.level), percent(now.level))
+    change(plays, `${id}'s play${where}`, howItPlays(was.play), howItPlays(now.play))
+    change(plays, `${id}'s state`, was.state ?? 'none', now.state ?? 'none')
+    if (!heard.has(id)) clip(id, `effect:${id}`)
+    heard.add(id)
+  }
+  const out: Change[] = gone.map((e) => ({ note: `${e.id} left out` }))
+  return [...swapped, ...levels, ...plays, ...takes, ...added, ...out]
 }
 
 /** The highest level the mix takes. */

@@ -1,26 +1,14 @@
 import {
+  howItPlays,
   listVerdict,
   type LoudnessTarget,
   type SceneMeasure,
   type Suggestion,
 } from '../core/sceneLoudness'
-import type { Play, SceneAct, SceneRow, ScenesSummary, TrackProblem } from '../core/scenes'
+import type { SceneAct, SceneRow, ScenesSummary, TrackProblem } from '../core/scenes'
+export { howItPlays }
 import { fileName } from './musicPlays'
 import type { ScenesRoute } from './route'
-
-/** How an effect plays, as the Scenes page words it. */
-export function howItPlays(play: Play): string {
-  switch (play.mode) {
-    case 'loop':
-      return 'Round and round'
-    case 'random':
-      return `Now and then, every ${play.everySeconds[0]}–${play.everySeconds[1]} s`
-    case 'once':
-      return `Once, ${play.afterSeconds} s after entering`
-    case 'trigger':
-      return `On a trigger: ${play.trigger}`
-  }
-}
 
 /** A level (1 is the clip as made) as a whole percent: `0.6` is "60%". */
 export function levelText(level: number): string {

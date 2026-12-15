@@ -10,6 +10,7 @@ import {
   targetLine,
   type LoudnessTarget,
   type SceneMeasure,
+  sceneChanges,
 } from '../../../core/sceneLoudness'
 import {
   clipsOf,
@@ -20,6 +21,8 @@ import {
 } from '../../../core/scenes'
 import type { Moved } from '../../sceneDraft'
 import { off } from '../../off'
+import { listPieces } from '../../../core/whatChanged'
+import { Pieces } from '../../components/Pieces'
 import { changeWord, limitLine, measuredLine, measureWhy, suggestionLine } from '../../scenesText'
 
 /** How far a measure of the act has got. */
@@ -127,6 +130,24 @@ export function LoudnessPanel({
     kept &&
     target &&
     (moved !== null || suggestChange(kept, target, now.entry ?? page) !== null)
+  // What the note names: against the page once it was edited, else what the measure is compared with.
+  const changes =
+    stale && kept
+      ? sceneChanges(
+          kept,
+          edited
+            ? {
+                entry: page,
+                clips: clipsOf(
+                  draft.music.track,
+                  draft.effects.map((e) => e.id),
+                  act.tracks,
+                  choices,
+                ),
+              }
+            : now,
+        )
+      : []
   const line =
     suggestion && suggestion.kind !== 'limit'
       ? suggestionLine(suggestion, target?.tolerance ?? 0)
@@ -273,7 +294,13 @@ export function LoudnessPanel({
       {justMade && <p className="faint scene-suggest-note">{justMade}</p>}
       {stale && (
         <p className="faint scene-suggest-note">
-          The scene changed since it was measured. Measure loudness again for a suggestion.
+          The scene changed since it was measured
+          {changes.length > 0 && (
+            <>
+              : <Pieces pieces={listPieces(changes)} />
+            </>
+          )}
+          . Measure loudness again for a suggestion.
         </p>
       )}
       <p className="faint scene-loud-when">{when}</p>

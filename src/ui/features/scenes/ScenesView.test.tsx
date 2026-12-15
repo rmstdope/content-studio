@@ -2143,8 +2143,8 @@ describe('the loudness suggestion', () => {
     })
     expect(text(panel(page).querySelector('h2'))).toContain('· changed since measured')
     expect(panel(page).querySelector('.scene-suggest')).toBeNull()
-    expect(text(panel(page))).toContain(
-      'The scene changed since it was measured. Measure loudness again for a suggestion.',
+    expect(text(panel(page))).toMatch(
+      /The scene changed since it was measured: \S+'s level, \d+% → 50%.*\. Measure loudness again for a suggestion\./,
     )
   })
 
@@ -2170,21 +2170,21 @@ describe('the loudness suggestion', () => {
     expect(text(panel(page).querySelector('h2'))).toContain('· changed since measured')
     expect(text(panel(page).querySelector('h2'))).not.toContain('expected')
     expect(text(panel(page))).not.toContain('Save to keep it')
-    expect(text(panel(page))).toContain('The scene changed since it was measured.')
+    expect(text(panel(page))).toContain('The scene changed since it was measured')
   })
 
   it('says in the header that a hand edit on a measure nothing was pressed on changed the scene', async () => {
     const page = render(open, withMeasure(saved()))
     await drag(page, '50')
     expect(text(panel(page).querySelector('h2'))).toContain('· changed since measured')
-    expect(text(panel(page))).toContain('The scene changed since it was measured.')
+    expect(text(panel(page))).toContain('The scene changed since it was measured')
   })
 
   it('says in the header, with no line, that a hand edit changed a scene that was on target', async () => {
     const page = render(open, withMeasure({ ...saved(), states: [{ state: 'plain', lufs: -20 }] }))
     await drag(page, '50')
     expect(text(panel(page).querySelector('h2'))).toContain('· changed since measured')
-    expect(text(panel(page))).not.toContain('The scene changed since it was measured.')
+    expect(text(panel(page))).not.toContain('The scene changed since it was measured')
   })
 
   it('makes the header plain and brings the suggestion back when the level is set back by hand', async () => {
@@ -2257,7 +2257,7 @@ describe('the loudness suggestion', () => {
       slider.dispatchEvent(new Event('change', { bubbles: true }))
     })
     expect(panel(page).querySelector('.scene-suggest-muted')).toBeNull()
-    expect(text(panel(page))).toContain('The scene changed since it was measured.')
+    expect(text(panel(page))).toContain('The scene changed since it was measured')
   })
 
   it('still offers the ordinary change to a too loud scene with a sound at 300%', () => {
@@ -2272,7 +2272,7 @@ describe('the loudness suggestion', () => {
   it('says it too when the scene was changed and saved since it was measured', () => {
     const page = render(open, withMeasure({ ...saved(), clips: { 'effect:shop-bell': 'take 9' } }))
     expect(panel(page).querySelector('.scene-suggest')).toBeNull()
-    expect(text(panel(page))).toContain('The scene changed since it was measured.')
+    expect(text(panel(page))).toContain('The scene changed since it was measured')
   })
 
   it('keeps the line but disables its button while measuring', async () => {
