@@ -291,6 +291,10 @@ describe('the Takes section’s empty states', () => {
     expect(s.text()).toContain('web/inn.png')
     expect(s.text()).toContain('Choose a take and the game shows it instead.')
     expect(s.container.querySelector('img')?.getAttribute('src')).toBe('/api/images/inn/current')
+    // Both lines stand in the block the stylesheet gives the third row, under the picture.
+    const notes = s.container.querySelector('[data-side="left"] .image-notes')?.textContent
+    expect(notes).toContain('web/inn.png')
+    expect(notes).toContain('Choose a take and the game shows it instead.')
   })
 })
 

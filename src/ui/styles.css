@@ -5316,8 +5316,8 @@ textarea[aria-disabled='true'][data-why] {
   gap: 8px;
   align-items: center;
 }
-/* Both halves share the stage's two rows (heading line, picture, then what stands under it), so a heading line that
-   wraps in one half pushes both pictures down and they stay level. */
+/* Both halves share the stage's three rows (heading line, picture, then what stands under it),
+   so a heading line that wraps in one half pushes both pictures down and they stay level. */
 .image-side > :only-child {
   grid-row: 1 / span 3;
 }
