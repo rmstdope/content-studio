@@ -148,10 +148,10 @@ describe('the game’s look words', () => {
     expect(lookNoticeText(1, ['its palette', 'its dithering']).rest).toBe(
       '1 image and its takes still have the old look. Nothing needs making again.',
     )
-    // a changed size is not brought: the notice never says nothing needs making again with it
+    // bringing resizes the picture, so a changed size needs no new take either
     const size = lookNoticeText(1, ["an image's size"]).rest
-    expect(size).not.toContain('Nothing needs making again')
-    expect(size).toContain('a changed size needs a new take.')
+    expect(size).toBe('1 image and its takes still have the old look. Nothing needs making again.')
+    expect(size).not.toContain('needs a new take')
     expect(bringingText(6, 14)).toBe('Bringing images to the new look… 6 of 14')
     // a reason that is a whole sentence closes the notice's sentence only once
     expect(bringFailureText(1, [{ reason: 'uv is missing.' }]).rest).toBe(
@@ -681,9 +681,9 @@ describe('the green line after a fine-tune is chosen', () => {
       'Left out of date: the words, “calm” → “stormy”.',
     )
   })
-  it('says the size needs a new take, and the failures with their reason', () => {
+  it('says bringing settles the size, and the failures with their reason', () => {
     expect(text(sizeStillOutPieces([WORDS, SIZE]))).toBe(
-      'It is still out of date: the size, 1280×720 → 1920×1080, needs a new take.',
+      'It is still out of date: the size, 1280×720 → 1920×1080, bring it to the look to settle it.',
     )
     const failed = acceptFailedText('The lock is broken.', [WORDS], 'Act 2')
     expect(failed.why).toBe('It could not be counted as up to date: The lock is broken.')

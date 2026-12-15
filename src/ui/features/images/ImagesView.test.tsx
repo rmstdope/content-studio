@@ -1319,11 +1319,11 @@ describe('accepting what changed since an image’s take was chosen', () => {
     })
   }
 
-  it('offers no Accept when the size changed, and says it needs a new take', () => {
+  it('offers no Accept when the size changed, and says bringing it to the look settles it', () => {
     const page = render(route, summary({ chosen: { inn: { ...made(), width: 16 } } }))
     const notice = page.querySelector('.notice-warn')!
     expect([...notice.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Accept')
-    expect(text(notice)).toContain('A changed size needs a new take.')
+    expect(text(notice)).toContain('Bring it to the game’s look to settle a changed size.')
   })
 })
 

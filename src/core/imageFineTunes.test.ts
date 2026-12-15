@@ -184,7 +184,7 @@ describe('acceptNote', () => {
   })
   test('names every change when a style and the size are behind', () => {
     expect(acceptNote(answer({ behind: ['the style', 'the size'] }))).toBe(
-      `Not accepted: out of date for ${STYLE}, and ${SIZE}; a changed size needs a new take.`,
+      `Not accepted: out of date for ${STYLE}, and ${SIZE}; bring the image to the game's look to settle a changed size.`,
     )
   })
   test('names the act’s style with the act’s name, as the page does', () => {
@@ -196,7 +196,7 @@ describe('acceptNote', () => {
   })
   test('says nothing was accepted when the size is behind', () => {
     expect(acceptNote(answer({ behind: ['the size'] }))).toBe(
-      `Not accepted: out of date for ${SIZE}; a changed size needs a new take.`,
+      `Not accepted: out of date for ${SIZE}; bring the image to the game's look to settle a changed size.`,
     )
   })
   test('says it was not accepted as asked', () => {

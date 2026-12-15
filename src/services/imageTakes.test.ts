@@ -936,7 +936,7 @@ describe('choosing', () => {
     expect(read(LOCK)).toBe('{ broken')
   })
 
-  it('refuses to accept a changed size, which needs a new take, or an image with nothing to accept', async () => {
+  it('refuses to accept a changed size, which bringing settles, or an image with nothing to accept', async () => {
     const { takes, file, root, read, row } = await made()
     expect(await takes.accept(file, 'inn')).toEqual({
       ok: false,
@@ -958,7 +958,7 @@ describe('choosing', () => {
     expect(await takes.accept(file, 'inn')).toEqual({
       ok: false,
       message:
-        'A changed size cannot be accepted: the image was made at 320×200 and is now 160×200. It needs a new take.',
+        "A changed size cannot be accepted: the image was made at 320×200 and is now 160×200. Bring the image to the game's look instead.",
     })
     expect(read(LOCK)).toBe(before)
     expect((await row()).status).toBe('out of date')
@@ -1522,13 +1522,17 @@ describe('bringing everything to a new look', () => {
     const run = await takes_bringAll(s, { palette: warm })
     expect(run).toBeNull()
     expect((await s.row('inn')).looksOld).toBe(false)
+    // bringing is enough for a changed size: no new take is asked for afterwards
+    expect((await s.row('inn')).reasons).toEqual([])
+    expect((await s.row('inn')).status).toBe('chosen')
     expect((await readImages(s.root, await openProjectOk(s.file), []))!.lookNotice).toBeNull()
-    expect(JSON.parse(s.read(LOCK)).inn.inputs.look).toEqual({
-      palette: warm,
-      dithering: 'patterned',
+    // the look's size is kept only when it differs from the size the take counts as made at
+    expect(JSON.parse(s.read(LOCK)).inn.inputs).toMatchObject({
       width: 160,
       height: 200,
+      look: { palette: warm, dithering: 'patterned' },
     })
+    expect(JSON.parse(s.read(LOCK)).inn.inputs.look.width).toBeUndefined()
     const clip = statSync(join(s.root, 'web/images/inn.png')).mtimeMs
     const lock = s.read(LOCK)
     await new Promise((resolve) => setTimeout(resolve, 5))
