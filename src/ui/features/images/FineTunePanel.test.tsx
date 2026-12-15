@@ -645,20 +645,27 @@ describe('looking at, dropping and using fine-tunes', () => {
   })
 
   describe('the line after Choose counts the take as up to date', () => {
-    const used = (rest: object) => ({
+    const changes: Record<string, object> = {
+      'the style': { name: 'the style', was: 'muted', now: 'bright', wording: true },
+      'the size': { name: 'the size', was: '1280×720', now: '1920×1080' },
+    }
+    const used = ({ behind = [], ...rest }: { behind?: string[]; [key: string]: unknown }) => ({
       status: 200,
       body: {
         ok: true,
         take: 4,
         from: 3,
         carried: { areas: 0, patches: 0 },
-        behind: [],
+        behind,
+        behindChanges: behind.map((b) => changes[b]),
         actStyleChange: null,
         accepted: false,
         ...rest,
       },
     })
-    const line = (host: Element) => text(host.querySelector('[role=status]'))
+    // The sentences as they are copied and read out: the marked words add no spaces.
+    const line = (host: Element) => host.querySelector('[role=status] .notice-text')!.textContent
+    const STYLE = 'the image style, “muted” → “bright”'
 
     it('says what was counted, and Undo accept puts it back out of date', async () => {
       const { host, sent } = await render(ready, (p) =>
@@ -669,12 +676,18 @@ describe('looking at, dropping and using fine-tunes', () => {
       await choose(host, 1)
       await settle()
       expect(line(host)).toBe(
-        'Take 4 is in the game now. Counted as up to date with the image style, which changed after Take 3 was made. Undo accept Close',
+        `Take 4 is in the game now. Counted as up to date with ${STYLE}, which changed after Take 3 was made.`,
       )
+      expect(button(host, 'Undo accept')).toBeDefined()
+      expect([...host.querySelectorAll('mark')].map((m) => m.textContent)).toEqual([
+        'muted',
+        'bright',
+      ])
       await act(async () => button(host, 'Undo accept')!.click())
       await settle()
       expect(sent.some((s) => s.path === '/api/images/inn/unaccept')).toBe(true)
-      expect(line(host)).toBe('Take 4 is in the game now. Left out of date: the image style. Close')
+      expect(line(host)).toBe(`Take 4 is in the game now. Left out of date: ${STYLE}.`)
+      expect(button(host, 'Undo accept')).toBeUndefined()
     })
 
     it('says the studio line alone when Undo accept reaches no studio', async () => {
@@ -699,7 +712,7 @@ describe('looking at, dropping and using fine-tunes', () => {
       await settle()
       await act(async () => button(host, 'Undo accept')!.click())
       await settle()
-      expect(line(host)).toContain('Counted as up to date with the image style')
+      expect(line(host)).toContain(`Counted as up to date with ${STYLE}`)
       expect(host.querySelector('.adopt-error')?.textContent).toBe(
         'It could not be put back out of date: Nothing was accepted for this take.',
       )
@@ -711,8 +724,9 @@ describe('looking at, dropping and using fine-tunes', () => {
       await choose(host, 1)
       await settle()
       expect(line(host)).toBe(
-        'Take 4 is in the game now. It is still out of date: its size changed, which needs a new take. Close',
+        'Take 4 is in the game now. It is still out of date: the size, 1280×720 → 1920×1080, needs a new take.',
       )
+      expect(button(host, 'Undo accept')).toBeUndefined()
     })
 
     it('says why in red when the take went in but the accept failed', async () => {
@@ -725,7 +739,7 @@ describe('looking at, dropping and using fine-tunes', () => {
         'It could not be counted as up to date: The images lock could not be read.',
       )
       expect(line(host)).toContain(
-        'It is out of date for the image style; Accept is at the top of the page.',
+        `It is out of date for ${STYLE}; Accept is at the top of the page.`,
       )
     })
 
@@ -733,7 +747,7 @@ describe('looking at, dropping and using fine-tunes', () => {
       const { host } = await render(ready, () => used({}))
       await choose(host, 1)
       await settle()
-      expect(line(host)).toBe('Take 4 is in the game now. Close')
+      expect(line(host)!.trim()).toBe('Take 4 is in the game now.')
     })
   })
 

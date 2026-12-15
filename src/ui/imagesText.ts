@@ -1,10 +1,4 @@
-import type {
-  ConflictKind,
-  ImageRow,
-  ImageStatus,
-  ImagesSummary,
-  MissingParts,
-} from '../core/images'
+import type { ConflictKind, ImageStatus, ImagesSummary, MissingParts } from '../core/images'
 import { listPieces, type Change, type Piece } from '../core/whatChanged'
 import type { OnTopQuestion, SetAsideAsk, SetAsideQuestion } from '../core/imagePatches'
 import type { ImagesRoute } from './route'
