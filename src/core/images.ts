@@ -687,12 +687,14 @@ export function outOfDateChanges(now: MadeFrom, chosen: MadeFrom & { look?: stri
     switch (name) {
       case 'the words':
         return { name, was: chosen.words, now: now.words, wording: true }
-      case 'the size':
+      case 'the size': {
+        const at = sizeOfPicture(chosen)
         return {
           name,
-          was: `${sizeOfPicture(chosen).width}×${sizeOfPicture(chosen).height}`,
+          was: `${at.width}×${at.height}`,
           now: `${now.width}×${now.height}`,
         }
+      }
       case 'the style':
         return { name, was: styleWords(b, whole), now: styleWords(a, whole) ?? '', wording: true }
       case 'the act style':

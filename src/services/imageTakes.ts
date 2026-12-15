@@ -1143,9 +1143,10 @@ export function createImageTakes({
           if (!reasons.length)
             return { ok: false, message: 'Nothing has changed since the take was chosen.' }
           if (!acceptableReasons(reasons)) {
+            const at = sizeOfPicture(chosen)
             return {
               ok: false,
-              message: `A changed size cannot be accepted: the image was made at ${sizeOfPicture(chosen).width}×${sizeOfPicture(chosen).height} and is now ${now.width}×${now.height}. Bring the image to the game's look instead.`,
+              message: `A changed size cannot be accepted: the image was made at ${at.width}×${at.height} and is now ${now.width}×${now.height}. Bring the image to the game's look instead.`,
             }
           }
           lock[id] = { ...chosen, words: now.words, style: now.style }

@@ -365,17 +365,16 @@ describe('an act’s page', () => {
 
   it('shows chosen and out of date', () => {
     const first = summary().images!.acts[0]!.rows
-    const chosen = { inn: first[0]!.madeFrom, barn: { ...first[1]!.madeFrom, width: 1 } }
-    const page = render(
-      { view: 'images', page: 'act', part: 'act1' },
-      summary({ chosen, lookWas: lookKey(lookOf(style), { width: 1, height: 1 }) }),
-    )
+    const chosen = {
+      inn: first[0]!.madeFrom,
+      barn: { ...first[1]!.madeFrom, words: 'an older barn' },
+    }
+    const page = render({ view: 'images', page: 'act', part: 'act1' }, summary({ chosen }))
     const chips = [...page.querySelectorAll('.images-status .chip')]
       .map((c) => c.textContent)
       .filter((c) => c !== 'Old look')
-    // both were brought to another size than the game asks for now, so neither is settled for size
-    expect(chips).toEqual(['out of date', 'out of date'])
-    expect(text(page.querySelector('.page-header .muted'))).toContain('0 of 2 finished')
+    expect(chips).toEqual(['chosen', 'out of date'])
+    expect(text(page.querySelector('.page-header .muted'))).toContain('1 of 2 finished')
   })
 })
 
