@@ -3,7 +3,7 @@
  * and the save of it in the project file.
  */
 import { basename } from 'node:path'
-import { planPart, type PlanInput, type PartState } from '../core/planner'
+import { planPart, type LineStatus, type PlanInput, type PartState } from '../core/planner'
 import { ProjectSchema, problemsFrom, type Problem, type Project } from '../core/project'
 import { listVerdict } from '../core/sceneLoudness'
 import {
@@ -21,18 +21,17 @@ import { openProject, projectJson, projectWrites, saveProject } from './projectF
 import type { OpenedProject } from './projectFile'
 import { loadWorkspace, readPart, type ProjectFailure } from './workspace'
 
+/** How many clips, in how many voices and in which parts (their places in play order, from 1). */
+export interface ClipTally {
+  count: number
+  voices: number
+  parts: number[]
+}
+
 /** What saving a setting affects. */
 export type SettingEffect =
-  | {
-      kind: 'clips'
-      wording: ClipWording
-      /** Clips that were up to date and would not be. */
-      count: number
-      /** How many voices they are in. */
-      voices: number
-      /** The parts they are in, by their place in play order, from 1. */
-      parts: number[]
-    }
+  /** The clips that were up to date and would not be, and those (`back`) that would be again. */
+  | ({ kind: 'clips'; wording: ClipWording; back: ClipTally } & ClipTally)
   | { kind: 'lines'; after: number; now: number }
   | { kind: 'scenes'; after: number; now: number }
   | { kind: 'none' }
@@ -90,27 +89,46 @@ async function plans(
   }
 }
 
-/** The clips that are up to date now and would be stale after the change. */
-async function staleClips(
+/** Counts the lines of one tally as they are found. */
+function tally() {
+  let count = 0
+  const voices = new Set<string>()
+  const parts = new Set<number>()
+  return {
+    add(part: number, voice: string) {
+      count++
+      voices.add(voice)
+      parts.add(part)
+    },
+    total: (): ClipTally => ({ count, voices: voices.size, parts: [...parts] }),
+  }
+}
+
+/** Whether a line's clip is up to date, heard well or not. */
+const upToDate = (status: LineStatus) => status === 'ok' || status === 'weak'
+
+/** The clips the change would make stale, and the stale ones it would bring up to date. */
+async function changedClips(
   projectFile: string,
   change: Change,
   wording: ClipWording,
 ): Promise<SettingEffect> {
-  let count = 0
-  const voices = new Set<string>()
-  const parts = new Set<number>()
+  const out = tally()
+  const back = tally()
   await plans(projectFile, change, (part, input, now, after) => {
-    const current = new Set(
-      now.lines.filter((l) => l.status === 'ok' || l.status === 'weak').map((l) => l.key),
-    )
+    const was = new Map(now.lines.map((l) => [l.key, l.status]))
     for (const line of after.lines) {
-      if (line.status !== 'stale' || !current.has(line.key)) continue
-      count++
-      parts.add(part)
-      voices.add(input.cast.speakers[line.speaker]!.voice!)
+      const before = was.get(line.key)!
+      const into =
+        line.status === 'stale' && upToDate(before)
+          ? out
+          : before === 'stale' && upToDate(line.status)
+            ? back
+            : null
+      into?.add(part, input.cast.speakers[line.speaker]!.voice!)
     }
   })
-  return { kind: 'clips', wording, count, voices: voices.size, parts: [...parts] }
+  return { kind: 'clips', wording, ...out.total(), back: back.total() }
 }
 
 /** The lines not heard well, as they are and as they would be. */
@@ -138,7 +156,7 @@ async function offScenes(projectFile: string, change: Change): Promise<SettingEf
 /** What the change affects. */
 function affected(projectFile: string, key: string, change: Change): Promise<SettingEffect> {
   const wording = CLIP_WORDINGS[key]
-  if (wording) return staleClips(projectFile, change, wording)
+  if (wording) return changedClips(projectFile, change, wording)
   if (key === 'narration.generate.minHeard') return weakLines(projectFile, change)
   if (key.startsWith('scenes.')) return offScenes(projectFile, change)
   return Promise.resolve({ kind: 'none' })

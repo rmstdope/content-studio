@@ -9,7 +9,7 @@ import {
 import type { SettingEffect } from '../../../services/settingsEdit'
 import { useSaveSetting, useSettingEffect } from '../../api'
 import { off } from '../../off'
-import { effectWords, newName, savedWords, valueWords } from '../../settingsText'
+import { effectWords, newName, savedWords, valueWords, type EffectWords } from '../../settingsText'
 import { orStudioStopped } from '../../studioStopped'
 
 /** How long a value rests before what it affects is counted, so a dragged slider asks once. */
@@ -121,7 +121,7 @@ export function SettingEditor({
     }
   }
 
-  let box: { tone: string; strong?: string; rest: string; spinner?: true } | null = null
+  let box: (EffectWords & { spinner?: true }) | null = null
   if (problem) box = null
   else if (same) box = { tone: 'calm', rest: "That's the value it has now." }
   else if (counting) box = { tone: 'calm', rest: 'Working out what this affects…', spinner: true }
@@ -183,6 +183,13 @@ export function SettingEditor({
           {box.spinner && <span className="setting-spinner" aria-hidden="true" />}
           {box.strong && <strong>{box.strong}</strong>}
           {box.rest}
+          {box.more && (
+            <>
+              {' '}
+              <strong>{box.more.strong}</strong>
+              {box.more.rest}
+            </>
+          )}
         </div>
       )}
       <div className="setting-actions">

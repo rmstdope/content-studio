@@ -159,7 +159,14 @@ const studio = {
   file: editable as Record<string, unknown>,
   effect: {
     ok: true,
-    effect: { kind: 'clips', wording: 'fish', count: 162, voices: 4, parts: [1, 2] },
+    effect: {
+      kind: 'clips',
+      wording: 'fish',
+      count: 162,
+      voices: 4,
+      parts: [1, 2],
+      back: { count: 0, voices: 0, parts: [] },
+    },
   } as unknown,
   saved: null as unknown,
   asked: [] as string[],
@@ -171,7 +178,14 @@ async function open(file: Record<string, unknown> = editable) {
   Object.assign(studio, { file, asked: [], put: [], saved: null })
   studio.effect = {
     ok: true,
-    effect: { kind: 'clips', wording: 'fish', count: 162, voices: 4, parts: [1, 2] },
+    effect: {
+      kind: 'clips',
+      wording: 'fish',
+      count: 162,
+      voices: 4,
+      parts: [1, 2],
+      back: { count: 0, voices: 0, parts: [] },
+    },
   }
   const container = await render(undefined)
   cleanups.splice(0).forEach((c) => c())
@@ -211,6 +225,17 @@ async function until(done: () => unknown) {
 }
 
 const TEMPERATURE = 'narration.generate.fish.temperature'
+
+/** An answer where 4 clips come back, and `out` go out of date. */
+const back = (out: { count: number; voices: number; parts: number[] }) => ({
+  ok: true,
+  effect: {
+    kind: 'clips',
+    wording: 'fish',
+    ...out,
+    back: { count: 4, voices: 2, parts: [1] },
+  },
+})
 
 const change = (page: Element, key: string) =>
   row(page, key).querySelector<HTMLButtonElement>('button.setting-change')!
@@ -294,6 +319,30 @@ describe('changing a setting', () => {
     // Opening another row drops the line.
     await act(async () => change(page, 'description').click())
     expect(page.textContent).not.toContain('Saved ·')
+  })
+
+  it('says in green what comes back up to date, before and after the save', async () => {
+    const page = await open()
+    studio.effect = back({ count: 0, voices: 0, parts: [] })
+    await act(async () => change(page, TEMPERATURE).click())
+    await type(page, 'New temperature', '0.8')
+    await until(() => box(page)!.startsWith('4 narration clips will be up to date again.'))
+    expect(panel(page)!.querySelector('.setting-fx')!.classList.contains('good')).toBe(true)
+    await act(async () => saveButton(page).click())
+    await until(() => !panel(page))
+    expect(row(page, TEMPERATURE).textContent).toContain('Saved · 4 clips up to date again')
+  })
+
+  it('says both in one box when the value does both', async () => {
+    const page = await open()
+    studio.effect = back({ count: 3, voices: 2, parts: [2] })
+    await act(async () => change(page, TEMPERATURE).click())
+    await type(page, 'New temperature', '0.8')
+    await until(() => box(page)!.startsWith('3 narration clips'))
+    expect(box(page)).toContain('until you make it. 4 others will be up to date again. They')
+    expect(
+      [...panel(page)!.querySelectorAll('.setting-fx strong')].map((s) => s.textContent),
+    ).toEqual(['3 narration clips will be out of date.', '4 others will be up to date again.'])
   })
 
   it('says a value is not allowed, and offers the default', async () => {

@@ -35,6 +35,7 @@
   --ok: #3ddc97;
   --ok-bg: #10291f;
   --ok-ink: #5be3ae;
+  --ok-line: rgb(61 220 151 / 30%);
   --warn: #ffc24b;
   --warn-bg: #2d2412;
   --info: #7aa7ff;
@@ -7546,6 +7547,12 @@ textarea[aria-disabled='true'][data-why] {
   color: var(--attention-ink);
 }
 
+.setting-fx.good {
+  border: 1px solid var(--ok-line);
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+
 .setting-fx.calm {
   border: 1px solid var(--line);
   background: var(--chip);
@@ -7561,7 +7568,8 @@ textarea[aria-disabled='true'][data-why] {
   color: var(--danger-ink);
 }
 
-.setting-fx.warm strong {
+.setting-fx.warm strong,
+.setting-fx.good strong {
   color: var(--text);
   font-weight: 600;
 }

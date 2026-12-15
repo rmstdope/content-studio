@@ -63,7 +63,14 @@ describe('server, changing one setting', () => {
     expect(answer.status).toBe(200)
     expect(await answer.json()).toEqual({
       ok: true,
-      effect: { kind: 'clips', wording: 'fish', count: 0, voices: 0, parts: [] },
+      effect: {
+        kind: 'clips',
+        wording: 'fish',
+        count: 0,
+        voices: 0,
+        parts: [],
+        back: { count: 0, voices: 0, parts: [] },
+      },
     })
     expect(readFileSync(file, 'utf8')).toBe(before)
   })

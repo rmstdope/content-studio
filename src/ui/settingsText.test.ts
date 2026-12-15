@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'bun:test'
 import { effectWords, newName, savedWords, valueWords } from './settingsText'
 
-const clips = (wording: 'fish' | 'speed' | 'all', count: number, voices: number, parts = [1, 2]) =>
-  ({ kind: 'clips', wording, count, voices, parts }) as const
+const none = { count: 0, voices: 0, parts: [] as number[] }
+
+const clips = (
+  wording: 'fish' | 'speed' | 'all',
+  count: number,
+  voices: number,
+  parts = [1, 2],
+  back = none,
+) => ({ kind: 'clips', wording, count, voices, parts, back }) as const
+
+/** An effect whose clips only come back. */
+const backed = (wording: 'fish' | 'speed' | 'all', count: number, voices: number, parts = [1]) =>
+  clips(wording, 0, 0, [], { count, voices, parts })
 
 const said = (effect: Parameters<typeof effectWords>[0], key = 'narration.output.bitrate') => {
   const words = effectWords(effect, key, 'Part')
@@ -53,6 +64,49 @@ describe('what the effect box says', () => {
     ])
   })
 
+  it('says, in green, whose clips come back up to date', () => {
+    expect(effectWords(backed('fish', 4, 2), 'x', 'Act')).toEqual({
+      tone: 'good',
+      strong: '4 narration clips will be up to date again.',
+      rest: " They're the clips of the 2 Fish voices, in Act 1, made with this value. Nothing is made again.",
+    })
+    expect(effectWords(backed('fish', 1, 1), 'x', 'Act')).toEqual({
+      tone: 'good',
+      strong: '1 narration clip will be up to date again.',
+      rest: " It's the clip of the Fish voice, in Act 1, made with this value. Nothing is made again.",
+    })
+  })
+
+  it('names what comes back with the out-of-date words', () => {
+    expect(said(backed('speed', 4, 2))[1]).toContain(
+      "They're the clips of the 2 voices that don't set their own speed, in Part 1, made with this value.",
+    )
+    expect(said(backed('all', 4, 2))[1]).toContain(
+      "They're every clip in Part 1, in both voices, made with this value.",
+    )
+    expect(said(backed('all', 1, 1))[1]).toContain(
+      "It's every clip in Part 1, in one voice, made with this value.",
+    )
+  })
+
+  it('says both in one warm box when a value does both', () => {
+    const back = { count: 4, voices: 2, parts: [1] }
+    expect(effectWords(clips('fish', 3, 2, [2], back), 'x', 'Act')).toEqual({
+      tone: 'warm',
+      strong: '3 narration clips will be out of date.',
+      rest: " They're the clips of the 2 Fish voices, in Act 2. Each will show as needing a new take; nothing is made again until you make it.",
+      more: {
+        strong: '4 others will be up to date again.',
+        rest: " They're the clips of the 2 Fish voices, in Act 1, made with this value.",
+      },
+    })
+    const one = { count: 1, voices: 1, parts: [1] }
+    expect(effectWords(clips('fish', 3, 2, [2], one), 'x', 'Act').more).toEqual({
+      strong: '1 other will be up to date again.',
+      rest: " It's the clip of the Fish voice, in Act 1, made with this value.",
+    })
+  })
+
   it('counts lines and scenes against now', () => {
     expect(said({ kind: 'lines', after: 31, now: 12 })).toEqual([
       'warm',
@@ -95,6 +149,11 @@ describe('the line after a save', () => {
     expect(savedWords(clips('all', 214, 6))).toBe('Saved · 214 clips now out of date')
     expect(savedWords(clips('all', 1, 1))).toBe('Saved · 1 clip now out of date')
     expect(savedWords(clips('all', 0, 0))).toBe('Saved')
+    expect(savedWords(backed('all', 4, 2))).toBe('Saved · 4 clips up to date again')
+    expect(savedWords(backed('all', 1, 1))).toBe('Saved · 1 clip up to date again')
+    expect(savedWords(clips('all', 3, 2, [2], { count: 4, voices: 2, parts: [1] }))).toBe(
+      'Saved · 3 clips now out of date · 4 up to date again',
+    )
     expect(savedWords({ kind: 'lines', after: 31, now: 12 })).toBe(
       'Saved · 31 lines now not heard well',
     )

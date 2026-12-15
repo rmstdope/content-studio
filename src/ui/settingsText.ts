@@ -1,13 +1,18 @@
 /** The words of a setting opened on the Settings page: what it affects, and what a save did. */
-import type { SettingData } from '../core/settingsEdit'
-import type { SettingEffect } from '../services/settingsEdit'
+import type { ClipWording, SettingData } from '../core/settingsEdit'
+import type { ClipTally, SettingEffect } from '../services/settingsEdit'
 import { plural } from './format'
 
-/** What the effect box says: warm when something made is affected, its first words in bold. */
+/**
+ * What the effect box says, its first words in bold: warm when something made goes out of date (or
+ * is otherwise affected), good when clips only come back up to date.
+ */
 export interface EffectWords {
-  tone: 'warm' | 'calm'
+  tone: 'warm' | 'calm' | 'good'
   strong?: string
   rest: string
+  /** The clips that come back, told in the same box after the ones that go out of date. */
+  more?: { strong: string; rest: string }
 }
 
 const NOTHING = 'Nothing already made is affected. '
@@ -33,10 +38,10 @@ function partsText(label: string, parts: number[]): string {
   return names.length ? `${names.join(', ')} and ${last}` : last
 }
 
-/** Whose clips go out of date, and where. */
-function which(effect: Extract<SettingEffect, { kind: 'clips' }>, partLabel: string): string {
-  const { wording, count, voices } = effect
-  const where = partsText(partLabel, effect.parts)
+/** Whose clips a tally holds, and where. */
+function which(wording: ClipWording, tally: ClipTally, partLabel: string): string {
+  const { count, voices } = tally
+  const where = partsText(partLabel, tally.parts)
   if (wording === 'all') {
     const every = voices === 1 ? 'one voice' : voices === 2 ? 'both voices' : `all ${voices} voices`
     return `every clip in ${where}, in ${every}`
@@ -55,19 +60,39 @@ function which(effect: Extract<SettingEffect, { kind: 'clips' }>, partLabel: str
 /** "3 scenes will show as off their loudness" and its singular. */
 const offScenes = (count: number) => `${count === 1 ? 'its' : 'their'} loudness`
 
+/** What the effect box says of the clips a setting puts out of date and brings back. */
+function clipWords(
+  { wording, back, ...out }: Extract<SettingEffect, { kind: 'clips' }>,
+  partLabel: string,
+): EffectWords {
+  const theyAre = (tally: ClipTally) =>
+    ` ${tally.count === 1 ? "It's" : "They're"} ${which(wording, tally, partLabel)}`
+  const goes: EffectWords | null = out.count
+    ? {
+        tone: 'warm',
+        strong: `${plural(out.count, 'narration clip')} will be out of date.`,
+        rest: `${theyAre(out)}. ${out.count === 1 ? 'It' : 'Each'} will show as needing a new take; nothing is made again until you make it.`,
+      }
+    : null
+  if (!back.count) {
+    return goes ?? { tone: 'calm', rest: `${NOTHING}Clips made from now on use it.` }
+  }
+  const rest = `${theyAre(back)}, made with this value.`
+  if (goes) {
+    const others = plural(back.count, 'other')
+    return { ...goes, more: { strong: `${others} will be up to date again.`, rest } }
+  }
+  return {
+    tone: 'good',
+    strong: `${plural(back.count, 'narration clip')} will be up to date again.`,
+    rest: `${rest} Nothing is made again.`,
+  }
+}
+
 /** What the effect box says of an effect of the setting at `key`. */
 export function effectWords(effect: SettingEffect, key: string, partLabel: string): EffectWords {
   if (effect.kind === 'none') return { tone: 'calm', rest: `${NOTHING}${later(key)}` }
-  if (effect.kind === 'clips') {
-    const { count } = effect
-    if (!count) return { tone: 'calm', rest: `${NOTHING}Clips made from now on use it.` }
-    const one = count === 1
-    return {
-      tone: 'warm',
-      strong: `${plural(count, 'narration clip')} will be out of date.`,
-      rest: ` ${one ? "It's" : "They're"} ${which(effect, partLabel)}. ${one ? 'It' : 'Each'} will show as needing a new take; nothing is made again until you make it.`,
-    }
-  }
+  if (effect.kind === 'clips') return clipWords(effect, partLabel)
   if (effect.kind === 'lines') {
     return {
       tone: 'warm',
@@ -84,8 +109,13 @@ export function effectWords(effect: SettingEffect, key: string, partLabel: strin
 
 /** The line under a row after its save. */
 export function savedWords(effect: SettingEffect): string {
-  if (effect.kind === 'clips' && effect.count) {
-    return `Saved · ${plural(effect.count, 'clip')} now out of date`
+  if (effect.kind === 'clips') {
+    const { count, back } = effect
+    const said = ['Saved']
+    if (count) said.push(`${plural(count, 'clip')} now out of date`)
+    // The noun is named once: after the out-of-date count, only the number.
+    if (back.count) said.push(`${count ? back.count : plural(back.count, 'clip')} up to date again`)
+    return said.join(' · ')
   }
   if (effect.kind === 'lines' && effect.after) {
     return `Saved · ${plural(effect.after, 'line')} now not heard well`
