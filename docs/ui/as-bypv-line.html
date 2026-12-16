@@ -1,0 +1,740 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      How does the line show that it is working? · Nothing you make is lost while a chosen fine-tune
+      goes into the game
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .w {
+        background: #10121a;
+        color: #eceef3;
+        font:
+          13px/1.45 -apple-system,
+          system-ui,
+          sans-serif;
+        border: 1px solid #2a2d38;
+        border-radius: 10px;
+        overflow: hidden;
+        margin: 0 0 18px;
+        position: relative;
+      }
+      .w * {
+        box-sizing: border-box;
+      }
+      .say {
+        font:
+          13.5px/1.5 system-ui,
+          sans-serif;
+        color: #3f3f46;
+        margin: 0 0 8px;
+      }
+      .tb {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 18px;
+        padding: 10px 14px 0;
+        background: #06070c;
+        color: #a9b0bd;
+        font-size: 13px;
+        border-bottom: 1px solid rgb(255 255 255/7%);
+      }
+      .tb span {
+        padding-bottom: 7px;
+      }
+      .tb .on {
+        color: #eceef3;
+        border-bottom: 2px solid #ff6b2c;
+      }
+      .in {
+        padding: 12px 14px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .ln {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        align-items: center;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid #2a3f66;
+        background: #16223a;
+      }
+      .ln .t {
+        flex: 1;
+        min-width: 210px;
+      }
+      .ln b {
+        color: #8fb4ff;
+      }
+      .ln small {
+        display: block;
+        font-size: 13px;
+        color: #c7ccd6;
+        margin-top: 2px;
+      }
+      .ln.ok {
+        background: #10291f;
+        border-color: #1f5a40;
+      }
+      .ln.ok b {
+        color: #3ddc97;
+      }
+      .ln.er {
+        background: #2e1720;
+        border-color: #6a2a3a;
+      }
+      .ln.er b {
+        color: #ff94a8;
+      }
+      .sp {
+        width: 16px;
+        height: 16px;
+        flex: none;
+        border: 2px solid rgb(255 255 255/18%);
+        border-top-color: #8fb4ff;
+        border-radius: 50%;
+        animation: spn 0.8s linear infinite;
+      }
+      @keyframes spn {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .sp {
+          animation: none;
+        }
+      }
+      .pb {
+        width: 100%;
+        height: 5px;
+        border-radius: 3px;
+        background: rgb(255 255 255/10%);
+        overflow: hidden;
+        margin-top: 6px;
+      }
+      .pb i {
+        display: block;
+        height: 100%;
+        background: #8fb4ff;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .row.r {
+        justify-content: space-between;
+      }
+      .b {
+        display: inline-block;
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/14%);
+        border-radius: 8px;
+        padding: 5px 11px;
+        color: #eceef3;
+        white-space: nowrap;
+      }
+      .b.p {
+        background: #ff6b2c;
+        color: #1a0a02;
+        border-color: #ff6b2c;
+        font-weight: 600;
+      }
+      .b.g {
+        background: none;
+        border-color: transparent;
+        color: #c7ccd6;
+      }
+      .b.off {
+        opacity: 0.42;
+      }
+      .b.fo {
+        outline: 2px solid #7aa7ff;
+        outline-offset: 2px;
+      }
+      .ta {
+        flex: 1;
+        min-width: 200px;
+        background: #0d0f14;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 8px;
+        padding: 8px 10px;
+        color: #eceef3;
+      }
+      .mu {
+        color: #a9b0bd;
+      }
+      .fa {
+        color: #8a91a0;
+        font-size: 12px;
+      }
+      .red {
+        color: #ff94a8;
+      }
+      .tip {
+        display: inline-block;
+        background: #262a35;
+        border: 1px solid rgb(255 255 255/16%);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12.5px;
+        color: #eceef3;
+        box-shadow: 0 6px 20px #0008;
+      }
+      .pic {
+        border-radius: 8px;
+        overflow: hidden;
+        background: #0d0f14;
+        max-width: 420px;
+        width: 100%;
+        margin: 0 auto;
+      }
+      .pic svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .st {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .c {
+        width: 104px;
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 8px;
+        padding: 5px;
+        font-size: 11.5px;
+      }
+      .c.s {
+        border-color: #ff6b2c;
+      }
+      .c .m {
+        height: 52px;
+        display: grid;
+        place-items: center;
+        background: #0d0f14;
+        border-radius: 5px;
+        color: #8a91a0;
+        margin-bottom: 4px;
+        overflow: hidden;
+      }
+      .c .m svg {
+        width: 100%;
+        height: 100%;
+      }
+      .q {
+        border: 1px solid rgb(255 255 255/14%);
+        background: #191c24;
+        border-radius: 14px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+      }
+      .q h4 {
+        margin: 0;
+        font-size: 15px;
+      }
+      .q p {
+        margin: 0;
+        color: #c7ccd6;
+      }
+      .q .row {
+        justify-content: flex-end;
+      }
+      .ov {
+        position: absolute;
+        inset: 0;
+        background: rgb(0 0 0/62%);
+        display: grid;
+        place-items: center;
+        padding: 14px;
+      }
+      .ov .q {
+        max-width: 440px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">
+          Nothing you make is lost while a chosen fine-tune goes into the game
+        </div>
+        <h1 class="ux-heading">How does the line show that it is working?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            A — A turning ring
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="true"
+            tabindex="0"
+          >
+            B — The ring, and what it is doing now<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="C"
+            id="ux-tab-C"
+            aria-controls="ux-panel-C"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            C — A bar that fills step by step
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">A — A turning ring</h2>
+          <p class="ux-cost">
+            it looks the same from start to end, so a long wait tells you nothing new
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="tb">
+              <span class="">Make</span><span class="on">Fine-tune</span
+              ><span class="">Patches</span><span class="">Named areas</span
+              ><span class="">Movement</span>
+            </div>
+            <div class="in">
+              <div class="ln">
+                <span class="sp"></span>
+                <div class="t">
+                  <b>Putting Fine-tune 2 in the game…</b
+                  ><small>New takes of this image can be made when it is done.</small>
+                </div>
+              </div>
+              <div class="row">
+                <div class="ta">Paint the door red</div>
+                <span class="b off">FLUX.2 klein ▾</span><span class="b off">4 ▾</span
+                ><span class="b p off">Make 4 fine-tunes</span>
+              </div>
+              <div class="row r">
+                <span class="mu">Fine-tune 2, not in the game</span
+                ><span class="row"
+                  ><span class="b">Before / after</span><span class="b g off">Drop</span
+                  ><span class="b p off">Choose</span></span
+                >
+              </div>
+              <div class="pic">
+                <svg viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice">
+                  <rect width="480" height="270" fill="#1d3557" />
+                  <rect y="180" width="480" height="90" fill="#16263f" />
+                  <rect x="330" y="40" width="90" height="80" fill="#3d6296" />
+                  <path d="M375 40v80M330 80h90" stroke="#16263f" stroke-width="4" />
+                  <rect x="60" y="70" width="90" height="130" fill="#a3302a" />
+                  <circle cx="136" cy="138" r="5" fill="#e8c27a" />
+                  <rect x="200" y="165" width="180" height="20" fill="#e08238" />
+                  <rect x="212" y="185" width="12" height="55" fill="#8f4a1b" />
+                  <rect x="356" y="185" width="12" height="55" fill="#8f4a1b" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <p class="say"><b>The same line on Patches</b>, and on every other tab.</p>
+          <div class="w">
+            <div class="tb">
+              <span class="">Make</span><span class="">Fine-tune</span
+              ><span class="on">Patches</span><span class="">Named areas</span
+              ><span class="">Movement</span>
+            </div>
+            <div class="in">
+              <div class="ln">
+                <span class="sp"></span>
+                <div class="t">
+                  <b>Putting Fine-tune 2 in the game…</b
+                  ><small>New takes of this image can be made when it is done.</small>
+                </div>
+              </div>
+              <div class="row r">
+                <span><b>Fire out</b> <span class="mu">· the fire has gone out</span></span
+                ><span class="b p off">Make 4 more takes</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            B — The ring, and what it is doing now<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">the second line changes a few times while you watch</p>
+          <p class="ux-why">
+            Recommended: with several patches to bring along the wait can be long, and you can see
+            it is getting somewhere
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="tb">
+              <span class="">Make</span><span class="on">Fine-tune</span
+              ><span class="">Patches</span><span class="">Named areas</span
+              ><span class="">Movement</span>
+            </div>
+            <div class="in">
+              <div class="ln">
+                <span class="sp"></span>
+                <div class="t">
+                  <b>Putting Fine-tune 2 in the game…</b
+                  ><small
+                    >Bringing patch 2 of 3 along. New takes of this image can be made when it is
+                    done.</small
+                  >
+                </div>
+              </div>
+              <div class="row">
+                <div class="ta">Paint the door red</div>
+                <span class="b off">FLUX.2 klein ▾</span><span class="b off">4 ▾</span
+                ><span class="b p off">Make 4 fine-tunes</span>
+              </div>
+              <div class="row r">
+                <span class="mu">Fine-tune 2, not in the game</span
+                ><span class="row"
+                  ><span class="b">Before / after</span><span class="b g off">Drop</span
+                  ><span class="b p off">Choose</span></span
+                >
+              </div>
+              <div class="pic">
+                <svg viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice">
+                  <rect width="480" height="270" fill="#1d3557" />
+                  <rect y="180" width="480" height="90" fill="#16263f" />
+                  <rect x="330" y="40" width="90" height="80" fill="#3d6296" />
+                  <path d="M375 40v80M330 80h90" stroke="#16263f" stroke-width="4" />
+                  <rect x="60" y="70" width="90" height="130" fill="#a3302a" />
+                  <circle cx="136" cy="138" r="5" fill="#e8c27a" />
+                  <rect x="200" y="165" width="180" height="20" fill="#e08238" />
+                  <rect x="212" y="185" width="12" height="55" fill="#8f4a1b" />
+                  <rect x="356" y="185" width="12" height="55" fill="#8f4a1b" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <p class="say"><b>The same line on Patches</b>, and on every other tab.</p>
+          <div class="w">
+            <div class="tb">
+              <span class="">Make</span><span class="">Fine-tune</span
+              ><span class="on">Patches</span><span class="">Named areas</span
+              ><span class="">Movement</span>
+            </div>
+            <div class="in">
+              <div class="ln">
+                <span class="sp"></span>
+                <div class="t">
+                  <b>Putting Fine-tune 2 in the game…</b
+                  ><small
+                    >Bringing patch 2 of 3 along. New takes of this image can be made when it is
+                    done.</small
+                  >
+                </div>
+              </div>
+              <div class="row r">
+                <span><b>Fire out</b> <span class="mu">· the fire has gone out</span></span
+                ><span class="b p off">Make 4 more takes</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">C — A bar that fills step by step</h2>
+          <p class="ux-cost">
+            the steps take different times, so the bar stands still and then jumps
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="tb">
+              <span class="">Make</span><span class="on">Fine-tune</span
+              ><span class="">Patches</span><span class="">Named areas</span
+              ><span class="">Movement</span>
+            </div>
+            <div class="in">
+              <div class="ln">
+                <div class="t">
+                  <b>Putting Fine-tune 2 in the game…</b
+                  ><small>New takes of this image can be made when it is done.</small>
+                  <div class="pb"><i style="width: 45%"></i></div>
+                </div>
+              </div>
+              <div class="row">
+                <div class="ta">Paint the door red</div>
+                <span class="b off">FLUX.2 klein ▾</span><span class="b off">4 ▾</span
+                ><span class="b p off">Make 4 fine-tunes</span>
+              </div>
+              <div class="row r">
+                <span class="mu">Fine-tune 2, not in the game</span
+                ><span class="row"
+                  ><span class="b">Before / after</span><span class="b g off">Drop</span
+                  ><span class="b p off">Choose</span></span
+                >
+              </div>
+              <div class="pic">
+                <svg viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice">
+                  <rect width="480" height="270" fill="#1d3557" />
+                  <rect y="180" width="480" height="90" fill="#16263f" />
+                  <rect x="330" y="40" width="90" height="80" fill="#3d6296" />
+                  <path d="M375 40v80M330 80h90" stroke="#16263f" stroke-width="4" />
+                  <rect x="60" y="70" width="90" height="130" fill="#a3302a" />
+                  <circle cx="136" cy="138" r="5" fill="#e8c27a" />
+                  <rect x="200" y="165" width="180" height="20" fill="#e08238" />
+                  <rect x="212" y="185" width="12" height="55" fill="#8f4a1b" />
+                  <rect x="356" y="185" width="12" height="55" fill="#8f4a1b" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <p class="say"><b>The same line on Patches</b>, and on every other tab.</p>
+          <div class="w">
+            <div class="tb">
+              <span class="">Make</span><span class="">Fine-tune</span
+              ><span class="on">Patches</span><span class="">Named areas</span
+              ><span class="">Movement</span>
+            </div>
+            <div class="in">
+              <div class="ln">
+                <div class="t">
+                  <b>Putting Fine-tune 2 in the game…</b
+                  ><small>New takes of this image can be made when it is done.</small>
+                  <div class="pb"><i style="width: 45%"></i></div>
+                </div>
+              </div>
+              <div class="row r">
+                <span><b>Fire out</b> <span class="mu">· the fire has gone out</span></span
+                ><span class="b p off">Make 4 more takes</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
