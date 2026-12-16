@@ -7,7 +7,14 @@ import {
   useState,
   type CSSProperties,
 } from 'react'
-import type { ImageRow, SavedEffects, SavedZoom, SpotMark, SpotShape } from '../../../core/images'
+import type {
+  ImageRow,
+  RowEffects,
+  SavedEffects,
+  SavedZoom,
+  SpotMark,
+  SpotShape,
+} from '../../../core/images'
 import { zoomLook, zoomValues } from '../../../core/zoom'
 import {
   effectPlays,
@@ -129,7 +136,7 @@ export function MovementPanel({
   const patchView = useImagePatches(row.id).data
   const [patchesOn, setPatchesOn] = useState<ReadonlySet<string>>(new Set())
   // The image's effects as set here: they are what the picture plays and what is saved.
-  const [effects, setEffects] = useState<SavedEffects>(() => row.effects)
+  const [effects, setEffects] = useState<RowEffects>(() => row.effects)
   const latest = useRef(effects)
   const [status, setStatus] = useState<SaveStatus>('idle')
   const save = useSetImageEffects(row.id)
@@ -410,7 +417,7 @@ export function MovementPanel({
         if (ok) timers.current = [clock.after(SAVED_FOR_MS, () => setStatus('idle'))]
       }
       // An effect the game cannot place elsewhere is marked so, so its kept shape is not exported.
-      const marked: SavedEffects = Object.fromEntries(
+      const marked: RowEffects = Object.fromEntries(
         Object.entries(latest.current).map(([type, effect]) => {
           if (!fixedTypes.current) return [type, effect]
           const { fixed: _was, ...rest } = effect
@@ -426,9 +433,16 @@ export function MovementPanel({
   )
 
   /** Sets the effects here (the picture follows at once); saving is `persist`'s. */
-  const set = (next: SavedEffects) => {
-    latest.current = next
-    setEffects(next)
+  const set = (next: RowEffects) => {
+    // A shape drawn anew is no longer the lost one.
+    const found = Object.fromEntries(
+      Object.entries(next).map(([type, effect]) => {
+        const { lost, ...rest } = effect
+        return [type, lost && rest.spot ? rest : effect]
+      }),
+    )
+    latest.current = found
+    setEffects(found)
   }
   const onEffect = (type: EffectType, on: boolean) => {
     clearRemoved(type.type)

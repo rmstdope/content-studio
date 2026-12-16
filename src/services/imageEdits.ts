@@ -8,6 +8,7 @@ import {
   applyActStylePick,
   applyAreaBox,
   applyEffects,
+  effectsToSave,
   applyZoom,
   type SavedZoom,
   type SavedEffects,
@@ -181,8 +182,13 @@ export function setImageEffects(
 ): Promise<ImageEditResult> {
   return edit(
     projectFile,
-    (summary) => (summary.acts.flatMap((act) => act.rows).some((r) => r.id === id) ? true : null),
-    (edits) => applyEffects(edits, id, effects),
+    (summary) => summary.acts.flatMap((act) => act.rows).find((r) => r.id === id) ?? null,
+    (edits, row) =>
+      applyEffects(
+        edits,
+        id,
+        effectsToSave(effects, row.effects, edits.images[id]?.effects ?? {}, row),
+      ),
     // An image with no manifest entry yet gets its effects when a take is chosen.
     (project) => passToGame(projectFile, project, id),
   )

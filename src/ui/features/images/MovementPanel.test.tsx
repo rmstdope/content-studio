@@ -1980,6 +1980,17 @@ describe('the spot line of an effect', () => {
     expect(spotLineOf(host, 'Dust')).toStartWith('Spot: your own, 2 shapesChange')
   })
 
+  it('asks for a shape again that no longer fits, until one is drawn or the game’s is kept', async () => {
+    const { host } = await render({
+      effects: { dust: { ...saved({ amount: 1 }), lost: true } },
+    })
+    expect(spotLineOf(host, 'Dust')).toBe(
+      "Spot: the game's — the game doesn't say whereDraw your own · Your shape no longer fits the picture: draw it again.",
+    )
+    await click(switchFor(host, 'Dust'))
+    expect(spotLineOf(host, 'Dust')).toBe('Your shape no longer fits the picture: draw it again.')
+  })
+
   it('keeps the spot when a slider moves or Reset is pressed', async () => {
     const { host, puts } = await render({
       effects: { dust: { ...saved({ amount: 2, size: 1, speed: 1 }), spot: [POND] } },

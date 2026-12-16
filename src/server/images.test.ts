@@ -210,7 +210,9 @@ describe('the images routes', () => {
     ]
     const spotted = { dust: { ...dust, spot } }
     expect(await (await send('PUT', path, { effects: spotted })).json()).toEqual({ ok: true })
-    expect((await summary()).acts[0].rows[0].effects).toEqual(spotted)
+    expect((await summary()).acts[0].rows[0].effects).toEqual({
+      dust: { ...spotted.dust, of: { width: 320, height: 200 } },
+    })
     const flat = {
       dust: {
         ...dust,

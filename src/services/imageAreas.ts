@@ -5,6 +5,8 @@ import {
   areaFractions,
   type ManifestPatch,
   effectsForGame,
+  effectsOnOldPicture,
+  type GameEffect,
   withAreas,
   withEffects,
   withZoom,
@@ -92,15 +94,17 @@ async function syncNow(
       refusalFailed('saving a patch picture failed'),
     )
     if (!patched.ok) return notWritten(patched)
-    // An entry of another size still has the picture its areas were written for (Bring all brings
-    // both): areas measured on the new one would not be on the same things.
+    // An entry of another size still has the picture its areas and spots were written for (Bring
+    // all brings both): ones measured on the new one would not be on the same things.
     const measured = areaSpace(row)
     const has = areaSpace(entry)
     const current = has.width === measured.width && has.height === measured.height
     const next = withZoom(
       withEffects(
         current ? withAreas(patched.entry, areaFractions(row.areas, row)) : patched.entry,
-        effectsForGame(row.effects),
+        current
+          ? effectsForGame(row.effects)
+          : effectsOnOldPicture(row.effects, entry.effects as GameEffect[] | undefined),
       ),
       zoomForGame(row.zoom),
     )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { areaSpace, boxNow } from './areaSpace'
+import { areaSpace, boxNow, spotNow } from './areaSpace'
 
 describe('the pixels named areas are measured in', () => {
   it('is the picture’s own size up to 1920 × 1080', () => {
@@ -95,5 +95,50 @@ describe('a saved box when the game lists another size', () => {
     it('is placed again when it reaches past the picture', () => {
       expect(boxNow({ ...bare, y: 130 }, { width: 320, height: 120 })).toBeNull()
     })
+  })
+})
+
+describe('a saved spot when the game lists another size', () => {
+  const take = { width: 1024, height: 640 }
+  const spot: [number, number][][] = [
+    [
+      [0.25, 0.75],
+      [0.5, 0.75],
+      [0.5, 0.875],
+    ],
+  ]
+  const of = { width: 320, height: 120 }
+
+  it('is left as it is on a picture of the size it was drawn at', () => {
+    expect(spotNow({ spot, of }, of, take)).toEqual({ spot })
+  })
+
+  it('is left as it is, saved without a size, while the take was made for this one', () => {
+    expect(spotNow({ spot }, of, take, of)).toEqual({ spot })
+    expect(spotNow({ spot }, of)).toEqual({ spot })
+  })
+
+  it('is drawn again, saved without a size, when the take was made for another', () => {
+    expect(spotNow({ spot }, { width: 320, height: 200 }, take, of)).toBeNull()
+  })
+
+  it('is drawn again when the light alone is cut off', () => {
+    const drawn = { spot, mark: [0.5, 0.02] as [number, number], of: { width: 320, height: 200 } }
+    expect(spotNow(drawn, of, take)).toBeNull()
+  })
+
+  it('keeps a corner drawn on the edge on the edge of the same shape', () => {
+    const edge: [number, number][][] = [
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+      ],
+    ]
+    expect(spotNow({ spot: edge, of }, { width: 640, height: 240 })).toEqual({ spot: edge })
+  })
+
+  it('is drawn again when the shape changed and the take’s own size is not known', () => {
+    expect(spotNow({ spot, of }, { width: 320, height: 200 })).toBeNull()
   })
 })
