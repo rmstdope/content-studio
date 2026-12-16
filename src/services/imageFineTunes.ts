@@ -15,19 +15,25 @@ import {
   type EditModelId,
   type ImageDownload,
 } from '../core/imageModels'
-import { checkPatchArea, type PatchArea } from '../core/imagePatches'
+import { checkPatchArea, stackOf, type PatchArea, type PatchTake } from '../core/imagePatches'
 import { fitToSize, layOver, type Pixels } from '../core/imagePixels'
 import { acceptableReasons } from '../core/images'
 import { takeSize } from '../core/imageTakes'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, type Problem } from '../core/project'
 import { timeKeyOfEdit } from '../core/takeTimes'
-import { readResource, writeOrRefuse } from './files'
+import { readResource, refusalAnswer, writeOrRefuse } from './files'
 import { freeGpu, gpuQueue } from './gpu'
-import { IMAGE_TAKES_DIR, readImages } from './imageLists'
+import { IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
 import { carryImageAreas } from './imageEdits'
 import { editStep, queuedAnswer } from './imageEditStep'
-import { changePatchBoard, patchGameOf, patchPictureOf } from './imagePatchGame'
+import {
+  changePatchBoard,
+  patchGameOf,
+  patchPictureOf,
+  renderPatchGame,
+  setAsideOn,
+} from './imagePatchGame'
 import { downloadOf, type ImageGenerator } from './images'
 import { describeFailure, type ImageTakes } from './imageTakes'
 import { gameFilePath } from './musicLists'
@@ -37,6 +43,7 @@ import { createKeptReader } from './keptRead'
 import { createSerial, type Serial } from './serial'
 import { createTakeEngine, type BoardAccess, type TakeEntry } from './takeEngine'
 import { recordTakeTime, takeFigures } from './takeTimes'
+import type { Upscaler } from './upscaler'
 import { openProject, type ProjectFailure } from './workspace'
 
 /** What a change to an image's fine-tunes answered: done, refused with a reason, or a file that cannot be used. */
@@ -88,6 +95,16 @@ interface Entry extends TakeEntry {
   area: PatchArea | null
 }
 
+/** A patch take copied onto a fine-tuned take: its number there and the one it was copied from. */
+interface CarriedPatch {
+  patch: string
+  old: number
+  n: number
+  under: PatchTake['under']
+  /** Whether the game had it on the picture it came from. */
+  inGame: boolean
+}
+
 /** The folder of an image's fine-tunes: the studio's cache, never committed and never read by the game. */
 const folderOf = (image: string) => `${CACHE_DIR}/image-fine-tunes/${image}`
 
@@ -101,6 +118,7 @@ const folderOf = (image: string) => `${CACHE_DIR}/image-fine-tunes/${image}`
 export function createImageFineTunes({
   generator,
   takes,
+  upscaler,
   queue = gpuQueue(),
   free = freeGpu,
   now = Date.now,
@@ -109,6 +127,8 @@ export function createImageFineTunes({
   generator: ImageGenerator
   /** The image's takes, where a used fine-tune is added and chosen. */
   takes: Pick<ImageTakes, 'addTake' | 'choose' | 'drop' | 'accept'>
+  /** Makes a carried patch's pictures larger on their way to the game. */
+  upscaler: Upscaler
   queue?: Serial
   /** Frees the GPU of the other workers before an edit (tests). */
   free?: () => void | Promise<void>
@@ -544,32 +564,69 @@ export function createImageFineTunes({
 
   /**
    * Gives patch `patch` its chosen take on picture `from` also on the new take `to`: the patch
-   * take is copied (the picture and its game version) as a take painted on `to`, so the patch's
-   * workbench shows and can choose it there. Null when the patch has none chosen on `from`.
+   * take is copied (the model's picture) as a take painted on `to`, so the patch's workbench shows
+   * and can choose it there. Lying on a patch already carried (`copies`, from its take on `from`
+   * to the copy), it lies on the copy. It has no game version yet (`makeCarried`). Null when the
+   * patch has none chosen on `from`.
    */
-  async function carryPatch(image: Image, patch: string, from: number, to: number) {
+  async function carryPatch(
+    image: Image,
+    patch: string,
+    from: number,
+    to: number,
+    copies: ReadonlyMap<string, { old: number; n: number }>,
+  ): Promise<CarriedPatch | null> {
     const where = { projectFile: image.projectFile, root: image.root, image: image.id, patch }
     const made = await changePatchBoard(where, async (b) => {
       const chosen = b.chosen[String(from)]
       const old = b.takes.find((t) => t.n === chosen)
       if (chosen === undefined || !old) return null
       const n = b.next
-      for (const [source, copy] of [
-        [patchPictureOf(image.id, patch, old.n), patchPictureOf(image.id, patch, n)],
-        [patchGameOf(image.id, patch, old.n), patchGameOf(image.id, patch, n)],
-      ] as const) {
-        const bytes = await Bun.file(resolveInRoot(image.root, source))
-          .bytes()
-          .catch(() => null)
-        if (bytes) await writeOrRefuse(image.root, copy, bytes)
-      }
+      const bytes = await Bun.file(
+        resolveInRoot(image.root, patchPictureOf(image.id, patch, old.n)),
+      )
+        .bytes()
+        .catch(() => null)
+      if (bytes) await writeOrRefuse(image.root, patchPictureOf(image.id, patch, n), bytes)
+      const below = old.under && copies.get(old.under.patch)
+      const under = below && below.old === old.under!.n ? { ...old.under!, n: below.n } : old.under
+      const { look: _, ...kept } = old
       b.next = n + 1
-      b.takes = [...b.takes, { ...old, n, base: to }]
+      b.takes = [...b.takes, { ...kept, n, base: to, ...(under && { under }) }]
       b.chosen[String(to)] = n
-      if (b.inGame[String(from)] !== undefined) b.inGame[String(to)] = n
-      return n
+      const inGame = b.inGame[String(from)] !== undefined
+      if (inGame) b.inGame[String(to)] = n
+      return { patch, old: old.n, n, under, inGame }
     })
-    return typeof made === 'number' ? { patch, n: made } : null
+    return made && !('ok' in made) ? made : null
+  }
+
+  /**
+   * Makes a carried patch take's game version from the new take `to`: the old one still holds the
+   * old picture round the patch. Null when made, or when the style cannot be used (choosing the
+   * take says so), else why not.
+   */
+  async function makeCarried(image: Image, copy: CarriedPatch, to: number): Promise<string | null> {
+    const { look } = await readStyleLook(image.root)
+    const key = image.row.look.key
+    if (!key || !look) return null
+    const { patch, n, under } = copy
+    const made = await renderPatchGame(
+      { root: image.root, image: image.id, patch, base: to, n, under },
+      look,
+      image.row,
+      upscaler,
+    ).catch(refusalAnswer('making a carried patch failed', (sentence) => sentence))
+    if ('ok' in made) return made.message
+    if ('error' in made) {
+      return made.error === 'missing' ? 'the model’s picture of it is missing' : made.error
+    }
+    const where = { projectFile: image.projectFile, root: image.root, image: image.id, patch }
+    await changePatchBoard(where, (b) => {
+      const take = b.takes.find((t) => t.n === n)
+      if (take) take.look = key
+    })
+    return null
   }
 
   /** Undoes `carryPatch` for the take `to`: the copied patch take, its files and its choices. */
@@ -583,6 +640,12 @@ export function createImageFineTunes({
     for (const file of [patchPictureOf(image.id, patch, n), patchGameOf(image.id, patch, n)]) {
       await rm(resolveInRoot(image.root, file), { force: true })
     }
+  }
+
+  /** Takes back a take added for a fine-tune, with the patch takes copied for it. */
+  async function takeBack(image: Image, copies: readonly CarriedPatch[], to: number) {
+    for (const copy of copies) await uncarryPatch(image, copy.patch, copy.n, to)
+    await takes.drop(image.projectFile, image.id, to)
   }
 
   async function useOne(
@@ -625,7 +688,7 @@ export function createImageFineTunes({
     // What the picture had comes along to the new take before it is chosen, so the game gets it in the same save.
     let areas = 0
     let patches = 0
-    const carriedPatches: { patch: string; n: number }[] = []
+    const carriedPatches: CarriedPatch[] = []
     if (from !== null) {
       const carried = await carryImageAreas(projectFile, id, from, added.n)
       if (!carried.ok) {
@@ -636,11 +699,35 @@ export function createImageFineTunes({
         }
       }
       areas = carried.areas
-      for (const patch of image.row.patches) {
-        const copy = await carryPatch(image, patch.id, from, added.n)
-        if (copy) {
-          patches++
-          carriedPatches.push(copy)
+      // What lies underneath is carried first, so that what is on top can be laid on its copy.
+      const depth = (patch: string) => {
+        const stack = stackOf(image.row.patches, patch)
+        return stack.ok ? stack.under.length : 0
+      }
+      const copies = new Map<string, CarriedPatch>()
+      /** By patch: the patch at the bottom of what failed, and why. */
+      const failed = new Map<string, { title: string; problem: string }>()
+      for (const { id: patch, title, over } of [...image.row.patches].sort(
+        (a, b) => depth(a.id) - depth(b.id),
+      )) {
+        const copy = await carryPatch(image, patch, from, added.n, copies)
+        if (!copy) continue
+        copies.set(patch, copy)
+        patches++
+        carriedPatches.push(copy)
+        const problem = await makeCarried(image, copy, added.n)
+        if (!problem) continue
+        // One that lies on a failed one failed because of it, so that one is named.
+        const cause = (over !== undefined && failed.get(over)) || { title, problem }
+        failed.set(patch, cause)
+        // Only one the game would show stops the use: one set aside can be made again later.
+        if (copy.inGame && !(await setAsideOn(image, added.n)).includes(patch)) {
+          await takeBack(image, carriedPatches, added.n)
+          const why = cause.problem.replace(/\.$/, '')
+          return {
+            ok: false,
+            message: `The patch "${cause.title}" could not be made on the fine-tuned picture: ${why}.`,
+          }
         }
       }
     }
@@ -648,8 +735,7 @@ export function createImageFineTunes({
     if (!chosen || !chosen.ok) {
       // The take is not left behind: the fine-tunes stay, and pressing again makes it once more.
       // The patch takes copied for it go too; its named-area boxes stay on the dropped take, as those of any dropped take do.
-      for (const copy of carriedPatches) await uncarryPatch(image, copy.patch, copy.n, added.n)
-      await takes.drop(projectFile, id, added.n)
+      await takeBack(image, carriedPatches, added.n)
       return chosen
     }
     await clear(image)
