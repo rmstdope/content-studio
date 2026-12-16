@@ -748,4 +748,24 @@ describe('the distance from the Patches line to the chips', () => {
     expect(host.querySelector('.remake-leftout')).toBeTruthy()
     expect(above(host)).toBe('12px')
   })
+
+  // The overlap warning stands above the line, or above the chips when there is none (as-sw7a).
+  it.each([
+    ['the line', [old('bread'), old('door')]],
+    ['the chips', [patch('bread'), patch('door')]],
+  ])('is kept by the overlap warning from %s under it', async (_, rows) => {
+    const at = { x: 0, y: 0, width: 10, height: 10 }
+    const { host } = await render({
+      patches: rows.map((row) => ({ ...row, chosenArea: chosenOf(true, at) })),
+      work: rows.map((row) => carried(row.id)),
+      earlier: {},
+      chosenTake: rows[0]!.paintedEarlier ? 4 : null,
+    })
+    above(host)
+    const warning = host.querySelector('section[aria-label="Overlapping patches"]')!
+    expect(warning.nextElementSibling!.className).toContain(
+      rows[0]!.paintedEarlier ? 'remake' : 'patches-layout',
+    )
+    expect(getComputedStyle(warning).marginBottom).toBe('12px')
+  })
 })
