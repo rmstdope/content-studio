@@ -491,4 +491,51 @@ describe('a chosen patch after the game lists another size, before Bring all', (
     expect(Object.keys(s.manifest().inn.patches)).toEqual(['door', 'lamp'])
     expectTrueSizes(s)
   })
+
+  /** The image's picture and those of its patches in the game, each as `width x height`. */
+  const sizes = (s: ReturnType<typeof chosenPatch>) =>
+    [
+      'inn.png',
+      ...Object.values(s.manifest().inn.patches as Record<string, { file: string }>).map(
+        (patch) => patch.file,
+      ),
+    ].map((file) => {
+      const { width, height } = pngSize(s.read(`web/images/${file}`))
+      return `${width}x${height}`
+    })
+
+  it('makes a patch take chosen again the size of the picture the game has', async () => {
+    const s = chosenPatch()
+    list(s.root, { ...inn, height: 120 })
+    expect(await s.patches.choose(s.file, 'inn', 'door', 1)).toEqual({ ok: true })
+    expect(sizes(s)).toEqual(['320x200', '320x200'])
+    expectTrueSizes(s)
+  })
+
+  it('does so for a take made at the new size, also on a later save of an area', async () => {
+    const s = chosenPatch()
+    list(s.root, { ...inn, height: 120 })
+    expect(await s.patches.make(s.file, 'inn', 'door', { count: 1, area })).toEqual({ ok: true })
+    await s.wait()
+    expect(await s.patches.choose(s.file, 'inn', 'door', 2)).toEqual({ ok: true })
+    expect(sizes(s)).toEqual(['320x200', '320x200'])
+    await sync(s)
+    expect(sizes(s)).toEqual(['320x200', '320x200'])
+    expectTrueSizes(s)
+  })
+
+  it('makes the patches the new size of the picture another image take brings, and Bring all agrees', async () => {
+    const s = chosenPatch()
+    list(s.root, { ...inn, height: 120 })
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(await s.takes.choose(s.file, 'inn', 2)).toEqual({ ok: true })
+    expect(sizes(s)).toEqual(['320x120', '320x120'])
+    expectTrueSizes(s)
+    expect(await s.takes.bringAll(s.file)).toEqual({ ok: true })
+    for (let i = 0; i < 400 && s.takes.lookRun(s.file)?.running; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(s.takes.lookRun(s.file)).toBeNull()
+    expect(sizes(s)).toEqual(['320x120', '320x120'])
+  })
 })

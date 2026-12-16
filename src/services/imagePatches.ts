@@ -42,6 +42,9 @@ import {
   patchEntry,
   patchFolder,
   patchGameOf,
+  gamePictureSize,
+  makePatchGame,
+  sameSize,
   readPatchBoard,
   laidPicture,
   renderPatchGame,
@@ -932,7 +935,8 @@ export function createImagePatches({
           }
         }
         const key = found.row.look.key
-        if (!key || !found.look) {
+        const { look } = found
+        if (!key || !look) {
           return { ok: false, message: found.row.look.error ?? "The game's look cannot be used." }
         }
         // The game gets the take brought to the look: the stored version, or made now when its look is old.
@@ -940,27 +944,23 @@ export function createImagePatches({
           take.look === key
             ? await readablePng(resolveInRoot(found.root, patchGameOf(id, patch, n)))
             : null
-        const png =
+        const where = { root: found.root, image: id, patch, base: take.base, n, under: take.under }
+        const full =
           stored ??
-          (await renderPatchGame(
-            { root: found.root, image: id, patch, base: take.base, n, under: take.under },
-            found.look,
-            found.row,
-            upscaler,
-          ).catch(
+          (await renderPatchGame(where, look, found.row, upscaler).catch(
             refusalAnswer(
               'bringing the patch take to the look failed',
               (sentence) => `Take ${n} could not be brought to the game's look: ${sentence}`,
             ),
           ))
-        if ('ok' in png) return png
-        if ('error' in png) {
+        if ('ok' in full) return full
+        if ('error' in full) {
           return {
             ok: false,
             message:
-              png.error === 'missing'
+              full.error === 'missing'
                 ? 'That take’s picture is gone, so it cannot be chosen.'
-                : `Take ${n} could not be brought to the game's look: ${png.error}`,
+                : `Take ${n} could not be brought to the game's look: ${full.error}`,
           }
         }
         const answer = await choices().run(
@@ -980,15 +980,32 @@ export function createImagePatches({
                 message: `The game has no picture for ${id} yet. Choose a take of the image first.`,
               }
             }
+            // Before Bring all the picture the game has may not be of the listed size.
+            const size = await gamePictureSize(found.root, found.config.clips, found.row)
+            const png = sameSize(size, found.row)
+              ? full
+              : await makePatchGame(where, { look, upscaler }, size)
+            if ('error' in png) {
+              return {
+                ok: false,
+                message: `Take ${n} could not be made at the size of the game's picture: ${png.error}`,
+              }
+            }
             const file = patchClipName(id, patch)
             await writeOrRefuse(found.root, join(found.config.clips, file), png)
             const listed = { ...(entry.patches as Record<string, unknown> | undefined) }
             listed[patch] = patchEntry(file, png)
             // What lies on top of it leaves, or comes back with the take it was painted on.
-            const on = await restack({ ...found, clips: found.config.clips }, take.base, patch, {
-              ...board,
-              chosen: { ...board.chosen, [String(take.base)]: n },
-            })
+            const on = await restack(
+              { ...found, clips: found.config.clips },
+              take.base,
+              patch,
+              {
+                ...board,
+                chosen: { ...board.chosen, [String(take.base)]: n },
+              },
+              { look, upscaler },
+            )
             for (const gone of on.gone) delete listed[gone]
             Object.assign(listed, on.add)
             manifest[id] = { ...entry, patches: sorted(listed) }
@@ -1067,6 +1084,7 @@ export function createImagePatches({
                 ...board,
                 chosen: {},
               },
+              found.look && { look: found.look, upscaler },
             )
             const had = !!entry && !!listed && [patch, ...above].some((p) => p in listed)
             if (entry && listed && had) {
