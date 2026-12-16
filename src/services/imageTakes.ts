@@ -55,7 +55,7 @@ import {
 } from '../core/images'
 import { resolveInRoot } from '../core/paths'
 import { IMAGES_LOCK_FILE, type Problem } from '../core/project'
-import type { PatchBoard } from '../core/imagePatches'
+import { unshownPatches, type PatchBoard } from '../core/imagePatches'
 import { readResource, refusalAnswer, writeOrRefuse, writeTogether } from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import {
@@ -786,6 +786,12 @@ export function createImageTakes({
     return outcome
   }
 
+  /** The patches of an image the game does not show now, a picture of theirs being gone. */
+  async function unshownNow(projectFile: string, id: string): Promise<string[]> {
+    const found = await resolve(projectFile, id)
+    return found && 'row' in found ? unshownPatches(found.row.patches) : []
+  }
+
   /** An act of the project's images with the project's main model, or null when it is not listed. */
   async function actOf(projectFile: string, actId: string) {
     const opened = await openProject(projectFile)
@@ -1365,13 +1371,26 @@ export function createImageTakes({
       // The run is copied before the disk is read: it is changed in place, and one that ends while
       // the disk is read must not be answered as over beside the notices from before its end.
       const going = lookRuns.get(projectFile)
-      const run = going ? { ...going, failed: [...going.failed] } : null
+      const run: LookRunView | null = going ? { ...going, failed: [...going.failed] } : null
       const opened = await openProject(projectFile)
       if (!opened.ok || !opened.project.images) return null
       const summary = await readImages(dirname(projectFile), opened.project, [], upscalerDir)
       if (!summary) return null
       const { lookNotice, upscaleNotice } = summary
-      return { lookNotice, upscaleNotice, run }
+      // A failure that left patches out of the game is told as they are now: a new take puts one
+      // back, and once all are back there is nothing left to say of it.
+      const rows = summary.acts.flatMap((act) => act.rows)
+      /** A failure as it stands now: none once every patch it left out is back. */
+      const standing = (failure: LookRunView['failed'][number]) => {
+        if (!failure.unshown) return [failure]
+        const unshown = unshownPatches(rows.find((r) => r.id === failure.id)?.patches ?? [])
+        return unshown.length ? [{ ...failure, unshown }] : []
+      }
+      return {
+        lookNotice,
+        upscaleNotice,
+        run: run && { ...run, failed: run.failed.flatMap(standing) },
+      }
     },
 
     async bringAll(projectFile) {
@@ -1419,7 +1438,8 @@ export function createImageTakes({
             )
             if (failure) {
               const reason = typeof failure === 'string' ? failure : failure.message
-              run.failed.push({ id, reason })
+              const unshown = await unshownNow(projectFile, id)
+              run.failed.push({ id, reason, ...(unshown.length && { unshown }) })
             }
           } catch (error) {
             run.failed.push({ id, reason: describeFailure(error) })

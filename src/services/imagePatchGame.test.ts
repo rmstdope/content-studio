@@ -320,11 +320,35 @@ describe('a chosen patch across a new look', () => {
     const s = chosenPatch()
     rmSync(join(s.root, FOLDER, '1.png'))
     lower(s)
-    expect((await run(s))?.failed).toEqual([
+    expect((await run(s))?.failed).toMatchObject([
       { id: 'inn', reason: 'the model\'s picture of its patch "The door" is missing' },
     ])
     // and the image still counts as old, so it is offered again
     expect((await rowOf(s)).row.takesOld).toBe(true)
+  })
+
+  it('says the game does not show the patch whose picture is gone until a new take is chosen (as-aj5u)', async () => {
+    const s = chosenPatch()
+    rmSync(join(s.root, FOLDER, '1.png'))
+    lower(s)
+    await run(s)
+    expect(s.manifest().inn.patches).toBeUndefined()
+    expect((await rowOf(s)).row.patches[0]!.notShown).toBe(true)
+    expect((await s.takes.notices(s.file))?.run?.failed).toEqual([
+      {
+        id: 'inn',
+        reason: 'the model\'s picture of its patch "The door" is missing',
+        unshown: ['The door'],
+      },
+    ])
+
+    expect(await s.patches.make(s.file, 'inn', 'door', { count: 1, area })).toEqual({ ok: true })
+    await s.wait()
+    expect(await s.patches.choose(s.file, 'inn', 'door', 2)).toEqual({ ok: true })
+    expect(s.manifest().inn.patches.door.file).toBe('inn.door.png')
+    expect((await rowOf(s)).row.patches[0]!.notShown).toBeUndefined()
+    expect((await s.takes.notices(s.file))?.run?.failed ?? []).toEqual([])
+    expect((await rowOf(s)).summary.lookNotice).toBeNull()
   })
 
   /** `lamp`, listed first and asked to lie on `door`, with a take made and chosen there. */
@@ -351,9 +375,15 @@ describe('a chosen patch across a new look', () => {
     rmSync(join(s.root, FOLDER, '1.png'))
     rmSync(join(s.root, FOLDER, '1.game.png'))
     lower(s, s.listed)
-    expect((await run(s))?.failed).toEqual([
+    expect((await run(s))?.failed).toMatchObject([
       { id: 'inn', reason: 'the model\'s picture of its patch "The door" is missing' },
     ])
+    // the one lying on it is not shown either, and only the bottom one is named (as-aj5u)
+    expect((await rowOf(s)).row.patches.map((p) => [p.id, p.notShown])).toEqual([
+      ['lamp', true],
+      ['door', true],
+    ])
+    expect((await s.takes.notices(s.file))?.run?.failed[0]?.unshown).toEqual(['The door'])
   })
 
   it('says nothing of a set-aside take whose patch underneath was dropped', async () => {
@@ -456,6 +486,11 @@ describe('a chosen patch across a new look', () => {
     expect(s.read('web/images/inn.door.png')).toEqual(old)
     const view = (await s.patches.view(s.file, 'inn')) as ImagePatchesView
     expect(view.patches[0]!.oldLook).toBe(true)
+    // it is still in the game, so nothing says it is not shown (as-aj5u)
+    expect((await rowOf(s)).row.patches[0]!.notShown).toBeUndefined()
+    const failed = (await s.takes.notices(s.file))?.run?.failed
+    expect(failed).toHaveLength(1)
+    expect(failed![0]!.unshown).toBeUndefined()
   })
 
   /** Puts a folder where patch take `n`'s game version belongs, so writing it is refused. */

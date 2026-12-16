@@ -3,6 +3,7 @@ import type { LookSize } from '../../../core/imageLook'
 import {
   imageChosen,
   makeAgainOf,
+  unshownPatches,
   overlappingPatches,
   paintedEarlierOf,
   scaleArea,
@@ -15,6 +16,7 @@ import { WAIT_FOR_CHANGE } from '../../imagesText'
 import { Problems } from '../../components/Problems'
 import {
   makeAgainOpenLine,
+  unshownSentence,
   NO_TAKES_UNTIL_FIXED,
   onTopEmpty,
   onTopLine,
@@ -363,6 +365,7 @@ export function GamePatchesPanel({
     return from === undefined ? null : <span className="chip chip-warn">{fromChip(from)}</span>
   }
   const heading = patchesHeading(row.patches, chosen)
+  const unshown = chosen.known ? unshownPatches(row.patches) : []
   const list =
     patchLayoutOf(
       row,
@@ -466,6 +469,13 @@ export function GamePatchesPanel({
             <p className="muted">{OVERLAP_EXPLANATION}</p>
           </div>
         </section>
+      )}
+      {unshown.length > 0 && (
+        <div className="remake">
+          <div className="remake-line">
+            <span className="remake-grow">{unshownSentence(unshown)}</span>
+          </div>
+        </div>
       )}
       {view && (
         <RemakeLine

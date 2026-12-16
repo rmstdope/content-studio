@@ -220,6 +220,21 @@ describe('GamePatchesPanel', () => {
       expect(host.querySelectorAll('.patch-pick .dot.ok').length).toBe(1)
     })
   })
+  it('says on the Patches line which patch the game does not show, until it is back (as-aj5u)', async () => {
+    const lost = patch('bread-taken', { chosenOn: [1], notShown: true })
+    const { host } = await render([lost], undefined, {}, { chosenTake: 1 })
+    expect(text(host.querySelector('.remake-line'))).toBe(
+      'The game does not show the patch “Title of bread-taken”, nor any patch lying on it, until you choose a new take of it.',
+    )
+    const back = await render(
+      [patch('bread-taken', { chosenOn: [1] })],
+      undefined,
+      {},
+      { chosenTake: 1 },
+    )
+    expect(back.host.querySelector('.remake-line')).toBeNull()
+  })
+
   it('is not on the page for an image with no patches', async () => {
     const { host } = await render([])
     expect(host.innerHTML).toBe('')

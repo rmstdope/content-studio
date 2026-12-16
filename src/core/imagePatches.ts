@@ -972,6 +972,21 @@ export function paintedEarlierOf(row: Pick<ImageRow, 'chosen' | 'patches'>): Pat
   return row.patches.filter((patch) => patch.paintedEarlier !== undefined && !again.has(patch))
 }
 
+/**
+ * The titles of the patches the game does not show because a picture is gone (`notShown`), in the
+ * game's order, without those lying on another of them: a new take of that one is what is asked.
+ */
+export function unshownPatches(patches: readonly PatchRow[]): string[] {
+  const unshown = new Set(patches.filter((p) => p.notShown).map((p) => p.id))
+  return patches
+    .filter((patch) => {
+      if (!patch.notShown) return false
+      const stack = stackOf(patches, patch.id)
+      return !stack.ok || !stack.under.some((under) => unshown.has(under.id))
+    })
+    .map((patch) => patch.title)
+}
+
 /** Whether two marked areas of one take share at least one dot; areas that only share a border do not. */
 export function patchBoxesOverlap(a: PatchArea, b: PatchArea): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height

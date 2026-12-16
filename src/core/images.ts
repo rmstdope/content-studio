@@ -1311,6 +1311,11 @@ export interface PatchRow {
    * own take. Such a take is set aside (the game does not show it).
    */
   stale?: { title: string; n: number } | null | undefined
+  /**
+   * Chosen on the take in the game, yet left out of the game's manifest because a picture it is
+   * made from is gone: the game does not show it until a new take is chosen (as-aj5u).
+   */
+  notShown?: true | undefined
   /** The ids of the patches painted on each take of this one, by take, in the game's order (as-evwv). */
   carries?: Record<number, string[]> | undefined
 }
@@ -1554,6 +1559,8 @@ export interface ImagesInput {
   patchChoices?: Record<string, Record<string, number[]>>
   /** The area each patch's chosen take on each take of an image was made with, by image id, patch id, then take of the image. */
   patchAreas?: Record<string, Record<string, Record<number, PatchArea>>>
+  /** By image id: the chosen patches the game does not show, a picture of theirs being gone. */
+  patchLost?: Record<string, string[]>
   /**
    * By image id, patch id, then take of the image: the take the patch's chosen take there was
    * really painted on, where a fine-tune changed the picture under it and that is unanswered.
@@ -1741,6 +1748,7 @@ export function summarizeImages(input: ImagesInput): {
           ...(stale !== undefined && { stale }),
           ...(carried && { carries: carried }),
           ...(paintedEarlier !== undefined && { paintedEarlier }),
+          ...(input.patchLost?.[image.id]?.includes(patch.id) && { notShown: true as const }),
         }
       }),
       areas: image.areas.map((area): AreaRow => {
