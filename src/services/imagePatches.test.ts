@@ -289,7 +289,7 @@ describe('takes of a declared patch', () => {
     expect(decodePng(sentPixels!).data).toEqual(cropPixels(take, window).data)
     // Matched to the take, the drift is no change at all: the take shows everywhere.
     const png = decodePng(new Uint8Array(readFileSync(join(root, FOLDER, '1.png'))))
-    expect(png.data.every((v, i) => i % 4 !== 3 || v === 0)).toBe(true)
+    for (let i = 3; i < png.data.length; i += 4) expect(png.data[i]).toBe(0)
   })
 
   it('shows no step of colour where a kept object crosses the edge of the mark', async () => {
