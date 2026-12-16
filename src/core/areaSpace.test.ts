@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { areaSpace, boxNow, spotNow } from './areaSpace'
-import { effectsToSave, pinSpots } from './images'
+import { effectsToSave, rebaseSpots } from './images'
 
 describe('the pixels named areas are measured in', () => {
   it('is the picture’s own size up to 1920 × 1080', () => {
@@ -144,7 +144,7 @@ describe('a saved spot when the game lists another size', () => {
   })
 })
 
-describe('pinSpots and the picture a spot keeps', () => {
+describe('rebaseSpots, for before another take is chosen', () => {
   const take = { width: 1024, height: 640, madeFor: { width: 320, height: 200 } }
   const size = { width: 320, height: 200 }
   const spot: [number, number][][] = [
@@ -158,26 +158,62 @@ describe('pinSpots and the picture a spot keeps', () => {
     images: { inn: { effects: { embers: { on: true, settings: {}, ...embers } } } },
   })
 
-  it('gives a spot with no picture the take’s', () => {
-    expect(pinSpots(edits({ spot, of: size }), 'inn', take, size)).toEqual(
-      edits({ spot, of: size, picture: { width: 1024, height: 640 } }),
+  it('writes a spot as it reads on the listed picture', () => {
+    const drawn = edits({ spot, mark: [0.5, 0.5], of: { width: 320, height: 120 } })
+    const next = rebaseSpots(drawn, 'inn', take, size).images.inn!.effects!.embers!
+    expect(next.of).toEqual(size)
+    expect(next.spot![0]![0]![1]).toBeCloseTo(0.5, 5)
+    expect(next.spot![0]![2]![1]).toBeCloseTo(0.65, 5)
+  })
+
+  it('gives an old spot the listed size while the take was made for its shape', () => {
+    expect(rebaseSpots(edits({ spot }), 'inn', take, size)).toEqual(edits({ spot, of: size }))
+    const old = edits({ spot })
+    expect(rebaseSpots(old, 'inn', take, { width: 320, height: 120 })).toBe(old)
+  })
+
+  it('leaves one of the listed size and one with no spot', () => {
+    for (const embers of [{ spot, of: size }, {}]) {
+      const before = edits(embers)
+      expect(rebaseSpots(before, 'inn', take, size)).toBe(before)
+    }
+  })
+
+  it('marks one that no longer fits as drawn on another take', () => {
+    const of = { width: 320, height: 200 }
+    const lost = edits({
+      spot: [
+        [
+          [0, 0],
+          [1, 0],
+          [1, 1],
+        ],
+      ],
+      of,
+    })
+    expect(rebaseSpots(lost, 'inn', take, { width: 320, height: 120 })).toEqual(
+      edits({
+        spot: [
+          [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+          ],
+        ],
+        of,
+        anotherTake: true,
+      }),
     )
   })
 
-  it('leaves one that has a picture, one with no spot, and an old one it cannot tell of', () => {
-    for (const embers of [{ spot, of: size, picture: size }, {}]) {
-      const before = edits(embers)
-      expect(pinSpots(before, 'inn', take, size)).toBe(before)
+  it('keeps the mark of a lost spot sent back as shown, and drops it when one is drawn', () => {
+    const stored = {
+      embers: { on: true, settings: {}, spot, of: size, anotherTake: true as const },
     }
-    const old = edits({ spot })
-    expect(pinSpots(old, 'inn', take, { width: 320, height: 120 })).toBe(old)
-  })
-
-  it('keeps the picture of a spot sent back as shown, and drops it from one changed', () => {
-    const stored = { embers: { on: true, settings: {}, spot, of: size, picture: size } }
-    const shown = { embers: { on: true, settings: {}, spot, of: size } }
-    expect(effectsToSave(shown, shown, stored, size)).toEqual(stored)
-    const moved = { embers: { ...shown.embers, mark: [0.1, 0.1] as [number, number] } }
-    expect(effectsToSave(moved, shown, stored, size).embers!.picture).toBeUndefined()
+    const shown = { embers: { on: true, settings: {}, lost: true as const } }
+    const sent = { embers: { on: true, settings: {} } }
+    expect(effectsToSave(sent, shown, stored, size)).toEqual(stored)
+    const drawn = { embers: { on: true, settings: {}, spot } }
+    expect(effectsToSave(drawn, shown, stored, size).embers!.anotherTake).toBeUndefined()
   })
 })

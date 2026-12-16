@@ -139,7 +139,7 @@ async function readTakeLooks(
 }
 
 /** A take's own picture and the size it was made for, as spots and areas are read through. */
-function sizeOfTake({ width, height, madeFrom }: ImageBoard['takes'][number]): TakeSize {
+export function sizeOfTake({ width, height, madeFrom }: ImageBoard['takes'][number]): TakeSize {
   return { width, height, madeFor: { width: madeFrom.width, height: madeFrom.height } }
 }
 

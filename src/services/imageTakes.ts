@@ -40,6 +40,7 @@ import {
   withAreas,
   withEffects,
   effectsForGame,
+  effectsNow,
   withZoom,
   zoomForGame,
   formatImageLock,
@@ -57,8 +58,14 @@ import { IMAGES_LOCK_FILE, type Problem } from '../core/project'
 import type { PatchBoard } from '../core/imagePatches'
 import { readResource, refusalAnswer, writeOrRefuse, writeTogether } from './files'
 import { freeGpu, gpuQueue } from './gpu'
-import { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
-import { syncImageEntries } from './imageAreas'
+import {
+  IMAGE_BOARD_DIR,
+  IMAGE_TAKES_DIR,
+  readImages,
+  readStyleLook,
+  readImageEdits,
+  takeSizeOf,
+} from './imageLists'
 import { adoptImageAreas } from './imageEdits'
 import { createImageHealth, type ImageHealthStore } from './imageHealth'
 import { downloadOf, ImageToolError, makeImageTake, type ImageGenerator } from './images'
@@ -419,6 +426,14 @@ export function createImageTakes({
     return (model: ImageModelId) => figures[model].seconds
   }
 
+  /** An image's effects as they read through `take`, the one the game is about to show. */
+  async function effectsThrough(root: string, row: Found['row'], take: number | undefined) {
+    const size = take === undefined ? undefined : await takeSizeOf(root, row.id, take)
+    if (!size) return row.effects
+    const { edits } = await readImageEdits(root)
+    return effectsNow(edits.images[row.id]?.effects ?? {}, row, size, size.madeFor)
+  }
+
   /**
    * Makes the game show `png` for the image: the picture in the clips folder, the manifest entry
    * (the listed size) and last the lock entry. `entry` makes the lock's chosen entry from the
@@ -479,7 +494,7 @@ export function createImageTakes({
               ? areaFractions(row.areas, row)
               : areaFractionsOn(row.areas, take, row),
           ),
-          effectsForGame(row.effects),
+          effectsForGame(await effectsThrough(found.root, row, take)),
         ),
         zoomForGame(row.zoom),
       )
@@ -1119,7 +1134,7 @@ export function createImageTakes({
         }
         // The boxes of no take yet belong to the take in the game, else to the one chosen now.
         const was = found.row.chosen.known ? found.row.chosen.take : null
-        const size = was === null ? undefined : found.row
+        const size = was === null || was === n ? undefined : found.row
         const adopted = await adoptImageAreas(projectFile, id, was ?? n, size)
         if (adopted && !adopted.ok) return notAdopted(adopted)
         const unsaved = await saveAccept(found, board, (await lockNow(found, []))?.[id])
@@ -1138,13 +1153,6 @@ export function createImageTakes({
               },
         )
         if (!answer.ok) return answer
-        // `publish` measured the effects through the take chosen before: read through this one, a
-        // spot saved with no size of its own may come back, and the game gets what the pages show.
-        const opened = await openProject(projectFile)
-        if (opened.ok) {
-          const synced = await syncImageEntries(projectFile, opened.project, [id])
-          if (!synced.ok) return { ok: false, message: synced.message }
-        }
         if (!take.seen || take.look !== key) {
           take.seen = true
           take.look = key

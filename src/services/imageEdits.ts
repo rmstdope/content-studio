@@ -5,7 +5,7 @@ import { areaSpace } from '../core/areaSpace'
 import type { LookSize } from '../core/imageLook'
 import {
   adoptAreas,
-  pinSpots,
+  rebaseSpots,
   applyActStyleChange,
   applyActStylePick,
   applyAreaBox,
@@ -216,8 +216,8 @@ export function setImageZoom(
 
 /**
  * Moves the boxes of an image that belong to no take yet onto `take`, before the take in the game
- * changes. With `size`, the listed one, `take` is the take in the game now, and the effects' spots
- * are pinned to its picture (`pinSpots`). Nothing is written when there is nothing to keep (null
+ * changes. With `size`, the listed one, `take` is the take in the game and about to be replaced,
+ * and the effects' spots are written as they read through it (`rebaseSpots`). Nothing is written when there is nothing to keep (null
  * when the project has no images).
  */
 export function adoptImageAreas(
@@ -231,8 +231,8 @@ export function adoptImageAreas(
     const read = await readImageEdits(root)
     if (read.problems.length) return { ok: false, problems: read.problems }
     let next = adoptAreas(read.edits, id, take)
-    const picture = size && (await takeSizeOf(root, id, take))
-    if (size && picture) next = pinSpots(next, id, picture, size)
+    const outgoing = size && (await takeSizeOf(root, id, take))
+    if (size && outgoing) next = rebaseSpots(next, id, outgoing, size)
     if (next === read.edits) return { ok: true }
     return writeOrRefuse(root, IMAGES_EDITS_FILE, formatImageEdits(next)).then(
       () => ({ ok: true as const }),

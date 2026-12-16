@@ -232,13 +232,10 @@ export const EffectEditSchema = z.object({
     .strict()
     .optional(),
   /**
-   * The size of the take's own picture the spot is read through, kept from when another take is
-   * chosen, so the spot stays where it was. Absent: the chosen take's (it was drawn there).
+   * The spot no longer fitted when the take it is measured on was replaced: it is not read through
+   * another take's picture, so it stays asked for until the listed shape is its own again.
    */
-  picture: z
-    .object({ width: z.number().int().positive(), height: z.number().int().positive() })
-    .strict()
-    .optional(),
+  anotherTake: z.literal(true).optional(),
   /** Set when the renderer said, at the last save, that the game cannot place this effect elsewhere: its shape is kept but not exported. */
   fixed: z.literal(true).optional(),
 })
@@ -410,7 +407,7 @@ export function formatImageEdits(edits: ImageEdits): string {
 export type RowEffects = Record<string, z.infer<typeof EffectEditSchema> & { lost?: true }>
 
 /** The saved effects of an image on the picture as it is listed now (`spotNow`). */
-function effectsNow(
+export function effectsNow(
   effects: SavedEffects,
   image: LookSize,
   take?: LookSize,
@@ -418,9 +415,9 @@ function effectsNow(
 ): RowEffects {
   return Object.fromEntries(
     Object.entries(effects).map(([type, effect]) => {
-      const { spot, mark, of, picture, ...rest } = effect
+      const { spot, mark, of, anotherTake, ...rest } = effect
       if (!spot) return [type, effect]
-      const now = spotNow({ spot, mark, of }, image, picture ?? take, madeFor)
+      const now = spotNow({ spot, mark, of }, image, anotherTake ? undefined : take, madeFor)
       return [type, now ? { ...rest, ...now, of: areaSpace(image) } : { ...rest, lost: true }]
     }),
   )
@@ -440,15 +437,15 @@ export function effectsToSave(
 ): SavedEffects {
   return Object.fromEntries(
     Object.entries(sent).map(([type, effect]) => {
-      // The picture is the studio's to keep (`pinSpots`): one drawn now is of the chosen take.
-      const { spot, mark, of, picture: _picture, ...rest } = effect
+      // `anotherTake` is the studio's to keep (`rebaseSpots`): a spot drawn now is of this take.
+      const { spot, mark, of, anotherTake: _old, ...rest } = effect
       const was = stored[type]
       const before = shown[type]
       const kept = was?.spot && {
         spot: was.spot,
         ...(was.mark && { mark: was.mark }),
         ...(was.of && { of: was.of }),
-        ...(was.picture && { picture: was.picture }),
+        ...(was.anotherTake && { anotherTake: was.anotherTake }),
       }
       if (!spot) return [type, before?.lost ? { ...rest, ...kept } : rest]
       const drawn = { spot, ...(mark && { mark }) }
@@ -478,7 +475,7 @@ function keyedEffects(effects: SavedEffects): SavedEffects {
           spot,
           mark,
           of,
-          picture,
+          anotherTake,
           fixed,
         } = effects[type]!
         const sortedSettings = Object.fromEntries(
@@ -498,7 +495,7 @@ function keyedEffects(effects: SavedEffects): SavedEffects {
             ...(spot && { spot }),
             ...(mark && { mark }),
             ...(of && { of: { width: of.width, height: of.height } }),
-            ...(picture && { picture: { width: picture.width, height: picture.height } }),
+            ...(anotherTake && { anotherTake }),
             ...(fixed && { fixed }),
           },
         ]
@@ -899,12 +896,12 @@ export interface GameEffect {
 }
 
 /**
- * The edits with each spot of an image that has no picture of its own given `take`'s, the take it
- * is read through now, for before another is chosen. A spot saved without `of` gets the size the
- * take was made for while that is the listed shape (`size`), and is otherwise left: it cannot be
- * told what it was drawn on.
+ * The edits with each spot of an image written as it reads on the listed picture (`size`) through
+ * `take`, the take in the game, for before another is chosen: the same fractions then read the same
+ * on the new one. One that no longer fits is marked `anotherTake`; one saved without `of` whose
+ * take was made for another shape is left, since it cannot be told what it was drawn on.
  */
-export function pinSpots(
+export function rebaseSpots(
   edits: ImageEdits,
   id: string,
   take: TakeSize,
@@ -913,18 +910,24 @@ export function pinSpots(
   const effects = edits.images[id]?.effects
   if (!effects) return edits
   const space = areaSpace(size)
-  const madeFor = areaSpace(take.madeFor)
-  const same = madeFor.width === space.width && madeFor.height === space.height
+  const same = (a: LookSize) => a.width === space.width && a.height === space.height
   let changed = false
-  const pinned = Object.fromEntries(
+  const rebased = Object.fromEntries(
     Object.entries(effects).map(([type, effect]) => {
-      const of = effect.of ?? (same ? space : undefined)
-      if (!effect.spot || effect.picture || !of) return [type, effect]
+      const { spot, mark, of } = effect
+      if (!spot || (of && same(of)) || (!of && !same(areaSpace(take.madeFor)))) {
+        return [type, effect]
+      }
+      const now = spotNow({ spot, mark, of }, size, take, take.madeFor)
+      if (!now && effect.anotherTake) return [type, effect]
       changed = true
-      return [type, { ...effect, of, picture: { width: take.width, height: take.height } }]
+      return [
+        type,
+        { ...effect, ...(now ? { ...now, of: space } : { anotherTake: true as const }) },
+      ]
     }),
   )
-  return changed ? withImage(edits, id, { ...edits.images[id], effects: pinned }) : edits
+  return changed ? withImage(edits, id, { ...edits.images[id], effects: rebased }) : edits
 }
 
 /** The effects the game plays: those saved as on, by kind, each with every setting saved for it. */

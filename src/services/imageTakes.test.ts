@@ -2553,9 +2553,49 @@ describe('an effect’s spot when another take is chosen', () => {
     await s.choose(2)
     expect(s.inGame()[0].spot).toEqual(before)
     expect((await s.shown())!.spot).toEqual(before)
-    // And through a later change of the listed size and back again.
+    // A later change of the listed size carries it through take 2, the picture now in the game:
+    // at 320 × 120 that one is whole, and at 320 × 200 it was cut at the sides.
     s.list(120)
-    expect((await s.shown())!.spot).toEqual(spot)
+    const carried = (await s.shown())!.spot![0]!
+    carried.forEach(([, y], i) => expect(y).toBeCloseTo([0.65, 0.65, 0.725][i]!, 5))
+    expect(carried[0]![0]).toBeCloseTo(0.35, 2)
+  })
+
+  it('stays where it was through Unchoose and a take of another shape', async () => {
+    const s = await twoShapes()
+    await s.choose(1)
+    await setImageEffects(s.file, 'inn', { embers: { on: true, settings: {}, spot } })
+    s.list(200)
+    await s.choose(1)
+    const before = s.inGame()[0].spot
+    expect(await s.takes.unchoose(s.file, 'inn')).toEqual({ ok: true })
+    await s.choose(2)
+    expect(s.inGame()[0].spot).toEqual(before)
+    expect((await s.shown())!.spot).toEqual(before)
+  })
+
+  it('is still asked for after another take is chosen, when it no longer fitted', async () => {
+    const s = await twoShapes()
+    await s.choose(1)
+    const high: [number, number][][] = [
+      [
+        [0.25, 0.05],
+        [0.5, 0.05],
+        [0.5, 0.15],
+      ],
+    ]
+    s.list(200)
+    await s.choose(1)
+    await setImageEffects(s.file, 'inn', { embers: { on: true, settings: {}, spot: high } })
+    s.list(120)
+    await s.choose(1)
+    expect((await s.shown())!.lost).toBe(true)
+    await s.choose(2)
+    expect((await s.shown())!.lost).toBe(true)
+    expect(s.inGame()[0].spot).toBeUndefined()
+    // The size it was drawn at brings it back.
+    s.list(200)
+    expect((await s.shown())!.spot).toEqual(high)
   })
 
   it('stays put when it was saved without the size of its picture', async () => {
