@@ -190,7 +190,11 @@ export function createContext({
     upscaler: imageUpscaler,
     health: imageHealth,
   })
-  const imageFineTunes = createImageFineTunes({ generator: imageGenerator, takes: imageTakes })
+  const imageFineTunes = createImageFineTunes({
+    generator: imageGenerator,
+    takes: imageTakes,
+    upscaler: imageUpscaler,
+  })
   const musicGenerator = music ?? sharedMusic(projectFile)
   const effectGenerator = effects ?? sharedEffects(musicGenerator)
   const effectHealth = createEffectHealth()
