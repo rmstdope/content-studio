@@ -13,7 +13,7 @@ const NOTHING: ReadonlySet<string> = new Set()
  */
 export function useGameLook(row: ImageRow, n: number | null) {
   const [game, setGame] = useState(true)
-  const takesView = useImageTakes(row.id).data
+  const { data: takesView, isError: takesFailed } = useImageTakes(row.id)
   const patchView = useImagePatches(row.id).data
   // Pictures that failed to load, forgotten when another take is chosen, when they are asked again.
   const [failed, setFailed] = useState({ take: n, epoch: 0, srcs: NOTHING })
@@ -24,20 +24,23 @@ export function useGameLook(row: ImageRow, n: number | null) {
   const base = `/api/images/${encodeURIComponent(row.id)}`
   const opts = { unreadable: failed.srcs, epoch: failed.epoch }
 
-  /** The chosen take's game picture; null while there is no chosen take or the takes are not read. */
+  /** The chosen take's game picture; null while there is no chosen take or the takes are being read. */
   const take: GameState | null =
-    n === null || !takes
+    n === null || (!takesView && !takesFailed)
       ? null
-      : gameState(
-          `${base}/takes/${n}`,
-          n,
-          takes.takes.find((t) => t.n === n),
-          {
-            ...opts,
-            lookKey: row.look.key,
-            lookError: takes.lookError,
-          },
-        )
+      : !takes
+        ? // Takes that cannot be read say so, rather than leave an empty stage for good.
+          { kind: 'lost' }
+        : gameState(
+            `${base}/takes/${n}`,
+            n,
+            takes.takes.find((t) => t.n === n),
+            {
+              ...opts,
+              lookKey: row.look.key,
+              lookError: takes.lookError,
+            },
+          )
 
   /** The game picture of a patch's chosen take; null while it has none. */
   const patch = (id: string): GameState | null => {

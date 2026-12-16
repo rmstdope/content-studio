@@ -93,6 +93,8 @@ interface Options {
   take?: Record<string, unknown>
   /** How it says each patch take's stands, by patch id. */
   patchTakes?: Record<string, Record<string, unknown>>
+  /** The takes cannot be read: the query answers a problem with the project. */
+  takesFail?: boolean
 }
 
 /** Renders the Movement panel of an image as the page gives it; gives what it asked of the server. */
@@ -135,6 +137,7 @@ async function render(options: Options = {}) {
       return Response.json(typeof answer === 'function' ? await answer() : answer)
     }
     if (url.endsWith('/takes')) {
+      if (options.takesFail) return Response.json({ ok: false, file: 'f', problems: [] })
       const n = options.chosenTake ?? 3
       return Response.json({
         takes: [{ n, look: 'ready', ...served.take }],
@@ -3949,5 +3952,43 @@ describe('what the game gets, on Movement', () => {
     await click(box(host))
     expect(gaps(host)).toEqual([])
     expect(sources(host)).toHaveLength(2)
+  })
+})
+
+describe('the box and what is going on in the picture', () => {
+  const box = (host: HTMLElement) =>
+    host.querySelector<HTMLInputElement>('.movement-side [data-game-box]')!
+
+  it('says the picture cannot be read, not nothing, when the takes cannot be read', async () => {
+    const { host } = await render({ takesFail: true })
+    expect(host.querySelector('.game-wait')!.textContent).toContain('missing or cannot be read')
+    await click(box(host))
+    expect(host.querySelector('.movement-pic')!.getAttribute('src')).toBe('/api/images/inn/takes/3')
+  })
+
+  it('keeps a spot being drawn, and the pause, when ticked and unticked', async () => {
+    sizeOverlay()
+    const { host } = await render({
+      effects: {
+        dust: {
+          ...saved({ amount: 1 }),
+          spot: [
+            [
+              [0.1, 0.5],
+              [0.4, 0.5],
+              [0.25, 0.9],
+            ],
+          ],
+        },
+      },
+    })
+    await click(button(host, '❚❚ Pause'))
+    await click(linkIn(rowOf(host, 'Dust'), 'Change'))
+    const before = overlay(host).innerHTML
+    await click(box(host))
+    expect(overlay(host).innerHTML).toBe(before)
+    expect(host.querySelector('.spot-bar [data-bar-pause]')!.textContent).toBe('▶ Play')
+    await click(box(host))
+    expect(overlay(host).innerHTML).toBe(before)
   })
 })

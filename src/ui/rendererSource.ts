@@ -19,23 +19,13 @@ export function rendererSource(
 ): RendererSource {
   const picture = { width: image.naturalWidth, height: image.naturalHeight }
   const whole = { image, ...picture }
-  const window = cropWindow(picture, size)
-  if (window.width === picture.width && window.height === picture.height) return whole
+  const crop = cropWindow(picture, size)
+  if (crop.width === picture.width && crop.height === picture.height) return whole
   const cut = canvas()
-  cut.width = window.width
-  cut.height = window.height
+  cut.width = crop.width
+  cut.height = crop.height
   const context = cut.getContext('2d')
   if (!context) return whole
-  context.drawImage(
-    image,
-    window.x,
-    window.y,
-    window.width,
-    window.height,
-    0,
-    0,
-    window.width,
-    window.height,
-  )
-  return { image: cut, width: window.width, height: window.height }
+  context.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height)
+  return { image: cut, width: crop.width, height: crop.height }
 }
