@@ -5,6 +5,7 @@ import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { AreaBox, AreaRow, ImageRow } from '../../../core/images'
 import type { ImagePatchesView } from '../../../core/imagePatches'
+import { fakeFullScreen } from '../../../../test/fullScreen'
 import { valuesInEveryWindow } from '../../../../test/stylesheet'
 import { mountPager } from '../../../../test/besidePager'
 import { drawnSize, SAME_SIZE } from '../../../../test/pictureSize'
@@ -758,7 +759,9 @@ describe('the named areas panel', () => {
       const { host } = await render([area('a')])
       expect(host.textContent).not.toContain('Patches on the picture')
       expect(host.querySelector('input[type=checkbox]')).toBeNull()
-      expect(host.querySelector('.named-area-hold')!.textContent).toBe('Hold S to hide the areas')
+      expect(host.querySelector('.named-area-hold')!.textContent).toBe(
+        'Hold S to hide the areas · F full screen',
+      )
     })
 
     it('has a switch only for a patch with a chosen take, laying that take over', async () => {
@@ -803,7 +806,7 @@ describe('the named areas panel', () => {
         'Patches on the picture',
       )
       expect(host.querySelector('.named-area-switches')!.textContent).toEndWith(
-        'Hold S to hide the areas',
+        'Hold S to hide the areas · F full screen',
       )
       const switches = [...host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
       expect(switches.map((s) => s.checked)).toEqual([false, false])
@@ -1398,5 +1401,54 @@ describe('the pinned bar and the full-width picture (as-uucl.4)', () => {
     await drag(stage!, [100, 60], [140, -30])
     expect(puts[1]!.body.box).toEqual({ x: 100, y: 20, width: 40, height: 40 })
     expect(calls).toEqual([])
+  })
+})
+
+describe('the Named areas tab’s picture in full screen (as-zz1t)', () => {
+  const full = async () => {
+    const screen = fakeFullScreen()
+    cleanups.push(screen.restore)
+    const key = (name: string) => press(document.body, name)
+    await key('f')
+    const overlay = () => document.querySelector('.look-full')
+    const name = () => overlay()?.querySelector('.look-full-name')?.textContent ?? null
+    return { key, overlay, name }
+  }
+  const box = { x: 40, y: 40, width: 80, height: 60 }
+
+  it('shows the chosen take, the patches switched on and the boxes without handles', async () => {
+    const { host, puts } = await render([placedAt('door', box), area('well')], {
+      patches: [{ id: 'cat', title: 'Cat', takes: [{ n: 1, chosen: true }] }],
+      chosenTake: 2,
+    })
+    expect(host.querySelector('.named-area-hold')!.textContent).toBe(
+      'Hold S to hide the areas · F full screen',
+    )
+    await act(async () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click())
+    await act(async () => host.querySelector<HTMLButtonElement>('.named-area-main')!.click())
+    const screen = await full()
+    const overlay = screen.overlay()!
+    expect([...overlay.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual([
+      '/api/images/inn/takes/2',
+      '/api/images/inn/patches/cat/takes/1',
+    ])
+    expect(overlay.querySelector('.named-area-box [data-tag-of]')!.textContent).toBe(
+      'Title of door',
+    )
+    expect(overlay.querySelectorAll('.area-point')).toHaveLength(1)
+    // The selected area's point is full size there, as on the tab.
+    expect(overlay.querySelector('.area-point')!.classList.contains('small')).toBe(false)
+    expect(overlay.querySelector('.handle')).toBeNull()
+    expect(screen.name()).toBe('Take 2')
+    for (const name of ['ArrowLeft', 'ArrowRight', 'Delete', 's']) await screen.key(name)
+    expect(puts).toEqual([])
+    expect(overlay.querySelectorAll('.named-area-box')).toHaveLength(1)
+  })
+
+  it('does nothing without a take', async () => {
+    const { host } = await render([area('door')], { answer: view({ take: null }) })
+    const screen = await full()
+    expect(screen.overlay()).toBeNull()
+    expect(host.textContent).not.toContain('full screen')
   })
 })
