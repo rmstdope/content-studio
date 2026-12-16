@@ -50,9 +50,13 @@ function run(command: string) {
   return { code: done.exitCode, output: done.stdout.toString() + done.stderr.toString() }
 }
 
-/** The files a check named, of those in the tree. */
+/** Every file a check named, without the colour prettier adds in CI and without its summary. */
 function named(output: string): string[] {
-  return [...checked, ...ignored].filter((path) => output.includes(`[warn] ${path}`)).sort()
+  return Bun.stripANSI(output)
+    .split('\n')
+    .filter((line) => line.startsWith('[warn] ') && !line.includes('Code style issues'))
+    .map((line) => line.slice('[warn] '.length))
+    .sort()
 }
 
 beforeAll(() => {
