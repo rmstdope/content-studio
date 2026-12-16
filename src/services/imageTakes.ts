@@ -654,6 +654,8 @@ export function createImageTakes({
     if (!found.look) return null
     const look = found.look
     let failure: string | null = null
+    // Each patch's own board is taken fresh in its turn below.
+    const others = await boardsOf(found.root, found.row)
     for (const patch of found.row.patches) {
       const where = {
         projectFile: found.projectFile,
@@ -661,7 +663,6 @@ export function createImageTakes({
         image: found.id,
         patch: patch.id,
       }
-      const others = await boardsOf(found.root, found.row)
       const bring = async (board: PatchBoard) => {
         const boards = { ...others, [patch.id]: board }
         let problem: string | null = null

@@ -323,6 +323,8 @@ describe('a chosen patch across a new look', () => {
     expect((await run(s))?.failed).toEqual([
       { id: 'inn', reason: 'the model\'s picture of its patch "The door" is missing' },
     ])
+    // and the image still counts as old, so it is offered again
+    expect((await rowOf(s)).row.takesOld).toBe(true)
   })
 
   /** `lamp`, listed first and asked to lie on `door`, with a take made and chosen there. */
