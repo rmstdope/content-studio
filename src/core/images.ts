@@ -231,6 +231,14 @@ export const EffectEditSchema = z.object({
     .object({ width: z.number().int().positive(), height: z.number().int().positive() })
     .strict()
     .optional(),
+  /**
+   * The size of the take's own picture the spot is read through, kept from when another take is
+   * chosen, so the spot stays where it was. Absent: the chosen take's (it was drawn there).
+   */
+  picture: z
+    .object({ width: z.number().int().positive(), height: z.number().int().positive() })
+    .strict()
+    .optional(),
   /** Set when the renderer said, at the last save, that the game cannot place this effect elsewhere: its shape is kept but not exported. */
   fixed: z.literal(true).optional(),
 })
@@ -410,9 +418,9 @@ function effectsNow(
 ): RowEffects {
   return Object.fromEntries(
     Object.entries(effects).map(([type, effect]) => {
-      const { spot, mark, of, ...rest } = effect
+      const { spot, mark, of, picture, ...rest } = effect
       if (!spot) return [type, effect]
-      const now = spotNow({ spot, mark, of }, image, take, madeFor)
+      const now = spotNow({ spot, mark, of }, image, picture ?? take, madeFor)
       return [type, now ? { ...rest, ...now, of: areaSpace(image) } : { ...rest, lost: true }]
     }),
   )
@@ -432,13 +440,15 @@ export function effectsToSave(
 ): SavedEffects {
   return Object.fromEntries(
     Object.entries(sent).map(([type, effect]) => {
-      const { spot, mark, of, ...rest } = effect
+      // The picture is the studio's to keep (`pinSpots`): one drawn now is of the chosen take.
+      const { spot, mark, of, picture: _picture, ...rest } = effect
       const was = stored[type]
       const before = shown[type]
       const kept = was?.spot && {
         spot: was.spot,
         ...(was.mark && { mark: was.mark }),
         ...(was.of && { of: was.of }),
+        ...(was.picture && { picture: was.picture }),
       }
       if (!spot) return [type, before?.lost ? { ...rest, ...kept } : rest]
       const drawn = { spot, ...(mark && { mark }) }
@@ -458,8 +468,19 @@ function keyedEffects(effects: SavedEffects): SavedEffects {
     Object.keys(effects)
       .sort()
       .map((type) => {
-        const { title, on, patch, unlessPatch, patchTitle, settings, spot, mark, of, fixed } =
-          effects[type]!
+        const {
+          title,
+          on,
+          patch,
+          unlessPatch,
+          patchTitle,
+          settings,
+          spot,
+          mark,
+          of,
+          picture,
+          fixed,
+        } = effects[type]!
         const sortedSettings = Object.fromEntries(
           Object.keys(settings)
             .sort()
@@ -477,6 +498,7 @@ function keyedEffects(effects: SavedEffects): SavedEffects {
             ...(spot && { spot }),
             ...(mark && { mark }),
             ...(of && { of: { width: of.width, height: of.height } }),
+            ...(picture && { picture: { width: picture.width, height: picture.height } }),
             ...(fixed && { fixed }),
           },
         ]
@@ -874,6 +896,35 @@ export interface GameEffect {
   spot?: SpotShape[]
   /** Where its light comes from, with a spot; absent: the middle of the shapes. */
   mark?: SpotMark
+}
+
+/**
+ * The edits with each spot of an image that has no picture of its own given `take`'s, the take it
+ * is read through now, for before another is chosen. A spot saved without `of` gets the size the
+ * take was made for while that is the listed shape (`size`), and is otherwise left: it cannot be
+ * told what it was drawn on.
+ */
+export function pinSpots(
+  edits: ImageEdits,
+  id: string,
+  take: TakeSize,
+  size: LookSize,
+): ImageEdits {
+  const effects = edits.images[id]?.effects
+  if (!effects) return edits
+  const space = areaSpace(size)
+  const madeFor = areaSpace(take.madeFor)
+  const same = madeFor.width === space.width && madeFor.height === space.height
+  let changed = false
+  const pinned = Object.fromEntries(
+    Object.entries(effects).map(([type, effect]) => {
+      const of = effect.of ?? (same ? space : undefined)
+      if (!effect.spot || effect.picture || !of) return [type, effect]
+      changed = true
+      return [type, { ...effect, of, picture: { width: take.width, height: take.height } }]
+    }),
+  )
+  return changed ? withImage(edits, id, { ...edits.images[id], effects: pinned }) : edits
 }
 
 /** The effects the game plays: those saved as on, by kind, each with every setting saved for it. */

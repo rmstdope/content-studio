@@ -20,7 +20,7 @@ import {
   refusingWrites,
 } from '../../test/helpers'
 import { WriteRefused } from './files'
-import { setImageAreaBox, setImageWords } from './imageEdits'
+import { setImageAreaBox, setImageEffects, setImageWords } from './imageEdits'
 import { readImages } from './imageLists'
 import { UPSCALER_WEIGHTS, weightsCommand } from '../core/upscale'
 import { createImageTakes } from './imageTakes'
@@ -2510,5 +2510,92 @@ describe('what a view says beyond the look of a take’s game version', () => {
     expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
     const png = new Uint8Array(readFileSync(join(s.root, GAME)))
     expect(decodePng(png).width).toBe(320)
+  })
+})
+
+describe('an effect’s spot when another take is chosen', () => {
+  const spot: [number, number][][] = [
+    [
+      [0.25, 0.75],
+      [0.5, 0.75],
+      [0.5, 0.875],
+    ],
+  ]
+  const MANIFEST = 'web/images/manifest.json'
+
+  /** Take 1 made for 320 × 200 and take 2 for 320 × 120, the image listed at 320 × 120. */
+  async function twoShapes() {
+    const s = setup()
+    const list = (height: number) =>
+      writeFileSync(join(s.root, 'tts/act1/images.json'), JSON.stringify([{ ...inn, height }]))
+    await s.takes.make(s.file, 'inn', { count: 1 })
+    await s.settled('inn')
+    list(120)
+    await s.takes.make(s.file, 'inn', { count: 1 })
+    await s.settled('inn')
+    const choose = async (n: number) => {
+      expect(await s.takes.choose(s.file, 'inn', n)).toEqual({ ok: true })
+      await s.settled('inn')
+    }
+    const inGame = () => JSON.parse(s.read(MANIFEST)).inn.effects
+    const shown = async () => (await s.row()).effects.embers
+    return { ...s, list, choose, inGame, shown }
+  }
+
+  it('stays where it was on the picture, in the studio and in the game', async () => {
+    const s = await twoShapes()
+    await s.choose(1)
+    await setImageEffects(s.file, 'inn', { embers: { on: true, settings: {}, spot } })
+    s.list(200)
+    await s.choose(1)
+    const before = s.inGame()[0].spot
+    expect(before).not.toEqual(spot)
+    await s.choose(2)
+    expect(s.inGame()[0].spot).toEqual(before)
+    expect((await s.shown())!.spot).toEqual(before)
+    // And through a later change of the listed size and back again.
+    s.list(120)
+    expect((await s.shown())!.spot).toEqual(spot)
+  })
+
+  it('stays put when it was saved without the size of its picture', async () => {
+    const s = await twoShapes()
+    await s.choose(1)
+    writeFileSync(
+      join(s.root, EDITS),
+      JSON.stringify({
+        style: STYLE,
+        images: {
+          inn: {
+            effects: {
+              embers: { on: true, settings: {}, spot, of: { width: 320, height: 120 } },
+            },
+          },
+        },
+      }),
+    )
+    s.list(200)
+    await s.choose(1)
+    const before = s.inGame()[0].spot
+    await s.choose(2)
+    expect(s.inGame()[0].spot).toEqual(before)
+    expect((await s.shown())!.spot).toEqual(before)
+  })
+
+  it('has the game and the studio agree when the new take gets back a spot saved with no size', async () => {
+    const s = await twoShapes()
+    await s.choose(2)
+    writeFileSync(
+      join(s.root, EDITS),
+      JSON.stringify({
+        style: STYLE,
+        images: { inn: { effects: { embers: { on: true, settings: {}, spot } } } },
+      }),
+    )
+    // Take 1 was made for 320 × 200, so a spot with no size of its own is read as drawn on it.
+    s.list(200)
+    await s.choose(1)
+    expect((await s.shown())!.spot).toEqual(spot)
+    expect(s.inGame()[0].spot).toEqual(spot)
   })
 })

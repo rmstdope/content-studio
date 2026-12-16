@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { areaSpace, boxNow, spotNow } from './areaSpace'
+import { effectsToSave, pinSpots } from './images'
 
 describe('the pixels named areas are measured in', () => {
   it('is the picture’s own size up to 1920 × 1080', () => {
@@ -140,5 +141,43 @@ describe('a saved spot when the game lists another size', () => {
 
   it('is drawn again when the shape changed and the take’s own size is not known', () => {
     expect(spotNow({ spot, of }, { width: 320, height: 200 })).toBeNull()
+  })
+})
+
+describe('pinSpots and the picture a spot keeps', () => {
+  const take = { width: 1024, height: 640, madeFor: { width: 320, height: 200 } }
+  const size = { width: 320, height: 200 }
+  const spot: [number, number][][] = [
+    [
+      [0.25, 0.5],
+      [0.5, 0.5],
+      [0.5, 0.75],
+    ],
+  ]
+  const edits = (embers: object) => ({
+    images: { inn: { effects: { embers: { on: true, settings: {}, ...embers } } } },
+  })
+
+  it('gives a spot with no picture the take’s', () => {
+    expect(pinSpots(edits({ spot, of: size }), 'inn', take, size)).toEqual(
+      edits({ spot, of: size, picture: { width: 1024, height: 640 } }),
+    )
+  })
+
+  it('leaves one that has a picture, one with no spot, and an old one it cannot tell of', () => {
+    for (const embers of [{ spot, of: size, picture: size }, {}]) {
+      const before = edits(embers)
+      expect(pinSpots(before, 'inn', take, size)).toBe(before)
+    }
+    const old = edits({ spot })
+    expect(pinSpots(old, 'inn', take, { width: 320, height: 120 })).toBe(old)
+  })
+
+  it('keeps the picture of a spot sent back as shown, and drops it from one changed', () => {
+    const stored = { embers: { on: true, settings: {}, spot, of: size, picture: size } }
+    const shown = { embers: { on: true, settings: {}, spot, of: size } }
+    expect(effectsToSave(shown, shown, stored, size)).toEqual(stored)
+    const moved = { embers: { ...shown.embers, mark: [0.1, 0.1] as [number, number] } }
+    expect(effectsToSave(moved, shown, stored, size).embers!.picture).toBeUndefined()
   })
 })

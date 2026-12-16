@@ -8,7 +8,7 @@ import {
   type PatchArea,
   type Stackable,
 } from '../core/imagePatches'
-import { ImageBoardSchema } from '../core/imageTakes'
+import { ImageBoardSchema, type ImageBoard } from '../core/imageTakes'
 import {
   ImageLockSchema,
   ImageListSchema,
@@ -138,6 +138,23 @@ async function readTakeLooks(
   return { looks, waiting }
 }
 
+/** A take's own picture and the size it was made for, as spots and areas are read through. */
+function sizeOfTake({ width, height, madeFrom }: ImageBoard['takes'][number]): TakeSize {
+  return { width, height, madeFor: { width: madeFrom.width, height: madeFrom.height } }
+}
+
+/** The size of take `n` of an image, when its board is there to say. */
+export async function takeSizeOf(
+  root: string,
+  id: string,
+  n: number,
+): Promise<TakeSize | undefined> {
+  const { board } = await readImageBoard(root, id)
+  if (board === 'missing' || board === 'invalid') return undefined
+  const take = board.takes.find((t) => t.n === n)
+  return take && sizeOfTake(take)
+}
+
 /**
  * For each image whose patches have a board: the takes of the image each patch has a chosen take
  * on (`chosen`, whether or not the picture is still on the board), the area each of those chosen
@@ -201,12 +218,7 @@ export async function readPatchChoices(
     const { board } = await readImageBoard(root, id)
     if (board !== 'missing' && board !== 'invalid') {
       imageTakes[id] = board.takes.map((t) => t.n)
-      takeSizes[id] = Object.fromEntries(
-        board.takes.map(({ n, width, height, madeFrom }) => [
-          n,
-          { width, height, madeFor: { width: madeFrom.width, height: madeFrom.height } },
-        ]),
-      )
+      takeSizes[id] = Object.fromEntries(board.takes.map((take) => [take.n, sizeOfTake(take)]))
     }
   }
   return {

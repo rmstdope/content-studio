@@ -2,8 +2,10 @@ import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { resolveInRoot } from '../core/paths'
 import { areaSpace } from '../core/areaSpace'
+import type { LookSize } from '../core/imageLook'
 import {
   adoptAreas,
+  pinSpots,
   applyActStyleChange,
   applyActStylePick,
   applyAreaBox,
@@ -27,7 +29,7 @@ import {
 import { IMAGES_EDITS_FILE, type Problem, type Project } from '../core/project'
 import { writeOrRefuse, refusalProblems } from './files'
 import { syncImageEntries } from './imageAreas'
-import { readImageEdits, readImages } from './imageLists'
+import { readImageEdits, readImages, takeSizeOf } from './imageLists'
 import { createSerial } from './serial'
 import { openProject, type ProjectFailure } from './workspace'
 
@@ -214,18 +216,23 @@ export function setImageZoom(
 
 /**
  * Moves the boxes of an image that belong to no take yet onto `take`, before the take in the game
- * changes. Nothing is written when there are none (null when the project has no images).
+ * changes. With `size`, the listed one, `take` is the take in the game now, and the effects' spots
+ * are pinned to its picture (`pinSpots`). Nothing is written when there is nothing to keep (null
+ * when the project has no images).
  */
 export function adoptImageAreas(
   projectFile: string,
   id: string,
   take: number,
+  size?: LookSize,
 ): Promise<ImageEditResult> {
   return serial.run(projectFile, async () => {
     const root = dirname(projectFile)
     const read = await readImageEdits(root)
     if (read.problems.length) return { ok: false, problems: read.problems }
-    const next = adoptAreas(read.edits, id, take)
+    let next = adoptAreas(read.edits, id, take)
+    const picture = size && (await takeSizeOf(root, id, take))
+    if (size && picture) next = pinSpots(next, id, picture, size)
     if (next === read.edits) return { ok: true }
     return writeOrRefuse(root, IMAGES_EDITS_FILE, formatImageEdits(next)).then(
       () => ({ ok: true as const }),
