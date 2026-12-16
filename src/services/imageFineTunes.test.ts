@@ -951,6 +951,57 @@ describe('the patches carried onto a fine-tuned take (as-s5yq)', () => {
   })
 })
 
+describe('which take a carried patch was really painted on (as-v0bh)', () => {
+  const DOOR = 'content-studio/cache/image-patches/inn/door/board.json'
+  /** Nowhere near the door's area (64 to 192 each way). */
+  const away = { x: 200, y: 200, width: 40, height: 40 }
+  const crossing = { x: 160, y: 160, width: 40, height: 40 }
+
+  async function chooses(...marks: (typeof area | null)[]) {
+    const { file, tunes, settled, root, read } = setup({
+      extra: {
+        [EDITS]: { style: { look: 'pixel art', palette: [] }, images: {} },
+        [DOOR]: {
+          next: 2,
+          takes: [{ n: 1, base: 3, seed: 1, words: 'gone', area, seen: true }],
+          chosen: { '3': 1 },
+          inGame: { '3': 1 },
+        },
+      },
+    })
+    writeFileSync(
+      join(root, 'content-studio/cache/image-patches/inn/door/1.png'),
+      patchPicture([200, 10, 10]),
+    )
+    for (const mark of marks) {
+      await tunes.make(file, 'inn', { count: 1, words: 'Add a cat', area: mark })
+      const [ready] = (await settled()).tunes
+      expect(await tunes.use(file, 'inn', ready!.n)).toMatchObject({ ok: true })
+    }
+    return (JSON.parse(read(DOOR)).takes as { carried?: unknown }[]).map((t) => t.carried)
+  }
+
+  it('is unanswered after a whole-picture fine-tune, and the take it came from is left as it was', async () => {
+    expect(await chooses(null)).toEqual([undefined, { from: 3, unanswered: true }])
+  })
+
+  it('is unanswered after a marked fine-tune whose mark crosses the patch', async () => {
+    expect(await chooses(crossing)).toEqual([undefined, { from: 3, unanswered: true }])
+  })
+
+  it('has nothing to answer after a fine-tune marked away from the patch', async () => {
+    expect(await chooses(away)).toEqual([undefined, { from: 3, unanswered: false }])
+  })
+
+  it('stays unanswered through later fine-tunes, still naming the take it was painted on', async () => {
+    expect(await chooses(null, away)).toEqual([
+      undefined,
+      { from: 3, unanswered: true },
+      { from: 3, unanswered: true },
+    ])
+  })
+})
+
 describe('the picture fine-tunes are made from', () => {
   it('is the chosen take, or the game’s own image fitted to the take size', async () => {
     const take = setup()

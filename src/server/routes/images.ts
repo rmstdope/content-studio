@@ -1,5 +1,10 @@
 import { MakeFineTunesBody, UseFineTuneBody, acceptNote } from '../../core/imageFineTunes'
-import { ChoosePatchTakeBody, MakePatchTakesBody, RemakePatchesBody } from '../../core/imagePatches'
+import {
+  ChoosePatchTakeBody,
+  KeepPatchesBody,
+  MakePatchTakesBody,
+  RemakePatchesBody,
+} from '../../core/imagePatches'
 import { CopyImageBody } from '../../core/imageCopy'
 import { ChooseImageTakeBody, MakeImageTakesBody } from '../../core/imageTakes'
 import {
@@ -185,6 +190,15 @@ export function imagesRoutes(c: RouteContext) {
       POST: fromOwnPage(async (request) =>
         Response.json(await imagePatches.closeRemake(projectFile, request.params.id)),
       ),
+    },
+    '/api/images/:id/patches/keep': {
+      POST: fromOwnPage(async (request) => {
+        const body = KeepPatchesBody.safeParse(await request.json().catch(() => null))
+        if (!body.success) return badBody(KeepPatchesBody, body.error)
+        return imageAnswer(
+          await imagePatches.keep(projectFile, request.params.id, body.data.patches),
+        )
+      }),
     },
     '/api/images/:id/patches/:patch/takes': {
       POST: fromOwnPage(async (request) => {

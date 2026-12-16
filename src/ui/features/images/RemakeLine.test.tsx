@@ -82,7 +82,14 @@ async function render({
   post = { status: 200, body: { ok: true } },
   models = { 'qwen-edit': 'whole', klein: 'whole' } as ImagePatchesView['models'],
   failedModels = [] as ImagePatchesView['remake']['failedModels'],
+  viewTake = chosenTake,
+  focusRemake = false,
+  onFocused,
 }: {
+  /** The take the patches view was read for, when it lags the row's. */
+  viewTake?: number | null
+  focusRemake?: boolean
+  onFocused?: () => void
   patches?: PatchRow[]
   work?: PatchWorkView[]
   earlier?: Record<string, typeof area>
@@ -102,7 +109,7 @@ async function render({
         ok: true,
         chosen: chosenOf(
           true,
-          chosenTake === null ? null : { n: chosenTake, width: 1024, height: 640, cropped: false },
+          viewTake === null ? null : { n: viewTake, width: 1024, height: 640, cropped: false },
         ),
         game: { width: 400, height: 400 },
         lookError: null,
@@ -130,6 +137,8 @@ async function render({
         QueryClientProvider,
         { client },
         createElement(GamePatchesPanel, {
+          focusRemake,
+          onFocused,
           row: {
             id: 'inn',
             width: 400,
@@ -154,6 +163,135 @@ const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim(
 const button = (host: Element, label: string) =>
   [...host.querySelectorAll('button')].find((b) => text(b) === label) as HTMLButtonElement
 const lines = (host: Element) => text(host.querySelector('.remake, .remake-line, .remake-leftout'))
+
+describe('patches painted on an earlier take (as-v0bh)', () => {
+  const old = (id: string, over: Partial<PatchRow> = {}) =>
+    patch(id, { chosenOn: [4], paintedEarlier: 3, ...over })
+  const carried = (id: string, more: PatchWorkView['takes'] = []) =>
+    idle(id, {
+      takes: [{ ...takeOf(1), carried: true }, ...more],
+      chosen: chosenOf(true, 1),
+    })
+  const two = { patches: [old('bread'), old('door')], work: [carried('bread'), carried('door')] }
+  const chips = (host: Element) =>
+    [...host.querySelectorAll('.patch-pick')].map((p) => text(p.querySelector('.chip-warn')))
+
+  it('counts them on the line, with Keep, and marks each one', async () => {
+    const { host } = await render(two)
+    expect(lines(host)).toContain('2 patches were painted on Take 3')
+    expect(button(host, 'Remake patches on this take')).toBeTruthy()
+    expect(button(host, 'Keep them as they are')).toBeTruthy()
+    expect(chips(host)).toEqual(['From Take 3', 'From Take 3'])
+    expect(text(host.querySelector('.painted-earlier-line'))).toBe(
+      'In the game, but painted on Take 3: its own colours may not match this picture. Keep it as it is',
+    )
+  })
+
+  it('counts them with those not in the game, and Keep covers only them', async () => {
+    const { host, sent } = await render({
+      patches: [old('bread'), patch('lamp')],
+      work: [carried('bread'), idle('lamp')],
+    })
+    expect(lines(host)).toContain(
+      '2 patches to make again on take 4: 1 is not in the game, 1 was painted on Take 3',
+    )
+    await act(async () => button(host, 'Keep the 1 from Take 3').click())
+    expect(sent[0]).toEqual({ path: '/api/images/inn/patches/keep', body: { patches: ['bread'] } })
+  })
+
+  it('has only its sentence and Keep once the new takes are made', async () => {
+    const { host } = await render({
+      patches: [old('door')],
+      work: [carried('door', [takeOf(2)])],
+    })
+    expect(lines(host)).toContain(
+      '1 patch was painted on Take 3. Choose a new take for it, or keep it.',
+    )
+    expect(button(host, 'Remake patches on this take')).toBeUndefined()
+    expect(button(host, 'Keep it as it is')).toBeTruthy()
+  })
+
+  describe('asked to focus from Fine-tune', () => {
+    let given = 0
+    const ask = (over: Parameters<typeof render>[0]) => {
+      given = 0
+      return render({ ...over, focusRemake: true, onFocused: () => given++ })
+    }
+
+    it('focuses Remake, and says it has', async () => {
+      const { host } = await ask(two)
+      expect(document.activeElement).toBe(button(host, 'Remake patches on this take'))
+      expect(given).toBeGreaterThan(0)
+    })
+
+    it('focuses Keep when there is no Remake', async () => {
+      const { host } = await ask({
+        patches: [old('door')],
+        work: [carried('door', [takeOf(2)])],
+      })
+      expect(document.activeElement).toBe(button(host, 'Keep it as it is'))
+    })
+
+    it('focuses the open patch’s chip when the line has neither', async () => {
+      const { host } = await ask({ ...two, pressed: press({ running: true }) })
+      expect(document.activeElement).toBe(host.querySelector('.patch-pick')!)
+    })
+
+    it('waits until the patches of the take in the game are read', async () => {
+      await ask({ ...two, viewTake: 3 })
+      expect(given).toBe(0)
+    })
+  })
+
+  it('keeps one from the open patch, and moves focus to its chip', async () => {
+    const { host, sent } = await render(two)
+    await act(async () =>
+      (host.querySelector('.painted-earlier-line button') as HTMLButtonElement).click(),
+    )
+    await act(async () => await new Promise((r) => setTimeout(r, 10)))
+    expect(sent[0]).toEqual({ path: '/api/images/inn/patches/keep', body: { patches: ['bread'] } })
+    expect(document.activeElement).toBe(host.querySelector('.patch-pick')!)
+  })
+
+  it('says in red why Keep was not saved', async () => {
+    const { host } = await render({
+      ...two,
+      post: {
+        status: 409,
+        body: { ok: false, message: 'a.json could not be written: permission denied' },
+      },
+    })
+    await act(async () => button(host, 'Keep them as they are').click())
+    await act(async () => await new Promise((r) => setTimeout(r, 10)))
+    expect(text(host.querySelector('.adopt-error'))).toBe(
+      'Not saved: a.json could not be written: permission denied. The patches are still marked.',
+    )
+  })
+
+  it('keeps Keep on when takes cannot be made', async () => {
+    const { host } = await render({
+      ...two,
+      maker: { ok: false, message: 'The image models are not set up on this computer.' },
+    })
+    expect(isOff(button(host, 'Remake patches on this take'))).toBe(true)
+    expect(isOff(button(host, 'Keep them as they are'))).toBe(false)
+  })
+
+  it('says what a finished press replaces', async () => {
+    const { host } = await render({
+      ...two,
+      pressed: press({
+        total: 4,
+        made: 4,
+        ids: ['bread', 'door'],
+        replaces: { from: [3], all: true },
+      }),
+    })
+    expect(lines(host)).toContain(
+      'Made 4 of 4 takes. Choose one for each patch to replace the one from Take 3.',
+    )
+  })
+})
 
 describe('the Remake patches line', () => {
   it('counts the covered patches, with the menu, the press and what it uses', async () => {

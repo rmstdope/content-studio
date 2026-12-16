@@ -121,6 +121,8 @@ export function ImagePage({
   }
   const [saved, setSaved] = useState(false)
   const [job, setJob] = useState<ImageJob>('make')
+  // The image whose Remake button on Patches is to take focus.
+  const [focusRemake, setFocusRemake] = useState<string | null>(null)
   const [effectsOn, setEffectsOn] = useState<number | null>(null)
   const takesView = useImageTakes(row.id).data
   const tunesView = useFineTunes(row.id).data
@@ -309,10 +311,19 @@ export function ImagePage({
           row={row}
           actName={shortTitle(act.title)}
           actNameOf={actName}
+          onRemake={() => {
+            setJob('patches')
+            setFocusRemake(row.id)
+          }}
         />
       </Job>
       <Job job="patches" open={job}>
-        <GamePatchesPanel key={`patches-${row.id}`} row={row} />
+        <GamePatchesPanel
+          key={`patches-${row.id}`}
+          row={row}
+          focusRemake={focusRemake === row.id}
+          onFocused={() => setFocusRemake(null)}
+        />
       </Job>
       <Job job="areas" open={job}>
         <NamedAreasPanel key={`areas-${row.id}`} row={row} />

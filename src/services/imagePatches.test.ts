@@ -1741,6 +1741,129 @@ describe('remaking patches on a new take', () => {
   })
 })
 
+describe('patches painted on an earlier take (as-v0bh)', () => {
+  const boardOf = (patch: string) => `content-studio/cache/image-patches/inn/${patch}/board.json`
+
+  /** Both patches chosen on take 3, the one in the game, painted on take 2 and unanswered. */
+  function carried(root: string, patches = ['door', 'sign'], from: Record<string, number> = {}) {
+    chosenEarlier(root, patches)
+    for (const patch of patches) {
+      writeFileSync(
+        join(root, boardOf(patch)),
+        JSON.stringify({
+          next: 3,
+          takes: [
+            { n: 1, base: 2, seed: 1, words: 'old', area: earlierArea, seen: true },
+            {
+              n: 2,
+              base: 3,
+              seed: 1,
+              words: 'old',
+              area: earlierArea,
+              seen: true,
+              carried: { from: from[patch] ?? 2, unanswered: true },
+            },
+          ],
+          chosen: { '2': 1, '3': 2 },
+          inGame: { '2': 1, '3': 2 },
+        }),
+      )
+      writeTake(root, `content-studio/cache/image-patches/inn/${patch}/2.png`)
+    }
+  }
+  const unanswered = (root: string, patch: string) =>
+    JSON.parse(readFileSync(join(root, boardOf(patch)), 'utf8')).takes[1].carried.unanswered
+
+  it('keeps the named ones as they are, and leaves the others to answer', async () => {
+    const { root, file, patches, settled } = setup()
+    carried(root)
+    expect((await settled()).patches[0]!.takes).toMatchObject([{ n: 2, carried: true }])
+    expect(await patches.keep(file, 'inn', ['door'])).toEqual({ ok: true })
+    expect([unanswered(root, 'door'), unanswered(root, 'sign')]).toEqual([false, true])
+  })
+
+  it('leaves every patch marked when one board cannot be read, and names it', async () => {
+    const { root, file, patches } = setup()
+    carried(root)
+    writeFileSync(join(root, boardOf('sign')), '{ "takes": 1 }')
+    const answer = await patches.keep(file, 'inn', ['door', 'sign'])
+    expect(answer).toMatchObject({ ok: false })
+    expect((answer as { message: string }).message).toStartWith(`${boardOf('sign')} `)
+    expect(unanswered(root, 'door')).toBe(true)
+  })
+
+  it('refuses a patch the game does not ask for', async () => {
+    const { root, file, patches } = setup()
+    carried(root)
+    expect(await patches.keep(file, 'inn', ['door', 'roof'])).toEqual({
+      ok: false,
+      message: 'The game asks for no patch “roof” on this image.',
+    })
+    expect(unanswered(root, 'door')).toBe(true)
+  })
+
+  it.skipIf(process.getuid?.() === 0)(
+    'leaves every patch marked when one cannot be saved, and says why',
+    async () => {
+      const { root, file, patches } = setup()
+      carried(root)
+      const folder = dirname(join(root, boardOf('sign')))
+      chmodSync(folder, 0o555)
+      try {
+        expect(await patches.keep(file, 'inn', ['door', 'sign'])).toEqual({
+          ok: false,
+          message: refusedSentence(boardOf('sign')),
+        })
+      } finally {
+        chmodSync(folder, 0o755)
+      }
+      expect([unanswered(root, 'door'), unanswered(root, 'sign')]).toEqual([true, true])
+    },
+  )
+
+  it('remakes them from the area of the take in the game, and the press says what they replace', async () => {
+    const { root, file, patches, settled } = setup()
+    carried(root)
+    // Unlike the area on the earlier take, which a patch not in the game would be made from.
+    const here = { x: 16, y: 16, width: 64, height: 64 }
+    const door = JSON.parse(readFileSync(join(root, boardOf('door')), 'utf8'))
+    door.takes[1].area = here
+    writeFileSync(join(root, boardOf('door')), JSON.stringify(door))
+    expect(await patches.remake(file, 'inn', { count: 1, marks: {} })).toMatchObject({
+      ok: true,
+      patches: ['door', 'sign'],
+    })
+    const view = await settled('sign')
+    expect(view.remake.press).toMatchObject({ replaces: { from: [2], all: true } })
+    const made = JSON.parse(readFileSync(join(root, boardOf('door')), 'utf8')).takes.at(-1)
+    expect(made).toMatchObject({ n: 3, base: 3, area: here })
+    // The old ones stay in the game until a new take is chosen.
+    expect(view.patches.map((p) => p.chosen)).toEqual([
+      { known: true, take: 2 },
+      { known: true, take: 2 },
+    ])
+    expect(unanswered(root, 'door')).toBe(true)
+  })
+
+  it('says a press that also makes a patch not in the game does not only replace', async () => {
+    const { root, file, patches, settled } = setup()
+    carried(root, ['door'])
+    const other = 'content-studio/cache/image-patches/inn/sign'
+    mkdirSync(join(root, other), { recursive: true })
+    writeFileSync(
+      join(root, other, 'board.json'),
+      JSON.stringify({
+        next: 2,
+        takes: [{ n: 1, base: 2, seed: 1, words: 'old', area: earlierArea, seen: true }],
+        chosen: { '2': 1 },
+        inGame: { '2': 1 },
+      }),
+    )
+    await patches.remake(file, 'inn', { count: 1, marks: {} })
+    expect((await settled('sign')).remake.press!.replaces).toEqual({ from: [2], all: false })
+  })
+})
+
 describe('a patch board changed from two places', () => {
   it('loses neither a take finishing nor a change of another module under way at the same time', async () => {
     const queue = createSerial()

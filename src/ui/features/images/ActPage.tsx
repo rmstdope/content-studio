@@ -1,4 +1,5 @@
-import { makeAgainOf, overlappingPatches } from '../../../core/imagePatches'
+import { makeAgainOf, overlappingPatches, paintedEarlierOf } from '../../../core/imagePatches'
+import { actEarlierLine } from '../../remakeText'
 import { imagesDone, type ImagesAct, type ImageRow, type ImagesSummary } from '../../../core/images'
 import { useImageMaking, useRefreshDialog } from '../../api'
 import { shortTitle } from '../../format'
@@ -179,6 +180,7 @@ export function ActPage({
                 }
                 const row = act.rows.find((r) => r.id === id)
                 const again = row ? makeAgainOf(row) : []
+                const earlier = row ? paintedEarlierOf(row) : []
                 const overlaps = row ? overlappingPatches(row.patches) : []
                 return (
                   row && (
@@ -217,6 +219,11 @@ export function ActPage({
                         {again.length > 0 && (
                           <div className="chg">
                             {makeAgainActLine(again.map((patch) => patch.title))}
+                          </div>
+                        )}
+                        {earlier.length > 0 && (
+                          <div className="chg">
+                            {actEarlierLine(earlier.map((patch) => patch.title))}
                           </div>
                         )}
                         {row && row.patches.some((patch) => patch.problem) && (

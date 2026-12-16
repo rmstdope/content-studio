@@ -15,7 +15,13 @@ import {
   type EditModelId,
   type ImageDownload,
 } from '../core/imageModels'
-import { checkPatchArea, stackOf, type PatchArea, type PatchTake } from '../core/imagePatches'
+import {
+  checkPatchArea,
+  patchBoxesOverlap,
+  stackOf,
+  type PatchArea,
+  type PatchTake,
+} from '../core/imagePatches'
 import { fitToSize, layOver, type Pixels } from '../core/imagePixels'
 import { acceptableReasons } from '../core/images'
 import { takeSize } from '../core/imageTakes'
@@ -575,6 +581,7 @@ export function createImageFineTunes({
     from: number,
     to: number,
     copies: ReadonlyMap<string, { old: number; n: number }>,
+    mark: PatchArea | null,
   ): Promise<CarriedPatch | null> {
     const where = { projectFile: image.projectFile, root: image.root, image: image.id, patch }
     const made = await changePatchBoard(where, async (b) => {
@@ -592,7 +599,14 @@ export function createImageFineTunes({
       const under = below && below.old === old.under!.n ? { ...old.under!, n: below.n } : old.under
       const { look: _, ...kept } = old
       b.next = n + 1
-      b.takes = [...b.takes, { ...kept, n, base: to, ...(under && { under }) }]
+      // A whole-picture fine-tune changed the picture everywhere; a marked one where its mark is.
+      // One not answered stays so through a fine-tune that does not touch it (as-v0bh).
+      const carried = {
+        from: old.carried?.from ?? old.base,
+        unanswered:
+          (old.carried?.unanswered ?? false) || !mark || patchBoxesOverlap(mark, old.area),
+      }
+      b.takes = [...b.takes, { ...kept, n, base: to, ...(under && { under }), carried }]
       b.chosen[String(to)] = n
       const inGame = b.inGame[String(from)] !== undefined
       if (inGame) b.inGame[String(to)] = n
@@ -710,7 +724,7 @@ export function createImageFineTunes({
       for (const { id: patch, title, over } of [...image.row.patches].sort(
         (a, b) => depth(a.id) - depth(b.id),
       )) {
-        const copy = await carryPatch(image, patch, from, added.n, copies)
+        const copy = await carryPatch(image, patch, from, added.n, copies, tune.area)
         if (!copy) continue
         copies.set(patch, copy)
         patches++

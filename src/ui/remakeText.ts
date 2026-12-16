@@ -43,15 +43,24 @@ export function remakeSummary(press: {
   stopped: number
   failedTakes: number
   patches: number
+  /** The takes the press's patches in the game were painted on, when it replaces any (as-v0bh). */
+  replaces?: { from: number[]; all: boolean } | undefined
 }): { lead: string; failed: { before: string; after: (names: number) => string } | null } {
   const { total, made, stopped, failedTakes } = press
   let lead = `Made ${made} of ${total} takes.`
   if (stopped > 0) lead += ` ${stopped} ${stopped === 1 ? 'was' : 'were'} stopped.`
   if (failedTakes === 0 && stopped === 0) {
-    lead +=
-      press.patches === 1
-        ? ' Choose one to put the patch back in the game.'
-        : ' Choose one for each patch to put it back in the game.'
+    const one = press.patches === 1
+    const { replaces } = press
+    lead += replaces?.all
+      ? ` Choose one${one ? '' : ' for each patch'} to replace the one from ${
+          replaces.from.length === 1 ? `Take ${replaces.from[0]}` : 'an earlier take'
+        }.`
+      : replaces
+        ? ' Choose one for each patch to put it in the game.'
+        : one
+          ? ' Choose one to put the patch back in the game.'
+          : ' Choose one for each patch to put it back in the game.'
   }
   return {
     lead,
@@ -63,6 +72,81 @@ export function remakeSummary(press: {
           }
         : null,
   }
+}
+
+/** "Take 1" when every one of `froms` is that take, else "earlier takes". */
+function paintedOn(froms: readonly number[]): string {
+  return new Set(froms).size === 1 ? `Take ${froms[0]}` : 'earlier takes'
+}
+
+/**
+ * The amber sentence under the green line after a fine-tune (as-v0bh). `titles` and `froms` are of
+ * the patches counted, `came` how many chosen patches came along: all of them are not named.
+ */
+export function usedEarlierSentence(
+  titles: readonly string[],
+  came: number,
+  froms: readonly number[],
+): string {
+  const one = titles.length === 1
+  const who = titles.length >= came ? (one ? 'It' : 'They') : joined([...titles])
+  return `${who} ${one ? 'was' : 'were'} painted on ${paintedOn(froms)}, so ${
+    one ? 'its' : 'their'
+  } own colours may not match the new picture.`
+}
+
+/** The button beside that sentence, for this many patches. */
+export function usedEarlierButton(count: number): string {
+  return count === 1 ? 'Make it again…' : 'Make them again…'
+}
+
+/** The Patches line's sentence when every patch it covers was painted on an earlier take. */
+export function paintedSentence(count: number, froms: readonly number[]): string {
+  return `${count} ${patches(count)} ${count === 1 ? 'was' : 'were'} painted on ${paintedOn(froms)}`
+}
+
+/** The line's sentence when it covers patches not in the game and patches painted on earlier takes. */
+export function bothSentence(missing: number, froms: readonly number[], take: number): string {
+  const painted = froms.length
+  return `${remakeSentence(missing + painted, take)}: ${missing} ${
+    missing === 1 ? 'is' : 'are'
+  } not in the game, ${painted} ${painted === 1 ? 'was' : 'were'} painted on ${paintedOn(froms)}`
+}
+
+/** The line with only Keep: new takes are made, or cannot be remade by a press. */
+export function waitingSentence(froms: readonly number[]): string {
+  const one = froms.length === 1
+  return `${paintedSentence(froms.length, froms)}. Choose a new take for ${
+    one ? 'it, or keep it.' : 'each, or keep them.'
+  }`
+}
+
+/** The Keep button's words; `mixed` when the line also covers patches not in the game. */
+export function keepLabel(froms: readonly number[], mixed: boolean): string {
+  if (mixed) return `Keep the ${froms.length} from ${paintedOn(froms)}`
+  return froms.length === 1 ? 'Keep it as it is' : 'Keep them as they are'
+}
+
+/** The chip on a patch painted on an earlier take. */
+export function fromChip(from: number): string {
+  return `From Take ${from}`
+}
+
+/** The open patch's own amber line. */
+export function openEarlierLine(from: number): string {
+  return `In the game, but painted on Take ${from}: its own colours may not match this picture.`
+}
+
+/** The line on an act's row naming the patches painted on an earlier take. */
+export function actEarlierLine(titles: readonly string[]): string {
+  return `painted on an earlier take: ${titles.join(', ')}`
+}
+
+/** The red line when keeping could not be saved. */
+export function keepFailed(why: string, count: number): string {
+  return `Not saved: ${why.replace(/\.*$/, '')}. The ${
+    count === 1 ? 'patch is' : 'patches are'
+  } still marked.`
 }
 
 /** What a closed row says while takes are made: how many, or that they wait their turn. */

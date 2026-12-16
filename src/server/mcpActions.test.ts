@@ -67,6 +67,7 @@ const ASKS_NOTHING = [
   'POST /api/images/:id/patches/remake',
   'POST /api/images/:id/patches/remake/stop',
   'POST /api/images/:id/patches/remake/close',
+  'POST /api/images/:id/patches/keep',
   'POST /api/images/:id/patches/:patch/takes',
   'POST /api/images/:id/patches/:patch/takes/:n/seen',
   'POST /api/images/:id/patches/:patch/stop',

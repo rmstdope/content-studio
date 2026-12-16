@@ -456,6 +456,35 @@ export function useRemakePatches(imageId: string) {
   })
 }
 
+/**
+ * Keeps patches in the game as they are though they were painted on an earlier take. Answers what
+ * the server said (a refusal is an answer); reloads the image's patches and the images rows.
+ */
+export function useKeepPatches(imageId: string) {
+  const client = useQueryClient()
+  return useStudioMutation({
+    mutationFn: async (patches: string[]) => {
+      const response = await fetchStudio(
+        `/api/images/${encodeURIComponent(imageId)}/patches/keep`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ patches }),
+        },
+      )
+      if (!response.ok && response.status !== 409) {
+        throw new Error(`keeping the patches answered ${response.status}`)
+      }
+      return (await response.json()) as { ok: true } | { ok: false; message?: string }
+    },
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['image-patches', imageId] }),
+        client.invalidateQueries({ queryKey: ['project'] }),
+      ]),
+  })
+}
+
 /** Chooses a take of a patch. */
 export function useChoosePatchTake(imageId: string, patchId: string) {
   return usePatchTakesChange<number>(

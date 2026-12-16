@@ -48,3 +48,18 @@ describe('the choices of patches that lie on top of others', () => {
     expect(read.patchCarries).toEqual({ inn: { vines: { 1: ['stick'] } } })
   })
 })
+
+describe('the take a carried patch was painted on (as-v0bh)', () => {
+  it('is told for each take of the image where it is unanswered, and nowhere else', async () => {
+    const root = tempRepo({
+      'content-studio.json': projectJson({}),
+      'content-studio/cache/image-patches/inn/vines/board.json': board({ '1': 3, '2': 4, '3': 5 }, [
+        { n: 3, base: 1 },
+        { n: 4, base: 2, carried: { from: 1, unanswered: true } },
+        { n: 5, base: 3, carried: { from: 1, unanswered: false } },
+      ]),
+    })
+    const read = await readPatchChoices(root, [{ id: 'inn', patches }])
+    expect(read.patchPainted).toEqual({ inn: { vines: { 2: 1 } } })
+  })
+})

@@ -72,6 +72,7 @@ async function render(
   takes: () => unknown = () => ({}),
   open = true,
   image: { width: number; height: number } = { width: 1024, height: 576 },
+  extra: { row?: () => Partial<ImageRow>; onRemake?: () => void } = {},
 ) {
   const sent: { method: string; path: string; body: unknown }[] = []
   globalThis.fetch = (async (path: string, init?: RequestInit) => {
@@ -106,8 +107,13 @@ async function render(
           JobOpenProvider,
           { value: open },
           createElement(FineTunePanel, {
-            row: { id: 'inn', ...image } as ImageRow,
+            // Read again on every rendering, so a test can change what the row says.
+            row: Object.defineProperties({ id: 'inn', ...image } as ImageRow, {
+              chosen: { get: () => extra.row?.().chosen ?? chosenOf(true, 3) },
+              patches: { get: () => extra.row?.().patches ?? [] },
+            }),
             clock,
+            onRemake: extra.onRemake,
           }),
         ),
       ),
@@ -749,6 +755,82 @@ describe('looking at, dropping and using fine-tunes', () => {
       await choose(host, 1)
       await settle()
       expect(line(host)!.trim()).toBe('Take 4 is in the game now.')
+    })
+  })
+
+  describe('patches painted on an earlier take (as-v0bh)', () => {
+    const patchOf = (title: string, over: object = {}) =>
+      ({
+        id: title,
+        title,
+        chosenOn: [4],
+        chosenOnGone: false,
+        ...over,
+      }) as unknown as ImageRow['patches'][number]
+    const after = (patches: ImageRow['patches'], onRemake?: () => void) => {
+      let used = false
+      return render(
+        () =>
+          view(
+            used
+              ? { picture: { kind: 'take', n: 4, width: 1024, height: 576 } }
+              : { tunes: [tune(1), tune(2)] },
+          ),
+        () => {
+          used = true
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              take: 4,
+              from: 3,
+              carried: { areas: 0, patches: 2 },
+              behind: [],
+              accepted: false,
+            },
+          }
+        },
+        () => ({}),
+        true,
+        { width: 1024, height: 576 },
+        { row: () => (used ? { chosen: chosenOf(true, 4), patches } : {}), onRemake },
+      )
+    }
+
+    it('says so under the green line, and offers to make them again', async () => {
+      let asked = 0
+      const { host } = await after(
+        [patchOf('Bread taken', { paintedEarlier: 3 }), patchOf('Fire out', { paintedEarlier: 3 })],
+        () => asked++,
+      )
+      await choose(host, 1)
+      await settle()
+      expect(text(host.querySelector('[role=status] .line-warn'))).toBe(
+        'They were painted on Take 3, so their own colours may not match the new picture.',
+      )
+      await act(async () => button(host, 'Make them again…')!.click())
+      expect(asked).toBe(1)
+    })
+
+    it('names only those counted', async () => {
+      const { host } = await after([
+        patchOf('Bread taken', { paintedEarlier: 3 }),
+        patchOf('Fire out'),
+      ])
+      await choose(host, 1)
+      await settle()
+      expect(text(host.querySelector('[role=status] .line-warn'))).toBe(
+        'Bread taken was painted on Take 3, so its own colours may not match the new picture.',
+      )
+      expect(button(host, 'Make it again…')).not.toBeUndefined()
+    })
+
+    it('says nothing more when no patch is counted', async () => {
+      const { host } = await after([patchOf('Bread taken'), patchOf('Fire out')])
+      await choose(host, 1)
+      await settle()
+      expect(host.querySelector('[role=status] .line-warn')).toBeNull()
+      expect(button(host, 'Make them again…')).toBeUndefined()
     })
   })
 
