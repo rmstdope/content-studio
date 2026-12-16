@@ -421,7 +421,8 @@ function effectsNow(
 /**
  * The effects to save when the pages send `sent` for an image showing `shown`, over what the edits
  * keep: a spot left as it was shown stays as it was saved, one drawn or changed is measured on the
- * picture as listed (`size`), and one that no longer fits is kept until another is drawn over it.
+ * size sent with it (`of`; none: the picture as listed, `size`), and one that no longer fits is
+ * kept until another is drawn over it.
  */
 export function effectsToSave(
   sent: SavedEffects,
@@ -431,7 +432,7 @@ export function effectsToSave(
 ): SavedEffects {
   return Object.fromEntries(
     Object.entries(sent).map(([type, effect]) => {
-      const { spot, mark, of: _of, ...rest } = effect
+      const { spot, mark, of, ...rest } = effect
       const was = stored[type]
       const before = shown[type]
       const kept = was?.spot && {
@@ -444,8 +445,9 @@ export function effectsToSave(
       const unchanged =
         before?.spot &&
         was?.of &&
-        JSON.stringify([spot, mark]) === JSON.stringify([before.spot, before.mark])
-      return [type, { ...rest, ...(unchanged ? kept : { ...drawn, of: areaSpace(size) }) }]
+        JSON.stringify([spot, mark, of]) === JSON.stringify([before.spot, before.mark, before.of])
+      // The page says what size its fractions are of: it may not have heard of a new one yet.
+      return [type, { ...rest, ...(unchanged ? kept : { ...drawn, of: of ?? areaSpace(size) }) }]
     }),
   )
 }

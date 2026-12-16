@@ -15,6 +15,7 @@ import type {
   SpotMark,
   SpotShape,
 } from '../../../core/images'
+import { areaSpace } from '../../../core/areaSpace'
 import { zoomLook, zoomValues } from '../../../core/zoom'
 import {
   effectPlays,
@@ -138,6 +139,17 @@ export function MovementPanel({
   // The image's effects as set here: they are what the picture plays and what is saved.
   const [effects, setEffects] = useState<RowEffects>(() => row.effects)
   const latest = useRef(effects)
+  // Another listed size moves the saved spots: they are taken anew from the row.
+  const listedSize = `${row.width}x${row.height}`
+  const seededFor = useRef(listedSize)
+  useLayoutEffect(() => {
+    if (seededFor.current === listedSize) return
+    seededFor.current = listedSize
+    latest.current = row.effects
+    setEffects(row.effects)
+    drawingRef.current = null
+    setDrawing(null)
+  }, [listedSize])
   const [status, setStatus] = useState<SaveStatus>('idle')
   const save = useSetImageEffects(row.id)
   const saves = useRef(0)
@@ -434,11 +446,15 @@ export function MovementPanel({
 
   /** Sets the effects here (the picture follows at once); saving is `persist`'s. */
   const set = (next: RowEffects) => {
-    // A shape drawn anew is no longer the lost one.
-    const found = Object.fromEntries(
+    // A shape or light changed here was drawn on the picture as listed, and is no lost one.
+    const found: RowEffects = Object.fromEntries(
       Object.entries(next).map(([type, effect]) => {
-        const { lost, ...rest } = effect
-        return [type, lost && rest.spot ? rest : effect]
+        const was = latest.current[type]
+        if (!effect.spot || (effect.spot === was?.spot && effect.mark === was?.mark)) {
+          return [type, effect]
+        }
+        const { lost: _lost, ...rest } = effect
+        return [type, { ...rest, of: areaSpace(row) }]
       }),
     )
     latest.current = found

@@ -76,6 +76,8 @@ interface Options {
   patches?: { id: string; title: string; take: number | null }[]
   open?: boolean
   title?: string
+  /** The height the game lists for the image (default 200). */
+  height?: number
   /** The effects the image has saved. */
   effects?: ImageRow['effects']
   /** The slow zoom the image has saved. */
@@ -169,7 +171,7 @@ async function render(options: Options = {}) {
       id: 'inn',
       title: options.title ?? 'The Inn',
       width: 320,
-      height: 200,
+      height: options.height ?? 200,
       chosen: chosenOf(true, options.chosenTake === undefined ? 3 : options.chosenTake),
       gameFile: options.gameFile ?? null,
       patches: (options.patches ?? []).map((p) => ({ id: p.id, title: p.title })),
@@ -1991,6 +1993,46 @@ describe('the spot line of an effect', () => {
     expect(spotLineOf(host, 'Dust')).toBe('Your shape no longer fits the picture: draw it again.')
   })
 
+  it('takes the effects anew when the game lists another size while the tab is open', async () => {
+    const at = (y: number) => [
+      [
+        [0.25, y],
+        [0.5, y],
+        [0.5, y + 0.1],
+      ] as [number, number][],
+    ]
+    const options: Options = {
+      effects: {
+        dust: { ...saved({ amount: 1 }), spot: at(0.75), of: { width: 320, height: 200 } },
+      },
+    }
+    const { host, puts, setOpen } = await render(options)
+    options.height = 120
+    options.effects = {
+      dust: { ...saved({ amount: 1 }), spot: at(0.5), of: { width: 320, height: 120 } },
+    }
+    await setOpen(true)
+    await click(switchFor(host, 'Dust'))
+    expect(puts.at(-1)!.effects.dust).toMatchObject({
+      spot: at(0.5),
+      of: { width: 320, height: 120 },
+    })
+  })
+
+  it('says a shape drawn over a lost one was drawn on the listed size', async () => {
+    sizeOverlay()
+    const { host, puts } = await render({
+      effects: { dust: { ...saved({ amount: 1 }), lost: true } },
+    })
+    await click(linkIn(rowOf(host, 'Dust'), 'Draw your own'))
+    await tap(host, 0.25, 0.5)
+    await tap(host, 0.5, 0.5)
+    await tap(host, 0.5, 0.75)
+    await tap(host, 0.25, 0.5)
+    expect(puts.at(-1)!.effects.dust).toMatchObject({ of: { width: 320, height: 200 } })
+    expect(puts.at(-1)!.effects.dust!.lost).toBeUndefined()
+  })
+
   it('keeps the spot when a slider moves or Reset is pressed', async () => {
     const { host, puts } = await render({
       effects: { dust: { ...saved({ amount: 2, size: 1, speed: 1 }), spot: [POND] } },
@@ -2721,7 +2763,11 @@ describe('the light mark of a spot', () => {
     await click(linkIn(rowOf(host, 'Dust'), 'Change'))
     expect(markAt(host)).toBe('0.8,0.1')
     await click(middle(host))
-    expect(puts.at(-1)!.effects.dust).toEqual({ ...saved({ amount: 1 }), spot: [POND] })
+    expect(puts.at(-1)!.effects.dust).toEqual({
+      ...saved({ amount: 1 }),
+      spot: [POND],
+      of: { width: 320, height: 200 },
+    })
     expect(markAt(host)).toBe('0.25,0.7')
     expect(middle(host).getAttribute('aria-disabled')).toBe('true')
   })
@@ -3344,6 +3390,7 @@ describe('the game’s shape of an effect', () => {
     )
     await click(linkIn(rowOf(host, 'Dust'), 'Undo'))
     expect(puts.at(-1)!.effects.dust).toEqual({
+      of: { width: 320, height: 200 },
       ...named('dust', 'Dust', [POND, SQUARE]),
       mark: [0.2, 0.3],
     })
