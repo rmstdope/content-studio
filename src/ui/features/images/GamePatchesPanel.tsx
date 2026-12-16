@@ -370,6 +370,7 @@ export function GamePatchesPanel({
   const workOf = (id: string) => view?.patches.find((p) => p.id === id) ?? null
   const pick = (p: PatchRow) => {
     const work = workOf(p.id)
+    const newChip = work?.takes.some((t) => t.isNew) && <span className="chip chip-new">new</span>
     return (
       <li key={p.id}>
         <button
@@ -390,7 +391,7 @@ export function GamePatchesPanel({
                     {p.gameChanged ? 'the game changed its words' : 'changed here'}
                   </span>
                 )}
-                {work?.takes.some((t) => t.isNew) && <span className="chip chip-new">new</span>}
+                {newChip}
               </span>
               <span className="mono muted">{p.id}</span>
               {again.has(p.id) && <span className="chip chip-warn">Make again</span>}
@@ -432,6 +433,7 @@ export function GamePatchesPanel({
               </span>
               {again.has(p.id) && <span className="chip chip-warn">Make again</span>}
               {fromOf(p.id)}
+              {newChip}
             </>
           )}
         </button>

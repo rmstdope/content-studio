@@ -40,7 +40,7 @@ const patch = (id: string, over: Partial<PatchRow> = {}): PatchRow => ({
 /** What a test says of the patches' view. */
 interface ViewOver {
   lockUnread?: boolean
-  patches?: { id: string; takes: { n: number; chosen?: boolean }[] }[]
+  patches?: { id: string; takes: { n: number; chosen?: boolean; isNew?: boolean }[] }[]
 }
 
 /** Renders the panel for an image with these patches; `answer` is what saving answers. */
@@ -265,6 +265,26 @@ describe('GamePatchesPanel', () => {
       'Title of bread-takenbread-takenTake 1 chosen',
       'Title of door-ajardoor-ajarno takes yet',
     ])
+  })
+
+  it('marks a chip new while its patch has a take nobody has looked at', async () => {
+    const works = [
+      { id: 'bread-taken', takes: [{ n: 1, isNew: true }], making: [], failed: [] },
+      { id: 'door-ajar', takes: [{ n: 1, isNew: false }], making: [], failed: [] },
+    ]
+    const view = { patches: works }
+    const { host, reread } = await render(
+      [patch('bread-taken', { chosenOn: [1] }), patch('door-ajar', { chosenOn: [1] })],
+      undefined,
+      view,
+      { width: 320, height: 200, chosenTake: 2 },
+    )
+    const marked = () => pickButtons(host).map((r) => text(r.querySelector('.chip-new')))
+    expect(host.querySelector('.patches-chips')).not.toBeNull()
+    expect(marked()).toEqual(['new', ''])
+    works[0]!.takes[0]!.isNew = false
+    await reread()
+    expect(marked()).toEqual(['', ''])
   })
 
   it('puts the patches as a row of chips above a landscape or square image, the id as the tip', async () => {
