@@ -159,8 +159,8 @@ export function spotLine(view: SpotView, state: 'plain' | 'drawing' | 'off' = 'p
 
 /**
  * What the bar above the picture says while a spot is being drawn: its bold lead and the rest;
- * `fromGame` while the shape is still the game's copy, `empty` while the first shape's corners are
- * being placed, `stopped` once placing it was stopped (clicks place nothing until Add a shape);
+ * `fromGame` while the shape is still the game's copy, `empty` before the first corner of the first
+ * shape is placed, `stopped` once placing it was stopped (clicks place nothing until Add a shape);
  * `esc: false` (full screen) leaves out the sentence about Esc.
  */
 export function drawingBar(
