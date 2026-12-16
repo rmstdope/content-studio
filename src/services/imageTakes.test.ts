@@ -2288,13 +2288,14 @@ describe('a game version that cannot be written', () => {
 })
 
 describe('takes the upscaler could not bring', () => {
-  /** A project whose inn is listed at 4K, with one take made while the upscaler was not there. */
+  /** A project whose inn is listed large, with one take made while the upscaler was not there. */
   async function waitingTake() {
     let there = false
     const fake = createFakeUpscaler()
     const s = setup(
       undefined,
-      { 'tts/act1/images.json': [{ ...inn, width: 3840, height: 2160 }] },
+      // Just past twice the take's 1024 × 640, so it needs the 4x upscaler, and little more to bring.
+      { 'tts/act1/images.json': [{ ...inn, width: 2080, height: 1300 }] },
       undefined,
       {
         upscaler: {
@@ -2352,14 +2353,15 @@ describe('takes the upscaler could not bring', () => {
     expect(await s.takes.notices(s.file)).toBeNull()
   })
 
-  /** A 4K take made and held in the upscaler; `release` lets it through. */
+  /** A take of a large image made and held in the upscaler; `release` lets it through. */
   async function heldTake(weightsThere: boolean) {
     let release = () => {}
     const gate = new Promise<void>((resolve) => (release = resolve))
     const fake = createFakeUpscaler()
     const s = setup(
       undefined,
-      { 'tts/act1/images.json': [{ ...inn, width: 3840, height: 2160 }] },
+      // Just past twice the take's 1024 × 640, so it needs the 4x upscaler, and little more to bring.
+      { 'tts/act1/images.json': [{ ...inn, width: 2080, height: 1300 }] },
       undefined,
       { upscaler: { upscale: async (...asked) => (await gate, fake.upscale(...asked)) } },
     )

@@ -329,11 +329,12 @@ describe('a chosen patch across a new look', () => {
     })
     writeFileSync(
       join(root, 'tts/act1/images.json'),
-      JSON.stringify([{ ...inn, width: 3840, height: 2160 }]),
+      // Just past the take's 1024 × 640: upscaled all the same, and little to bring after.
+      JSON.stringify([{ ...inn, width: 1088, height: 680 }]),
     )
     const weights = join(root, 'weights')
     mkdirSync(weights, { recursive: true })
-    writeFileSync(join(weights, UPSCALER_WEIGHTS[4].file), '')
+    writeFileSync(join(weights, UPSCALER_WEIGHTS[2].file), '')
     expect(await s.patches.make(s.file, 'inn', 'door', { count: 1, area })).toEqual({ ok: true })
     let seen = false
     for (let i = 0; i < 400 && !seen; i++) {
