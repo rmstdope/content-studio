@@ -28,7 +28,7 @@ import {
   stackOf,
   scaleArea,
 } from '../core/imagePatches'
-import type { ManifestPatch, PatchRow } from '../core/images'
+import type { PatchRow } from '../core/images'
 import { resolveInRoot } from '../core/paths'
 import { readResource, refusalAnswer, writeOrRefuse } from './files'
 import { freeGpu, gpuQueue } from './gpu'
@@ -39,6 +39,7 @@ import {
   patchBoardKey,
   patchEngineId,
   patchClipName,
+  patchEntry,
   patchFolder,
   patchGameOf,
   readPatchBoard,
@@ -982,11 +983,7 @@ export function createImagePatches({
             const file = patchClipName(id, patch)
             await writeOrRefuse(found.root, join(found.config.clips, file), png)
             const listed = { ...(entry.patches as Record<string, unknown> | undefined) }
-            listed[patch] = {
-              file,
-              width: found.row.width,
-              height: found.row.height,
-            } satisfies ManifestPatch
+            listed[patch] = patchEntry(file, png)
             // What lies on top of it leaves, or comes back with the take it was painted on.
             const on = await restack({ ...found, clips: found.config.clips }, take.base, patch, {
               ...board,
