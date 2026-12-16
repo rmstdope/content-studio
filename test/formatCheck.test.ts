@@ -1,5 +1,13 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
 
@@ -61,8 +69,9 @@ afterAll(() => rmSync(tree, { recursive: true, force: true }))
 
 /**
  * `format:check` runs prettier's experimental CLI, which checks files side by side. Its flags keep
- * it to the classic CLI's answer: `--ignore-path` (its default also reads nested ignore files) and
- * `--no-cache` (the classic check keeps none).
+ * it to the classic CLI's answer: `--ignore-path` (its default also reads nested ignore files).
+ * Its cache is keyed on each file's content and on the version, config and ignore files, and CI
+ * restores it: on a runner's few cores the threads alone saved little.
  */
 describe('format:check', () => {
   test('uses the multi-threaded checker', () => {
@@ -77,10 +86,23 @@ describe('format:check', () => {
     expect(ours.code).not.toBe(0)
   })
 
+  // The second run answers from the cache the first one wrote, which CI carries between runs.
+  test('names them again when it answers from its cache', () => {
+    expect(named(run(scripts['format:check']).output)).toEqual([...checked].sort())
+    expect(existsSync(join(tree, 'node_modules', '.cache', 'prettier'))).toBe(true)
+  })
+
   test("passes once those files are formatted by the project's rules", () => {
     expect(run(`prettier --write ${checked.join(' ')}`).code).toBe(0)
     // The project's `.prettierrc.json` asks for single quotes and no semicolons.
     expect(readFileSync(join(tree, 'src/a.ts'), 'utf8')).toBe("const a = { b: 'c' }\n")
     expect(run(scripts['format:check'])).toMatchObject({ code: 0 })
+  })
+
+  test('names a file that changed after the cache saw it formatted', () => {
+    put('src/a.ts', messy)
+    const again = run(scripts['format:check'])
+    expect(named(again.output)).toEqual(['src/a.ts'])
+    expect(again.code).not.toBe(0)
   })
 })
