@@ -710,7 +710,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
                 </span>
               ),
             )}
-            {ready && (
+            {inFull && (
               <span className="muted named-area-hold">
                 Hold S to hide the areas · <kbd>F</kbd> full screen
               </span>

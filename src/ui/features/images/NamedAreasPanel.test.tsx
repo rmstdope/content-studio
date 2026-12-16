@@ -110,6 +110,8 @@ interface Options {
   patchTakes?: Record<string, Partial<ImagePatchesView['patches'][number]['takes'][number]>>
   /** Why the style cannot be used. */
   lookError?: string
+  /** The takes are still being read. */
+  takesPending?: boolean
 }
 
 /** Renders the panel for an image of 320 x 200 with these areas; gives what was saved. */
@@ -129,6 +131,7 @@ async function render(areas: AreaRow[], options: Options = {}) {
       return Response.json(saved.body, { status: saved.status })
     }
     if (url.endsWith('/takes')) {
+      if (options.takesPending) return new Promise<Response>(() => {})
       const n = options.chosenTake ?? 2
       return Response.json({
         takes: [{ n, look: 'ready', width: 1024, height: 640, ...served.take }],
@@ -1643,6 +1646,13 @@ describe('the Named areas tab’s picture in full screen (as-zz1t)', () => {
       "Bringing to the game's look… The game's picture shows here by itself when it is ready.",
     )
     expect(overlay.querySelectorAll('img, .named-area-box')).toHaveLength(0)
+  })
+
+  it('does not offer F while the game’s picture is still being read', async () => {
+    const { host } = await render([area('door')], { chosenTake: 2, takesPending: true })
+    const screen = await full()
+    expect(screen.overlay()).toBeNull()
+    expect(host.textContent).not.toContain('full screen')
   })
 
   it('does nothing without a take', async () => {
