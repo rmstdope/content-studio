@@ -142,14 +142,6 @@ export function MovementPanel({
   // Another listed size moves the saved spots: they are taken anew from the row.
   const listedSize = `${row.width}x${row.height}`
   const seededFor = useRef(listedSize)
-  useLayoutEffect(() => {
-    if (seededFor.current === listedSize) return
-    seededFor.current = listedSize
-    latest.current = row.effects
-    setEffects(row.effects)
-    drawingRef.current = null
-    setDrawing(null)
-  }, [listedSize])
   const [status, setStatus] = useState<SaveStatus>('idle')
   const save = useSetImageEffects(row.id)
   const saves = useRef(0)
@@ -527,9 +519,12 @@ export function MovementPanel({
     setRemoved(snapshot)
     removedTimer.current = setTimeout(() => clearRemoved(type.type), UNDO_FOR_MS)
     // A failed save puts the shapes back: the row stays on the person's own.
+    const sizeThen = seededFor.current
     persist(true, () => {
       failedBack.current = type.type
       clearRemoved(type.type)
+      // Shapes of the old picture are not put back on a new one.
+      if (seededFor.current !== sizeThen) return
       const now = latest.current[type.type]
       if (now) set({ ...latest.current, [type.type]: { ...now, spot, ...(mark && { mark }) } })
     })
@@ -596,6 +591,15 @@ export function MovementPanel({
     setDrawing(null)
     if (refocus) handFocusOn(() => spotLink(now.type))
   }, [])
+  // The row's own effects again, and nothing kept of the old picture: no drawing and no Undo.
+  useLayoutEffect(() => {
+    if (seededFor.current === listedSize) return
+    seededFor.current = listedSize
+    latest.current = row.effects
+    setEffects(row.effects)
+    finish(false)
+    clearRemoved()
+  }, [listedSize])
   /** Sets an effect's spot (none: the game's) in the effects; saving is the caller's. A change makes the shape the person's own. */
   const setSpot = (type: string, spot: SpotShape[] | undefined) => {
     setLeftOut((was) => (was === type ? null : was))

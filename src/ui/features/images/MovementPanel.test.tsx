@@ -2019,6 +2019,30 @@ describe('the spot line of an effect', () => {
     })
   })
 
+  it('offers no Undo of a shape taken away before the game listed another size', async () => {
+    const options: Options = {
+      effects: {
+        dust: {
+          ...saved({ amount: 1 }),
+          spot: [
+            [
+              [0.25, 0.75],
+              [0.5, 0.75],
+              [0.5, 0.85],
+            ],
+          ],
+        },
+      },
+    }
+    const { host, setOpen } = await render(options)
+    await click(linkIn(rowOf(host, 'Dust'), "Back to the game's"))
+    expect(linkIn(rowOf(host, 'Dust'), 'Undo')).toBeDefined()
+    options.height = 120
+    options.effects = { dust: saved({ amount: 1 }) }
+    await setOpen(true)
+    expect(linkIn(rowOf(host, 'Dust'), 'Undo')).toBeUndefined()
+  })
+
   it('says a shape drawn over a lost one was drawn on the listed size', async () => {
     sizeOverlay()
     const { host, puts } = await render({
