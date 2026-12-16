@@ -54,6 +54,45 @@ export async function enlargeFor(
   return factor === null ? picture : upscaler.upscale(picture, factor, upscaledSize(picture, size))
 }
 
+/**
+ * Where a take's game version stands, for a page: its look, and what the look alone does not say.
+ * `there` is whether the file is on disk, `brought` the look the board says it was brought to,
+ * `size` the picture it is brought from and `dir` the folder of the upscaler's weights.
+ */
+export function gameStanding({
+  bringing,
+  there,
+  brought,
+  key,
+  size,
+  game,
+  dir = UPSCALER_DIR,
+}: {
+  bringing: boolean
+  there: boolean
+  brought: string | undefined
+  key: string | null
+  size: LookSize | undefined
+  game: LookSize
+  dir?: string
+}): {
+  look: 'ready' | 'bringing' | 'old' | 'missing'
+  held?: 'current' | 'old'
+  why?: 'lost' | 'upscaler'
+} {
+  if (bringing) {
+    return {
+      look: 'bringing',
+      ...(there && { held: brought === key ? 'current' : 'old' }),
+    }
+  }
+  if (there) return { look: brought === key ? 'ready' : 'old' }
+  if (brought !== undefined) return { look: 'missing', why: 'lost' }
+  const factor = size ? upscaleFactor(size, game) : null
+  const waits = factor !== null && missingUpscaler(dir, factor) !== null
+  return { look: 'missing', ...(waits && { why: 'upscaler' }) }
+}
+
 /** How many answers are kept: a patch's take upscales the image's take and the painted one. */
 const KEPT = 2
 

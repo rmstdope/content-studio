@@ -89,6 +89,12 @@ interface Options {
   lockUnread?: boolean
   /** What times the Saving and Saved chips (default: the browser's). */
   clock?: DelayClock
+  /** How the takes view says the chosen take's game picture stands (default ready). */
+  take?: Record<string, unknown>
+  /** How it says each patch take's stands, by patch id. */
+  patchTakes?: Record<string, Record<string, unknown>>
+  /** The takes cannot be read: the query answers a problem with the project. */
+  takesFail?: boolean
 }
 
 /** Renders the Movement panel of an image as the page gives it; gives what it asked of the server. */
@@ -103,6 +109,8 @@ async function render(options: Options = {}) {
     resizes: [],
   }
   const asked: string[] = []
+  // What the server says of the take now; a test changes it to let a picture land.
+  const served = { take: options.take ?? {} }
   const puts: { effects: ImageRow['effects'] }[] = []
   const zoomPuts: { zoom: ImageRow['zoom'] | null }[] = []
   // The canvas is 640 x 400 on screen; happy-dom has no layout.
@@ -128,11 +136,22 @@ async function render(options: Options = {}) {
     if (url === '/api/images/motion') {
       return Response.json(typeof answer === 'function' ? await answer() : answer)
     }
+    if (url.endsWith('/takes')) {
+      if (options.takesFail) return Response.json({ ok: false, file: 'f', problems: [] })
+      const n = options.chosenTake ?? 3
+      return Response.json({
+        takes: [{ n, look: 'ready', ...served.take }],
+        making: [],
+        chosen: chosenOf(true, n),
+        lookError: null,
+      })
+    }
     return Response.json({
       ok: true,
+      lookKey: 'k',
       patches: (options.patches ?? []).map((p) => ({
         id: p.id,
-        takes: p.take === null ? [] : [{ n: p.take }],
+        takes: p.take === null ? [] : [{ n: p.take, look: 'ready', ...options.patchTakes?.[p.id] }],
         chosen: chosenOf(true, p.take),
         making: [],
       })),
@@ -156,6 +175,7 @@ async function render(options: Options = {}) {
       patches: (options.patches ?? []).map((p) => ({ id: p.id, title: p.title })),
       effects: options.effects ?? {},
       zoom: options.zoom,
+      look: { line: '', key: 'k', error: null },
     } as ImageRow
     await act(async () => {
       root.render(
@@ -188,7 +208,7 @@ async function render(options: Options = {}) {
     await draw()
     await settle()
   }
-  return { host, asked, puts, zoomPuts, goneToMake, setOpen }
+  return { host, asked, puts, zoomPuts, goneToMake, setOpen, served, client }
 }
 
 /**
@@ -241,8 +261,8 @@ describe('the Movement panel', () => {
     const { host } = await render()
     expect(host.querySelector('h2')!.textContent).toBe('Movement')
     expect(text(host)).toContain("drawn by the project's renderer")
-    expect(host.querySelector<HTMLImageElement>('.movement-pic')!.getAttribute('src')).toBe(
-      '/api/images/inn/takes/3',
+    expect(host.querySelector<HTMLImageElement>('.movement-pic')!.getAttribute('src')).toStartWith(
+      '/api/images/inn/takes/3/game?v=',
     )
     expect(host.querySelector('.movement-caption')!.textContent).toBe(
       'Take 3, as the game will show it. Space pauses · F for full screen.',
@@ -686,10 +706,9 @@ describe('the Movement panel', () => {
     const laid = [...host.querySelectorAll<HTMLImageElement>('.movement-pic')].map((i) =>
       i.getAttribute('src'),
     )
-    expect(laid).toEqual([
-      '/api/images/inn/takes/3',
-      '/api/images/inn/patches/a/patches/a/takes/2'.replace('/patches/a/patches/a', '/patches/a'),
-    ])
+    expect(laid).toHaveLength(2)
+    expect(laid[0]).toStartWith('/api/images/inn/takes/3/game?v=')
+    expect(laid[1]).toStartWith('/api/images/inn/patches/a/takes/2/game?v=')
   })
 
   it('leaves the Patches group out when the image has no patches', async () => {
@@ -2839,7 +2858,7 @@ describe('the slow zoom of an image', () => {
     const groups = [...host.querySelectorAll('.movement-side .movement-group')].map((g) =>
       g.getAttribute('aria-label'),
     )
-    expect(groups).toEqual(['Slow zoom', 'Patches', 'Effects'])
+    expect(groups).toEqual(['Picture', 'Slow zoom', 'Patches', 'Effects'])
     expect(group(host).querySelector('h3')!.textContent).toBe('Slow zoom')
     expect(switchFor(host, 'Zoom in and out')!.checked).toBe(true)
     expect(valueOf(host, 'Each way')).toBe('16 s')
@@ -3064,7 +3083,11 @@ describe('the slow zoom of an image', () => {
     const { host, zoomPuts } = await render({ zoom: own })
     await click(button(host, '⛶ Full screen'))
     const float = host.querySelector<HTMLElement>('.movement-float')!
-    expect(float.querySelector('.movement-group h3')!.textContent).toBe('Slow zoom')
+    expect([...float.querySelectorAll('.movement-group h3')].map((h) => h.textContent)).toEqual([
+      'Picture',
+      'Slow zoom',
+      'Effects',
+    ])
     const input = [...float.querySelectorAll('.movement-switch')]
       .find((s) => s.textContent === 'Zoom in and out')!
       .querySelector('input')!
@@ -3826,5 +3849,146 @@ describe('with the studio stopped', () => {
     expect(failures(host)).toEqual([LINE])
     await act(async () => studioAction())
     expect(failures(host)).toEqual([])
+  })
+})
+
+describe('what the game gets, on Movement', () => {
+  const box = (host: HTMLElement) =>
+    host.querySelector<HTMLInputElement>('.movement-side [data-game-box]')!
+  const sources = (host: HTMLElement) =>
+    [...host.querySelectorAll('img.movement-pic')].map((i) => i.getAttribute('src')!)
+  const caption = (host: HTMLElement) => host.querySelector('.movement-caption')!.textContent
+  const wait = (host: HTMLElement) => host.querySelector('.game-wait')
+  const gaps = (host: HTMLElement) =>
+    [...host.querySelectorAll('.game-gap')].map((g) => g.textContent)
+  const stall = { id: 'stall', title: 'Market stall', take: 1 }
+
+  it('puts the box first in the list, under Picture, and switches the picture by it', async () => {
+    const { host } = await render({ patches: [stall] })
+    const groups = [...host.querySelectorAll('.movement-side .movement-group h3')]
+    expect(groups[0]!.textContent).toBe('Picture')
+    expect(box(host).checked).toBe(true)
+    await click(switchFor(host, 'Market stall'))
+    expect(sources(host)[0]).toStartWith('/api/images/inn/takes/3/game?v=')
+    expect(sources(host)[1]).toStartWith('/api/images/inn/patches/stall/takes/1/game?v=')
+    await click(button(host, '❚❚ Pause'))
+    await click(box(host))
+    expect(sources(host)).toEqual([
+      '/api/images/inn/takes/3',
+      '/api/images/inn/patches/stall/takes/1',
+    ])
+    expect(caption(host)).toBe(
+      'Take 3, what the model made. Paused · Space plays · F for full screen.',
+    )
+  })
+
+  it('has no box without a chosen take', async () => {
+    const { host } = await render({ chosenTake: null })
+    expect(host.querySelector('[data-game-box]')).toBeNull()
+  })
+
+  it('shows the reason in the picture’s place, with no buttons and the take alone beneath', async () => {
+    const { host } = await render({
+      take: { look: 'bringing' },
+      effects: { fire: { title: 'Fire', on: true, settings: {} } },
+    })
+    expect(wait(host)!.querySelector('strong')!.textContent).toBe("Bringing to the game's look…")
+    expect(host.querySelectorAll('img')).toHaveLength(0)
+    expect(host.querySelector('canvas')).toBeNull()
+    expect(button(host, '❚❚ Pause')).toBeUndefined()
+    expect(button(host, '⛶ Full screen')).toBeUndefined()
+    expect(caption(host)).toBe('Take 3')
+    expect(switchFor(host, 'Fire')!.disabled).toBe(false)
+    const draws = [...host.querySelectorAll<HTMLButtonElement>('.movement-side button')].filter(
+      (b) => b.getAttribute('data-why') === "Bringing to the game's look…",
+    )
+    expect(draws.length).toBeGreaterThan(0)
+  })
+
+  it('unticks from the message, hands focus to the box, and lands by itself', async () => {
+    const first = await render({ take: { look: 'missing' } })
+    const button = wait(first.host)!.querySelector('button')!
+    button.focus()
+    await click(button)
+    expect(box(first.host).checked).toBe(false)
+    expect(document.activeElement).toBe(box(first.host))
+
+    const second = await render({ take: { look: 'bringing' } })
+    wait(second.host)!.querySelector('button')!.focus()
+    second.served.take = {}
+    await act(async () => void (await second.client.invalidateQueries()))
+    await settle()
+    expect(sources(second.host)[0]).toStartWith('/api/images/inn/takes/3/game?v=')
+    expect(document.activeElement).toBe(box(second.host))
+  })
+
+  it('shows an old picture with its chip', async () => {
+    const { host } = await render({ take: { look: 'old' } })
+    expect(sources(host)).toHaveLength(1)
+    expect(host.querySelector('.movement-old')!.textContent).toBe('Old look')
+  })
+
+  it('says a game picture that fails to load cannot be read', async () => {
+    const { host } = await render()
+    await act(async () => {
+      host.querySelector('img.movement-pic')!.dispatchEvent(new Event('error'))
+    })
+    expect(wait(host)!.textContent).toContain('missing or cannot be read')
+  })
+
+  it('leaves out a patch that is not ready, names it above the picture and marks its switch', async () => {
+    const { host } = await render({
+      patches: [stall],
+      patchTakes: { stall: { look: 'missing', why: 'upscaler' } },
+    })
+    await click(switchFor(host, 'Market stall'))
+    expect(sources(host)).toHaveLength(1)
+    expect(gaps(host)).toEqual([
+      'Market stall is not on this picture. It is waiting for the upscaler, which is not on this computer. The download is at the top of the page.',
+    ])
+    expect(host.querySelector('.movement-side .movement-switch .chip')!.textContent).toBe(
+      'No upscaler',
+    )
+    await click(box(host))
+    expect(gaps(host)).toEqual([])
+    expect(sources(host)).toHaveLength(2)
+  })
+})
+
+describe('the box and what is going on in the picture', () => {
+  const box = (host: HTMLElement) =>
+    host.querySelector<HTMLInputElement>('.movement-side [data-game-box]')!
+
+  it('says the picture cannot be read, not nothing, when the takes cannot be read', async () => {
+    const { host } = await render({ takesFail: true })
+    expect(host.querySelector('.game-wait')!.textContent).toContain('missing or cannot be read')
+    await click(box(host))
+    expect(host.querySelector('.movement-pic')!.getAttribute('src')).toBe('/api/images/inn/takes/3')
+  })
+
+  it('keeps a spot being drawn, and the pause, when ticked and unticked', async () => {
+    sizeOverlay()
+    const { host } = await render({
+      effects: {
+        dust: {
+          ...saved({ amount: 1 }),
+          spot: [
+            [
+              [0.1, 0.5],
+              [0.4, 0.5],
+              [0.25, 0.9],
+            ],
+          ],
+        },
+      },
+    })
+    await click(button(host, '❚❚ Pause'))
+    await click(linkIn(rowOf(host, 'Dust'), 'Change'))
+    const before = overlay(host).innerHTML
+    await click(box(host))
+    expect(overlay(host).innerHTML).toBe(before)
+    expect(host.querySelector('.spot-bar [data-bar-pause]')!.textContent).toBe('▶ Play')
+    await click(box(host))
+    expect(overlay(host).innerHTML).toBe(before)
   })
 })

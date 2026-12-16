@@ -103,6 +103,10 @@ export interface PatchTakeView {
    * there (never brought, or its file is gone).
    */
   look: 'ready' | 'bringing' | 'old' | 'missing'
+  /** While `bringing`: the game already has its picture, brought to this look or to another. */
+  held?: 'current' | 'old'
+  /** While `missing`: it was brought once and its file is gone, or it waits for upscaler weights not on this computer. */
+  why?: 'lost' | 'upscaler'
   /** The edit model that made it (klein for a take made before there was a choice). */
   model: EditModelId
   /** The take of the patch underneath it was painted over; absent for a take painted straight on the image's take. */

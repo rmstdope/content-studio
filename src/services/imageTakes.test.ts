@@ -2403,3 +2403,75 @@ describe('takes the upscaler could not bring', () => {
     expect((await s.summary()).lookNotice).toBeNull()
   })
 })
+
+describe('what a view says beyond the look of a take’s game version', () => {
+  const GAME = 'content-studio/cache/image-takes/inn/1.game.png'
+  const BOARD = 'content-studio/cache/images/inn.json'
+  const marks = () =>
+    (globalThis as unknown as Record<string, Map<string, Set<number>>>)
+      .contentStudioImageTakesMarks!
+
+  async function oneTake(listed: object = inn, upscaler?: Upscaler) {
+    const s = setup(undefined, { 'tts/act1/images.json': [listed] }, undefined, {
+      pictures: 'full',
+      ...(upscaler && { upscaler }),
+    })
+    await s.takes.make(s.file, 'inn', { count: 1 })
+    await s.settled('inn')
+    const take = async () => {
+      const view = await s.takes.view(s.file, 'inn')
+      if (!view || !('takes' in view)) throw new Error('no view')
+      return view.takes[0]!
+    }
+    return { ...s, take }
+  }
+
+  it('says nothing more of a take whose game version is there and settled', async () => {
+    const s = await oneTake()
+    const take = await s.take()
+    expect([take.held, take.why]).toEqual([undefined, undefined])
+  })
+
+  it('says a take being brought already has its picture, and whether of an old look', async () => {
+    const s = await oneTake()
+    marks().set(`${s.file}\0inn`, new Set([1]))
+    expect(await s.take()).toMatchObject({ look: 'bringing', held: 'current' })
+    const board = JSON.parse(s.read(BOARD))
+    board.takes[0].look = 'another'
+    writeFileSync(join(s.root, BOARD), JSON.stringify(board))
+    expect(await s.take()).toMatchObject({ look: 'bringing', held: 'old' })
+    rmSync(join(s.root, GAME))
+    expect((await s.take()).held).toBeUndefined()
+    marks().delete(`${s.file}\0inn`)
+  })
+
+  it('says a game version that was brought and is gone is lost, one never brought not', async () => {
+    const s = await oneTake()
+    rmSync(join(s.root, GAME))
+    expect(await s.take()).toMatchObject({ look: 'missing', why: 'lost' })
+    const board = JSON.parse(s.read(BOARD))
+    delete board.takes[0].look
+    writeFileSync(join(s.root, BOARD), JSON.stringify(board))
+    expect(await s.take()).toMatchObject({ look: 'missing' })
+    expect((await s.take()).why).toBeUndefined()
+  })
+
+  it('says a take never brought waits for the upscaler while its weights are missing', async () => {
+    const s = await oneTake(
+      { ...inn, width: 2080, height: 1300 },
+      { upscale: () => Promise.reject(new Error('The upscaler is not on this computer.')) },
+    )
+    expect(await s.take()).toMatchObject({ look: 'missing', why: 'upscaler' })
+    mkdirSync(join(s.root, 'upscaler'), { recursive: true })
+    writeFileSync(join(s.root, 'upscaler', UPSCALER_WEIGHTS[4].file), '')
+    expect((await s.take()).why).toBeUndefined()
+  })
+
+  it('makes a damaged game version again when its take is chosen again', async () => {
+    const s = await oneTake()
+    writeFileSync(join(s.root, GAME), 'not a picture')
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    const png = new Uint8Array(readFileSync(join(s.root, GAME)))
+    expect(decodePng(png).width).toBe(320)
+  })
+})

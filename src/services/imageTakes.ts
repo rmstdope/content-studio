@@ -67,8 +67,8 @@ import {
   patchGameOf,
   renderPatchGame,
 } from './imagePatchGame'
-import { enlargeFor, type Upscaler } from './upscaler'
-import { decodePng, encodePng, pngSize } from './png'
+import { enlargeFor, gameStanding, type Upscaler } from './upscaler'
+import { decodePng, readablePng, encodePng, pngSize } from './png'
 import { choices, sorted } from './musicClips'
 import { takeOut } from './takeOut'
 import { gameFilePath } from './musicLists'
@@ -859,13 +859,15 @@ export function createImageTakes({
           model: take.copiedFrom ? null : imageByMflux(take.model),
           earlier: takeIsEarlier(take, lock?.[id], found.row.words),
           isNew: !take.seen,
-          look: marked.has(take.n)
-            ? 'bringing'
-            : !(await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists())
-              ? 'missing'
-              : take.look === found.row.look.key
-                ? 'ready'
-                : 'old',
+          ...gameStanding({
+            bringing: marked.has(take.n),
+            there: await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists(),
+            brought: take.look,
+            key: found.row.look.key,
+            size: take,
+            game: found.row,
+            dir: upscalerDir,
+          }),
           cropped: isCropped(take, found.row),
           ...(take.fineTunedFrom ? { fineTunedFrom: take.fineTunedFrom } : {}),
           ...(take.copiedFrom
@@ -1072,11 +1074,7 @@ export function createImageTakes({
           return { ok: false, message: found.row.look.error ?? "The game's look cannot be used." }
         // The game gets the take brought to the look: the stored version, or made now when its look is old.
         const stored =
-          take.look === key
-            ? await Bun.file(resolveInRoot(found.root, gameOf(id, n)))
-                .bytes()
-                .catch(() => null)
-            : null
+          take.look === key ? await readablePng(resolveInRoot(found.root, gameOf(id, n))) : null
         const png =
           stored ??
           (await renderGame(found, n).catch(

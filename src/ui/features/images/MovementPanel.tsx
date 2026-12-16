@@ -43,6 +43,8 @@ import {
   type SpotControls,
 } from './MotionControls'
 import { MotionStage, type StageEffect } from './MotionStage'
+import { GameBox, GameWait, PatchGaps, useGameLook } from './GameLook'
+import { gameWords, patchMarkText, type GameGap } from '../../gameLook'
 import { movementRoom, movementSideRoom } from './movementRoom'
 import { scrollWithin } from '../../scrollWithin'
 import { clampFloat, readFloat, writeFloat, type FloatPlace } from './floatPlace'
@@ -102,7 +104,9 @@ function tieOf(saved: SavedEffects[string] | undefined) {
  * An image's Movement tab: the chosen take drawn moving by the project's own motion renderer, with
  * the patches to switch on for looking and the renderer's effects to put in the game and tune,
  * in the page and full screen. The effects are saved as you go (and go to the game); the patch
- * switches go back off when the tab is left, and it always starts playing.
+ * switches go back off when the tab is left, and it always starts playing. The picture is the
+ * game's (the box "What the game gets") or what the model made; where the game has none to show,
+ * the reason stands in its place.
  * `onEffectsOn` tells the page how many of the renderer's effects are in the game, once it is known.
  */
 export function MovementPanel({
@@ -299,6 +303,15 @@ export function MovementPanel({
         ? `/api/images/${encodeURIComponent(row.id)}/current`
         : null
   const picture = src !== null && missing !== src ? src : null
+  const chosenTake = chosen.known ? chosen.take : null
+  const look = useGameLook(row, chosenTake)
+  // With the game's picture asked for of a chosen take, what stands on the stage is that, or why not.
+  const asksGame = picture !== null && chosenTake !== null && look.game
+  const gamePicture = asksGame && look.take?.kind === 'shown' ? look.take : null
+  const wait = asksGame && look.take && look.take.kind !== 'shown' ? look.take : null
+  /** There is a picture on the stage: not while the game's is missing or not yet asked about. */
+  const onStage = picture !== null && (!asksGame || gamePicture !== null)
+  const stageSrc = asksGame ? gamePicture?.src : picture
   // Playing: the renderer is loaded and there is a picture to move; only then do the keys act.
   const running = motion.status === 'ready' && picture !== null
   fixedTypes.current =
@@ -818,9 +831,30 @@ export function MovementPanel({
   }
 
   const ready = motion.status === 'ready'
-  const chosenPatches = (patches ?? []).filter(
+  const switchedOn = (patches ?? []).filter(
     (p): p is MovementPatch & { src: string } => p.src !== null && patchesOn.has(p.id),
   )
+  // Over the game's picture each patch is its game version too; one that has none is left out.
+  const gameStates = switchedOn.map((patch) => ({
+    patch,
+    state: gamePicture ? look.patch(patch.id) : null,
+  }))
+  const chosenPatches = !asksGame
+    ? switchedOn
+    : gameStates.flatMap(({ patch, state }) =>
+        state?.kind === 'shown' ? [{ ...patch, src: state.src }] : [],
+      )
+  const gaps = gameStates.flatMap(({ patch, state }) =>
+    state && state.kind !== 'shown' && state.kind !== 'style'
+      ? [{ id: patch.id, title: patch.title, kind: state.kind as GameGap }]
+      : [],
+  )
+  const marks = Object.fromEntries(
+    gameStates.map(({ patch, state }) => [patch.id, state && patchMarkText(state)]),
+  )
+  const gameBox = () =>
+    wrap.current?.querySelector<HTMLInputElement>('.movement-float [data-game-box]') ??
+    side.current?.querySelector<HTMLInputElement>('[data-game-box]')
   /** Try again after a failed save: a revert is retried as one, anything else as the latest save. */
   function retrySave() {
     const again = failedBack.current
@@ -831,7 +865,7 @@ export function MovementPanel({
   }
   const spotControls: SpotControls = {
     drawing: drawing?.type ?? null,
-    why: picture === null && SPOT_WORDS.noPicture,
+    why: wait ? gameWords(wait).title : !onStage && SPOT_WORDS.noPicture,
     onDraw,
     onBack,
     onUndo,
@@ -840,8 +874,15 @@ export function MovementPanel({
     leftOut,
   }
   /** The groups, with spot links (the tab) or without (full screen, which only shows the lines). */
-  const controls = (spot: SpotControls | undefined) => (
+  const controls = (spot: SpotControls | undefined, inFloat = false) => (
     <MotionControls
+      picture={
+        chosenTake !== null && (
+          <GameBox className="movement-switch" checked={look.game} onChange={look.setGame} />
+        )
+      }
+      marks={marks}
+      patchNotes={inFloat && <PatchGaps gaps={gaps} />}
       chosen={chosen}
       patches={patches}
       patchesOn={patchesOn}
@@ -1106,7 +1147,7 @@ export function MovementPanel({
       ? null
       : (latest.current[drawing.type]?.mark ?? middleOf(drawnSpot))
   const overlay =
-    drawing || peekedOwn.length > 0 || peekedGame.length > 0 ? (
+    onStage && (drawing || peekedOwn.length > 0 || peekedGame.length > 0) ? (
       <SpotOverlay
         spot={drawing ? drawnSpot : peekedOwn}
         game={drawing ? gameShapes(typeOf(drawing.type)?.placement) : peekedGame}
@@ -1127,8 +1168,9 @@ export function MovementPanel({
   let caption: string | null = null
   if (picture !== null) {
     if (motion.status === 'failed') caption = MOVEMENT_WORDS.failedCaption
-    else if (chosen.known && chosen.take !== null) caption = takeCaption(chosen.take, paused)
-    else caption = MOVEMENT_WORDS.gameOwn
+    else if (chosenTake !== null) {
+      caption = onStage ? takeCaption(chosenTake, paused, !look.game) : `Take ${chosenTake}`
+    } else caption = MOVEMENT_WORDS.gameOwn
   }
 
   return (
@@ -1143,6 +1185,7 @@ export function MovementPanel({
       <div className="movement-body">
         <div ref={column} className="movement-picture">
           {!full && drawBox}
+          {!full && <PatchGaps gaps={gaps} />}
           <div className="movement-frame">
             <div
               ref={wrap}
@@ -1185,11 +1228,22 @@ export function MovementPanel({
                     {MOVEMENT_WORDS.goToMake}
                   </button>
                 </div>
+              ) : wait ? (
+                <div className="movement-wait">
+                  {motion.status === 'failed' && (
+                    <div role="alert" className="movement-failure">
+                      {failure}
+                    </div>
+                  )}
+                  <GameWait state={wait} onShowModel={() => look.setGame(false)} box={gameBox} />
+                </div>
+              ) : !stageSrc ? (
+                <div className="movement-empty" />
               ) : (
                 <div className={ready ? 'movement-stage' : 'movement-stage movement-dim'}>
                   <MotionStage
                     layers={{
-                      src: picture,
+                      src: stageSrc,
                       size: { width: row.width, height: row.height },
                       patches: chosenPatches,
                     }}
@@ -1199,22 +1253,27 @@ export function MovementPanel({
                     running={open}
                     zoom={drawing === null ? zoomLook(zoom ?? zoomValues(undefined)) : null}
                     inside={drawing && !full ? null : overlay}
-                    onMissing={() => setMissing(src)}
+                    onMissing={() =>
+                      gamePicture ? look.unreadable(gamePicture.src) : setMissing(src)
+                    }
+                    onPatchMissing={(patchSrc) => {
+                      if (asksGame) look.unreadable(patchSrc)
+                    }}
                   />
                 </div>
               )}
-              {ready && picture !== null && !full && drawing && overlay}
-              {picture !== null && motion.status === 'loading' && (
+              {ready && !full && drawing && overlay}
+              {onStage && motion.status === 'loading' && (
                 <div className="movement-over" role="status">
                   {MOVEMENT_WORDS.loading}
                 </div>
               )}
-              {motion.status === 'failed' && picture !== null && (
+              {motion.status === 'failed' && picture !== null && !wait && (
                 <div className="movement-over" role="alert">
                   {failure}
                 </div>
               )}
-              {running && !full && !drawing && (
+              {running && onStage && !full && !drawing && (
                 <div className="movement-buttons">
                   <button
                     type="button"
@@ -1285,12 +1344,17 @@ export function MovementPanel({
                       {MOVEMENT_WORDS.close}
                     </button>
                   </div>
-                  {!folded && (drawBox ?? controls(spotControls))}
+                  {!folded && (drawBox ?? controls(spotControls, true))}
                 </aside>
               )}
             </div>
           </div>
-          {caption !== null && <p className="muted movement-caption">{caption}</p>}
+          {caption !== null && (
+            <p className="muted movement-caption">
+              {gamePicture?.old && <span className="chip chip-warn movement-old">Old look</span>}
+              {caption}
+            </p>
+          )}
         </div>
         <div
           ref={side}

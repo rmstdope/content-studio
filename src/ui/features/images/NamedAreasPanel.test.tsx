@@ -5,6 +5,7 @@ import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { AreaBox, AreaRow, ImageRow } from '../../../core/images'
 import type { ImagePatchesView } from '../../../core/imagePatches'
+import type { ImageTakeView } from '../../../core/imageTakes'
 import { fakeFullScreen } from '../../../../test/fullScreen'
 import { valuesInEveryWindow } from '../../../../test/stylesheet'
 import { mountPager } from '../../../../test/besidePager'
@@ -103,12 +104,25 @@ interface Options {
   open?: boolean
   /** The image's size (default 320 x 200). */
   size?: { width: number; height: number }
+  /** How the takes view says the chosen take's game picture stands (default ready). */
+  take?: Partial<ImageTakeView>
+  /** How it says each patch take's stands, by patch id. */
+  patchTakes?: Record<string, Partial<ImagePatchesView['patches'][number]['takes'][number]>>
+  /** Why the style cannot be used. */
+  lookError?: string
+  /** The takes are still being read. */
+  takesPending?: boolean
 }
 
 /** Renders the panel for an image of 320 x 200 with these areas; gives what was saved. */
 async function render(areas: AreaRow[], options: Options = {}) {
   // Chosen patches reach the panel as the page gives them: titles in the row, takes in the query.
-  const chosenViews = (options.patches ?? []).map(patchView)
+  const chosenViews = (options.patches ?? []).map(patchView).map((p) => ({
+    ...p,
+    takes: p.takes.map((t) => ({ ...t, ...options.patchTakes?.[p.id] })),
+  }))
+  // What the server says now; a test changes it to let a picture land.
+  const served = { take: options.take ?? {}, patches: chosenViews }
   const puts: { path: string; body: { box: AreaBox | null } }[] = []
   const saved = options.saved ?? { status: 200, body: { ok: true } }
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
@@ -116,8 +130,20 @@ async function render(areas: AreaRow[], options: Options = {}) {
       puts.push({ path: url, body: JSON.parse(String(init.body)) })
       return Response.json(saved.body, { status: saved.status })
     }
+    if (url.endsWith('/takes')) {
+      if (options.takesPending) return new Promise<Response>(() => {})
+      const n = options.chosenTake ?? 2
+      return Response.json({
+        takes: [{ n, look: 'ready', width: 1024, height: 640, ...served.take }],
+        making: [],
+        chosen: chosenOf(true, n),
+        lookError: options.lookError ?? null,
+      })
+    }
     if (typeof options.answer === 'function') return options.answer()
-    return Response.json(options.answer ?? view({ patches: chosenViews }))
+    return Response.json(
+      options.answer ?? view({ patches: served.patches, lookError: options.lookError ?? null }),
+    )
   }) as typeof fetch
   const host = document.createElement('div')
   document.body.append(host)
@@ -131,6 +157,7 @@ async function render(areas: AreaRow[], options: Options = {}) {
       height: options.size?.height ?? 200,
       areas: now,
       chosen: chosenOf(true, chosenTake),
+      look: { line: '', key: 'k', error: null },
       patches: (options.patches ?? []).map((p) => ({ id: p.id, title: p.title })),
     } as ImageRow
     await act(async () => {
@@ -157,7 +184,7 @@ async function render(areas: AreaRow[], options: Options = {}) {
     open = now
     await draw(areas, options.chosenTake ?? null)
   }
-  return { host, puts, stage, draw, setOpen }
+  return { host, puts, stage, draw, setOpen, served, client }
 }
 
 /** Sends a pointer event of `type` at this picture point (one screen pixel per image pixel). */
@@ -332,6 +359,7 @@ describe('the named areas panel', () => {
 
     it('says so too when the picture cannot be read once asked for', async () => {
       const { host } = await render([area('a')])
+      await act(async () => host.querySelector<HTMLInputElement>('[data-game-box]')!.click())
       await act(async () => {
         host.querySelector('img.named-area-take')!.dispatchEvent(new Event('error'))
       })
@@ -660,6 +688,7 @@ describe('the named areas panel', () => {
         'named-area-main',
         'btn named-area-clear',
         'INPUT',
+        'INPUT',
       ])
     })
 
@@ -758,7 +787,7 @@ describe('the named areas panel', () => {
     it('has no switches and no heading without chosen patches', async () => {
       const { host } = await render([area('a')])
       expect(host.textContent).not.toContain('Patches on the picture')
-      expect(host.querySelector('input[type=checkbox]')).toBeNull()
+      expect(host.querySelector('input[type=checkbox]:not([data-game-box])')).toBeNull()
       expect(host.querySelector('.named-area-hold')!.textContent).toBe(
         'Hold S to hide the areas · F full screen',
       )
@@ -779,14 +808,18 @@ describe('the named areas panel', () => {
           { id: 'p3', title: 'No takes', takes: [] },
         ],
       })
-      const labels = [...host.querySelectorAll('.named-area-switch')].map((l) => l.textContent)
+      const labels = [...host.querySelectorAll('.named-area-switch:not(.game-box)')].map(
+        (l) => l.textContent,
+      )
       expect(labels).toEqual(['Bread taken'])
       const greyed = [...host.querySelectorAll('.named-area-switch-off')]
       expect(greyed.map((l) => [l.textContent, l.getAttribute('title')])).toEqual([
         ['Lamp lit', 'No take chosen yet'],
         ['No takes', 'No take chosen yet'],
       ])
-      await act(async () => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click())
+      await act(async () =>
+        host.querySelector<HTMLInputElement>('input[type=checkbox]:not([data-game-box])')!.click(),
+      )
       expect(host.querySelector<HTMLImageElement>('img.named-area-patch')!.src).toContain(
         '/api/images/inn/patches/p1/takes/3',
       )
@@ -797,7 +830,7 @@ describe('the named areas panel', () => {
         answer: view({ patches: [] }),
         patches: [{ id: 'p1', title: 'Bread taken', takes: [{ n: 7, chosen: true }] }],
       })
-      expect(host.querySelector('input[type=checkbox]')).toBeNull()
+      expect(host.querySelector('input[type=checkbox]:not([data-game-box])')).toBeNull()
     })
 
     it('has a switch per patch, all off, that lays the patch over the picture', async () => {
@@ -808,7 +841,9 @@ describe('the named areas panel', () => {
       expect(host.querySelector('.named-area-switches')!.textContent).toEndWith(
         'Hold S to hide the areas · F full screen',
       )
-      const switches = [...host.querySelectorAll<HTMLInputElement>('input[type=checkbox]')]
+      const switches = [
+        ...host.querySelectorAll<HTMLInputElement>('input[type=checkbox]:not([data-game-box])'),
+      ]
       expect(switches.map((s) => s.checked)).toEqual([false, false])
       expect(host.querySelector('img.named-area-patch')).toBeNull()
       await act(async () => switches[1]!.click())
@@ -820,7 +855,9 @@ describe('the named areas panel', () => {
     it('hides the boxes while S is held and shows them again on letting go', async () => {
       const box = { x: 10, y: 10, width: 20, height: 20 }
       const { host } = await render([placedAt('a', box), area('b')], { patches })
-      await act(async () => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click())
+      await act(async () =>
+        host.querySelector<HTMLInputElement>('input[type=checkbox]:not([data-game-box])')!.click(),
+      )
       expect(boxes(host)).toHaveLength(1)
       await act(async () => {
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true }))
@@ -909,7 +946,9 @@ describe('the named areas panel', () => {
 
     it('stays as left while moving between areas', async () => {
       const { host } = await render([area('a'), area('b')], { patches })
-      await act(async () => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click())
+      await act(async () =>
+        host.querySelector<HTMLInputElement>('input[type=checkbox]:not([data-game-box])')!.click(),
+      )
       await act(async () => mainOf(host, 1).click())
       expect(host.querySelectorAll('img.named-area-patch').length).toBe(1)
     })
@@ -1242,6 +1281,7 @@ describe('the pinned bar and the full-width picture (as-uucl.4)', () => {
       'btn named-area-point-centre',
       'btn named-area-clear',
       'INPUT',
+      'INPUT',
     ])
   })
 
@@ -1404,6 +1444,148 @@ describe('the pinned bar and the full-width picture (as-uucl.4)', () => {
   })
 })
 
+describe('what the game gets, on Named areas', () => {
+  const door = placedAt('door', { x: 10, y: 10, width: 40, height: 30 })
+  const stall = { id: 'stall', title: 'Market stall', takes: [{ n: 1, chosen: true }] }
+  const box = (host: HTMLElement) => host.querySelector<HTMLInputElement>('[data-game-box]')!
+  const sources = (host: HTMLElement) =>
+    [...host.querySelectorAll('img.named-area-take')].map((i) => i.getAttribute('src')!)
+  const click = async (el: Element) => {
+    await act(async () => (el as HTMLElement).click())
+    await settle()
+  }
+  const wait = (host: HTMLElement) => host.querySelector('.game-wait')
+  const gaps = (host: HTMLElement) => [...host.querySelectorAll('.game-gap')].map(text)
+  const showPatch = (host: HTMLElement) =>
+    click(host.querySelector<HTMLInputElement>('.named-area-switch:not(.game-box) input')!)
+
+  it('shows the game’s picture until the box is unticked, with the box kept in place', async () => {
+    const { host } = await render([door], { chosenTake: 2, patches: [stall] })
+    expect(box(host).checked).toBe(true)
+    expect(text(box(host).closest('label')!)).toBe('What the game gets')
+    await showPatch(host)
+    expect(sources(host)[0]).toStartWith('/api/images/inn/takes/2/game?v=')
+    expect(sources(host)[1]).toStartWith('/api/images/inn/patches/stall/takes/1/game?v=')
+    expect(line(host)).toBe('Take 2 · press an area in the list or on the picture to change it.')
+    const placed = boxes(host)[0]!.getAttribute('style')
+    await click(box(host))
+    expect(sources(host)).toEqual([
+      '/api/images/inn/takes/2',
+      '/api/images/inn/patches/stall/takes/1',
+    ])
+    expect(line(host)).toBe(
+      'Take 2, what the model made · press an area in the list or on the picture to change it.',
+    )
+    expect(boxes(host)[0]!.getAttribute('style')).toBe(placed)
+  })
+
+  it('has no box without a chosen take', async () => {
+    const { host } = await render([door], { answer: view({ take: null }) })
+    expect(box(host)).toBeNull()
+  })
+
+  it.each([
+    [{ look: 'bringing' as const }, "Bringing to the game's look…"],
+    [{ look: 'missing' as const, why: 'upscaler' as const }, 'Waiting for the upscaler.'],
+    [{ look: 'missing' as const }, "Not brought to the game's look yet."],
+    [
+      { look: 'missing' as const, why: 'lost' as const },
+      "The game's picture of this take is missing or cannot be read.",
+    ],
+  ])('says why there is no picture and draws nothing in its place (%o)', async (take, title) => {
+    const { host, puts } = await render([door], { chosenTake: 2, take })
+    expect(text(wait(host)!.querySelector('strong')!)).toBe(title)
+    expect(host.querySelectorAll('img')).toHaveLength(0)
+    expect(boxes(host)).toHaveLength(0)
+    expect(isOff(mainOf(host, 0))).toBe(true)
+    expect(mainOf(host, 0).getAttribute('data-why')).toBe(title)
+    expect(selectedIds(host)).toEqual([])
+    expect(line(host)).toBe('Take 2')
+    await press(mainOf(host, 0), 'ArrowRight')
+    expect(puts).toEqual([])
+    expect(box(host).checked).toBe(true)
+  })
+
+  it('gives the style’s sentence when the style cannot be used', async () => {
+    const { host } = await render([door], { chosenTake: 2, lookError: 'Bad palette.' })
+    expect(text(wait(host)!.querySelector('strong')!)).toBe('Bad palette.')
+    expect(wait(host)!.getAttribute('role')).toBe('alert')
+  })
+
+  it('unticks from the message and hands focus to the box', async () => {
+    const { host } = await render([door], { chosenTake: 2, take: { look: 'missing' } })
+    const button = wait(host)!.querySelector('button')!
+    expect(button.textContent).toBe('Show what the model made')
+    button.focus()
+    await click(button)
+    expect(box(host).checked).toBe(false)
+    expect(document.activeElement).toBe(box(host))
+    expect(sources(host)).toEqual(['/api/images/inn/takes/2'])
+  })
+
+  it('shows the picture by itself when it lands, and keeps focus on the box', async () => {
+    const { host, served, client } = await render([door], {
+      chosenTake: 2,
+      take: { look: 'bringing' },
+    })
+    wait(host)!.querySelector('button')!.focus()
+    served.take = {}
+    await act(async () => void (await client.invalidateQueries()))
+    await settle()
+    expect(sources(host)[0]).toStartWith('/api/images/inn/takes/2/game?v=')
+    expect(document.activeElement).toBe(box(host))
+  })
+
+  it('shows an old picture with its chip', async () => {
+    const { host } = await render([door], { chosenTake: 2, take: { look: 'old' } })
+    expect(sources(host)).toHaveLength(1)
+    expect(text(host.querySelector('.named-area-line')!.parentElement!)).toContain('Old look')
+    await click(box(host))
+    expect(text(host.querySelector('.named-area-line')!.parentElement!)).not.toContain('Old look')
+  })
+
+  it('says a game picture that fails to load cannot be read', async () => {
+    const { host } = await render([door], { chosenTake: 2 })
+    await act(async () => {
+      host.querySelector('img')!.dispatchEvent(new Event('error'))
+    })
+    expect(text(wait(host)!)).toContain('missing or cannot be read')
+  })
+
+  it('leaves out a patch that is not ready, names it, and marks its switch', async () => {
+    const { host } = await render([door], {
+      chosenTake: 2,
+      patches: [stall],
+      patchTakes: { stall: { look: 'bringing' } },
+    })
+    expect(gaps(host)).toEqual([])
+    await showPatch(host)
+    expect(sources(host)).toHaveLength(1)
+    expect(gaps(host)).toEqual([
+      "Market stall is not on this picture. It is still being brought to the game's look, and shows by itself when it is ready.",
+    ])
+    const label = host.querySelector('.named-area-switch:not(.game-box)')!
+    expect(text(label.querySelector('.chip')!)).toBe('Bringing…')
+    expect(isOff(mainOf(host, 0))).toBe(false)
+    await click(box(host))
+    expect(gaps(host)).toEqual([])
+    expect(label.querySelector('.chip')).toBeNull()
+    expect(sources(host)).toHaveLength(2)
+  })
+
+  it('shows a patch of the old look with its mark and no line', async () => {
+    const { host } = await render([door], {
+      chosenTake: 2,
+      patches: [stall],
+      patchTakes: { stall: { look: 'old' } },
+    })
+    await showPatch(host)
+    expect(sources(host)).toHaveLength(2)
+    expect(gaps(host)).toEqual([])
+    expect(text(host.querySelector('.named-area-switch:not(.game-box) .chip')!)).toBe('Old look')
+  })
+})
+
 describe('the Named areas tab’s picture in full screen (as-zz1t)', () => {
   const full = async () => {
     const screen = fakeFullScreen()
@@ -1424,13 +1606,15 @@ describe('the Named areas tab’s picture in full screen (as-zz1t)', () => {
     expect(host.querySelector('.named-area-hold')!.textContent).toBe(
       'Hold S to hide the areas · F full screen',
     )
-    await act(async () => host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click())
+    await act(async () =>
+      host.querySelector<HTMLInputElement>('input[type="checkbox"]:not([data-game-box])')!.click(),
+    )
     await act(async () => host.querySelector<HTMLButtonElement>('.named-area-main')!.click())
     const screen = await full()
     const overlay = screen.overlay()!
     expect([...overlay.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual([
-      '/api/images/inn/takes/2',
-      '/api/images/inn/patches/cat/takes/1',
+      expect.stringMatching(/^\/api\/images\/inn\/takes\/2\/game\?v=/),
+      expect.stringMatching(/^\/api\/images\/inn\/patches\/cat\/takes\/1\/game\?v=/),
     ])
     expect(overlay.querySelector('.named-area-box [data-tag-of]')!.textContent).toBe(
       'Title of door',
@@ -1443,6 +1627,32 @@ describe('the Named areas tab’s picture in full screen (as-zz1t)', () => {
     for (const name of ['ArrowLeft', 'ArrowRight', 'Delete', 's']) await screen.key(name)
     expect(puts).toEqual([])
     expect(overlay.querySelectorAll('.named-area-box')).toHaveLength(1)
+  })
+
+  it('shows what the model made while the box is unticked', async () => {
+    const { host } = await render([area('door')], { chosenTake: 2 })
+    await act(async () => host.querySelector<HTMLInputElement>('[data-game-box]')!.click())
+    const screen = await full()
+    expect(screen.overlay()!.querySelector('img')!.getAttribute('src')).toBe(
+      '/api/images/inn/takes/2',
+    )
+  })
+
+  it('says why the game’s picture is not there, and shows no picture', async () => {
+    await render([placedAt('door', box)], { chosenTake: 2, take: { look: 'bringing' } })
+    const screen = await full()
+    const overlay = screen.overlay()!
+    expect(overlay.querySelector('.look-full-says')!.textContent).toBe(
+      "Bringing to the game's look… The game's picture shows here by itself when it is ready.",
+    )
+    expect(overlay.querySelectorAll('img, .named-area-box')).toHaveLength(0)
+  })
+
+  it('does not offer F while the game’s picture is still being read', async () => {
+    const { host } = await render([area('door')], { chosenTake: 2, takesPending: true })
+    const screen = await full()
+    expect(screen.overlay()).toBeNull()
+    expect(host.textContent).not.toContain('full screen')
   })
 
   it('does nothing without a take', async () => {

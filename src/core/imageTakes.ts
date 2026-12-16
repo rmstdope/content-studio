@@ -177,6 +177,10 @@ export interface ImageTakeView {
    * there (never brought, or its file is gone).
    */
   look: 'ready' | 'bringing' | 'old' | 'missing'
+  /** While `bringing`: the game already has its picture, brought to this look or to another. */
+  held?: 'current' | 'old'
+  /** While `missing`: it was brought once and its file is gone, or it waits for upscaler weights not on this computer. */
+  why?: 'lost' | 'upscaler'
   /** The model's picture has another shape than the image, so the game's version cuts its edges. */
   cropped: boolean
   /** Set on a fine-tuned take: what it was fine-tuned from (null take: the game's own image) and the words. */

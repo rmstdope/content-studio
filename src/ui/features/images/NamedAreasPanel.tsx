@@ -1,6 +1,8 @@
 import { useJobOpen } from './ImageJobTabs'
+import { GameBox, GameWait, PatchGaps, useGameLook } from './GameLook'
+import { gameWords, patchMarkText, type GameGap, type GameState } from '../../gameLook'
 import { FitPicture } from './FitPicture'
-import { LookBox, useFullScreenLook } from './useFullScreenLook'
+import { LookBox, LookMessage, useFullScreenLook } from './useFullScreenLook'
 import { clampToWindow, revealDelta } from '../../areaReveal'
 import { off } from '../../off'
 import { flushSync } from 'react-dom'
@@ -42,6 +44,12 @@ import {
   placeAgainLine,
 } from '../../imagesText'
 import { unlessStopped, useClearedStoppedLine } from '../../studioStopped'
+
+/** The message of a game picture that is not there, as one line for full screen. */
+function waitText(state: Exclude<GameState, { kind: 'shown' }>): string {
+  const { title, detail } = gameWords(state)
+  return detail ? `${title} ${detail}` : title
+}
 
 /** A patch the game asks for, which can be laid over the picture for looking when it has a chosen take. */
 interface ListedPatch {
@@ -143,7 +151,8 @@ function placedStyle(box: AreaBox, size: { width: number; height: number }) {
  * inside it moves it, on a handle resizes it, and the arrow keys nudge it. Every change is saved as
  * it is made, shown at once and taken back if saving fails. Nothing here reaches the game. Nothing
  * on the page when the game names none. The patches chosen on the image's take can be laid over
- * the picture for looking.
+ * the picture for looking. The picture is the game's (the box "What the game gets") or what the
+ * model made, cut to the game's shape, so the boxes stand on the same things in both.
  */
 export function NamedAreasPanel({ row }: { row: ImageRow }) {
   const picture = useImagePatches(row.id).data
@@ -258,6 +267,9 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
 
   const view = picture && 'patches' in picture ? picture : null
   const take = view?.chosen.known ? view.chosen.take : null
+  // The box is there for a chosen take even when what the model made of it cannot be shown.
+  const inRow = row.chosen.known ? row.chosen.take : null
+  const look = useGameLook(row, take?.n ?? (view && !view.chosen.known ? null : inRow))
   const state = !picture
     ? 'loading'
     : !view
@@ -270,6 +282,36 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
             ? 'none'
             : 'unknown'
   const ready = state === 'ready' && !!take
+  // The game's picture of the take in view, when that is what is asked for and there is none.
+  const wait = ready && look.game && look.take && look.take.kind !== 'shown' ? look.take : null
+  const gamePicture = ready && look.game && look.take?.kind === 'shown' ? look.take : null
+  /** There is a picture to mark areas on. */
+  const marking = ready && (!look.game || !!gamePicture)
+  const why = wait
+    ? gameWords(wait).title
+    : ready && look.game && !look.take
+      ? areaRowWhy('loading')
+      : areaRowWhy(state)
+  /** The patches switched on that are not on the game's picture, and those with a mark. */
+  const gameStates = patches.map((patch) => ({
+    patch,
+    state: gamePicture && patch.src && shown.has(patch.id) ? look.patch(patch.id) : null,
+  }))
+  const gaps = gameStates.flatMap(({ patch, state: now }) =>
+    now && now.kind !== 'shown' && now.kind !== 'style'
+      ? [{ id: patch.id, title: patch.title, kind: now.kind as GameGap }]
+      : [],
+  )
+  const layers = patches.flatMap((patch) => {
+    if (!patch.src || !shown.has(patch.id)) return []
+    if (!look.game) return [{ id: patch.id, title: patch.title, src: patch.src }]
+    const now = look.patch(patch.id)
+    return now?.kind === 'shown' ? [{ id: patch.id, title: patch.title, src: now.src }] : []
+  })
+  const marks = Object.fromEntries(
+    gameStates.map(({ patch, state: now }) => [patch.id, now && patchMarkText(now)]),
+  )
+  const gameBox = () => bar.current?.querySelector<HTMLInputElement>('[data-game-box]')
 
   /** Sends a box (or a clear) to be saved, showing it at once and taking it back if it fails. */
   const commit = (area: AreaRow, box: AreaBox | null) => {
@@ -328,7 +370,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   }
 
   const down = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || event.ctrlKey || !ready || clean) return
+    if (event.button !== 0 || event.ctrlKey || !marking || clean) return
     event.preventDefault()
     const at = pointAt(event)
     const handle = (event.target as HTMLElement).dataset?.handle as Handle | undefined
@@ -428,7 +470,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   }
 
   const keys = (event: KeyboardEvent<HTMLElement>, area: AreaRow) => {
-    if (clean || area.id !== selected || !area.box) return
+    if (!marking || clean || area.id !== selected || !area.box) return
     if (event.target !== rowButtons.current[area.id]) return
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
@@ -475,24 +517,23 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
     <>
       <img
         className="named-area-take"
-        src={`/api/images/${encodeURIComponent(row.id)}/takes/${take.n}`}
+        src={gamePicture?.src ?? `/api/images/${encodeURIComponent(row.id)}/takes/${take.n}`}
         alt="The chosen take"
         draggable={false}
-        onError={() => setUnreadable(take.n)}
+        onError={() => (gamePicture ? look.unreadable(gamePicture.src) : setUnreadable(take.n))}
       />
-      {patches
-        .filter(
-          (patch): patch is ListedPatch & { src: string } => !!patch.src && shown.has(patch.id),
-        )
-        .map((patch) => (
-          <img
-            key={patch.id}
-            className="named-area-take named-area-patch"
-            src={patch.src}
-            alt={patch.title}
-            draggable={false}
-          />
-        ))}
+      {layers.map((patch) => (
+        <img
+          key={patch.id}
+          className="named-area-take named-area-patch"
+          src={patch.src}
+          alt={patch.title}
+          draggable={false}
+          onError={() => {
+            if (look.game) look.unreadable(patch.src)
+          }}
+        />
+      ))}
     </>
   )
   /** A placed box with its name and point; `handles` on the tab, where the selected one resizes. */
@@ -531,18 +572,24 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
       </div>
     )
   }
-  const look =
-    ready && take
+  /** What full screen shows: what the tab shows, the picture or why there is none. */
+  const inFull =
+    wait && take
       ? {
           name: `Take ${take.n}`,
-          view: (
-            <LookBox shape={row}>
-              {pictures}
-              {ordered.map((b) => boxOf(b, false))}
-            </LookBox>
-          ),
+          view: <LookMessage error={gameWords(wait).error} text={waitText(wait)} />,
         }
-      : null
+      : marking && take
+        ? {
+            name: `Take ${take.n}`,
+            view: (
+              <LookBox shape={row}>
+                {pictures}
+                {ordered.map((b) => boxOf(b, false))}
+              </LookBox>
+            ),
+          }
+        : null
   /**
    * The picture's box: the image's shape, as wide as Fine-tune and Patches draw the take (the
    * image's size until there is one), and held by the window under the pinned bar (as-zkky).
@@ -565,7 +612,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
       <div className="named-areas-bar" ref={bar}>
         <ul className="named-area-list">
           {areas.map((area) => {
-            const isSelected = ready && area.id === selected
+            const isSelected = marking && area.id === selected
             return (
               <li
                 key={area.id}
@@ -578,10 +625,12 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
                   ref={(el) => {
                     rowButtons.current[area.id] = el
                   }}
-                  {...off(areaRowWhy(state))}
+                  {...off(why)}
                   title={area.id}
                   // A selected box takes Shift with the arrows to resize, not to step to the next image.
-                  data-keeps-shift-arrows={area.id === selected && area.box ? true : undefined}
+                  data-keeps-shift-arrows={
+                    marking && area.id === selected && area.box ? true : undefined
+                  }
                   aria-pressed={isSelected}
                   onClick={() => choose(area.id)}
                 >
@@ -597,7 +646,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
               </li>
             )
           })}
-          {ready && current && (
+          {marking && current && (
             <li className="named-area-actions">
               <span className="muted">{current.title}:</span>
               {current.box && !isCentred(current.box) && (
@@ -627,10 +676,17 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
             </li>
           )}
         </ul>
-        {ready && (
+        {(ready || look.n !== null) && (
           <div className="named-area-switches">
-            {patches.length > 0 && <span className="muted">Patches on the picture</span>}
-            {patches.map((patch) =>
+            {look.n !== null && (
+              <GameBox
+                className="named-area-switch game-box"
+                checked={look.game}
+                onChange={look.setGame}
+              />
+            )}
+            {ready && patches.length > 0 && <span className="muted">Patches on the picture</span>}
+            {(ready ? patches : []).map((patch) =>
               patch.src ? (
                 <label key={patch.id} className="named-area-switch">
                   <input
@@ -646,6 +702,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
                     }
                   />
                   {patch.title}
+                  {marks[patch.id] && <span className="chip chip-warn">{marks[patch.id]}</span>}
                 </label>
               ) : (
                 <span key={patch.id} className="named-area-switch-off" title="No take chosen yet">
@@ -653,14 +710,24 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
                 </span>
               ),
             )}
-            <span className="muted named-area-hold">
-              Hold S to hide the areas · <kbd>F</kbd> full screen
-            </span>
+            {inFull && (
+              <span className="muted named-area-hold">
+                Hold S to hide the areas · <kbd>F</kbd> full screen
+              </span>
+            )}
           </div>
         )}
       </div>
       <div className="named-areas-picture">
-        {ready && take ? (
+        <PatchGaps gaps={gaps} />
+        {wait && take ? (
+          <>
+            <FitPicture {...fit} className="game-wait-frame">
+              <GameWait state={wait} onShowModel={() => look.setGame(false)} box={gameBox} />
+            </FitPicture>
+            <p className="muted named-area-line">Take {take.n}</p>
+          </>
+        ) : marking && take ? (
           <>
             <FitPicture
               {...fit}
@@ -677,13 +744,16 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
                 <div className="named-area-box drawing" style={placedStyle(drawing, size)} />
               )}
             </FitPicture>
-            <p className="muted named-area-line">{areaCaptionText(take.n, current)}</p>
+            <p className="muted named-area-line">
+              {gamePicture?.old && <span className="chip chip-warn named-area-old">Old look</span>}
+              {areaCaptionText(take.n, current, !look.game)}
+            </p>
           </>
         ) : (
           <FitPicture
             {...fit}
-            className={`named-area-empty${state === 'loading' ? '' : ' named-area-empty-text'}`}
-            role={state === 'loading' ? undefined : 'status'}
+            className={`named-area-empty${state === 'loading' || ready ? '' : ' named-area-empty-text'}`}
+            role={state === 'loading' || ready ? undefined : 'status'}
           >
             {state === 'unknown' && IMAGE_TAKE_UNKNOWN}
             {state === 'none' && 'Choose a take to mark the areas on it.'}
@@ -692,7 +762,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
           </FitPicture>
         )}
       </div>
-      {fullScreen(look, () => {})}
+      {fullScreen(inFull, () => {})}
     </section>
   )
 }

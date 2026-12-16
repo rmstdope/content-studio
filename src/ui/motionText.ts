@@ -3,6 +3,7 @@ import type { SpotView } from '../core/motion'
 /** The words of an image's Movement tab, in one place. */
 export const MOVEMENT_WORDS = {
   tab: 'Movement',
+  picture: 'Picture',
   beside: "drawn by the project's renderer",
   pause: '❚❚ Pause',
   play: '▶ Play',
@@ -34,9 +35,10 @@ export const MOVEMENT_WORDS = {
 } as const
 
 /** The caption under the picture of the chosen take. */
-export function takeCaption(take: number, paused = false): string {
+export function takeCaption(take: number, paused = false, model = false): string {
   const keys = paused ? 'Paused · Space plays' : 'Space pauses'
-  return `Take ${take}, as the game will show it. ${keys} · F for full screen.`
+  const as = model ? 'what the model made' : 'as the game will show it'
+  return `Take ${take}, ${as}. ${keys} · F for full screen.`
 }
 
 /** A patch the game lists that has no chosen take to lay over the picture. */

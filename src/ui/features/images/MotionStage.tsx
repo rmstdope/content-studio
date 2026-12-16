@@ -2,6 +2,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject }
 import type { SpotMark, SpotShape } from '../../../core/images'
 import type { ZoomLook } from '../../../core/zoom'
 import type { MotionModule, MotionScene } from '../../motionModule'
+import { rendererSource } from '../../rendererSource'
 
 /** How far a scene that gets no frames is moved on to finish a fade at once, in milliseconds. */
 const FINISH_FADE_MS = 2000
@@ -38,6 +39,7 @@ export function MotionStage({
   zoom,
   inside,
   onMissing,
+  onPatchMissing,
 }: {
   layers: StageLayers
   /** The loaded renderer; null leaves the picture still. */
@@ -53,6 +55,8 @@ export function MotionStage({
   inside?: ReactNode
   /** The picture could not be read. */
   onMissing: () => void
+  /** A laid patch could not be read. */
+  onPatchMissing?: (src: string) => void
 }) {
   const picture = useRef<HTMLImageElement>(null)
   return (
@@ -86,6 +90,7 @@ export function MotionStage({
           src={patch.src}
           alt={patch.title}
           draggable={false}
+          onError={() => onPatchMissing?.(patch.src)}
         />
       ))}
       {module && (
@@ -166,7 +171,7 @@ function EffectCanvas({
     feed.current = () => {
       const image = picture.current
       if (image?.complete && image.naturalWidth > 0) {
-        made.setSource?.({ image, width: image.naturalWidth, height: image.naturalHeight })
+        made.setSource?.(rendererSource(image, layers.size))
       }
     }
     fit.current()
