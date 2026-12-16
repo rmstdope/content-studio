@@ -1862,6 +1862,7 @@ describe('the Loudness panel', () => {
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
     }
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
     expect(panel(page).querySelector('.scene-problem')).toBeNull()
   })
 
