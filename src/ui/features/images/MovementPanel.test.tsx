@@ -2273,6 +2273,28 @@ describe('drawing a spot', () => {
     expect(barText(host)).toContain('Drawing your own spot for Dust.')
   })
 
+  it('places corners at once after the only shape is deleted, and closes the new one', async () => {
+    sizeOverlay()
+    const { host, puts } = await render(withDust([POND]))
+    await click(linkIn(rowOf(host, 'Dust'), 'Change'))
+    await click(button(host, 'Delete this shape'))
+    await click(button(host, 'Delete'))
+    expect(barText(host)).toBe(
+      'Drawing your own spot for Dust. Click to place each corner; click the first corner to close the shape. Esc stops this shape.❚❚ PauseFinish',
+    )
+    await tap(host, 0.1, 0.5)
+    await tap(host, 0.4, 0.5)
+    await tap(host, 0.25, 0.9)
+    await tap(host, 0.1, 0.5)
+    expect(puts.at(-1)!.effects.dust!.spot).toEqual([
+      [
+        [0.1, 0.5],
+        [0.4, 0.5],
+        [0.25, 0.9],
+      ],
+    ])
+  })
+
   it('anchors the shown buttons to the top of the bar and the delete question to its bottom, by their layer', async () => {
     sizeOverlay()
     const { host } = await render(withDust([POND]))
@@ -3342,6 +3364,16 @@ describe('the game’s shape of an effect', () => {
         .setEffects.at(-1)!
         .find((e) => e.kind === 'dust')!.spot,
     ).toHaveLength(1)
+  })
+
+  it('places a corner on the first click after the game’s copied shape is deleted', async () => {
+    sizeOverlay()
+    const { host } = await render(everyEffect())
+    await click(linkIn(rowOf(host, 'Dust'), 'Draw your own'))
+    await click(button(host, 'Delete this shape'))
+    await click(button(host, 'Delete'))
+    await tap(host, 0.2, 0.2)
+    expect(host.querySelectorAll('.spot-first')).toHaveLength(1)
   })
 
   it('holds room in the bar for every step of drawing, so the picture below stays put', async () => {
