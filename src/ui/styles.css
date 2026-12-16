@@ -4467,7 +4467,23 @@ textarea[aria-disabled='true'][data-why] {
   height: 100%;
 }
 .movement-pic {
-  object-fit: fill;
+  /* Cut as the game cuts it, so what the model made and the game's picture line up. */
+  object-fit: cover;
+}
+/* The message fills the stage, as the picture would. */
+.movement-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+}
+.movement-wait > .game-wait {
+  flex: 1;
+}
+.movement-caption .chip {
+  margin-right: 6px;
 }
 .movement-empty,
 .movement-over {
@@ -5586,6 +5602,9 @@ textarea[aria-disabled='true'][data-why] {
   image-rendering: pixelated;
   /* What the model made is cut as the game cuts it, so a box stands on the same thing. */
   object-fit: cover;
+}
+.named-area-old {
+  margin-right: 6px;
 }
 .named-area-empty {
   display: grid;

@@ -1,5 +1,5 @@
 import type { Chosen } from '../../../core/lockRead'
-import { type Ref, useId, useRef } from 'react'
+import { type ReactNode, type Ref, useId, useRef } from 'react'
 import type { SavedEffects, SavedZoom } from '../../../core/images'
 import type { EffectSetting, EffectType, SpotView } from '../../../core/motion'
 import {
@@ -61,6 +61,12 @@ export interface MovementPatch {
 
 /** What the Patches and Effects groups show and change, the same in the side column and in full screen. */
 export interface MotionControlsProps {
+  /** What the first group, "Picture", holds; false leaves the group out. */
+  picture?: ReactNode
+  /** The small mark beside a patch's switch, by patch id. */
+  marks?: Record<string, string | null>
+  /** What stands under the patch switches. */
+  patchNotes?: ReactNode
   /** The images lock cannot be read: nothing is said of which takes are chosen, and nothing can be changed. */
   chosen: Chosen
   /** The patches in the game's order; null while the patches are not known, which leaves the group out. */
@@ -210,9 +216,12 @@ function Switch({
   why,
   dim,
   inputRef,
+  mark,
   onChange,
 }: {
   label: string
+  /** A small amber word after the label. */
+  mark?: string | null
   checked: boolean
   /** The switch's own input, for focus to be put on it. */
   inputRef?: Ref<HTMLInputElement>
@@ -234,6 +243,7 @@ function Switch({
         }}
       />
       <span>{label}</span>
+      {mark && <span className="chip chip-warn">{mark}</span>}
     </label>
   )
 }
@@ -456,6 +466,12 @@ export function MotionControls(props: MotionControlsProps) {
   const { patches } = props
   return (
     <div className="movement-groups">
+      {props.picture && (
+        <section className="movement-group" aria-label={MOVEMENT_WORDS.picture}>
+          <h3>{MOVEMENT_WORDS.picture}</h3>
+          {props.picture}
+        </section>
+      )}
       <ZoomGroup {...props} />
       {patches !== null && patches.length > 0 && (
         <section className="movement-group" aria-label={MOVEMENT_WORDS.patches}>
@@ -476,6 +492,7 @@ export function MotionControls(props: MotionControlsProps) {
                     label={patch.title}
                     checked={props.patchesOn.has(patch.id)}
                     why={false}
+                    mark={props.marks?.[patch.id]}
                     onChange={(on) => props.onPatch(patch.id, on)}
                   />
                 ) : (
@@ -490,6 +507,7 @@ export function MotionControls(props: MotionControlsProps) {
               </li>
             ))}
           </ul>
+          {props.patchNotes}
         </section>
       )}
       <EffectsGroup {...props} />

@@ -366,7 +366,10 @@ export function useImagePatches(imageId: string) {
       const view = query.state.data
       return view &&
         'patches' in view &&
-        (view.patches.some((p) => p.making.length > 0) || view.remake.press?.running)
+        (view.patches.some(
+          (p) => p.making.length > 0 || p.takes?.some((t) => t.look === 'bringing'),
+        ) ||
+          view.remake.press?.running)
         ? 1000
         : false
     },
