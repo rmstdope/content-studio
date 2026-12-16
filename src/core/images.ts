@@ -1,6 +1,6 @@
 import type { Change } from './whatChanged'
 import { z } from 'zod'
-import { areaSpace } from './areaSpace'
+import { areaSpace, boxNow, MIN_AREA_SIZE } from './areaSpace'
 import { describeLook, lookChanges, lookKey, lookKeySize, lookOf, type Look } from './imageLook'
 import { weightsCommand, type UpscaleFactor } from './upscale'
 import { stackOf, type Choice, type PatchArea, type StackProblem } from './imagePatches'
@@ -127,8 +127,7 @@ export const StyleSchema = z.object({
 /** The user's words for one patch over the game's, with the game's words they were written over. */
 const PatchEditSchema = z.object({ text: z.string().min(1), gameWas: z.string() })
 
-/** The smallest side of a box marked for a named area, in the game's pixels. */
-export const MIN_AREA_SIZE = 4
+export { MIN_AREA_SIZE }
 
 /**
  * Where a named area is on its image: a rectangle in the game's pixels (`areaSpace` of the image's
@@ -147,6 +146,20 @@ const AreaBoxSchema = z
 
 /** A box marked for a named area. */
 export type AreaBox = z.infer<typeof AreaBoxSchema>
+
+/**
+ * A box as the edits keep it: with the size, in the game's pixels, it was marked in (absent for
+ * one saved before as-1nhe), so it stays on the same things when the game lists another size.
+ */
+const StoredAreaBoxSchema = AreaBoxSchema.extend({
+  of: z
+    .object({ width: z.number().int().positive(), height: z.number().int().positive() })
+    .strict()
+    .optional(),
+})
+
+/** A box as the images edits keep it. */
+export type StoredAreaBox = z.infer<typeof StoredAreaBoxSchema>
 
 /** Why a box cannot be kept on an image of this size (outside it, not whole pixels, too small); null when it can. */
 export function checkAreaBox(box: AreaBox, size: { width: number; height: number }): string | null {
@@ -243,11 +256,11 @@ const ImageEditSchema = z
     gameWas: z.string().optional(),
     partStyle: z.string().nullable().optional(),
     patches: z.record(z.string(), PatchEditSchema).optional(),
-    areas: z.record(z.string(), AreaBoxSchema).optional(),
+    areas: z.record(z.string(), StoredAreaBoxSchema).optional(),
     effects: z.record(z.string(), EffectEditSchema).optional(),
     zoom: ZoomEditSchema.optional(),
     takeAreas: z
-      .record(z.string().regex(/^\d+$/, 'a take number'), z.record(z.string(), AreaBoxSchema))
+      .record(z.string().regex(/^\d+$/, 'a take number'), z.record(z.string(), StoredAreaBoxSchema))
       .optional(),
   })
   .refine((edit) => (edit.text === undefined) === (edit.gameWas === undefined), {
@@ -331,15 +344,22 @@ export function formatImageEdits(edits: ImageEdits): string {
               .sort()
               .map((patch) => [patch, patches[patch]]),
           )
-        const keyed = (boxesOf: Record<string, AreaBox>) =>
+        const keyed = (boxesOf: Record<string, StoredAreaBox>) =>
           Object.fromEntries(
             Object.keys(boxesOf)
               .sort()
               .map((area) => {
-                const { x, y, width, height, point } = boxesOf[area]!
+                const { x, y, width, height, point, of } = boxesOf[area]!
                 return [
                   area,
-                  { x, y, width, height, ...(point && { point: { x: point.x, y: point.y } }) },
+                  {
+                    x,
+                    y,
+                    width,
+                    height,
+                    ...(point && { point: { x: point.x, y: point.y } }),
+                    ...(of && { of: { width: of.width, height: of.height } }),
+                  },
                 ]
               }),
           )
@@ -955,7 +975,7 @@ export function applyAreaBox(
   edits: ImageEdits,
   id: string,
   area: string,
-  box: AreaBox | null,
+  box: StoredAreaBox | null,
   take: number | null = null,
 ): ImageEdits {
   if (take === null) {
@@ -1395,6 +1415,15 @@ export interface ImagesInput {
   patchCarries?: Record<string, Record<string, Record<number, string[]>>>
   /** The takes on each image's board, by image id; an image absent here has a board that was not read. */
   imageTakes?: Record<string, number[]>
+  /** By image id then take number: each take's picture size and the size it was made for. */
+  takeSizes?: Record<string, Record<number, TakeSize>>
+}
+
+/** A take's own picture size, and the listed size it was made for. */
+export interface TakeSize {
+  width: number
+  height: number
+  madeFor: { width: number; height: number }
 }
 
 /** The Images pages from what was read, and the problems found in it. */
@@ -1563,18 +1592,29 @@ export function summarizeImages(input: ImagesInput): {
       }),
       areas: image.areas.map((area): AreaRow => {
         const boxes: Record<number, AreaBox> = {}
+        const take = made?.take ?? null
+        /** A saved box of a take (null: of none yet) on the picture as it is listed now. */
+        const onPicture = (saved: StoredAreaBox, n: number | null) => {
+          const size = n === null ? undefined : input.takeSizes?.[image.id]?.[n]
+          // With no board here, the lock still says what the take in the game was made for.
+          return boxNow(saved, image, size, size?.madeFor ?? (n === take ? made : undefined))
+        }
         let gone = false
         for (const [key, byArea] of Object.entries(own?.takeAreas ?? {})) {
           const mine = byArea[area.id]
           if (!mine) continue
           if (onBoard && !onBoard.has(Number(key))) gone = true
-          else boxes[Number(key)] = mine
+          else {
+            const now = onPicture(mine, Number(key))
+            if (now) boxes[Number(key)] = now
+          }
         }
-        const legacy = own?.areas?.[area.id] ?? null
-        const take = made?.take ?? null
+        const legacy = own?.areas?.[area.id]
         // Boxes of no take yet belong to the take in the game.
-        if (take !== null && legacy && !boxes[take]) boxes[take] = legacy
-        const box = take !== null ? (boxes[take] ?? null) : legacy
+        const adopted = legacy && !own?.takeAreas?.[String(take)]?.[area.id]
+        const loose = adopted ? onPicture(legacy, take) : null
+        if (take !== null && loose) boxes[take] = loose
+        const box = take !== null ? (boxes[take] ?? null) : loose
         return {
           ...area,
           placed: box !== null,

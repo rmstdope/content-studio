@@ -1619,14 +1619,19 @@ and taken back with a red line if saving fails. A box is `{ x, y, width, height 
 (`areaSpace` in `core/areaSpace.ts`: the image's listed size, or for one larger than 1920×1080 its shape
 fitted inside that, so a picture written at 3840×2160 keeps its boxes, as-exms; at least 4 each way, inside the picture), kept in the image's edit as
 `areas.<area id>` (`applyAreaBox`, `checkAreaBox`; sorted by id), so one set serves a shared image
-and a box survives the game dropping the area and asking for it again. `AreaRow.box` and `placed`
-come from it. The pure geometry is `ui/imageAreaBox.ts`. The patches with a chosen take on the image (read by the panel from the patches query) can be
+and a box survives the game dropping the area and asking for it again. Each saved box carries the
+size it was marked in (`of`), and `AreaRow.box`, `boxes` and `placed` are the boxes carried onto the
+size listed now (`boxNow` in `core/areaSpace.ts`, as-1nhe): through the take's own picture, which
+every listed size is cut from, so a box stays on the same things. One cut off by the new shape counts
+as not placed (the stored box stays); one saved without `of` is used only while the size measures as
+the one its take was made for (the take's board, else the lock), since where it was marked cannot be told. The pure geometry is `ui/imageAreaBox.ts`. The patches with a chosen take on the image (read by the panel from the patches query) can be
 laid over the picture by switches, for looking only. **Reaching the game** (as-qg4.3,
 `services/imageAreas.ts` `syncImageAreas`): a placed box is written for the game in the same save as the
 box, as `areas.<area id>: { x, y, width, height, mark? }` in the image's images-manifest entry, fractions of
 the picture (six decimals; no title; `areaFractions`, `withAreas`); `mark: { x, y }` is the box's point,
 fractions of the picture too, absent when the box has none (as-lgp5). Only the areas the game asks for
-are passed, and the key is gone when none is placed. If the manifest cannot be read or written, or the
+are passed, and the key is gone when none is placed. An entry of another size than the list keeps the
+`areas` it has, which fit its picture, until Bring all writes both (as-1nhe). If the manifest cannot be read or written, or the
 image has no entry, the whole save fails and the edits are put back byte for byte (a clear never fails
 for want of an entry). Choosing a take, bringing to a look and Bring all keep the areas (`publish`),
 un-choosing takes the entry with them. Refresh from the game on an act (`passAreasToGame`) brings every

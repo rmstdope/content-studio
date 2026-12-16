@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { choices } from './musicClips'
 import { syncImageEntries } from './imageAreas'
+import { setImageAreaBox } from './imageEdits'
 import { openProject } from './workspace'
 
 const images = {
@@ -226,5 +227,90 @@ describe('syncImageEntries and the effects', () => {
     expect(read().inn.effects).toEqual([
       { kind: 'dust', settings: { amount: 1 }, spot, mark: [0.8, 0.05] },
     ])
+  })
+})
+
+describe('named areas when the game lists another size for the image', () => {
+  // Wholly in the middle rows of 320 × 200, which every shape below keeps.
+  const lamp = { x: 40, y: 60, width: 60, height: 40, point: { x: 55, y: 70 } }
+  // In the lower half: the wider shape cuts it off.
+  const table = { x: 40, y: 130, width: 60, height: 40 }
+  const areas = [
+    { id: 'lamp', title: 'Lamp' },
+    { id: 'table', title: 'Table' },
+  ]
+
+  it.each([
+    [320, 120],
+    [3840, 1440],
+  ])(
+    'keeps each box on the same things at %d × %d, and none past the edge',
+    async (width, height) => {
+      const { root, run, read } = repo({
+        'tts/act1/images.json': [{ ...inn, areas }],
+        [MANIFEST]: { inn: entry },
+      })
+      const project = join(root, 'content-studio.json')
+      await setImageAreaBox(project, 'inn', 'lamp', lamp)
+      await setImageAreaBox(project, 'inn', 'table', table)
+      writeFileSync(
+        join(root, 'tts/act1/images.json'),
+        JSON.stringify([{ ...inn, width, height, areas }]),
+      )
+      // What Bring all leaves: an entry of the new size.
+      writeFileSync(join(root, MANIFEST), JSON.stringify({ inn: { ...entry, width, height } }))
+      expect(await run(['inn'])).toEqual({ ok: true })
+      expect(read().inn.areas).toEqual({
+        lamp: {
+          x: 0.125,
+          y: 0.166667,
+          width: 0.1875,
+          height: 0.333333,
+          mark: { x: 0.171875, y: 0.25 },
+        },
+      })
+    },
+  )
+
+  it('keeps the areas of the old picture until the new one is in the game', async () => {
+    const { root, run, read } = repo({
+      'tts/act1/images.json': [{ ...inn, areas }],
+      [MANIFEST]: { inn: entry },
+    })
+    await setImageAreaBox(join(root, 'content-studio.json'), 'inn', 'table', table)
+    const placed = read().inn.areas
+    writeFileSync(
+      join(root, 'tts/act1/images.json'),
+      JSON.stringify([{ ...inn, height: 120, areas }]),
+    )
+    // Refresh from the game, before Bring all: the entry and its picture are still 320 × 200.
+    expect(await run(['inn'])).toEqual({ ok: true })
+    expect(read().inn.areas).toEqual(placed)
+  })
+
+  it('measures a box saved without its size against the take it is on', async () => {
+    const take = {
+      n: 1,
+      seed: 1,
+      model: 'm',
+      width: 1024,
+      height: 640,
+      madeFrom: { words: 'a low inn', style: '', width: 320, height: 200 },
+    }
+    const on = async (height: number) => {
+      const { run, read } = repo({
+        'tts/act1/images.json': [{ ...inn, height, areas }],
+        [MANIFEST]: { inn: { ...entry, height } },
+        [EDITS]: { images: { inn: { takeAreas: { '1': { lamp } } } } },
+        'content-studio/cache/images/inn.json': { next: 2, takes: [take] },
+        'content-studio/images/lock.json': {
+          inn: { take: 1, inputs: { text: 'a low inn', width: 320, height: 200 } },
+        },
+      })
+      expect(await run(['inn'])).toEqual({ ok: true })
+      return read().inn.areas
+    }
+    expect(await on(200)).toHaveProperty('lamp')
+    expect(await on(120)).toBeUndefined()
   })
 })

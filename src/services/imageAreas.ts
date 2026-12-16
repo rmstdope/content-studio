@@ -1,5 +1,6 @@
 import type { Chosen } from '../core/lockRead'
 import { dirname } from 'node:path'
+import { areaSpace } from '../core/areaSpace'
 import {
   areaFractions,
   type ManifestPatch,
@@ -91,9 +92,14 @@ async function syncNow(
       refusalFailed('saving a patch picture failed'),
     )
     if (!patched.ok) return notWritten(patched)
+    // An entry of another size still has the picture its areas were written for (Bring all brings
+    // both): areas measured on the new one would not be on the same things.
+    const measured = areaSpace(row)
+    const has = areaSpace(entry)
+    const current = has.width === measured.width && has.height === measured.height
     const next = withZoom(
       withEffects(
-        withAreas(patched.entry, areaFractions(row.areas, row)),
+        current ? withAreas(patched.entry, areaFractions(row.areas, row)) : patched.entry,
         effectsForGame(row.effects),
       ),
       zoomForGame(row.zoom),
