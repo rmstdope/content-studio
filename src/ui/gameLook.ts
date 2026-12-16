@@ -2,7 +2,7 @@ import type { ImageTakeView } from '../core/imageTakes'
 import { tag } from './features/images/TakePicture'
 
 /** Why the game has no picture of a take to show. */
-export type GameGap = 'bringing' | 'upscaler' | 'never' | 'lost'
+export type GameGap = 'bringing' | 'upscaler' | 'never' | 'lost' | 'reshaped'
 
 /** The game's picture of a take as Named areas and Movement show it, or why they cannot. */
 export type GameState =
@@ -18,7 +18,7 @@ export type GameState =
 export function gameState(
   base: string,
   n: number,
-  take: Pick<ImageTakeView, 'look' | 'held' | 'why'> | undefined,
+  take: Pick<ImageTakeView, 'look' | 'held' | 'why' | 'reshaped'> | undefined,
   {
     lookKey,
     lookError,
@@ -37,6 +37,8 @@ export function gameState(
     return { kind: take.why === 'lost' ? 'lost' : take.why === 'upscaler' ? 'upscaler' : 'never' }
   }
   const old = take?.look === 'old' || take?.held === 'old'
+  // An old picture of another shape would put boxes and spots on other things than they are saved on.
+  if (old && take?.reshaped) return { kind: take.look === 'bringing' ? 'bringing' : 'reshaped' }
   const version = tag(`${lookKey ?? ''}/${n}/${old ? 'old' : 'now'}/${epoch}`)
   const src = `${base}/game?v=${version}`
   return unreadable.has(src) ? { kind: 'lost' } : { kind: 'shown', src, old }
@@ -68,6 +70,12 @@ export function gameWords(state: Exclude<GameState, { kind: 'shown' }>): {
         detail: 'Bring it with the button at the top of the page.',
         error: false,
       }
+    case 'reshaped':
+      return {
+        title: "The game's picture was made for another size.",
+        detail: 'Bring it with the button at the top of the page.',
+        error: false,
+      }
     case 'lost':
       return {
         title: "The game's picture of this take is missing or cannot be read.",
@@ -87,6 +95,8 @@ export function patchGapText(kind: GameGap, title: string): { lead: string; rest
       'It is waiting for the upscaler, which is not on this computer. The download is at the top of the page.',
     never:
       "It has not been brought to the game's look yet. Bring it with the button at the top of the page.",
+    reshaped:
+      'Its picture was made for another size. Bring it with the button at the top of the page.',
     lost: 'Its picture is missing or cannot be read. Un-choose its take on Patches, then choose it again.',
   }[kind]
   return { lead: `${title} is not on this picture.`, rest }
@@ -101,5 +111,6 @@ export function patchMarkText(state: GameState): string | null {
     upscaler: 'No upscaler',
     never: 'Not brought',
     lost: 'Missing',
+    reshaped: 'Other size',
   }[state.kind]
 }

@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { LookSize } from '../core/imageLook'
+import { lookKeySize, type LookSize } from '../core/imageLook'
 import type { Pixels } from '../core/imagePixels'
 import {
   UPSCALER_HOME,
@@ -79,14 +79,21 @@ export function gameStanding({
   look: 'ready' | 'bringing' | 'old' | 'missing'
   held?: 'current' | 'old'
   why?: 'lost' | 'upscaler'
+  reshaped?: true
 } {
+  // The size the game's picture was brought to, told by its look; another shape than the image's
+  // now is cropped differently from what boxes and spots are saved against.
+  const was = there && brought !== undefined ? lookKeySize(brought) : null
+  const reshaped = was && Math.abs((was.width * game.height) / was.height - game.width) >= 1
+  const shape = reshaped ? { reshaped: true as const } : {}
   if (bringing) {
     return {
       look: 'bringing',
       ...(there && { held: brought === key ? 'current' : 'old' }),
+      ...shape,
     }
   }
-  if (there) return { look: brought === key ? 'ready' : 'old' }
+  if (there) return { look: brought === key ? 'ready' : 'old', ...shape }
   if (brought !== undefined) return { look: 'missing', why: 'lost' }
   const factor = size ? upscaleFactor(size, game) : null
   const waits = factor !== null && missingUpscaler(dir, factor) !== null

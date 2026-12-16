@@ -38,6 +38,20 @@ describe('where a take’s game picture stands', () => {
     })
   })
 
+  it('shows no old picture made for another shape than the image now has', () => {
+    expect(state({ look: 'old', reshaped: true })).toEqual({ kind: 'reshaped' })
+    expect(state({ look: 'bringing', held: 'old', reshaped: true })).toEqual({ kind: 'bringing' })
+    expect(gameWords({ kind: 'reshaped' })).toEqual({
+      title: "The game's picture was made for another size.",
+      detail: 'Bring it with the button at the top of the page.',
+      error: false,
+    })
+    expect(patchGapText('reshaped', 'Bucket taken').rest).toBe(
+      'Its picture was made for another size. Bring it with the button at the top of the page.',
+    )
+    expect(patchMarkText({ kind: 'reshaped' })).toBe('Other size')
+  })
+
   it('counts a picture that failed to load as one that cannot be read', () => {
     const src = srcOf(state({ look: 'ready' }))!
     expect(state({ look: 'ready' }, { unreadable: new Set([src]) }).kind).toBe('lost')

@@ -181,6 +181,8 @@ export interface ImageTakeView {
   held?: 'current' | 'old'
   /** While `missing`: it was brought once and its file is gone, or it waits for upscaler weights not on this computer. */
   why?: 'lost' | 'upscaler'
+  /** The game's picture was made for an image of another shape than the one listed now. */
+  reshaped?: true
   /** The model's picture has another shape than the image, so the game's version cuts its edges. */
   cropped: boolean
   /** Set on a fine-tuned take: what it was fine-tuned from (null take: the game's own image) and the words. */

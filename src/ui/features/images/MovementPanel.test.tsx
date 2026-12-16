@@ -3928,6 +3928,14 @@ describe('what the game gets, on Movement', () => {
     expect(host.querySelector('.movement-old')!.textContent).toBe('Old look')
   })
 
+  it('shows no old picture of another shape, so no spot is drawn on it (as-srtb)', async () => {
+    const { host } = await render({ take: { look: 'old', reshaped: true } })
+    expect(sources(host)).toEqual([])
+    expect(wait(host)!.textContent).toContain("The game's picture was made for another size.")
+    await click(wait(host)!.querySelector('button')!)
+    expect(sources(host)).toEqual(['/api/images/inn/takes/3'])
+  })
+
   it('says a game picture that fails to load cannot be read', async () => {
     const { host } = await render()
     await act(async () => {
