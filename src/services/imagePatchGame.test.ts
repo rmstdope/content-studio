@@ -283,6 +283,86 @@ describe('a chosen patch across a new look', () => {
     return { row: summary!.acts[0]!.rows[0]!, summary: summary! }
   }
 
+  it('brings all with no failure when the dropped image take had a patch take chosen on it', async () => {
+    const s = chosenPatch()
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(await s.patches.make(s.file, 'inn', 'door', { count: 1, area })).toEqual({ ok: true })
+    await s.wait()
+    expect(await s.patches.choose(s.file, 'inn', 'door', 2)).toEqual({ ok: true })
+    expect(await s.takes.choose(s.file, 'inn', 2)).toEqual({ ok: true })
+    expect(await s.takes.drop(s.file, 'inn', 1)).toEqual({ ok: true })
+    writeFileSync(join(s.root, 'tts/act1/images.json'), JSON.stringify([{ ...inn, height: 120 }]))
+    expect(await run(s)).toBeNull()
+    const { row, summary } = await rowOf(s)
+    expect(row.looksOld).toBe(false)
+    expect(summary.lookNotice).toBeNull()
+    for (const file of ['inn.png', 'inn.door.png']) {
+      expect(pngSize(s.read(`web/images/${file}`))).toEqual({ width: 320, height: 120 })
+    }
+  })
+
+  const lower = (s: ReturnType<typeof chosenPatch>, patches = inn.patches) =>
+    writeFileSync(
+      join(s.root, 'tts/act1/images.json'),
+      JSON.stringify([{ ...inn, height: 120, patches }]),
+    )
+
+  it('says nothing of a lost patch picture chosen on an image take the game no longer shows', async () => {
+    const s = chosenPatch()
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    rmSync(join(s.root, FOLDER, '1.png'))
+    lower(s)
+    expect(await run(s)).toBeNull()
+    expect((await rowOf(s)).summary.lookNotice).toBeNull()
+  })
+
+  it('names the patch whose picture is gone when the game shows its take', async () => {
+    const s = chosenPatch()
+    rmSync(join(s.root, FOLDER, '1.png'))
+    lower(s)
+    expect((await run(s))?.failed).toEqual([
+      { id: 'inn', reason: 'the model\'s picture of its patch "The door" is missing' },
+    ])
+  })
+
+  /** `lamp`, listed first and asked to lie on `door`, with a take made and chosen there. */
+  const lampOnDoor = async () => {
+    const s = chosenPatch()
+    const patches = [
+      { id: 'lamp', title: 'The lamp', text: 'the lamp is out', over: 'door' },
+      ...inn.patches,
+    ]
+    writeFileSync(join(s.root, 'tts/act1/images.json'), JSON.stringify([{ ...inn, patches }]))
+    expect(await s.patches.make(s.file, 'inn', 'lamp', { count: 1, area })).toEqual({ ok: true })
+    for (let i = 0; i < 400; i++) {
+      const view = (await s.patches.view(s.file, 'inn')) as ImagePatchesView
+      const lamp = view.patches.find((p) => p.id === 'lamp')!
+      if (lamp.takes.length && !lamp.making.length && lamp.takes[0]!.look !== 'bringing') break
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(await s.patches.choose(s.file, 'inn', 'lamp', 1)).toEqual({ ok: true })
+    return { ...s, listed: patches }
+  }
+
+  it('names the patch underneath when it is its picture that is gone', async () => {
+    const s = await lampOnDoor()
+    rmSync(join(s.root, FOLDER, '1.png'))
+    rmSync(join(s.root, FOLDER, '1.game.png'))
+    lower(s, s.listed)
+    expect((await run(s))?.failed).toEqual([
+      { id: 'inn', reason: 'the model\'s picture of its patch "The door" is missing' },
+    ])
+  })
+
+  it('says nothing of a set-aside take whose patch underneath was dropped', async () => {
+    const s = await lampOnDoor()
+    expect(await s.patches.unchoose(s.file, 'inn', 'door')).toEqual({ ok: true })
+    expect(await s.patches.drop(s.file, 'inn', 'door', 1)).toEqual({ ok: true })
+    lower(s, s.listed)
+    expect(await run(s)).toBeNull()
+    expect((await rowOf(s)).summary.lookNotice).toBeNull()
+  })
+
   it('counts the image once, brings the patch’s takes and the picture the game has, and notes nothing is made again', async () => {
     const s = chosenPatch()
     restyle(s.root, newLook)
