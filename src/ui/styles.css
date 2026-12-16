@@ -6163,6 +6163,10 @@ textarea[aria-disabled='true'][data-why] {
 .game-patches .keep-failed {
   margin: 0 0 12px;
 }
+/* The overlap warning keeps the same distance from the line, or from the chips without one. */
+.game-patches > .notice {
+  margin-bottom: 12px;
+}
 .confirm-heading {
   margin: 0;
   color: var(--text-soft);
