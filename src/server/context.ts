@@ -167,6 +167,7 @@ export function createContext({
   upscaler,
   effects,
   sceneRender,
+  sceneAudio,
   computer,
 }: ServerOptions) {
   /** The port the server listens on, set once it does: the guards need it. */
@@ -940,6 +941,7 @@ export function createContext({
     reserved,
     ruledOut,
     saveToAccount,
+    sceneAudio,
     sceneRender,
     shownAccount,
     sittingAnswer,

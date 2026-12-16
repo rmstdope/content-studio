@@ -192,12 +192,14 @@ async function render(options: Options = {}) {
 }
 
 /**
- * Lets pending requests, state updates and animation frames run: five turns of the event loop,
- * which is all they wait for (the fetch is faked, and a happy-dom frame is a `setImmediate`). A
- * test that needs one of the panel's own timers to run out waits for that time itself.
+ * Lets pending requests, state updates and animation frames run: two turns of the event loop's
+ * timers, which is all this panel waits for (the fetch is faked, and a happy-dom frame is a
+ * `setImmediate`). `test/settle.ts` takes five; this file settles some 500 times, so the other three
+ * were most of its time. A test that needs one of the panel's own timers to run out waits for that
+ * time itself.
  */
 async function settle() {
-  for (let i = 0; i < 5; i++) await act(async () => await new Promise((r) => setTimeout(r, 1)))
+  for (let i = 0; i < 2; i++) await act(async () => await new Promise((r) => setTimeout(r, 1)))
 }
 
 const text = (host: HTMLElement) => host.textContent ?? ''

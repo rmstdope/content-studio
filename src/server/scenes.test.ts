@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
+import { createFakeEffects } from '../services/effectsFake'
 import { startServer } from './index'
 import { encode, fish } from './test-support'
 
@@ -150,5 +151,61 @@ describe('server, measuring the loudness of scenes', () => {
     const body = await (await fetch(new URL('/api/project', studio.url))).json()
     expect(body.summary.scenes.loudnessTarget).toEqual({ target: -20, tolerance: 2 })
     expect(body.summary.scenes.acts[0].scenes[0].loudness.draft.entry).toEqual({ effects: [] })
+  })
+})
+
+describe('server, the audio the loudness is measured with', () => {
+  const root = tempRepo({
+    'content-studio.json': projectJson({
+      effects: {
+        from: { shared: 'tts/effects.json' },
+        clips: 'audio/effects',
+        manifest: 'audio/effects/manifest.json',
+      },
+      scenes: { from: { part: 'tts/{part}/scenes.json' }, mix: 'game/scenes/{part}.mix.json' },
+    }),
+    'content-studio/narration/cast.json': { speakers: {} },
+    'tts/effects.json': [{ id: 'hum', text: 'A hum', seconds: 2 }],
+    'tts/act1/scenes.json': [{ id: 'store', title: 'Store', states: [], triggers: [] }],
+    'game/scenes/act1.mix.json': {
+      scenes: { store: { effects: [{ id: 'hum', play: { mode: 'loop' }, level: 1 }] } },
+    },
+  })
+  const studio = startServer({
+    projectFile: join(root, 'content-studio.json'),
+    port: 0,
+    fish,
+    encode,
+    transcriber: null,
+    effects: createFakeEffects(0),
+    sceneAudio: { seconds: async () => 2, loudness: async () => -12.5 },
+  })
+  afterAll(() => studio.stop(true))
+
+  it('measures with the one the server was started with', async () => {
+    const post = (path: string, body: unknown) =>
+      fetch(new URL(path, studio.url), {
+        method: 'POST',
+        headers: { origin: studio.url.origin, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    // The hum needs a take chosen, or the scene has nothing to measure.
+    const takes = '/api/effects/hum/takes'
+    expect((await post(takes, { count: 1 })).status).toBe(200)
+    let take: string | undefined
+    for (let i = 0; i < 200 && !take; i++) {
+      await Bun.sleep(20)
+      const board = await (await fetch(new URL(takes, studio.url))).json()
+      if (board.making.length === 0) take = board.takes[0]?.file
+    }
+    expect((await post('/api/effects/hum/choose', { file: take })).status).toBe(200)
+    expect((await post('/api/scene-loudness/act1', {})).status).toBe(200)
+    const file = join(root, 'content-studio/scenes/act1.lock.json')
+    for (let i = 0; i < 200 && !existsSync(file); i++) await Bun.sleep(20)
+    expect(JSON.parse(readFileSync(file, 'utf8')).store.saved).toMatchObject({
+      without: [],
+      error: null,
+      states: [{ state: null, lufs: -12.5 }],
+    })
   })
 })

@@ -5,7 +5,7 @@ import { MeasureBody, SceneBody, WITHOUT_HEADER, badBody, notFound } from '../sh
 
 /** The scenes routes. */
 export function scenesRoutes(c: RouteContext) {
-  const { fromOwnPage, guard, projectFile, sceneRender } = c
+  const { fromOwnPage, guard, projectFile, sceneAudio, sceneRender } = c
   return {
     '/api/scene-loudness': {
       GET: guard(async () => Response.json(measuring(projectFile))),
@@ -16,7 +16,10 @@ export function scenesRoutes(c: RouteContext) {
         if (!body.success) {
           return badBody(MeasureBody, body.error)
         }
-        const result = await startMeasure(projectFile, request.params.part, body.data.open ?? null)
+        const open = body.data.open ?? null
+        const result = await startMeasure(projectFile, request.params.part, open, {
+          audio: sceneAudio,
+        })
         if (result.ok) return Response.json({ ok: true })
         if (result.kind === 'unknown') return notFound()
         return Response.json({ ok: false, message: result.message }, { status: 409 })

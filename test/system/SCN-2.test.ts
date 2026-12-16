@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import type { SceneLock } from '../../src/core/sceneLoudness'
 import { writeWav } from '../../src/core/wav'
 import { createFakeEffects } from '../../src/services/effectsFake'
+import { ffmpegSceneAudio } from '../../src/services/sceneAudio'
 import { unregisterDom } from '../dom'
 import { projectJson } from '../helpers'
 import { startStudio } from './studio'
@@ -61,6 +62,13 @@ const { root, url, page } = startStudio(
     effects: {
       ...createFakeEffects(0),
       generate: async (request) => ({ wav: tone(request.seconds), seed: request.seed }),
+    },
+    // Real ffmpeg, over five seconds in place of the minute: the tone is steady, so it reads the
+    // same. Only steady, looping sounds belong in this game: one that starts later would be cut off.
+    // The minute itself is `src/services/sceneLoudness.test.ts`'s.
+    sceneAudio: {
+      seconds: (file) => ffmpegSceneAudio(root).seconds(file),
+      loudness: (parts) => ffmpegSceneAudio(root).loudness(parts, 5),
     },
   },
 )
@@ -211,7 +219,7 @@ const changed = (before: Record<string, string>, after: Record<string, string>) 
 describe.skipIf(Bun.which('ffmpeg') === null)(
   'SCN-2: each scene is measured against the target, and the page shows which need looking at',
   () => {
-    // ffmpeg mixes a minute of sound for each scene measured, slowly on a busy machine.
+    // ffmpeg mixes and measures each scene, slowly on a busy machine.
     setDefaultTimeout(60_000)
 
     it('shows a scene never measured as not measured', async () => {
