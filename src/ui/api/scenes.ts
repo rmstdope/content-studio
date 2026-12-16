@@ -56,6 +56,8 @@ export function useSceneLoudness(partId: string) {
     queryFn: () => getJson<SceneLoudnessMaking>('/api/scene-loudness'),
     refetchInterval: (query) => (Object.keys(query.state.data ?? {}).length > 0 ? 1000 : false),
   })
+  // A press is on its way and `running` cannot say so yet: a second one would be refused.
+  const asking = useRef(false)
   const start = useStudioMutation({
     mutationFn: async (open: { scene: string; entry: SceneMix } | null): Promise<string | null> => {
       const response = await fetchStudio(`/api/scene-loudness/${encodeURIComponent(partId)}`, {
@@ -72,6 +74,7 @@ export function useSceneLoudness(partId: string) {
     // A run can end before the first look at how far it has got: read the figures either way.
     onSettled: async () => {
       await client.refetchQueries({ queryKey: ['scene-loudness'] })
+      asking.current = false
       await client.invalidateQueries({ queryKey: ['project'] })
     },
   })
@@ -83,9 +86,19 @@ export function useSceneLoudness(partId: string) {
   }, [client, done])
   // The last one too: the run is gone from the studio's list once it has ended.
   const was = useRef(false)
+  const { reset } = start
   useEffect(() => {
-    if (was.current && !running) void client.invalidateQueries({ queryKey: ['project'] })
+    if (was.current && !running) {
+      void client.invalidateQueries({ queryKey: ['project'] })
+      // A press refused because of that measure (another tab's, an agent's) has nothing to say now.
+      reset()
+    }
     was.current = running !== null
-  }, [client, running])
-  return { running, start: start.mutate, refused: start.data ?? null }
+  }, [client, running, reset])
+  const press = (open: { scene: string; entry: SceneMix } | null) => {
+    if (asking.current) return
+    asking.current = true
+    start.mutate(open)
+  }
+  return { running, start: press, refused: start.data ?? null }
 }

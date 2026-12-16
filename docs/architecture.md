@@ -2373,7 +2373,9 @@ scene's **Loudness** panel and the scene list's count column show the last measu
 scene has unsaved changes) measures every readable scene of the act in the background, one after
 another, and returns at once; `GET /api/scene-loudness` says how far each running act has got
 (`{ act: { done, total } }`, in memory: a quit forgets it), and the page asks once a second while any
-runs. A scene is measured in each of its states (`core/sceneLoudness.ts`, `planStateMix`): one
+runs. An act runs one measure at a time: the page ignores a second press until the studio has
+answered the first, and a start for an act being measured is refused (409), naming the act as the
+page does (Act I; as-bfng). A scene is measured in each of its states (`core/sceneLoudness.ts`, `planStateMix`): one
 steady-state minute of the mix the play bar would play, with no chance in it so a figure is the
 same every time. The music loops at its level; a loop effect fills the minute; a random effect
 starts in the middle of its range and again after each clip and wait; a once effect sounds at its

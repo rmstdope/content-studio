@@ -1,10 +1,7 @@
 import type { CharacterSummary } from '../core/summary'
 
-/** A part's short name: its title up to a colon (`Act I: The Call` → `Act I`). */
-export function shortTitle(title: string): string {
-  const colon = title.indexOf(':')
-  return colon > 0 ? title.slice(0, colon) : title
-}
+/** A part's short name, kept in `core` so the server names an act as the pages do. */
+export { shortTitle } from '../core/title'
 
 /** A part's title after the colon, or the whole title (`Act I: The Call` → `The Call`). */
 export function longTitle(title: string): string {

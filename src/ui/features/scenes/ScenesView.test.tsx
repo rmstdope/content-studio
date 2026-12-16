@@ -46,6 +46,7 @@ let saveAnswer: { status: number; body: unknown } = { status: 200, body: { ok: t
 let saveGate: Promise<void> | null = null
 const gains: number[] = []
 let measureAnswer: { status: number; body: unknown } = { status: 200, body: { ok: true } }
+let measureGate: Promise<void> | null = null
 const measures: { path: string; body: { open?: { scene: string; entry: SceneMix } } }[] = []
 const loops: boolean[] = []
 // A page left mounted would go on guarding its unsaved changes in the next test.
@@ -67,6 +68,7 @@ beforeEach(() => {
   puts.length = 0
   measures.length = 0
   measureAnswer = { status: 200, body: { ok: true } }
+  measureGate = null
   saveAnswer = { status: 200, body: { ok: true } }
   saveGate = null
   globalThis.fetch = (async (path: string, init?: RequestInit) => {
@@ -78,6 +80,7 @@ beforeEach(() => {
     }
     if (init?.method === 'POST' && path.startsWith('/api/scene-loudness')) {
       measures.push({ path, body: JSON.parse(init.body as string) })
+      await measureGate
       return Response.json(measureAnswer.body, { status: measureAnswer.status })
     }
     if (init?.method === 'POST') {
@@ -223,9 +226,11 @@ function render(
   route: ScenesRoute,
   shown: ProjectSummary = summary(),
   making: Record<string, { done: number; total: number }> = {},
+  withClient?: (client: InstanceType<typeof QueryClient>) => void,
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
   client.setQueryData(['scene-loudness'], making)
+  withClient?.(client)
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
@@ -1823,6 +1828,42 @@ describe('the Loudness panel', () => {
     await act(async () => button(panel(page), 'Measure loudness').click())
     expect(measures.map((m) => m.path)).toEqual(['/api/scene-loudness/act1'])
     expect(measures[0]!.body.open).toBeUndefined()
+  })
+
+  it('asks once for a double press made before the studio has answered the first', async () => {
+    let answer = () => {}
+    measureGate = new Promise<void>((resolve) => (answer = resolve))
+    const page = render(open, summary('ok', true, { target }))
+    const press = () => button(panel(page), 'Measure loudness').click()
+    await act(async () => press())
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    await act(async () => press())
+    expect(measures).toHaveLength(1)
+    // Once the studio has answered, a press asks again.
+    await act(async () => answer())
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    await act(async () => press())
+    expect(measures).toHaveLength(2)
+  })
+
+  it('drops a refusal because the act was being measured once that measure has ended', async () => {
+    measureAnswer = { status: 409, body: { ok: false, message: 'Act I is being measured already' } }
+    let client!: InstanceType<typeof QueryClient>
+    const page = render(open, summary('ok', true, { target }), {}, (c) => (client = c))
+    await act(async () => button(panel(page), 'Measure loudness').click())
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(text(panel(page).querySelector('.scene-problem'))).toBe(
+      'Act I is being measured already',
+    )
+    // The poll shows the other measure, then that it is over.
+    for (const making of [{ act1: { done: 1, total: 3 } }, {}]) {
+      await act(async () => {
+        client.setQueryData(['scene-loudness'], making)
+        await new Promise((resolve) => setTimeout(resolve, 0))
+      })
+    }
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(panel(page).querySelector('.scene-problem')).toBeNull()
   })
 
   it('sends the unsaved scene, and shows it with a word until Save; Discard puts the saved figures back', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import type { SceneMeasure } from '../core/sceneLoudness'
@@ -22,6 +22,7 @@ import {
 } from './sceneLoudness'
 import { scaleMix } from '../core/sceneLoudness'
 import { saveScene } from './scenes'
+import { loadProject } from './workspace'
 
 const choice = (id: string, over: Partial<SceneEffectChoice> = {}): SceneEffectChoice => ({
   id,
@@ -380,6 +381,41 @@ describe('startMeasure', () => {
     const second = await startMeasure(projectFile, 'act1', null, { audio: fakeAudio().audio })
     expect(second).toMatchObject({ ok: false, kind: 'running' })
     if (first.ok) await first.done
+  })
+
+  it('runs one measure when two presses arrive together, naming the act as the page does', async () => {
+    const { projectFile } = repo()
+    // The second press reads the project slower than the whole of the first measure takes.
+    let finished = () => {}
+    const measured = new Promise<void>((resolve) => (finished = resolve))
+    const first = startMeasure(projectFile, 'act1', null, { audio: fakeAudio().audio })
+    const second = startMeasure(projectFile, 'act1', null, {
+      audio: fakeAudio().audio,
+      load: async (file) => {
+        await measured
+        return loadProject(file)
+      },
+    })
+    const started = await first
+    if (!started.ok) throw new Error(started.message)
+    await started.done
+    finished()
+    expect(await second).toEqual({
+      ok: false,
+      kind: 'running',
+      message: 'Act I is being measured already',
+    })
+  })
+
+  it('takes the next press after one that could not be measured', async () => {
+    const { root, projectFile } = repo()
+    mkdirSync(join(root, 'content-studio/scenes'), { recursive: true })
+    writeFileSync(join(root, scenesLockFile('act1')), 'not json')
+    expect(await startMeasure(projectFile, 'act1', null)).toMatchObject({ kind: 'unreadable' })
+    rmSync(join(root, scenesLockFile('act1')))
+    const next = await startMeasure(projectFile, 'act1', null, { audio: fakeAudio().audio })
+    expect(next.ok).toBe(true)
+    if (next.ok) await next.done
   })
 
   it('ignores an open scene that is not in the act', async () => {

@@ -17,6 +17,7 @@ import {
   type SceneMix,
   type SceneRow,
 } from '../core/scenes'
+import { shortTitle } from '../core/title'
 import { ffmpegSceneAudio, ffmpegSceneRender, type SceneRender } from './sceneAudio'
 import { keepMeasure, measuresBroken } from './sceneMeasures'
 import { dirname } from 'node:path'
@@ -339,6 +340,9 @@ export async function renderScene(
 /** The acts being measured, by project and act: how far each has got. */
 const running = new Map<string, { done: number; total: number }>()
 
+/** The acts a start has claimed, from the press until the measure ends or the start is refused. */
+const claimed = new Set<string>()
+
 const keyOf = (projectFile: string, part: string) => `${projectFile}\0${part}`
 
 /** What is being measured now in a project, by act: scenes done out of all. */
@@ -364,46 +368,58 @@ export async function startMeasure(
   projectFile: string,
   part: string,
   open: OpenScene | null,
-  deps: { audio?: SceneAudio; files?: SceneFiles } = {},
+  deps: { audio?: SceneAudio; files?: SceneFiles; load?: typeof loadProject } = {},
 ): Promise<MeasureStart> {
   const key = keyOf(projectFile, part)
-  if (running.has(key)) {
-    return { ok: false, kind: 'running', message: `${part} is being measured already` }
-  }
-  const loaded = await loadProject(projectFile)
-  const act = loaded.ok ? loaded.summary.scenes?.acts.find((a) => a.id === part) : undefined
-  if (!loaded.ok || !act) return { ok: false, kind: 'unknown', message: `${part} has no scenes` }
-  if (running.has(key)) {
-    return { ok: false, kind: 'running', message: `${part} is being measured already` }
-  }
-  if (await measuresBroken(dirname(projectFile), part)) {
-    return {
-      ok: false,
-      kind: 'unreadable',
-      message: `${scenesLockFile(part)} cannot be read; fix or delete it, and measure again`,
+  // Claimed before anything is awaited: of two presses made close together, one gets through,
+  // however long the other takes to read the project and however short the measure is.
+  const taken = claimed.has(key)
+  claimed.add(key)
+  let started = false
+  try {
+    const loaded = await (deps.load ?? loadProject)(projectFile)
+    const act = loaded.ok ? loaded.summary.scenes?.acts.find((a) => a.id === part) : undefined
+    if (!loaded.ok || !act) return { ok: false, kind: 'unknown', message: `${part} has no scenes` }
+    if (taken) {
+      const message = `${shortTitle(act.title)} is being measured already`
+      return { ok: false, kind: 'running', message }
     }
+    if (await measuresBroken(dirname(projectFile), part)) {
+      return {
+        ok: false,
+        kind: 'unreadable',
+        message: `${scenesLockFile(part)} cannot be read; fix or delete it, and measure again`,
+      }
+    }
+    const progress = { done: 0, total: act.scenes.filter((s) => !s.unreadable).length }
+    running.set(key, progress)
+    const files: SceneFiles = deps.files ?? {
+      effect: (id) => effectCurrentFile(projectFile, id),
+      music: (id) => musicCurrentFile(projectFile, id),
+    }
+    const done = measureScenes({
+      act,
+      effects: loaded.summary.scenes!.effects,
+      open: open && act.scenes.some((s) => s.id === open.scene) ? open : null,
+      audio: deps.audio ?? ffmpegSceneAudio(dirname(projectFile)),
+      files,
+      now: () => new Date(),
+      keep: (id, measure, draft) => keepMeasure(projectFile, part, id, measure, draft),
+      progress: (d, total) => {
+        progress.done = d
+        progress.total = total
+      },
+    })
+      .then(() => {})
+      .catch((error) => console.error('Content Studio: measuring the scenes stopped:', error))
+      .finally(() => {
+        running.delete(key)
+        claimed.delete(key)
+      })
+    started = true
+    return { ok: true, done }
+  } finally {
+    // A start that did not get under way gives up its claim, never another press's.
+    if (!taken && !started) claimed.delete(key)
   }
-  const progress = { done: 0, total: act.scenes.filter((s) => !s.unreadable).length }
-  running.set(key, progress)
-  const files: SceneFiles = deps.files ?? {
-    effect: (id) => effectCurrentFile(projectFile, id),
-    music: (id) => musicCurrentFile(projectFile, id),
-  }
-  const done = measureScenes({
-    act,
-    effects: loaded.summary.scenes!.effects,
-    open: open && act.scenes.some((s) => s.id === open.scene) ? open : null,
-    audio: deps.audio ?? ffmpegSceneAudio(dirname(projectFile)),
-    files,
-    now: () => new Date(),
-    keep: (id, measure, draft) => keepMeasure(projectFile, part, id, measure, draft),
-    progress: (d, total) => {
-      progress.done = d
-      progress.total = total
-    },
-  })
-    .then(() => {})
-    .catch((error) => console.error('Content Studio: measuring the scenes stopped:', error))
-    .finally(() => void running.delete(key))
-  return { ok: true, done }
 }
