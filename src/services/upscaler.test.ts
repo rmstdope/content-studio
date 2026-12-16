@@ -6,7 +6,7 @@ import type { Pixels } from '../core/imagePixels'
 import { weightsCommand } from '../core/upscale'
 import { GPU } from './gpu'
 import { createSerial } from './serial'
-import { createRealEsrganUpscaler, enlargeFor, missingUpscaler } from './upscaler'
+import { createRealEsrganUpscaler, enlargeFor, gameStanding, missingUpscaler } from './upscaler'
 
 const fake = join(import.meta.dir, '../../test/fixtures/fake-upscaler.ts')
 const dir = mkdtempSync(join(tmpdir(), 'cs-upscaler-'))
@@ -100,5 +100,39 @@ describe('enlargeFor', () => {
   it('upscales a smaller one so its cut covers the size', async () => {
     const out = await enlargeFor(upscaler, flat(4, 2, 5), { width: 6, height: 3 })
     expect([out.width, out.height]).toEqual([6, 3])
+  })
+})
+
+describe('where a take of an image Bring all has still to bring stands', () => {
+  const small = { width: 256, height: 160 }
+  const stand = (take: { there: boolean; brought?: string; size?: typeof small }, from = dir) =>
+    gameStanding({
+      bringing: false,
+      queued: true,
+      key: 'now',
+      brought: undefined,
+      size: undefined,
+      game: { width: 512, height: 320 },
+      dir: from,
+      ...take,
+    })
+
+  it('is being brought while the game has no picture of it', () => {
+    expect(stand({ there: false })).toEqual({ look: 'bringing' })
+    expect(stand({ there: false, brought: 'was' })).toEqual({ look: 'bringing' })
+    // written, and not noted on the board yet
+    expect(stand({ there: true })).toEqual({ look: 'bringing' })
+  })
+
+  it('keeps showing a picture the game has', () => {
+    expect(stand({ there: true, brought: 'was' })).toEqual({ look: 'old' })
+    expect(stand({ there: true, brought: 'now' })).toEqual({ look: 'ready' })
+  })
+
+  it('still waits for an upscaler that is not there', () => {
+    expect(stand({ there: false, size: small }, join(dir, 'none'))).toEqual({
+      look: 'missing',
+      why: 'upscaler',
+    })
   })
 })

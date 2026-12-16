@@ -3,6 +3,8 @@ import {
   createTakeEngine,
   readWithMarks,
   takePath,
+  whileRendering,
+  type MarkedSlot,
   type BoardAccess,
   type TakeBoard,
   type TakeEntry,
@@ -16,7 +18,7 @@ import { join } from 'node:path'
 let slots = 0
 
 /** An engine over an in-memory board, standing for any medium. */
-function setup() {
+function setup(slot = `testTakes${slots++}`) {
   let text = JSON.stringify({ next: 1, takes: [] })
   const writes: string[] = []
   const access: BoardAccess<TakeBoard> = {
@@ -27,7 +29,7 @@ function setup() {
     },
   }
   const engine = createTakeEngine<TakeEntry, TakeBoard>({
-    slot: `testTakes${slots++}`,
+    slot,
     boards: createSerial(),
     now: () => 0,
   })
@@ -740,5 +742,65 @@ describe('takePath', () => {
     expect(() => takePath('/repo', 'cache/takes/hall', '../../../../escape.wav')).toThrow(
       'outside the project root',
     )
+  })
+})
+
+describe('a board whose turn is held by a rendering', () => {
+  /** Holds the turn of `x` as a rendering in `slot`, once it has started, until released. */
+  async function render(engine: ReturnType<typeof setup>['engine'], slot: MarkedSlot) {
+    let release = () => {}
+    let started = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const begun = new Promise<void>((resolve) => (started = resolve))
+    const done = engine.inTurn('p', 'x', () =>
+      whileRendering(slot, 'p', 'x', () => {
+        started()
+        return held
+      }),
+    )
+    await begun
+    return { release, done }
+  }
+
+  /** What a read has answered by the next turn of the event loop. */
+  async function soon<T>(read: Promise<T>): Promise<T | 'waiting'> {
+    return Promise.race([
+      read,
+      new Promise<'waiting'>((resolve) => setTimeout(() => resolve('waiting'), 20)),
+    ])
+  }
+
+  it('is read without waiting for the turn', async () => {
+    const { engine, access } = setup('contentStudioImageTakes')
+    const run = await render(engine, 'contentStudioImageTakes')
+    expect(await soon(engine.read('p', 'x', access))).not.toBe('waiting')
+    run.release()
+    await run.done
+  })
+
+  it('leaves the turn of another medium with the same id as it is', async () => {
+    const { engine, access } = setup('contentStudioPatchTakes')
+    const run = await render(engine, 'contentStudioImageTakes')
+    const read = engine.read('p', 'x', access)
+    expect(await soon(read)).toBe('waiting')
+    run.release()
+    await run.done
+    expect(await soon(read)).not.toBe('waiting')
+  })
+
+  it('is read again in turn when the rendering ends during the read', async () => {
+    const { engine, access } = setup('contentStudioImageTakes')
+    const run = await render(engine, 'contentStudioImageTakes')
+    let reads = 0
+    await engine.read('p', 'x', {
+      read: async () => {
+        if (reads++ === 0) {
+          run.release()
+          await run.done
+        }
+        return access.read()
+      },
+    })
+    expect(reads).toBe(2)
   })
 })
