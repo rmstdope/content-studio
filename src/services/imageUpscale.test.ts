@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'bun:test'
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
+import { UPSCALER_WEIGHTS } from '../core/upscale'
 import type { ImagePatchesView } from '../core/imagePatches'
 import type { Pixels } from '../core/imagePixels'
 import { createImagePatches } from './imagePatches'
@@ -76,10 +77,15 @@ function studio(size = { width: 640, height: 400 }, refuse?: string) {
       return fake.upscale(picture, factor, to)
     },
   }
+  // The studio's own folder of weights, so no test depends on those on this computer.
+  const upscalerDir = join(root, 'upscaler')
+  mkdirSync(upscalerDir)
+  for (const { file } of Object.values(UPSCALER_WEIGHTS)) writeFileSync(join(upscalerDir, file), '')
   let seed = 1
   const common = {
     generator,
     upscaler,
+    upscalerDir,
     queue: createSerial(),
     free: () => {},
     newSeed: () => seed++,
