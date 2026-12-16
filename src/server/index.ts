@@ -7,6 +7,7 @@ import { type ImageGenerator } from '../services/images'
 import type { Upscaler } from '../services/upscaler'
 import { type Transcriber } from '../services/transcriber'
 import { type SceneRender } from '../services/sceneAudio'
+import type { SceneAudio } from '../services/sceneLoudness'
 import type { Computer } from '../services/setup'
 import index from '../ui/index.html'
 import { allowedHosts, notFound } from './shared'
@@ -32,6 +33,8 @@ export interface ServerOptions {
   encode?: Encoder
   /** How a scene's mix is rendered (tests); ffmpeg by default. */
   sceneRender?: SceneRender
+  /** What a scene's loudness is measured with (tests); ffmpeg by default. */
+  sceneAudio?: SceneAudio
   /** The take checker to use (tests: null for none); by default a Whisper worker, started on use. */
   transcriber?: Transcriber | null
   /** The music generator to use (tests); by default an ACE-Step worker, started on use. */

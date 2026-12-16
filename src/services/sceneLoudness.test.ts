@@ -165,6 +165,17 @@ describe('measureScenes', () => {
     ])
   })
 
+  it('measures each scene over one minute', async () => {
+    const built = actOf([declared('a')], { a: { effects: [] } }, [choice('hum', { loops: true })])
+    const windows: number[] = []
+    const { audio } = fakeAudio({
+      loudness: async (_parts, window) => (windows.push(window), -20),
+    })
+    const entry: SceneMix = { effects: [{ id: 'hum', play: { mode: 'loop' }, level: 1 }] }
+    await run(built, { open: { scene: 'a', entry }, audio })
+    expect(windows).toEqual([60])
+  })
+
   it('measures the open scene as it is on the page, as a draft', async () => {
     const built = actOf([declared('a'), declared('b')], { a: { effects: [] } }, [
       choice('hum', { loops: true }),

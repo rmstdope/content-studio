@@ -35,7 +35,7 @@ describe.skipIf(Bun.which('ffmpeg') === null)('SCN-1: a scene is heard and its l
   const mixFile = 'game/scenes/act1.mix.json'
   /** Another scene's levels, which saving the hall's must not touch. */
   const attic = { music: { track: null, level: 1 }, effects: [] }
-  const { root, page, agent } = startStudio(
+  const { root, page } = startStudio(
     {
       'content-studio.json': projectJson({
         music: {
@@ -134,14 +134,16 @@ describe.skipIf(Bun.which('ffmpeg') === null)('SCN-1: a scene is heard and its l
   })
 
   /**
-   * Hears a minute of the saved hall in `state`, as the person's agent does, and answers the sample
+   * Hears a minute of the saved hall in `state`, from the address the person's agent fetches it at,
+   * and answers the sample
    * heard early on and near the end: the same, when every sound goes round for the whole minute.
    */
   async function heard(state: 'calm' | 'storm'): Promise<number[]> {
-    const answer = await agent.fetch(`/api/scenes/act1/hall/mix?state=${state}`)
-    expect(answer.isError).toBeUndefined()
-    const sound = answer.content.find((block) => block.type === 'audio')!
-    const { format, data } = readWav(new Uint8Array(Buffer.from(sound.data!, 'base64')))
+    // Through MCP the studio also measures the sound's loudness, over a second of ffmpeg each time,
+    // which proves nothing here (`src/server/mcpSoundFacts.test.ts`).
+    const answer = await page.get(`/api/scenes/act1/hall/mix?state=${state}`)
+    expect(answer.status).toBe(200)
+    const { format, data } = readWav(new Uint8Array(await answer.arrayBuffer()))
     expect(format).toEqual({ channels: 2, sampleRate: RATE, bitsPerSample: 16 })
     expect(data.length).toBe(60 * RATE * 4)
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
