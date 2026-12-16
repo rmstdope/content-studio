@@ -1,0 +1,844 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Which patch is open on the tab after you close full screen? · Try out and choose patches in
+      full screen
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .fs {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16/9;
+        background: #000;
+        overflow: hidden;
+        border-radius: 6px;
+        font:
+          13px/1.45 system-ui,
+          sans-serif;
+        color: #eceef3;
+      }
+      .fs * {
+        box-sizing: border-box;
+      }
+      .fs svg.pic {
+        position: absolute;
+        left: 5%;
+        top: 0;
+        width: 90%;
+        height: 100%;
+      }
+      .pn {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        width: 286px;
+        max-height: calc(100% - 28px);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: rgb(16 18 26 / 94%);
+        border: 1px solid rgb(255 255 255 / 14%);
+        color: #eceef3;
+        font:
+          13px/1.45 system-ui,
+          sans-serif;
+        box-sizing: border-box;
+      }
+      .pn * {
+        box-sizing: border-box;
+      }
+      .ph {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .ph b {
+        flex: 1;
+        min-width: 0;
+      }
+      .grip {
+        color: #a9b0bd;
+        letter-spacing: -2px;
+        padding: 0 4px;
+      }
+      .bt {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 28px;
+        padding: 0 10px;
+        border-radius: 9px;
+        border: 1px solid rgb(255 255 255 / 12%);
+        background: rgb(255 255 255 / 5%);
+        color: #eceef3;
+        font:
+          500 12.5px system-ui,
+          sans-serif;
+        white-space: nowrap;
+      }
+      .bp {
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        border-color: transparent;
+        color: #1a0a02;
+        font-weight: 600;
+      }
+      .bo {
+        opacity: 0.5;
+      }
+      .rw {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        padding: 7px 8px;
+        border-radius: 10px;
+        border: 1px solid transparent;
+      }
+      .rw.on {
+        background: rgb(255 255 255 / 7%);
+        border-color: #ff6b2c;
+      }
+      .r1 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .r1 .t {
+        flex: 1;
+        min-width: 0;
+      }
+      .ck {
+        width: 14px;
+        height: 14px;
+        flex: none;
+        border-radius: 3px;
+        border: 1px solid #8a91a0;
+        background: #0d0f14;
+        font: 700 11px/12px system-ui;
+        text-align: center;
+        color: #1a0a02;
+      }
+      .ck.y {
+        background: #ff6b2c;
+        border-color: #ff6b2c;
+      }
+      .ck.n {
+        opacity: 0.4;
+      }
+      .r2 {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding-left: 22px;
+        flex-wrap: wrap;
+      }
+      .r2 .sp {
+        flex: 1;
+      }
+      .mu {
+        color: #a9b0bd;
+        font-size: 12px;
+      }
+      .fa {
+        color: #8a91a0;
+      }
+      .wa {
+        color: #ffc24b;
+        font-size: 12px;
+        padding-left: 22px;
+      }
+      .er {
+        color: #ff94a8;
+        font-size: 12px;
+        padding-left: 22px;
+      }
+      .co {
+        font-size: 11.5px;
+        padding: 2px 8px;
+        border-radius: 99px;
+        background: #10291f;
+        color: #5be3ae;
+      }
+      .kx {
+        font:
+          11px ui-monospace,
+          monospace;
+        padding: 0 5px;
+        border: 1px solid rgb(255 255 255 / 18%);
+        border-radius: 5px;
+        background: rgb(255 255 255 / 6%);
+        color: #c7ccd6;
+      }
+      .ks {
+        font-size: 11.5px;
+        color: #a9b0bd;
+        line-height: 1.9;
+        border-top: 1px solid rgb(255 255 255 / 9%);
+        padding-top: 6px;
+      }
+      .nm {
+        position: absolute;
+        left: 50%;
+        bottom: 5%;
+        transform: translateX(-50%);
+        padding: 6px 14px;
+        border: 1px solid rgb(255 255 255 / 10%);
+        border-radius: 8px;
+        background: rgb(10 11 18 / 85%);
+        font-weight: 600;
+        white-space: nowrap;
+        font-size: 13px;
+      }
+      .say {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        text-align: center;
+        color: #a9b0bd;
+      }
+      .cf {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding: 10px;
+        border-radius: 10px;
+        background: #191c24;
+        border: 1px solid rgb(255 255 255 / 11%);
+      }
+      .cf .a {
+        display: flex;
+        gap: 6px;
+        justify-content: flex-end;
+      }
+      .cap {
+        font:
+          13px/1.5 system-ui,
+          sans-serif;
+        color: #3f3f46;
+        margin: 10px 2px 18px;
+      }
+      .cap b {
+        color: #18181b;
+      }
+      @media (max-width: 640px) {
+        .fs {
+          aspect-ratio: auto;
+          border-radius: 6px;
+          background: #000;
+        }
+        .fs svg.pic {
+          position: static;
+          display: block;
+          width: 100%;
+          height: auto;
+        }
+        .pn {
+          position: static;
+          width: auto;
+          margin: 8px;
+          max-height: none;
+        }
+        .nm {
+          bottom: auto;
+          top: calc(50vw - 24px);
+        }
+        .say {
+          position: static;
+          min-height: 200px;
+        }
+        .fs.hid .pn {
+          width: fit-content;
+          max-width: calc(100% - 16px);
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Try out and choose patches in full screen</div>
+        <h1 class="ux-heading">Which patch is open on the tab after you close full screen?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — The one you were on last<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — The one you came from
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — The one you were on last<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">The tab may show another patch than when you pressed F</p>
+          <p class="ux-why">
+            Recommended: you carry on where you were, and full screen already works this way for
+            takes
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div
+            style="
+              background: #10121a;
+              border-radius: 6px;
+              padding: 14px;
+              font:
+                13px/1.5 system-ui,
+                sans-serif;
+              color: #eceef3;
+              display: flex;
+              flex-direction: column;
+              gap: 10px;
+            "
+          >
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <span class="bt" style="">Vines cut</span
+              ><span class="bt" style="border-color: #ff6b2c; background: #2a1b12; color: #ff9a6b"
+                >Door open</span
+              ><span class="bt" style="">Lamp lit</span>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+              <span class="mu">Looking at</span><b>Take 2</b>
+            </div>
+            <div style="max-width: 430px">
+              <svg
+                style="display: block; width: 100%"
+                viewBox="0 0 1440 900"
+                preserveAspectRatio="xMidYMid meet"
+              >
+                <rect width="1440" height="900" fill="#1d2440" />
+                <circle cx="1290" cy="110" r="46" fill="#e9e4c8" />
+                <path d="M60 170 L720 20 L1380 170 V200 H60Z" fill="#3b2a2c" />
+                <rect x="100" y="190" width="1240" height="570" fill="#6f5d4e" />
+                <g fill="#5f4e41">
+                  <rect x="110" y="215" width="92" height="34" rx="5" />
+                  <rect x="248" y="215" width="92" height="34" rx="5" />
+                  <rect x="386" y="215" width="92" height="34" rx="5" />
+                  <rect x="524" y="215" width="92" height="34" rx="5" />
+                  <rect x="662" y="215" width="92" height="34" rx="5" />
+                  <rect x="800" y="215" width="92" height="34" rx="5" />
+                  <rect x="938" y="215" width="92" height="34" rx="5" />
+                  <rect x="1076" y="215" width="92" height="34" rx="5" />
+                  <rect x="1214" y="215" width="92" height="34" rx="5" />
+                  <rect x="160" y="310" width="92" height="34" rx="5" />
+                  <rect x="298" y="310" width="92" height="34" rx="5" />
+                  <rect x="436" y="310" width="92" height="34" rx="5" />
+                  <rect x="574" y="310" width="92" height="34" rx="5" />
+                  <rect x="712" y="310" width="92" height="34" rx="5" />
+                  <rect x="850" y="310" width="92" height="34" rx="5" />
+                  <rect x="988" y="310" width="92" height="34" rx="5" />
+                  <rect x="1126" y="310" width="92" height="34" rx="5" />
+                  <rect x="1264" y="310" width="92" height="34" rx="5" />
+                  <rect x="110" y="405" width="92" height="34" rx="5" />
+                  <rect x="248" y="405" width="92" height="34" rx="5" />
+                  <rect x="386" y="405" width="92" height="34" rx="5" />
+                  <rect x="524" y="405" width="92" height="34" rx="5" />
+                  <rect x="662" y="405" width="92" height="34" rx="5" />
+                  <rect x="800" y="405" width="92" height="34" rx="5" />
+                  <rect x="938" y="405" width="92" height="34" rx="5" />
+                  <rect x="1076" y="405" width="92" height="34" rx="5" />
+                  <rect x="1214" y="405" width="92" height="34" rx="5" />
+                  <rect x="160" y="500" width="92" height="34" rx="5" />
+                  <rect x="298" y="500" width="92" height="34" rx="5" />
+                  <rect x="436" y="500" width="92" height="34" rx="5" />
+                  <rect x="574" y="500" width="92" height="34" rx="5" />
+                  <rect x="712" y="500" width="92" height="34" rx="5" />
+                  <rect x="850" y="500" width="92" height="34" rx="5" />
+                  <rect x="988" y="500" width="92" height="34" rx="5" />
+                  <rect x="1126" y="500" width="92" height="34" rx="5" />
+                  <rect x="1264" y="500" width="92" height="34" rx="5" />
+                  <rect x="110" y="595" width="92" height="34" rx="5" />
+                  <rect x="248" y="595" width="92" height="34" rx="5" />
+                  <rect x="386" y="595" width="92" height="34" rx="5" />
+                  <rect x="524" y="595" width="92" height="34" rx="5" />
+                  <rect x="662" y="595" width="92" height="34" rx="5" />
+                  <rect x="800" y="595" width="92" height="34" rx="5" />
+                  <rect x="938" y="595" width="92" height="34" rx="5" />
+                  <rect x="1076" y="595" width="92" height="34" rx="5" />
+                  <rect x="1214" y="595" width="92" height="34" rx="5" />
+                  <rect x="160" y="690" width="92" height="34" rx="5" />
+                  <rect x="298" y="690" width="92" height="34" rx="5" />
+                  <rect x="436" y="690" width="92" height="34" rx="5" />
+                  <rect x="574" y="690" width="92" height="34" rx="5" />
+                  <rect x="712" y="690" width="92" height="34" rx="5" />
+                  <rect x="850" y="690" width="92" height="34" rx="5" />
+                  <rect x="988" y="690" width="92" height="34" rx="5" />
+                  <rect x="1126" y="690" width="92" height="34" rx="5" />
+                  <rect x="1264" y="690" width="92" height="34" rx="5" />
+                </g>
+                <rect y="760" width="1440" height="140" fill="#2c3329" />
+                <g stroke="#3b2a2c" stroke-width="18">
+                  <path d="M100 190V760M1340 190V760M600 190V760" />
+                </g>
+                <g>
+                  <circle cx="175" cy="215" r="30" fill="#3f5c33" />
+                  <circle cx="242" cy="256" r="37" fill="#4c6b3a" />
+                  <circle cx="309" cy="297" r="44" fill="#34502b" />
+                  <circle cx="376" cy="338" r="35" fill="#3f5c33" />
+                  <circle cx="443" cy="379" r="42" fill="#4c6b3a" />
+                  <circle cx="220" cy="420" r="33" fill="#34502b" />
+                  <circle cx="287" cy="461" r="40" fill="#3f5c33" />
+                  <circle cx="354" cy="502" r="31" fill="#4c6b3a" />
+                  <circle cx="421" cy="543" r="38" fill="#34502b" />
+                  <circle cx="198" cy="584" r="45" fill="#3f5c33" />
+                  <circle cx="265" cy="240" r="36" fill="#4c6b3a" />
+                  <circle cx="332" cy="281" r="43" fill="#34502b" />
+                  <circle cx="399" cy="322" r="34" fill="#3f5c33" />
+                  <circle cx="176" cy="363" r="41" fill="#4c6b3a" />
+                  <circle cx="243" cy="404" r="32" fill="#34502b" />
+                  <circle cx="310" cy="445" r="39" fill="#3f5c33" />
+                  <circle cx="377" cy="486" r="30" fill="#4c6b3a" />
+                  <circle cx="444" cy="527" r="37" fill="#34502b" />
+                  <circle cx="221" cy="568" r="44" fill="#3f5c33" />
+                  <circle cx="288" cy="224" r="35" fill="#4c6b3a" />
+                  <circle cx="355" cy="265" r="42" fill="#34502b" />
+                  <circle cx="422" cy="306" r="33" fill="#3f5c33" />
+                  <circle cx="199" cy="347" r="40" fill="#4c6b3a" />
+                  <circle cx="266" cy="388" r="31" fill="#34502b" />
+                  <circle cx="333" cy="429" r="38" fill="#3f5c33" />
+                  <circle cx="400" cy="470" r="45" fill="#4c6b3a" />
+                  <circle cx="177" cy="511" r="36" fill="#34502b" />
+                  <circle cx="244" cy="552" r="43" fill="#3f5c33" />
+                  <circle cx="311" cy="593" r="34" fill="#4c6b3a" />
+                  <circle cx="378" cy="249" r="41" fill="#34502b" />
+                  <circle cx="445" cy="290" r="32" fill="#3f5c33" />
+                  <circle cx="222" cy="331" r="39" fill="#4c6b3a" />
+                  <circle cx="289" cy="372" r="30" fill="#34502b" />
+                  <circle cx="356" cy="413" r="37" fill="#3f5c33" />
+                  <circle cx="423" cy="454" r="44" fill="#4c6b3a" />
+                  <circle cx="200" cy="495" r="35" fill="#34502b" />
+                  <circle cx="267" cy="536" r="42" fill="#3f5c33" />
+                  <circle cx="334" cy="577" r="33" fill="#4c6b3a" />
+                  <circle cx="401" cy="233" r="40" fill="#34502b" />
+                  <circle cx="178" cy="274" r="31" fill="#3f5c33" />
+                  <circle cx="245" cy="315" r="38" fill="#4c6b3a" />
+                  <circle cx="312" cy="356" r="45" fill="#34502b" />
+                  <circle cx="379" cy="397" r="36" fill="#3f5c33" />
+                  <circle cx="446" cy="438" r="43" fill="#4c6b3a" />
+                  <circle cx="223" cy="479" r="34" fill="#34502b" />
+                  <circle cx="290" cy="520" r="41" fill="#3f5c33" />
+                  <circle cx="357" cy="561" r="32" fill="#4c6b3a" />
+                  <circle cx="424" cy="217" r="39" fill="#34502b" />
+                  <circle cx="201" cy="258" r="30" fill="#3f5c33" />
+                  <circle cx="268" cy="299" r="37" fill="#4c6b3a" />
+                  <circle cx="335" cy="340" r="44" fill="#34502b" />
+                  <circle cx="402" cy="381" r="35" fill="#3f5c33" />
+                  <circle cx="179" cy="422" r="42" fill="#4c6b3a" />
+                  <circle cx="246" cy="463" r="33" fill="#34502b" />
+                  <circle cx="313" cy="504" r="40" fill="#3f5c33" />
+                  <circle cx="380" cy="545" r="31" fill="#4c6b3a" />
+                  <circle cx="447" cy="586" r="38" fill="#34502b" />
+                  <circle cx="224" cy="242" r="45" fill="#3f5c33" />
+                </g>
+                <rect x="710" y="360" width="180" height="400" fill="#f0b45a" />
+                <path d="M890 360 L960 390 V790 L890 760Z" fill="#4a3020" />
+                <path d="M710 760H890L960 860H640Z" fill="#f0b45a" opacity=".35" />
+                <rect
+                  x="1050"
+                  y="320"
+                  width="60"
+                  height="95"
+                  rx="8"
+                  fill="#3a4152"
+                  stroke="#2f1e14"
+                  stroke-width="8"
+                />
+                <path d="M1080 320V270H1130" stroke="#2f1e14" stroke-width="8" fill="none" />
+                <rect
+                  x="690"
+                  y="330"
+                  width="220"
+                  height="420"
+                  fill="none"
+                  stroke="#ff6b2c"
+                  stroke-width="5"
+                  stroke-dasharray="16 11"
+                />
+              </svg>
+            </div>
+          </div>
+          <p class="cap">
+            You opened full screen from Vines cut, moved to Door open, stepped to take 2 and closed.
+            The tab has Door open picked, looking at take 2. Vines cut is back on its chosen take.
+          </p>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — The one you came from</h2>
+          <p class="ux-cost">You must find the patch again to go on working with it</p>
+        </div>
+        <div class="ux-draw">
+          <div
+            style="
+              background: #10121a;
+              border-radius: 6px;
+              padding: 14px;
+              font:
+                13px/1.5 system-ui,
+                sans-serif;
+              color: #eceef3;
+              display: flex;
+              flex-direction: column;
+              gap: 10px;
+            "
+          >
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <span class="bt" style="border-color: #ff6b2c; background: #2a1b12; color: #ff9a6b"
+                >Vines cut</span
+              ><span class="bt" style="">Door open</span><span class="bt" style="">Lamp lit</span>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+              <span class="mu">Looking at</span><b>Take 2</b>
+            </div>
+            <div style="max-width: 430px">
+              <svg
+                style="display: block; width: 100%"
+                viewBox="0 0 1440 900"
+                preserveAspectRatio="xMidYMid meet"
+              >
+                <rect width="1440" height="900" fill="#1d2440" />
+                <circle cx="1290" cy="110" r="46" fill="#e9e4c8" />
+                <path d="M60 170 L720 20 L1380 170 V200 H60Z" fill="#3b2a2c" />
+                <rect x="100" y="190" width="1240" height="570" fill="#6f5d4e" />
+                <g fill="#5f4e41">
+                  <rect x="110" y="215" width="92" height="34" rx="5" />
+                  <rect x="248" y="215" width="92" height="34" rx="5" />
+                  <rect x="386" y="215" width="92" height="34" rx="5" />
+                  <rect x="524" y="215" width="92" height="34" rx="5" />
+                  <rect x="662" y="215" width="92" height="34" rx="5" />
+                  <rect x="800" y="215" width="92" height="34" rx="5" />
+                  <rect x="938" y="215" width="92" height="34" rx="5" />
+                  <rect x="1076" y="215" width="92" height="34" rx="5" />
+                  <rect x="1214" y="215" width="92" height="34" rx="5" />
+                  <rect x="160" y="310" width="92" height="34" rx="5" />
+                  <rect x="298" y="310" width="92" height="34" rx="5" />
+                  <rect x="436" y="310" width="92" height="34" rx="5" />
+                  <rect x="574" y="310" width="92" height="34" rx="5" />
+                  <rect x="712" y="310" width="92" height="34" rx="5" />
+                  <rect x="850" y="310" width="92" height="34" rx="5" />
+                  <rect x="988" y="310" width="92" height="34" rx="5" />
+                  <rect x="1126" y="310" width="92" height="34" rx="5" />
+                  <rect x="1264" y="310" width="92" height="34" rx="5" />
+                  <rect x="110" y="405" width="92" height="34" rx="5" />
+                  <rect x="248" y="405" width="92" height="34" rx="5" />
+                  <rect x="386" y="405" width="92" height="34" rx="5" />
+                  <rect x="524" y="405" width="92" height="34" rx="5" />
+                  <rect x="662" y="405" width="92" height="34" rx="5" />
+                  <rect x="800" y="405" width="92" height="34" rx="5" />
+                  <rect x="938" y="405" width="92" height="34" rx="5" />
+                  <rect x="1076" y="405" width="92" height="34" rx="5" />
+                  <rect x="1214" y="405" width="92" height="34" rx="5" />
+                  <rect x="160" y="500" width="92" height="34" rx="5" />
+                  <rect x="298" y="500" width="92" height="34" rx="5" />
+                  <rect x="436" y="500" width="92" height="34" rx="5" />
+                  <rect x="574" y="500" width="92" height="34" rx="5" />
+                  <rect x="712" y="500" width="92" height="34" rx="5" />
+                  <rect x="850" y="500" width="92" height="34" rx="5" />
+                  <rect x="988" y="500" width="92" height="34" rx="5" />
+                  <rect x="1126" y="500" width="92" height="34" rx="5" />
+                  <rect x="1264" y="500" width="92" height="34" rx="5" />
+                  <rect x="110" y="595" width="92" height="34" rx="5" />
+                  <rect x="248" y="595" width="92" height="34" rx="5" />
+                  <rect x="386" y="595" width="92" height="34" rx="5" />
+                  <rect x="524" y="595" width="92" height="34" rx="5" />
+                  <rect x="662" y="595" width="92" height="34" rx="5" />
+                  <rect x="800" y="595" width="92" height="34" rx="5" />
+                  <rect x="938" y="595" width="92" height="34" rx="5" />
+                  <rect x="1076" y="595" width="92" height="34" rx="5" />
+                  <rect x="1214" y="595" width="92" height="34" rx="5" />
+                  <rect x="160" y="690" width="92" height="34" rx="5" />
+                  <rect x="298" y="690" width="92" height="34" rx="5" />
+                  <rect x="436" y="690" width="92" height="34" rx="5" />
+                  <rect x="574" y="690" width="92" height="34" rx="5" />
+                  <rect x="712" y="690" width="92" height="34" rx="5" />
+                  <rect x="850" y="690" width="92" height="34" rx="5" />
+                  <rect x="988" y="690" width="92" height="34" rx="5" />
+                  <rect x="1126" y="690" width="92" height="34" rx="5" />
+                  <rect x="1264" y="690" width="92" height="34" rx="5" />
+                </g>
+                <rect y="760" width="1440" height="140" fill="#2c3329" />
+                <g stroke="#3b2a2c" stroke-width="18">
+                  <path d="M100 190V760M1340 190V760M600 190V760" />
+                </g>
+                <path
+                  d="M220 600V370a95 95 0 0 1 190 0V600Z"
+                  fill="#2b1a10"
+                  stroke="#8d7763"
+                  stroke-width="14"
+                />
+                <rect x="285" y="500" width="60" height="70" rx="8" fill="#a6742f" />
+                <circle cx="315" cy="480" r="20" fill="#d9a441" />
+                <g fill="#4c6b3a">
+                  <circle cx="175" cy="240" r="26" />
+                  <circle cx="460" cy="225" r="24" />
+                  <circle cx="200" cy="215" r="20" />
+                </g>
+                <rect
+                  x="710"
+                  y="360"
+                  width="180"
+                  height="400"
+                  fill="#4a3020"
+                  stroke="#2f1e14"
+                  stroke-width="8"
+                />
+                <path d="M770 364V756M830 364V756" stroke="#2f1e14" stroke-width="5" />
+                <circle cx="868" cy="565" r="9" fill="#c9a34a" />
+                <rect
+                  x="1050"
+                  y="320"
+                  width="60"
+                  height="95"
+                  rx="8"
+                  fill="#3a4152"
+                  stroke="#2f1e14"
+                  stroke-width="8"
+                />
+                <path d="M1080 320V270H1130" stroke="#2f1e14" stroke-width="8" fill="none" />
+                <rect
+                  x="150"
+                  y="190"
+                  width="330"
+                  height="420"
+                  fill="none"
+                  stroke="#ff6b2c"
+                  stroke-width="5"
+                  stroke-dasharray="16 11"
+                />
+              </svg>
+            </div>
+          </div>
+          <p class="cap">The tab is back on Vines cut, whatever you looked at in full screen.</p>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
