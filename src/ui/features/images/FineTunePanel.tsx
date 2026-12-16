@@ -3,6 +3,7 @@ import { WholeMarkLink } from './WholeMarkLink'
 import { useWorkbenchMark } from './useWorkbenchMark'
 import { useJobOpen } from './ImageJobTabs'
 import { FitPicture } from './FitPicture'
+import { LookBox, useFullScreenLook } from './useFullScreenLook'
 import { ChangeBadge, ChangeNote } from './MarkTag'
 import { HistoryMenu } from './HistoryMenu'
 import { browserClock, type DelayClock } from '../../delayClock'
@@ -244,6 +245,7 @@ export function FineTunePanel({
   const markOn = useWorkbenchMark()
   // The keys are heard anywhere on the page, but only while this tab is the open one.
   const keys = useDocumentKeys(jobOpen)
+  const fullScreen = useFullScreenLook(jobOpen)
 
   const view = query.data && 'picture' in query.data ? query.data : null
   const tunes = view?.tunes ?? []
@@ -486,8 +488,7 @@ export function FineTunePanel({
     if (fieldOwnsKeys(target)) return
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault()
-      const next = stepRight(strip, lookingAt, event.key === 'ArrowLeft' ? -1 : 1)
-      if (next !== null) setLooking(next)
+      stepTune(event.key === 'ArrowLeft' ? -1 : 1)
       return
     }
     if (key === 's') {
@@ -512,6 +513,24 @@ export function FineTunePanel({
   }
 
   const overlaid = showing ? shown : null
+  const stepTune = (by: -1 | 1) => {
+    const next = stepRight(strip, lookingAt, by)
+    if (next !== null) setLooking(next)
+  }
+  const look = {
+    name: shown
+      ? `Fine-tune ${shown.n}${showing ? '' : ' · before'}`
+      : picture.kind === 'take'
+        ? `Take ${picture.n}`
+        : "The game's own image",
+    view: (
+      <LookBox shape={picture}>
+        <img className="patch-take" src={baseSrc} alt="" />
+        {overlaid && <img className="patch-over" src={tuneSrc(overlaid.n)} alt="" />}
+        {marking.drawn}
+      </LookBox>
+    ),
+  }
   const stepLabel = (step: Extract<(typeof steps)[number], { kind: 'take' }>) =>
     [
       `Take ${step.n}`,
@@ -736,6 +755,9 @@ export function FineTunePanel({
             {overlaid?.changed && <ChangeNote change={overlaid.changed} />}
           </span>
           <span className="fine-buttons">
+            <span className="faint small fine-full-key">
+              <kbd>F</kbd> full screen
+            </span>
             <button
               type="button"
               className="btn"
@@ -904,6 +926,7 @@ export function FineTunePanel({
           )}
         </div>
       </div>
+      {fullScreen(look, stepTune)}
     </section>
   )
 }

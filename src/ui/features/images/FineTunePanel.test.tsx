@@ -6,6 +6,7 @@ import type { ImageRow } from '../../../core/images'
 import type { DelayClock } from '../../delayClock'
 import type { ProjectFailure } from '../../../services/workspace'
 
+import { fakeFullScreen } from '../../../../test/fullScreen'
 import { heldClock } from '../../../../test/heldClock'
 import { drawnSize, SAME_SIZE } from '../../../../test/pictureSize'
 import { LINE } from '../../../../test/studioStopped'
@@ -1447,5 +1448,63 @@ describe('a fine-tune action while the studio is stopped', () => {
     await choose(host, 0)
     await settle()
     expect(errors(host)).toEqual([stopped])
+  })
+})
+
+describe('the Fine-tune tab’s picture in full screen (as-zz1t)', () => {
+  const full = async () => {
+    const screen = fakeFullScreen()
+    cleanups.push(screen.restore)
+    const press = (name: string) => key(document.body, name)
+    await press('f')
+    const overlay = () => document.querySelector('.look-full')
+    const pictures = () =>
+      [...(overlay()?.querySelectorAll('img') ?? [])].map((i) => i.getAttribute('src'))
+    const name = () => overlay()?.querySelector('.look-full-name')?.textContent ?? null
+    return { press, overlay, pictures, name }
+  }
+
+  it('lists F before Before / after, and lays the fine-tune over its picture with the mark', async () => {
+    const { host, sent } = await render(() => view({ tunes: [tune(1), tune(2)] }))
+    expect(text(host.querySelector('.fine-buttons'))).toStartWith('F full screen Before / after')
+    await drag(stageOf(host), [10, 10], [500, 300])
+    const screen = await full()
+    expect(screen.pictures()).toEqual(['/api/images/inn/takes/3', '/api/images/inn/fine-tunes/2'])
+    expect(screen.overlay()!.querySelector('.patch-mark')).not.toBeNull()
+    expect(screen.name()).toBe('Fine-tune 2')
+    await screen.press('ArrowLeft')
+    expect(screen.name()).toBe('Fine-tune 1')
+    expect(screen.pictures()[1]).toBe('/api/images/inn/fine-tunes/1')
+    await screen.press('s')
+    await screen.press('c')
+    expect(screen.pictures()).toHaveLength(2)
+    expect(sent.filter((s) => s.path.endsWith('/use'))).toEqual([])
+    await screen.press('Escape')
+    expect(cards(host)[0]!.dataset.looking).toBe('true')
+  })
+
+  it('says it is showing the picture before the fine-tune', async () => {
+    await render(() => view({ tunes: [tune(2)] }))
+    await key(document.body, 's')
+    const screen = await full()
+    expect(screen.pictures()).toEqual(['/api/images/inn/takes/3'])
+    expect(screen.name()).toBe('Fine-tune 2 · before')
+  })
+
+  it.each([
+    [{ kind: 'take' as const, n: 4, width: 1024, height: 576 }, 'Take 4'],
+    [{ kind: 'game' as const, width: 1024, height: 576 }, 'The game’s own image'],
+  ])('shows the picture in the game while none is made: %o', async (picture, name) => {
+    await render(() => view({ picture }))
+    const screen = await full()
+    expect(screen.pictures()).toHaveLength(1)
+    expect(screen.name()).toBe(name.replace('’', "'"))
+  })
+
+  it('does nothing, and does not list F, with no picture', async () => {
+    const { host } = await render(() => view({ picture: { kind: 'none' } }))
+    const screen = await full()
+    expect(screen.overlay()).toBeNull()
+    expect(text(host)).not.toContain('full screen')
   })
 })

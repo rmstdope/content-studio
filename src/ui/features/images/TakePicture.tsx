@@ -39,6 +39,11 @@ export function modelSource(id: string, take: ImageTakeView): string {
   return `/api/images/${encodeURIComponent(id)}/takes/${take.n}`
 }
 
+/** What stands for a take's game's version while it is not there, the style being fine. */
+export function gameWaitText(look: ImageTakeView['look']): string {
+  return look === 'missing' ? "Not brought to the game's look yet." : "Bringing to the game's look…"
+}
+
 /**
  * A take's one picture, what the model made or what the game gets as `showing` says, as wide as its
  * box but never wider than its own size. `current` shows the picture the game has now instead of the
@@ -105,13 +110,7 @@ export function TakePicture({
           style={{ maxWidth: row.width, aspectRatio: `${row.width} / ${row.height}` }}
           role={state === 'error' ? 'alert' : 'status'}
         >
-          {state === 'error'
-            ? lookError
-            : state === 'saving'
-              ? ''
-              : state === 'missing'
-                ? "Not brought to the game's look yet."
-                : "Bringing to the game's look…"}
+          {state === 'error' ? lookError : state === 'saving' ? '' : gameWaitText(take.look)}
         </div>
       )}
       <span className="faint small">{src ? `${size.width} × ${size.height}` : ''}</span>

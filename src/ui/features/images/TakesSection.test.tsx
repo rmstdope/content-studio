@@ -8,6 +8,7 @@ import type { CopyGroup } from '../../../core/imageCopy'
 import type { ImageTakeView, ImageTakesView } from '../../../core/imageTakes'
 import { studioAction } from '../../studioStopped'
 import { unregisterDom } from '../../../../test/dom'
+import { fakeFullScreen } from '../../../../test/fullScreen'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
@@ -2641,5 +2642,84 @@ describe('a take that could not be made', () => {
     await s.click(s.button('Try again'))
     for (let i = 0; i < 3; i++) await act(async () => await new Promise((r) => setTimeout(r, 0)))
     expect(s.said()).toBe('')
+  })
+})
+
+describe('the Make tab’s picture in full screen (as-zz1t)', () => {
+  const full = async () => {
+    const screen = fakeFullScreen()
+    cleanups.push(screen.restore)
+    const press = (name: string) =>
+      act(async () => {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }))
+      })
+    await press('f')
+    const overlay = () => document.querySelector('.look-full')
+    const picture = () => overlay()?.querySelector('img')?.getAttribute('src') ?? null
+    const name = () => overlay()?.querySelector('.look-full-name')?.textContent ?? null
+    return { press, overlay, picture, name }
+  }
+  const make = (s: { container: HTMLElement }) =>
+    s.container.querySelector('[aria-label="Make takes"]')!.textContent
+
+  it('shows only the take compared, and the arrows step the takes on the tab', async () => {
+    const s = await show(view({ takes: [take(1, { chosen: true }), take(2), take(3)] }))
+    expect(make(s)).toContain('← → takes · C choose · D drop · F full screen')
+    const screen = await full()
+    expect(screen.overlay()!.querySelectorAll('img')).toHaveLength(1)
+    expect(screen.picture()).toContain('/takes/3/game')
+    expect(screen.name()).toBe('Take 3')
+    await screen.press('ArrowLeft')
+    expect(screen.picture()).toContain('/takes/2/game')
+    expect(screen.name()).toBe('Take 2')
+    expect(s.right()).toBe('Take 2')
+    // Nothing else works there.
+    await screen.press('c')
+    await screen.press('d')
+    expect(s.calls.filter((c) => /choose|takes\/\d$/.test(c.url))).toEqual([])
+    await screen.press('Escape')
+    expect(screen.overlay()).toBeNull()
+    expect(s.right()).toBe('Take 2')
+  })
+
+  it('shows the model’s version when the tab does', async () => {
+    const s = await show(view({ takes: [take(1, { chosen: true }), take(2)] }))
+    await s.click(s.container.querySelector<HTMLInputElement>('input[type="checkbox"]')!)
+    const screen = await full()
+    expect(screen.picture()).toBe('/api/images/inn/takes/2')
+  })
+
+  it('shows the chosen take when it is the only one', async () => {
+    await show(view({ takes: [take(1, { chosen: true })] }))
+    const screen = await full()
+    expect(screen.picture()).toContain('/api/images/inn/current')
+    expect(screen.name()).toBe('Take 1')
+  })
+
+  it.each([
+    ['bringing', 'Bringing to the game’s look…'],
+    ['missing', 'Not brought to the game’s look yet.'],
+  ] as const)('shows the tab’s message for a take that is %s', async (look, message) => {
+    await show(view({ takes: [take(1, { chosen: true }), take(2, { look })] }))
+    const screen = await full()
+    expect(screen.overlay()!.querySelector('img')).toBeNull()
+    expect(screen.overlay()!.textContent).toBe(message.replaceAll('’', "'") + 'Take 2')
+  })
+
+  it('shows the style’s error in red', async () => {
+    await show(
+      view({ takes: [take(1, { chosen: true }), take(2)], lookError: 'The palette is wrong.' }),
+    )
+    const screen = await full()
+    expect(screen.overlay()!.querySelector('.look-full-says-err')!.textContent).toBe(
+      'The palette is wrong.',
+    )
+  })
+
+  it('does nothing, and does not list F, with no take to show', async () => {
+    const s = await show(view(), { gameFile: { file: 'inn.png', exists: true } })
+    const screen = await full()
+    expect(screen.overlay()).toBeNull()
+    expect(s.text()).not.toContain('full screen')
   })
 })

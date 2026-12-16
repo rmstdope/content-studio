@@ -1,5 +1,6 @@
 import { useJobOpen } from './ImageJobTabs'
 import { FitPicture } from './FitPicture'
+import { LookBox, useFullScreenLook } from './useFullScreenLook'
 import { clampToWindow, revealDelta } from '../../areaReveal'
 import { off } from '../../off'
 import { flushSync } from 'react-dom'
@@ -158,6 +159,8 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   useClearedStoppedLine(failure, () => setFailure(null))
   const [unreadable, setUnreadable] = useState<number | null>(null)
   const [shown, setShown] = useState<Set<string>>(new Set())
+  // Looking has nothing to step to: there is one take here.
+  const fullScreen = useFullScreenLook(useJobOpen())
   const stage = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const rowButtons = useRef<Record<string, HTMLButtonElement | null>>({})
@@ -467,6 +470,79 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
         ...boxes.filter((b) => b.area.id !== selected),
         ...boxes.filter((b) => b.area.id === selected),
       ]
+  /** The chosen take's picture with the patches switched on over it, on the tab and in full screen. */
+  const pictures = take && (
+    <>
+      <img
+        className="named-area-take"
+        src={`/api/images/${encodeURIComponent(row.id)}/takes/${take.n}`}
+        alt="The chosen take"
+        draggable={false}
+        onError={() => setUnreadable(take.n)}
+      />
+      {patches
+        .filter(
+          (patch): patch is ListedPatch & { src: string } => !!patch.src && shown.has(patch.id),
+        )
+        .map((patch) => (
+          <img
+            key={patch.id}
+            className="named-area-take named-area-patch"
+            src={patch.src}
+            alt={patch.title}
+            draggable={false}
+          />
+        ))}
+    </>
+  )
+  /** A placed box with its name and point; `handles` on the tab, where the selected one resizes. */
+  const boxOf = ({ area, box }: (typeof boxes)[number], handles: boolean) => {
+    const isSelected = area.id === selected
+    const edge = [
+      box.y / size.height < 0.08 ? ' low' : '',
+      box.x / size.width > 0.5 ? ' right' : '',
+    ].join('')
+    // Full screen draws the picture large: only an unselected point is small there.
+    const smallPoint = !isSelected || (handles && small(box))
+    return (
+      <div
+        key={area.id}
+        className={`named-area-box${isSelected ? ' selected' : ''}${edge}`}
+        style={placedStyle(box, size)}
+        data-area={handles ? area.id : undefined}
+      >
+        <span title={area.title} data-tag-of={area.id}>
+          {areaTagText(area.title)}
+        </span>
+        {handles &&
+          isSelected &&
+          HANDLES.map((handle) => (
+            <i key={handle} className={`handle handle-${handle}`} data-handle={handle} />
+          ))}
+        {/* After the handles, so a point on a corner or a side is pressed, not the handle. */}
+        <i
+          className={`area-point${smallPoint ? ' small' : ''}${handles && isSelected && tiny(box) ? ' tiny' : ''}`}
+          style={pointStyle(box)}
+          data-point-of={area.id}
+          {...(isSelected
+            ? { role: 'img', 'aria-label': `Point of ${area.title}` }
+            : { 'aria-hidden': true })}
+        />
+      </div>
+    )
+  }
+  const look =
+    ready && take
+      ? {
+          name: `Take ${take.n}`,
+          view: (
+            <LookBox shape={row}>
+              {pictures}
+              {ordered.map((b) => boxOf(b, false))}
+            </LookBox>
+          ),
+        }
+      : null
   /**
    * The picture's box: the image's shape, as wide as Fine-tune and Patches draw the take (the
    * image's size until there is one), and held by the window under the pinned bar (as-zkky).
@@ -577,7 +653,9 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
                 </span>
               ),
             )}
-            <span className="muted named-area-hold">Hold S to hide the areas</span>
+            <span className="muted named-area-hold">
+              Hold S to hide the areas · <kbd>F</kbd> full screen
+            </span>
           </div>
         )}
       </div>
@@ -593,63 +671,8 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
               onPointerUp={up}
               onPointerCancel={() => setGesture(null)}
             >
-              <img
-                className="named-area-take"
-                src={`/api/images/${encodeURIComponent(row.id)}/takes/${take.n}`}
-                alt="The chosen take"
-                draggable={false}
-                onError={() => setUnreadable(take.n)}
-              />
-              {patches
-                .filter(
-                  (patch): patch is ListedPatch & { src: string } =>
-                    !!patch.src && shown.has(patch.id),
-                )
-                .map((patch) => (
-                  <img
-                    key={patch.id}
-                    className="named-area-take named-area-patch"
-                    src={patch.src}
-                    alt={patch.title}
-                    draggable={false}
-                  />
-                ))}
-              {ordered.map(({ area, box }) => {
-                const isSelected = area.id === selected
-                const edge = [
-                  box.y / size.height < 0.08 ? ' low' : '',
-                  box.x / size.width > 0.5 ? ' right' : '',
-                ].join('')
-                return (
-                  <div
-                    key={area.id}
-                    className={`named-area-box${isSelected ? ' selected' : ''}${edge}`}
-                    style={placedStyle(box, size)}
-                    data-area={area.id}
-                  >
-                    <span title={area.title} data-tag-of={area.id}>
-                      {areaTagText(area.title)}
-                    </span>
-                    {isSelected &&
-                      HANDLES.map((handle) => (
-                        <i
-                          key={handle}
-                          className={`handle handle-${handle}`}
-                          data-handle={handle}
-                        />
-                      ))}
-                    {/* After the handles, so a point on a corner or a side is pressed, not the handle. */}
-                    <i
-                      className={`area-point${isSelected && !small(box) ? '' : ' small'}${isSelected && tiny(box) ? ' tiny' : ''}`}
-                      style={pointStyle(box)}
-                      data-point-of={area.id}
-                      {...(isSelected
-                        ? { role: 'img', 'aria-label': `Point of ${area.title}` }
-                        : { 'aria-hidden': true })}
-                    />
-                  </div>
-                )
-              })}
+              {pictures}
+              {ordered.map((b) => boxOf(b, true))}
               {drawing && !clean && (
                 <div className="named-area-box drawing" style={placedStyle(drawing, size)} />
               )}
@@ -669,6 +692,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
           </FitPicture>
         )}
       </div>
+      {fullScreen(look, () => {})}
     </section>
   )
 }
