@@ -180,6 +180,11 @@ export const IMAGE_ACTIONS: readonly Action[] = [
     '/api/images/:id/fine-tunes/use',
     UseFineTuneBody,
   ),
+  images(
+    'close the line saying a fine-tune could not be put in the game',
+    'POST',
+    '/api/images/:id/fine-tunes/use/close',
+  ),
   asking(images('drop a fine-tune', 'DELETE', '/api/images/:id/fine-tunes/:n'), DELETES),
   images('mark a fine-tune as seen', 'POST', '/api/images/:id/fine-tunes/:n/seen'),
 ]

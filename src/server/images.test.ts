@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { startServer } from './index'
 import { createFakeUpscaler } from '../services/upscalerFake'
-import { encode, fish } from './test-support'
+import { encode, fish, gate, until } from './test-support'
 
 describe('the images routes', () => {
   const imagesRoot = tempRepo({
@@ -896,5 +896,119 @@ describe('the image copy route', () => {
     expect(v.takes.find((t: { n: number }) => t.n === copied.n)).toMatchObject({
       copiedFrom: { title: 'Hall', take: 1 },
     })
+  })
+})
+
+describe('the images routes while a fine-tune is put in the game (as-bypv)', () => {
+  const root = tempRepo({
+    'content-studio.json': projectJson({
+      images: {
+        from: { part: 'tts/{part}/images.json' },
+        clips: 'web/images',
+        manifest: 'web/images/manifest.json',
+        // Smaller than the listed size, so choosing enlarges it: where the test holds the use.
+        takeSize: { longSide: 256 },
+      },
+    }),
+    'tts/act1/images.json': [
+      {
+        id: 'inn',
+        title: 'Inn',
+        text: 'a low inn',
+        width: 320,
+        height: 200,
+        file: 'web/images/own.png',
+        patches: [{ id: 'door', title: 'The door', text: 'the door is gone' }],
+        areas: [{ id: 'sign', title: 'Sign' }],
+      },
+    ],
+    'content-studio/images/edits.json': {
+      style: { look: 'pixel art', keepOut: 'text', palette: ['#000000'] },
+      images: {},
+    },
+  })
+  mkdirSync(join(root, 'web/images'), { recursive: true })
+  writeFileSync(join(root, 'web/images/own.png'), fakePng(320, 200, 1))
+  const held = gate()
+  let enlarging = false
+  const upscaler = createFakeUpscaler()
+  const studio = startServer({
+    projectFile: join(root, 'content-studio.json'),
+    port: 0,
+    fish,
+    encode,
+    transcriber: null,
+    upscaler: {
+      upscale: async (...args) => {
+        enlarging = true
+        await held.opened
+        return upscaler.upscale(...args)
+      },
+    },
+    images: {
+      ready: () => ({ ok: true }),
+      installed: () => true,
+      generate: async (request) => ({
+        png: fakePng(request.width, request.height, request.seed),
+        seed: request.seed,
+      }),
+    },
+  })
+  afterAll(() => studio.stop(true))
+  const send = (method: string, path: string, body?: unknown) =>
+    fetch(new URL(`/api/images${path}`, studio.url), {
+      method,
+      headers: { origin: studio.url.origin, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+  const why = 'Fine-tune 1 is being put in the game. Wait for it to finish.'
+
+  it('refuses every change to the image, but not stopping, until it is done', async () => {
+    const view = async () => (await send('GET', '/inn/fine-tunes')).json()
+    await send('POST', '/inn/fine-tunes', { count: 1, words: 'Add a cat', area: null })
+    for (let i = 0; i < 400 && !(await view()).tunes.length; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    const going = send('POST', '/inn/fine-tunes/use', { n: 1 })
+    await until(() => enlarging)
+    const area = { x: 1, y: 1, width: 64, height: 64 }
+    const changes: [string, string, unknown?][] = [
+      ['POST', '/inn/takes', { count: 1 }],
+      ['POST', '/inn/choose', { n: 1 }],
+      ['POST', '/inn/unchoose'],
+      ['POST', '/inn/accept'],
+      ['POST', '/inn/unaccept'],
+      ['DELETE', '/inn/takes/1'],
+      ['POST', '/inn/copy', { from: 'other' }],
+      ['POST', '/inn/patches/remake', { count: 1, marks: {}, model: 'klein' }],
+      ['POST', '/inn/patches/keep', { patches: ['door'] }],
+      ['POST', '/inn/patches/door/takes', { count: 1, area, model: 'klein' }],
+      ['DELETE', '/inn/patches/door/takes/1'],
+      ['POST', '/inn/patches/door/choose', { n: 1 }],
+      ['POST', '/inn/patches/door/unchoose'],
+      ['POST', '/inn/fine-tunes', { count: 1, words: 'x', area: null }],
+      ['DELETE', '/inn/fine-tunes/1'],
+      ['POST', '/inn/fine-tunes/use', { n: 1 }],
+      ['PUT', '/inn/areas/sign', { box: area }],
+      ['PUT', '/inn/effects', { effects: {} }],
+      ['PUT', '/inn/zoom', { zoom: null }],
+      ['POST', '/bring-all'],
+    ]
+    for (const [method, path, body] of changes) {
+      const answer = await send(method, path, body)
+      expect([method, path, answer.status, await answer.json()]).toEqual([
+        method,
+        path,
+        409,
+        { ok: false, message: why, problems: [{ path: '', message: why }] },
+      ])
+    }
+    for (const path of ['/inn/stop', '/inn/patches/door/stop', '/inn/fine-tunes/stop']) {
+      expect((await send('POST', path)).status).toBe(200)
+    }
+    held.open()
+    expect((await going).status).toBe(200)
+    expect((await (await send('PUT', '/inn/zoom', { zoom: null })).json()).ok).toBe(true)
+    expect((await send('POST', '/inn/fine-tunes/use/close')).status).toBe(200)
   })
 })

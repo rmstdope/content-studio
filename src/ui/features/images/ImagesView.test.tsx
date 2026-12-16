@@ -1842,3 +1842,68 @@ describe('the jobs of an image’s page', () => {
     expect(asked.filter((a) => a.startsWith('POST') || a.startsWith('DELETE'))).toEqual([])
   })
 })
+
+describe('the line while a fine-tune is put in the game (as-bypv)', () => {
+  const image = { view: 'images', page: 'image', image: 'inn', from: 'act1' } as const
+  const tabsOf = (page: HTMLElement) => [...page.querySelectorAll('[role="tab"]')]
+  const press = (key: string) =>
+    act(() => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    })
+  const fineTunes = (over: object) => (client: InstanceType<typeof QueryClient>) =>
+    void client.setQueryData(['image-fine-tunes', 'inn'], {
+      ok: true,
+      picture: { kind: 'take', n: 1, width: 320, height: 200 },
+      maker: { ok: true },
+      models: {},
+      tunes: [],
+      making: [],
+      failed: [],
+      failedModels: [],
+      ...over,
+    })
+  const why = 'Fine-tune 2 is being put in the game. Wait for it to finish.'
+  const using = { id: 'a', n: 2, step: { kind: 'patch', patch: 2, of: 3 } }
+  const open = (over: object) => render(image, summary(), {}, null, false, {}, fineTunes(over))
+
+  it('stands under the tabs with the step, on every tab, and Make is off with why', () => {
+    const page = open({ using })
+    const line = page.querySelector('.put-line')!
+    expect(line.previousElementSibling?.previousElementSibling?.className).toBe('job-tabs')
+    expect(text(line.querySelector('strong'))).toBe('Putting Fine-tune 2 in the game…')
+    expect(text(line.querySelector('.notice-text span'))).toBe(
+      'Bringing patch 2 of 3 along. Making takes and changing this image wait until it is done.',
+    )
+    expect(text(page.querySelector('[data-put-said]'))).toBe('Putting Fine-tune 2 in the game…')
+    for (const label of ['Make 4 takes', 'Copy another image…'])
+      expect([label, button(page, label).getAttribute('data-why')]).toEqual([label, why])
+    press('2')
+    expect(tabsOf(page)[1]!.getAttribute('aria-selected')).toBe('true')
+    expect(page.querySelector('.put-line')!.closest('[hidden]')).toBeNull()
+  })
+
+  it('has a red line with why, what is still there and Close', async () => {
+    const asked: string[] = []
+    const real = globalThis.fetch
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      asked.push(`${init?.method ?? 'GET'} ${url}`)
+      return Response.json({ ok: true })
+    }) as typeof fetch
+    cleanups.push(() => (globalThis.fetch = real))
+    const page = open({ useFailed: { n: 2, reason: 'The model ran out of memory', base: 1 } })
+    const line = page.querySelector('.put-line')!
+    expect(text(line.querySelector('strong'))).toBe('Fine-tune 2 could not be put in the game.')
+    expect(text(line.querySelector('.notice-text span'))).toBe(
+      'The model ran out of memory. Take 1 is still in the game, and Fine-tune 2 is still here.',
+    )
+    expect(button(page, 'Make 4 takes').getAttribute('data-why') ?? '').not.toContain('being put')
+    await act(async () => button(page, 'Close').click())
+    await flush()
+    expect(asked).toContain('POST /api/images/inn/fine-tunes/use/close')
+  })
+
+  it('is not there when nothing is being put in', () => {
+    const page = open({})
+    expect(page.querySelector('.put-line')).toBeNull()
+  })
+})

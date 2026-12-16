@@ -18,6 +18,7 @@ import { studioAction } from '../../studioStopped'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register({ url: 'http://localhost/' })
 const isOff = (element: Element) => element.getAttribute('aria-disabled') === 'true'
+const { ImageBusyProvider } = await import('./ImageBusy')
 const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
@@ -112,6 +113,8 @@ interface Options {
   lookError?: string
   /** The takes are still being read. */
   takesPending?: boolean
+  /** Why the image cannot be changed now. */
+  busy?: string
 }
 
 /** Renders the panel for an image of 320 x 200 with these areas; gives what was saved. */
@@ -165,7 +168,15 @@ async function render(areas: AreaRow[], options: Options = {}) {
         createElement(
           QueryClientProvider,
           { client },
-          createElement(JobOpenProvider, { value: open }, createElement(NamedAreasPanel, { row })),
+          createElement(
+            ImageBusyProvider,
+            { value: options.busy ?? null },
+            createElement(
+              JobOpenProvider,
+              { value: open },
+              createElement(NamedAreasPanel, { row }),
+            ),
+          ),
         ),
       )
     })
@@ -1688,5 +1699,19 @@ describe('the Named areas tab’s picture in full screen (as-zz1t)', () => {
     const screen = await full()
     expect(screen.overlay()).toBeNull()
     expect(host.textContent).not.toContain('full screen')
+  })
+})
+
+describe('while a fine-tune is put in the game (as-bypv)', () => {
+  const busyWhy = 'Fine-tune 2 is being put in the game. Wait for it to finish.'
+
+  it('has the rows off with the reason, and draws nothing', async () => {
+    const { host, puts, stage } = await render([area('a', { placed: true })], {
+      chosenTake: 2,
+      busy: busyWhy,
+    })
+    expect(host.querySelector<HTMLButtonElement>('.named-areas button')!.dataset.why).toBe(busyWhy)
+    if (stage) await drag(stage, [10, 10], [100, 80])
+    expect(puts).toEqual([])
   })
 })

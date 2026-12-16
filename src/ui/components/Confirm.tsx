@@ -14,6 +14,7 @@ export function Confirm({
   back = 'Back to the audition',
   onBack,
   backDisabled = false,
+  focusBack = false,
   children,
 }: {
   title: string
@@ -28,6 +29,8 @@ export function Confirm({
   onBack: () => void
   /** Whether the button that goes back is off, while something is being done. */
   backDisabled?: boolean
+  /** Gives the button that goes back the focus, when going on loses something. */
+  focusBack?: boolean
   children: ReactNode
 }) {
   const panel = useRef<HTMLElement>(null)
@@ -55,6 +58,7 @@ export function Confirm({
         <button
           className="btn btn-ghost"
           type="button"
+          autoFocus={focusBack}
           onClick={onBack}
           {...off(backDisabled && 'Wait for the current change to finish.')}
         >

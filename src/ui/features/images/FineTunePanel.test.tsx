@@ -26,6 +26,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { FineTunePanel } = await import('./FineTunePanel')
 const { JobOpenProvider } = await import('./ImageJobTabs')
 const { IMAGES_LOCK_WHY } = await import('../../imagesText')
+const { ImageBusyProvider } = await import('./ImageBusy')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -72,7 +73,7 @@ async function render(
   takes: () => unknown = () => ({}),
   open = true,
   image: { width: number; height: number } = { width: 1024, height: 576 },
-  extra: { row?: () => Partial<ImageRow>; onRemake?: () => void } = {},
+  extra: { row?: () => Partial<ImageRow>; onRemake?: () => void; busy?: () => string | null } = {},
 ) {
   const sent: { method: string; path: string; body: unknown }[] = []
   globalThis.fetch = (async (path: string, init?: RequestInit) => {
@@ -104,17 +105,21 @@ async function render(
         { client },
         createElement(WhyTip),
         createElement(
-          JobOpenProvider,
-          { value: open },
-          createElement(FineTunePanel, {
-            // Read again on every rendering, so a test can change what the row says.
-            row: Object.defineProperties({ id: 'inn', ...image } as ImageRow, {
-              chosen: { get: () => extra.row?.().chosen ?? chosenOf(true, 3) },
-              patches: { get: () => extra.row?.().patches ?? [] },
+          ImageBusyProvider,
+          { value: extra.busy?.() ?? null },
+          createElement(
+            JobOpenProvider,
+            { value: open },
+            createElement(FineTunePanel, {
+              // Read again on every rendering, so a test can change what the row says.
+              row: Object.defineProperties({ id: 'inn', ...image } as ImageRow, {
+                chosen: { get: () => extra.row?.().chosen ?? chosenOf(true, 3) },
+                patches: { get: () => extra.row?.().patches ?? [] },
+              }),
+              clock,
+              onRemake: extra.onRemake,
             }),
-            clock,
-            onRemake: extra.onRemake,
-          }),
+          ),
         ),
       ),
     )
@@ -1588,5 +1593,174 @@ describe('the Fine-tune tab’s picture in full screen (as-zz1t)', () => {
     const screen = await full()
     expect(screen.overlay()).toBeNull()
     expect(text(host)).not.toContain('full screen')
+  })
+})
+
+describe('choosing a fine-tune while others are being made (as-bypv)', () => {
+  const making = (n: number) => ({
+    n,
+    state: 'waiting' as const,
+    elapsed: 0,
+    expected: 30,
+    model: 'klein' as const,
+  })
+  const question = (host: Element) => host.querySelector('[role="alertdialog"]')
+  const used = { status: 200, body: { ok: false, message: 'no' } }
+  const three = () => view({ tunes: [tune(1), tune(2)], making: [making(3), making(4)] })
+
+  it('asks in place of the Drop and Choose row, with the safe button focused', async () => {
+    const { host, sent } = await render(three, used)
+    await act(async () => button(host, 'Choose C')!.click())
+    await settle()
+    expect(text(question(host))).toContain('Choose Fine-tune 2 now?')
+    expect(text(question(host))).toContain(
+      'Fine-tunes 3 and 4 are still being made. They will be stopped and lost. Fine-tune 1 goes too: choosing one clears the others.',
+    )
+    expect(button(host, 'Choose C')).toBeUndefined()
+    expect(document.activeElement).toBe(button(host, 'Keep making them')!)
+    for (const name of ['c', 'd', 'z']) await key(document.body, name)
+    expect(sent.filter((s) => !s.path.endsWith('/seen'))).toEqual([])
+  })
+
+  it('goes back on Esc with focus on Choose, and nothing is sent', async () => {
+    const { host, sent } = await render(three, used)
+    await key(document.body, 'c')
+    await settle()
+    await key(document.body, 'Escape')
+    await settle()
+    expect(question(host)).toBeNull()
+    expect(document.activeElement).toBe(button(host, 'Choose C')!)
+    expect(sent.filter((s) => s.path.endsWith('/use'))).toEqual([])
+  })
+
+  it('chooses on agreeing', async () => {
+    const { host, sent } = await render(three, used)
+    await act(async () => button(host, 'Choose C')!.click())
+    await act(async () => button(host, 'Choose Fine-tune 2')!.click())
+    await settle()
+    expect(sent.find((s) => s.path.endsWith('/use'))?.body).toEqual({ n: 2 })
+    expect(question(host)).toBeNull()
+  })
+
+  it('follows those that finish while it is open', async () => {
+    let now = three()
+    const { host, client } = await render(() => now, used)
+    await act(async () => button(host, 'Choose C')!.click())
+    now = view({ tunes: [tune(1), tune(2), tune(3)], making: [making(4)] })
+    await act(async () => client.invalidateQueries())
+    await settle()
+    expect(text(question(host))).toContain(
+      'Fine-tune 4 is still being made. It will be stopped and lost. Fine-tunes 1 and 3 go too',
+    )
+    now = view({ tunes: [tune(1), tune(2), tune(3), tune(4)] })
+    await act(async () => client.invalidateQueries())
+    await settle()
+    expect(text(question(host))).toContain(
+      'Fine-tunes 3 and 4 are finished now. They will be lost.',
+    )
+    expect(button(host, 'Keep them')).toBeDefined()
+  })
+
+  it('asks nothing with none being made', async () => {
+    const { host, sent } = await render(() => view({ tunes: [tune(1)] }), used)
+    await act(async () => button(host, 'Choose C')!.click())
+    await settle()
+    expect(question(host)).toBeNull()
+    expect(sent.find((s) => s.path.endsWith('/use'))).toBeDefined()
+  })
+})
+
+describe('while a fine-tune is put in the game (as-bypv)', () => {
+  const why = 'Fine-tune 1 is being put in the game. Wait for it to finish.'
+  const reason = (element: Element | undefined) => element?.getAttribute('data-why')
+
+  it('turns off what would change the image, with the reason, and leaves looking and writing', async () => {
+    const { host, sent } = await render(
+      () => view({ tunes: [tune(1), tune(2)] }),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { busy: () => why },
+    )
+    await type(wordsBox(host), 'Add a lamp')
+    for (const name of ['Make 4 fine-tunes', 'Choose C', 'Drop D'])
+      expect([name, reason(button(host, name))]).toEqual([name, why])
+    expect(reason(host.querySelector('select.takes-count') ?? undefined)).toBe(why)
+    expect(isOff(button(host, 'Before / after S')!)).toBe(false)
+    for (const name of ['c', 'd', 'z']) await key(document.body, name)
+    expect(sent.filter((s) => !s.path.endsWith('/seen'))).toEqual([])
+  })
+
+  const answer = {
+    ok: true as const,
+    take: 4,
+    from: 3,
+    carried: { areas: 0, patches: 0 },
+    behind: [],
+    behindChanges: [],
+    actStyleChange: null,
+    actName: '',
+    actStyleNames: null,
+    accepted: false,
+  }
+
+  it('shows the green line to a page that watched it, though it did not ask', async () => {
+    let now = view({ using: { id: 'a', n: 1, step: { kind: 'size' } } })
+    const { host, client } = await render(() => now)
+    expect(host.querySelector('.came-notice')).toBeNull()
+    now = view({
+      picture: { kind: 'take', n: 4, width: 1024, height: 576 },
+      used: { id: 'a', from: 'take-3', answer },
+    })
+    await act(async () => client.invalidateQueries())
+    await settle()
+    expect(text(host.querySelector('.came-notice'))).toContain('Take 4 is in the game now.')
+  })
+
+  it('keeps the words written after Choose, and clears those that were there', async () => {
+    for (const touched of [false, true]) {
+      let release = () => {}
+      const held = new Promise<void>((resolve) => (release = resolve))
+      const { host } = await render(() => view({ tunes: [tune(1)] }))
+      const served = globalThis.fetch
+      globalThis.fetch = (async (path: string, init?: RequestInit) => {
+        if (!String(path).endsWith('/use')) return served(path, init)
+        await held
+        return Response.json(answer)
+      }) as unknown as typeof fetch
+      await type(wordsBox(host), 'Add a lamp')
+      await act(async () => button(host, 'Choose C')!.click())
+      if (touched) await type(wordsBox(host), 'Add two lamps')
+      release()
+      await settle()
+      expect(wordsBox(host).value).toBe(touched ? 'Add two lamps' : '')
+    }
+  })
+
+  it('gives the green line once, so a late read of the put leaves Undo accept undone', async () => {
+    const using = view({ using: { id: 'a', n: 1, step: { kind: 'size' } } })
+    const done = view({
+      picture: { kind: 'take', n: 4, width: 1024, height: 576 },
+      used: {
+        id: 'a',
+        from: 'take-3',
+        answer: { ...answer, accepted: true, behind: ['the words'] },
+      },
+    })
+    let now = using
+    const { host, client } = await render(() => now, { status: 200, body: { ok: true } })
+    const read = async (next: typeof now) => {
+      now = next
+      await act(async () => client.invalidateQueries())
+      await settle()
+    }
+    await read(done)
+    await act(async () => button(host, 'Undo accept')!.click())
+    await settle()
+    expect(button(host, 'Undo accept')).toBeUndefined()
+    await read(using)
+    await read(done)
+    expect(button(host, 'Undo accept')).toBeUndefined()
   })
 })

@@ -13,6 +13,7 @@ import { fakeFullScreen } from '../../../../test/fullScreen'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
 const isOff = (element: Element) => element.getAttribute('aria-disabled') === 'true'
+const { ImageBusyProvider } = await import('./ImageBusy')
 const { act, createElement, useState } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
@@ -119,6 +120,7 @@ async function show(
   prompt?: ReturnType<typeof createElement>,
   answer: unknown = { ok: true },
   copyGroups: CopyGroup[] = [],
+  busy: string | null = null,
 ) {
   const calls: { url: string; method: string; body: unknown }[] = []
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
@@ -144,12 +146,16 @@ async function show(
         createElement(
           QueryClientProvider,
           { client },
-          createElement(TakesSection, {
-            row: { ...row, ...rowFields({ ...over, ...now }) },
-            prompt,
-            active,
-            copyGroups,
-          }),
+          createElement(
+            ImageBusyProvider,
+            { value: busy },
+            createElement(TakesSection, {
+              row: { ...row, ...rowFields({ ...over, ...now }) },
+              prompt,
+              active,
+              copyGroups,
+            }),
+          ),
         ),
       ),
     )
@@ -2731,5 +2737,26 @@ describe('what stands for a take’s game version (as-zz1t)', () => {
       error: false,
       message: '',
     })
+  })
+})
+
+describe('while a fine-tune is put in the game (as-bypv)', () => {
+  const busyWhy = 'Fine-tune 2 is being put in the game. Wait for it to finish.'
+
+  it('has every control that changes the image off with the reason, and the keys do nothing', async () => {
+    const s = await show(
+      view({ takes: [take(1, { chosen: true }), take(2)] }),
+      { chosenTake: 1 },
+      undefined,
+      { ok: true },
+      [],
+      busyWhy,
+    )
+    for (const name of ['Make 4 takes', 'Copy another image…', 'Un-choose', 'Drop', 'Choose'])
+      expect([name, s.button(name).dataset.why]).toEqual([name, busyWhy])
+    expect(s.container.querySelector('select')!.getAttribute('data-why')).toBe(busyWhy)
+    await s.key('c')
+    await s.key('d')
+    expect(s.calls.filter((c) => c.method !== 'GET' && !c.url.endsWith('/seen'))).toEqual([])
   })
 })

@@ -1,4 +1,5 @@
 import { fieldOwnsKeys, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
+import { useImageBusy } from './ImageBusy'
 import { WholeMarkLink } from './WholeMarkLink'
 import { useWorkbenchMark } from './useWorkbenchMark'
 import { wholeKeyText } from '../../wholeMark'
@@ -244,6 +245,8 @@ export function PatchWorkbench({
   model: EditModelId
   onModel: (model: EditModelId) => void
 }) {
+  // While a fine-tune is being put in the game, nothing that would be lost can be done.
+  const put = useImageBusy()
   const make = useMakePatchTakes(imageId, patchId)
   const stop = useStopPatchTakes(imageId, patchId)
   const choose = useChoosePatchTake(imageId, patchId)
@@ -393,11 +396,13 @@ export function PatchWorkbench({
   const hasTakes = takes.length > 0 || busy
   const modelHere = view.models[model] === 'whole'
   const absentLine = modelHere ? null : EDIT_SETUP_LINE
-  const menuWhy = patchMenuWhy({
-    makerMessage: view.maker.ok ? null : view.maker.message,
-    making: busy || make.isPending,
-    savingWords: waitingForWords,
-  })
+  const menuWhy =
+    put ??
+    patchMenuWhy({
+      makerMessage: view.maker.ok ? null : view.maker.message,
+      making: busy || make.isPending,
+      savingWords: waitingForWords,
+    })
   const makeWhy = patchMakeWhy({
     makerMessage: view.maker.ok ? null : view.maker.message,
     modelName: editModel(model).name,
@@ -408,8 +413,8 @@ export function PatchWorkbench({
     savingWords: waitingForWords,
   })
   const stackWhy = stack && stack.kind !== 'on' ? stack.text : false
-  const canChange = !choose.isPending && !drop.isPending
-  const changeWhy = WAIT_FOR_CHANGE
+  const canChange = !put && !choose.isPending && !drop.isPending
+  const changeWhy = put ?? WAIT_FOR_CHANGE
   const canChoose = canChange && lookError === null && shown !== null && shown.look !== 'bringing'
   const chooseWhy = !canChange ? changeWhy : lookError !== null ? STYLE_BROKEN_WHY : BRINGING_WHY
   const overlaid = showing ? shown : null
@@ -522,6 +527,7 @@ export function PatchWorkbench({
           className="btn btn-primary"
           type="button"
           autoFocus
+          {...off(put)}
           onClick={() => {
             const ask = onTop
             setOnTop(null)
@@ -553,7 +559,7 @@ export function PatchWorkbench({
           className="btn btn-primary"
           type="button"
           autoFocus
-          {...off(unchoose.isPending && WAIT_FOR_CHANGE)}
+          {...off(put, unchoose.isPending && WAIT_FOR_CHANGE)}
           onClick={() =>
             unchoose.mutate(undefined, {
               onSuccess: (answer) => {
@@ -825,6 +831,7 @@ export function PatchWorkbench({
                 type="button"
                 className="btn"
                 {...off(
+                  put,
                   !view.maker.ok && view.maker.message,
                   view.models[f.model] !== 'whole' && modelMissingWhy(editModel(f.model).name),
                   make.isPending && WAIT_FOR_CHANGE,
@@ -862,7 +869,7 @@ export function PatchWorkbench({
             <button
               type="button"
               className="btn btn-primary"
-              {...off(stackWhy, makeWhy)}
+              {...off(put, stackWhy, makeWhy)}
               ref={makeButton}
               onClick={() => {
                 if (!marked) return

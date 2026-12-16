@@ -20,6 +20,7 @@ import {
 } from '../../api'
 import { off } from '../../off'
 import { modelMissingWhy, WAIT_FOR_CHANGE } from '../../imagesText'
+import { useImageBusy } from './ImageBusy'
 import { useStopFocus } from '../../components/useStopFocus'
 import {
   bothSentence,
@@ -76,6 +77,7 @@ export function RemakeLine({
   onKeep: (ids: string[]) => void
 }) {
   const [count, setCount] = useState(2)
+  const put = useImageBusy()
   // The red line when the press started nothing, null when none shows.
   const [failed, setFailed] = useState<string | null>(null)
   useClearedStoppedLine(failed, () => setFailed(null))
@@ -181,7 +183,7 @@ export function RemakeLine({
       className="btn"
       type="button"
       data-keep=""
-      {...off(keeping && WAIT_FOR_CHANGE)}
+      {...off(put, keeping && WAIT_FOR_CHANGE)}
       onClick={() => onKeep(painted.map((p) => p.id))}
     >
       {keepLabel(
@@ -278,11 +280,13 @@ export function RemakeLine({
           downloads={view.models}
           failed={view.remake.failedModels}
           label="Model for the new takes of each patch"
+          why={put}
         />
         <select
           className="takes-count"
           aria-label="Takes of each patch"
           value={count}
+          {...off(put)}
           onChange={(event) => setCount(Number(event.target.value))}
         >
           {[1, 2, 3, 4].map((n) => (
@@ -296,6 +300,7 @@ export function RemakeLine({
           type="button"
           data-remake=""
           {...off(
+            put,
             blocked,
             !modelHere && modelMissingWhy(editModel(model).name),
             make.isPending && WAIT_FOR_CHANGE,

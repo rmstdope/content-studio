@@ -61,6 +61,8 @@ export interface MovementPatch {
 
 /** What the Patches and Effects groups show and change, the same in the side column and in full screen. */
 export interface MotionControlsProps {
+  /** Why the image cannot be changed now: every effect, spot and zoom control is off with it; else null. */
+  busy?: string | null
   /** What the first group, "Picture", holds; false leaves the group out. */
   picture?: ReactNode
   /** The small mark beside a patch's switch, by patch id. */
@@ -168,11 +170,13 @@ function SpotLine({
   }
   const drawing = spot?.drawing === type.type
   const other = spot?.drawing != null && !drawing
-  const why = spot
-    ? other
-      ? finishFirst(props.effects[spot.drawing!]?.title ?? spot.drawing!)
-      : spot.why
-    : false
+  const why = props.busy
+    ? props.busy
+    : spot
+      ? other
+        ? finishFirst(props.effects[spot.drawing!]?.title ?? spot.drawing!)
+        : spot.why
+      : false
   const link = (label: string, press: () => void) => (
     <button
       type="button"
@@ -204,7 +208,7 @@ function SpotLine({
         {undone && <span className="movement-spot-note">{SPOT_WORDS.removed}</span>}
         {undone && link(SPOT_WORDS.undo, () => spot.onUndo(type))}
       </p>
-      {links && why && <p className="movement-spot-why muted">{why}</p>}
+      {links && why && !props.busy && <p className="movement-spot-why muted">{why}</p>}
       {spot?.leftOut === type.type && <p className="movement-spot-why">{SPOT_WORDS.leftOut}</p>}
     </div>
   )
@@ -259,7 +263,10 @@ function SettingSlider({
   format = valueText,
   onChange,
   onCommit,
+  why,
 }: {
+  /** Why the slider cannot be moved, or nothing when it can. */
+  why?: string | null | undefined
   setting: EffectSetting
   value: number
   /** The value as the output shows it. */
@@ -280,16 +287,18 @@ function SettingSlider({
         max={setting.max}
         step={setting.step}
         value={value}
+        {...off(why)}
         onPointerDown={() => (down.current = true)}
         onPointerUp={() => {
           down.current = false
-          onCommit()
+          if (!why) onCommit()
         }}
         onPointerCancel={() => {
           down.current = false
-          onCommit()
+          if (!why) onCommit()
         }}
         onChange={(event) => {
+          if (why) return
           onChange(clampSetting(setting, Number(event.target.value)))
           if (!down.current) onCommit()
         }}
@@ -346,7 +355,7 @@ function EffectRow({
         <Switch
           label={type.title}
           checked={on}
-          why={why}
+          why={props.busy ?? why}
           inputRef={switchRef}
           onChange={(next) => props.onEffect(type, next)}
         />
@@ -357,7 +366,9 @@ function EffectRow({
           <button
             type="button"
             className="btn movement-reset"
+            {...off(props.busy)}
             onClick={() => {
+              if (props.busy) return
               props.onReset(type)
               handFocusOn(() => switchRef.current)
             }}
@@ -374,6 +385,7 @@ function EffectRow({
           <SettingSlider
             key={setting.id}
             setting={setting}
+            why={props.busy}
             value={values[setting.id]!}
             onChange={(value) => props.onSetting(type, setting, value)}
             onCommit={props.onCommit}
@@ -399,7 +411,9 @@ function EffectRow({
               className="takes-count"
               ref={menu}
               value={current}
+              {...off(props.busy)}
               onChange={(event) => {
+                if (props.busy) return
                 const [how, ...id] = event.target.value.split(':')
                 props.onTie(
                   type,
@@ -572,7 +586,7 @@ function ZoomGroup(props: MotionControlsProps) {
         <Switch
           label={ZOOM_WORDS.switch}
           checked={values.on}
-          why={false}
+          why={props.busy ?? false}
           inputRef={switchRef}
           onChange={props.onZoomOn}
         />
@@ -580,7 +594,9 @@ function ZoomGroup(props: MotionControlsProps) {
           <button
             type="button"
             className="link-button movement-reset movement-zoom-reset"
+            {...off(props.busy)}
             onClick={() => {
+              if (props.busy) return
               props.onZoomReset()
               handFocusOn(() => switchRef.current)
             }}
@@ -601,6 +617,7 @@ function ZoomGroup(props: MotionControlsProps) {
         ZOOM_SLIDERS.map(({ which, title, format, min, max, step }) => (
           <SettingSlider
             key={which}
+            why={props.busy}
             setting={{ id: which, title, min, max, step, default: GAME_ZOOM[which] }}
             value={values[which]}
             format={format}
@@ -617,7 +634,7 @@ function ZoomGroup(props: MotionControlsProps) {
       {zoomStatus === 'failed' && (
         <p role="alert" className="movement-save-failed">
           {unlessStopped(props.zoomWhy, ZOOM_WORDS.saveFailed)}{' '}
-          <button type="button" className="btn" onClick={props.onZoomRetry}>
+          <button type="button" className="btn" {...off(props.busy)} onClick={props.onZoomRetry}>
             {MOVEMENT_WORDS.tryAgain}
           </button>
         </p>
@@ -692,7 +709,12 @@ function EffectsGroup(props: MotionControlsProps) {
             <li key={type} className="movement-effect movement-effect-gone">
               <div className="movement-effect-head">
                 <strong>{nameOf(type)}</strong>
-                <button type="button" className="btn" onClick={() => props.onRemove(type)}>
+                <button
+                  type="button"
+                  className="btn"
+                  {...off(props.busy)}
+                  onClick={() => !props.busy && props.onRemove(type)}
+                >
                   {EFFECT_WORDS.remove}
                 </button>
               </div>
@@ -707,7 +729,7 @@ function EffectsGroup(props: MotionControlsProps) {
             props.effectsWhy,
             props.failedSpot ? SPOT_WORDS.saveFailed : EFFECT_WORDS.saveFailed,
           )}{' '}
-          <button type="button" className="btn" onClick={props.onRetry}>
+          <button type="button" className="btn" {...off(props.busy)} onClick={props.onRetry}>
             {MOVEMENT_WORDS.tryAgain}
           </button>
         </p>

@@ -538,17 +538,36 @@ export function useMarkPatchTakeSeen(imageId: string, patchId: string) {
   }))
 }
 
-/** The fine-tunes of an image's picture in the game; polled while any is being made. */
+/** Where the cache keeps the fine-tune this window has asked to put in the game, until answered. */
+const askedKey = (imageId: string) => ['image-fine-tune-asked', imageId]
+
+/** The number of the fine-tune this window has asked to put in the game and has no answer about; null when none. */
+export function useAskedFineTune(imageId: string): number | null {
+  return useQuery({
+    queryKey: askedKey(imageId),
+    queryFn: () => null,
+    enabled: false,
+    initialData: null as number | null,
+  }).data
+}
+
+/** The fine-tunes of an image's picture in the game; polled while any is being made or put in. */
 export function useFineTunes(imageId: string) {
+  const asked = useAskedFineTune(imageId) !== null
   return useQuery({
     queryKey: ['image-fine-tunes', imageId],
+    // A page of no image (an act's) asks for none.
+    ...(imageId === '' && { enabled: false }),
     queryFn: () =>
       getJson<FineTunesView | ProjectFailure>(
         `/api/images/${encodeURIComponent(imageId)}/fine-tunes`,
       ),
     refetchInterval: (query) => {
       const view = query.state.data
-      return view && 'making' in view && view.making.length > 0 ? 1000 : false
+      return asked ||
+        (view && 'making' in view && (view.making.length > 0 || view.elsewhere || view.using))
+        ? 1000
+        : false
     },
   })
 }
@@ -562,11 +581,14 @@ function useFineTuneChange<Input, Answer>(
   imageId: string,
   request: (input: Input) => { path: string; method: string; body?: unknown },
   used = false,
+  /** Told the request goes; answers what to tell once the studio has answered it. */
+  asking?: (input: Input) => () => void,
 ) {
   const client = useQueryClient()
   return useStudioMutation({
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
+      const answered = asking?.(input)
       const response = await fetchStudio(
         `/api/images/${encodeURIComponent(imageId)}/fine-tunes${path}`,
         {
@@ -579,7 +601,7 @@ function useFineTuneChange<Input, Answer>(
           // Marking a take seen shows no line of its own.
           silent: path.endsWith('/seen'),
         },
-      )
+      ).finally(answered)
       if (!response.ok && response.status !== 409) {
         throw new Error(`changing the fine-tunes answered ${response.status}`)
       }
@@ -632,11 +654,21 @@ export function useMarkFineTuneSeen(imageId: string) {
 
 /** Uses a fine-tune: it becomes the image's next take, chosen. */
 export function useUseFineTune(imageId: string) {
+  const client = useQueryClient()
   return useFineTuneChange<number, UseFineTuneAnswer>(
     imageId,
     (n) => ({ path: '/use', method: 'POST', body: { n } }),
     true,
+    (n) => {
+      client.setQueryData(askedKey(imageId), n)
+      return () => client.setQueryData(askedKey(imageId), null)
+    },
   )
+}
+
+/** Closes the line saying a fine-tune could not be put in the game. */
+export function useCloseNotPut(imageId: string) {
+  return useFineTuneChange<void, unknown>(imageId, () => ({ path: '/use/close', method: 'POST' }))
 }
 
 /** Where images keep their takes' queries, for the hooks every medium with takes shares. */

@@ -9,6 +9,7 @@ import {
   tieOf,
 } from '../../../core/imagePatches'
 import type { ImageRow, PatchRow } from '../../../core/images'
+import { useImageBusy } from './ImageBusy'
 import { off } from '../../off'
 import { WAIT_FOR_CHANGE } from '../../imagesText'
 import { Problems } from '../../components/Problems'
@@ -103,6 +104,7 @@ function PatchBody({
 }) {
   const save = useSetImagePatchWords(imageId, patch.id)
   const compare = useImagePatchCompare(imageId, patch.id)
+  const busy = useImageBusy()
   const field = useRef<HTMLTextAreaElement>(null)
   const saveNow = useRef<SaveWordsNow>(null)
   const settle = (choice: 'keep' | 'game') =>
@@ -191,7 +193,7 @@ function PatchBody({
           <button
             type="button"
             className="link-button"
-            {...off(earlier.keeping && WAIT_FOR_CHANGE)}
+            {...off(busy, earlier.keeping && WAIT_FOR_CHANGE)}
             onClick={earlier.onKeep}
           >
             Keep it as it is

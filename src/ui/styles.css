@@ -2742,6 +2742,41 @@ button.cue-chip[aria-expanded='true'] {
   align-items: center;
 }
 
+/* The line under an image's tabs while a fine-tune is put in the game, or when it could not be. */
+.put-line {
+  flex-wrap: wrap;
+}
+
+.put-line .notice-text {
+  min-width: 210px;
+}
+
+.put-line-working {
+  border-color: var(--own-line);
+  background: var(--own-bg);
+  color: var(--text-soft);
+}
+
+.put-line-working strong {
+  color: var(--own-ink);
+}
+
+.put-spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--own-ink);
+  border-radius: 50%;
+  animation: put-turn 0.8s linear infinite;
+}
+
+@keyframes put-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .notice-warn {
   background: var(--warn-bg);
   border-color: var(--warn-line);
@@ -6238,6 +6273,11 @@ textarea[aria-disabled='true'][data-why] {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* The question stands where Drop and Choose were, across the row. */
+.fine-bar.fine-ask {
+  display: block;
+}
 .fine-caption {
   display: flex;
   align-items: center;
@@ -7154,6 +7194,10 @@ textarea[aria-disabled='true'][data-why] {
   animation-delay: 0.4s;
 }
 @media (prefers-reduced-motion: reduce) {
+  .put-spinner {
+    animation: none;
+  }
+
   .scene-eq i {
     animation: none;
     height: 8px;

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { beingPutText } from '../../../core/imageFineTunes'
 import {
   acceptableReasons,
   type ImageRow,
@@ -10,7 +12,6 @@ import { PageHeader } from '../../components/PageHeader'
 import { Problems } from '../../components/Problems'
 import {
   useAcceptImageChange,
-  useFineTunes,
   useImageCompare,
   useImagePatches,
   useImageTakes,
@@ -28,6 +29,8 @@ import { ActStyleMenu } from './ActStyleMenu'
 import { ActLinks } from './ActLinks'
 import { ImageJobTabs, JobOpenProvider } from './ImageJobTabs'
 import { NamedAreasPanel } from './NamedAreasPanel'
+import { ImageBusyProvider, useImageBusy, usePutting } from './ImageBusy'
+import { PutLine } from './PutLine'
 import { FineTunePanel } from './FineTunePanel'
 import { GamePatchesPanel } from './GamePatchesPanel'
 import { MovementPanel } from './MovementPanel'
@@ -60,6 +63,7 @@ function OutOfDateNotice({
   change: ActStyleNames | null
 }) {
   const accept = useAcceptImageChange(row.id)
+  const busy = useImageBusy()
   const canAccept = acceptableReasons(row.reasons)
   return (
     <section className="notice notice-warn">
@@ -91,7 +95,7 @@ function OutOfDateNotice({
           <button
             className="btn"
             type="button"
-            {...off(accept.isPending && WAIT_FOR_CHANGE)}
+            {...off(busy, accept.isPending && WAIT_FOR_CHANGE)}
             onClick={() => accept.mutate()}
           >
             Accept
@@ -125,15 +129,28 @@ export function ImagePage({
   const [focusRemake, setFocusRemake] = useState<string | null>(null)
   const [effectsOn, setEffectsOn] = useState<number | null>(null)
   const takesView = useImageTakes(row.id).data
-  const tunesView = useFineTunes(row.id).data
+  const put = usePutting(row.id)
+  const tunesView = put.view
+  const busy = put.putting && beingPutText(put.putting.n)
+  // Once it is over, what the image has is read again, also in a window that did not ask.
+  const client = useQueryClient()
+  const wasPutting = useRef(false)
+  useEffect(() => {
+    if (wasPutting.current && !busy) {
+      for (const key of ['image-takes', 'image-patches'])
+        void client.invalidateQueries({ queryKey: [key, row.id] })
+      void client.invalidateQueries({ queryKey: ['image-making'] })
+      void client.invalidateQueries({ queryKey: ['project'] })
+    }
+    wasPutting.current = !!busy
+  }, [busy, client, row.id])
   const patchesView = useImagePatches(row.id).data
   const chosen = imageChosen(row, takesView, patchesView)
   const tabs = imageJobTabs({
     row,
     makingTakes: !!takesView && 'making' in takesView && takesView.making.length > 0,
-    newFineTunes:
-      tunesView && 'tunes' in tunesView ? tunesView.tunes.filter((t) => t.isNew).length : 0,
-    makingFineTunes: !!tunesView && 'making' in tunesView && tunesView.making.length > 0,
+    newFineTunes: tunesView?.tunes.filter((t) => t.isNew).length ?? 0,
+    makingFineTunes: !!tunesView && tunesView.making.length > 0,
     makingPatches:
       !!patchesView &&
       'patches' in patchesView &&
@@ -167,7 +184,7 @@ export function ImagePage({
     href: routeHref({ view: 'images', page: 'image', image: r.id, from: act.id }),
   }))
   return (
-    <>
+    <ImageBusyProvider value={busy}>
       <PageHeader
         title={
           <>
@@ -250,6 +267,7 @@ export function ImagePage({
         </section>
       )}
       <ImageJobTabs tabs={tabs} open={job} onOpen={setJob} />
+      <PutLine imageId={row.id} {...put} />
       <Job job="make" open={job}>
         <TakesSection
           active={job === 'make'}
@@ -337,6 +355,6 @@ export function ImagePage({
           onEffectsOn={setEffectsOn}
         />
       </Job>
-    </>
+    </ImageBusyProvider>
   )
 }

@@ -75,6 +75,7 @@ const ASKS_NOTHING = [
   'POST /api/images/:id/fine-tunes/stop',
   // Empties the fine-tune board, deleting the other fine-tunes; the page doesn't ask either.
   'POST /api/images/:id/fine-tunes/use',
+  'POST /api/images/:id/fine-tunes/use/close',
   'POST /api/images/:id/fine-tunes/:n/seen',
   'POST /api/effects/refresh',
   'PATCH /api/effects/:id',

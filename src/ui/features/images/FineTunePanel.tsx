@@ -5,6 +5,8 @@ import { WholeMarkLink } from './WholeMarkLink'
 import { useWorkbenchMark } from './useWorkbenchMark'
 import { useJobOpen } from './ImageJobTabs'
 import { FitPicture } from './FitPicture'
+import { useImageBusy } from './ImageBusy'
+import { Confirm } from '../../components/Confirm'
 import { LookBox, useFullScreenLook } from './useFullScreenLook'
 import { ChangeBadge, ChangeNote } from './MarkTag'
 import { HistoryMenu } from './HistoryMenu'
@@ -12,6 +14,7 @@ import { browserClock, type DelayClock } from '../../delayClock'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   cameAlongLine,
+  chooseNowQuestion,
   fineTuneHistory,
   shortened,
   type FineTuneFailedView,
@@ -214,6 +217,8 @@ export function FineTunePanel({
   const takesQuery = useImageTakes(row.id)
   const seen = useMarkFineTuneSeen(row.id)
   const jobOpen = useJobOpen()
+  // While a fine-tune is being put in the game, nothing that would be lost can be done.
+  const put = useImageBusy()
   const [words, setWords] = useState('')
   // The mark belongs to the picture it was dragged on; another picture has none.
   const [marked, setMarked] = useState<{ picture: string; area: PatchArea } | null>(null)
@@ -228,18 +233,32 @@ export function FineTunePanel({
     answer: Extract<UseFineTuneAnswer, { ok: true }>
     from: string
   } | null>(null)
-  const focusOn = usePendingFocus<number | 'words' | 'clear' | { stop: number }>((want) => {
-    const target =
-      want === 'words'
-        ? wordsBox.current
-        : want === 'clear'
-          ? clearButton.current
-          : typeof want === 'number'
-            ? cards.current.get(want)
-            : stops.current.get(want.stop)
-    // A Stop that is not there yet waits for the page to show the next fine-tune being made.
-    return !target && typeof want === 'object' ? NOT_YET : target
-  }, query.data)
+  // The question before a Choose stops fine-tunes being made: those being made since it was asked.
+  const [ask, setAsk] = useState<{ n: number; pending: number[]; picture: string } | null>(null)
+  // What was written and marked when Choose was pressed, and whether the words were touched since.
+  const pressed = useRef<{ mark: object | null; typed: boolean } | null>(null)
+  // The take the green line has been given for, so it is given once.
+  const lined = useRef<string | null>(null)
+  // The fine-tune this page has seen being put in the game.
+  const watched = useRef<string | null>(null)
+  const chooseButton = useRef<HTMLButtonElement>(null)
+  const focusOn = usePendingFocus<number | 'words' | 'clear' | 'choose' | { stop: number }>(
+    (want) => {
+      const target =
+        want === 'choose'
+          ? chooseButton.current
+          : want === 'words'
+            ? wordsBox.current
+            : want === 'clear'
+              ? clearButton.current
+              : typeof want === 'number'
+                ? cards.current.get(want)
+                : stops.current.get(want.stop)
+      // A Stop that is not there yet waits for the page to show the next fine-tune being made.
+      return !target && typeof want === 'object' ? NOT_YET : target
+    },
+    query.data,
+  )
   const asked = useRef(new Set<number>())
   const changing = useRef(false)
   const cameShown = useRef(false)
@@ -253,6 +272,8 @@ export function FineTunePanel({
   const fullScreen = useFullScreenLook(jobOpen)
 
   const view = query.data && 'picture' in query.data ? query.data : null
+  const viewKey =
+    view && (view.picture.kind === 'take' ? `take-${view.picture.n}` : view.picture.kind)
   const tunes = view?.tunes ?? []
   // A card that turns ready while the page is open keeps its buttons off for a second, so a click
   // meant for its Stop does not land on Choose. Cards there when the picture is first seen do not.
@@ -288,6 +309,67 @@ export function FineTunePanel({
 
   useEffect(() => {
     if (lookingAt !== looking) setLooking(lookingAt)
+  })
+  /** The green line for a fine-tune now in the game; what was there at Choose, untouched, goes. */
+  const inTheGame = (answer: Extract<UseFineTuneAnswer, { ok: true }>, from: string) => {
+    const line = `${row.id}:${answer.take}`
+    if (lined.current === line) return
+    lined.current = line
+    setCame({ answer, from })
+    setUndone(false)
+    unaccept.reset()
+    setLooking(null)
+    const was = pressed.current
+    if (!was) return
+    pressed.current = null
+    if (!was.typed) setWords('')
+    // A mark made since is kept, now on the new picture.
+    setMarked((now) =>
+      now === was.mark || !now ? null : { picture: `take-${answer.take}`, area: now.area },
+    )
+  }
+  // A page that watched it go in (also after a reload, or coming back) gets the green line too.
+  useEffect(() => {
+    if (view?.using) {
+      watched.current = view.using.id
+    } else if (view?.used && view.used.id === watched.current) {
+      watched.current = null
+      inTheGame(view.used.answer, view.used.from)
+    }
+  })
+  // The question goes when there is nothing left of what it asks about.
+  const pendingNow = [...(view?.making.map((m) => m.n) ?? []), ...(view?.elsewhere ?? [])].filter(
+    (n) => n !== ask?.n,
+  )
+  const askedFinished = ask?.pending.filter((n) => tunes.some((t) => t.n === n)) ?? []
+  useEffect(() => {
+    if (!ask) return
+    const moot =
+      put !== null ||
+      ask.picture !== viewKey ||
+      !tunes.some((t) => t.n === ask.n) ||
+      (pendingNow.length === 0 && askedFinished.length === 0)
+    if (moot) {
+      setAsk(null)
+      focusOn('choose', true)
+    } else if (pendingNow.some((n) => !ask.pending.includes(n))) {
+      setAsk({ ...ask, pending: [...new Set([...ask.pending, ...pendingNow])] })
+    }
+  })
+  const keepThem = () => {
+    setAsk(null)
+    focusOn('choose', true)
+  }
+  useEffect(() => {
+    if (!ask || !jobOpen) return
+    const listen = (event: KeyboardEvent) => {
+      // In full screen Esc is the browser's, and leaves full screen.
+      if (event.key !== 'Escape' || document.fullscreenElement) return
+      event.preventDefault()
+      keepThem()
+    }
+    document.addEventListener('keydown', listen)
+    return () => document.removeEventListener('keydown', listen)
   })
   // A fine-tune laid over the picture once is no longer "new".
   useEffect(() => {
@@ -362,7 +444,8 @@ export function FineTunePanel({
 
   const { picture } = view
   const pictureKey = picture.kind === 'take' ? `take-${picture.n}` : 'game'
-  const mark = marked?.picture === pictureKey ? marked.area : null
+  // While one is put in, the picture changes under the mark: it stays with the person.
+  const mark = marked && (marked.picture === pictureKey || put) ? marked.area : null
   const marking = markOn({
     take: picture,
     mark,
@@ -380,20 +463,24 @@ export function FineTunePanel({
   const busy = view.making.length > 0
   const modelHere = view.models[model] === 'whole'
   const words1 = words.trim()
-  const makeWhy = !view.maker.ok
-    ? view.maker.message
-    : !modelHere
-      ? modelMissingWhy(editModel(model).name)
-      : words1 === ''
-        ? 'Say what to change first.'
-        : busy || make.isPending
-          ? 'Fine-tunes are being made for this picture. Make more when they are done, or Stop.'
-          : null
-  const menuWhy = !view.maker.ok
-    ? view.maker.message
-    : busy || make.isPending
-      ? 'Fine-tunes are being made for this picture. Change this when they are done, or Stop.'
-      : null
+  const makeWhy = put
+    ? put
+    : !view.maker.ok
+      ? view.maker.message
+      : !modelHere
+        ? modelMissingWhy(editModel(model).name)
+        : words1 === ''
+          ? 'Say what to change first.'
+          : busy || make.isPending
+            ? 'Fine-tunes are being made for this picture. Make more when they are done, or Stop.'
+            : null
+  const menuWhy = put
+    ? put
+    : !view.maker.ok
+      ? view.maker.message
+      : busy || make.isPending
+        ? 'Fine-tunes are being made for this picture. Change this when they are done, or Stop.'
+        : null
   const takes = takesQuery.data && 'takes' in takesQuery.data ? takesQuery.data : null
   // The two queries refresh separately: until the takes know the chosen take, History says nothing.
   const chosenN = picture.kind === 'take' ? picture.n : null
@@ -403,17 +490,23 @@ export function FineTunePanel({
       : null
   const changingPicture = use.isPending || drop.isPending || choose.isPending
   // Choosing (a fine-tune, or an earlier or later step) is refused while the lock cannot be read or the style is broken.
-  const chooseWhy =
-    takes && !takes.chosen.known
+  const chooseWhy = put
+    ? put
+    : takes && !takes.chosen.known
       ? IMAGES_LOCK_WHY
       : takes?.lookError
         ? STYLE_BROKEN_WHY
         : changingPicture
           ? WAIT_FOR_CHANGE
           : null
+  // Why a use failed is on the line under the tabs; here only what that line does not say.
   const problem =
-    refusal(make.data) ?? refusal(drop.data) ?? refusal(use.data) ?? refusal(choose.data)
-  const error = make.error ?? drop.error ?? use.error ?? stop.error ?? choose.error
+    refusal(make.data) ??
+    refusal(drop.data) ??
+    (view.useFailed ? null : refusal(use.data)) ??
+    refusal(choose.data)
+  const error =
+    make.error ?? drop.error ?? (view.useFailed ? null : use.error) ?? stop.error ?? choose.error
   const items = [
     ...tunes.map((t) => ({
       n: t.n,
@@ -426,7 +519,7 @@ export function FineTunePanel({
   ].sort((a, b) => a.n - b.n)
 
   const onDrop = (n: number) => {
-    if (changing.current || justFinished(n)) return
+    if (put || changing.current || justFinished(n)) return
     const next = strip.includes(n) ? rightAfterDrop(strip, n) : lookingAt
     // After a card being made is stopped, the next one to be made is where focus goes.
     const nextMaking = view.making.find((m) => m.n > n && m.state === 'waiting')
@@ -449,25 +542,30 @@ export function FineTunePanel({
       },
     })
   }
-  const onUse = (n: number) => {
-    if (changing.current || justFinished(n)) return
+  const putIn = (n: number) => {
+    setAsk(null)
     use.reset()
     changing.current = true
+    // A mark left on another picture is not this one's, and must not come back while this goes in.
+    const kept = marked?.picture === pictureKey ? marked : null
+    setMarked(kept)
+    pressed.current = { mark: kept, typed: false }
     use.mutate(n, {
       onSuccess: (answer) => {
-        if (!answer.ok) return
-        setCame({ answer, from: pictureKey })
-        setUndone(false)
-        unaccept.reset()
-        setWords('')
-        setLooking(null)
-        setMarked(null)
         // Focus is not sent to the words box: Z right after a choose is Undo, not a letter.
+        if (answer.ok) inTheGame(answer, pictureKey)
       },
       onSettled: () => {
         changing.current = false
       },
     })
+  }
+  /** Chooses fine-tune `n`, asking first when others being made would be lost. */
+  const onUse = (n: number) => {
+    if (put || changing.current || justFinished(n)) return
+    const pending = [...view.making.map((m) => m.n), ...(view.elsewhere ?? [])]
+    if (pending.length === 0) putIn(n)
+    else setAsk({ n, pending, picture: pictureKey })
   }
   /** Chooses an earlier or later step of the history again: an ordinary choose of that take. */
   const onStep = (n: number) => {
@@ -504,8 +602,8 @@ export function FineTunePanel({
       if (shown) setShowing((on) => !on)
       return
     }
-    // Held down, C, D and Z would choose and drop back and forth.
-    if (event.repeat) return
+    // Held down, C, D and Z would choose and drop back and forth; an open question keeps them.
+    if (event.repeat || ask) return
     if (key === 'c' && shown && chooseWhy === null) {
       event.preventDefault()
       onUse(shown.n)
@@ -521,6 +619,13 @@ export function FineTunePanel({
   }
 
   const overlaid = showing ? shown : null
+  const question =
+    ask &&
+    chooseNowQuestion(ask.n, {
+      making: pendingNow,
+      finished: askedFinished,
+      others: strip.filter((n) => n !== ask.n && !ask.pending.includes(n)),
+    })
   const stepTune = (by: -1 | 1) => {
     const next = stepRight(strip, lookingAt, by)
     if (next !== null) setLooking(next)
@@ -586,7 +691,7 @@ export function FineTunePanel({
               <button
                 type="button"
                 className="btn"
-                {...off(unaccept.isPending && WAIT_FOR_CHANGE)}
+                {...off(put, unaccept.isPending && WAIT_FOR_CHANGE)}
                 onClick={() =>
                   unaccept.mutate(undefined, {
                     onSuccess: (answer) => {
@@ -629,7 +734,10 @@ export function FineTunePanel({
                 rows={3}
                 value={words}
                 placeholder="Say what to add, remove or change"
-                onChange={(event) => setWords(event.target.value)}
+                onChange={(event) => {
+                  if (pressed.current) pressed.current.typed = true
+                  setWords(event.target.value)
+                }}
               />
             </label>
             <span className="muted small">
@@ -770,51 +878,71 @@ export function FineTunePanel({
             </span>
           )}
         </div>
-        <div className="fine-bar">
-          <span className="fine-caption">
-            {stageCaption(picture, overlaid?.n ?? null)}
-            {overlaid?.isNew && <span className="chip chip-new">new</span>}
-            {overlaid?.changed && <ChangeNote change={overlaid.changed} />}
-          </span>
-          <span className="fine-buttons">
-            <span className="faint small fine-full-key">
-              <kbd>F</kbd> full screen
+        {ask ? (
+          <div className="fine-bar fine-ask">
+            <Confirm
+              title={question!.title}
+              lead={<span>{question!.text}</span>}
+              effects={[]}
+              back={question!.back}
+              focusBack
+              onBack={keepThem}
+            >
+              <button type="button" className="btn btn-primary" onClick={() => putIn(ask.n)}>
+                {question!.go}
+              </button>
+            </Confirm>
+          </div>
+        ) : (
+          <div className="fine-bar">
+            <span className="fine-caption">
+              {stageCaption(picture, overlaid?.n ?? null)}
+              {overlaid?.isNew && <span className="chip chip-new">new</span>}
+              {overlaid?.changed && <ChangeNote change={overlaid.changed} />}
             </span>
-            <button
-              type="button"
-              className="btn"
-              aria-pressed={showing}
-              {...off(!shown && 'Make a fine-tune first.')}
-              onClick={() => setShowing((on) => !on)}
-            >
-              Before / after <span className="faint small">S</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              {...off(
-                !shown && 'Make a fine-tune first.',
-                shown && changingPicture && WAIT_FOR_CHANGE,
-                shown && justFinished(shown.n) && JUST_FINISHED,
-              )}
-              onClick={() => shown && onDrop(shown.n)}
-            >
-              Drop <span className="faint small">D</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary"
-              {...off(
-                !shown && 'Make a fine-tune first.',
-                chooseWhy,
-                shown && justFinished(shown.n) && JUST_FINISHED,
-              )}
-              onClick={() => shown && onUse(shown.n)}
-            >
-              Choose <span className="faint small">C</span>
-            </button>
-          </span>
-        </div>
+            <span className="fine-buttons">
+              <span className="faint small fine-full-key">
+                <kbd>F</kbd> full screen
+              </span>
+              <button
+                type="button"
+                className="btn"
+                aria-pressed={showing}
+                {...off(!shown && 'Make a fine-tune first.')}
+                onClick={() => setShowing((on) => !on)}
+              >
+                Before / after <span className="faint small">S</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                {...off(
+                  put,
+                  !shown && 'Make a fine-tune first.',
+                  shown && changingPicture && WAIT_FOR_CHANGE,
+                  shown && justFinished(shown.n) && JUST_FINISHED,
+                )}
+                onClick={() => shown && onDrop(shown.n)}
+              >
+                Drop <span className="faint small">D</span>
+              </button>
+              <button
+                ref={chooseButton}
+                type="button"
+                className="btn btn-primary"
+                {...off(
+                  put,
+                  !shown && 'Make a fine-tune first.',
+                  chooseWhy,
+                  shown && justFinished(shown.n) && JUST_FINISHED,
+                )}
+                onClick={() => shown && onUse(shown.n)}
+              >
+                Choose <span className="faint small">C</span>
+              </button>
+            </span>
+          </div>
+        )}
         <FitPicture
           className="patch-stage fine-picture"
           shape={picture}
@@ -922,6 +1050,7 @@ export function FineTunePanel({
                           type="button"
                           className="btn"
                           {...off(
+                            put,
                             !view.maker.ok && view.maker.message,
                             view.models[failed.model] !== 'whole' &&
                               modelMissingWhy(editModel(failed.model).name),
@@ -934,7 +1063,7 @@ export function FineTunePanel({
                         <button
                           type="button"
                           className="btn btn-ghost"
-                          {...off((use.isPending || drop.isPending) && WAIT_FOR_CHANGE)}
+                          {...off(put, (use.isPending || drop.isPending) && WAIT_FOR_CHANGE)}
                           onClick={() => onDrop(n)}
                         >
                           Drop

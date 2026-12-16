@@ -11,6 +11,7 @@ import { unregisterDom } from '../../../../test/dom'
 import { studioAction } from '../../studioStopped'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register({ url: 'http://localhost/' })
+const { ImageBusyProvider } = await import('./ImageBusy')
 const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
@@ -97,6 +98,8 @@ interface Options {
   patchTakes?: Record<string, Record<string, unknown>>
   /** The takes cannot be read: the query answers a problem with the project. */
   takesFail?: boolean
+  /** Why the image cannot be changed now. */
+  busy?: string
 }
 
 /** Renders the Movement panel of an image as the page gives it; gives what it asked of the server. */
@@ -185,15 +188,19 @@ async function render(options: Options = {}) {
           QueryClientProvider,
           { client },
           createElement(
-            JobOpenProvider,
-            { value: open },
-            createElement(MovementPanel, {
-              row,
-              chosen: options.lockUnread ? NOT_KNOWN : row.chosen,
-              onGoToMake: () => goneToMake.push(1),
-              onEffectsOn: options.onEffectsOn,
-              clock: options.clock,
-            }),
+            ImageBusyProvider,
+            { value: options.busy ?? null },
+            createElement(
+              JobOpenProvider,
+              { value: open },
+              createElement(MovementPanel, {
+                row,
+                chosen: options.lockUnread ? NOT_KNOWN : row.chosen,
+                onGoToMake: () => goneToMake.push(1),
+                onEffectsOn: options.onEffectsOn,
+                clock: options.clock,
+              }),
+            ),
           ),
         ),
       )
@@ -4152,5 +4159,23 @@ describe('the box and what is going on in the picture', () => {
     expect(host.querySelector('.spot-bar [data-bar-pause]')!.textContent).toBe('▶ Play')
     await click(box(host))
     expect(overlay(host).innerHTML).toBe(before)
+  })
+})
+
+describe('while a fine-tune is put in the game (as-bypv)', () => {
+  const busyWhy = 'Fine-tune 2 is being put in the game. Wait for it to finish.'
+
+  it('has the effects, their sliders and the zoom off with the reason, and saves nothing', async () => {
+    const { host, puts, zoomPuts } = await render({ busy: busyWhy })
+    const controls = [
+      ...host.querySelectorAll<HTMLElement>(
+        '.movement-side input:not([data-game-box]), .movement-side select',
+      ),
+    ].filter((c) => c.closest('.movement-effect, [aria-label="Slow zoom"]'))
+    expect(controls.length).toBeGreaterThan(2)
+    expect(controls.map((c) => c.dataset.why)).toEqual(controls.map(() => busyWhy))
+    await act(async () => controls.forEach((c) => c.click()))
+    await settle()
+    expect([puts, zoomPuts]).toEqual([[], []])
   })
 })
