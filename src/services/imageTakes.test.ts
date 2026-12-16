@@ -2467,6 +2467,21 @@ describe('what a view says beyond the look of a take’s game version', () => {
     marks().delete(`${s.file}\0inn`)
   })
 
+  it('says an old game picture was made for another shape, once the game lists one', async () => {
+    const s = await oneTake()
+    const list = (size: { width: number; height: number }) =>
+      writeFileSync(join(s.root, 'tts/act1/images.json'), JSON.stringify([{ ...inn, ...size }]))
+    // The same shape, written larger: the old picture still lines up.
+    list({ width: inn.width * 2, height: inn.height * 2 })
+    expect(await s.take()).toMatchObject({ look: 'old' })
+    expect((await s.take()).reshaped).toBeUndefined()
+    list({ width: inn.width, height: inn.height * 2 })
+    expect(await s.take()).toMatchObject({ look: 'old', reshaped: true })
+    marks().set(`${s.file}\0inn`, new Set([1]))
+    expect(await s.take()).toMatchObject({ look: 'bringing', held: 'old', reshaped: true })
+    marks().delete(`${s.file}\0inn`)
+  })
+
   it('says a game version that was brought and is gone is lost, one never brought not', async () => {
     const s = await oneTake()
     rmSync(join(s.root, GAME))

@@ -3,8 +3,8 @@ import { existsSync } from 'node:fs'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { LookSize } from '../core/imageLook'
-import type { Pixels } from '../core/imagePixels'
+import { lookKeySize, type LookSize } from '../core/imageLook'
+import { sameShape, type Pixels } from '../core/imagePixels'
 import {
   UPSCALER_HOME,
   UPSCALER_WEIGHTS,
@@ -82,16 +82,27 @@ export function gameStanding({
   look: 'ready' | 'bringing' | 'old' | 'missing'
   held?: 'current' | 'old'
   why?: 'lost' | 'upscaler'
+  reshaped?: true
 } {
+  // The size the game's picture was brought to, told by its look; another shape than the image's
+  // now is cropped differently from what boxes and spots are saved against.
+  const was = there && brought !== undefined ? lookKeySize(brought) : null
+  const reshaped = was && !sameShape(was, game)
+  const shape = reshaped ? { reshaped: true as const } : {}
   if (bringing) {
     return {
       look: 'bringing',
       ...(there && { held: brought === key ? 'current' : 'old' }),
+      ...shape,
     }
   }
-  if (there && brought !== undefined) return { look: brought === key ? 'ready' : 'old' }
   const factor = size ? upscaleFactor(size, game) : null
   const waits = factor !== null && missingUpscaler(dir, factor) !== null
+  if (there && brought !== undefined) {
+    // No page shows a picture of another shape, so it says the run is bringing the new one.
+    if (queued && reshaped && !waits) return { look: 'bringing', held: 'old', ...shape }
+    return { look: brought === key ? 'ready' : 'old', ...shape }
+  }
   // The run is about to give the game this picture, unless the upscaler it needs is not there.
   if (queued && (there || !waits)) return { look: 'bringing' }
   if (there) return { look: 'old' }

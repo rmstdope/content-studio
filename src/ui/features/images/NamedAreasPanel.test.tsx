@@ -1544,6 +1544,34 @@ describe('what the game gets, on Named areas', () => {
     expect(text(host.querySelector('.named-area-line')!.parentElement!)).not.toContain('Old look')
   })
 
+  it('shows no old picture of another shape, so no box is drawn on it (as-srtb)', async () => {
+    const { host } = await render([door], {
+      chosenTake: 2,
+      take: { look: 'old', reshaped: true },
+    })
+    expect(sources(host)).toEqual([])
+    expect(text(wait(host)!)).toContain("The game's picture was made for another size.")
+    expect(host.querySelector('.named-area-stage')).toBeNull()
+    expect(isOff(mainOf(host, 0))).toBe(true)
+    await click(wait(host)!.querySelector('button')!)
+    expect(sources(host)).toEqual(['/api/images/inn/takes/2'])
+    expect(host.querySelector('.named-area-stage')).not.toBeNull()
+  })
+
+  it('leaves out a patch whose old picture is of another shape (as-srtb)', async () => {
+    const { host } = await render([door], {
+      chosenTake: 2,
+      patches: [stall],
+      patchTakes: { stall: { look: 'old', reshaped: true } },
+    })
+    await showPatch(host)
+    expect(sources(host)).toHaveLength(1)
+    expect(gaps(host)).toEqual([
+      'Market stall is not on this picture. Its picture was made for another size. Bring it with the button at the top of the page.',
+    ])
+    expect(text(host.querySelector('.named-area-switch:not(.game-box) .chip')!)).toBe('Other size')
+  })
+
   it('says a game picture that fails to load cannot be read', async () => {
     const { host } = await render([door], { chosenTake: 2 })
     await act(async () => {

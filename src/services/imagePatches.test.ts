@@ -2167,6 +2167,16 @@ describe('what a view says beyond the look of a patch take’s game version', ()
     expect(await s.take()).toMatchObject({ look: 'missing', why: 'lost' })
   })
 
+  it('says an old game version was made for another shape, once the game lists one', async () => {
+    const s = await madeTake()
+    expect((await s.take()).reshaped).toBeUndefined()
+    writeFileSync(
+      join(s.root, 'tts/act1/images.json'),
+      JSON.stringify([{ ...inn, height: inn.height * 2 }]),
+    )
+    expect(await s.take()).toMatchObject({ look: 'old', reshaped: true })
+  })
+
   it('makes a damaged game version again when its take is chosen again', async () => {
     const s = await madeTake()
     writeFileSync(join(s.root, FOLDER, '1.game.png'), 'not a picture')

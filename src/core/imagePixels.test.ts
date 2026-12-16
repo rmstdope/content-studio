@@ -9,6 +9,7 @@ import {
   editWindow,
   fitToSize,
   isCropped,
+  sameShape,
   layOver,
   pastePixels,
   type Pixels,
@@ -63,6 +64,10 @@ describe('size', () => {
   it('averages the area each new pixel covers', () => {
     const checker = picture(2, 2, (x, y) => ((x + y) % 2 ? [200, 200, 200] : [0, 0, 0]))
     expect(pixelAt(fitToSize(checker, { width: 1, height: 1 }), 0, 0)).toEqual([100, 100, 100])
+  })
+  it('takes sizes a rounding apart for one shape', () => {
+    expect(sameShape({ width: 1366, height: 768 }, { width: 1920, height: 1080 })).toBe(true)
+    expect(sameShape({ width: 320, height: 200 }, { width: 320, height: 120 })).toBe(false)
   })
   it('knows when a picture has another shape', () => {
     expect(isCropped({ width: 1024, height: 576 }, { width: 320, height: 180 })).toBe(false)

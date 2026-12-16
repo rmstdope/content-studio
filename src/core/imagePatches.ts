@@ -120,6 +120,8 @@ export interface PatchTakeView {
   held?: 'current' | 'old'
   /** While `missing`: it was brought once and its file is gone, or it waits for upscaler weights not on this computer. */
   why?: 'lost' | 'upscaler'
+  /** The game's picture was made for an image of another shape than the one listed now. */
+  reshaped?: true
   /** The edit model that made it (klein for a take made before there was a choice). */
   model: EditModelId
   /** The take of the patch underneath it was painted over; absent for a take painted straight on the image's take. */
