@@ -10,6 +10,7 @@ import { unregisterDom } from '../../../../test/dom'
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
 const isOff = (element: Element) => element.getAttribute('aria-disabled') === 'true'
+const { ImageBusyProvider } = await import('./ImageBusy')
 const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
@@ -86,7 +87,9 @@ async function render({
   viewTake = chosenTake,
   focusRemake = false,
   onFocused,
+  busy = null,
 }: {
+  busy?: string | null
   /** The take the patches view was read for, when it lags the row's. */
   viewTake?: number | null
   focusRemake?: boolean
@@ -138,18 +141,22 @@ async function render({
         createElement(
           QueryClientProvider,
           { client },
-          createElement(GamePatchesPanel, {
-            focusRemake,
-            onFocused,
-            row: {
-              id: 'inn',
-              width: 400,
-              height: 640,
-              chosen: chosenOf(true, chosenTake),
-              areas: [],
-              patches: rowPatches,
-            } as unknown as ImageRow,
-          }),
+          createElement(
+            ImageBusyProvider,
+            { value: busy },
+            createElement(GamePatchesPanel, {
+              focusRemake,
+              onFocused,
+              row: {
+                id: 'inn',
+                width: 400,
+                height: 640,
+                chosen: chosenOf(true, chosenTake),
+                areas: [],
+                patches: rowPatches,
+              } as unknown as ImageRow,
+            }),
+          ),
         ),
       )
     })
@@ -767,5 +774,17 @@ describe('the distance from the Patches line to the chips', () => {
       rows[0]!.paintedEarlier ? 'remake' : 'patches-layout',
     )
     expect(getComputedStyle(warning).marginBottom).toBe('12px')
+  })
+})
+
+describe('while a fine-tune is put in the game (as-bypv)', () => {
+  const busyWhy = 'Fine-tune 2 is being put in the game. Wait for it to finish.'
+
+  it('has Remake and Keep as it is off with the reason', async () => {
+    const { host } = await render({ busy: busyWhy })
+    const off = [...host.querySelectorAll('button')].filter((b) => b.dataset.why === busyWhy)
+    expect(off.map((b) => text(b))).toContain(
+      text([...host.querySelectorAll('button')].find((b) => text(b).startsWith('Remake'))!),
+    )
   })
 })

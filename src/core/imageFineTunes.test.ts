@@ -8,6 +8,10 @@ import {
   fineTuneCaption,
   MakeFineTunesBody,
   fineTuneHistory,
+  beingPutText,
+  chooseNowQuestion,
+  putStepText,
+  stillInGameText,
 } from './imageFineTunes'
 
 describe('fineTuneCaption', () => {
@@ -211,5 +215,57 @@ describe('acceptNote', () => {
   })
   test('has nothing to say when nothing was behind', () => {
     expect(acceptNote(answer({}))).toBeNull()
+  })
+})
+
+describe('the words while a fine-tune is put in the game', () => {
+  test('name the step, then what waits', () => {
+    const after = ' Making takes and changing this image wait until it is done.'
+    expect(putStepText({ kind: 'saving' })).toBe(`Saving it as a new take.${after}`)
+    expect(putStepText({ kind: 'patch', patch: 2, of: 3 })).toBe(
+      `Bringing patch 2 of 3 along.${after}`,
+    )
+    expect(putStepText({ kind: 'size' })).toBe(`Making it the size the game uses.${after}`)
+    expect(beingPutText(2)).toBe('Fine-tune 2 is being put in the game. Wait for it to finish.')
+  })
+  test('say what is still in the game after a failure', () => {
+    expect(stillInGameText(2, 1)).toBe(
+      'Take 1 is still in the game, and Fine-tune 2 is still here.',
+    )
+    expect(stillInGameText(2, 0)).toBe(
+      "The game's own image is still in the game, and Fine-tune 2 is still here.",
+    )
+  })
+})
+
+describe('the question before stopping fine-tunes being made', () => {
+  test('names several being made', () => {
+    expect(chooseNowQuestion(2, { making: [3, 4], finished: [], others: [] })).toEqual({
+      title: 'Choose Fine-tune 2 now?',
+      text: 'Fine-tunes 3 and 4 are still being made. They will be stopped and lost.',
+      back: 'Keep making them',
+      go: 'Choose Fine-tune 2',
+    })
+  })
+  test('names one being made, and the finished ones that go too', () => {
+    expect(chooseNowQuestion(2, { making: [3], finished: [], others: [1] })).toMatchObject({
+      text: 'Fine-tune 3 is still being made. It will be stopped and lost. Fine-tune 1 goes too: choosing one clears the others.',
+      back: 'Keep making it',
+    })
+  })
+  test('moves one that finished while it was open to those that go too', () => {
+    expect(chooseNowQuestion(2, { making: [4], finished: [3], others: [1, 5] }).text).toBe(
+      'Fine-tune 4 is still being made. It will be stopped and lost. Fine-tunes 1, 3 and 5 go too: choosing one clears the others.',
+    )
+  })
+  test('says they are finished once all are', () => {
+    expect(chooseNowQuestion(2, { making: [], finished: [3, 4], others: [] })).toMatchObject({
+      text: 'Fine-tunes 3 and 4 are finished now. They will be lost.',
+      back: 'Keep them',
+    })
+    expect(chooseNowQuestion(2, { making: [], finished: [3], others: [1] })).toMatchObject({
+      text: 'Fine-tune 3 is finished now. It will be lost. Fine-tune 1 goes too: choosing one clears the others.',
+      back: 'Keep it',
+    })
   })
 })

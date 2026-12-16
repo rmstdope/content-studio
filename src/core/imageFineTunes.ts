@@ -167,6 +167,14 @@ export interface FineTunesView {
   failed: FineTuneFailedView[]
   /** The edit models whose last fine-tune or patch take failed. */
   failedModels: EditModelId[]
+  /** Fine-tunes of an earlier picture still waiting or being made: not shown, but choosing clears them too. */
+  elsewhere?: number[]
+  /** The fine-tune being put in the game now. */
+  using?: FineTunePutting
+  /** The last one that could not be put in the game, until closed or another is chosen. */
+  useFailed?: FineTuneNotPut
+  /** The last one put in the game since the studio started. */
+  used?: FineTuneUsed
 }
 
 /** What using a fine-tune answered: the new take and what came along, or why not. */
@@ -255,4 +263,104 @@ export function fineTuneHistory(
   })
   const at = ns.indexOf(chosen)
   return { steps, at, undoTo: at > 0 ? ns[at - 1]! : null }
+}
+
+/** The step of putting a fine-tune in the game that the studio is on. */
+export type PutStep =
+  { kind: 'saving' } | { kind: 'patch'; patch: number; of: number } | { kind: 'size' }
+
+/** A fine-tune being put in the game; `id` tells one press from another. */
+export interface FineTunePutting {
+  id: string
+  n: number
+  step: PutStep
+}
+
+/** A fine-tune that could not be put in the game: why, and the picture still there (0: the game's own). */
+export interface FineTuneNotPut {
+  n: number
+  reason: string
+  base: number
+}
+
+/** A fine-tune that was put in the game: what using it answered, and the picture it was made from. */
+export interface FineTuneUsed {
+  id: string
+  answer: Extract<UseFineTuneAnswer, { ok: true }>
+  /** As the page names a picture: `take-3`, or `game`. */
+  from: string
+}
+
+/** Why a change to an image waits while a fine-tune is put in the game. */
+export function beingPutText(n: number): string {
+  return `Fine-tune ${n} is being put in the game. Wait for it to finish.`
+}
+
+/** The line's first sentence while a fine-tune is put in the game. */
+export function putLineTitle(n: number): string {
+  return `Putting Fine-tune ${n} in the game…`
+}
+
+/** The first sentence of the line when a fine-tune could not be put in. */
+export function notPutTitle(n: number): string {
+  return `Fine-tune ${n} could not be put in the game.`
+}
+
+/** The line's second sentence: the step, then always what waits. */
+export function putStepText(step: PutStep): string {
+  const now =
+    step.kind === 'saving'
+      ? 'Saving it as a new take.'
+      : step.kind === 'patch'
+        ? `Bringing patch ${step.patch} of ${step.of} along.`
+        : 'Making it the size the game uses.'
+  return `${now} Making takes and changing this image wait until it is done.`
+}
+
+/** What a failure leaves in place. */
+export function stillInGameText(n: number, base: number): string {
+  const what = base === 0 ? "The game's own image" : `Take ${base}`
+  return `${what} is still in the game, and Fine-tune ${n} is still here.`
+}
+
+/** `Fine-tune 3`, or `Fine-tunes 3, 4 and 5`. */
+function named(ns: readonly number[]): string {
+  if (ns.length === 1) return `Fine-tune ${ns[0]}`
+  return `Fine-tunes ${ns.slice(0, -1).join(', ')} and ${ns.at(-1)}`
+}
+
+/**
+ * The question before choosing fine-tune `n` stops others: those still being made, those that
+ * were being made when it was asked and have finished since, and the other finished ones.
+ */
+export function chooseNowQuestion(
+  n: number,
+  {
+    making,
+    finished,
+    others,
+  }: { making: readonly number[]; finished: readonly number[]; others: readonly number[] },
+): { title: string; text: string; back: string; go: string } {
+  const sorted = (ns: readonly number[]) => [...ns].sort((a, b) => a - b)
+  const all = making.length === 0
+  const lead = sorted(all ? finished : making)
+  const one = lead.length === 1
+  const goToo = sorted(all ? others : [...others, ...finished])
+  const sentences = [
+    all
+      ? `${named(lead)} ${one ? 'is' : 'are'} finished now. ${one ? 'It' : 'They'} will be lost.`
+      : `${named(lead)} ${one ? 'is' : 'are'} still being made. ${one ? 'It' : 'They'} will be stopped and lost.`,
+    ...(goToo.length
+      ? [
+          `${named(goToo)} ${goToo.length === 1 ? 'goes' : 'go'} too: choosing one clears the others.`,
+        ]
+      : []),
+  ]
+  const them = one ? 'it' : 'them'
+  return {
+    title: `Choose Fine-tune ${n} now?`,
+    text: sentences.join(' '),
+    back: all ? `Keep ${them}` : `Keep making ${them}`,
+    go: `Choose Fine-tune ${n}`,
+  }
 }

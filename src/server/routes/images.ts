@@ -1,4 +1,9 @@
-import { MakeFineTunesBody, UseFineTuneBody, acceptNote } from '../../core/imageFineTunes'
+import {
+  acceptNote,
+  beingPutText,
+  MakeFineTunesBody,
+  UseFineTuneBody,
+} from '../../core/imageFineTunes'
 import {
   ChoosePatchTakeBody,
   KeepPatchesBody,
@@ -34,11 +39,37 @@ import {
   imageAnswer,
   fileRoute,
   notFound,
+  type RouteRequest,
 } from '../shared'
 
 /** The images routes. */
 export function imagesRoutes(c: RouteContext) {
   const { fromOwnPage, guard, imageFineTunes, imagePatches, imageTakes, projectFile } = c
+  /** Why a change to the image waits, while a fine-tune is being put in the game; else null. */
+  const waits = (n: number | null) => {
+    if (n === null) return null
+    const message = beingPutText(n)
+    return { ok: false as const, message, problems: [{ path: '', message }] }
+  }
+  const imageWaits = (id: string) => waits(imageFineTunes.putting(projectFile, id))
+  /**
+   * Refuses a change to an image while a fine-tune is being put in the game: what it made would be
+   * lost, or left behind on the earlier picture. The page greys the control; this holds for another
+   * window and for an agent too.
+   */
+  const unlessPut =
+    <R extends RouteRequest>(handle: (request: R) => Promise<Response>) =>
+    async (request: R) => {
+      const wait = imageWaits(request.params.id!)
+      return wait ? Response.json(wait, { status: 409 }) : handle(request)
+    }
+  /** The takes' changes that go by id alone, refused the same way. */
+  const guardedTakes: typeof imageTakes = {
+    ...imageTakes,
+    make: async (file, id, request) => imageWaits(id) ?? imageTakes.make(file, id, request),
+    unchoose: async (file, id) => imageWaits(id) ?? imageTakes.unchoose(file, id),
+    accept: async (file, id) => imageWaits(id) ?? imageTakes.accept(file, id),
+  }
   return {
     '/api/images/:id': {
       PATCH: fromOwnPage(async (request) => {
@@ -84,32 +115,40 @@ export function imagesRoutes(c: RouteContext) {
       }),
     },
     '/api/images/:id/areas/:area': {
-      PUT: fromOwnPage(async (request) => {
-        const body = AreaBoxBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) {
-          return badBody(AreaBoxBody, body.error)
-        }
-        const { id, area } = request.params
-        return imageAnswer(await setImageAreaBox(projectFile, id, area, body.data.box))
-      }),
+      PUT: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = AreaBoxBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) {
+            return badBody(AreaBoxBody, body.error)
+          }
+          const { id, area } = request.params
+          return imageAnswer(await setImageAreaBox(projectFile, id, area, body.data.box))
+        }),
+      ),
     },
     '/api/images/:id/effects': {
-      PUT: fromOwnPage(async (request) => {
-        const body = EffectsBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) {
-          return badBody(EffectsBody, body.error)
-        }
-        return imageAnswer(await setImageEffects(projectFile, request.params.id, body.data.effects))
-      }),
+      PUT: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = EffectsBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) {
+            return badBody(EffectsBody, body.error)
+          }
+          return imageAnswer(
+            await setImageEffects(projectFile, request.params.id, body.data.effects),
+          )
+        }),
+      ),
     },
     '/api/images/:id/zoom': {
-      PUT: fromOwnPage(async (request) => {
-        const body = ZoomBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) {
-          return badBody(ZoomBody, body.error)
-        }
-        return imageAnswer(await setImageZoom(projectFile, request.params.id, body.data.zoom))
-      }),
+      PUT: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = ZoomBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) {
+            return badBody(ZoomBody, body.error)
+          }
+          return imageAnswer(await setImageZoom(projectFile, request.params.id, body.data.zoom))
+        }),
+      ),
     },
     '/api/images/:id/game-patches/:patch/compare': {
       POST: fromOwnPage(async (request) => {
@@ -159,7 +198,12 @@ export function imagesRoutes(c: RouteContext) {
     }),
     '/api/images/bring-all': {
       GET: guard(async () => Response.json(imageTakes.lookRun(projectFile))),
-      POST: fromOwnPage(async () => imageAnswer(await imageTakes.bringAll(projectFile))),
+      POST: fromOwnPage(async () => {
+        // It would change the image being put in, too.
+        const wait = waits(imageFineTunes.puttingAny(projectFile))
+        if (wait) return Response.json(wait, { status: 409 })
+        return imageAnswer(await imageTakes.bringAll(projectFile))
+      }),
     },
     '/api/images/:id/patches': {
       GET: guard(async (request) => {
@@ -172,13 +216,15 @@ export function imagesRoutes(c: RouteContext) {
       }),
     },
     '/api/images/:id/patches/remake': {
-      POST: fromOwnPage(async (request) => {
-        const body = RemakePatchesBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) {
-          return badBody(RemakePatchesBody, body.error)
-        }
-        return imageAnswer(await imagePatches.remake(projectFile, request.params.id, body.data))
-      }),
+      POST: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = RemakePatchesBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) {
+            return badBody(RemakePatchesBody, body.error)
+          }
+          return imageAnswer(await imagePatches.remake(projectFile, request.params.id, body.data))
+        }),
+      ),
     },
     '/api/images/:id/patches/remake/stop': {
       POST: fromOwnPage(async (request) => {
@@ -192,33 +238,39 @@ export function imagesRoutes(c: RouteContext) {
       ),
     },
     '/api/images/:id/patches/keep': {
-      POST: fromOwnPage(async (request) => {
-        const body = KeepPatchesBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) return badBody(KeepPatchesBody, body.error)
-        return imageAnswer(
-          await imagePatches.keep(projectFile, request.params.id, body.data.patches),
-        )
-      }),
+      POST: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = KeepPatchesBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) return badBody(KeepPatchesBody, body.error)
+          return imageAnswer(
+            await imagePatches.keep(projectFile, request.params.id, body.data.patches),
+          )
+        }),
+      ),
     },
     '/api/images/:id/patches/:patch/takes': {
-      POST: fromOwnPage(async (request) => {
-        const body = MakePatchTakesBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) {
-          return badBody(MakePatchTakesBody, body.error)
-        }
-        const { id, patch } = request.params
-        return imageAnswer(await imagePatches.make(projectFile, id, patch, body.data))
-      }),
+      POST: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = MakePatchTakesBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) {
+            return badBody(MakePatchTakesBody, body.error)
+          }
+          const { id, patch } = request.params
+          return imageAnswer(await imagePatches.make(projectFile, id, patch, body.data))
+        }),
+      ),
     },
     '/api/images/:id/patches/:patch/takes/:n': {
       GET: fileRoute(guard, async (request) => {
         const { id, patch, n } = request.params
         return imagePatches.takeFile(projectFile, id, patch, n)
       }),
-      DELETE: fromOwnPage(async (request) => {
-        const { id, patch, n } = request.params
-        return imageAnswer(await imagePatches.drop(projectFile, id, patch, Number(n)))
-      }),
+      DELETE: fromOwnPage(
+        unlessPut(async (request) => {
+          const { id, patch, n } = request.params
+          return imageAnswer(await imagePatches.drop(projectFile, id, patch, Number(n)))
+        }),
+      ),
     },
     '/api/images/:id/patches/:patch/takes/:n/game': {
       GET: fileRoute(guard, async (request) => {
@@ -233,18 +285,22 @@ export function imagesRoutes(c: RouteContext) {
       }),
     },
     '/api/images/:id/patches/:patch/choose': {
-      POST: fromOwnPage(async (request) => {
-        const body = ChoosePatchTakeBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) return badBody(ChoosePatchTakeBody, body.error)
-        const { id, patch } = request.params
-        return imageAnswer(await imagePatches.choose(projectFile, id, patch, body.data.n))
-      }),
+      POST: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = ChoosePatchTakeBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) return badBody(ChoosePatchTakeBody, body.error)
+          const { id, patch } = request.params
+          return imageAnswer(await imagePatches.choose(projectFile, id, patch, body.data.n))
+        }),
+      ),
     },
     '/api/images/:id/patches/:patch/unchoose': {
-      POST: fromOwnPage(async (request) => {
-        const { id, patch } = request.params
-        return imageAnswer(await imagePatches.unchoose(projectFile, id, patch))
-      }),
+      POST: fromOwnPage(
+        unlessPut(async (request) => {
+          const { id, patch } = request.params
+          return imageAnswer(await imagePatches.unchoose(projectFile, id, patch))
+        }),
+      ),
     },
     '/api/images/:id/patches/:patch/stop': {
       POST: fromOwnPage(async (request) => {
@@ -258,13 +314,15 @@ export function imagesRoutes(c: RouteContext) {
         const view = await imageFineTunes.view(projectFile, request.params.id)
         return view ? Response.json(view) : notFound()
       }),
-      POST: fromOwnPage(async (request) => {
-        const body = MakeFineTunesBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) {
-          return badBody(MakeFineTunesBody, body.error)
-        }
-        return imageAnswer(await imageFineTunes.make(projectFile, request.params.id, body.data))
-      }),
+      POST: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = MakeFineTunesBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) {
+            return badBody(MakeFineTunesBody, body.error)
+          }
+          return imageAnswer(await imageFineTunes.make(projectFile, request.params.id, body.data))
+        }),
+      ),
     },
     '/api/images/:id/fine-tunes/base': {
       GET: guard(async (request) => {
@@ -281,20 +339,28 @@ export function imagesRoutes(c: RouteContext) {
       }),
     },
     '/api/images/:id/fine-tunes/use': {
+      POST: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = UseFineTuneBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) {
+            return badBody(UseFineTuneBody, body.error)
+          }
+          const result = await imageFineTunes.use(projectFile, request.params.id, body.data.n, {
+            accept: body.data.accept ?? true,
+          })
+          if (!result) return notFound()
+          // An agent reads the sentence; the page words its own line from the fields.
+          const note = 'take' in result ? acceptNote(result) : null
+          return Response.json(note === null ? result : { ...result, note }, {
+            status: result.ok ? 200 : 409,
+          })
+        }),
+      ),
+    },
+    '/api/images/:id/fine-tunes/use/close': {
       POST: fromOwnPage(async (request) => {
-        const body = UseFineTuneBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) {
-          return badBody(UseFineTuneBody, body.error)
-        }
-        const result = await imageFineTunes.use(projectFile, request.params.id, body.data.n, {
-          accept: body.data.accept ?? true,
-        })
-        if (!result) return notFound()
-        // An agent reads the sentence; the page words its own line from the fields.
-        const note = 'take' in result ? acceptNote(result) : null
-        return Response.json(note === null ? result : { ...result, note }, {
-          status: result.ok ? 200 : 409,
-        })
+        imageFineTunes.closeNotPut(projectFile, request.params.id)
+        return Response.json({ ok: true })
       }),
     },
     '/api/images/:id/fine-tunes/:n': {
@@ -302,10 +368,12 @@ export function imagesRoutes(c: RouteContext) {
         const { id, n } = request.params
         return imageFineTunes.file(projectFile, id, n)
       }),
-      DELETE: fromOwnPage(async (request) => {
-        const { id, n } = request.params
-        return imageAnswer(await imageFineTunes.drop(projectFile, id, Number(n)))
-      }),
+      DELETE: fromOwnPage(
+        unlessPut(async (request) => {
+          const { id, n } = request.params
+          return imageAnswer(await imageFineTunes.drop(projectFile, id, Number(n)))
+        }),
+      ),
     },
     '/api/images/:id/fine-tunes/:n/seen': {
       POST: fromOwnPage(async (request) => {
@@ -315,16 +383,18 @@ export function imagesRoutes(c: RouteContext) {
     },
     ...takeListRoutes(c, {
       base: '/api/images',
-      service: imageTakes,
+      service: guardedTakes,
       bodies: { make: MakeImageTakesBody },
     }),
     '/api/images/:id/takes/:n': {
       GET: fileRoute(guard, async (request) => {
         return imageTakes.takeFile(projectFile, request.params.id, request.params.n)
       }),
-      DELETE: fromOwnPage(async (request) =>
-        imageAnswer(
-          await imageTakes.drop(projectFile, request.params.id, Number(request.params.n)),
+      DELETE: fromOwnPage(
+        unlessPut(async (request) =>
+          imageAnswer(
+            await imageTakes.drop(projectFile, request.params.id, Number(request.params.n)),
+          ),
         ),
       ),
     },
@@ -341,31 +411,37 @@ export function imagesRoutes(c: RouteContext) {
       ),
     },
     '/api/images/:id/choose': {
-      POST: fromOwnPage(async (request) => {
-        const body = ChooseImageTakeBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) return badBody(ChooseImageTakeBody, body.error)
-        const { id } = request.params
-        const result = await imageTakes.choose(projectFile, id, body.data.n)
-        if (!result?.ok) return imageAnswer(result)
-        // For an agent: what the take in the game is behind by, after any accept that came with it.
-        // Left out, rather than empty, when the image cannot be read again.
-        const behind = await imageTakes.behind(projectFile, id)
-        return Response.json({ ...result, ...(behind && { behind }) })
-      }),
+      POST: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = ChooseImageTakeBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) return badBody(ChooseImageTakeBody, body.error)
+          const { id } = request.params
+          const result = await imageTakes.choose(projectFile, id, body.data.n)
+          if (!result?.ok) return imageAnswer(result)
+          // For an agent: what the take in the game is behind by, after any accept that came with it.
+          // Left out, rather than empty, when the image cannot be read again.
+          const behind = await imageTakes.behind(projectFile, id)
+          return Response.json({ ...result, ...(behind && { behind }) })
+        }),
+      ),
     },
     '/api/images/:id/unaccept': {
-      POST: fromOwnPage(async (request) =>
-        imageAnswer(await imageTakes.unaccept(projectFile, request.params.id)),
+      POST: fromOwnPage(
+        unlessPut(async (request) =>
+          imageAnswer(await imageTakes.unaccept(projectFile, request.params.id)),
+        ),
       ),
     },
     '/api/images/:id/copy': {
-      POST: fromOwnPage(async (request) => {
-        const body = CopyImageBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) return badBody(CopyImageBody, body.error)
-        return imageAnswer(
-          await imageTakes.copyFrom(projectFile, request.params.id, body.data.from),
-        )
-      }),
+      POST: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = CopyImageBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) return badBody(CopyImageBody, body.error)
+          return imageAnswer(
+            await imageTakes.copyFrom(projectFile, request.params.id, body.data.from),
+          )
+        }),
+      ),
     },
     '/api/images/:id/current': {
       GET: fileRoute(guard, async (request) => {

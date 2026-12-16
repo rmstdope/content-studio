@@ -15,6 +15,7 @@ import type {
   SpotMark,
   SpotShape,
 } from '../../../core/images'
+import { useImageBusy } from './ImageBusy'
 import { areaSpace } from '../../../core/areaSpace'
 import { zoomLook, zoomValues } from '../../../core/zoom'
 import {
@@ -144,6 +145,8 @@ export function MovementPanel({
   const seededFor = useRef(listedSize)
   const [status, setStatus] = useState<SaveStatus>('idle')
   const save = useSetImageEffects(row.id)
+  // While a fine-tune is being put in the game, effects, spots and the zoom stay as they are.
+  const put = useImageBusy()
   const saves = useRef(0)
   const timers = useRef<(() => void)[]>([])
   // The image's slow zoom as set here (undefined: nothing saved, the game's own), with its own save.
@@ -364,6 +367,7 @@ export function MovementPanel({
 
   /** Saves the zoom as it is now (none saved: null); the latest save's outcome is the one shown. */
   const persistZoom = useCallback(() => {
+    if (put) return
     const mine = ++zoomSaves.current
     zoomTimers.current.forEach((cancel) => cancel())
     zoomTimers.current = [
@@ -382,7 +386,7 @@ export function MovementPanel({
       onSuccess: (answer) => done(answer.ok),
       onError: (error) => done(false, error.message),
     })
-  }, [saveZoom, clock])
+  }, [saveZoom, clock, put])
   /** Sets the zoom here (the picture follows at once); saving is `persistZoom`'s. */
   const setZoomNow = (next: SavedZoom | undefined) => {
     latestZoom.current = next
@@ -402,6 +406,7 @@ export function MovementPanel({
   /** Saves the effects as they are now; the latest save's outcome is the one shown. */
   const persist = useCallback(
     (spot = false, onFail?: () => void) => {
+      if (put) return
       const mine = ++saves.current
       // Try again retries the latest save: only a revert's own save is retried as a revert.
       if (!onFail) failedBack.current = null
@@ -433,7 +438,7 @@ export function MovementPanel({
         onError: (error) => done(false, error.message),
       })
     },
-    [save, clock],
+    [save, clock, put],
   )
 
   /** Sets the effects here (the picture follows at once); saving is `persist`'s. */
@@ -630,6 +635,13 @@ export function MovementPanel({
     },
     [],
   )
+  // Drawing ends, and no Undo is offered, once nothing may change.
+  useEffect(() => {
+    if (put) {
+      finish(false)
+      clearRemoved()
+    }
+  }, [put, finish])
   // Leaving the tab finishes drawing.
   useEffect(() => {
     if (!open) {
@@ -911,6 +923,7 @@ export function MovementPanel({
   /** The groups, with spot links (the tab) or without (full screen, which only shows the lines). */
   const controls = (spot: SpotControls | undefined, inFloat = false) => (
     <MotionControls
+      busy={put}
       picture={
         chosenTake !== null && (
           <GameBox className="movement-switch" checked={look.game} onChange={look.setGame} />

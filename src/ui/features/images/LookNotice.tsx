@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useBringAll, useImageNotices } from '../../api'
 import { off } from '../../off'
+import { beingPutText } from '../../../core/imageFineTunes'
+import { usePutting } from './ImageBusy'
 import {
   bringFailureText,
   bringingText,
@@ -19,9 +21,18 @@ import {
  * images it could not bring are named. The notices are checked afresh for each `page` they are
  * reached on, and nothing shows until the check is back; a check that fails says so.
  */
-export function LookNotice({ page }: { page: string }) {
+export function LookNotice({
+  page,
+  image,
+}: {
+  page: string
+  /** The image whose page this is, when it is one: bringing waits while it is being changed. */
+  image?: string | undefined
+}) {
   const reading = useImageNotices(page)
   const bring = useBringAll()
+  const put = usePutting(image ?? '')
+  const busy = put.putting && beingPutText(put.putting.n)
   const client = useQueryClient()
   // The "Old look" badges come from the project: when what the notices say changes, or a run is
   // found, what carries the badges is read again.
@@ -84,7 +95,7 @@ export function LookNotice({ page }: { page: string }) {
       <button
         className={className}
         type="button"
-        {...off(bring.isPending && WAIT_FOR_CHANGE)}
+        {...off(busy, bring.isPending && WAIT_FOR_CHANGE)}
         onClick={() => bring.mutate()}
       >
         {label}

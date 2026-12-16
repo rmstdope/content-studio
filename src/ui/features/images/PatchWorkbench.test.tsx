@@ -18,6 +18,7 @@ GlobalRegistrator.register()
 let platform = 'MacIntel'
 Object.defineProperty(navigator, 'platform', { configurable: true, get: () => platform })
 const isOff = (element: Element) => element.getAttribute('aria-disabled') === 'true'
+const { ImageBusyProvider } = await import('./ImageBusy')
 const { act, createElement } = await import('react')
 const { WhyTip } = await import('../../components/WhyTip')
 const { createRoot } = await import('react-dom/client')
@@ -122,6 +123,7 @@ async function render(
   imageRow: RowOver = {},
   tabOpen = true,
   takes?: () => unknown,
+  busy: string | null = null,
 ) {
   const sent: { method: string; path: string; body: unknown }[] = []
   globalThis.fetch = (async (path: string, init?: RequestInit) => {
@@ -142,18 +144,22 @@ async function render(
         { client },
         createElement(WhyTip),
         createElement(
-          JobOpenProvider,
-          { value: tabOpen },
-          createElement(GamePatchesPanel, {
-            row: {
-              id: 'inn',
-              width: 1024,
-              height: 576,
-              areas: [],
-              patches,
-              ...rowFields(imageRow),
-            } as ImageRow,
-          }),
+          ImageBusyProvider,
+          { value: busy },
+          createElement(
+            JobOpenProvider,
+            { value: tabOpen },
+            createElement(GamePatchesPanel, {
+              row: {
+                id: 'inn',
+                width: 1024,
+                height: 576,
+                areas: [],
+                patches,
+                ...rowFields(imageRow),
+              } as ImageRow,
+            }),
+          ),
         ),
       ),
     )
@@ -172,18 +178,22 @@ async function render(
           { client },
           createElement(WhyTip),
           createElement(
-            JobOpenProvider,
-            { value: tabOpen },
-            createElement(GamePatchesPanel, {
-              row: {
-                id: 'inn',
-                width: 1024,
-                height: 576,
-                areas: [],
-                patches,
-                ...rowFields(row),
-              } as ImageRow,
-            }),
+            ImageBusyProvider,
+            { value: busy },
+            createElement(
+              JobOpenProvider,
+              { value: tabOpen },
+              createElement(GamePatchesPanel, {
+                row: {
+                  id: 'inn',
+                  width: 1024,
+                  height: 576,
+                  areas: [],
+                  patches,
+                  ...rowFields(row),
+                } as ImageRow,
+              }),
+            ),
           ),
         ),
       )
@@ -2496,5 +2506,35 @@ describe('the Patches tab’s picture in full screen (as-zz1t)', () => {
     const screen = await full()
     expect(screen.overlay()).toBeNull()
     expect(text(host)).not.toContain('full screen')
+  })
+})
+
+describe('while a fine-tune is put in the game (as-bypv)', () => {
+  const busyWhy = 'Fine-tune 2 is being put in the game. Wait for it to finish.'
+
+  it('has the patch’s Make, Drop, Choose and Un-choose off, and the keys do nothing', async () => {
+    const { host, sent } = await render(
+      [patchRow('a')],
+      () => view([work('a', { takes: [takeOf(1), takeOf(2, { chosen: true })] })]),
+      undefined,
+      {},
+      true,
+      undefined,
+      busyWhy,
+    )
+    await open(host)
+    const offNames = () =>
+      [...host.querySelectorAll('button')]
+        .filter((b) => b.dataset.why === busyWhy)
+        .map((b) => b.textContent)
+    expect(offNames()).toContain('Make 2 more takes')
+    expect(offNames()).toContain('Un-choose')
+    await act(async () => {
+      for (const key of ['c', 'd'])
+        host
+          .querySelector('img.patch-take')!
+          .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    })
+    expect(sent.filter((r) => !r.path.endsWith('/seen'))).toEqual([])
   })
 })

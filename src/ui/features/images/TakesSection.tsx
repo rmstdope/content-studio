@@ -77,6 +77,7 @@ import {
 } from '../../imagesText'
 import { routeHref } from '../../route'
 import { CopyImageDialog } from './CopyImageDialog'
+import { useImageBusy } from './ImageBusy'
 import { PendingThumb } from './PendingThumb'
 import { useFailedTakeNews } from './useFailedTakeNews'
 import { TakePicture, gameSource, modelSource, type Showing, gameShown } from './TakePicture'
@@ -189,6 +190,8 @@ export function TakesSection({
   const id = row.id
   const query = useImageTakes(id)
   const figures = useFigures()
+  // While a fine-tune is being put in the game, nothing that would be lost can be done.
+  const put = useImageBusy()
   const make = useMakeImageTakes(id)
   const stop = useStopImageTakes(id)
   const choose = useChooseImageTake(id)
@@ -325,8 +328,8 @@ export function TakesSection({
     making: busy || make.isPending,
     savingWords: waitingForWords,
   }
-  const menuWhy = imageMenuWhy(why)
-  const makeWhy = imageMakeWhy(why)
+  const menuWhy = put ?? imageMenuWhy(why)
+  const makeWhy = put ?? imageMakeWhy(why)
   const size = { width: row.width, height: row.height }
   const set = (update: (v: ImageTakesView) => ImageTakesView) =>
     client.setQueryData<ImageTakesView>(['image-takes', id], (v) =>
@@ -334,6 +337,7 @@ export function TakesSection({
     )
 
   const retryOff = off(
+    put,
     !generator.ok && imageMakeWhy({ ...why, making: false, savingWords: false }),
     make.isPending && WAIT_FOR_CHANGE,
     waitingForWords && imageMakeWhy({ ...why, making: false }),
@@ -382,6 +386,7 @@ export function TakesSection({
   /** Copies another image's picture: the window closes, the copy is the take on the right, focus goes to it. */
   const onCopy = (source: CopySource) => {
     setCopyOpen(false)
+    if (put) return
     beforeChange()
     setCopyNote({ kind: 'copying', title: source.title })
     copy.mutate(source.id, {
@@ -410,19 +415,26 @@ export function TakesSection({
       },
     })
   }
-  const copyWhy = unread
-    ? COPY_LOCK_WHY
-    : lookError !== null
-      ? COPY_STYLE_WHY
-      : copy.isPending
-        ? COPYING_WHY
-        : copyGroups.length === 0
-          ? NO_OTHER_PICTURE
-          : null
+  const copyWhy = put
+    ? put
+    : unread
+      ? COPY_LOCK_WHY
+      : lookError !== null
+        ? COPY_STYLE_WHY
+        : copy.isPending
+          ? COPYING_WHY
+          : copyGroups.length === 0
+            ? NO_OTHER_PICTURE
+            : null
   const canChoose = (t: ImageTakeView) =>
-    !unread && !choose.isPending && !drop.isPending && lookError === null && t.look !== 'bringing'
-  const canDrop = !unread && !drop.isPending && !choose.isPending
-  const dropWhy = unread ? IMAGES_LOCK_WHY : WAIT_FOR_CHANGE
+    !put &&
+    !unread &&
+    !choose.isPending &&
+    !drop.isPending &&
+    lookError === null &&
+    t.look !== 'bringing'
+  const canDrop = !put && !unread && !drop.isPending && !choose.isPending
+  const dropWhy = put ?? (unread ? IMAGES_LOCK_WHY : WAIT_FOR_CHANGE)
   const chooseWhy = (t: ImageTakeView) =>
     !canDrop
       ? dropWhy
@@ -621,7 +633,8 @@ export function TakesSection({
       </button>
     </>
   )
-  const reason = copyWhy !== null && copyWhy !== COPYING_WHY ? copyWhy : null
+  // What only waits is said on the button's tip, not on a line of its own.
+  const reason = copyWhy !== null && copyWhy !== COPYING_WHY && !put ? copyWhy : null
   const copyControls = (
     <div className="takes-copy">
       <span className="faint small">or</span>
@@ -781,7 +794,7 @@ export function TakesSection({
                     className="btn btn-primary"
                     type="button"
                     autoFocus
-                    {...off(answering.isPending && WAIT_FOR_CHANGE)}
+                    {...off(put, answering.isPending && WAIT_FOR_CHANGE)}
                     onClick={() => {
                       if (asking.kind === 'choose') {
                         onChoose(asking.n, true)
@@ -813,6 +826,7 @@ export function TakesSection({
                   heading={leftHeading}
                   opener={unchooseButton}
                   unchoosing={unchoose.isPending || open}
+                  busy={put}
                   saving={choose.isPending}
                   saved={saved}
                   onUnchoose={() => {
@@ -884,7 +898,7 @@ export function TakesSection({
                         className="btn btn-primary"
                         type="button"
                         autoFocus
-                        {...off(drop.isPending && WAIT_FOR_CHANGE)}
+                        {...off(put, drop.isPending && WAIT_FOR_CHANGE)}
                         onClick={() => onDrop(asking.n, true)}
                       >
                         {drop.isPending ? 'Dropping…' : `Drop take ${asking.n}`}
@@ -1011,6 +1025,7 @@ function LeftSide({
   heading,
   opener,
   unchoosing,
+  busy,
   saving,
   saved,
   onUnchoose,
@@ -1024,6 +1039,8 @@ function LeftSide({
   heading: React.RefObject<HTMLSpanElement | null>
   opener: React.RefObject<HTMLButtonElement | null>
   unchoosing: boolean
+  /** Why the image cannot be changed now, or null. */
+  busy: string | null
   saving: boolean
   saved: number
   onUnchoose: () => void
@@ -1062,7 +1079,7 @@ function LeftSide({
               type="button"
               ref={opener}
               className="btn btn-small"
-              {...off(unchoosing && WAIT_FOR_CHANGE)}
+              {...off(busy, unchoosing && WAIT_FOR_CHANGE)}
               onClick={onUnchoose}
             >
               Un-choose

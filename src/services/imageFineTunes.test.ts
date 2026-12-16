@@ -1055,3 +1055,127 @@ describe('what a view shows while a fine-tune’s time is being kept', () => {
     }
   })
 })
+
+describe('while a fine-tune is put in the game (as-bypv)', () => {
+  const door = {
+    [EDITS]: { style: { look: 'pixel art', palette: [] }, images: {} },
+    'content-studio/cache/image-patches/inn/door/board.json': {
+      next: 2,
+      takes: [{ n: 1, base: 3, seed: 1, words: 'gone', area, seen: true }],
+      chosen: { '3': 1 },
+      inGame: { '3': 1 },
+    },
+  }
+
+  /** A use that stops at each step until `next`, with what the view said there. */
+  function stepped(options: Parameters<typeof setup>[0] = {}) {
+    const made = setup(options)
+    const seen: FineTunesView[] = []
+    const look = async () =>
+      void seen.push((await made.tunes.view(made.file, 'inn')) as FineTunesView)
+    const upscaler = createFakeUpscaler()
+    const tunes = createImageFineTunes({
+      ...made.deps,
+      takes: {
+        ...made.takes,
+        addTake: async (...args) => (await look(), made.takes.addTake(...args)),
+        choose: async (...args) => (await look(), made.takes.choose(...args)),
+      },
+      upscaler: {
+        upscale: async (...args) => (await look(), upscaler.upscale(...args)),
+      },
+    })
+    return { ...made, tunes, seen }
+  }
+
+  async function withTwo<T extends ReturnType<typeof setup>>(made: T) {
+    await made.tunes.make(made.file, 'inn', { count: 2, words: 'x', area: null })
+    await made.settled()
+    return made
+  }
+
+  it('says which step it is on, and then what was put in the game', async () => {
+    const made = stepped({ extra: door })
+    writeFileSync(
+      join(made.root, 'content-studio/cache/image-patches/inn/door/1.png'),
+      patchPicture([200, 10, 10]),
+    )
+    await made.tunes.make(made.file, 'inn', { count: 1, words: 'x', area: null })
+    for (let i = 0; i < 400; i++) {
+      const view = (await made.tunes.view(made.file, 'inn')) as FineTunesView
+      if (!view.making.length) break
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(made.tunes.putting(made.file, 'inn')).toBeNull()
+    const answer = await made.tunes.use(made.file, 'inn', 1)
+    expect(answer).toMatchObject({ ok: true })
+    const steps = made.seen.map((v) => v.using?.step)
+    expect(steps[0]).toEqual({ kind: 'saving' })
+    expect(steps).toContainEqual({ kind: 'patch', patch: 1, of: 1 })
+    expect(steps.at(-1)).toEqual({ kind: 'size' })
+    expect(made.seen[0]!.using).toMatchObject({ n: 1 })
+    const after = (await made.tunes.view(made.file, 'inn')) as FineTunesView
+    expect(after.using).toBeUndefined()
+    expect(after.used).toMatchObject({ id: made.seen[0]!.using!.id, from: 'take-3', answer })
+    expect(made.tunes.putting(made.file, 'inn')).toBeNull()
+  })
+
+  it('refuses new fine-tunes and another use meanwhile, naming the one being put in', async () => {
+    const made = await withTwo(setup())
+    const going = made.tunes.use(made.file, 'inn', 1)
+    expect(made.tunes.putting(made.file, 'inn')).toBe(1)
+    const refused = {
+      ok: false as const,
+      message: 'Fine-tune 1 is being put in the game. Wait for it to finish.',
+    }
+    expect(await made.tunes.use(made.file, 'inn', 2)).toEqual(refused)
+    expect(await made.tunes.make(made.file, 'inn', { count: 1, words: 'y', area: null })).toEqual(
+      refused,
+    )
+    expect(await going).toMatchObject({ ok: true })
+  })
+
+  it('queues nothing from a press made just before the use', async () => {
+    const made = await withTwo(setup())
+    const [pressed, used] = await Promise.all([
+      made.tunes.make(made.file, 'inn', { count: 2, words: 'y', area: null }),
+      made.tunes.use(made.file, 'inn', 1),
+    ])
+    expect(used).toMatchObject({ ok: true })
+    expect(pressed).toMatchObject({ ok: false })
+    expect(((await made.tunes.view(made.file, 'inn')) as FineTunesView).making).toEqual([])
+    expect(made.requests).toHaveLength(2)
+  })
+
+  it('keeps why it failed, with the picture still there, until closed or another is chosen', async () => {
+    const made = await withTwo(setup({ extra: { [MANIFEST]: '{ not json' } }))
+    const answer = await made.tunes.use(made.file, 'inn', 2)
+    if (!answer || answer.ok || !('message' in answer)) throw new Error('not refused')
+    const view = async () => (await made.tunes.view(made.file, 'inn')) as FineTunesView
+    expect((await view()).useFailed).toEqual({ n: 2, reason: answer.message, base: 3 })
+    expect((await view()).using).toBeUndefined()
+    made.tunes.closeNotPut(made.file, 'inn')
+    expect((await view()).useFailed).toBeUndefined()
+    await made.tunes.use(made.file, 'inn', 2)
+    const next = made.tunes.use(made.file, 'inn', 1)
+    expect((await view()).useFailed).toBeUndefined()
+    await next
+  })
+
+  it('counts the fine-tunes of an earlier picture still being made', async () => {
+    let release = () => {}
+    let gated = false
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const made = setup({ hold: async () => void (gated && (await gate)) })
+    await withTwo(made)
+    gated = true
+    await made.tunes.make(made.file, 'inn', { count: 1, words: 'y', area: null })
+    // Another picture in the game: the one being made is no longer of it.
+    expect(await made.takes.unchoose(made.file, 'inn')).toMatchObject({ ok: true })
+    writeFileSync(join(made.root, 'web/images/inn-own.png'), fakePng(320, 200, 5))
+    const view = (await made.tunes.view(made.file, 'inn')) as FineTunesView
+    expect(view.making).toEqual([])
+    expect(view.elsewhere).toEqual([3])
+    release()
+  })
+})

@@ -1,4 +1,5 @@
 import { useJobOpen } from './ImageJobTabs'
+import { useImageBusy } from './ImageBusy'
 import { GameBox, GameWait, PatchGaps, useGameLook } from './GameLook'
 import { gameWords, patchMarkText, type GameGap, type GameState } from '../../gameLook'
 import { FitPicture } from './FitPicture'
@@ -158,6 +159,8 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   const picture = useImagePatches(row.id).data
   const patches = patchesOf(row, picture)
   const save = useSetImageAreaBox(row.id)
+  // While a fine-tune is being put in the game, no area is moved or drawn: it would be left behind.
+  const put = useImageBusy()
   const [selected, select] = useState<string | null>(
     () => row.areas.find((area) => !area.placed)?.id ?? null,
   )
@@ -315,6 +318,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
 
   /** Sends a box (or a clear) to be saved, showing it at once and taking it back if it fails. */
   const commit = (area: AreaRow, box: AreaBox | null) => {
+    if (put) return
     setPending((now) => ({ ...now, [area.id]: box }))
     const undo = (reason: string) => {
       setPending((now) => {
@@ -370,7 +374,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   }
 
   const down = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || event.ctrlKey || !marking || clean) return
+    if (event.button !== 0 || event.ctrlKey || !marking || clean || put) return
     event.preventDefault()
     const at = pointAt(event)
     const handle = (event.target as HTMLElement).dataset?.handle as Handle | undefined
@@ -470,7 +474,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   }
 
   const keys = (event: KeyboardEvent<HTMLElement>, area: AreaRow) => {
-    if (!marking || clean || area.id !== selected || !area.box) return
+    if (!marking || clean || put || area.id !== selected || !area.box) return
     if (event.target !== rowButtons.current[area.id]) return
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
@@ -625,7 +629,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
                   ref={(el) => {
                     rowButtons.current[area.id] = el
                   }}
-                  {...off(why)}
+                  {...off(put, why)}
                   title={area.id}
                   // A selected box takes Shift with the arrows to resize, not to step to the next image.
                   data-keeps-shift-arrows={
@@ -653,6 +657,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
                 <button
                   type="button"
                   className="btn named-area-point-centre"
+                  {...off(put)}
                   onClick={() => {
                     commit(current, centred(current.box!))
                     focusRow(current.id)
@@ -665,6 +670,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
                 <button
                   type="button"
                   className="btn named-area-clear"
+                  {...off(put)}
                   onClick={() => {
                     commit(current, null)
                     focusRow(current.id)

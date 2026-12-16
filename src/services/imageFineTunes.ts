@@ -1,8 +1,13 @@
+import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import {
+  beingPutText,
   FineTuneBoardSchema,
   type FineTune,
+  type FineTuneNotPut,
+  type FineTunePutting,
+  type FineTuneUsed,
   type FineTuneBoard,
   type FineTuneView,
   type FineTunesView,
@@ -34,6 +39,7 @@ import { IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
 import { carryImageAreas } from './imageEdits'
 import { editStep, queuedAnswer } from './imageEditStep'
 import {
+  boardsOf,
   changePatchBoard,
   patchGameOf,
   patchPictureOf,
@@ -43,7 +49,7 @@ import {
 import { downloadOf, type ImageGenerator } from './images'
 import { describeFailure, type ImageTakes } from './imageTakes'
 import { gameFilePath } from './musicLists'
-import { boardQueue, isSafeId } from './musicTakes'
+import { isSafeId } from './musicTakes'
 import { decodePng, encodePng, pngSize } from './png'
 import { createKeptReader } from './keptRead'
 import { createSerial, type Serial } from './serial'
@@ -79,6 +85,12 @@ export interface ImageFineTunes {
   file(projectFile: string, id: string, name: string): Promise<string | null>
   /** The picture the fine-tunes are made from, as a PNG (the game's own image fitted to the take size); null when there is none. */
   base(projectFile: string, id: string): Promise<Uint8Array | null>
+  /** The number of the fine-tune being put in the game on this image; null when none is. */
+  putting(projectFile: string, id: string): number | null
+  /** The same for any image of the project. */
+  puttingAny(projectFile: string): number | null
+  /** Forgets why the last fine-tune could not be put in the game. */
+  closeNotPut(projectFile: string, id: string): void
   /**
    * Makes a fine-tune a new take of the image, chosen, with the named areas and chosen patches of
    * the picture it came from, and drops every fine-tune of the image. When only its words or
@@ -99,6 +111,23 @@ interface Entry extends TakeEntry {
   model: EditModelId
   words: string
   area: PatchArea | null
+}
+
+/** A fine-tune being put in the game, and how far it has come. */
+interface Job extends FineTunePutting {
+  /** The picture it was made from, once read. */
+  base?: number
+  /** The new take is in the game: what goes wrong after that is no failure to put it there. */
+  chosen?: boolean
+}
+
+/** What is remembered of each image's use of a fine-tune, by `<project file>\0<image>`. */
+interface Uses {
+  putting: Map<string, Job>
+  notPut: Map<string, FineTuneNotPut>
+  used: Map<string, FineTuneUsed>
+  /** How many presses of Choose there have been, and the last one's fine-tune. */
+  presses: Map<string, { count: number; n: number }>
 }
 
 /** A patch take copied onto a fine-tuned take: its number there and the one it was copied from. */
@@ -144,6 +173,13 @@ export function createImageFineTunes({
   const shared = globalThis as { contentStudioFineTuneBoards?: Serial }
   // The entries are kept across `--dev` reloads, as the takes being made are.
   const readKept = createKeptReader()
+  const uses = ((globalThis as { contentStudioFineTuneUses?: Uses }).contentStudioFineTuneUses ??= {
+    putting: new Map(),
+    notPut: new Map(),
+    used: new Map(),
+    presses: new Map(),
+  })
+  const keyOf = (projectFile: string, id: string) => `${projectFile}\0${id}`
   const engine = createTakeEngine<Entry, FineTuneBoard>({
     slot: 'contentStudioFineTunes',
     boards: (shared.contentStudioFineTuneBoards ??= createSerial()),
@@ -334,8 +370,12 @@ export function createImageFineTunes({
     })
   }
 
-  /** Checks the request and queues its fine-tunes. */
-  async function start(image: Image, request: FineTuneRequest): Promise<FineTuneAnswer> {
+  /** Checks the request and queues its fine-tunes, unless Choose is pressed while it is checked. */
+  async function start(
+    image: Image,
+    request: FineTuneRequest,
+    pressed: number,
+  ): Promise<FineTuneAnswer> {
     const failed =
       'retry' in request ? engine.entry(image.projectFile, image.id, request.retry) : undefined
     if ('retry' in request && (failed?.state !== 'failed' || failed.base !== image.base)) {
@@ -391,6 +431,12 @@ export function createImageFineTunes({
       if (!Array.isArray(reserved)) return reserved
       queued.push(...reserved)
     }
+    // A Choose pressed meanwhile would clear these: they are not started.
+    const press = uses.presses.get(image.key)
+    if (press && press.count !== pressed) {
+      for (const entry of queued) engine.discard(image.projectFile, image.id, entry.n)
+      return { ok: false, message: beingPutText(press.n) }
+    }
     for (const entry of queued) void run(image, entry, source)
     return queuedAnswer(request, source)
   }
@@ -413,6 +459,12 @@ export function createImageFineTunes({
 
   return {
     async view(projectFile, id) {
+      // Read first, so that a use ending meanwhile is still said, and asked about again.
+      const key = keyOf(projectFile, id)
+      const job = uses.putting.get(key)
+      const using = job && { id: job.id, n: job.n, step: job.step }
+      const useFailed = uses.notPut.get(key)
+      const used = uses.used.get(key)
       const image = await resolve(projectFile, id)
       if (!image || 'ok' in image) return image
       const read = await engine.read(
@@ -427,6 +479,9 @@ export function createImageFineTunes({
         read.entries.filter((e) => e.base === image.base),
         board.tunes,
       )
+      const elsewhere = read.entries
+        .filter((e) => e.base !== image.base && e.state !== 'failed')
+        .map((e) => e.n)
       const picture = await pictureSize(image)
       const figures = await takeFigures(projectFile)
       const problem = await makerProblem()
@@ -480,10 +535,18 @@ export function createImageFineTunes({
           model: e.model,
         })),
         failedModels: EDIT_MODEL_IDS.filter((m) => failedHere.has(m)),
+        ...(elsewhere.length && { elsewhere }),
+        ...(using && { using }),
+        ...(useFailed && { useFailed }),
+        ...(used && { used }),
       } satisfies FineTunesView
     },
 
     async make(projectFile, id, request) {
+      const key = keyOf(projectFile, id)
+      const going = uses.putting.get(key)
+      if (going) return { ok: false, message: beingPutText(going.n) }
+      const pressed = uses.presses.get(key)?.count ?? 0
       const image = await resolve(projectFile, id)
       if (!image || 'ok' in image) return image
       // Taken before the first wait, so that of two requests at once only one goes on.
@@ -496,7 +559,7 @@ export function createImageFineTunes({
       }
       starting.add(guard)
       try {
-        return await start(image, request)
+        return await start(image, request, pressed)
       } finally {
         starting.delete(guard)
       }
@@ -560,12 +623,55 @@ export function createImageFineTunes({
       return pixels ? encodePng(pixels) : null
     },
 
-    use(projectFile, id, n, options) {
-      // One use at a time per image: a second, at once, finds the board already emptied.
-      return boardQueue().run(`fine-tune-use\0${projectFile}\0${id}`, () =>
-        useOne(projectFile, id, n, options?.accept ?? true),
-      )
+    putting(projectFile, id) {
+      return uses.putting.get(keyOf(projectFile, id))?.n ?? null
     },
+
+    puttingAny(projectFile) {
+      const found = [...uses.putting].find(([key]) => key.startsWith(`${projectFile}\0`))
+      return found?.[1].n ?? null
+    },
+
+    closeNotPut(projectFile, id) {
+      uses.notPut.delete(keyOf(projectFile, id))
+    },
+
+    use(projectFile, id, n, options) {
+      // One use at a time per image, marked before the first wait: nothing starts after this.
+      const key = keyOf(projectFile, id)
+      const going = uses.putting.get(key)
+      if (going) return Promise.resolve({ ok: false, message: beingPutText(going.n) })
+      const job: Job = { id: randomUUID(), n, step: { kind: 'saving' } }
+      uses.putting.set(key, job)
+      uses.presses.set(key, { count: (uses.presses.get(key)?.count ?? 0) + 1, n })
+      uses.notPut.delete(key)
+      return put(projectFile, id, job, options?.accept ?? true)
+    },
+  }
+
+  /** Uses a fine-tune and keeps how it ended. */
+  async function put(projectFile: string, id: string, job: Job, accept: boolean) {
+    const key = keyOf(projectFile, id)
+    const failed = (reason: string) => {
+      if (job.base === undefined || job.chosen) return
+      uses.notPut.set(key, { n: job.n, reason, base: job.base })
+    }
+    try {
+      const answer = await useOne(projectFile, id, job, accept)
+      if (answer && !answer.ok) {
+        failed(
+          'message' in answer
+            ? answer.message
+            : `${answer.file}: ${answer.problems[0]?.message ?? 'cannot be used'}.`,
+        )
+      }
+      return answer
+    } catch (error) {
+      failed(describeFailure(error))
+      throw error
+    } finally {
+      uses.putting.delete(key)
+    }
   }
 
   /**
@@ -665,11 +771,13 @@ export function createImageFineTunes({
   async function useOne(
     projectFile: string,
     id: string,
-    n: number,
+    job: Job,
     accept: boolean,
   ): Promise<UseFineTuneAnswer | ProjectFailure | null> {
+    const { n } = job
     const image = await resolve(projectFile, id)
     if (!image || 'ok' in image) return image
+    job.base = image.base
     const board = await readBoard(image)
     if ('ok' in board) return board
     const tune = board.tunes.find((t) => t.n === n)
@@ -686,6 +794,10 @@ export function createImageFineTunes({
         ok: false,
         message: 'The picture of that fine-tune or the one it came from is gone.',
       }
+    }
+    // The person agreed to lose what is still waiting or being made: it stops now.
+    for (const entry of engine.entriesOf(projectFile, id)) {
+      if (entry.state !== 'failed') engine.discard(projectFile, id, entry.n)
     }
     const edited = decodePng(part)
     // A marked fine-tune keeps only what changed: the rest is the picture it was made from.
@@ -721,9 +833,17 @@ export function createImageFineTunes({
       const copies = new Map<string, CarriedPatch>()
       /** By patch: the patch at the bottom of what failed, and why. */
       const failed = new Map<string, { title: string; problem: string }>()
+      const boards = await boardsOf(image.root, image.row)
+      const chosenHere = image.row.patches.filter(
+        (p) => boards[p.id]?.chosen[String(from)] !== undefined,
+      )
+      let brought = 0
       for (const { id: patch, title, over } of [...image.row.patches].sort(
         (a, b) => depth(a.id) - depth(b.id),
       )) {
+        if (chosenHere.some((p) => p.id === patch)) {
+          job.step = { kind: 'patch', patch: ++brought, of: chosenHere.length }
+        }
         const copy = await carryPatch(image, patch, from, added.n, copies, tune.area)
         if (!copy) continue
         copies.set(patch, copy)
@@ -745,6 +865,7 @@ export function createImageFineTunes({
         }
       }
     }
+    job.step = { kind: 'size' }
     const chosen = await takes.choose(projectFile, id, added.n)
     if (!chosen || !chosen.ok) {
       // The take is not left behind: the fine-tunes stay, and pressing again makes it once more.
@@ -752,6 +873,7 @@ export function createImageFineTunes({
       await takeBack(image, carriedPatches, added.n)
       return chosen
     }
+    job.chosen = true
     await clear(image)
     // What the new take is behind by is read again: it carries the old take's words and styles, or those accepted for it.
     const now = await resolve(projectFile, id)
@@ -761,8 +883,17 @@ export function createImageFineTunes({
     const actName = now && !('ok' in now) ? now.actName : ''
     const actStyleNames = now && !('ok' in now) ? now.actStyleNames : null
     const done = { ok: true as const, take: added.n, from, carried: { areas, patches } }
+    /** Keeps the answer for a page that did not ask, and gives it. */
+    const answered = (answer: Extract<UseFineTuneAnswer, { ok: true }>) => {
+      uses.used.set(keyOf(projectFile, id), {
+        id: job.id,
+        answer,
+        from: from === null ? 'game' : `take-${from}`,
+      })
+      return answer
+    }
     if (!accept || !acceptableReasons(behind)) {
-      return {
+      return answered({
         ...done,
         behind,
         behindChanges,
@@ -770,11 +901,11 @@ export function createImageFineTunes({
         actName,
         actStyleNames,
         accepted: false,
-      }
+      })
     }
     const counted = await takes.accept(projectFile, id)
     if (counted && counted.ok)
-      return {
+      return answered({
         ...done,
         behind,
         behindChanges,
@@ -782,10 +913,10 @@ export function createImageFineTunes({
         actName,
         actStyleNames,
         accepted: true,
-      }
+      })
     const acceptFailed =
       counted && 'message' in counted ? counted.message : 'It could not be saved.'
-    return {
+    return answered({
       ...done,
       behind,
       behindChanges,
@@ -794,6 +925,6 @@ export function createImageFineTunes({
       actStyleNames,
       accepted: false,
       acceptFailed,
-    }
+    })
   }
 }
