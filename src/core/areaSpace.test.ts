@@ -63,6 +63,24 @@ describe('a saved box when the game lists another size', () => {
     })
   })
 
+  it('is placed again when the shape changed and the take’s own size is not known', () => {
+    const marked = { x: 100, y: 20, width: 60, height: 40, of: { width: 320, height: 120 } }
+    expect(boxNow(marked, of)).toBeNull()
+  })
+
+  it('is scaled with a picture of the same shape though the take’s size is not known', () => {
+    expect(boxNow(box, { width: 640, height: 400 })).toEqual({
+      x: 80,
+      y: 120,
+      width: 120,
+      height: 80,
+    })
+    // Fitted inside 1920 × 1080 in whole pixels, 2160 × 3840 measures 608 across.
+    const tall = { ...box, of: { width: 608, height: 1080 } }
+    const box1080 = { x: 40, y: 60, width: 60, height: 40 }
+    expect(boxNow(tall, { width: 1080, height: 1920 })).toEqual(box1080)
+  })
+
   describe('saved without the size it was marked in', () => {
     const { of: _of, ...bare } = box
 

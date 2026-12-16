@@ -1622,7 +1622,8 @@ fitted inside that, so a picture written at 3840×2160 keeps its boxes, as-exms;
 and a box survives the game dropping the area and asking for it again. Each saved box carries the
 size it was marked in (`of`), and `AreaRow.box`, `boxes` and `placed` are the boxes carried onto the
 size listed now (`boxNow` in `core/areaSpace.ts`, as-1nhe): through the take's own picture, which
-every listed size is cut from, so a box stays on the same things. One cut off by the new shape counts
+every listed size is cut from, so a box stays on the same things (with no board to say that picture's
+size, only a size of the same shape keeps it). One cut off by the new shape counts
 as not placed (the stored box stays); one saved without `of` is used only while the size measures as
 the one its take was made for (the take's board, else the lock), since where it was marked cannot be told. The pure geometry is `ui/imageAreaBox.ts`. The patches with a chosen take on the image (read by the panel from the patches query) can be
 laid over the picture by switches, for looking only. **Reaching the game** (as-qg4.3,

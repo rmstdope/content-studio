@@ -1,7 +1,7 @@
-import { areaSpace } from '../core/areaSpace'
 import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { resolveInRoot } from '../core/paths'
+import { areaSpace } from '../core/areaSpace'
 import {
   adoptAreas,
   applyActStyleChange,

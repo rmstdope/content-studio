@@ -1,4 +1,5 @@
-import { MIN_AREA_SIZE, type AreaBox } from '../core/images'
+import { MIN_AREA_SIZE } from '../core/areaSpace'
+import type { AreaBox } from '../core/images'
 
 /** A point, in the pixels boxes are measured in (`areaSpace`) unless said otherwise. */
 export interface Point {

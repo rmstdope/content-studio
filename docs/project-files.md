@@ -635,7 +635,8 @@ The look of every image, and the studio's changes to images.
 **A box and the image's size.** A box is kept as it was marked, with `of`, and read against the size
 the game lists now: it is carried onto the part of the take's picture that size is cut from, so it
 frames the same thing. One that is no longer wholly on the picture (or under 4 pixels) counts as not
-placed, and is kept: it returns if the size does. A box saved without `of` is used as it is while the
+placed, and is kept: it returns if the size does. With no take board on this computer only a size of the
+same shape can be told, and another shape counts as not placed. A box saved without `of` is used as it is while the
 size measures the same as the one its take was made for, and counts as not placed otherwise.
 
 The studio reads the style and each image's edit apart. A bad `images.<id>` (say, `text` without

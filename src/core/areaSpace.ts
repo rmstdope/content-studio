@@ -27,8 +27,9 @@ export function areaSpace({ width, height }: { width: number; height: number }):
 /**
  * Where a box saved for a picture is now that the game may list another size for it: `image` is
  * the listed size and `take` the size of the take's own picture, which every listed size is cut
- * from (absent: not known, taken as the shape the box was marked on). Null when the thing it
- * framed is no longer wholly on the picture, or cannot be told: the area is to be placed again.
+ * from (absent: not known, and then only a picture of the shape the box was marked on can be told).
+ * Null when the thing it framed is no longer wholly on the picture, or cannot be told: the area is
+ * to be placed again.
  *
  * A box saved with no size of its own (before as-1nhe) is kept as it is while its take was made
  * for this shape of measure (`madeFor`), and placed again when it was made for another: which of
@@ -46,7 +47,10 @@ export function boxNow(
     return inside(box, space) ? box : null
   }
   if (!of) return null
-  const source = take ?? of
+  // Without the take's own picture, only plain scaling can be told: another shape may show more.
+  const sameShape = Math.abs((of.width * space.height) / of.height - space.width) < 1
+  const source = take ?? (sameShape ? of : null)
+  if (!source) return null
   const was = cropWindow(source, of)
   const is = cropWindow(source, space)
   const across = (x: number) =>

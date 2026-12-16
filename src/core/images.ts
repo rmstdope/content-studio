@@ -127,8 +127,6 @@ export const StyleSchema = z.object({
 /** The user's words for one patch over the game's, with the game's words they were written over. */
 const PatchEditSchema = z.object({ text: z.string().min(1), gameWas: z.string() })
 
-export { MIN_AREA_SIZE }
-
 /**
  * Where a named area is on its image: a rectangle in the game's pixels (`areaSpace` of the image's
  * size), and optionally its `point`, where the game marks the thing, in the same pixels and inside

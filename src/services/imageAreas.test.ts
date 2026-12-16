@@ -240,6 +240,21 @@ describe('named areas when the game lists another size for the image', () => {
     { id: 'table', title: 'Table' },
   ]
 
+  const take = {
+    n: 1,
+    seed: 1,
+    model: 'm',
+    width: 1024,
+    height: 640,
+    madeFrom: { words: 'a low inn', style: '', width: 320, height: 200 },
+  }
+  const takeInGame = {
+    'content-studio/cache/images/inn.json': { next: 2, takes: [take] },
+    'content-studio/images/lock.json': {
+      inn: { take: 1, inputs: { text: 'a low inn', width: 320, height: 200 } },
+    },
+  }
+
   it.each([
     [320, 120],
     [3840, 1440],
@@ -249,6 +264,7 @@ describe('named areas when the game lists another size for the image', () => {
       const { root, run, read } = repo({
         'tts/act1/images.json': [{ ...inn, areas }],
         [MANIFEST]: { inn: entry },
+        ...takeInGame,
       })
       const project = join(root, 'content-studio.json')
       await setImageAreaBox(project, 'inn', 'lamp', lamp)
@@ -289,28 +305,28 @@ describe('named areas when the game lists another size for the image', () => {
   })
 
   it('measures a box saved without its size against the take it is on', async () => {
-    const take = {
-      n: 1,
-      seed: 1,
-      model: 'm',
-      width: 1024,
-      height: 640,
-      madeFrom: { words: 'a low inn', style: '', width: 320, height: 200 },
-    }
     const on = async (height: number) => {
       const { run, read } = repo({
         'tts/act1/images.json': [{ ...inn, height, areas }],
         [MANIFEST]: { inn: { ...entry, height } },
         [EDITS]: { images: { inn: { takeAreas: { '1': { lamp } } } } },
-        'content-studio/cache/images/inn.json': { next: 2, takes: [take] },
-        'content-studio/images/lock.json': {
-          inn: { take: 1, inputs: { text: 'a low inn', width: 320, height: 200 } },
-        },
+        ...takeInGame,
       })
       expect(await run(['inn'])).toEqual({ ok: true })
       return read().inn.areas
     }
     expect(await on(200)).toHaveProperty('lamp')
     expect(await on(120)).toBeUndefined()
+  })
+
+  it('reads a box of no take yet against the take it goes with', async () => {
+    const { run, read } = repo({
+      'tts/act1/images.json': [{ ...inn, height: 120, areas }],
+      [MANIFEST]: { inn: { ...entry, height: 120 } },
+      [EDITS]: { images: { inn: { areas: { lamp } } } },
+      ...takeInGame,
+    })
+    expect(await run(['inn'])).toEqual({ ok: true })
+    expect(read().inn.areas).toBeUndefined()
   })
 })
