@@ -797,18 +797,21 @@ function rmGame(root: string) {
   rmSync(join(root, 'web/images/inn-own.png'))
 }
 
-/** A patch take's picture as the model keeps it: opaque inside `area`, clear elsewhere. */
+/** A patch take's picture as the model keeps it: opaque inside `area` with a half clear rim, clear elsewhere. */
 function patchPicture(colour: [number, number, number]): Uint8Array {
   const data = new Uint8Array(256 * 256 * 4)
   for (let y = area.y; y < area.y + area.height; y++) {
     for (let x = area.x; x < area.x + area.width; x++) {
-      data.set([...colour, 255], (y * 256 + x) * 4)
+      const rim = Math.min(x - area.x, y - area.y) < 16
+      data.set([...colour, rim ? 128 : 255], (y * 256 + x) * 4)
     }
   }
   return encodeTransparentPng({ width: 256, height: 256, data })
 }
 
 describe('the patches carried onto a fine-tuned take (as-s5yq)', () => {
+  /** Full colour: a palette of one colour would make every render the same. */
+  const style = { [EDITS]: { style: { look: 'pixel art', palette: [] }, images: {} } }
   const folderOfPatch = (patch: string) => `content-studio/cache/image-patches/inn/${patch}`
   const boardOf = (under?: { patch: string; n: number }) => ({
     next: 2,
@@ -844,7 +847,7 @@ describe('the patches carried onto a fine-tuned take (as-s5yq)', () => {
 
   it('makes the patch’s game version from the fine-tuned take, not from the old one', async () => {
     const { file, tunes, settled, root, read } = setup({
-      extra: { [`${folderOfPatch('door')}/board.json`]: boardOf() },
+      extra: { ...style, [`${folderOfPatch('door')}/board.json`]: boardOf() },
     })
     give(root, 'door', [200, 10, 10])
     await tunes.make(file, 'inn', { count: 1, words: 'Add a cat', area: null })
@@ -855,6 +858,8 @@ describe('the patches carried onto a fine-tuned take (as-s5yq)', () => {
     const expected = await rendered(root, 'door', 4, 2)
     expect(inGame).toEqual(expected)
     expect(stored).toEqual(expected)
+    // Made from the old take it would be another picture: the rim holds the take underneath.
+    expect(await rendered(root, 'door', 3, 2)).not.toEqual(expected)
     const board = JSON.parse(read(`${folderOfPatch('door')}/board.json`))
     // Noted as brought to the same look as the image's own new take, so it is not made again.
     const images = JSON.parse(read('content-studio/cache/images/inn.json'))
@@ -866,6 +871,7 @@ describe('the patches carried onto a fine-tuned take (as-s5yq)', () => {
       // Listed before the one it lies on.
       patches: [{ id: 'sign', title: 'The sign', text: 'a sign', over: 'door' }, ...inn.patches],
       extra: {
+        ...style,
         [`${folderOfPatch('door')}/board.json`]: boardOf(),
         [`${folderOfPatch('sign')}/board.json`]: boardOf({ patch: 'door', n: 1 }),
       },
@@ -883,9 +889,50 @@ describe('the patches carried onto a fine-tuned take (as-s5yq)', () => {
     )
   })
 
+  it('names the patch underneath when it is that one’s picture that is missing', async () => {
+    const { file, tunes, settled, root } = setup({
+      patches: [...inn.patches, { id: 'sign', title: 'The sign', text: 'a sign', over: 'door' }],
+      extra: {
+        // Chosen but never put in the game, so only the sign's copy would be shown.
+        [`${folderOfPatch('door')}/board.json`]: { ...boardOf(), inGame: {} },
+        [`${folderOfPatch('sign')}/board.json`]: boardOf({ patch: 'door', n: 1 }),
+      },
+    })
+    give(root, 'sign', [10, 200, 10])
+    await tunes.make(file, 'inn', { count: 1, words: 'Add a cat', area: null })
+    await settled()
+    expect(await tunes.use(file, 'inn', 1)).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('The patch "The door" could not be made'),
+    })
+  })
+
+  it('ends the refusal with one full stop when the upscaler’s reason has its own', async () => {
+    const { file, settled, tunes, takes, root, deps } = setup({
+      extra: { [`${folderOfPatch('door')}/board.json`]: boardOf() },
+    })
+    give(root, 'door', [200, 10, 10])
+    await tunes.make(file, 'inn', { count: 1, words: 'Add a cat', area: null })
+    await settled()
+    const without = createImageFineTunes({
+      ...deps,
+      takes,
+      upscaler: {
+        async upscale() {
+          throw new Error('uv is not on the PATH.')
+        },
+      },
+    })
+    expect(await without.use(file, 'inn', 1)).toEqual({
+      ok: false,
+      message:
+        'The patch "The door" could not be made on the fine-tuned picture: uv is not on the PATH.',
+    })
+  })
+
   it('refuses, and leaves no copy, when a patch in the game cannot be made on the new take', async () => {
     const { file, tunes, settled, root, read } = setup({
-      extra: { [`${folderOfPatch('door')}/board.json`]: boardOf() },
+      extra: { ...style, [`${folderOfPatch('door')}/board.json`]: boardOf() },
     })
     // The old game version is there, but not the model's picture to make a new one from.
     writeFileSync(join(root, folderOfPatch('door'), '1.game.png'), fakePng(320, 200, 4))

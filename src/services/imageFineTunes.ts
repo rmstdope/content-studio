@@ -27,7 +27,13 @@ import { freeGpu, gpuQueue } from './gpu'
 import { IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
 import { carryImageAreas } from './imageEdits'
 import { editStep, queuedAnswer } from './imageEditStep'
-import { changePatchBoard, patchGameOf, patchPictureOf, renderPatchGame } from './imagePatchGame'
+import {
+  changePatchBoard,
+  patchGameOf,
+  patchPictureOf,
+  renderPatchGame,
+  setAsideOn,
+} from './imagePatchGame'
 import { downloadOf, type ImageGenerator } from './images'
 import { describeFailure, type ImageTakes } from './imageTakes'
 import { gameFilePath } from './musicLists'
@@ -699,6 +705,8 @@ export function createImageFineTunes({
         return stack.ok ? stack.under.length : 0
       }
       const copies = new Map<string, CarriedPatch>()
+      /** By patch: the patch at the bottom of what failed, and why. */
+      const failed = new Map<string, { title: string; problem: string }>()
       for (const { id: patch, title, over } of [...image.row.patches].sort(
         (a, b) => depth(a.id) - depth(b.id),
       )) {
@@ -708,17 +716,17 @@ export function createImageFineTunes({
         patches++
         carriedPatches.push(copy)
         const problem = await makeCarried(image, copy, added.n)
+        if (!problem) continue
+        // One that lies on a failed one failed because of it, so that one is named.
+        const cause = (over !== undefined && failed.get(over)) || { title, problem }
+        failed.set(patch, cause)
         // Only one the game would show stops the use: one set aside can be made again later.
-        const shown =
-          copy.inGame &&
-          (over === undefined
-            ? !copy.under
-            : copy.under?.patch === over && copy.under.n === copies.get(over)?.n)
-        if (problem && shown) {
+        if (copy.inGame && !(await setAsideOn(image, added.n)).includes(patch)) {
           await takeBack(image, carriedPatches, added.n)
+          const why = cause.problem.replace(/\.$/, '')
           return {
             ok: false,
-            message: `The patch "${title}" could not be made on the fine-tuned picture: ${problem}.`,
+            message: `The patch "${cause.title}" could not be made on the fine-tuned picture: ${why}.`,
           }
         }
       }
