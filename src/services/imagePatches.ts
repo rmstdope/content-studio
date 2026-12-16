@@ -55,6 +55,7 @@ import { boardQueue, isSafeId } from './musicTakes'
 import { pngSize, readablePng } from './png'
 import type { Serial } from './serial'
 import { createTakeEngine, type TakeRead, type BoardAccess, type TakeEntry } from './takeEngine'
+import { queuedForLook } from './lookQueue'
 import { openProject, type ProjectFailure } from './workspace'
 
 /** The model that made every take before there was a choice, so a board take without `model` reads as this. */
@@ -543,6 +544,8 @@ export function createImagePatches({
     const earlier: Record<string, PatchArea> = {}
     const reads = new Map<string, TakeRead<Entry, PatchBoard, ReadonlySet<EditModelId>>>()
     const boards: Record<string, PatchBoard> = {}
+    // Asked before the boards are read: a run that ends meanwhile shows at the next read.
+    const queued = queuedForLook(image.projectFile, image.id)
     for (const patch of image.row.patches) {
       const found = patchOf(image, patch)
       const read = await engine.read(
@@ -604,6 +607,7 @@ export function createImagePatches({
           ...(await readKept(image.root, `${found.folder}/${t.n}.png`)),
           ...gameStanding({
             bringing: marked.has(t.n),
+            queued,
             there: await Bun.file(
               resolveInRoot(image.root, patchGameOf(image.id, patch.id, t.n)),
             ).exists(),

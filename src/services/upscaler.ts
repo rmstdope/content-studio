@@ -61,6 +61,7 @@ export async function enlargeFor(
  */
 export function gameStanding({
   bringing,
+  queued = false,
   there,
   brought,
   key,
@@ -69,6 +70,8 @@ export function gameStanding({
   dir = UPSCALER_DIR,
 }: {
   bringing: boolean
+  /** A Bring all run has still to bring the take's image. */
+  queued?: boolean
   there: boolean
   brought: string | undefined
   key: string | null
@@ -86,10 +89,13 @@ export function gameStanding({
       ...(there && { held: brought === key ? 'current' : 'old' }),
     }
   }
-  if (there) return { look: brought === key ? 'ready' : 'old' }
-  if (brought !== undefined) return { look: 'missing', why: 'lost' }
+  if (there && brought !== undefined) return { look: brought === key ? 'ready' : 'old' }
   const factor = size ? upscaleFactor(size, game) : null
   const waits = factor !== null && missingUpscaler(dir, factor) !== null
+  // The run is about to give the game this picture, unless the upscaler it needs is not there.
+  if (queued && (there || !waits)) return { look: 'bringing' }
+  if (there) return { look: 'old' }
+  if (brought !== undefined) return { look: 'missing', why: 'lost' }
   return { look: 'missing', ...(waits && { why: 'upscaler' }) }
 }
 

@@ -5,7 +5,7 @@ import { wholeKeyText } from '../../wholeMark'
 import { useAfterSaved } from '../../useAfterSaved'
 import { useJobOpen } from './ImageJobTabs'
 import { FitPicture } from './FitPicture'
-import { LookBox, LookMessage, useFullScreenLook } from './useFullScreenLook'
+import { LookBox, LookMessage, questionOpen, useFullScreenLook } from './useFullScreenLook'
 import { ChangeBadge, ChangeNote } from './MarkTag'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
@@ -276,8 +276,8 @@ export function PatchWorkbench({
   const backButton = useRef<HTMLButtonElement>(null)
   const markOn = useWorkbenchMark()
   const fullScreen = useFullScreenLook(jobOpen)
-  // ⌘A is heard anywhere on the page, but only while this tab is the open one.
-  const markKeys = useDocumentKeys(jobOpen)
+  // The patch's keys are heard anywhere on the page, but only while this tab is the open one.
+  const pageKeys = useDocumentKeys(jobOpen)
   const thumbs = useRef(new Map<number, HTMLButtonElement>())
   const refocusUnchoose = useFocusWhenClosed(asking, unchooseButton)
 
@@ -316,7 +316,7 @@ export function PatchWorkbench({
     }
   })
 
-  markKeys.current = () => {}
+  pageKeys.current = () => {}
   if (!take) {
     return (
       <>
@@ -442,26 +442,22 @@ export function PatchWorkbench({
     setLooking(t.n)
     onMark(t.area)
   }
-  markKeys.current = (event) => {
-    // With no picture shown there is nothing to mark.
-    if (stack && stack.kind !== 'on') return
-    marking.wholeKey(event)
-  }
   const stepTake = (by: -1 | 1) => {
     const next = stepRight(strip, lookingAt, by)
     if (next !== null) setLooking(next)
   }
-  const onKeyDown = (event: React.KeyboardEvent) => {
+  pageKeys.current = (event) => {
+    // With no picture shown there is nothing to mark, look at or choose.
+    if (stack && stack.kind !== 'on') return
+    if (marking.wholeKey(event) || event.defaultPrevented) return
     const target = event.target
     if (event.metaKey || event.ctrlKey || event.altKey) return
     if (!PATCH_KEYS.has(event.key.toLowerCase()) && !PATCH_KEYS.has(event.key)) return
     // Keys typed into a field or menu are its own.
     if (fieldOwnsKeys(target)) return
-    // The image's own keys rest while focus is inside a patch.
-    event.stopPropagation()
+    // A question or dialog on the page keeps the keys.
+    if (asking || questionOpen()) return
     event.preventDefault()
-    // The question open, the keys are heard and do nothing.
-    if (asking) return
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       stepTake(event.key === 'ArrowLeft' ? -1 : 1)
       return
@@ -755,7 +751,7 @@ export function PatchWorkbench({
   }
 
   return (
-    <div className="patch-bench" onKeyDown={onKeyDown}>
+    <div className="patch-bench">
       <div className="patch-band">
         <div className="patch-band-words">
           <h3 className="patch-title">{title}</h3>

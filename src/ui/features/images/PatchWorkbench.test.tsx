@@ -836,6 +836,35 @@ describe('keys inside a patch', () => {
     expect(host.querySelector('img.patch-over')).not.toBeNull()
   })
 
+  it('are heard on the patch’s chip just clicked (as-g12t)', async () => {
+    const { host, sent } = await render([patchRow('a')], made)
+    const chip = rows(host)[0]!
+    await act(async () => {
+      chip.focus()
+      chip.click()
+    })
+    await key(chip, 's')
+    expect(host.querySelector('img.patch-over')).toBeNull()
+    await key(chip, 's')
+    await key(chip, 'ArrowLeft')
+    expect(heading(host)).toStartWith('Looking at Take 1')
+    await key(chip, 'c')
+    await untilOn(() => button(host, 'Choose')!)
+    await key(chip, 'd')
+    expect(sent.map((s) => [s.method, s.path])).toEqual([
+      ['POST', '/api/images/inn/patches/a/choose'],
+      ['DELETE', '/api/images/inn/patches/a/takes/1'],
+    ])
+  })
+
+  it('are not heard while the Patches tab is closed', async () => {
+    const { host, sent } = await render([patchRow('a')], made, undefined, {}, false)
+    await key(document.body, 'ArrowLeft')
+    await key(document.body, 'c')
+    expect(sent).toEqual([])
+    expect(heading(host)).toBe('Looking at Take 2 FLUX.2 klein Chosen')
+  })
+
   it('do nothing while typing in the words field', async () => {
     const { host, sent } = await render([patchRow('a')], made)
     await open(host)
@@ -848,38 +877,29 @@ describe('keys inside a patch', () => {
     expect(sent).toEqual([])
   })
 
-  it('rest the image’s own keys while focus is inside, and leave them to the page elsewhere', async () => {
-    const { host } = await render([patchRow('a')], made)
-    await open(host)
-    const heard: string[] = []
-    const listen = (event: KeyboardEvent) => heard.push(event.key)
-    document.addEventListener('keydown', listen)
-    cleanups.push(() => document.removeEventListener('keydown', listen))
-    await key(thumbs(host)[0]!, 'd')
-    await key(thumbs(host)[0]!, 'c')
-    expect(heard).toEqual([])
-    await key(document.body, 'd')
-    expect(heard).toEqual(['d'])
+  it('are heard anywhere on the page, before anything in the patch is pressed', async () => {
+    const { sent } = await render([patchRow('a')], made)
+    await key(document.body, 'ArrowLeft')
+    await key(document.body, 'c')
+    expect(sent.map((s) => [s.method, s.path])).toEqual([
+      ['POST', '/api/images/inn/patches/a/choose'],
+    ])
   })
 })
 
 describe('keys and focus around the question and Make', () => {
   const made = () => view([work('a', { takes: [takeOf(1, { chosen: true }), takeOf(2)] })])
 
-  it('keep the image’s own keys at rest while the Un-choose question is open', async () => {
+  it('do nothing while the Un-choose question is open', async () => {
     const { host, sent } = await render([patchRow('a')], made)
     await open(host)
     await act(async () => button(host, 'Un-choose')!.click())
-    const heard: string[] = []
-    const listen = (event: KeyboardEvent) => heard.push(event.key)
-    document.addEventListener('keydown', listen)
-    cleanups.push(() => document.removeEventListener('keydown', listen))
     const cancel = button(host, 'Cancel')!
     await key(cancel, 'd')
     await key(cancel, 'c')
     await key(cancel, 'ArrowLeft')
-    expect(heard).toEqual([])
     expect(sent).toEqual([])
+    expect(text(host)).toContain('Un-choose take 1?')
   })
 
   it('puts focus on the take looked at when Make is pressed', async () => {
@@ -2122,6 +2142,19 @@ describe('a patch on top of another (as-evwv)', () => {
     expect(host.querySelector('.patch-stage')).toBeNull()
   })
 
+  it('hears no key on a patch with nothing to be painted on', async () => {
+    const { host, sent } = await render(
+      [vines, stick()],
+      () => onTop([{ id: 'vines', n: null }]),
+      undefined,
+      { chosenTake: 3 },
+    )
+    await openStick(host)
+    await key(document.body, 'c')
+    await key(document.body, 'd')
+    expect(sent).toEqual([])
+  })
+
   it('says exactly what is wrong when the game’s ask cannot be followed, and makes nothing', async () => {
     const problem = {
       kind: 'unknown' as const,
@@ -2181,6 +2214,9 @@ describe('a patch on top of another (as-evwv)', () => {
     )
     expect(ask).toContain('Choosing take 1 again brings it back.')
     expect(sent).toEqual([])
+    // The keys rest while it is asked: D would otherwise swap the question for one about dropping.
+    await key(document.body, 'd')
+    expect(text(host.querySelector('.patch-bench-left'))).toBe(ask)
     await act(async () => button(host, 'Choose take 3')!.click())
     expect(sent.map((s) => s.path)).toEqual(['/api/images/inn/patches/vines/choose'])
   })
