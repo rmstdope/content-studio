@@ -2174,6 +2174,23 @@ describe('drawing a spot', () => {
     expect(button(host, 'Delete this shape')).toBeDefined()
   })
 
+  it('says to press Add a shape after Esc stops the only shape, and places nothing until then', async () => {
+    sizeOverlay()
+    const { host } = await render(withDust())
+    await click(linkIn(rowOf(host, 'Dust'), 'Draw your own'))
+    await tap(host, 0.1, 0.5)
+    await press('Escape')
+    expect(barText(host)).toBe(
+      'Drawing your own spot for Dust. Press Add a shape to draw one.❚❚ Pause＋ Add a shapeFinish',
+    )
+    expect(document.activeElement?.textContent).toBe('＋ Add a shape')
+    await tap(host, 0.2, 0.2)
+    expect(host.querySelectorAll('.spot-first, .spot-placed')).toHaveLength(0)
+    await click(button(host, '＋ Add a shape'))
+    await tap(host, 0.2, 0.2)
+    expect(host.querySelectorAll('.spot-first')).toHaveLength(1)
+  })
+
   it('still counts an effect whose spot is being drawn with no shape yet', async () => {
     sizeOverlay()
     const counts: (number | null)[] = []
@@ -3387,6 +3404,7 @@ describe('the game’s shape of an effect', () => {
       "Drawing your own spot for Dust. It starts as the game's: drag a corner to move it, double-click a corner to take it out, click the picture to add a shape.",
       'Drawing your own spot for Dust. Drag a corner to move it; double-click a corner to take it out. Click a shape to pick it. Drag the ● to where the light comes from, or press Alt and the arrows.',
       'Drawing your own spot for Dust. Click to place each corner; click the first corner to close the shape. Esc stops this shape.',
+      'Drawing your own spot for Dust. Press Add a shape to draw one.',
       'New shape for Dust. Click to place each corner; click the first corner to close the shape. Esc stops this shape.',
       'Delete this shape? It has 4 corners.',
       '❚❚ Pause＋ Add a shapeDelete this shapeLight from the middleFinish',
@@ -3622,6 +3640,9 @@ describe('drawing a spot in full screen', () => {
     await tap(host, 0.2, 0.2)
     await click(inFloat(host, 'Stop this shape'))
     expect(inFloat(host, 'Stop this shape')).toBeUndefined()
+    expect(boxText(host)).toBe(
+      'Drawing your own spot for Dust. Press Add a shape to draw one.＋ Add a shapeFinish',
+    )
     expect(inFloat(host, 'Finish')).toBeDefined()
     await click(inFloat(host, '＋ Add a shape'))
     expect(boxText(host)).not.toContain('Esc')

@@ -995,7 +995,13 @@ export function MovementPanel({
           ? newShapeBar(drawName, { esc: !full })
           : drawingBar(
               drawName,
-              drawing.draft ? 'fromGame' : barSpot.length === 0 ? 'empty' : 'own',
+              drawing.draft
+                ? 'fromGame'
+                : barSpot.length > 0
+                  ? 'own'
+                  : drawing.placing
+                    ? 'empty'
+                    : 'stopped',
               { esc: !full },
             )
       : null
@@ -1006,6 +1012,7 @@ export function MovementPanel({
           drawingBar(drawName, 'fromGame'),
           drawingBar(drawName, 'own'),
           drawingBar(drawName, 'empty'),
+          drawingBar(drawName, 'stopped'),
           newShapeBar(drawName),
           deleteAsk(Math.max(0, ...barSpot.map((shape) => shape.length))),
         ]

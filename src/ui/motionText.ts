@@ -159,12 +159,13 @@ export function spotLine(view: SpotView, state: 'plain' | 'drawing' | 'off' = 'p
 
 /**
  * What the bar above the picture says while a spot is being drawn: its bold lead and the rest;
- * `fromGame` while the shape is still the game's copy, `empty` when the game doesn't say where;
+ * `fromGame` while the shape is still the game's copy, `empty` while the first shape's corners are
+ * being placed, `stopped` once placing it was stopped (clicks place nothing until Add a shape);
  * `esc: false` (full screen) leaves out the sentence about Esc.
  */
 export function drawingBar(
   name: string,
-  mode: 'own' | 'fromGame' | 'empty' = 'own',
+  mode: 'own' | 'fromGame' | 'empty' | 'stopped' = 'own',
   { esc = true }: { esc?: boolean } = {},
 ): { lead: string; rest: string } {
   const lead = `Drawing your own spot for ${name}.`
@@ -179,6 +180,9 @@ export function drawingBar(
       lead,
       rest: placeWords(esc),
     }
+  }
+  if (mode === 'stopped') {
+    return { lead, rest: ' Press Add a shape to draw one.' }
   }
   return {
     lead,
