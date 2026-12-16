@@ -9,6 +9,18 @@ export type GameState =
   { kind: 'shown'; src: string; old: boolean } | { kind: GameGap } | { kind: 'style'; text: string }
 
 /**
+ * What stands in place of a take's old game picture that was made for another shape than the image
+ * now has, since boxes, spots and marks would lie on other things than they are saved on; null for
+ * a picture that may be shown.
+ */
+export function otherShape(
+  take: Pick<ImageTakeView, 'look' | 'held' | 'reshaped'> | undefined,
+): { kind: 'bringing' | 'reshaped' } | null {
+  if (!take?.reshaped || !(take.look === 'old' || take.held === 'old')) return null
+  return { kind: take.look === 'bringing' ? 'bringing' : 'reshaped' }
+}
+
+/**
  * Where take `n`'s game picture stands. `base` is the take's route (its picture is `<base>/game`),
  * `take` what the view says of it (undefined: it says nothing, so the picture is asked for and
  * loading it tells), `unreadable` the pictures that failed to load and `epoch` a count that makes
@@ -36,9 +48,9 @@ export function gameState(
   if (take?.look === 'missing') {
     return { kind: take.why === 'lost' ? 'lost' : take.why === 'upscaler' ? 'upscaler' : 'never' }
   }
+  const gone = otherShape(take)
+  if (gone) return gone
   const old = take?.look === 'old' || take?.held === 'old'
-  // An old picture of another shape would put boxes and spots on other things than they are saved on.
-  if (old && take?.reshaped) return { kind: take.look === 'bringing' ? 'bringing' : 'reshaped' }
   const version = tag(`${lookKey ?? ''}/${n}/${old ? 'old' : 'now'}/${epoch}`)
   const src = `${base}/game?v=${version}`
   return unreadable.has(src) ? { kind: 'lost' } : { kind: 'shown', src, old }
