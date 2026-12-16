@@ -1,0 +1,760 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      What shows while the game&#39;s picture isn&#39;t ready? · Named areas and Movement can show
+      the picture the game gets
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .w {
+        background: #10121a;
+        color: #eceef3;
+        font:
+          13px/1.45 -apple-system,
+          system-ui,
+          sans-serif;
+        border: 1px solid #2a2d38;
+        border-radius: 10px;
+        overflow: hidden;
+        margin: 0 0 16px;
+      }
+      .w * {
+        box-sizing: border-box;
+      }
+      .w-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        padding: 10px 14px 0;
+        background: #06070c;
+        color: #a9b0bd;
+        font-size: 12.5px;
+      }
+      .w-tabs span {
+        padding-bottom: 6px;
+      }
+      .w-tabs .on {
+        color: #eceef3;
+        border-bottom: 2px solid #ff6b2c;
+      }
+      .w-in {
+        padding: 12px 14px 14px;
+      }
+      .w h2 {
+        margin: 0;
+        font-size: 16px;
+        display: inline;
+      }
+      .w h3 {
+        margin: 0 0 6px;
+        font-size: 13px;
+        color: #c7ccd6;
+      }
+      .mut {
+        color: #a9b0bd;
+      }
+      .fnt {
+        color: #8a91a0;
+      }
+      .sm {
+        font-size: 12px;
+      }
+      .bar {
+        padding: 8px 0;
+        border-bottom: 1px solid rgb(255 255 255/7%);
+        margin-bottom: 10px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 14px;
+      }
+      .row + .row {
+        margin-top: 8px;
+      }
+      .ar {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 8px;
+        padding: 4px 9px;
+        font-weight: 600;
+      }
+      .ar.sel {
+        border-color: #ff6b2c;
+      }
+      .ar.off {
+        opacity: 0.5;
+      }
+      .chip {
+        font-size: 11px;
+        border-radius: 99px;
+        padding: 1px 7px;
+        margin-left: 5px;
+        font-weight: 500;
+        background: #10291f;
+        color: #5be3ae;
+      }
+      .chip.wa {
+        background: #2d2412;
+        color: #ffc24b;
+      }
+      .ck {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .ck i {
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        border: 1px solid #6b7180;
+        background: #fff;
+        flex: none;
+        position: relative;
+      }
+      .ck.y i {
+        background: #ff6b2c;
+        border-color: #ff6b2c;
+      }
+      .ck.y i:after {
+        content: '';
+        position: absolute;
+        left: 4px;
+        top: 1px;
+        width: 3px;
+        height: 7px;
+        border: solid #fff;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+      }
+      .hi {
+        outline: 2px solid #7aa7ff;
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      .pic {
+        position: relative;
+        aspect-ratio: 16/9;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #0d0f14;
+      }
+      .pic svg.sc {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .bx {
+        position: absolute;
+        border: 1.5px solid #fff;
+        box-shadow: 0 0 0 1px rgb(0 0 0/55%);
+        background: rgb(255 255 255/8%);
+      }
+      .bx span {
+        position: absolute;
+        left: -1.5px;
+        top: -1.5px;
+        transform: translateY(-100%);
+        background: rgb(0 0 0/75%);
+        font-size: 11px;
+        line-height: 1;
+        padding: 3px 6px;
+        border-radius: 4px 4px 0 0;
+        white-space: nowrap;
+      }
+      .bx.s {
+        border-color: #ff6b2c;
+      }
+      .bx u {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 9px;
+        height: 9px;
+        margin: -5px;
+        border-radius: 50%;
+        background: #ff6b2c;
+        border: 1.5px solid #fff;
+      }
+      .cap {
+        margin: 8px 0 0;
+        color: #a9b0bd;
+      }
+      .mv {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 250px;
+        gap: 14px;
+        align-items: start;
+        margin-top: 8px;
+      }
+      .side > div {
+        margin-bottom: 14px;
+      }
+      .side .ck {
+        display: flex;
+        margin: 5px 0;
+      }
+      .eff {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/7%);
+        border-radius: 9px;
+        padding: 7px 9px;
+        margin-top: 6px;
+      }
+      .eff .ck {
+        margin: 0;
+      }
+      .btn {
+        display: inline-block;
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/14%);
+        border-radius: 8px;
+        padding: 4px 11px;
+        color: #eceef3;
+        font: inherit;
+      }
+      .btn.p {
+        background: #ff6b2c;
+        color: #1a0a02;
+        border-color: #ff6b2c;
+        font-weight: 600;
+      }
+      .pb {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .msg {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-align: center;
+        padding: 14px;
+        overflow: auto;
+        background: #0d0f14;
+        color: #a9b0bd;
+      }
+      .msg b {
+        color: #eceef3;
+        font-size: 14px;
+      }
+      .msg.er {
+        background: #2e1720;
+        color: #ff94a8;
+      }
+      .msg.er b {
+        color: #ff94a8;
+      }
+      .warn {
+        background: #2d2412;
+        color: #ffc24b;
+        border-radius: 8px;
+        padding: 7px 11px;
+        margin: 0 0 8px;
+      }
+      .warn a,
+      .lk {
+        color: #ff9a6b;
+        text-decoration: underline;
+      }
+      .nt {
+        background: #2d2412;
+        border: 1px solid #5a4718;
+        border-radius: 10px;
+        padding: 9px 12px;
+        margin-bottom: 10px;
+        color: #eceef3;
+      }
+      .nt code {
+        display: block;
+        margin-top: 6px;
+        background: #06070c;
+        border-radius: 6px;
+        padding: 6px 8px;
+        font-size: 11px;
+        overflow-wrap: anywhere;
+        color: #c7ccd6;
+      }
+      .say {
+        font:
+          13px/1.5 system-ui,
+          sans-serif;
+        color: #3f3f46;
+        margin: 0 0 8px;
+      }
+      .spot {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      @media (max-width: 640px) {
+        .mv,
+        .two {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .w-in {
+          padding: 10px;
+        }
+      }
+    </style>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="g1" x2="0" y2="1">
+          <stop stop-color="#33507e" />
+          <stop offset=".6" stop-color="#d79a7c" />
+          <stop offset="1" stop-color="#f0c796" />
+        </linearGradient>
+        <linearGradient id="g2" x2="0" y2="1">
+          <stop stop-color="#6b7f52" />
+          <stop offset="1" stop-color="#3c4a33" />
+        </linearGradient>
+        <linearGradient id="g3" x2="1" y2="1">
+          <stop stop-color="#b7a184" />
+          <stop offset="1" stop-color="#7a6650" />
+        </linearGradient>
+        <linearGradient id="g4" x2="1" y2="0">
+          <stop stop-color="#a8553f" />
+          <stop offset="1" stop-color="#6b3129" />
+        </linearGradient>
+        <pattern id="d1" width="4" height="4" patternUnits="userSpaceOnUse">
+          <path d="M0 0h2v2h-2zM2 2h2v2h-2z" fill="#e08a5a" />
+        </pattern>
+        <pattern id="d2" width="4" height="4" patternUnits="userSpaceOnUse">
+          <path d="M0 0h2v2h-2zM2 2h2v2h-2z" fill="#2c4a2c" />
+        </pattern>
+        <pattern id="d3" width="4" height="4" patternUnits="userSpaceOnUse">
+          <path d="M0 0h2v2h-2zM2 2h2v2h-2z" fill="#6a5240" />
+        </pattern>
+      </defs>
+    </svg>
+
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Named areas and Movement can show the picture the game gets</div>
+        <h1 class="ux-heading">What shows while the game&#39;s picture isn&#39;t ready?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — The reason, and a way back<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — The reason, with the areas still there
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — The reason, and a way back<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">
+            Areas can&#39;t be placed until the picture lands or the user switches to what the model
+            made.
+          </p>
+          <p class="ux-why">
+            Recommended: The same as Make does today, plus one press to carry on working. Nobody
+            places an area on a picture they cannot see.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="on">Named areas</span><span class="">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Named areas</h2>
+              <span class="mut">· 2 of 2 placed</span>
+              <div class="bar">
+                <div class="row">
+                  <span class="ar off">Well<span class="chip">Placed</span></span
+                  ><span class="ar off">Inn door<span class="chip">Placed</span></span>
+                </div>
+                <div class="row">
+                  <span class="ck y"><i></i><span>What the game gets</span></span
+                  ><span class="mut">Patches on the picture</span
+                  ><span class="ck y"><i></i><span>Market stall</span></span
+                  ><span class="mut">Hold S to hide the areas</span>
+                </div>
+              </div>
+              <div class="pic">
+                <div class="msg">
+                  <b>Bringing to the game's look…</b
+                  ><span>The game's picture shows here by itself when it is ready.</span
+                  ><span class="btn">Show what the model made</span>
+                </div>
+              </div>
+              <p class="cap">Take 8</p>
+            </div>
+          </div>
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="">Named areas</span><span class="on">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Movement</h2>
+              <span class="mut">drawn by the project's renderer</span>
+              <div class="mv">
+                <div>
+                  <div class="pic">
+                    <div class="msg">
+                      <b>Bringing to the game's look…</b
+                      ><span>The game's picture shows here by itself when it is ready.</span
+                      ><span class="btn">Show what the model made</span>
+                    </div>
+                  </div>
+                  <p class="cap">Take 8</p>
+                </div>
+                <div class="side">
+                  <div>
+                    <h3>Picture</h3>
+                    <span class="ck y"><i></i><span>What the game gets</span></span>
+                  </div>
+                  <div>
+                    <h3>Patches</h3>
+                    <span class="ck y"><i></i><span>Market stall</span></span>
+                  </div>
+                  <div>
+                    <h3>Effects</h3>
+                    <div class="eff">
+                      <span class="ck y"><i></i><span>Window light</span></span>
+                      <div class="sm mut" style="margin-top: 4px">Your own spot · 1 shape</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — The reason, with the areas still there</h2>
+          <p class="ux-cost">
+            Areas and spots float on an empty box, so it is easy to move one to the wrong place.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="on">Named areas</span><span class="">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Named areas</h2>
+              <span class="mut">· 2 of 2 placed</span>
+              <div class="bar">
+                <div class="row">
+                  <span class="ar sel">Well<span class="chip">Placed</span></span
+                  ><span class="ar">Inn door<span class="chip">Placed</span></span>
+                </div>
+                <div class="row">
+                  <span class="ck y"><i></i><span>What the game gets</span></span
+                  ><span class="mut">Patches on the picture</span
+                  ><span class="ck y"><i></i><span>Market stall</span></span
+                  ><span class="mut">Hold S to hide the areas</span>
+                </div>
+              </div>
+              <div class="pic">
+                <div class="msg" style="justify-content: flex-start">
+                  <b>Bringing to the game's look…</b><span>The areas can still be moved.</span>
+                </div>
+                <div class="bx s" style="left: 42%; top: 49%; width: 16%; height: 38%">
+                  <span>Well</span><u></u>
+                </div>
+                <div class="bx" style="left: 15%; top: 59%; width: 8%; height: 19%">
+                  <span>Inn door</span>
+                </div>
+              </div>
+              <p class="cap">Take 8 · drag the box to move it</p>
+            </div>
+          </div>
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="">Named areas</span><span class="on">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Movement</h2>
+              <span class="mut">drawn by the project's renderer</span>
+              <div class="mv">
+                <div>
+                  <div class="pic">
+                    <div class="msg" style="justify-content: flex-start">
+                      <b>Bringing to the game's look…</b><span>The spots can still be moved.</span>
+                    </div>
+                    <svg class="spot" viewBox="0 0 320 180" preserveAspectRatio="none">
+                      <path
+                        d="M241 101h20v16h-20z"
+                        fill="rgb(255 107 44/20%)"
+                        stroke="#ff6b2c"
+                        stroke-width="1.5"
+                      />
+                    </svg>
+                  </div>
+                  <p class="cap">Take 8</p>
+                </div>
+                <div class="side">
+                  <div>
+                    <h3>Picture</h3>
+                    <span class="ck y"><i></i><span>What the game gets</span></span>
+                  </div>
+                  <div>
+                    <h3>Patches</h3>
+                    <span class="ck y"><i></i><span>Market stall</span></span>
+                  </div>
+                  <div>
+                    <h3>Effects</h3>
+                    <div class="eff">
+                      <span class="ck y"><i></i><span>Window light</span></span>
+                      <div class="sm mut" style="margin-top: 4px">Your own spot · 1 shape</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>

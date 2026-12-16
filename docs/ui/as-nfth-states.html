@@ -1,0 +1,1512 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The states · Named areas and Movement can show the picture the game gets</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .w {
+        background: #10121a;
+        color: #eceef3;
+        font:
+          13px/1.45 -apple-system,
+          system-ui,
+          sans-serif;
+        border: 1px solid #2a2d38;
+        border-radius: 10px;
+        overflow: hidden;
+        margin: 0 0 16px;
+      }
+      .w * {
+        box-sizing: border-box;
+      }
+      .w-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        padding: 10px 14px 0;
+        background: #06070c;
+        color: #a9b0bd;
+        font-size: 12.5px;
+      }
+      .w-tabs span {
+        padding-bottom: 6px;
+      }
+      .w-tabs .on {
+        color: #eceef3;
+        border-bottom: 2px solid #ff6b2c;
+      }
+      .w-in {
+        padding: 12px 14px 14px;
+      }
+      .w h2 {
+        margin: 0;
+        font-size: 16px;
+        display: inline;
+      }
+      .w h3 {
+        margin: 0 0 6px;
+        font-size: 13px;
+        color: #c7ccd6;
+      }
+      .mut {
+        color: #a9b0bd;
+      }
+      .fnt {
+        color: #8a91a0;
+      }
+      .sm {
+        font-size: 12px;
+      }
+      .bar {
+        padding: 8px 0;
+        border-bottom: 1px solid rgb(255 255 255/7%);
+        margin-bottom: 10px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 14px;
+      }
+      .row + .row {
+        margin-top: 8px;
+      }
+      .ar {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 8px;
+        padding: 4px 9px;
+        font-weight: 600;
+      }
+      .ar.sel {
+        border-color: #ff6b2c;
+      }
+      .ar.off {
+        opacity: 0.5;
+      }
+      .chip {
+        font-size: 11px;
+        border-radius: 99px;
+        padding: 1px 7px;
+        margin-left: 5px;
+        font-weight: 500;
+        background: #10291f;
+        color: #5be3ae;
+      }
+      .chip.wa {
+        background: #2d2412;
+        color: #ffc24b;
+      }
+      .ck {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .ck i {
+        width: 14px;
+        height: 14px;
+        border-radius: 3px;
+        border: 1px solid #6b7180;
+        background: #fff;
+        flex: none;
+        position: relative;
+      }
+      .ck.y i {
+        background: #ff6b2c;
+        border-color: #ff6b2c;
+      }
+      .ck.y i:after {
+        content: '';
+        position: absolute;
+        left: 4px;
+        top: 1px;
+        width: 3px;
+        height: 7px;
+        border: solid #fff;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+      }
+      .hi {
+        outline: 2px solid #7aa7ff;
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      .pic {
+        position: relative;
+        aspect-ratio: 16/9;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #0d0f14;
+      }
+      .pic svg.sc {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .bx {
+        position: absolute;
+        border: 1.5px solid #fff;
+        box-shadow: 0 0 0 1px rgb(0 0 0/55%);
+        background: rgb(255 255 255/8%);
+      }
+      .bx span {
+        position: absolute;
+        left: -1.5px;
+        top: -1.5px;
+        transform: translateY(-100%);
+        background: rgb(0 0 0/75%);
+        font-size: 11px;
+        line-height: 1;
+        padding: 3px 6px;
+        border-radius: 4px 4px 0 0;
+        white-space: nowrap;
+      }
+      .bx.s {
+        border-color: #ff6b2c;
+      }
+      .bx u {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 9px;
+        height: 9px;
+        margin: -5px;
+        border-radius: 50%;
+        background: #ff6b2c;
+        border: 1.5px solid #fff;
+      }
+      .cap {
+        margin: 8px 0 0;
+        color: #a9b0bd;
+      }
+      .mv {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 250px;
+        gap: 14px;
+        align-items: start;
+        margin-top: 8px;
+      }
+      .side > div {
+        margin-bottom: 14px;
+      }
+      .side .ck {
+        display: flex;
+        margin: 5px 0;
+      }
+      .eff {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/7%);
+        border-radius: 9px;
+        padding: 7px 9px;
+        margin-top: 6px;
+      }
+      .eff .ck {
+        margin: 0;
+      }
+      .btn {
+        display: inline-block;
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/14%);
+        border-radius: 8px;
+        padding: 4px 11px;
+        color: #eceef3;
+        font: inherit;
+      }
+      .btn.p {
+        background: #ff6b2c;
+        color: #1a0a02;
+        border-color: #ff6b2c;
+        font-weight: 600;
+      }
+      .pb {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        display: flex;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .msg {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-align: center;
+        padding: 14px;
+        overflow: auto;
+        background: #0d0f14;
+        color: #a9b0bd;
+      }
+      .msg b {
+        color: #eceef3;
+        font-size: 14px;
+      }
+      .msg.er {
+        background: #2e1720;
+        color: #ff94a8;
+      }
+      .msg.er b {
+        color: #ff94a8;
+      }
+      .warn {
+        background: #2d2412;
+        color: #ffc24b;
+        border-radius: 8px;
+        padding: 7px 11px;
+        margin: 0 0 8px;
+      }
+      .warn a,
+      .lk {
+        color: #ff9a6b;
+        text-decoration: underline;
+      }
+      .nt {
+        background: #2d2412;
+        border: 1px solid #5a4718;
+        border-radius: 10px;
+        padding: 9px 12px;
+        margin-bottom: 10px;
+        color: #eceef3;
+      }
+      .nt code {
+        display: block;
+        margin-top: 6px;
+        background: #06070c;
+        border-radius: 6px;
+        padding: 6px 8px;
+        font-size: 11px;
+        overflow-wrap: anywhere;
+        color: #c7ccd6;
+      }
+      .say {
+        font:
+          13px/1.5 system-ui,
+          sans-serif;
+        color: #3f3f46;
+        margin: 0 0 8px;
+      }
+      .spot {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      @media (max-width: 640px) {
+        .mv,
+        .two {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .w-in {
+          padding: 10px;
+        }
+      }
+    </style>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="g1" x2="0" y2="1">
+          <stop stop-color="#33507e" />
+          <stop offset=".6" stop-color="#d79a7c" />
+          <stop offset="1" stop-color="#f0c796" />
+        </linearGradient>
+        <linearGradient id="g2" x2="0" y2="1">
+          <stop stop-color="#6b7f52" />
+          <stop offset="1" stop-color="#3c4a33" />
+        </linearGradient>
+        <linearGradient id="g3" x2="1" y2="1">
+          <stop stop-color="#b7a184" />
+          <stop offset="1" stop-color="#7a6650" />
+        </linearGradient>
+        <linearGradient id="g4" x2="1" y2="0">
+          <stop stop-color="#a8553f" />
+          <stop offset="1" stop-color="#6b3129" />
+        </linearGradient>
+        <pattern id="d1" width="4" height="4" patternUnits="userSpaceOnUse">
+          <path d="M0 0h2v2h-2zM2 2h2v2h-2z" fill="#e08a5a" />
+        </pattern>
+        <pattern id="d2" width="4" height="4" patternUnits="userSpaceOnUse">
+          <path d="M0 0h2v2h-2zM2 2h2v2h-2z" fill="#2c4a2c" />
+        </pattern>
+        <pattern id="d3" width="4" height="4" patternUnits="userSpaceOnUse">
+          <path d="M0 0h2v2h-2zM2 2h2v2h-2z" fill="#6a5240" />
+        </pattern>
+      </defs>
+    </svg>
+    <style>
+      .fsm {
+        background: #000;
+      }
+      @media (max-width: 640px) {
+        .fsm {
+          justify-content: flex-end;
+          padding-bottom: 24px;
+        }
+      }
+      .fs {
+        border-radius: 0;
+        min-height: 340px;
+        width: 100%;
+      }
+      .fs .side {
+        position: absolute;
+        right: 12px;
+        top: 12px;
+        width: 240px;
+        max-width: calc(100% - 24px);
+        background: #10121a;
+        border: 1px solid #333845;
+        border-radius: 12px;
+        padding: 10px 12px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Named areas and Movement can show the picture the game gets</div>
+        <h1 class="ux-heading">The states</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="1"
+            id="ux-tab-1"
+            aria-controls="ux-panel-1"
+            aria-selected="true"
+            tabindex="0"
+          >
+            What the model made
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="2"
+            id="ux-tab-2"
+            aria-controls="ux-panel-2"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Being brought
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="3"
+            id="ux-tab-3"
+            aria-controls="ux-panel-3"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            No upscaler
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="4"
+            id="ux-tab-4"
+            aria-controls="ux-panel-4"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Not brought yet
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="5"
+            id="ux-tab-5"
+            aria-controls="ux-panel-5"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Style to fix
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="6"
+            id="ux-tab-6"
+            aria-controls="ux-panel-6"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Patches missing
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="7"
+            id="ux-tab-7"
+            aria-controls="ux-panel-7"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Can&#39;t be read
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="8"
+            id="ux-tab-8"
+            aria-controls="ux-panel-8"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Full screen
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+        <div class="ux-intro">
+          <h2 class="ux-name">What the model made</h2>
+          <p class="ux-cost">
+            The box is unticked. Areas and spots stand on the same things as in the game&#39;s
+            picture. The box starts ticked each time the page opens; each tab remembers its own
+            while the page is open.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="on">Named areas</span><span class="">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Named areas</h2>
+              <span class="mut">· 2 of 2 placed</span>
+              <div class="bar">
+                <div class="row">
+                  <span class="ar sel">Well<span class="chip">Placed</span></span
+                  ><span class="ar">Inn door<span class="chip">Placed</span></span>
+                </div>
+                <div class="row">
+                  <span class="ck"><i></i><span>What the game gets</span></span
+                  ><span class="mut">Patches on the picture</span
+                  ><span class="ck y"><i></i><span>Market stall</span></span
+                  ><span class="mut">Hold S to hide the areas</span>
+                </div>
+              </div>
+              <div class="pic">
+                <svg class="sc" viewBox="0 0 320 180" preserveAspectRatio="none">
+                  <rect width="320" height="180" fill="url(#g1)" />
+                  <circle cx="250" cy="52" r="14" fill="#ffe3b0" />
+                  <path d="M0 100Q70 62 150 95T320 84V180H0z" fill="url(#g2)" />
+                  <path d="M0 136Q160 118 320 136V180H0z" fill="url(#g3)" />
+                  <path d="M28 84h62v52h-62z" fill="#cdb08a" />
+                  <path d="M20 86L59 54 98 86z" fill="url(#g4)" />
+                  <path d="M52 110h16v27h-16z" fill="#4b3426" />
+                  <path d="M222 90h60v46h-60z" fill="#c2a27e" />
+                  <path d="M214 92L252 62 290 92z" fill="url(#g4)" />
+                  <rect x="242" y="102" width="18" height="14" fill="#ffe09a" />
+                  <ellipse cx="160" cy="146" rx="22" ry="8" fill="#8f8577" />
+                  <path d="M138 130h44v16h-44z" fill="#a39a8b" />
+                  <path d="M144 104h4v28h-4zM172 104h4v28h-4z" fill="#5d4433" />
+                  <path d="M138 106L160 92 182 106z" fill="#83402f" />
+                  <path d="M98 120h30v22h-30z" fill="#84603f" />
+                  <path d="M94 112h38l-4 10h-30z" fill="#d9574a" />
+                  <circle cx="106" cy="126" r="3" fill="#f0c040" />
+                  <circle cx="114" cy="126" r="3" fill="#8fbf4a" />
+                </svg>
+                <div class="bx s" style="left: 42%; top: 49%; width: 16%; height: 38%">
+                  <span>Well</span><u></u>
+                </div>
+                <div class="bx" style="left: 15%; top: 59%; width: 8%; height: 19%">
+                  <span>Inn door</span>
+                </div>
+              </div>
+              <p class="cap">Take 8, what the model made · drag the box to move it</p>
+            </div>
+          </div>
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="">Named areas</span><span class="on">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Movement</h2>
+              <span class="mut">drawn by the project's renderer</span>
+              <div class="mv">
+                <div>
+                  <div class="pic">
+                    <svg class="sc" viewBox="0 0 320 180" preserveAspectRatio="none">
+                      <rect width="320" height="180" fill="url(#g1)" />
+                      <circle cx="250" cy="52" r="14" fill="#ffe3b0" />
+                      <path d="M0 100Q70 62 150 95T320 84V180H0z" fill="url(#g2)" />
+                      <path d="M0 136Q160 118 320 136V180H0z" fill="url(#g3)" />
+                      <path d="M28 84h62v52h-62z" fill="#cdb08a" />
+                      <path d="M20 86L59 54 98 86z" fill="url(#g4)" />
+                      <path d="M52 110h16v27h-16z" fill="#4b3426" />
+                      <path d="M222 90h60v46h-60z" fill="#c2a27e" />
+                      <path d="M214 92L252 62 290 92z" fill="url(#g4)" />
+                      <rect x="242" y="102" width="18" height="14" fill="#ffe09a" />
+                      <ellipse cx="160" cy="146" rx="22" ry="8" fill="#8f8577" />
+                      <path d="M138 130h44v16h-44z" fill="#a39a8b" />
+                      <path d="M144 104h4v28h-4zM172 104h4v28h-4z" fill="#5d4433" />
+                      <path d="M138 106L160 92 182 106z" fill="#83402f" />
+                      <path d="M98 120h30v22h-30z" fill="#84603f" />
+                      <path d="M94 112h38l-4 10h-30z" fill="#d9574a" />
+                      <circle cx="106" cy="126" r="3" fill="#f0c040" />
+                      <circle cx="114" cy="126" r="3" fill="#8fbf4a" /></svg
+                    ><svg class="spot" viewBox="0 0 320 180" preserveAspectRatio="none">
+                      <path
+                        d="M241 101h20v16h-20z"
+                        fill="rgb(255 107 44/20%)"
+                        stroke="#ff6b2c"
+                        stroke-width="1.5"
+                      />
+                    </svg>
+                    <div class="pb">
+                      <span class="btn">❚❚ Pause</span><span class="btn">⛶ Full screen</span>
+                    </div>
+                  </div>
+                  <p class="cap">Take 8, what the model made. Space pauses · F for full screen.</p>
+                </div>
+                <div class="side">
+                  <div>
+                    <h3>Picture</h3>
+                    <span class="ck"><i></i><span>What the game gets</span></span>
+                  </div>
+                  <div>
+                    <h3>Patches</h3>
+                    <span class="ck y"><i></i><span>Market stall</span></span>
+                  </div>
+                  <div>
+                    <h3>Effects</h3>
+                    <div class="eff">
+                      <span class="ck y"><i></i><span>Window light</span></span>
+                      <div class="sm mut" style="margin-top: 4px">Your own spot · 1 shape</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Being brought</h2>
+          <p class="ux-cost">
+            Only when the game has no picture of this take yet. While a picture is brought to a new
+            look, the old one stays up, marked Old look, until the new one lands.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="on">Named areas</span><span class="">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Named areas</h2>
+              <span class="mut">· 2 of 2 placed</span>
+              <div class="bar">
+                <div class="row">
+                  <span class="ar off">Well<span class="chip">Placed</span></span
+                  ><span class="ar off">Inn door<span class="chip">Placed</span></span>
+                </div>
+                <div class="row">
+                  <span class="ck y"><i></i><span>What the game gets</span></span
+                  ><span class="mut">Patches on the picture</span
+                  ><span class="ck y"><i></i><span>Market stall</span></span
+                  ><span class="mut">Hold S to hide the areas</span>
+                </div>
+              </div>
+              <div class="pic">
+                <div class="msg">
+                  <b>Bringing to the game's look…</b
+                  ><span>The game's picture shows here by itself when it is ready.</span
+                  ><span class="btn">Show what the model made</span>
+                </div>
+              </div>
+              <p class="cap">Take 8</p>
+            </div>
+          </div>
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="">Named areas</span><span class="on">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Movement</h2>
+              <span class="mut">drawn by the project's renderer</span>
+              <div class="mv">
+                <div>
+                  <div class="pic">
+                    <div class="msg">
+                      <b>Bringing to the game's look…</b
+                      ><span>The game's picture shows here by itself when it is ready.</span
+                      ><span class="btn">Show what the model made</span>
+                    </div>
+                  </div>
+                  <p class="cap">Take 8</p>
+                </div>
+                <div class="side">
+                  <div>
+                    <h3>Picture</h3>
+                    <span class="ck y"><i></i><span>What the game gets</span></span>
+                  </div>
+                  <div>
+                    <h3>Patches</h3>
+                    <span class="ck y"><i></i><span>Market stall</span></span>
+                  </div>
+                  <div>
+                    <h3>Effects</h3>
+                    <div class="eff">
+                      <span class="ck y"><i></i><span>Window light</span></span>
+                      <div class="sm mut" style="margin-top: 4px">Your own spot · 1 shape</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">No upscaler</h2>
+          <p class="ux-cost">The notice at the top is the one the page already has.</p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="on">Named areas</span><span class="">Movement</span>
+            </div>
+            <div class="w-in">
+              <div class="nt">
+                <b>Waiting for the upscaler.</b> 1 image has takes that can't reach the game: the
+                upscaler for the game's pictures is not on this computer. Download it, once:<code
+                  >curl -L --create-dirs -o ~/.cache/realesrgan/RealESRGAN_x2plus.pth
+                  https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth</code
+                >
+              </div>
+              <h2>Named areas</h2>
+              <span class="mut">· 2 of 2 placed</span>
+              <div class="bar">
+                <div class="row">
+                  <span class="ar off">Well<span class="chip">Placed</span></span
+                  ><span class="ar off">Inn door<span class="chip">Placed</span></span>
+                </div>
+                <div class="row">
+                  <span class="ck y"><i></i><span>What the game gets</span></span
+                  ><span class="mut">Patches on the picture</span
+                  ><span class="ck y"><i></i><span>Market stall</span></span
+                  ><span class="mut">Hold S to hide the areas</span>
+                </div>
+              </div>
+              <div class="pic">
+                <div class="msg">
+                  <b>Waiting for the upscaler.</b
+                  ><span
+                    >The game's picture can't be made until the upscaler is on this computer. The
+                    download is at the top of the page.</span
+                  ><span class="btn">Show what the model made</span>
+                </div>
+              </div>
+              <p class="cap">Take 8</p>
+            </div>
+          </div>
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="">Named areas</span><span class="on">Movement</span>
+            </div>
+            <div class="w-in">
+              <div class="nt">
+                <b>Waiting for the upscaler.</b> 1 image has takes that can't reach the game: the
+                upscaler for the game's pictures is not on this computer. Download it, once:<code
+                  >curl -L --create-dirs -o ~/.cache/realesrgan/RealESRGAN_x2plus.pth
+                  https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth</code
+                >
+              </div>
+              <h2>Movement</h2>
+              <span class="mut">drawn by the project's renderer</span>
+              <div class="mv">
+                <div>
+                  <div class="pic">
+                    <div class="msg">
+                      <b>Waiting for the upscaler.</b
+                      ><span
+                        >The game's picture can't be made until the upscaler is on this computer.
+                        The download is at the top of the page.</span
+                      ><span class="btn">Show what the model made</span>
+                    </div>
+                  </div>
+                  <p class="cap">Take 8</p>
+                </div>
+                <div class="side">
+                  <div>
+                    <h3>Picture</h3>
+                    <span class="ck y"><i></i><span>What the game gets</span></span>
+                  </div>
+                  <div>
+                    <h3>Patches</h3>
+                    <span class="ck y"><i></i><span>Market stall</span></span>
+                  </div>
+                  <div>
+                    <h3>Effects</h3>
+                    <div class="eff">
+                      <span class="ck y"><i></i><span>Window light</span></span>
+                      <div class="sm mut" style="margin-top: 4px">Your own spot · 1 shape</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Not brought yet</h2>
+          <p class="ux-cost">The notice at the top is the one the page already has.</p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="on">Named areas</span><span class="">Movement</span>
+            </div>
+            <div class="w-in">
+              <div class="nt">
+                <b>Waiting to be upscaled.</b> 1 image has takes that have not reached the game yet.
+                <span class="btn p" style="margin-left: 6px">Bring them to the game</span>
+              </div>
+              <h2>Named areas</h2>
+              <span class="mut">· 2 of 2 placed</span>
+              <div class="bar">
+                <div class="row">
+                  <span class="ar off">Well<span class="chip">Placed</span></span
+                  ><span class="ar off">Inn door<span class="chip">Placed</span></span>
+                </div>
+                <div class="row">
+                  <span class="ck y"><i></i><span>What the game gets</span></span
+                  ><span class="mut">Patches on the picture</span
+                  ><span class="ck y"><i></i><span>Market stall</span></span
+                  ><span class="mut">Hold S to hide the areas</span>
+                </div>
+              </div>
+              <div class="pic">
+                <div class="msg">
+                  <b>Not brought to the game's look yet.</b
+                  ><span>Bring it with the button at the top of the page.</span
+                  ><span class="btn">Show what the model made</span>
+                </div>
+              </div>
+              <p class="cap">Take 8</p>
+            </div>
+          </div>
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="">Named areas</span><span class="on">Movement</span>
+            </div>
+            <div class="w-in">
+              <div class="nt">
+                <b>Waiting to be upscaled.</b> 1 image has takes that have not reached the game yet.
+                <span class="btn p" style="margin-left: 6px">Bring them to the game</span>
+              </div>
+              <h2>Movement</h2>
+              <span class="mut">drawn by the project's renderer</span>
+              <div class="mv">
+                <div>
+                  <div class="pic">
+                    <div class="msg">
+                      <b>Not brought to the game's look yet.</b
+                      ><span>Bring it with the button at the top of the page.</span
+                      ><span class="btn">Show what the model made</span>
+                    </div>
+                  </div>
+                  <p class="cap">Take 8</p>
+                </div>
+                <div class="side">
+                  <div>
+                    <h3>Picture</h3>
+                    <span class="ck y"><i></i><span>What the game gets</span></span>
+                  </div>
+                  <div>
+                    <h3>Patches</h3>
+                    <span class="ck y"><i></i><span>Market stall</span></span>
+                  </div>
+                  <div>
+                    <h3>Effects</h3>
+                    <div class="eff">
+                      <span class="ck y"><i></i><span>Window light</span></span>
+                      <div class="sm mut" style="margin-top: 4px">Your own spot · 1 shape</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Style to fix</h2>
+          <p class="ux-cost">The red words are the ones Make and Patches already show.</p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="on">Named areas</span><span class="">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Named areas</h2>
+              <span class="mut">· 2 of 2 placed</span>
+              <div class="bar">
+                <div class="row">
+                  <span class="ar off">Well<span class="chip">Placed</span></span
+                  ><span class="ar off">Inn door<span class="chip">Placed</span></span>
+                </div>
+                <div class="row">
+                  <span class="ck y"><i></i><span>What the game gets</span></span
+                  ><span class="mut">Patches on the picture</span
+                  ><span class="ck y"><i></i><span>Market stall</span></span
+                  ><span class="mut">Hold S to hide the areas</span>
+                </div>
+              </div>
+              <div class="pic">
+                <div class="msg er">
+                  <span
+                    >Can't bring this take to the game's look: the style's palette has a colour that
+                    isn't one: palette 3, “#7fb0e”.</span
+                  ><span class="btn">Show what the model made</span>
+                </div>
+              </div>
+              <p class="cap">Take 8</p>
+            </div>
+          </div>
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="">Named areas</span><span class="on">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Movement</h2>
+              <span class="mut">drawn by the project's renderer</span>
+              <div class="mv">
+                <div>
+                  <div class="pic">
+                    <div class="msg er">
+                      <span
+                        >Can't bring this take to the game's look: the style's palette has a colour
+                        that isn't one: palette 3, “#7fb0e”.</span
+                      ><span class="btn">Show what the model made</span>
+                    </div>
+                  </div>
+                  <p class="cap">Take 8</p>
+                </div>
+                <div class="side">
+                  <div>
+                    <h3>Picture</h3>
+                    <span class="ck y"><i></i><span>What the game gets</span></span>
+                  </div>
+                  <div>
+                    <h3>Patches</h3>
+                    <span class="ck y"><i></i><span>Market stall</span></span>
+                  </div>
+                  <div>
+                    <h3>Effects</h3>
+                    <div class="eff">
+                      <span class="ck y"><i></i><span>Window light</span></span>
+                      <div class="sm mut" style="margin-top: 4px">Your own spot · 1 shape</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Patches missing</h2>
+          <p class="ux-cost">
+            One line for each patch that is switched on and not ready. A patch with the old look is
+            on the picture, with its mark beside the switch. Unticking the box takes the lines away.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="on">Named areas</span><span class="">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Named areas</h2>
+              <span class="mut">· 2 of 2 placed</span>
+              <div class="bar">
+                <div class="row">
+                  <span class="ar sel">Well<span class="chip">Placed</span></span
+                  ><span class="ar">Inn door<span class="chip">Placed</span></span>
+                </div>
+                <div class="row">
+                  <span class="ck y"><i></i><span>What the game gets</span></span
+                  ><span class="mut">Patches on the picture</span
+                  ><span class="ck y"
+                    ><i></i
+                    ><span
+                      >Market stall
+                      <span class="chip wa" style="margin-left: 2px">Bringing…</span></span
+                    ></span
+                  ><span class="ck y"
+                    ><i></i
+                    ><span
+                      >Bucket taken
+                      <span class="chip wa" style="margin-left: 2px">No upscaler</span></span
+                    ></span
+                  ><span class="ck y"
+                    ><i></i
+                    ><span
+                      >Lamp lit
+                      <span class="chip wa" style="margin-left: 2px">Not brought</span></span
+                    ></span
+                  ><span class="ck y"
+                    ><i></i
+                    ><span
+                      >Well dry <span class="chip wa" style="margin-left: 2px">Missing</span></span
+                    ></span
+                  ><span class="ck y"
+                    ><i></i
+                    ><span
+                      >Inn sign <span class="chip wa" style="margin-left: 2px">Old look</span></span
+                    ></span
+                  ><span class="mut">Hold S to hide the areas</span>
+                </div>
+              </div>
+              <p class="warn">
+                <b>Market stall is not on this picture.</b> It is still being brought to the game's
+                look, and shows by itself when it is ready.
+              </p>
+              <p class="warn">
+                <b>Bucket taken is not on this picture.</b> It is waiting for the upscaler, which is
+                not on this computer. The download is at the top of the page.
+              </p>
+              <p class="warn">
+                <b>Lamp lit is not on this picture.</b> It has not been brought to the game's look
+                yet. Bring it with the button at the top of the page.
+              </p>
+              <p class="warn">
+                <b>Well dry is not on this picture.</b> Its picture is missing or cannot be read.
+                Un-choose its take on Patches, then choose it again.
+              </p>
+              <div class="pic">
+                <svg class="sc" viewBox="0 0 320 180" preserveAspectRatio="none">
+                  <g shape-rendering="crispEdges">
+                    <rect width="320" height="180" fill="#3a4a8a" />
+                    <rect y="28" width="320" height="30" fill="#9a5a7a" />
+                    <rect y="44" width="320" height="20" fill="url(#d1)" />
+                    <rect y="64" width="320" height="50" fill="#f0a060" />
+                    <path d="M240 40h20v4h4v16h-4v4h-20v-4h-4v-16h4z" fill="#ffe890" />
+                    <path
+                      d="M0 100h12v-6h14v-6h18v-6h46v4h24v4h28v4h28v-4h50v-4h100v100H0z"
+                      fill="#4a7a3a"
+                    />
+                    <path d="M0 110h320v30H0z" fill="url(#d2)" />
+                    <path d="M0 136h70v-4h70v-4h60v4h60v4h60v44H0z" fill="#a08060" />
+                    <path d="M0 156h320v24H0z" fill="url(#d3)" />
+                    <path d="M28 84h62v52h-62z" fill="#e0c080" />
+                    <path d="M20 86v-4h6v-6h8v-6h8v-6h8v-6h18v6h8v6h8v6h8v6h6v4z" fill="#a03028" />
+                    <path d="M52 110h16v27h-16z" fill="#402018" />
+                    <path d="M222 90h60v46h-60z" fill="#e0c080" />
+                    <path d="M214 92v-4h6v-6h8v-6h8v-6h8v-6h16v6h8v6h8v6h8v6h6v4z" fill="#a03028" />
+                    <rect x="242" y="102" width="18" height="14" fill="#ffe890" />
+                    <path d="M138 146h44v6h-6v2h-32v-2h-6z" fill="#606060" />
+                    <path d="M138 130h44v16h-44z" fill="#a0a0a0" />
+                    <path d="M144 104h4v28h-4zM172 104h4v28h-4z" fill="#402018" />
+                    <path d="M138 106v-4h6v-4h8v-6h16v6h8v4h6v4z" fill="#a03028" />
+                  </g>
+                </svg>
+                <div class="bx s" style="left: 42%; top: 49%; width: 16%; height: 38%">
+                  <span>Well</span><u></u>
+                </div>
+                <div class="bx" style="left: 15%; top: 59%; width: 8%; height: 19%">
+                  <span>Inn door</span>
+                </div>
+              </div>
+              <p class="cap">Take 8 · drag the box to move it</p>
+            </div>
+          </div>
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="">Named areas</span><span class="on">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Movement</h2>
+              <span class="mut">drawn by the project's renderer</span>
+              <div class="mv">
+                <div>
+                  <p class="warn">
+                    <b>Market stall is not on this picture.</b> It is still being brought to the
+                    game's look, and shows by itself when it is ready.
+                  </p>
+                  <div class="pic">
+                    <svg class="sc" viewBox="0 0 320 180" preserveAspectRatio="none">
+                      <g shape-rendering="crispEdges">
+                        <rect width="320" height="180" fill="#3a4a8a" />
+                        <rect y="28" width="320" height="30" fill="#9a5a7a" />
+                        <rect y="44" width="320" height="20" fill="url(#d1)" />
+                        <rect y="64" width="320" height="50" fill="#f0a060" />
+                        <path d="M240 40h20v4h4v16h-4v4h-20v-4h-4v-16h4z" fill="#ffe890" />
+                        <path
+                          d="M0 100h12v-6h14v-6h18v-6h46v4h24v4h28v4h28v-4h50v-4h100v100H0z"
+                          fill="#4a7a3a"
+                        />
+                        <path d="M0 110h320v30H0z" fill="url(#d2)" />
+                        <path d="M0 136h70v-4h70v-4h60v4h60v4h60v44H0z" fill="#a08060" />
+                        <path d="M0 156h320v24H0z" fill="url(#d3)" />
+                        <path d="M28 84h62v52h-62z" fill="#e0c080" />
+                        <path
+                          d="M20 86v-4h6v-6h8v-6h8v-6h8v-6h18v6h8v6h8v6h8v6h6v4z"
+                          fill="#a03028"
+                        />
+                        <path d="M52 110h16v27h-16z" fill="#402018" />
+                        <path d="M222 90h60v46h-60z" fill="#e0c080" />
+                        <path
+                          d="M214 92v-4h6v-6h8v-6h8v-6h8v-6h16v6h8v6h8v6h8v6h6v4z"
+                          fill="#a03028"
+                        />
+                        <rect x="242" y="102" width="18" height="14" fill="#ffe890" />
+                        <path d="M138 146h44v6h-6v2h-32v-2h-6z" fill="#606060" />
+                        <path d="M138 130h44v16h-44z" fill="#a0a0a0" />
+                        <path d="M144 104h4v28h-4zM172 104h4v28h-4z" fill="#402018" />
+                        <path d="M138 106v-4h6v-4h8v-6h16v6h8v4h6v4z" fill="#a03028" />
+                      </g></svg
+                    ><svg class="spot" viewBox="0 0 320 180" preserveAspectRatio="none">
+                      <path
+                        d="M241 101h20v16h-20z"
+                        fill="rgb(255 107 44/20%)"
+                        stroke="#ff6b2c"
+                        stroke-width="1.5"
+                      />
+                    </svg>
+                    <div class="pb">
+                      <span class="btn">❚❚ Pause</span><span class="btn">⛶ Full screen</span>
+                    </div>
+                  </div>
+                  <p class="cap">
+                    Take 8, as the game will show it. Space pauses · F for full screen.
+                  </p>
+                </div>
+                <div class="side">
+                  <div>
+                    <h3>Picture</h3>
+                    <span class="ck y"><i></i><span>What the game gets</span></span>
+                  </div>
+                  <div>
+                    <h3>Patches</h3>
+                    <span class="ck y"
+                      ><i></i
+                      ><span
+                        >Market stall
+                        <span class="chip wa" style="margin-left: 2px">Bringing…</span></span
+                      ></span
+                    ><span class="ck"><i></i><span>Bucket taken</span></span
+                    ><span class="ck"><i></i><span>Lamp lit</span></span
+                    ><span class="ck"><i></i><span>Well dry</span></span
+                    ><span class="ck"><i></i><span>Inn sign</span></span>
+                  </div>
+                  <div>
+                    <h3>Effects</h3>
+                    <div class="eff">
+                      <span class="ck y"><i></i><span>Window light</span></span>
+                      <div class="sm mut" style="margin-top: 4px">Your own spot · 1 shape</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-7" aria-labelledby="ux-tab-7" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Can&#39;t be read</h2>
+          <p class="ux-cost">The file is gone or damaged.</p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="on">Named areas</span><span class="">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Named areas</h2>
+              <span class="mut">· 2 of 2 placed</span>
+              <div class="bar">
+                <div class="row">
+                  <span class="ar off">Well<span class="chip">Placed</span></span
+                  ><span class="ar off">Inn door<span class="chip">Placed</span></span>
+                </div>
+                <div class="row">
+                  <span class="ck y"><i></i><span>What the game gets</span></span
+                  ><span class="mut">Patches on the picture</span
+                  ><span class="ck y"><i></i><span>Market stall</span></span
+                  ><span class="mut">Hold S to hide the areas</span>
+                </div>
+              </div>
+              <div class="pic">
+                <div class="msg er">
+                  <b>The game's picture of this take is missing or cannot be read.</b
+                  ><span>Un-choose the take on Make, then choose it again.</span
+                  ><span class="btn">Show what the model made</span>
+                </div>
+              </div>
+              <p class="cap">Take 8</p>
+            </div>
+          </div>
+          <div class="w">
+            <div class="w-tabs">
+              <span class="">Make</span><span class="">Fine-tune</span><span class="">Patches</span
+              ><span class="">Named areas</span><span class="on">Movement</span>
+            </div>
+            <div class="w-in">
+              <h2>Movement</h2>
+              <span class="mut">drawn by the project's renderer</span>
+              <div class="mv">
+                <div>
+                  <div class="pic">
+                    <div class="msg er">
+                      <b>The game's picture of this take is missing or cannot be read.</b
+                      ><span>Un-choose the take on Make, then choose it again.</span
+                      ><span class="btn">Show what the model made</span>
+                    </div>
+                  </div>
+                  <p class="cap">Take 8</p>
+                </div>
+                <div class="side">
+                  <div>
+                    <h3>Picture</h3>
+                    <span class="ck y"><i></i><span>What the game gets</span></span>
+                  </div>
+                  <div>
+                    <h3>Patches</h3>
+                    <span class="ck y"><i></i><span>Market stall</span></span>
+                  </div>
+                  <div>
+                    <h3>Effects</h3>
+                    <div class="eff">
+                      <span class="ck y"><i></i><span>Window light</span></span>
+                      <div class="sm mut" style="margin-top: 4px">Your own spot · 1 shape</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-8" aria-labelledby="ux-tab-8" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Full screen</h2>
+          <p class="ux-cost">
+            The box is in the floating panel. When the picture is not ready, the reason stands in
+            the middle of the screen and the panel stays. A patch that is missing has its line in
+            the panel, under the switches. Space, F and Esc work as today.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div class="pic fs">
+              <div class="msg fsm">
+                <b>Bringing to the game's look…</b
+                ><span>The game's picture shows here by itself when it is ready.</span
+                ><span class="btn">Show what the model made</span>
+              </div>
+              <div class="side">
+                <div class="row" style="margin-bottom: 8px">
+                  <b style="flex: 1">Village square</b><span class="btn sm">Hide</span
+                  ><span class="btn sm">✕ Close</span>
+                </div>
+                <div>
+                  <h3>Picture</h3>
+                  <span class="ck y"><i></i><span>What the game gets</span></span>
+                </div>
+                <div style="margin: 0">
+                  <h3>Patches</h3>
+                  <span class="ck y"><i></i><span>Market stall</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="w">
+            <div class="pic fs">
+              <svg class="sc" viewBox="0 0 320 180" preserveAspectRatio="none">
+                <g shape-rendering="crispEdges">
+                  <rect width="320" height="180" fill="#3a4a8a" />
+                  <rect y="28" width="320" height="30" fill="#9a5a7a" />
+                  <rect y="44" width="320" height="20" fill="url(#d1)" />
+                  <rect y="64" width="320" height="50" fill="#f0a060" />
+                  <path d="M240 40h20v4h4v16h-4v4h-20v-4h-4v-16h4z" fill="#ffe890" />
+                  <path
+                    d="M0 100h12v-6h14v-6h18v-6h46v4h24v4h28v4h28v-4h50v-4h100v100H0z"
+                    fill="#4a7a3a"
+                  />
+                  <path d="M0 110h320v30H0z" fill="url(#d2)" />
+                  <path d="M0 136h70v-4h70v-4h60v4h60v4h60v44H0z" fill="#a08060" />
+                  <path d="M0 156h320v24H0z" fill="url(#d3)" />
+                  <path d="M28 84h62v52h-62z" fill="#e0c080" />
+                  <path d="M20 86v-4h6v-6h8v-6h8v-6h8v-6h18v6h8v6h8v6h8v6h6v4z" fill="#a03028" />
+                  <path d="M52 110h16v27h-16z" fill="#402018" />
+                  <path d="M222 90h60v46h-60z" fill="#e0c080" />
+                  <path d="M214 92v-4h6v-6h8v-6h8v-6h8v-6h16v6h8v6h8v6h8v6h6v4z" fill="#a03028" />
+                  <rect x="242" y="102" width="18" height="14" fill="#ffe890" />
+                  <path d="M138 146h44v6h-6v2h-32v-2h-6z" fill="#606060" />
+                  <path d="M138 130h44v16h-44z" fill="#a0a0a0" />
+                  <path d="M144 104h4v28h-4zM172 104h4v28h-4z" fill="#402018" />
+                  <path d="M138 106v-4h6v-4h8v-6h16v6h8v4h6v4z" fill="#a03028" />
+                </g>
+              </svg>
+              <div class="side">
+                <div class="row" style="margin-bottom: 8px">
+                  <b style="flex: 1">Village square</b><span class="btn sm">Hide</span
+                  ><span class="btn sm">✕ Close</span>
+                </div>
+                <div>
+                  <h3>Picture</h3>
+                  <span class="ck y"><i></i><span>What the game gets</span></span>
+                </div>
+                <div style="margin: 0">
+                  <h3>Patches</h3>
+                  <span class="ck y"
+                    ><i></i
+                    ><span
+                      >Market stall
+                      <span class="chip wa" style="margin-left: 2px">Bringing…</span></span
+                    ></span
+                  >
+                  <p class="warn sm" style="margin: 8px 0 0">
+                    <b>Market stall is not on this picture.</b> It is still being brought to the
+                    game's look, and shows by itself when it is ready.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
