@@ -1,0 +1,625 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>How does a user find out about F? · See the picture full screen with F</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .fs {
+        position: relative;
+        background: #000;
+        aspect-ratio: 16/10;
+        overflow: hidden;
+        border-radius: 6px;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        color: #eceef3;
+      }
+      .p {
+        position: absolute;
+        background-size: 100% 100%;
+        background-image: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201344%20768%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232b3a67%22/%3E%3Cstop%20offset%3D%22.6%22%20stop-color%3D%22%23d98e6a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23f2c48a%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%221344%22%20height%3D%22768%22%20fill%3D%22url%28%23s%29%22/%3E%3Ccircle%20cx%3D%221010%22%20cy%3D%22250%22%20r%3D%2256%22%20fill%3D%22%23ffe3b0%22/%3E%3Cpath%20d%3D%22M0%20430%20L230%20270%20L420%20400%20L640%20240%20L900%20420%20L1120%20310%20L1344%20430%20V768%20H0Z%22%20fill%3D%22%234b4a6b%22/%3E%3Cpath%20d%3D%22M0%20500%20Q400%20440%20760%20500%20T1344%20480%20V768%20H0Z%22%20fill%3D%22%233f5a45%22/%3E%3Cpath%20d%3D%22M520%20768%20Q600%20600%20700%20500%20L750%20500%20Q780%20620%20900%20768Z%22%20fill%3D%22%23b08a5e%22/%3E%3Cg%3E%3Crect%20x%3D%22150%22%20y%3D%22390%22%20width%3D%22270%22%20height%3D%22200%22%20fill%3D%22%238a5a3c%22/%3E%3Cpath%20d%3D%22M120%20400%20L285%20270%20L450%20400Z%22%20fill%3D%22%235b2f2a%22/%3E%3Crect%20x%3D%22255%22%20y%3D%22480%22%20width%3D%2266%22%20height%3D%22110%22%20fill%3D%22%233a2318%22/%3E%3Crect%20x%3D%22180%22%20y%3D%22440%22%20width%3D%2250%22%20height%3D%2246%22%20fill%3D%22%23ffd98a%22/%3E%3Crect%20x%3D%22345%22%20y%3D%22440%22%20width%3D%2250%22%20height%3D%2246%22%20fill%3D%22%23ffd98a%22/%3E%3C/g%3E%3Cg%3E%3Crect%20x%3D%22960%22%20y%3D%22560%22%20width%3D%22130%22%20height%3D%2280%22%20fill%3D%22%237f7f88%22/%3E%3Crect%20x%3D%22975%22%20y%3D%22440%22%20width%3D%2210%22%20height%3D%22120%22%20fill%3D%22%235a3b26%22/%3E%3Crect%20x%3D%221065%22%20y%3D%22440%22%20width%3D%2210%22%20height%3D%22120%22%20fill%3D%22%235a3b26%22/%3E%3Cpath%20d%3D%22M945%20450%20L1025%20390%20L1105%20450Z%22%20fill%3D%22%235b2f2a%22/%3E%3C/g%3E%3Ccircle%20cx%3D%221235%22%20cy%3D%22470%22%20r%3D%2280%22%20fill%3D%22%232f4636%22/%3E%3Crect%20x%3D%221225%22%20y%3D%22520%22%20width%3D%2222%22%20height%3D%22100%22%20fill%3D%22%234a3122%22/%3E%3C/svg%3E');
+      }
+      .p.b {
+        background-image: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%201344%20768%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22s%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%232b3a67%22/%3E%3Cstop%20offset%3D%22.6%22%20stop-color%3D%22%23d98e6a%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23f2c48a%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%221344%22%20height%3D%22768%22%20fill%3D%22url%28%23s%29%22/%3E%3Ccircle%20cx%3D%221010%22%20cy%3D%22250%22%20r%3D%2256%22%20fill%3D%22%23ffe3b0%22/%3E%3Cpath%20d%3D%22M0%20430%20L230%20270%20L420%20400%20L640%20240%20L900%20420%20L1120%20310%20L1344%20430%20V768%20H0Z%22%20fill%3D%22%234b4a6b%22/%3E%3Cpath%20d%3D%22M0%20500%20Q400%20440%20760%20500%20T1344%20480%20V768%20H0Z%22%20fill%3D%22%233f5a45%22/%3E%3Cpath%20d%3D%22M520%20768%20Q600%20600%20700%20500%20L750%20500%20Q780%20620%20900%20768Z%22%20fill%3D%22%23b08a5e%22/%3E%3Cg%3E%3Crect%20x%3D%22150%22%20y%3D%22390%22%20width%3D%22270%22%20height%3D%22200%22%20fill%3D%22%238a5a3c%22/%3E%3Cpath%20d%3D%22M120%20400%20L285%20270%20L450%20400Z%22%20fill%3D%22%235b2f2a%22/%3E%3Crect%20x%3D%22255%22%20y%3D%22480%22%20width%3D%2266%22%20height%3D%22110%22%20fill%3D%22%233a2318%22/%3E%3Crect%20x%3D%22180%22%20y%3D%22440%22%20width%3D%2250%22%20height%3D%2246%22%20fill%3D%22%23ffd98a%22/%3E%3Crect%20x%3D%22345%22%20y%3D%22440%22%20width%3D%2250%22%20height%3D%2246%22%20fill%3D%22%23ffd98a%22/%3E%3C/g%3E%3Cg%3E%3Crect%20x%3D%22960%22%20y%3D%22560%22%20width%3D%22130%22%20height%3D%2280%22%20fill%3D%22%237f7f88%22/%3E%3Crect%20x%3D%22975%22%20y%3D%22440%22%20width%3D%2210%22%20height%3D%22120%22%20fill%3D%22%235a3b26%22/%3E%3Crect%20x%3D%221065%22%20y%3D%22440%22%20width%3D%2210%22%20height%3D%22120%22%20fill%3D%22%235a3b26%22/%3E%3Cpath%20d%3D%22M945%20450%20L1025%20390%20L1105%20450Z%22%20fill%3D%22%235b2f2a%22/%3E%3Cpath%20d%3D%22M1003%20500%20h46%20l-7%2046%20h-32z%22%20fill%3D%22%23c9ced8%22/%3E%3Cpath%20d%3D%22M1025%20450%20V500%22%20stroke%3D%22%23ddd%22%20stroke-width%3D%224%22/%3E%3C/g%3E%3Ccircle%20cx%3D%221235%22%20cy%3D%22470%22%20r%3D%2280%22%20fill%3D%22%232f4636%22/%3E%3Crect%20x%3D%221225%22%20y%3D%22520%22%20width%3D%2222%22%20height%3D%22100%22%20fill%3D%22%234a3122%22/%3E%3C/svg%3E');
+      }
+      .whole {
+        left: 0;
+        right: 0;
+        top: 50%;
+        aspect-ratio: 1344/768;
+        transform: translateY(-50%);
+      }
+      .fill {
+        top: 0;
+        bottom: 0;
+        left: 50%;
+        aspect-ratio: 1344/768;
+        transform: translateX(-50%);
+      }
+      .own {
+        left: 50%;
+        top: 50%;
+        width: 66%;
+        aspect-ratio: 1344/768;
+        transform: translate(-50%, -50%);
+      }
+      .mk {
+        position: absolute;
+        border: 2px dashed #fff;
+        box-shadow: 0 0 0 1px #0008;
+        left: 70%;
+        top: 48%;
+        width: 13%;
+        height: 38%;
+      }
+      .ar {
+        position: absolute;
+        border: 2px solid #7aa7ff;
+        box-shadow: 0 0 0 1px #0008;
+      }
+      .ar b {
+        position: absolute;
+        left: -2px;
+        bottom: 100%;
+        background: #7aa7ff;
+        color: #06070c;
+        font-size: 12px;
+        padding: 1px 6px;
+        white-space: nowrap;
+        font-weight: 600;
+      }
+      .ar i {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #fff;
+        border: 2px solid #06070c;
+        left: calc(50% - 7px);
+        top: calc(50% - 7px);
+      }
+      .lb {
+        position: absolute;
+        left: 50%;
+        bottom: 5%;
+        transform: translateX(-50%);
+        background: #06070cd9;
+        border: 1px solid #ffffff1c;
+        border-radius: 8px;
+        padding: 6px 14px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .say {
+        margin: 10px 0 18px;
+        color: #555;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+      }
+      .say b {
+        color: #222;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 14px;
+      }
+      .ui {
+        background: #10121a;
+        color: #eceef3;
+        border-radius: 10px;
+        padding: 14px;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        margin-bottom: 14px;
+      }
+      .ui h4 {
+        margin: 0 0 8px;
+        font-size: 12px;
+        color: #8a91a0;
+        font-weight: 600;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 10px;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+      .gr {
+        flex: 1;
+      }
+      .bt {
+        border: 1px solid #ffffff22;
+        background: #191c24;
+        border-radius: 7px;
+        padding: 5px 11px;
+        white-space: nowrap;
+      }
+      .bt.pr {
+        background: #ff6b2c;
+        color: #1a0a02;
+        border-color: #ff6b2c;
+        font-weight: 600;
+      }
+      .ft {
+        color: #8a91a0;
+        font-size: 13px;
+      }
+      .ui kbd {
+        border: 1px solid #ffffff2a;
+        background: #191c24;
+        border-radius: 4px;
+        padding: 0 5px;
+        font:
+          12px ui-monospace,
+          monospace;
+        color: #c7ccd6;
+      }
+      .new {
+        color: #ff9a6b;
+      }
+      .new kbd {
+        border-color: #ff9a6b;
+        color: #ff9a6b;
+      }
+      .st {
+        position: relative;
+        aspect-ratio: 1344/768;
+        max-width: 520px;
+      }
+      .st .p {
+        inset: 0;
+      }
+      .ov {
+        position: absolute;
+        right: 10px;
+        bottom: 10px;
+        background: #10121ae6;
+        border: 1px solid #ff9a6b;
+        color: #ff9a6b;
+        border-radius: 7px;
+        padding: 5px 11px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">See the picture full screen with F</div>
+        <h1 class="ux-heading">How does a user find out about F?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Named with the tab&#39;s other keys<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — A button on the picture
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="C"
+            id="ux-tab-C"
+            aria-controls="ux-panel-C"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            C — Both
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Named with the tab&#39;s other keys<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">only for the keyboard: there is nothing to click</p>
+          <p class="ux-why">
+            Recommended: the keys are already listed there, and nothing covers a picture you draw on
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ui">
+            <h4>MAKE</h4>
+            <div class="bar">
+              <span class="ft">☐ What the game gets</span
+              ><span class="ft"
+                ><kbd>←</kbd> <kbd>→</kbd> takes · <kbd>C</kbd> choose · <kbd>D</kbd> drop ·
+                <span class="new"><kbd>F</kbd> full screen</span></span
+              >
+            </div>
+          </div>
+          <div class="ui">
+            <h4>FINE-TUNE</h4>
+            <div class="bar">
+              <span>Take 4 with Fine-tune 2</span><span class="gr"></span
+              ><span class="ft"
+                ><span class="new"><kbd>F</kbd> full screen</span></span
+              ><span class="bt">Before / after <span class="ft">S</span></span
+              ><span class="bt">Drop <span class="ft">D</span></span
+              ><span class="bt pr">Choose C</span>
+            </div>
+          </div>
+          <div class="ui">
+            <h4>PATCHES</h4>
+            <div class="bar">
+              <span class="ft"
+                ><kbd>←</kbd> <kbd>→</kbd> take · <kbd>C</kbd> choose · <kbd>D</kbd> drop ·
+                <kbd>S</kbd> patch off/on · <kbd>⌘A</kbd> whole picture ·
+                <span class="new"><kbd>F</kbd> full screen</span></span
+              >
+            </div>
+          </div>
+          <div class="ui">
+            <h4>NAMED AREAS</h4>
+            <div class="bar">
+              <span class="ft">Patches on the picture</span><span>☑ Bucket taken</span
+              ><span class="ft"
+                >Hold S to hide the areas · <span class="new"><kbd>F</kbd> full screen</span></span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — A button on the picture</h2>
+          <p class="ux-cost">it covers a corner you may want to mark or place a box in</p>
+        </div>
+        <div class="ux-draw">
+          <div class="ui">
+            <h4>MAKE</h4>
+            <div class="bar">
+              <span class="ft">☐ What the game gets</span
+              ><span class="ft"
+                ><kbd>←</kbd> <kbd>→</kbd> takes · <kbd>C</kbd> choose · <kbd>D</kbd> drop</span
+              >
+            </div>
+            <div class="st">
+              <div class="p b"></div>
+              <div class="ov">⛶ Full screen</div>
+            </div>
+          </div>
+          <div class="ui">
+            <h4>FINE-TUNE</h4>
+            <div class="bar">
+              <span>Take 4 with Fine-tune 2</span><span class="gr"></span
+              ><span class="bt">Before / after <span class="ft">S</span></span
+              ><span class="bt">Drop <span class="ft">D</span></span
+              ><span class="bt pr">Choose C</span>
+            </div>
+            <div class="st">
+              <div class="p b"><div class="mk"></div></div>
+              <div class="ov">⛶ Full screen</div>
+            </div>
+          </div>
+          <div class="ui">
+            <h4>PATCHES</h4>
+            <div class="bar">
+              <span class="ft"
+                ><kbd>←</kbd> <kbd>→</kbd> take · <kbd>C</kbd> choose · <kbd>D</kbd> drop ·
+                <kbd>S</kbd> patch off/on · <kbd>⌘A</kbd> whole picture</span
+              >
+            </div>
+            <div class="st">
+              <div class="p b"><div class="mk"></div></div>
+              <div class="ov">⛶ Full screen</div>
+            </div>
+          </div>
+          <div class="ui">
+            <h4>NAMED AREAS</h4>
+            <div class="bar">
+              <span class="ft">Patches on the picture</span><span>☑ Bucket taken</span
+              ><span class="ft">Hold S to hide the areas</span>
+            </div>
+            <div class="st">
+              <div class="p b">
+                <div class="ar" style="left: 18%; top: 62%; width: 8%; height: 16%">
+                  <b>Cottage door</b><i></i>
+                </div>
+                <div class="ar" style="left: 70%; top: 50%; width: 13%; height: 34%">
+                  <b>Well</b><i></i>
+                </div>
+              </div>
+              <div class="ov">⛶ Full screen</div>
+            </div>
+          </div>
+          <p class="say">The same button as on Movement.</p>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">C — Both</h2>
+          <p class="ux-cost">the covered corner, and the same thing said twice</p>
+        </div>
+        <div class="ux-draw">
+          <div class="ui">
+            <h4>MAKE</h4>
+            <div class="bar">
+              <span class="ft">☐ What the game gets</span
+              ><span class="ft"
+                ><kbd>←</kbd> <kbd>→</kbd> takes · <kbd>C</kbd> choose · <kbd>D</kbd> drop ·
+                <span class="new"><kbd>F</kbd> full screen</span></span
+              >
+            </div>
+            <div class="st">
+              <div class="p b"></div>
+              <div class="ov">⛶ Full screen</div>
+            </div>
+          </div>
+          <div class="ui">
+            <h4>FINE-TUNE</h4>
+            <div class="bar">
+              <span>Take 4 with Fine-tune 2</span><span class="gr"></span
+              ><span class="ft"
+                ><span class="new"><kbd>F</kbd> full screen</span></span
+              ><span class="bt">Before / after <span class="ft">S</span></span
+              ><span class="bt">Drop <span class="ft">D</span></span
+              ><span class="bt pr">Choose C</span>
+            </div>
+            <div class="st">
+              <div class="p b"><div class="mk"></div></div>
+              <div class="ov">⛶ Full screen</div>
+            </div>
+          </div>
+          <div class="ui">
+            <h4>PATCHES</h4>
+            <div class="bar">
+              <span class="ft"
+                ><kbd>←</kbd> <kbd>→</kbd> take · <kbd>C</kbd> choose · <kbd>D</kbd> drop ·
+                <kbd>S</kbd> patch off/on · <kbd>⌘A</kbd> whole picture ·
+                <span class="new"><kbd>F</kbd> full screen</span></span
+              >
+            </div>
+            <div class="st">
+              <div class="p b"><div class="mk"></div></div>
+              <div class="ov">⛶ Full screen</div>
+            </div>
+          </div>
+          <div class="ui">
+            <h4>NAMED AREAS</h4>
+            <div class="bar">
+              <span class="ft">Patches on the picture</span><span>☑ Bucket taken</span
+              ><span class="ft"
+                >Hold S to hide the areas · <span class="new"><kbd>F</kbd> full screen</span></span
+              >
+            </div>
+            <div class="st">
+              <div class="p b">
+                <div class="ar" style="left: 18%; top: 62%; width: 8%; height: 16%">
+                  <b>Cottage door</b><i></i>
+                </div>
+                <div class="ar" style="left: 70%; top: 50%; width: 13%; height: 34%">
+                  <b>Well</b><i></i>
+                </div>
+              </div>
+              <div class="ov">⛶ Full screen</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
