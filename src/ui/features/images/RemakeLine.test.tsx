@@ -159,13 +159,36 @@ async function render({
     act(() => root.unmount())
     host.remove()
   })
-  return { host, sent, show }
+  return { host, sent, show, client }
 }
 
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
 const button = (host: Element, label: string) =>
   [...host.querySelectorAll('button')].find((b) => text(b) === label) as HTMLButtonElement
 const lines = (host: Element) => text(host.querySelector('.remake, .remake-line, .remake-leftout'))
+
+// The press can go without its Close, from another tab or an agent, and leave Keep where it stood.
+describe('a press that goes away while its Close has focus (as-os1u)', () => {
+  it('does not hand the focus to Keep', async () => {
+    const kept = idle('door', { takes: [{ ...takeOf(1), carried: true }, takeOf(2)] })
+    const { host, client } = await render({
+      patches: [patch('door', { chosenOn: [4], paintedEarlier: 3 })],
+      work: [kept],
+      pressed: press({ ids: ['door'], made: 1 }),
+    })
+    const close = button(host, 'Close')
+    close.focus()
+    // As the other tab does it: the press is closed, and the view is read again.
+    await fetch('/api/images/inn/patches/remake/close', { method: 'POST' })
+    await act(async () => {
+      await client.invalidateQueries()
+      await new Promise((r) => setTimeout(r, 10))
+    })
+    const keep = button(host, 'Keep it as it is')
+    expect(keep).toBeTruthy()
+    expect(document.activeElement).not.toBe(keep)
+  })
+})
 
 describe('patches painted on an earlier take (as-v0bh)', () => {
   const old = (id: string, over: Partial<PatchRow> = {}) =>
