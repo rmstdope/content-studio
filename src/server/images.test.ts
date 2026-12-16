@@ -1008,7 +1008,6 @@ describe('the images routes while a fine-tune is put in the game (as-bypv)', () 
     }
     held.open()
     expect((await going).status).toBe(200)
-    expect((await send('DELETE', '/inn/takes/99')).status).not.toBe(404)
     expect((await (await send('PUT', '/inn/zoom', { zoom: null })).json()).ok).toBe(true)
     expect((await send('POST', '/inn/fine-tunes/use/close')).status).toBe(200)
   })

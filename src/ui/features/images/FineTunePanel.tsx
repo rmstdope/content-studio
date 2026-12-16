@@ -238,7 +238,7 @@ export function FineTunePanel({
   // What was written and marked when Choose was pressed, and whether the words were touched since.
   const pressed = useRef<{ mark: object | null; typed: boolean } | null>(null)
   // The take the green line has been given for, so it is given once.
-  const lined = useRef<number | null>(null)
+  const lined = useRef<string | null>(null)
   // The fine-tune this page has seen being put in the game.
   const watched = useRef<string | null>(null)
   const chooseButton = useRef<HTMLButtonElement>(null)
@@ -312,8 +312,9 @@ export function FineTunePanel({
   })
   /** The green line for a fine-tune now in the game; what was there at Choose, untouched, goes. */
   const inTheGame = (answer: Extract<UseFineTuneAnswer, { ok: true }>, from: string) => {
-    if (lined.current === answer.take) return
-    lined.current = answer.take
+    const line = `${row.id}:${answer.take}`
+    if (lined.current === line) return
+    lined.current = line
     setCame({ answer, from })
     setUndone(false)
     unaccept.reset()
@@ -331,7 +332,6 @@ export function FineTunePanel({
   useEffect(() => {
     if (view?.using) {
       watched.current = view.using.id
-      lined.current = null
     } else if (view?.used && view.used.id === watched.current) {
       watched.current = null
       inTheGame(view.used.answer, view.used.from)
@@ -550,7 +550,6 @@ export function FineTunePanel({
     const kept = marked?.picture === pictureKey ? marked : null
     setMarked(kept)
     pressed.current = { mark: kept, typed: false }
-    lined.current = null
     use.mutate(n, {
       onSuccess: (answer) => {
         // Focus is not sent to the words box: Z right after a choose is Undo, not a letter.

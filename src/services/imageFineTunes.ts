@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import {
   beingPutText,
+  PICTURE_CHANGED,
   FineTuneBoardSchema,
   type FineTune,
   type FineTuneNotPut,
@@ -405,7 +406,18 @@ export function createImageFineTunes({
         : DEFAULT_EDIT_MODEL
     const problem = await makerProblem(model)
     if (problem) return { ok: false, message: problem }
+    // A Choose pressed meanwhile would clear what this starts, so it starts nothing: the answer
+    // says whether that fine-tune is still going in.
+    const overtaken = (): FineTuneAnswer | null => {
+      const press = uses.presses.get(image.key)
+      if (!press || press.count === pressed) return null
+      const going = uses.putting.get(image.key)
+      return { ok: false, message: going ? beingPutText(going.n) : PICTURE_CHANGED }
+    }
     const queued: Entry[] = []
+    // A failed one is left failed: nothing is awaited between this check and the retry.
+    const tooLate = overtaken()
+    if (tooLate) return tooLate
     if (failed) {
       const again = engine.retry(image.projectFile, image.id, failed.n, '')
       if (again) queued.push(again)
@@ -431,11 +443,11 @@ export function createImageFineTunes({
       if (!Array.isArray(reserved)) return reserved
       queued.push(...reserved)
     }
-    // A Choose pressed meanwhile would clear these: they are not started.
-    const press = uses.presses.get(image.key)
-    if (press && press.count !== pressed) {
+    // Pressed while the numbers were reserved.
+    const late = overtaken()
+    if (late) {
       for (const entry of queued) engine.discard(image.projectFile, image.id, entry.n)
-      return { ok: false, message: beingPutText(press.n) }
+      return late
     }
     for (const entry of queued) void run(image, entry, source)
     return queuedAnswer(request, source)

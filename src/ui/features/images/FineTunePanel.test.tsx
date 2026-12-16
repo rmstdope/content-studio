@@ -1737,4 +1737,30 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
       expect(wordsBox(host).value).toBe(touched ? 'Add two lamps' : '')
     }
   })
+
+  it('gives the green line once, so a late read of the put leaves Undo accept undone', async () => {
+    const using = view({ using: { id: 'a', n: 1, step: { kind: 'size' } } })
+    const done = view({
+      picture: { kind: 'take', n: 4, width: 1024, height: 576 },
+      used: {
+        id: 'a',
+        from: 'take-3',
+        answer: { ...answer, accepted: true, behind: ['the words'] },
+      },
+    })
+    let now = using
+    const { host, client } = await render(() => now, { status: 200, body: { ok: true } })
+    const read = async (next: typeof now) => {
+      now = next
+      await act(async () => client.invalidateQueries())
+      await settle()
+    }
+    await read(done)
+    await act(async () => button(host, 'Undo accept')!.click())
+    await settle()
+    expect(button(host, 'Undo accept')).toBeUndefined()
+    await read(using)
+    await read(done)
+    expect(button(host, 'Undo accept')).toBeUndefined()
+  })
 })

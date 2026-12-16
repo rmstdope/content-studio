@@ -291,6 +291,9 @@ export interface FineTuneUsed {
   from: string
 }
 
+/** Why a press is refused when a fine-tune went into the game while it was being checked. */
+export const PICTURE_CHANGED = 'The picture changed while this was starting. Press it again.'
+
 /** Why a change to an image waits while a fine-tune is put in the game. */
 export function beingPutText(n: number): string {
   return `Fine-tune ${n} is being put in the game. Wait for it to finish.`

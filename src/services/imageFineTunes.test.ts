@@ -18,7 +18,7 @@ import {
   stillWaiting,
 } from '../../test/helpers'
 import type { EditModelId } from '../core/imageModels'
-import type { FineTunesView } from '../core/imageFineTunes'
+import { PICTURE_CHANGED, type FineTunesView } from '../core/imageFineTunes'
 import { createImageFineTunes } from './imageFineTunes'
 import { readStyleLook } from './imageLists'
 import { patchGameOf, renderPatchGame } from './imagePatchGame'
@@ -86,7 +86,10 @@ function setup({
   takeSize,
   hold,
   patches: listed = inn.patches,
+  ready,
 }: {
+  /** Holds the fake generator's readiness check. */
+  ready?: () => Promise<void>
   chosen?: boolean
   here?: Partial<Record<EditModelId, boolean>>
   queue?: Serial
@@ -117,7 +120,7 @@ function setup({
   const file = join(root, 'content-studio.json')
   const requests: ImageRequest[] = []
   const generator: ImageGenerator = {
-    ready: () => ({ ok: true }),
+    ready: async () => (await ready?.(), { ok: true }),
     installed: (model) => here[model as EditModelId] ?? true,
     async generate(request) {
       requests.push(request)
@@ -1177,5 +1180,74 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     expect(view.making).toEqual([])
     expect(view.elsewhere).toEqual([3])
     release()
+  })
+
+  /** A project whose fine-tunes 1 and 2 are ready and whose 3 is being made until `release`. */
+  async function withOneBeingMade(made: (hold: () => Promise<void>) => ReturnType<typeof stepped>) {
+    let release = () => {}
+    let gated = false
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const one = made(async () => void (gated && (await gate)))
+    await withTwo(one)
+    gated = true
+    await one.tunes.make(one.file, 'inn', { count: 1, words: 'y', area: null })
+    const view = async () => (await one.tunes.view(one.file, 'inn')) as FineTunesView
+    expect((await view()).making.map((m) => m.n)).toEqual([3])
+    return { ...one, release, view }
+  }
+
+  it('stops the others as the use goes ahead, and none lands afterwards', async () => {
+    const made = await withOneBeingMade((hold) => stepped({ hold }))
+    expect(await made.tunes.use(made.file, 'inn', 1)).toMatchObject({ ok: true })
+    expect(made.seen[0]!.making).toEqual([])
+    made.release()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect((await made.view()).tunes).toEqual([])
+  })
+
+  it('does not bring back the others when the use then fails', async () => {
+    const made = await withOneBeingMade((hold) =>
+      stepped({ hold, extra: { [MANIFEST]: '{ not json' } }),
+    )
+    expect(await made.tunes.use(made.file, 'inn', 1)).toMatchObject({ ok: false })
+    made.release()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    const view = await made.view()
+    expect(view.making).toEqual([])
+    expect(view.tunes.map((t) => t.n)).toEqual([1, 2])
+  })
+
+  it('keeps a failed card whose Try again is overtaken by a use', async () => {
+    let fail = false
+    const made = setup({
+      extra: { [MANIFEST]: '{ not json' },
+      hold: async () => {
+        if (fail) throw new Error('no memory')
+      },
+    })
+    await withTwo(made)
+    fail = true
+    await made.tunes.make(made.file, 'inn', { count: 1, words: 'y', area: null })
+    await made.settled()
+    const [again, used] = await Promise.all([
+      made.tunes.make(made.file, 'inn', { retry: 3 }),
+      made.tunes.use(made.file, 'inn', 1),
+    ])
+    expect([again?.ok, used?.ok]).toEqual([false, false])
+    const view = (await made.tunes.view(made.file, 'inn')) as FineTunesView
+    expect(view.failed.map((f) => f.n)).toEqual([3])
+  })
+
+  it('says the picture changed when a use came and went while a press was checked', async () => {
+    let release = () => {}
+    let gated = false
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const made = setup({ ready: async () => void (gated && (await gate)) })
+    await withTwo(made)
+    gated = true
+    const pressed = made.tunes.make(made.file, 'inn', { count: 1, words: 'y', area: null })
+    expect(await made.tunes.use(made.file, 'inn', 1)).toMatchObject({ ok: true })
+    release()
+    expect(await pressed).toEqual({ ok: false, message: PICTURE_CHANGED })
   })
 })
