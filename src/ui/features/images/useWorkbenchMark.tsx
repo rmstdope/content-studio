@@ -9,7 +9,6 @@ import { typesText } from './useWorkbenchKeys'
 import { onWholeMarkLink } from './WholeMarkLink'
 
 /** Where an area lies on a picture of this size, in the percentages the page draws with. */
-/** The style that lays a mark's box over a picture of `size`. */
 export function placedMark(
   area: PatchArea,
   size: { width: number; height: number },

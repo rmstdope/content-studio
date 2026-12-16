@@ -47,6 +47,7 @@ import { patchRowId, RemakeLine } from './RemakeLine'
 import { PatchWorkbench, type PatchStack } from './PatchWorkbench'
 import { WordsField, type SaveWordsNow } from './WordsField'
 import { useRoom } from './useRoom'
+import type { DelayClock } from '../../delayClock'
 import { PatchFullScreen, type FullWarning } from './PatchFullScreen'
 import type { FullSpot } from './patchFull'
 
@@ -285,7 +286,10 @@ export function GamePatchesPanel({
   row,
   focusRemake = false,
   onFocused,
+  clock,
 }: {
+  /** The clock full screen's own delays run on; the browser's unless a test gives one. */
+  clock?: DelayClock
   row: ImageRow
   /** Asks for focus on the Remake button (Fine-tune's "Make them again…"). */
   focusRemake?: boolean
@@ -600,6 +604,7 @@ export function GamePatchesPanel({
           marks={marks}
           warningsOf={warningsOf}
           onClose={closeFull}
+          {...(clock && { clock })}
         />
       )}
     </section>

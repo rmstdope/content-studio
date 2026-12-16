@@ -7,6 +7,8 @@ import type { ImagePatchesView, PatchWorkView } from '../../../core/imagePatches
 import type { ImageRow, PatchRow } from '../../../core/images'
 import { cssLength, valuesInEveryWindow } from '../../../../test/stylesheet'
 
+import type { DelayClock } from '../../delayClock'
+import { heldClock } from '../../../../test/heldClock'
 import { drawnSize, SAME_SIZE } from '../../../../test/pictureSize'
 import { fakeFullScreen } from '../../../../test/fullScreen'
 import { unregisterDom } from '../../../../test/dom'
@@ -29,11 +31,14 @@ const { JobOpenProvider } = await import('./ImageJobTabs')
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const cleanups: (() => void)[] = []
+/** The clock of the panel a test renders, when it holds time itself. */
+let panelClock: DelayClock | undefined
 const realFetch = globalThis.fetch
 afterEach(() => {
   cleanups.splice(0).forEach((c) => c())
   globalThis.fetch = realFetch
   platform = 'MacIntel'
+  panelClock = undefined
 })
 afterAll(unregisterDom)
 
@@ -150,6 +155,7 @@ async function render(
             JobOpenProvider,
             { value: tabOpen },
             createElement(GamePatchesPanel, {
+              ...(panelClock && { clock: panelClock }),
               row: {
                 id: 'inn',
                 width: 1024,
@@ -2532,7 +2538,7 @@ describe('the Patches tab’s picture in full screen (as-mrxj)', () => {
     expect(f.lines()).toHaveLength(3)
   })
 
-  it('chooses with C and the button, and only that', async () => {
+  it('chooses with C, and only that', async () => {
     let chosen = 1
     const now = () =>
       view([work('a', { takes: [takeOf(1), takeOf(2)], chosen: chosenOf(true, chosen) })])
@@ -2640,14 +2646,84 @@ describe('the Patches tab’s picture in full screen (as-mrxj)', () => {
   })
 
   it('shows the dashed mark for two seconds, also on a patch that is off', async () => {
+    const time = heldClock()
+    panelClock = time.clock
     const { host } = await render(three, boards)
     await open(host)
     const f = await full()
-    expect(f.overlay()!.querySelector('.patch-mark')).not.toBeNull()
+    const mark = () => f.overlay()!.querySelector('.patch-mark')
+    expect(mark()).not.toBeNull()
+    await time.pass(2000)
+    expect(mark()).toBeNull()
     await f.press('ArrowDown')
-    expect(f.overlay()!.querySelector('.patch-mark')).not.toBeNull()
-    await act(async () => await new Promise((r) => setTimeout(r, 2100)))
-    expect(f.overlay()!.querySelector('.patch-mark')).toBeNull()
+    expect(mark()).not.toBeNull()
+    await time.pass(1999)
+    expect(mark()).not.toBeNull()
+    await time.pass(1)
+    expect(mark()).toBeNull()
+  })
+
+  it('steps with ‹ and ›, and marks a take laid over the picture seen', async () => {
+    const { host, sent } = await render([three[0]!], () =>
+      view([work('a', { takes: [takeOf(1, { chosen: true }), takeOf(2, { isNew: true })] })]),
+    )
+    await open(host)
+    const f = await full()
+    const seen = () => sent.filter((r) => r.path.endsWith('/seen')).map((r) => r.path)
+    expect(seen()).toEqual([])
+    await f.click('Next take')
+    expect(f.lines()[0]).toContain('Take 2 of 2')
+    expect(seen()).toEqual(['/api/images/inn/patches/a/takes/2/seen'])
+    await f.click('Previous take')
+    expect(f.lines()[0]).toContain('Take 1 of 2')
+    expect(chooses(sent)).toEqual([])
+  })
+
+  it('chooses with the button, which reads Choosing… until saved and takes no second press', async () => {
+    const { host, sent } = await render([three[0]!], () =>
+      view([work('a', { takes: [takeOf(1, { chosen: true }), takeOf(2)] })]),
+    )
+    await open(host)
+    const f = await full()
+    await f.press('ArrowRight')
+    const answered = globalThis.fetch
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    globalThis.fetch = (async (path: string, init?: RequestInit) => {
+      const response = await answered(path, init)
+      // The patches read after the choice is held back.
+      if ((init?.method ?? 'GET') === 'GET' && path.includes('/patches')) await held
+      return response
+    }) as unknown as typeof fetch
+    await f.click('Choose')
+    await settle()
+    expect(f.lines()[0]).toContain('Choosing…')
+    await f.press('c')
+    expect(chooses(sent)).toHaveLength(1)
+    await act(async () => release())
+    await settle()
+    expect(f.lines()[0]).not.toContain('Choosing…')
+  })
+
+  it('goes back to the take on Cancel in the question', async () => {
+    const { host, sent } = await render(
+      [carrying(1), lit],
+      () =>
+        view([
+          work('a', { takes: [takeOf(1, { chosen: true }), takeOf(2)] }),
+          work('c', { takes: [takeOf(1, { chosen: true })] }),
+        ]),
+      undefined,
+      { chosenTake: 3 },
+    )
+    await open(host)
+    const f = await full()
+    await f.press('ArrowRight')
+    await f.press('c')
+    await f.click('Cancel')
+    expect(f.panel()).not.toContain('Choose take 2?')
+    expect(f.lines()[0]).toContain('Take 2 of 2')
+    expect(chooses(sent)).toEqual([])
   })
 
   it('leaves the tab on the patch picked last, at its take and on or off', async () => {
