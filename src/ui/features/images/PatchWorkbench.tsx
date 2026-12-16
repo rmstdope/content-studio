@@ -350,6 +350,8 @@ export function PatchWorkbench({
       ? takesView.data.takes.find((t) => t.n === take.n)
       : undefined
   const baseGone = game ? otherShape(imageTake) : null
+  // Until the takes have answered, it is not known whether the picture is of the shape listed now.
+  const baseUnknown = game && takesView.isPending
   const baseOld = imageTake?.look === 'old' || imageTake?.held === 'old'
   // The same for the patches underneath, which are laid over it.
   const lowerGone =
@@ -363,7 +365,7 @@ export function PatchWorkbench({
   const sources: Sources = {
     base: !game
       ? `/api/images/${image}/takes/${take.n}`
-      : baseGone || lowerGone
+      : baseUnknown || baseGone || lowerGone
         ? null
         : // Its own address for an old picture, so the new one is asked for when it lands.
           `/api/images/${image}/takes/${take.n}/game?v=${tag(`${view.lookKey ?? ''}${take.n}${baseOld ? 'old' : ''}`)}`,

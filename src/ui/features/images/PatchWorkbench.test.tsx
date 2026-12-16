@@ -127,7 +127,7 @@ async function render(
   globalThis.fetch = (async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
     if (method === 'GET')
-      return Response.json(takes && path === '/api/images/inn/takes' ? takes() : current())
+      return Response.json(takes && path === '/api/images/inn/takes' ? await takes() : current())
     sent.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null })
     return Response.json(posted.body, { status: posted.status })
   }) as unknown as typeof fetch
@@ -1644,6 +1644,7 @@ describe('an old game picture made for another shape (as-tcn8)', () => {
     expect(host.querySelector('.patch-stage')).toBeNull()
     expect(sources(host)).toEqual([])
     await act(async () => wait(host)!.querySelector('button')!.click())
+    await settle()
     expect(box(host).checked).toBe(false)
     expect(document.activeElement).toBe(box(host))
     expect(wait(host)).toBeNull()
@@ -1662,6 +1663,38 @@ describe('an old game picture made for another shape (as-tcn8)', () => {
     await key(host.querySelector('.patch-bench')!, 's')
     expect(wait(host)).toBeNull()
     expect(sources(host)).toContain('/api/images/inn/takes/3/game')
+  })
+
+  it('shows no game picture of the image’s take before the takes have said what it is', async () => {
+    const { host } = await render(
+      [patchRow('a')],
+      () => view([work('a')]),
+      undefined,
+      {},
+      true,
+      () => new Promise(() => {}),
+    )
+    await open(host)
+    expect(sources(host)).toEqual([])
+  })
+
+  it('asks for the picture at a new address once an old one has been brought again', async () => {
+    let look = 'old'
+    const { host, client } = await render(
+      [patchRow('a')],
+      () => view([work('a')]),
+      undefined,
+      {},
+      true,
+      () => ({ ok: true, lookError: null, takes: [{ n: 3, look }] }),
+    )
+    await open(host)
+    const src = () => host.querySelector('img.patch-take')!.getAttribute('src')
+    const old = src()
+    look = 'ready'
+    await act(async () => await client.invalidateQueries({ queryKey: ['image-takes'] }))
+    await settle()
+    expect(src()).not.toBe(old)
   })
 
   it('keeps showing an old picture of the same shape', async () => {
@@ -2441,6 +2474,20 @@ describe('the Patches tab’s picture in full screen (as-zz1t)', () => {
     const screen = await full()
     expect(screen.pictures()).toEqual([])
     expect(screen.overlay()!.textContent).toBe("Bringing to the game's look…Take 1")
+  })
+
+  it('says in words that the game’s picture was made for another size (as-tcn8)', async () => {
+    const { host } = await render([patchRow('a')], takes(), undefined, {}, true, () => ({
+      ok: true,
+      lookError: null,
+      takes: [{ n: 3, look: 'old', reshaped: true }],
+    }))
+    await open(host)
+    const screen = await full()
+    expect(screen.pictures()).toEqual([])
+    expect(screen.overlay()!.textContent).toContain(
+      "The game's picture was made for another size. Bring it with the button at the top of the page.",
+    )
   })
 
   it('does nothing, and does not list F, with no take of the image to patch', async () => {
