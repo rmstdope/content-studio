@@ -2417,95 +2417,286 @@ describe('a patch take action while the studio is stopped', () => {
   })
 })
 
-describe('the Patches tab’s picture in full screen (as-zz1t)', () => {
+describe('the Patches tab’s picture in full screen (as-mrxj)', () => {
   const full = async () => {
     const screen = fakeFullScreen()
     cleanups.push(screen.restore)
-    const press = (name: string) => key(document.body, name)
+    const press = async (name: string, more: KeyboardEventInit = {}) =>
+      act(async () => {
+        ;(document.activeElement ?? document.body).dispatchEvent(
+          new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true, ...more }),
+        )
+      })
     await press('f')
-    const overlay = () => document.querySelector('.look-full')
+    const overlay = () => document.querySelector<HTMLElement>('.look-full')
     const pictures = () =>
       [...(overlay()?.querySelectorAll('img') ?? [])].map((i) =>
-        i.getAttribute('src')!.replace(/\?.*/, ''),
+        i.getAttribute('src')!.replace(/\?.*/, '').replace('/api/images/inn/', ''),
       )
-    const name = () => overlay()?.querySelector('.look-full-name')?.textContent ?? null
-    return { press, overlay, pictures, name }
+    const lines = () => [...overlay()!.querySelectorAll('.patch-full-row')].map((r) => text(r))
+    const panel = () => text(overlay()!.querySelector('.patch-full-panel'))
+    const head = () => text(overlay()!.querySelector('.patch-full-head strong'))
+    const press_ = async (name: string) =>
+      act(async () => {
+        ;[...overlay()!.querySelectorAll<HTMLButtonElement>('button')]
+          .find((b) => text(b) === name || b.getAttribute('aria-label') === name)!
+          .click()
+      })
+    return { screen, press, click: press_, overlay, pictures, lines, panel, head }
   }
-  const takes =
-    (over: Partial<PatchWorkView> = {}, more: ViewOver = {}) =>
-    () =>
-      view([work('a', { takes: [takeOf(1), takeOf(2, { chosen: true })], ...over })], more)
-
-  it('shows the patch over its take with the mark, and steps without marking anew', async () => {
-    const { host, sent } = await render([patchRow('a')], takes())
-    await open(host)
-    const screen = await full()
-    expect(screen.pictures()).toEqual([
-      '/api/images/inn/takes/3/game',
-      '/api/images/inn/patches/a/takes/2/game',
+  const three = [
+    patchRow('a', { title: 'Vines cut' }),
+    patchRow('b', { title: 'Door open' }),
+    patchRow('c', { title: 'Lamp lit' }),
+  ]
+  const boards = () =>
+    view([
+      work('a', { takes: [takeOf(1, { chosen: true }), takeOf(2), takeOf(3)] }),
+      work('b', { takes: [takeOf(1), takeOf(2)] }),
+      work('c', { takes: [] }),
     ])
-    expect(screen.name()).toBe('Take 2')
-    await screen.press('ArrowLeft')
-    expect(screen.name()).toBe('Take 1')
-    expect(heading(host)).toStartWith('Looking at Take 1')
-    await screen.press('c')
-    await screen.press('d')
-    expect(sent.filter((s) => s.method !== 'GET' && !s.path.endsWith('/seen'))).toEqual([])
-  })
+  const chooses = (sent: { method: string; path: string; body: unknown }[]) =>
+    sent.filter((r) => r.method !== 'GET' && !r.path.endsWith('/seen'))
 
-  it('says the patch is off when it is, and keeps the dashed mark', async () => {
-    const { host } = await render([patchRow('a')], takes())
+  it('opens with the tab’s patch picked and every chosen patch laid over the picture', async () => {
+    const { host } = await render(three, boards, undefined, { title: 'The inn at night' })
     await open(host)
-    // A press on a take marks its area.
-    await act(async () => thumbs(host)[1]!.click())
-    await act(async () => button(host, 'Patch off')!.click())
-    const screen = await full()
-    expect(screen.pictures()).toEqual(['/api/images/inn/takes/3/game'])
-    expect(screen.overlay()!.querySelector('.patch-mark')).not.toBeNull()
-    expect(screen.name()).toBe('Take 2 · patch off')
-    // The tab keeps what a screen reader is told; it is not said twice.
-    expect(screen.overlay()!.querySelector('[aria-live]')).toBeNull()
+    const f = await full()
+    expect(f.pictures()).toEqual(['takes/3/game', 'patches/a/takes/1/game'])
+    expect(f.head()).toBe('The inn at night')
+    expect(f.lines()).toEqual([
+      'Vines cut ‹ Take 1 of 3 › Chosen',
+      'Door open take 2 · not chosen',
+      'Lamp lit no takes yet',
+    ])
+    expect(f.panel()).toContain('↑ ↓ patch · ← → take · Space on/off · C choose · H hide · F close')
+    expect(f.overlay()!.querySelector('[aria-label="Previous take"]')).not.toBeNull()
   })
 
-  it('shows the take the patch goes on while it has no takes', async () => {
-    const { host } = await render([patchRow('a')], () => view([work('a')]))
+  it('steps through all takes, wrapping, and switches patches on, without changing anything', async () => {
+    const { host, sent } = await render(three, boards)
     await open(host)
-    const screen = await full()
-    expect(screen.pictures()).toEqual(['/api/images/inn/takes/3/game'])
-    expect(screen.name()).toBe('The chosen take of the image')
+    const f = await full()
+    await f.press('ArrowLeft')
+    expect(f.pictures()).toEqual(['takes/3/game', 'patches/a/takes/3/game'])
+    await f.press('ArrowDown')
+    // The patch left goes back to its chosen take.
+    expect(f.pictures()).toEqual(['takes/3/game', 'patches/a/takes/1/game'])
+    await f.press(' ')
+    expect(f.pictures()).toEqual([
+      'takes/3/game',
+      'patches/a/takes/1/game',
+      'patches/b/takes/2/game',
+    ])
+    await f.press(' ', { repeat: true })
+    expect(f.pictures()).toHaveLength(3)
+    await f.press(' ')
+    await f.press('ArrowRight')
+    expect(f.pictures().at(-1)).toBe('patches/b/takes/1/game')
+    await f.press('ArrowDown')
+    await f.press('ArrowDown')
+    expect(f.lines()[2]).toBe('Lamp lit No takes yet. Make them on the Patches tab.')
+    expect(isOff(f.overlay()!.querySelector('input[aria-label="Lamp lit"]')!)).toBe(true)
+    await f.press('c')
+    await f.press(' ')
+    expect(chooses(sent)).toEqual([])
   })
 
-  it('shows the tab’s message for a take not ready', async () => {
+  it('switches and picks with the mouse: a title picks, a tick switches', async () => {
+    const { host } = await render(three, boards)
+    await open(host)
+    const f = await full()
+    await f.click('Door open')
+    expect(f.lines()[1]).toStartWith('Door open ‹ Take 2 of 2 ›')
+    await act(async () =>
+      f.overlay()!.querySelector<HTMLInputElement>('input[aria-label="Vines cut"]')!.click(),
+    )
+    expect(f.pictures()).toEqual(['takes/3/game'])
+    expect(f.lines()[1]).toStartWith('Door open ‹')
+  })
+
+  it('folds to one line that follows the keys', async () => {
+    const { host } = await render(three, boards)
+    await open(host)
+    const f = await full()
+    await f.press('h')
+    expect(f.head()).toBe('Vines cut · Take 1 of 3 · on · chosen')
+    expect(f.lines()).toEqual([])
+    await f.press('ArrowRight')
+    await f.press(' ')
+    expect(f.head()).toBe('Vines cut · Take 2 of 3 · off')
+    await f.press('ArrowDown')
+    await f.press('ArrowDown')
+    expect(f.head()).toBe('Lamp lit · no takes yet')
+    await f.click('Show')
+    expect(f.lines()).toHaveLength(3)
+  })
+
+  it('chooses with C and the button, and only that', async () => {
+    let chosen = 1
+    const now = () =>
+      view([work('a', { takes: [takeOf(1), takeOf(2)], chosen: chosenOf(true, chosen) })])
+    const { host, sent } = await render([three[0]!], now)
+    await open(host)
+    const f = await full()
+    await f.press('c')
+    expect(chooses(sent)).toEqual([])
+    await f.press('ArrowRight')
+    chosen = 2
+    await f.press('c')
+    await settle()
+    expect(chooses(sent)).toEqual([
+      { method: 'POST', path: '/api/images/inn/patches/a/choose', body: { n: 2 } },
+    ])
+    expect(f.lines()).toEqual(['Vines cut ‹ Take 2 of 2 › Chosen'])
+  })
+
+  it('says why a choice was refused under the patch, and opens a hidden panel for it', async () => {
+    const { host } = await render(three, boards, {
+      status: 409,
+      body: { ok: false, message: 'Take 2 was painted on another take. Make a new one here.' },
+    })
+    await open(host)
+    const f = await full()
+    await f.press('ArrowRight')
+    await f.press('h')
+    await f.press('c')
+    await settle()
+    expect(f.panel()).toContain('Take 2 was painted on another take. Make a new one here.')
+    await f.press('ArrowRight')
+    expect(f.panel()).not.toContain('painted on another take')
+  })
+
+  const carrying = (chosen: number) => ({
+    ...patchRow('a', { title: 'Vines cut', chosenOn: [3] }),
+    carries: { [chosen]: ['c'] },
+  })
+  const lit = patchRow('c', { title: 'Lamp lit', chosenOn: [3], over: 'a', overTitle: 'Vines cut' })
+
+  it('asks first where other patches lie on the take, and F then chooses nothing', async () => {
+    const { host, sent } = await render(
+      [carrying(1), lit],
+      () =>
+        view([
+          work('a', { takes: [takeOf(1, { chosen: true }), takeOf(2)] }),
+          work('c', { takes: [takeOf(1, { chosen: true })] }),
+        ]),
+      undefined,
+      { chosenTake: 3 },
+    )
+    await open(host)
+    const f = await full()
+    await f.press('ArrowRight')
+    await f.press('h')
+    await f.press('c')
+    expect(f.panel()).toContain('Choose take 2?')
+    expect(f.panel()).toContain('1 chosen patch was painted on take 1 of Vines cut: Lamp lit.')
+    expect(f.panel()).toContain('Choosing take 1 again brings it back.')
+    expect(text(document.activeElement)).toBe('Choose take 2')
+    // Only Tab, Enter and Space work in the question.
+    await f.press('ArrowDown')
+    expect(f.panel()).toContain('Choose take 2?')
+    await f.press('Escape')
+    expect(f.overlay()).toBeNull()
+    expect(chooses(sent)).toEqual([])
+  })
+
+  it('leaves a take not ready out, says so under it, and has Choose off', async () => {
+    const { host } = await render(three, () =>
+      view([
+        work('a', { takes: [takeOf(1, { chosen: true }), takeOf(2, { look: 'bringing' })] }),
+        work('b', { takes: [takeOf(1, { chosen: true })] }),
+        work('c'),
+      ]),
+    )
+    await open(host)
+    const f = await full()
+    await f.press('ArrowRight')
+    expect(f.pictures()).toEqual(['takes/3/game', 'patches/b/takes/1/game'])
+    expect(f.lines()[0]).toContain("Bringing to the game's look…")
+    expect(
+      isOff([...f.overlay()!.querySelectorAll('button')].find((b) => text(b) === 'Choose')!),
+    ).toBe(true)
+  })
+
+  it('shows the warnings under the picked patch only', async () => {
     const { host } = await render(
-      [patchRow('a')],
-      takes({ takes: [takeOf(1, { look: 'bringing' })] }),
+      [
+        patchRow('a', { title: 'Vines cut', chosenArea: chosenOf(true, area) }),
+        patchRow('b', { title: 'Door open', chosenArea: chosenOf(true, area) }),
+      ],
+      () =>
+        view([
+          work('a', { takes: [takeOf(1, { chosen: true })] }),
+          work('b', { takes: [takeOf(1, { chosen: true })] }),
+        ]),
+      undefined,
+      { chosenTake: 3 },
     )
     await open(host)
-    const screen = await full()
-    expect(screen.pictures()).toEqual([])
-    expect(screen.overlay()!.textContent).toBe("Bringing to the game's look…Take 1")
+    const f = await full()
+    expect(f.lines()[0]).toContain('The chosen take overlaps Door open.')
+    expect(f.lines()[1]).toBe('Door open take 1 · chosen')
   })
 
-  it('says in words that the game’s picture was made for another size (as-tcn8)', async () => {
-    const { host } = await render([patchRow('a')], takes(), undefined, {}, true, () => ({
-      ok: true,
-      lookError: null,
-      takes: [{ n: 3, look: 'old', reshaped: true }],
-    }))
+  it('shows the dashed mark for two seconds, also on a patch that is off', async () => {
+    const { host } = await render(three, boards)
     await open(host)
-    const screen = await full()
-    expect(screen.pictures()).toEqual([])
-    expect(screen.overlay()!.textContent).toContain(
-      "The game's picture was made for another size. Bring it with the button at the top of the page.",
-    )
+    const f = await full()
+    expect(f.overlay()!.querySelector('.patch-mark')).not.toBeNull()
+    await f.press('ArrowDown')
+    expect(f.overlay()!.querySelector('.patch-mark')).not.toBeNull()
+    await act(async () => await new Promise((r) => setTimeout(r, 2100)))
+    expect(f.overlay()!.querySelector('.patch-mark')).toBeNull()
+  })
+
+  it('leaves the tab on the patch picked last, at its take and on or off', async () => {
+    const { host } = await render(three, boards)
+    await open(host)
+    const f = await full()
+    await f.press('ArrowDown')
+    await f.press('ArrowLeft')
+    await f.press(' ')
+    await f.press('f')
+    await settle()
+    expect(f.overlay()).toBeNull()
+    expect(text(host.querySelector('.patch-title'))).toBe('Door open')
+    expect(heading(host)).toStartWith('Looking at Take 1')
+    expect(button(host, 'Patch on')).toBeDefined()
+    expect(document.activeElement).toBe(rows(host)[1]!)
+  })
+
+  it('closes on the browser’s Esc and returns focus to where it was', async () => {
+    const { host } = await render(three, boards)
+    await open(host)
+    rows(host)[0]!.focus()
+    const f = await full()
+    await act(async () => f.screen.leaveByEsc())
+    expect(f.overlay()).toBeNull()
+    expect(document.activeElement).toBe(rows(host)[0]!)
   })
 
   it('does nothing, and does not list F, with no take of the image to patch', async () => {
     const { host } = await render([patchRow('a')], () => view([work('a')], { take: null }))
     await open(host)
-    const screen = await full()
-    expect(screen.overlay()).toBeNull()
+    const f = await full()
+    expect(f.overlay()).toBeNull()
     expect(text(host)).not.toContain('full screen')
+  })
+
+  it('stands the tab’s message on black where the image cannot be shown, and keeps the panel', async () => {
+    const { host } = await render(three, boards, undefined, {}, true, () => ({
+      ok: true,
+      lookError: null,
+      takes: [{ n: 3, look: 'old', reshaped: true }],
+    }))
+    await open(host)
+    const f = await full()
+    expect(f.pictures()).toEqual([])
+    expect(text(f.overlay()!.querySelector('.look-full-says'))).toContain(
+      "The game's picture was made for another size.",
+    )
+    expect(f.lines()).toHaveLength(3)
   })
 })
 

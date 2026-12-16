@@ -56,7 +56,8 @@ import { GameBox, GameWait, PatchGaps, useGameLook } from './GameLook'
 import { gameWords, patchMarkText, type GameGap } from '../../gameLook'
 import { movementRoom, movementSideRoom } from './movementRoom'
 import { scrollWithin } from '../../scrollWithin'
-import { clampFloat, readFloat, writeFloat, type FloatPlace } from './floatPlace'
+import { FLOAT_KEY } from './floatPlace'
+import { useDragFloat } from './useDragFloat'
 import { SpotOverlay } from './SpotOverlay'
 import { off } from '../../off'
 import { handFocusOn } from './handFocusOn'
@@ -181,10 +182,10 @@ export function MovementPanel({
   const fixedTypes = useRef<ReadonlySet<string> | null>(null)
   const bar = useRef<HTMLDivElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
+  // The panel over the picture in full screen, moved by its grip.
+  const float = useDragFloat(full, FLOAT_KEY)
   const fullButton = useRef<HTMLButtonElement>(null)
-  const floatBox = useRef<HTMLElement>(null)
   // Where the person left the full-screen panel (null: the top right), remembered on this computer.
-  const [place, setPlace] = useState<FloatPlace | null>(() => readFloat())
   const column = useRef<HTMLDivElement>(null)
   // The list beside the picture: its own scrolling box, as tall as the window.
   const side = useRef<HTMLDivElement>(null)
@@ -769,63 +770,6 @@ export function MovementPanel({
     if (spotFailed) setFolded(false)
   }, [spotFailed])
 
-  // The panel stays fully inside the screen when the window or the panel changes size.
-  useEffect(() => {
-    const box = floatBox.current
-    if (!full || !place || !box) return
-    const fit = () =>
-      setPlace((now) => {
-        if (!now) return now
-        const next = clampFloat(
-          now,
-          { width: box.offsetWidth, height: box.offsetHeight },
-          { width: window.innerWidth, height: window.innerHeight },
-        )
-        return next.left === now.left && next.top === now.top ? now : next
-      })
-    fit()
-    window.addEventListener('resize', fit)
-    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null
-    watch?.observe(box)
-    return () => {
-      window.removeEventListener('resize', fit)
-      watch?.disconnect()
-    }
-  }, [full, place !== null]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  /** The grip is pressed: the panel follows the pointer, held inside the screen, and its place is kept when let go. */
-  const grab = (event: React.PointerEvent) => {
-    const box = floatBox.current
-    if (!box) return
-    event.preventDefault()
-    const from = box.getBoundingClientRect()
-    const dx = event.clientX - from.left
-    const dy = event.clientY - from.top
-    let last: FloatPlace | null = null
-    const at = (e: PointerEvent | MouseEvent): FloatPlace =>
-      clampFloat(
-        { left: e.clientX - dx, top: e.clientY - dy },
-        { width: box.offsetWidth, height: box.offsetHeight },
-        { width: window.innerWidth, height: window.innerHeight },
-      )
-    const move = (e: Event) => {
-      last = at(e as PointerEvent)
-      setPlace(last)
-    }
-    const end = (keep: boolean) => {
-      document.removeEventListener('pointermove', move)
-      document.removeEventListener('pointerup', up)
-      document.removeEventListener('pointercancel', cancel)
-      if (keep && last) writeFloat(last)
-    }
-    // A cancelled pointer ends the drag where it is, like a release.
-    const up = () => end(true)
-    const cancel = up
-    document.addEventListener('pointermove', move)
-    document.addEventListener('pointerup', up)
-    document.addEventListener('pointercancel', cancel)
-  }
-
   // What the picture plays: the renderer's effects that are in the game, at their settings.
   const playing: StageEffect[] =
     motion.status === 'ready'
@@ -1351,13 +1295,17 @@ export function MovementPanel({
               )}
               {running && full && (
                 <aside
-                  ref={floatBox}
+                  ref={float.box}
                   className="movement-float"
                   aria-label={row.title}
-                  style={place ? { left: place.left, top: place.top, right: 'auto' } : undefined}
+                  style={float.style}
                 >
                   <div className="movement-float-head">
-                    <span className="movement-float-grip" aria-hidden="true" onPointerDown={grab}>
+                    <span
+                      className="movement-float-grip"
+                      aria-hidden="true"
+                      onPointerDown={float.grab}
+                    >
                       ⋮⋮
                     </span>
                     <strong>
