@@ -337,8 +337,11 @@ export async function renderScene(
   })
 }
 
-/** The acts being measured, by project and act: the name the page gives it and how far it has got. */
-const running = new Map<string, { name: string; done: number; total: number }>()
+/** The acts being measured, by project and act: how far each has got. */
+const running = new Map<string, { done: number; total: number }>()
+
+/** The acts a start has claimed, from the press until the measure ends or the start is refused. */
+const claimed = new Set<string>()
 
 const keyOf = (projectFile: string, part: string) => `${projectFile}\0${part}`
 
@@ -348,7 +351,7 @@ export function making(projectFile: string): Record<string, { done: number; tota
   return Object.fromEntries(
     [...running]
       .filter(([key]) => key.startsWith(prefix))
-      .map(([key, { done, total }]) => [key.slice(prefix.length), { done, total }]),
+      .map(([key, v]) => [key.slice(prefix.length), v]),
   )
 }
 
@@ -356,13 +359,6 @@ export function making(projectFile: string): Record<string, { done: number; tota
 export type MeasureStart =
   | { ok: true; done: Promise<void> }
   | { ok: false; kind: 'unknown' | 'running' | 'unreadable'; message: string }
-
-/** The refusal of a start for an act that is being measured. */
-const alreadyRunning = (name: string): MeasureStart => ({
-  ok: false,
-  kind: 'running',
-  message: `${name} is being measured already`,
-})
 
 /**
  * Starts measuring every scene of an act in the background and returns at once. A second start for
@@ -372,46 +368,58 @@ export async function startMeasure(
   projectFile: string,
   part: string,
   open: OpenScene | null,
-  deps: { audio?: SceneAudio; files?: SceneFiles } = {},
+  deps: { audio?: SceneAudio; files?: SceneFiles; load?: typeof loadProject } = {},
 ): Promise<MeasureStart> {
   const key = keyOf(projectFile, part)
-  const underWay = running.get(key)
-  if (underWay) return alreadyRunning(underWay.name)
-  const loaded = await loadProject(projectFile)
-  const act = loaded.ok ? loaded.summary.scenes?.acts.find((a) => a.id === part) : undefined
-  if (!loaded.ok || !act) return { ok: false, kind: 'unknown', message: `${part} has no scenes` }
-  if (await measuresBroken(dirname(projectFile), part)) {
-    return {
-      ok: false,
-      kind: 'unreadable',
-      message: `${scenesLockFile(part)} cannot be read; fix or delete it, and measure again`,
+  // Claimed before anything is awaited: of two presses made close together, one gets through,
+  // however long the other takes to read the project and however short the measure is.
+  const taken = claimed.has(key)
+  claimed.add(key)
+  let started = false
+  try {
+    const loaded = await (deps.load ?? loadProject)(projectFile)
+    const act = loaded.ok ? loaded.summary.scenes?.acts.find((a) => a.id === part) : undefined
+    if (!loaded.ok || !act) return { ok: false, kind: 'unknown', message: `${part} has no scenes` }
+    if (taken) {
+      const message = `${shortTitle(act.title)} is being measured already`
+      return { ok: false, kind: 'running', message }
     }
+    if (await measuresBroken(dirname(projectFile), part)) {
+      return {
+        ok: false,
+        kind: 'unreadable',
+        message: `${scenesLockFile(part)} cannot be read; fix or delete it, and measure again`,
+      }
+    }
+    const progress = { done: 0, total: act.scenes.filter((s) => !s.unreadable).length }
+    running.set(key, progress)
+    const files: SceneFiles = deps.files ?? {
+      effect: (id) => effectCurrentFile(projectFile, id),
+      music: (id) => musicCurrentFile(projectFile, id),
+    }
+    const done = measureScenes({
+      act,
+      effects: loaded.summary.scenes!.effects,
+      open: open && act.scenes.some((s) => s.id === open.scene) ? open : null,
+      audio: deps.audio ?? ffmpegSceneAudio(dirname(projectFile)),
+      files,
+      now: () => new Date(),
+      keep: (id, measure, draft) => keepMeasure(projectFile, part, id, measure, draft),
+      progress: (d, total) => {
+        progress.done = d
+        progress.total = total
+      },
+    })
+      .then(() => {})
+      .catch((error) => console.error('Content Studio: measuring the scenes stopped:', error))
+      .finally(() => {
+        running.delete(key)
+        claimed.delete(key)
+      })
+    started = true
+    return { ok: true, done }
+  } finally {
+    // A start that did not get under way gives up its claim, never another press's.
+    if (!taken && !started) claimed.delete(key)
   }
-  // No await between this check and the set: of two presses that arrive together, one gets through.
-  const meanwhile = running.get(key)
-  if (meanwhile) return alreadyRunning(meanwhile.name)
-  const total = act.scenes.filter((s) => !s.unreadable).length
-  const progress = { name: shortTitle(act.title), done: 0, total }
-  running.set(key, progress)
-  const files: SceneFiles = deps.files ?? {
-    effect: (id) => effectCurrentFile(projectFile, id),
-    music: (id) => musicCurrentFile(projectFile, id),
-  }
-  const done = measureScenes({
-    act,
-    effects: loaded.summary.scenes!.effects,
-    open: open && act.scenes.some((s) => s.id === open.scene) ? open : null,
-    audio: deps.audio ?? ffmpegSceneAudio(dirname(projectFile)),
-    files,
-    now: () => new Date(),
-    keep: (id, measure, draft) => keepMeasure(projectFile, part, id, measure, draft),
-    progress: (d, total) => {
-      progress.done = d
-      progress.total = total
-    },
-  })
-    .then(() => {})
-    .catch((error) => console.error('Content Studio: measuring the scenes stopped:', error))
-    .finally(() => void running.delete(key))
-  return { ok: true, done }
 }
