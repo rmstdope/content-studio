@@ -115,18 +115,24 @@ function markWatchers(): Set<MarkWatcher> {
   return (shared.contentStudioMarkWatchers ??= new Set())
 }
 
-/** The board keys whose turn is held by a long rendering, on `globalThis` with the marks. */
+/** The boards (engine slot and board key) whose turn is held by a long rendering, on `globalThis` with the marks. */
 function renderingKeys(): Set<string> {
   const shared = globalThis as unknown as { contentStudioRendering?: Set<string> }
   return (shared.contentStudioRendering ??= new Set())
 }
 
 /**
- * Runs `job`, which holds the turn of the board `key` for as long as it renders pictures, saying so
+ * Runs `job`, which holds the turn of the board of `id` in the engine in `slot` for as long as it renders pictures, saying so
  * meanwhile: a page's view then reads that board without waiting for the turn, so it can say what
  * is under way. Call it only from inside that turn, so nothing else is changing the board.
  */
-export async function whileRendering<T>(key: string, job: () => Promise<T>): Promise<T> {
+export async function whileRendering<T>(
+  slot: MarkedSlot,
+  projectFile: string,
+  id: string,
+  job: () => Promise<T>,
+): Promise<T> {
+  const key = `${slot}\0${projectFile}\0${id}`
   renderingKeys().add(key)
   try {
     return await job()
@@ -250,7 +256,8 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
           also: also?.() as X,
         }
       }
-      const key = keyOf(projectFile, id)
+      // Another medium's turns are its own, even for the same id.
+      const key = `${slot}\0${keyOf(projectFile, id)}`
       if (renderingKeys().has(key)) {
         const answer = await snapshot()
         // A rendering that ended meanwhile has given up the turn: read again in turn.
