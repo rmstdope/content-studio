@@ -945,7 +945,7 @@ export function createImagePatches({
             ? await readablePng(resolveInRoot(found.root, patchGameOf(id, patch, n)))
             : null
         const where = { root: found.root, image: id, patch, base: take.base, n, under: take.under }
-        const listed =
+        const full =
           stored ??
           (await renderPatchGame(where, look, found.row, upscaler).catch(
             refusalAnswer(
@@ -953,14 +953,14 @@ export function createImagePatches({
               (sentence) => `Take ${n} could not be brought to the game's look: ${sentence}`,
             ),
           ))
-        if ('ok' in listed) return listed
-        if ('error' in listed) {
+        if ('ok' in full) return full
+        if ('error' in full) {
           return {
             ok: false,
             message:
-              listed.error === 'missing'
+              full.error === 'missing'
                 ? 'That take’s picture is gone, so it cannot be chosen.'
-                : `Take ${n} could not be brought to the game's look: ${listed.error}`,
+                : `Take ${n} could not be brought to the game's look: ${full.error}`,
           }
         }
         const answer = await choices().run(
@@ -983,7 +983,7 @@ export function createImagePatches({
             // Before Bring all the picture the game has may not be of the listed size.
             const size = await gamePictureSize(found.root, found.config.clips, found.row)
             const png = sameSize(size, found.row)
-              ? listed
+              ? full
               : await makePatchGame(where, { look, upscaler }, size)
             if ('error' in png) {
               return {
