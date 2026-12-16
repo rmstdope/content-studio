@@ -14,7 +14,7 @@ export interface LookPicture {
 const NAMED_FOR = 2000
 
 /** A question or dialog that is on the page, not one kept in a closed tab. */
-function questionOpen(): boolean {
+export function questionOpen(): boolean {
   return [
     ...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [aria-modal="true"]'),
   ].some((element) => !element.closest('[hidden]'))
