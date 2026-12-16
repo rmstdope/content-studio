@@ -115,6 +115,26 @@ function markWatchers(): Set<MarkWatcher> {
   return (shared.contentStudioMarkWatchers ??= new Set())
 }
 
+/** The board keys whose turn is held by a long rendering, on `globalThis` with the marks. */
+function renderingKeys(): Set<string> {
+  const shared = globalThis as unknown as { contentStudioRendering?: Set<string> }
+  return (shared.contentStudioRendering ??= new Set())
+}
+
+/**
+ * Runs `job`, which holds the turn of the board `key` for as long as it renders pictures, saying so
+ * meanwhile: a page's view then reads that board without waiting for the turn, so it can say what
+ * is under way. Call it only from inside that turn, so nothing else is changing the board.
+ */
+export async function whileRendering<T>(key: string, job: () => Promise<T>): Promise<T> {
+  renderingKeys().add(key)
+  try {
+    return await job()
+  } finally {
+    renderingKeys().delete(key)
+  }
+}
+
 /**
  * A take board and its marks, for a reader that has no engine (a page's view has `read`): `board`
  * is what `read` answers, `marked` every take of `id` the engine in `slot` has marked, for any
@@ -211,15 +231,16 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
      * memory that goes with it. A view asks nothing more of that state afterwards. A take dropped
      * from the entries once the board has it is thus in the board or in the entries, never in
      * neither, and a save under way (what it does after listing the take included) is over first.
+     * A turn held by `whileRendering` is not waited for.
      * Answers the failure of a board that cannot be read.
      */
-    read<X = undefined>(
+    async read<X = undefined>(
       projectFile: string,
       id: string,
       access: Pick<BoardAccess<B>, 'read'>,
       also?: () => X,
     ): Promise<TakeRead<E, B, X> | ProjectFailure> {
-      return this.inTurn(projectFile, id, async () => {
+      const snapshot = async (): Promise<TakeRead<E, B, X> | ProjectFailure> => {
         const board = await access.read()
         if ('ok' in board) return board
         return {
@@ -228,7 +249,14 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
           marked: new Set(marks.get(keyOf(projectFile, id))),
           also: also?.() as X,
         }
-      })
+      }
+      const key = keyOf(projectFile, id)
+      if (renderingKeys().has(key)) {
+        const answer = await snapshot()
+        // A rendering that ended meanwhile has given up the turn: read again in turn.
+        if (renderingKeys().has(key)) return answer
+      }
+      return this.inTurn(projectFile, id, snapshot)
     },
 
     /** Runs `job` in the id's turn on the board, so nothing else changes the board meanwhile. */

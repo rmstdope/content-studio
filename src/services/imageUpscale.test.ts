@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import type { ImagePatchesView } from '../core/imagePatches'
@@ -57,8 +57,16 @@ function studio(size = { width: 640, height: 400 }, refuse?: string) {
   const file = join(root, 'content-studio.json')
   const asked: { from: string; factor: number; to: string }[] = []
   const fake = createFakeUpscaler()
+  // While held, the upscaler answers nothing, so a run stays under way.
+  let held: Promise<void> | undefined
+  const hold = () => {
+    let release = () => {}
+    held = new Promise<void>((resolve) => (release = resolve))
+    return release
+  }
   const upscaler: Upscaler = {
     async upscale(picture, factor, to) {
+      await held
       asked.push({
         from: `${picture.width}x${picture.height}`,
         factor,
@@ -109,7 +117,7 @@ function studio(size = { width: 640, height: 400 }, refuse?: string) {
     })
   }
   const picture = (path: string): Pixels => decodePng(readFileSync(join(root, path)))
-  return { root, file, takes, patches, asked, made, patched, picture }
+  return { root, file, takes, patches, asked, made, patched, picture, until, hold }
 }
 
 describe('a take smaller than the size the game lists', () => {
@@ -173,5 +181,34 @@ describe('a patch on a take smaller than the listed size', () => {
     const alpha = (x: number, y: number) => clip.data[(y * clip.width + x) * 4 + 3]!
     expect(alpha(150, 150)).toBe(255)
     expect(alpha(600, 380)).toBe(0)
+  })
+})
+
+describe('while Bring all runs', () => {
+  it('says the takes the game has no picture of are being brought, until they are', async () => {
+    const s = studio()
+    await s.patched()
+    const cache = 'content-studio/cache'
+    const boardFile = join(s.root, `${cache}/images/inn.json`)
+    const board = JSON.parse(readFileSync(boardFile, 'utf8'))
+    delete board.takes[0].look
+    writeFileSync(boardFile, JSON.stringify(board))
+    rmSync(join(s.root, `${cache}/image-takes/inn/1.game.png`))
+    rmSync(join(s.root, `${cache}/image-patches/inn/door/1.game.png`))
+    const looks = async () => {
+      const view = await s.takes.view(s.file, 'inn')
+      const patched = (await s.patches.view(s.file, 'inn')) as ImagePatchesView
+      if (!view || !('takes' in view)) throw new Error('no takes')
+      return [view.takes[0]!.look, patched.patches[0]!.takes[0]!.look]
+    }
+    expect(await looks()).toEqual(['missing', 'missing'])
+
+    const release = s.hold()
+    expect(await s.takes.bringAll(s.file)).toEqual({ ok: true })
+    expect(await looks()).toEqual(['bringing', 'bringing'])
+
+    release()
+    await s.until(async () => !s.takes.lookRun(s.file)?.running)
+    expect(await looks()).toEqual(['ready', 'ready'])
   })
 })

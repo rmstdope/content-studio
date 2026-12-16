@@ -54,6 +54,7 @@ import {
 } from '../core/images'
 import { resolveInRoot } from '../core/paths'
 import { IMAGES_LOCK_FILE, type Problem } from '../core/project'
+import type { PatchBoard } from '../core/imagePatches'
 import { readResource, refusalAnswer, writeOrRefuse, writeTogether } from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
@@ -63,6 +64,7 @@ import { downloadOf, ImageToolError, makeImageTake, type ImageGenerator } from '
 import {
   patchesInGame,
   changePatchBoard,
+  patchBoardKey,
   patchPictureOf,
   patchGameOf,
   renderPatchGame,
@@ -74,7 +76,14 @@ import { takeOut } from './takeOut'
 import { gameFilePath } from './musicLists'
 import { isSafeId } from './musicTakes'
 import { createSerial, type Serial } from './serial'
-import { createTakeEngine, describeFailure, type BoardAccess, type TakeEntry } from './takeEngine'
+import {
+  createTakeEngine,
+  describeFailure,
+  whileRendering,
+  type BoardAccess,
+  type TakeEntry,
+} from './takeEngine'
+import { leaveLookQueue, queuedForLook, queueForLook } from './lookQueue'
 import { openProject, type ProjectFailure } from './workspace'
 
 export { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, describeFailure }
@@ -624,7 +633,8 @@ export function createImageTakes({
         image: found.id,
         patch: patch.id,
       }
-      const problem = await changePatchBoard(where, async (board) => {
+      const boardKey = patchBoardKey(found.projectFile, found.id, patch.id)
+      const bring = async (board: PatchBoard) => {
         const inGame = new Set(Object.values(board.inGame))
         let problem: string | null = null
         for (const take of board.takes) {
@@ -673,7 +683,10 @@ export function createImageTakes({
           take.look = key
         }
         return problem
-      })
+      }
+      const problem = await changePatchBoard(where, (board) =>
+        whileRendering(boardKey, () => bring(board)),
+      )
       if (typeof problem === 'string') failure ??= problem
     }
     return failure
@@ -685,10 +698,9 @@ export function createImageTakes({
     if (!found || !('row' in found)) return 'the image is not in the game any more'
     const key = found.row.look.key
     if (!key) return found.row.look.error ?? "the game's look cannot be used"
-    const outcome = await engine.inTurn(
-      found.projectFile,
-      found.id,
-      async (): Promise<string | null> => {
+    const boardKey = `${found.projectFile}\0${found.id}`
+    const outcome = await engine.inTurn(found.projectFile, found.id, () =>
+      whileRendering(boardKey, async (): Promise<string | null> => {
         const board = await readBoard(found)
         if ('ok' in board) return `${board.file} cannot be used`
         const problems: Problem[] = []
@@ -733,7 +745,7 @@ export function createImageTakes({
           if (!answer.ok) return answer.message
         }
         return patchFailure
-      },
+      }),
     )
     return outcome
   }
@@ -840,6 +852,8 @@ export function createImageTakes({
     async view(projectFile, id) {
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return found
+      // Asked before the board is read: a run that ends meanwhile shows at the next read.
+      const queued = queuedForLook(found.projectFile, id)
       const read = await engine.read(found.projectFile, id, accessOf(found))
       if ('ok' in read) return read
       const { board, entries, marked } = read
@@ -861,6 +875,7 @@ export function createImageTakes({
           isNew: !take.seen,
           ...gameStanding({
             bringing: marked.has(take.n),
+            queued,
             there: await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists(),
             brought: take.look,
             key: found.row.look.key,
@@ -1357,6 +1372,7 @@ export function createImageTakes({
         return { ok: true }
       }
       run.total = ids.length
+      queueForLook(projectFile, ids)
       void (async () => {
         for (const id of ids) {
           try {
@@ -1370,6 +1386,7 @@ export function createImageTakes({
           } catch (error) {
             run.failed.push({ id, reason: describeFailure(error) })
           }
+          leaveLookQueue(projectFile, id)
           run.done++
         }
         run.running = false

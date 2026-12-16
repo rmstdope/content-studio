@@ -1789,6 +1789,11 @@ per project in memory, polled by `GET`) brings every old image's takes and its c
 (clip, manifest at the listed size, lock `look`) from the stored pictures, counting `done` of
 `total`; an image whose chosen take's model picture is gone fails with that reason and keeps its
 old look, and the run stays in view with **Try again** until it is started again.
+While a run goes, an image it has still to bring (`services/lookQueue.ts`) has `bringing` for each
+take, and patch take, the game has no picture of, unless it waits for an upscaler that is not there,
+so Named areas and Movement say it is on its way (as-4he6). The run holds an image's board turn for
+as long as it renders its pictures; it says so (`whileRendering` in `services/takeEngine.ts`), and a
+page's view then reads that board without waiting for the turn.
 
 **Choosing.** **Choose** (in the image's board turn and the project's choice turn, with both the
 manifest and the lock readable, or nothing is changed) writes the take's game's version (brought to
