@@ -64,7 +64,8 @@ const { root, url, page } = startStudio(
       generate: async (request) => ({ wav: tone(request.seconds), seed: request.seed }),
     },
     // Real ffmpeg, over five seconds in place of the minute: the tone is steady, so it reads the
-    // same. The minute itself is `src/services/sceneLoudness.test.ts`'s.
+    // same. Only steady, looping sounds belong in this game: one that starts later would be cut off.
+    // The minute itself is `src/services/sceneLoudness.test.ts`'s.
     sceneAudio: {
       seconds: (file) => ffmpegSceneAudio(root).seconds(file),
       loudness: (parts) => ffmpegSceneAudio(root).loudness(parts, 5),

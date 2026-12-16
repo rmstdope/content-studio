@@ -135,8 +135,7 @@ describe.skipIf(Bun.which('ffmpeg') === null)('SCN-1: a scene is heard and its l
 
   /**
    * Hears a minute of the saved hall in `state`, from the address the person's agent fetches it at,
-   * and answers the sample
-   * heard early on and near the end: the same, when every sound goes round for the whole minute.
+   * and answers the sample heard early on and near the end: the same, when every sound goes round for the whole minute.
    */
   async function heard(state: 'calm' | 'storm'): Promise<number[]> {
     // Through MCP the studio also measures the sound's loudness, over a second of ffmpeg each time,
