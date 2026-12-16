@@ -915,11 +915,15 @@ export function rebaseSpots(
   const rebased = Object.fromEntries(
     Object.entries(effects).map(([type, effect]) => {
       const { spot, mark, of } = effect
-      if (!spot || (of && same(of)) || (!of && !same(areaSpace(take.madeFor)))) {
+      if (
+        !spot ||
+        effect.anotherTake ||
+        (of && same(of)) ||
+        (!of && !same(areaSpace(take.madeFor)))
+      ) {
         return [type, effect]
       }
       const now = spotNow({ spot, mark, of }, size, take, take.madeFor)
-      if (!now && effect.anotherTake) return [type, effect]
       changed = true
       return [
         type,

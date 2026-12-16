@@ -206,6 +206,11 @@ describe('rebaseSpots, for before another take is chosen', () => {
     )
   })
 
+  it('leaves one already marked, though the outgoing take’s picture would hold it', () => {
+    const marked = edits({ spot, of: { width: 320, height: 120 }, anotherTake: true })
+    expect(rebaseSpots(marked, 'inn', take, size)).toBe(marked)
+  })
+
   it('keeps the mark of a lost spot sent back as shown, and drops it when one is drawn', () => {
     const stored = {
       embers: { on: true, settings: {}, spot, of: size, anotherTake: true as const },
