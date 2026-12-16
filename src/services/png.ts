@@ -205,3 +205,14 @@ export function decodePng(bytes: Uint8Array): Pixels {
   const data = type === 6 ? rows : toRgba(rows, width * height, type, palette)
   return { width, height, data }
 }
+
+/** The bytes of the PNG at `file`, or null when it cannot be read or decoded. */
+export async function readablePng(file: string): Promise<Uint8Array | null> {
+  try {
+    const bytes = new Uint8Array(await Bun.file(file).arrayBuffer())
+    decodePng(bytes)
+    return bytes
+  } catch {
+    return null
+  }
+}

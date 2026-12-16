@@ -2027,3 +2027,28 @@ describe('what a view shows while a patch take’s time is being kept', () => {
     }
   })
 })
+
+describe('what a view says beyond the look of a patch take’s game version', () => {
+  async function madeTake() {
+    const s = setup()
+    await s.patches.make(s.file, 'inn', 'door', { count: 1, area })
+    await s.work()
+    const take = async () => (await s.work()).takes[0]!
+    return { ...s, take }
+  }
+
+  it('says a take brought before whose file is gone is lost', async () => {
+    const s = await madeTake()
+    expect((await s.take()).why).toBeUndefined()
+    rmSync(join(s.root, FOLDER, '1.game.png'))
+    expect(await s.take()).toMatchObject({ look: 'missing', why: 'lost' })
+  })
+
+  it('makes a damaged game version again when its take is chosen again', async () => {
+    const s = await madeTake()
+    writeFileSync(join(s.root, FOLDER, '1.game.png'), 'not a picture')
+    expect(await s.patches.choose(s.file, 'inn', 'door', 1)).toEqual({ ok: true })
+    const png = new Uint8Array(readFileSync(join(s.root, FOLDER, '1.game.png')))
+    expect(decodePng(png).width).toBe(160)
+  })
+})

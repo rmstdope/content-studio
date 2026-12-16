@@ -45,13 +45,13 @@ import {
   renderPatchGame,
   restack,
 } from './imagePatchGame'
-import type { Upscaler } from './upscaler'
+import { gameStanding, type Upscaler } from './upscaler'
 import { downloadOf, type ImageGenerator } from './images'
 import { editStep, queuedAnswer } from './imageEditStep'
 import { takeOut } from './takeOut'
 import { choices, sorted } from './musicClips'
 import { boardQueue, isSafeId } from './musicTakes'
-import { pngSize } from './png'
+import { pngSize, readablePng } from './png'
 import type { Serial } from './serial'
 import { createTakeEngine, type TakeRead, type BoardAccess, type TakeEntry } from './takeEngine'
 import { openProject, type ProjectFailure } from './workspace'
@@ -157,6 +157,7 @@ export function createImagePatches({
   free = freeGpu,
   now = Date.now,
   newSeed = () => Math.floor(Math.random() * 2 ** 31),
+  upscalerDir,
 }: {
   generator: ImageGenerator
   /** Makes a take smaller than the listed size larger on its way to the game. */
@@ -166,6 +167,8 @@ export function createImagePatches({
   free?: () => void | Promise<void>
   now?: () => number
   newSeed?: () => number
+  /** The folder of the upscaler's weights (tests). */
+  upscalerDir?: string
 }): ImagePatches {
   // The entries are kept across `--dev` reloads, as the takes being made are. A patch's id is
   // `<image>\0<patch>`; its board is changed in the engine's turn, as `changePatchBoard` does.
@@ -587,15 +590,17 @@ export function createImagePatches({
           model: t.model ?? BEFORE_CHOICE,
           ...(t.under && { under: t.under }),
           ...(await readKept(image.root, `${found.folder}/${t.n}.png`)),
-          look: marked.has(t.n)
-            ? 'bringing'
-            : !(await Bun.file(
-                  resolveInRoot(image.root, patchGameOf(image.id, patch.id, t.n)),
-                ).exists())
-              ? 'missing'
-              : t.look === key
-                ? 'ready'
-                : 'old',
+          ...gameStanding({
+            bringing: marked.has(t.n),
+            there: await Bun.file(
+              resolveInRoot(image.root, patchGameOf(image.id, patch.id, t.n)),
+            ).exists(),
+            brought: t.look,
+            key,
+            size: here ?? undefined,
+            game: image.row,
+            dir: upscalerDir,
+          }),
         })
       }
       const inGame = image.base === null ? undefined : board.inGame[String(image.base)]
@@ -899,9 +904,7 @@ export function createImagePatches({
         // The game gets the take brought to the look: the stored version, or made now when its look is old.
         const stored =
           take.look === key
-            ? await Bun.file(resolveInRoot(found.root, patchGameOf(id, patch, n)))
-                .bytes()
-                .catch(() => null)
+            ? await readablePng(resolveInRoot(found.root, patchGameOf(id, patch, n)))
             : null
         const png =
           stored ??
