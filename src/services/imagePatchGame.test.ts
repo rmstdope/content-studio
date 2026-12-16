@@ -5,12 +5,13 @@ import { projectJson, refusedSentence, tempRepo } from '../../test/helpers'
 import { makeAgainOf, type ImagePatchesView } from '../core/imagePatches'
 import { UPSCALER_WEIGHTS, weightsCommand } from '../core/upscale'
 import { WriteRefused } from './files'
+import { syncImageEntries } from './imageAreas'
 import { readImages } from './imageLists'
 import { createImagePatches } from './imagePatches'
 import { createImageTakes } from './imageTakes'
 import type { ImageGenerator } from './images'
 import { fakePng } from './imagesFake'
-import { decodePng, encodePng } from './png'
+import { decodePng, encodePng, pngSize } from './png'
 import { createSerial } from './serial'
 import { openProject } from './workspace'
 import type { Upscaler } from './upscaler'
@@ -425,5 +426,69 @@ describe('a chosen patch across a new look', () => {
     const made = board.takes.find((take: { n: number }) => take.n === 2)
     expect(made).toBeDefined()
     expect(made.look).toBeUndefined()
+  })
+})
+
+describe('a chosen patch after the game lists another size, before Bring all', () => {
+  const lamp = { id: 'lamp', title: 'The lamp', text: 'the lamp is out', over: 'door' }
+  const list = (root: string, image: object) =>
+    writeFileSync(join(root, 'tts/act1/images.json'), JSON.stringify([image]))
+  /** Every patch entry says the size of the picture the game has for it. */
+  const expectTrueSizes = (s: ReturnType<typeof chosenPatch>) => {
+    const patches = Object.values(s.manifest().inn.patches) as {
+      file: string
+      width: number
+      height: number
+    }[]
+    expect(patches.length).toBeGreaterThan(0)
+    for (const { file, width, height } of patches) {
+      expect({ file, width, height }).toEqual({ file, ...pngSize(s.read(`web/images/${file}`)) })
+    }
+  }
+  const sync = async (s: ReturnType<typeof chosenPatch>) => {
+    const opened = await openProject(s.file)
+    if (!opened.ok) throw new Error('project')
+    expect(await syncImageEntries(s.file, opened.project, ['inn'])).toEqual({ ok: true })
+  }
+
+  it('holds on a save of an area or an effect', async () => {
+    const s = chosenPatch()
+    list(s.root, { ...inn, height: 120 })
+    await sync(s)
+    expectTrueSizes(s)
+  })
+
+  it('leaves out a patch whose stored game version is broken', async () => {
+    const s = chosenPatch()
+    writeFileSync(join(s.root, `${FOLDER}/1.game.png`), 'not a picture')
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(await s.takes.choose(s.file, 'inn', 2)).toEqual({ ok: true })
+    expect(s.manifest().inn.patches).toBeUndefined()
+    expect(s.read('web/images/inn.door.png').toString()).not.toBe('not a picture')
+  })
+
+  it('holds when a take of the image is chosen again', async () => {
+    const s = chosenPatch()
+    list(s.root, { ...inn, height: 120 })
+    expect(await s.takes.choose(s.file, 'inn', 2)).toEqual({ ok: true })
+    expectTrueSizes(s)
+  })
+
+  it('holds when a take of the patch, and of the one under another, is chosen again', async () => {
+    const s = chosenPatch()
+    list(s.root, { ...inn, patches: [...inn.patches, lamp] })
+    expect(await s.patches.make(s.file, 'inn', 'lamp', { count: 1, area })).toEqual({ ok: true })
+    for (let i = 0; i < 400; i++) {
+      const view = (await s.patches.view(s.file, 'inn')) as ImagePatchesView
+      const made = view.patches.find((p) => p.id === 'lamp')!
+      if (!made.making.length && made.takes.length && made.takes[0]!.look !== 'bringing') break
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(await s.patches.choose(s.file, 'inn', 'lamp', 1)).toEqual({ ok: true })
+    list(s.root, { ...inn, height: 120, patches: [...inn.patches, lamp] })
+    // choosing the patch underneath writes its own entry and that of the one on top
+    expect(await s.patches.choose(s.file, 'inn', 'door', 1)).toEqual({ ok: true })
+    expect(Object.keys(s.manifest().inn.patches)).toEqual(['door', 'lamp'])
+    expectTrueSizes(s)
   })
 })

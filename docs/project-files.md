@@ -229,9 +229,11 @@ When a take of one of its patches is chosen, the entry also has `patches`, keyed
 with the same fields as an image: `"patches": { "bread-taken": { "file": "cottage.bread-taken.png",
 "width": 640, "height": 400 } }`. The patch's picture is transparent, exactly the size of the image's,
 in the game's look, and holds only the dots that differ from the image's own picture, each fully
-solid or fully transparent. An image with no patch in the game has no `patches` key, so a game that
-ignores patches reads the manifest as before. Choosing another take of the image takes its patches
-out of the list (their pictures stay in the folder), and choosing the original take brings them back.
+solid or fully transparent. A patch's `width` and `height` are always those of its picture: when the
+game lists another size, the entry keeps them until the picture is made again. An image with no patch
+in the game has no `patches` key, so a game that ignores patches reads the manifest as before.
+Choosing another take of the image takes its patches out of the list (their pictures stay in the
+folder), and choosing the original take brings them back.
 
 ### `effects`
 

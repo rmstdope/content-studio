@@ -15,7 +15,7 @@ import { CACHE_DIR, type Problem } from '../core/project'
 import { readResource, writeOrRefuse } from './files'
 import { IMAGE_TAKES_DIR } from './imageLists'
 import { boardQueue } from './musicTakes'
-import { decodePng, encodeTransparentPng } from './png'
+import { decodePng, encodeTransparentPng, pngSize, readablePng } from './png'
 import { enlargeFor, type Upscaler } from './upscaler'
 import type { ProjectFailure } from './workspace'
 
@@ -33,6 +33,15 @@ export const patchGameOf = (image: string, patch: string, n: number) =>
 
 /** The patch picture the game reads, in the clips folder beside the image's own: `<image>.<patch>.png`. */
 export const patchClipName = (image: string, patch: string) => `${image}.${patch}.png`
+
+/**
+ * The manifest's entry for a patch whose picture is `png`: the size is the picture's own, not the
+ * listed one, which the game may have changed before Bring all makes the picture again.
+ */
+export const patchEntry = (file: string, png: Uint8Array): ManifestPatch => ({
+  file,
+  ...pngSize(png),
+})
 
 /** A patch's id in the take engine: its image and itself. */
 export const patchEngineId = (image: string, patch: string) => `${image}\0${patch}`
@@ -166,7 +175,7 @@ export async function patchesInGame(
   image: {
     root: string
     clips: string
-    row: Pick<ImageRow, 'id' | 'width' | 'height' | 'patches'>
+    row: Pick<ImageRow, 'id' | 'patches'>
   },
   base: number,
 ): Promise<{ entries: Record<string, ManifestPatch>; pictures: [string, Uint8Array][] }> {
@@ -180,13 +189,12 @@ export async function patchesInGame(
     const n = board.inGame[String(base)]
     // A patch on top of another is in the game only while it lies on what is underneath.
     if (n === undefined || !choiceOn(row.patches, boards, patch.id, base)?.valid) continue
-    const png = await Bun.file(resolveInRoot(root, patchGameOf(row.id, patch.id, n)))
-      .bytes()
-      .catch(() => null)
+    // A stored picture that cannot be decoded counts as gone: the game never gets a broken one.
+    const png = await readablePng(resolveInRoot(root, patchGameOf(row.id, patch.id, n)))
     if (!png) continue
     const file = patchClipName(row.id, patch.id)
     pictures.push([join(clips, file), png])
-    entries[patch.id] = { file, width: row.width, height: row.height }
+    entries[patch.id] = patchEntry(file, png)
   }
   return { entries, pictures }
 }
@@ -229,7 +237,7 @@ export async function restack(
   image: {
     root: string
     clips: string
-    row: Pick<ImageRow, 'id' | 'width' | 'height' | 'patches'>
+    row: Pick<ImageRow, 'id' | 'patches'>
   },
   base: number,
   patch: string,
@@ -245,9 +253,7 @@ export async function restack(
     const n = boards[on.id]?.inGame[String(base)]
     const png =
       n !== undefined && choiceOn(row.patches, boards, on.id, base)?.valid
-        ? await Bun.file(resolveInRoot(root, patchGameOf(row.id, on.id, n)))
-            .bytes()
-            .catch(() => null)
+        ? await readablePng(resolveInRoot(root, patchGameOf(row.id, on.id, n)))
         : null
     if (!png) {
       gone.push(on.id)
@@ -255,7 +261,7 @@ export async function restack(
     }
     const file = patchClipName(row.id, on.id)
     await writeOrRefuse(root, join(clips, file), png)
-    add[on.id] = { file, width: row.width, height: row.height }
+    add[on.id] = patchEntry(file, png)
   }
   return { add, gone }
 }
