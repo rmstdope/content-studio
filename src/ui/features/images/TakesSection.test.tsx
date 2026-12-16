@@ -18,7 +18,7 @@ const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
 const { TakesSection } = await import('./TakesSection')
 const { useSetImageWords } = await import('../../api')
-const { TakePicture } = await import('./TakePicture')
+const { TakePicture, gameShown } = await import('./TakePicture')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -2721,5 +2721,15 @@ describe('the Make tab’s picture in full screen (as-zz1t)', () => {
     const screen = await full()
     expect(screen.overlay()).toBeNull()
     expect(s.text()).not.toContain('full screen')
+  })
+})
+
+describe('what stands for a take’s game version (as-zz1t)', () => {
+  it('says nothing, not the style’s error, while the choice is being saved', () => {
+    expect(gameShown('inn', take(1), row, 'The palette is wrong.', true, true)).toEqual({
+      src: null,
+      error: false,
+      message: '',
+    })
   })
 })

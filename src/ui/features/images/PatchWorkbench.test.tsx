@@ -2309,6 +2309,8 @@ describe('the Patches tab’s picture in full screen (as-zz1t)', () => {
     expect(screen.pictures()).toEqual(['/api/images/inn/takes/3/game'])
     expect(screen.overlay()!.querySelector('.patch-mark')).not.toBeNull()
     expect(screen.name()).toBe('Take 2 · patch off')
+    // The tab keeps what a screen reader is told; it is not said twice.
+    expect(screen.overlay()!.querySelector('[aria-live]')).toBeNull()
   })
 
   it('shows the take the patch goes on while it has no takes', async () => {

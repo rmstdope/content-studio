@@ -527,7 +527,7 @@ export function FineTunePanel({
       <LookBox shape={picture}>
         <img className="patch-take" src={baseSrc} alt="" />
         {overlaid && <img className="patch-over" src={tuneSrc(overlaid.n)} alt="" />}
-        {marking.drawn}
+        {marking.seen}
       </LookBox>
     ),
   }

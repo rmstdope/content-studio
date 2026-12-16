@@ -1436,6 +1436,8 @@ describe('the Named areas tab’s picture in full screen (as-zz1t)', () => {
       'Title of door',
     )
     expect(overlay.querySelectorAll('.area-point')).toHaveLength(1)
+    // The selected area's point is full size there, as on the tab.
+    expect(overlay.querySelector('.area-point')!.classList.contains('small')).toBe(false)
     expect(overlay.querySelector('.handle')).toBeNull()
     expect(screen.name()).toBe('Take 2')
     for (const name of ['ArrowLeft', 'ArrowRight', 'Delete', 's']) await screen.key(name)

@@ -9,16 +9,20 @@ export function fakeFullScreen(): {
   leaveByEsc(): Promise<void>
   /** Makes the next requests fail, as a browser that refuses full screen. */
   refuse(): void
+  /** Makes `exitFullscreen` fail, as when the browser is leaving already. */
+  refuseExit(): void
   /** Takes the stubs away again. */
   restore(): void
 } {
   let current: Element | null = null
   let refused = false
+  let exitRefused = false
   const change = () => document.dispatchEvent(new Event('fullscreenchange'))
   const doc = document as unknown as { exitFullscreen?: () => Promise<void> }
   const proto = HTMLElement.prototype as unknown as { requestFullscreen?: () => Promise<void> }
   Object.defineProperty(document, 'fullscreenElement', { get: () => current, configurable: true })
   doc.exitFullscreen = async () => {
+    if (exitRefused) throw new TypeError('Document not active')
     current = null
     change()
   }
@@ -36,6 +40,9 @@ export function fakeFullScreen(): {
     },
     refuse: () => {
       refused = true
+    },
+    refuseExit: () => {
+      exitRefused = true
     },
     restore() {
       current = null

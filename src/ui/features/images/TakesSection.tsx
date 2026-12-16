@@ -79,7 +79,7 @@ import { routeHref } from '../../route'
 import { CopyImageDialog } from './CopyImageDialog'
 import { PendingThumb } from './PendingThumb'
 import { useFailedTakeNews } from './useFailedTakeNews'
-import { TakePicture, gameSource, modelSource, type Showing, gameWaitText } from './TakePicture'
+import { TakePicture, gameSource, modelSource, type Showing, gameShown } from './TakePicture'
 import { scrollWithin } from '../../scrollWithin'
 
 /** How many takes the count menu starts on. */
@@ -549,32 +549,28 @@ export function TakesSection({
 
   // Full screen shows the take compared, or the chosen one while it is the only one.
   const looked = rightTake ?? chosen
-  const lookedSrc =
+  const lookedGame =
     looked &&
     (showing === 'model'
-      ? modelSource(id, looked)
-      : // While its choice is being saved the game has no picture of the chosen take yet.
-        !rightTake && choose.isPending
-        ? null
-        : gameSource(id, looked, row, lookError, !rightTake, saved))
-  const look = looked
-    ? {
-        name: `Take ${looked.n}`,
-        view: lookedSrc ? (
-          <img
-            className="look-full-fit"
-            src={lookedSrc}
-            alt={`Take ${looked.n}`}
-            draggable={false}
-          />
-        ) : (
-          <LookMessage
-            error={lookError !== null}
-            text={lookError ?? (!rightTake && choose.isPending ? '' : gameWaitText(looked.look))}
-          />
-        ),
-      }
-    : null
+      ? { src: modelSource(id, looked) }
+      : gameShown(id, looked, row, lookError, !rightTake, choose.isPending, saved))
+  const look =
+    looked && lookedGame
+      ? {
+          name: `Take ${looked.n}`,
+          view:
+            lookedGame.src !== null ? (
+              <img
+                className="look-full-fit"
+                src={lookedGame.src}
+                alt={`Take ${looked.n}`}
+                draggable={false}
+              />
+            ) : (
+              <LookMessage error={lookedGame.error} text={lookedGame.message} />
+            ),
+        }
+      : null
   const lookStep = (by: -1 | 1) => {
     const next = stepRight(strip, onRight, by)
     if (next !== null) compare(next)

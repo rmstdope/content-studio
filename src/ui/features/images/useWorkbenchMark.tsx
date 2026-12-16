@@ -51,6 +51,8 @@ export interface WorkbenchMark {
   }
   /** What the stage draws of the mark: its box, the small-mark tag and what a screen reader is told. */
   drawn: ReactNode
+  /** The box and the tag alone, for a second picture of the mark: nothing is told twice. */
+  seen: ReactNode
   /** Marks the whole picture; `fromLink` when the link that does it was pressed or has focus. */
   markWhole: (fromLink?: boolean) => void
   /** Takes ⌘A (Ctrl+A) outside a text field as marking the whole picture; whether it did. */
@@ -88,6 +90,17 @@ export function useWorkbenchMark(): (on: WorkbenchMarkOn) => WorkbenchMark {
       if (fromLink) onLinkGone()
     }
     const box = !covered && mark ? shown.place(mark) : null
+    const seen = (
+      <>
+        {box && (
+          <div
+            className={`patch-mark${small ? ' patch-mark-small' : ''}`}
+            style={placed(box, shown)}
+          />
+        )}
+        {box && small && <MarkTag placed={box} picture={shown} size={small} />}
+      </>
+    )
     return {
       whole: isWholeArea(mark, take),
       stage: {
@@ -113,18 +126,13 @@ export function useWorkbenchMark(): (on: WorkbenchMarkOn) => WorkbenchMark {
       },
       drawn: (
         <>
-          {box && (
-            <div
-              className={`patch-mark${small ? ' patch-mark-small' : ''}`}
-              style={placed(box, shown)}
-            />
-          )}
-          {box && small && <MarkTag placed={box} picture={shown} size={small} />}
+          {seen}
           <span className="sr-only" aria-live="polite">
             {small ? announced : ''}
           </span>
         </>
       ),
+      seen,
       markWhole,
       wholeKey: (event) => {
         if (!isWholeKey(event) || typesText(event.target)) return false

@@ -74,7 +74,9 @@ export function useFullScreenLook(
   latest.current = { picture: null, step: () => {} }
 
   const leave = () => {
-    if (box.current && document.fullscreenElement === box.current) void document.exitFullscreen()
+    if (box.current && document.fullscreenElement === box.current)
+      // Refused when the browser is leaving already; the page gets its keys back all the same.
+      void document.exitFullscreen().catch(() => setOpen(false))
     else setOpen(false)
   }
 

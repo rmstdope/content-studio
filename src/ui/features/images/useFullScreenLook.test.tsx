@@ -155,6 +155,14 @@ describe('full screen for looking (as-zz1t)', () => {
     expect(tab.full()).toBeNull()
   })
 
+  it('closes, and gives the page its keys back, when the browser refuses to leave', async () => {
+    const tab = await render()
+    await tab.press('f')
+    tab.screen.refuseExit()
+    await tab.press('f')
+    expect(tab.full()).toBeNull()
+  })
+
   it('leaves when the tab loses its picture', async () => {
     const tab = await render()
     await tab.press('f')

@@ -45,6 +45,25 @@ export function gameWaitText(look: ImageTakeView['look']): string {
 }
 
 /**
+ * A take's game's version as it is to be shown, on the tab and in full screen: where it is, or what
+ * stands for it, in red when the style cannot be used. `current` and `saving` as on `TakePicture`.
+ */
+export function gameShown(
+  id: string,
+  take: ImageTakeView,
+  row: ImageRow,
+  lookError: string | null,
+  current = false,
+  saving = false,
+  saved = 0,
+): { src: string } | { src: null; error: boolean; message: string } {
+  if (current && saving) return { src: null, error: false, message: '' }
+  const src = gameSource(id, take, row, lookError, current, saved)
+  if (src) return { src }
+  return { src, error: lookError !== null, message: lookError ?? gameWaitText(take.look) }
+}
+
+/**
  * A take's one picture, what the model made or what the game gets as `showing` says, as wide as its
  * box but never wider than its own size. `current` shows the picture the game has now instead of the
  * take's own game version (the chosen take, whose version the game may still have under an old
@@ -87,9 +106,9 @@ export function TakePicture({
       </div>
     )
   }
-  const src = current && saving ? null : gameSource(id, take, row, lookError, current, saved)
+  const game = gameShown(id, take, row, lookError, current, saving, saved)
+  const src = game.src
   const size = loaded && loaded.src === src ? loaded : row
-  const state = src ? 'ready' : current ? 'saving' : lookError ? 'error' : take.look
   return (
     <div className="look-side">
       {src ? (
@@ -106,11 +125,11 @@ export function TakePicture({
         />
       ) : (
         <div
-          className={`look-empty${state === 'error' ? ' look-empty-err' : ''}`}
+          className={`look-empty${game.src === null && game.error ? ' look-empty-err' : ''}`}
           style={{ maxWidth: row.width, aspectRatio: `${row.width} / ${row.height}` }}
-          role={state === 'error' ? 'alert' : 'status'}
+          role={game.src === null && game.error ? 'alert' : 'status'}
         >
-          {state === 'error' ? lookError : state === 'saving' ? '' : gameWaitText(take.look)}
+          {game.src === null && game.message}
         </div>
       )}
       <span className="faint small">{src ? `${size.width} × ${size.height}` : ''}</span>

@@ -643,7 +643,6 @@ export function PatchWorkbench({
           draggable={false}
         />
       )}
-      {marking.drawn}
     </>
   )
   const pixels = game ? ({ imageRendering: 'pixelated' } as CSSProperties) : undefined
@@ -660,6 +659,7 @@ export function PatchWorkbench({
             <LookBox shape={space}>
               <div className="patch-stage" style={pixels}>
                 {layers}
+                {marking.seen}
               </div>
             </LookBox>
           ),
@@ -678,6 +678,7 @@ export function PatchWorkbench({
         ) : (
           <div className="patch-stage" style={pixels} {...marking.stage}>
             {layers}
+            {marking.drawn}
           </div>
         )}
       </FitPicture>
