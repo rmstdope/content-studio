@@ -280,6 +280,7 @@ export function RemakeLine({
           label="Model for the new takes of each patch"
         />
         <select
+          className="takes-count"
           aria-label="Takes of each patch"
           value={count}
           onChange={(event) => setCount(Number(event.target.value))}

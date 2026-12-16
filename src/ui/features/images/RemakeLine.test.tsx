@@ -372,6 +372,13 @@ describe('the Remake patches line', () => {
     )
   })
 
+  // Without the class it is the browser's plain grey menu (as-74rz).
+  it('draws the takes menu like the one beside Make 2 more takes', async () => {
+    const { host } = await render()
+    const menu = host.querySelector('select[aria-label="Takes of each patch"]')!
+    expect(menu.classList.contains('takes-count')).toBe(true)
+  })
+
   it('uses the singular for one patch', async () => {
     const { host } = await render({ patches: [patch('door')] })
     expect(lines(host)).toContain('1 patch to make again on take 4')
