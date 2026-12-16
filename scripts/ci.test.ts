@@ -8,7 +8,14 @@ const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, s
 
 interface Workflow {
   on: Record<string, { branches?: string[] } | null>
-  jobs: Record<string, { needs?: unknown; if?: unknown; steps: { run?: string }[] }>
+  jobs: Record<
+    string,
+    {
+      needs?: unknown
+      if?: unknown
+      steps: { run?: string; uses?: string; with?: Record<string, string> }[]
+    }
+  >
 }
 const workflow = Bun.YAML.parse(read('.github/workflows/ci.yml')) as Workflow
 /** The job that runs `command` as one of its steps. */
@@ -39,5 +46,17 @@ describe('the tests', () => {
     expect(format).not.toBe(tests)
     expect(tests?.needs).toBeUndefined()
     expect(format!.if).toBeUndefined()
+  })
+
+  it('starts the format check from the answers the last run kept', () => {
+    const { steps } = jobRunning('bun run format:check')!
+    const restore = steps.findIndex((step) => step.with?.path === 'node_modules/.cache/prettier')
+    const check = steps.findIndex((step) => step.run === 'bun run format:check')
+    expect(restore).toBeGreaterThan(-1)
+    expect(restore).toBeLessThan(check)
+    expect(steps[restore]!.uses).toStartWith('actions/cache@')
+    // A key of its own for each run, so each saves what it checked; the prefix finds the last one.
+    expect(steps[restore]!.with!.key).toEndWith('${{ github.sha }}')
+    expect(steps[restore]!.with!.key).toStartWith(steps[restore]!.with!['restore-keys']!)
   })
 })

@@ -14,7 +14,7 @@
     "test": "bun test --parallel --timeout=20000",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format:check": "prettier --check --experimental-cli --ignore-path .gitignore --ignore-path .prettierignore .",
     "check": "bun run format:check && bun run typecheck && bun run test",
     "schema": "bun scripts/schema.ts"
   },

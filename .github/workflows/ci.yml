@@ -28,6 +28,15 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # What the last run found, by each file's content, so only changed files are checked again:
+      # without it the step takes 16 s on a runner's few cores.
+      - name: Restore format check cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/prettier
+          key: prettier-${{ runner.os }}-${{ hashFiles('bun.lock') }}-${{ github.sha }}
+          restore-keys: prettier-${{ runner.os }}-${{ hashFiles('bun.lock') }}-
+
       - name: Format check
         run: bun run format:check
 
