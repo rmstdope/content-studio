@@ -131,32 +131,34 @@ async function render({
   document.body.append(host)
   const root = createRoot(host)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  await act(async () => {
-    root.render(
-      createElement(
-        QueryClientProvider,
-        { client },
-        createElement(GamePatchesPanel, {
-          focusRemake,
-          onFocused,
-          row: {
-            id: 'inn',
-            width: 400,
-            height: 640,
-            chosen: chosenOf(true, chosenTake),
-            areas: [],
-            patches,
-          } as unknown as ImageRow,
-        }),
-      ),
-    )
-  })
+  const show = async (rowPatches: PatchRow[]) =>
+    act(async () => {
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(GamePatchesPanel, {
+            focusRemake,
+            onFocused,
+            row: {
+              id: 'inn',
+              width: 400,
+              height: 640,
+              chosen: chosenOf(true, chosenTake),
+              areas: [],
+              patches: rowPatches,
+            } as unknown as ImageRow,
+          }),
+        ),
+      )
+    })
+  await show(patches)
   await act(async () => await new Promise((r) => setTimeout(r, 10)))
   cleanups.push(() => {
     act(() => root.unmount())
     host.remove()
   })
-  return { host, sent }
+  return { host, sent, show }
 }
 
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
@@ -266,6 +268,42 @@ describe('patches painted on an earlier take (as-v0bh)', () => {
     expect(text(host.querySelector('.adopt-error'))).toBe(
       'Not saved: a.json could not be written: permission denied. The patches are still marked.',
     )
+  })
+
+  const refused = {
+    status: 409,
+    body: { ok: false, message: 'a.json could not be written: permission denied' },
+  }
+  const notSaved = (host: Element) => text(host.querySelector('.adopt-error'))
+
+  it.each([
+    ['un-chosen', old('bread', { chosenOn: [], paintedEarlier: undefined })],
+    ['answered', old('bread', { paintedEarlier: undefined })],
+  ])('drops the Not saved line once a patch it speaks of is %s', async (_, now) => {
+    const { host, show } = await render({ ...two, post: refused })
+    await act(async () => button(host, 'Keep them as they are').click())
+    await act(async () => await new Promise((r) => setTimeout(r, 10)))
+    expect(notSaved(host)).toContain('Not saved:')
+    await show([now, old('door')])
+    expect(notSaved(host)).toBe('')
+    // It was of that press: it does not come back when the patch is as it was again.
+    await show(two.patches)
+    expect(notSaved(host)).toBe('')
+  })
+
+  it('keeps the Not saved line when a patch it does not speak of is answered', async () => {
+    const { host, show } = await render({
+      ...two,
+      patches: [...two.patches, old('lamp')],
+      work: [...two.work, carried('lamp')],
+      post: refused,
+    })
+    await act(async () =>
+      (host.querySelector('.painted-earlier-line button') as HTMLButtonElement).click(),
+    )
+    await act(async () => await new Promise((r) => setTimeout(r, 10)))
+    await show([...two.patches, old('lamp', { paintedEarlier: undefined })])
+    expect(notSaved(host)).toContain('The patch is still marked.')
   })
 
   it('keeps Keep on when takes cannot be made', async () => {

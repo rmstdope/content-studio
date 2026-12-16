@@ -280,8 +280,8 @@ export function GamePatchesPanel({
 }) {
   const [saved, setSaved] = useState(false)
   const keep = useKeepPatches(row.id)
-  // How many patches the last Keep that was not saved was of, and why.
-  const [notKept, setNotKept] = useState<{ why: string; count: number } | null>(null)
+  // Which patches the last Keep that was not saved was of, and why.
+  const [notKept, setNotKept] = useState<{ why: string; ids: string[] } | null>(null)
   const panel = useRef<HTMLElement>(null)
   const query = useImagePatches(row.id)
   // The marks the person made their own live here, not in the open patch, so switching patches keeps them.
@@ -344,14 +344,16 @@ export function GamePatchesPanel({
   const painted = new Map(
     paintedEarlierOf({ patches: row.patches, chosen }).map((p) => [p.id, p.paintedEarlier!]),
   )
+  // The red line speaks of those patches as still marked: it goes, for good, once one of them is not.
+  if (notKept && chosen.known && !notKept.ids.every((id) => painted.has(id))) setNotKept(null)
   const onKeep = (ids: string[]) => {
     setNotKept(null)
     keep.mutate(ids, {
       onSuccess: (answer) => {
         if (answer.ok) document.getElementById(patchRowId(openId))?.focus()
-        else setNotKept({ why: answer.message ?? 'The studio refused it', count: ids.length })
+        else setNotKept({ why: answer.message ?? 'The studio refused it', ids })
       },
-      onError: (error) => setNotKept({ why: error.message, count: ids.length }),
+      onError: (error) => setNotKept({ why: error.message, ids }),
     })
   }
   const fromOf = (id: string) => {
@@ -480,7 +482,7 @@ export function GamePatchesPanel({
       )}
       {notKept && painted.size > 0 && (
         <p className="adopt-error" role="alert">
-          {keepFailed(notKept.why, notKept.count)}
+          {keepFailed(notKept.why, notKept.ids.length)}
         </p>
       )}
       <div ref={layout.ref} className={list ? 'patches-layout patches-lefty' : 'patches-layout'}>

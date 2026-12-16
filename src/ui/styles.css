@@ -6137,6 +6137,10 @@ textarea[aria-disabled='true'][data-why] {
   flex: 1;
   min-width: 200px;
 }
+/* `.btn` alone sits at the top: beside a sentence that wraps, Keep would sit above Remake */
+.remake-line > .btn {
+  align-self: center;
+}
 .remake-line > .adopt-error {
   flex-basis: 100%;
 }
