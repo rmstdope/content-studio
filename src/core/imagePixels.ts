@@ -40,6 +40,14 @@ export function isCropped(from: LookSize, to: LookSize): boolean {
   return from.width * to.height !== from.height * to.width
 }
 
+/**
+ * Whether two sizes are one shape to within a rounded pixel, so that one picture written at both
+ * keeps its boxes and spots where they are.
+ */
+export function sameShape(from: LookSize, to: LookSize): boolean {
+  return Math.abs((from.width * to.height) / from.height - to.width) < 1
+}
+
 /** The part of a picture of size `src` that bringing it to `size` keeps: the target's shape, whole pixels, the middle. */
 export function cropWindow(
   src: LookSize,

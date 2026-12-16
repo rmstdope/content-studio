@@ -4,7 +4,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { lookKeySize, type LookSize } from '../core/imageLook'
-import type { Pixels } from '../core/imagePixels'
+import { sameShape, type Pixels } from '../core/imagePixels'
 import {
   UPSCALER_HOME,
   UPSCALER_WEIGHTS,
@@ -84,7 +84,7 @@ export function gameStanding({
   // The size the game's picture was brought to, told by its look; another shape than the image's
   // now is cropped differently from what boxes and spots are saved against.
   const was = there && brought !== undefined ? lookKeySize(brought) : null
-  const reshaped = was && Math.abs((was.width * game.height) / was.height - game.width) >= 1
+  const reshaped = was && !sameShape(was, game)
   const shape = reshaped ? { reshaped: true as const } : {}
   if (bringing) {
     return {

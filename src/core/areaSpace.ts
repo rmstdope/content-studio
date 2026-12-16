@@ -1,4 +1,4 @@
-import { cropWindow } from './imagePixels'
+import { cropWindow, sameShape } from './imagePixels'
 import type { AreaBox, StoredAreaBox } from './images'
 import type { LookSize } from './imageLook'
 
@@ -48,8 +48,7 @@ export function boxNow(
   }
   if (!of) return null
   // Without the take's own picture, only plain scaling can be told: another shape may show more.
-  const sameShape = Math.abs((of.width * space.height) / of.height - space.width) < 1
-  const source = take ?? (sameShape ? of : null)
+  const source = take ?? (sameShape(of, space) ? of : null)
   if (!source) return null
   const was = cropWindow(source, of)
   const is = cropWindow(source, space)
