@@ -554,7 +554,9 @@ describe('the effects of an image', () => {
       fixed: true as const,
     }
     expect(await setImageEffects(file, 'inn', { dust: fixed })).toEqual({ ok: true })
-    expect(JSON.parse(read(EDITS)).images.inn.effects).toEqual({ dust: fixed })
+    expect(JSON.parse(read(EDITS)).images.inn.effects).toEqual({
+      dust: { ...fixed, of: { width: 320, height: 200 } },
+    })
     expect(JSON.parse(read(MANIFEST)).inn.effects).toEqual([
       { kind: 'dust', settings: { amount: 1.25, speed: 1 } },
     ])

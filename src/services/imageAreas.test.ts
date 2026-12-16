@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { choices } from './musicClips'
 import { syncImageEntries } from './imageAreas'
-import { setImageAreaBox } from './imageEdits'
+import { setImageAreaBox, setImageEffects } from './imageEdits'
 import { openProject } from './workspace'
 
 const images = {
@@ -287,6 +287,106 @@ describe('named areas when the game lists another size for the image', () => {
       })
     },
   )
+
+  it('keeps an effect’s spot and light on the same things', async () => {
+    const { root, run, read } = repo({
+      'tts/act1/images.json': [{ ...inn, height: 120 }],
+      [MANIFEST]: { inn: { ...entry, height: 120 } },
+      ...takeInGame,
+    })
+    const project = join(root, 'content-studio.json')
+    const embers = {
+      on: true,
+      settings: {},
+      spot: [
+        [
+          [0.25, 0.75],
+          [0.5, 0.75],
+          [0.5, 0.875],
+        ] as [number, number][],
+      ],
+      mark: [0.375, 0.75] as [number, number],
+    }
+    await setImageEffects(project, 'inn', { embers })
+    writeFileSync(join(root, 'tts/act1/images.json'), JSON.stringify([inn]))
+    // What Bring all leaves: an entry of the new size.
+    writeFileSync(join(root, MANIFEST), JSON.stringify({ inn: entry }))
+    expect(await run(['inn'])).toEqual({ ok: true })
+    // 320 × 120 is the middle 120 rows of 320 × 200: 40 rows down on the new picture.
+    expect(read().inn.effects).toEqual([
+      {
+        kind: 'embers',
+        settings: {},
+        spot: [
+          [
+            [0.25, 0.65],
+            [0.5, 0.65],
+            [0.5, 0.725],
+          ],
+        ],
+        mark: [0.375, 0.65],
+      },
+    ])
+  })
+
+  // At the very top of 320 × 200, which 320 × 120 cuts off.
+  const high = [
+    [
+      [0.25, 0.05],
+      [0.5, 0.05],
+      [0.5, 0.15],
+    ] as [number, number][],
+  ]
+  const low = [
+    [
+      [0.25, 0.5],
+      [0.5, 0.5],
+      [0.5, 0.6],
+    ] as [number, number][],
+  ]
+
+  it.each([
+    ['still fits', low],
+    ['no longer fits', high],
+  ])(
+    'keeps a spot that %s the new shape on the old picture until the new one is in the game',
+    async (_, spot) => {
+      const { root, run, read } = repo({
+        'tts/act1/images.json': [inn],
+        [MANIFEST]: { inn: entry },
+        ...takeInGame,
+      })
+      const project = join(root, 'content-studio.json')
+      await setImageEffects(project, 'inn', { embers: { on: true, settings: {}, spot } })
+      const placed = read().inn.effects
+      writeFileSync(join(root, 'tts/act1/images.json'), JSON.stringify([{ ...inn, height: 120 }]))
+      expect(await run(['inn'])).toEqual({ ok: true })
+      expect(read().inn.effects).toEqual(placed)
+    },
+  )
+
+  it('asks for a spot again that the new shape cuts into, and keeps it for the old size', async () => {
+    const { root, run, read } = repo({
+      'tts/act1/images.json': [inn],
+      [MANIFEST]: { inn: entry },
+      ...takeInGame,
+    })
+    const project = join(root, 'content-studio.json')
+    const embers = { on: true, settings: {}, spot: high }
+    await setImageEffects(project, 'inn', { embers })
+    const list = (height: number) => {
+      writeFileSync(join(root, 'tts/act1/images.json'), JSON.stringify([{ ...inn, height }]))
+      writeFileSync(join(root, MANIFEST), JSON.stringify({ inn: { ...entry, height } }))
+    }
+    list(120)
+    expect(await run(['inn'])).toEqual({ ok: true })
+    expect(read().inn.effects).toEqual([{ kind: 'embers', settings: {} }])
+    // A setting changed meanwhile, from a page that was not shown the spot.
+    await setImageEffects(project, 'inn', { embers: { on: true, settings: { amount: 2 } } })
+    list(200)
+    expect(await run(['inn'])).toEqual({ ok: true })
+    expect(read().inn.effects).toEqual([{ kind: 'embers', settings: { amount: 2 }, spot: high }])
+  })
 
   it('keeps the areas of the old picture until the new one is in the game', async () => {
     const { root, run, read } = repo({

@@ -1,6 +1,7 @@
 import type { Change } from './whatChanged'
 import { z } from 'zod'
-import { areaSpace, boxNow, MIN_AREA_SIZE } from './areaSpace'
+import { areaSpace, boxNow, MIN_AREA_SIZE, spotNow } from './areaSpace'
+import type { LookSize } from './imageLook'
 import { describeLook, lookChanges, lookKey, lookKeySize, lookOf, type Look } from './imageLook'
 import { weightsCommand, type UpscaleFactor } from './upscale'
 import { stackOf, type Choice, type PatchArea, type StackProblem } from './imagePatches'
@@ -222,6 +223,14 @@ export const EffectEditSchema = z.object({
   spot: z.array(SpotShapeSchema).min(1).optional(),
   /** Where its light comes from, when moved from the middle of the shapes; kept with the spot. */
   mark: CornerSchema.optional(),
+  /**
+   * The size, in the game's pixels, the spot and mark were drawn at (absent for one saved before
+   * as-4zq6), so they stay on the same things when the game lists another size.
+   */
+  of: z
+    .object({ width: z.number().int().positive(), height: z.number().int().positive() })
+    .strict()
+    .optional(),
   /** Set when the renderer said, at the last save, that the game cannot place this effect elsewhere: its shape is kept but not exported. */
   fixed: z.literal(true).optional(),
 })
@@ -386,13 +395,70 @@ export function formatImageEdits(edits: ImageEdits): string {
   return `${JSON.stringify(out, null, 2)}\n`
 }
 
+/**
+ * An image's effects as its pages show them: the spot and mark where they are on the picture as it
+ * is listed now, or, when they no longer fit it, left out with `lost` set (the edits keep them).
+ */
+export type RowEffects = Record<string, z.infer<typeof EffectEditSchema> & { lost?: true }>
+
+/** The saved effects of an image on the picture as it is listed now (`spotNow`). */
+function effectsNow(
+  effects: SavedEffects,
+  image: LookSize,
+  take?: LookSize,
+  madeFor?: LookSize,
+): RowEffects {
+  return Object.fromEntries(
+    Object.entries(effects).map(([type, effect]) => {
+      const { spot, mark, of, ...rest } = effect
+      if (!spot) return [type, effect]
+      const now = spotNow({ spot, mark, of }, image, take, madeFor)
+      return [type, now ? { ...rest, ...now, of: areaSpace(image) } : { ...rest, lost: true }]
+    }),
+  )
+}
+
+/**
+ * The effects to save when the pages send `sent` for an image showing `shown`, over what the edits
+ * keep: a spot left as it was shown stays as it was saved, one drawn or changed is measured on the
+ * size sent with it (`of`; none: the picture as listed, `size`), and one that no longer fits is
+ * kept until another is drawn over it.
+ */
+export function effectsToSave(
+  sent: SavedEffects,
+  shown: RowEffects,
+  stored: SavedEffects,
+  size: LookSize,
+): SavedEffects {
+  return Object.fromEntries(
+    Object.entries(sent).map(([type, effect]) => {
+      const { spot, mark, of, ...rest } = effect
+      const was = stored[type]
+      const before = shown[type]
+      const kept = was?.spot && {
+        spot: was.spot,
+        ...(was.mark && { mark: was.mark }),
+        ...(was.of && { of: was.of }),
+      }
+      if (!spot) return [type, before?.lost ? { ...rest, ...kept } : rest]
+      const drawn = { spot, ...(mark && { mark }) }
+      const unchanged =
+        before?.spot &&
+        was?.of &&
+        JSON.stringify([spot, mark, of]) === JSON.stringify([before.spot, before.mark, before.of])
+      // The page says what size its fractions are of: it may not have heard of a new one yet.
+      return [type, { ...rest, ...(unchanged ? kept : { ...drawn, of: of ?? areaSpace(size) }) }]
+    }),
+  )
+}
+
 /** Saved effects with their types and settings in a fixed order, so changes make small diffs. */
 function keyedEffects(effects: SavedEffects): SavedEffects {
   return Object.fromEntries(
     Object.keys(effects)
       .sort()
       .map((type) => {
-        const { title, on, patch, unlessPatch, patchTitle, settings, spot, mark, fixed } =
+        const { title, on, patch, unlessPatch, patchTitle, settings, spot, mark, of, fixed } =
           effects[type]!
         const sortedSettings = Object.fromEntries(
           Object.keys(settings)
@@ -410,6 +476,7 @@ function keyedEffects(effects: SavedEffects): SavedEffects {
             settings: sortedSettings,
             ...(spot && { spot }),
             ...(mark && { mark }),
+            ...(of && { of: { width: of.width, height: of.height } }),
             ...(fixed && { fixed }),
           },
         ]
@@ -827,6 +894,23 @@ export function effectsForGame(effects: SavedEffects): GameEffect[] {
     })
 }
 
+/**
+ * The effects the game gets for an image whose picture in the game is still of another size than
+ * the listed one: each spot and light as `entry`, the effects it has now, keeps them, since spots
+ * measured on the new size would not be on the same things. An effect new to it gets none.
+ */
+export function effectsOnOldPicture(
+  effects: RowEffects,
+  entry: readonly GameEffect[] = [],
+): GameEffect[] {
+  return effectsForGame(effects).map((effect) => {
+    const { spot, mark, ...rest } = effect
+    if (!spot && !effects[effect.kind]!.lost) return effect
+    const had = entry.find((e) => e.kind === effect.kind)
+    return { ...rest, ...(had?.spot && { spot: had.spot }), ...(had?.mark && { mark: had.mark }) }
+  })
+}
+
 /** A manifest entry with its `effects` set, or taken away when there are none; its other fields stay in place. */
 export function withEffects<T extends object>(entry: T, effects: readonly GameEffect[]): T {
   return withField(entry, 'effects', effects.length ? [...effects] : undefined)
@@ -1223,7 +1307,7 @@ export interface ImageRow {
   /** The named areas the game wants placed on it, in the game's order (the first act's, for a shared image). */
   areas: AreaRow[]
   /** The effects the studio has saved for it (by effect type), in the game or not; none when nothing is saved. */
-  effects: SavedEffects
+  effects: RowEffects
   /** The slow zoom the studio has saved for it; none when nothing is saved (the game's own 16 s and 3%). */
   zoom?: SavedZoom | undefined
   /** The whole prompt. */
@@ -1639,7 +1723,12 @@ export function summarizeImages(input: ImagesInput): {
           elsewhereGone: box === null && gone,
         }
       }),
-      effects: own?.effects ?? {},
+      effects: effectsNow(
+        own?.effects ?? {},
+        image,
+        input.takeSizes?.[image.id]?.[made?.take ?? -1],
+        input.takeSizes?.[image.id]?.[made?.take ?? -1]?.madeFor ?? made,
+      ),
       zoom: own?.zoom,
       prompt: assemblePrompt(words, eff),
       actStyle: shared

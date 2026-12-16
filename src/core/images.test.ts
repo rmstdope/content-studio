@@ -4,6 +4,7 @@ import { lookKey, lookOf } from './imageLook'
 import { LOCK_UNREAD } from './lockRead'
 import { weightsCommand } from './upscale'
 import {
+  effectsToSave,
   ImageEditsSchema,
   actImageReport,
   type ImageStatus,
@@ -2200,5 +2201,45 @@ describe('actImageReport', () => {
       ]),
     )
     expect(report.images[0]!.missing.patches).toEqual(['lamp'])
+  })
+})
+
+describe('the effects to save, over what the edits keep', () => {
+  const triangle = (y: number): [number, number][][] => [
+    [
+      [0.25, y],
+      [0.5, y],
+      [0.5, y + 0.1],
+    ],
+  ]
+  const low = { width: 320, height: 120 }
+  const tall = { width: 320, height: 200 }
+  const embers = { on: true, settings: {} }
+  const stored = { embers: { ...embers, spot: triangle(0.75), of: low } }
+  const shown = { embers: { ...embers, spot: triangle(0.65), of: tall } }
+
+  it('keeps a spot sent back as it was shown as it was saved', () => {
+    const sent = { embers: { ...embers, on: false, spot: triangle(0.65), of: tall } }
+    expect(effectsToSave(sent, shown, stored, tall)).toEqual({
+      embers: { ...stored.embers, on: false },
+    })
+  })
+
+  it('measures a changed spot on the size the page says, else on the listed one', () => {
+    const save = (of?: { width: number; height: number }) =>
+      effectsToSave(
+        { embers: { ...embers, spot: triangle(0.2), ...(of && { of }) } },
+        shown,
+        stored,
+        tall,
+      ).embers!.of
+    expect(save(low)).toEqual(low)
+    expect(save()).toEqual(tall)
+  })
+
+  it('keeps the size of a spot from a page not yet told of the new one', () => {
+    const lost = { embers: { ...embers, lost: true as const } }
+    expect(effectsToSave(stored, lost, stored, tall)).toEqual(stored)
+    expect(effectsToSave(stored, shown, stored, tall)).toEqual(stored)
   })
 })

@@ -7,7 +7,15 @@ import {
   useState,
   type CSSProperties,
 } from 'react'
-import type { ImageRow, SavedEffects, SavedZoom, SpotMark, SpotShape } from '../../../core/images'
+import type {
+  ImageRow,
+  RowEffects,
+  SavedEffects,
+  SavedZoom,
+  SpotMark,
+  SpotShape,
+} from '../../../core/images'
+import { areaSpace } from '../../../core/areaSpace'
 import { zoomLook, zoomValues } from '../../../core/zoom'
 import {
   effectPlays,
@@ -129,8 +137,11 @@ export function MovementPanel({
   const patchView = useImagePatches(row.id).data
   const [patchesOn, setPatchesOn] = useState<ReadonlySet<string>>(new Set())
   // The image's effects as set here: they are what the picture plays and what is saved.
-  const [effects, setEffects] = useState<SavedEffects>(() => row.effects)
+  const [effects, setEffects] = useState<RowEffects>(() => row.effects)
   const latest = useRef(effects)
+  // Another listed size moves the saved spots: they are taken anew from the row.
+  const listedSize = `${row.width}x${row.height}`
+  const seededFor = useRef(listedSize)
   const [status, setStatus] = useState<SaveStatus>('idle')
   const save = useSetImageEffects(row.id)
   const saves = useRef(0)
@@ -410,7 +421,7 @@ export function MovementPanel({
         if (ok) timers.current = [clock.after(SAVED_FOR_MS, () => setStatus('idle'))]
       }
       // An effect the game cannot place elsewhere is marked so, so its kept shape is not exported.
-      const marked: SavedEffects = Object.fromEntries(
+      const marked: RowEffects = Object.fromEntries(
         Object.entries(latest.current).map(([type, effect]) => {
           if (!fixedTypes.current) return [type, effect]
           const { fixed: _was, ...rest } = effect
@@ -426,9 +437,20 @@ export function MovementPanel({
   )
 
   /** Sets the effects here (the picture follows at once); saving is `persist`'s. */
-  const set = (next: SavedEffects) => {
-    latest.current = next
-    setEffects(next)
+  const set = (next: RowEffects) => {
+    // A shape or light changed here was drawn on the picture as listed, and is no lost one.
+    const found: RowEffects = Object.fromEntries(
+      Object.entries(next).map(([type, effect]) => {
+        const was = latest.current[type]
+        if (!effect.spot || (effect.spot === was?.spot && effect.mark === was?.mark)) {
+          return [type, effect]
+        }
+        const { lost: _lost, ...rest } = effect
+        return [type, { ...rest, of: areaSpace(row) }]
+      }),
+    )
+    latest.current = found
+    setEffects(found)
   }
   const onEffect = (type: EffectType, on: boolean) => {
     clearRemoved(type.type)
@@ -497,9 +519,12 @@ export function MovementPanel({
     setRemoved(snapshot)
     removedTimer.current = setTimeout(() => clearRemoved(type.type), UNDO_FOR_MS)
     // A failed save puts the shapes back: the row stays on the person's own.
+    const sizeThen = seededFor.current
     persist(true, () => {
       failedBack.current = type.type
       clearRemoved(type.type)
+      // Shapes of the old picture are not put back on a new one.
+      if (seededFor.current !== sizeThen) return
       const now = latest.current[type.type]
       if (now) set({ ...latest.current, [type.type]: { ...now, spot, ...(mark && { mark }) } })
     })
@@ -566,6 +591,15 @@ export function MovementPanel({
     setDrawing(null)
     if (refocus) handFocusOn(() => spotLink(now.type))
   }, [])
+  // The row's own effects again, and nothing kept of the old picture: no drawing and no Undo.
+  useLayoutEffect(() => {
+    if (seededFor.current === listedSize) return
+    seededFor.current = listedSize
+    latest.current = row.effects
+    setEffects(row.effects)
+    finish(false)
+    clearRemoved()
+  }, [listedSize])
   /** Sets an effect's spot (none: the game's) in the effects; saving is the caller's. A change makes the shape the person's own. */
   const setSpot = (type: string, spot: SpotShape[] | undefined) => {
     setLeftOut((was) => (was === type ? null : was))

@@ -241,7 +241,11 @@ describe('IMG-5: effects and a slow zoom are put on a picture, seen moving and s
     expect(entry().effects).toEqual([{ kind: 'glints', settings: { speed: 0.5 } }])
     // Coming back to the page, they find it all as they left it, the effect that is off too.
     const image = await row()
-    expect(image.effects).toEqual(off)
+    // A drawn shape is kept with the size it was drawn at.
+    expect(image.effects).toEqual({
+      ...off,
+      smoke: { ...off.smoke, of: { width: 320, height: 200 } },
+    })
     expect(image.zoom).toEqual(zoom)
 
     await saveEffects({})

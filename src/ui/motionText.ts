@@ -122,6 +122,7 @@ export const SPOT_WORDS = {
   removeIt: 'Remove it',
   undo: 'Undo',
   removed: ' · Your shape was removed.',
+  lost: 'Your shape no longer fits the picture: draw it again.',
   keptNotUsed: '. A shape drawn earlier is kept but not used.',
   addShape: '＋ Add a shape',
   deleteShape: 'Delete this shape',

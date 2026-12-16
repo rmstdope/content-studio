@@ -290,7 +290,9 @@ export async function readImages(
       listed,
       new Set(
         Object.entries(edits.edits.images).flatMap(([id, edit]) =>
-          edit.takeAreas || edit.areas ? [id] : [],
+          edit.takeAreas || edit.areas || Object.values(edit.effects ?? {}).some((e) => e.spot)
+            ? [id]
+            : [],
         ),
       ),
     )),

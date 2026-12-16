@@ -1,6 +1,6 @@
 import type { Chosen } from '../../../core/lockRead'
 import { type ReactNode, type Ref, useId, useRef } from 'react'
-import type { SavedEffects, SavedZoom } from '../../../core/images'
+import type { RowEffects, SavedEffects, SavedZoom } from '../../../core/images'
 import type { EffectSetting, EffectType, SpotView } from '../../../core/motion'
 import {
   clampSetting,
@@ -75,7 +75,7 @@ export interface MotionControlsProps {
   onPatch: (id: string, on: boolean) => void
   motion: MotionState
   /** The effects the image has saved, in the game or not, by type. */
-  effects: SavedEffects
+  effects: RowEffects
   /** An effect is switched on or off. */
   onEffect: (type: EffectType, on: boolean) => void
   /** A slider moves (live: the picture follows, nothing is saved until `onCommit`). */
@@ -155,7 +155,10 @@ function SpotLine({
   props: MotionControlsProps
 }) {
   const spot = props.spot
+  // A shape saved for another size of picture, which this one cannot take: asked for again.
+  const lost = view.who === 'game' && props.effects[type.type]?.lost === true
   if (!on) {
+    if (lost) return <p className="movement-spot muted">{SPOT_WORDS.lost}</p>
     return view.who === 'own' || (view.who === 'fixed' && view.kept) ? (
       <p className="movement-spot muted">
         {spotLine(view, 'off')}
@@ -197,6 +200,7 @@ function SpotLine({
           view.who === 'fixed' &&
           view.kept &&
           link(SPOT_WORDS.removeIt, () => spot.onBack(type))}
+        {lost && !drawing && <span className="movement-spot-note"> · {SPOT_WORDS.lost}</span>}
         {undone && <span className="movement-spot-note">{SPOT_WORDS.removed}</span>}
         {undone && link(SPOT_WORDS.undo, () => spot.onUndo(type))}
       </p>
