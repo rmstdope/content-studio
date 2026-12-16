@@ -139,6 +139,14 @@ describe('where a take of an image Bring all has still to bring stands', () => {
     })
   })
 
+  it('keeps a picture of another shape old when the upscaler it needs is not there', () => {
+    const brought = JSON.stringify({ w: 512, h: 640 })
+    expect(stand({ there: true, brought, size: small }, join(dir, 'none'))).toEqual({
+      look: 'old',
+      reshaped: true,
+    })
+  })
+
   it('still waits for an upscaler that is not there', () => {
     expect(stand({ there: false, size: small }, join(dir, 'none'))).toEqual({
       look: 'missing',
