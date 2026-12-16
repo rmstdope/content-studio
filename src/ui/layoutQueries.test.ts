@@ -53,9 +53,16 @@ describe('the page column holds no fixed overlay (as-4rfy)', () => {
   it('draws every fixed-position overlay through Overlay, since the column is a container and would become its containing block', () => {
     const fixed = [...css.matchAll(/\n(\.[a-z-]+) \{\n  position: fixed;/g)].map((m) => m[1])
     // .why-tip is portalled by WhyTip itself.
-    expect(fixed.sort()).toEqual(['.modal-back', '.scene-leave-backdrop', '.toast', '.why-tip'])
+    expect(fixed.sort()).toEqual([
+      '.look-full',
+      '.modal-back',
+      '.scene-leave-backdrop',
+      '.toast',
+      '.why-tip',
+    ])
     for (const file of [
       './features/audition/ShortlistBoard.tsx',
+      './features/images/useFullScreenLook.tsx',
       './features/music/MoveTakeDialog.tsx',
       './features/scenes/LeaveDialog.tsx',
     ]) {

@@ -8,6 +8,7 @@ import type { ImageRow, PatchRow } from '../../../core/images'
 import { cssLength, valuesInEveryWindow } from '../../../../test/stylesheet'
 
 import { drawnSize, SAME_SIZE } from '../../../../test/pictureSize'
+import { fakeFullScreen } from '../../../../test/fullScreen'
 import { unregisterDom } from '../../../../test/dom'
 import { settle } from '../../../../test/settle'
 
@@ -624,7 +625,7 @@ describe('an open patch with takes', () => {
     expect(button(host, 'Drop')).not.toBeUndefined()
     expect(button(host, 'Un-choose')).toBeUndefined()
     expect(text(host.querySelector('.patch-keys'))).toBe(
-      '← → take · C choose · D drop · S patch off/on · ⌘A whole picture',
+      '← → take · C choose · D drop · S patch off/on · ⌘A whole picture · F full screen',
     )
   })
 
@@ -1147,7 +1148,9 @@ describe('marking the whole picture on a patch (as-bt1m.2)', () => {
     const { host } = await render([patchRow('a')], none)
     await open(host)
     expect(text(button(host, LINK)!.nextElementSibling)).toBe('Ctrl+A')
-    expect(text(host.querySelector('.patch-keys'))).toEndWith('· Ctrl+A whole picture')
+    expect(text(host.querySelector('.patch-keys'))).toEndWith(
+      '· Ctrl+A whole picture · F full screen',
+    )
     expect(await chord(document.body, 'a', 'metaKey')).toBe(false)
     expect(await chord(document.body, 'a', 'ctrlKey')).toBe(true)
     expect(markStyle(host)).toEqual(WHOLE)
@@ -2257,5 +2260,83 @@ describe('a patch take action while the studio is stopped', () => {
     await act(async () => button(host, 'Stop')!.click())
     await settle()
     expect(errors(host)).toEqual([stopped])
+  })
+})
+
+describe('the Patches tab’s picture in full screen (as-zz1t)', () => {
+  const full = async () => {
+    const screen = fakeFullScreen()
+    cleanups.push(screen.restore)
+    const press = (name: string) => key(document.body, name)
+    await press('f')
+    const overlay = () => document.querySelector('.look-full')
+    const pictures = () =>
+      [...(overlay()?.querySelectorAll('img') ?? [])].map((i) =>
+        i.getAttribute('src')!.replace(/\?.*/, ''),
+      )
+    const name = () => overlay()?.querySelector('.look-full-name')?.textContent ?? null
+    return { press, overlay, pictures, name }
+  }
+  const takes =
+    (over: Partial<PatchWorkView> = {}, more: ViewOver = {}) =>
+    () =>
+      view([work('a', { takes: [takeOf(1), takeOf(2, { chosen: true })], ...over })], more)
+
+  it('shows the patch over its take with the mark, and steps without marking anew', async () => {
+    const { host, sent } = await render([patchRow('a')], takes())
+    await open(host)
+    const screen = await full()
+    expect(screen.pictures()).toEqual([
+      '/api/images/inn/takes/3/game',
+      '/api/images/inn/patches/a/takes/2/game',
+    ])
+    expect(screen.name()).toBe('Take 2')
+    await screen.press('ArrowLeft')
+    expect(screen.name()).toBe('Take 1')
+    expect(heading(host)).toStartWith('Looking at Take 1')
+    await screen.press('c')
+    await screen.press('d')
+    expect(sent.filter((s) => s.method !== 'GET' && !s.path.endsWith('/seen'))).toEqual([])
+  })
+
+  it('says the patch is off when it is, and keeps the dashed mark', async () => {
+    const { host } = await render([patchRow('a')], takes())
+    await open(host)
+    // A press on a take marks its area.
+    await act(async () => thumbs(host)[1]!.click())
+    await act(async () => button(host, 'Patch off')!.click())
+    const screen = await full()
+    expect(screen.pictures()).toEqual(['/api/images/inn/takes/3/game'])
+    expect(screen.overlay()!.querySelector('.patch-mark')).not.toBeNull()
+    expect(screen.name()).toBe('Take 2 · patch off')
+    // The tab keeps what a screen reader is told; it is not said twice.
+    expect(screen.overlay()!.querySelector('[aria-live]')).toBeNull()
+  })
+
+  it('shows the take the patch goes on while it has no takes', async () => {
+    const { host } = await render([patchRow('a')], () => view([work('a')]))
+    await open(host)
+    const screen = await full()
+    expect(screen.pictures()).toEqual(['/api/images/inn/takes/3/game'])
+    expect(screen.name()).toBe('The chosen take of the image')
+  })
+
+  it('shows the tab’s message for a take not ready', async () => {
+    const { host } = await render(
+      [patchRow('a')],
+      takes({ takes: [takeOf(1, { look: 'bringing' })] }),
+    )
+    await open(host)
+    const screen = await full()
+    expect(screen.pictures()).toEqual([])
+    expect(screen.overlay()!.textContent).toBe("Bringing to the game's look…Take 1")
+  })
+
+  it('does nothing, and does not list F, with no take of the image to patch', async () => {
+    const { host } = await render([patchRow('a')], () => view([work('a')], { take: null }))
+    await open(host)
+    const screen = await full()
+    expect(screen.overlay()).toBeNull()
+    expect(text(host)).not.toContain('full screen')
   })
 })

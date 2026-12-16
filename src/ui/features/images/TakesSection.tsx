@@ -53,6 +53,7 @@ import {
   useUnchooseImageTake,
 } from '../../api'
 import { TakeMarks } from './TakeMarks'
+import { LookMessage, useFullScreenLook } from './useFullScreenLook'
 import { Confirm } from '../../components/Confirm'
 import { off } from '../../off'
 import { MenuFace } from '../../components/MenuFace'
@@ -78,7 +79,7 @@ import { routeHref } from '../../route'
 import { CopyImageDialog } from './CopyImageDialog'
 import { PendingThumb } from './PendingThumb'
 import { useFailedTakeNews } from './useFailedTakeNews'
-import { TakePicture, gameSource, modelSource, type Showing } from './TakePicture'
+import { TakePicture, gameSource, modelSource, type Showing, gameShown } from './TakePicture'
 import { scrollWithin } from '../../scrollWithin'
 
 /** How many takes the count menu starts on. */
@@ -197,6 +198,7 @@ export function TakesSection({
   const seen = useMarkImageTakeSeen(id)
   const client = useQueryClient()
   const view = query.data
+  const fullScreen = useFullScreenLook(active)
   const [right, setRight] = useState<number | null>(null)
   const [wasChosen, setWasChosen] = useState<number | null>(null)
   const [count, setCount] = useState(STARTING_COUNT)
@@ -545,6 +547,35 @@ export function TakesSection({
     }
   }
 
+  // Full screen shows the take compared, or the chosen one while it is the only one.
+  const looked = rightTake ?? chosen
+  const lookedGame =
+    looked &&
+    (showing === 'model'
+      ? { src: modelSource(id, looked) }
+      : gameShown(id, looked, row, lookError, !rightTake, choose.isPending, saved))
+  const look =
+    looked && lookedGame
+      ? {
+          name: `Take ${looked.n}`,
+          view:
+            lookedGame.src !== null ? (
+              <img
+                className="look-full-fit"
+                src={lookedGame.src}
+                alt={`Take ${looked.n}`}
+                draggable={false}
+              />
+            ) : (
+              <LookMessage error={lookedGame.error} text={lookedGame.message} />
+            ),
+        }
+      : null
+  const lookStep = (by: -1 | 1) => {
+    const next = stepRight(strip, onRight, by)
+    if (next !== null) compare(next)
+  }
+
   const controls = (
     <>
       <MenuFace text={imageShortEntry(model, figures)}>
@@ -692,6 +723,12 @@ export function TakesSection({
                 </label>
                 <span className="faint small">
                   <kbd>←</kbd> <kbd>→</kbd> takes · <kbd>C</kbd> choose · <kbd>D</kbd> drop
+                  {look && (
+                    <>
+                      {' '}
+                      · <kbd>F</kbd> full screen
+                    </>
+                  )}
                 </span>
               </div>
             )}
@@ -962,6 +999,7 @@ export function TakesSection({
           </div>
         </section>
       </div>
+      {fullScreen(look, lookStep)}
     </>
   )
 }

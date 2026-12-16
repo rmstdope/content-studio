@@ -5,6 +5,7 @@ import { wholeKeyText } from '../../wholeMark'
 import { useAfterSaved } from '../../useAfterSaved'
 import { useJobOpen } from './ImageJobTabs'
 import { FitPicture } from './FitPicture'
+import { LookBox, LookMessage, useFullScreenLook } from './useFullScreenLook'
 import { ChangeBadge, ChangeNote } from './MarkTag'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
@@ -63,7 +64,7 @@ import {
   takeCountText,
 } from '../../imagesText'
 import { gameSpace, modelSpace, type PatchSpace } from '../../patchGameSpace'
-import { tag } from './TakePicture'
+import { gameWaitText, tag } from './TakePicture'
 import { failureLine, progressOf } from '../../musicTakesText'
 import { imageTimeLeftText } from '../../imageTakesText'
 import { closeUp, closeUpBox, closeUpLayer } from '../../patchCloseUp'
@@ -274,6 +275,7 @@ export function PatchWorkbench({
   const makeButton = useRef<HTMLButtonElement>(null)
   const backButton = useRef<HTMLButtonElement>(null)
   const markOn = useWorkbenchMark()
+  const fullScreen = useFullScreenLook(jobOpen)
   // ⌘A is heard anywhere on the page, but only while this tab is the open one.
   const markKeys = useDocumentKeys(jobOpen)
   const thumbs = useRef(new Map<number, HTMLButtonElement>())
@@ -445,6 +447,10 @@ export function PatchWorkbench({
     if (stack && stack.kind !== 'on') return
     marking.wholeKey(event)
   }
+  const stepTake = (by: -1 | 1) => {
+    const next = stepRight(strip, lookingAt, by)
+    if (next !== null) setLooking(next)
+  }
   const onKeyDown = (event: React.KeyboardEvent) => {
     const target = event.target
     if (event.metaKey || event.ctrlKey || event.altKey) return
@@ -457,8 +463,7 @@ export function PatchWorkbench({
     // The question open, the keys are heard and do nothing.
     if (asking) return
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-      const next = stepRight(strip, lookingAt, event.key === 'ArrowLeft' ? -1 : 1)
-      if (next !== null) setLooking(next)
+      stepTake(event.key === 'ArrowLeft' ? -1 : 1)
       return
     }
     const key = event.key.toLowerCase()
@@ -479,7 +484,6 @@ export function PatchWorkbench({
   /** What a take was painted on, by title: a take of the patch underneath, or null for the image's take. */
   const onOf = (t: PatchTakeView) =>
     t.under ? { title: titleOf(t.under.patch), n: t.under.n } : null
-  const blocked = stack && stack.kind !== 'on' ? stack : null
   const onTopQ = onTop ? onTopQuestion(imageRow, patchId, onTop, chosenN) : null
   const row =
     onTop && onTopQ ? (
@@ -614,43 +618,66 @@ export function PatchWorkbench({
       </div>
     )
 
+  const blocked = stack && stack.kind !== 'on' ? stack : null
+  // The game's version of the take looked at, while it is not there to lay over the picture.
+  const notShown =
+    game && (lookError !== null || shown?.look === 'bringing' || shown?.look === 'missing')
+      ? (lookError ?? gameWaitText(shown!.look))
+      : null
+  const layers = (
+    <>
+      <img
+        className="patch-take"
+        src={sources.base}
+        alt="The chosen take of the image"
+        draggable={false}
+      />
+      {sources.lower.map((src) => (
+        <img key={src} className="patch-over" src={src} alt="" draggable={false} />
+      ))}
+      {overlaid && sources.patch(overlaid.n, overlaid.look) && (
+        <img
+          className="patch-over"
+          src={sources.patch(overlaid.n, overlaid.look)!}
+          alt={`Take ${overlaid.n}`}
+          draggable={false}
+        />
+      )}
+    </>
+  )
+  const pixels = game ? ({ imageRendering: 'pixelated' } as CSSProperties) : undefined
+  const look = blocked
+    ? null
+    : {
+        name: shown
+          ? `Take ${shown.n}${showing ? '' : ' · patch off'}`
+          : chosenTakeLabel(stack?.kind === 'on' ? stack.under : []),
+        view:
+          notShown !== null ? (
+            <LookMessage text={notShown} error={lookError !== null} />
+          ) : (
+            <LookBox shape={space}>
+              <div className="patch-stage" style={pixels}>
+                {layers}
+                {marking.seen}
+              </div>
+            </LookBox>
+          ),
+      }
+
   const picture = (
     <>
       <FitPicture className="patch-picture" shape={space} take={take} game={view.game}>
-        {game && (lookError !== null || shown?.look === 'bringing' || shown?.look === 'missing') ? (
+        {notShown !== null ? (
           <div
             className={`look-empty${lookError !== null ? ' look-empty-err' : ''}`}
             role={lookError !== null ? 'alert' : 'status'}
           >
-            {lookError !== null
-              ? lookError
-              : shown?.look === 'missing'
-                ? "Not brought to the game's look yet."
-                : "Bringing to the game's look…"}
+            {notShown}
           </div>
         ) : (
-          <div
-            className="patch-stage"
-            style={game ? ({ imageRendering: 'pixelated' } as CSSProperties) : undefined}
-            {...marking.stage}
-          >
-            <img
-              className="patch-take"
-              src={sources.base}
-              alt="The chosen take of the image"
-              draggable={false}
-            />
-            {sources.lower.map((src) => (
-              <img key={src} className="patch-over" src={src} alt="" draggable={false} />
-            ))}
-            {overlaid && sources.patch(overlaid.n, overlaid.look) && (
-              <img
-                className="patch-over"
-                src={sources.patch(overlaid.n, overlaid.look)!}
-                alt={`Take ${overlaid.n}`}
-                draggable={false}
-              />
-            )}
+          <div className="patch-stage" style={pixels} {...marking.stage}>
+            {layers}
             {marking.drawn}
           </div>
         )}
@@ -816,6 +843,12 @@ export function PatchWorkbench({
           <span className="faint small patch-keys">
             <kbd>←</kbd> <kbd>→</kbd> take · <kbd>C</kbd> choose · <kbd>D</kbd> drop · <kbd>S</kbd>{' '}
             patch off/on · <kbd>{wholeKeyText()}</kbd> whole picture
+            {look && (
+              <>
+                {' '}
+                · <kbd>F</kbd> full screen
+              </>
+            )}
           </span>
         </div>
       </div>
@@ -903,6 +936,7 @@ export function PatchWorkbench({
           </>
         )}
       </div>
+      {fullScreen(look, stepTake)}
     </div>
   )
 }
