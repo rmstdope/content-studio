@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import type { Look } from '../core/imageLook'
+import type { Look, LookSize } from '../core/imageLook'
 import {
   choiceOn,
   gamePatch,
@@ -89,26 +89,33 @@ export function changePatchBoard<T>(
   })
 }
 
+/** A patch take, as much as making its game version needs. */
+interface PatchTakeAt {
+  root: string
+  image: string
+  patch: string
+  base: number
+  n: number
+  /** What the take was painted over (the take's `under`). */
+  under?: { patch: string; n: number } | undefined
+}
+
+/** What a patch's picture is made again with when the stored version has not the size asked for. */
+export interface PatchMaker {
+  look: Look
+  upscaler: Upscaler
+}
+
 /**
- * Makes a patch take's game version: the image take it was painted on and the take's picture,
- * both upscaled when smaller than the listed size and brought to the look, keeping the dots that
- * differ round the patch (`gamePatch`). Writes it beside the take
- * and returns the PNG, or the sentence saying why not ('missing' when a picture is gone). A write
- * that is refused is a `WriteRefused`, which the caller answers.
+ * Makes a patch take's game version at `size`: the image take it was painted on and the take's
+ * picture, both upscaled when smaller than that and brought to the look, keeping the dots that
+ * differ round the patch (`gamePatch`). Returns the PNG, or the sentence saying why not
+ * ('missing' when a picture is gone). Nothing is written.
  */
-export async function renderPatchGame(
-  where: {
-    root: string
-    image: string
-    patch: string
-    base: number
-    n: number
-    /** What the take was painted over (the take's `under`). */
-    under?: { patch: string; n: number } | undefined
-  },
-  look: Look,
-  size: { width: number; height: number },
-  upscaler: Upscaler,
+async function makePatchGame(
+  where: PatchTakeAt,
+  { look, upscaler }: PatchMaker,
+  size: LookSize,
 ): Promise<Uint8Array | { error: string }> {
   const { root, image, patch, base, n, under } = where
   let take: Pixels
@@ -119,19 +126,83 @@ export async function renderPatchGame(
   } catch {
     return { error: 'missing' }
   }
-  let png: Uint8Array
   try {
     const patchPixels = decodePng(picture)
     const sources = {
       take: await enlargeFor(upscaler, take, size),
       painted: await enlargeFor(upscaler, layerPatch(take, patchPixels), size),
     }
-    png = encodeTransparentPng(gamePatch(take, patchPixels, look, size, sources))
+    return encodeTransparentPng(gamePatch(take, patchPixels, look, size, sources))
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) }
   }
-  await writeOrRefuse(root, patchGameOf(image, patch, n), png)
+}
+
+/**
+ * Makes a patch take's game version at the listed `size` (`makePatchGame`) and writes it beside
+ * the take. A write that is refused is a `WriteRefused`, which the caller answers.
+ */
+export async function renderPatchGame(
+  where: PatchTakeAt,
+  look: Look,
+  size: LookSize,
+  upscaler: Upscaler,
+): Promise<Uint8Array | { error: string }> {
+  const png = await makePatchGame(where, { look, upscaler }, size)
+  if (!('error' in png)) {
+    await writeOrRefuse(where.root, patchGameOf(where.image, where.patch, where.n), png)
+  }
   return png
+}
+
+/** Whether two pictures are as wide and as high as each other. */
+export const sameSize = (a: LookSize, b: LookSize) => a.width === b.width && a.height === b.height
+
+/**
+ * The size of the picture the game gets for an image, which its patches' pictures must have too
+ * (as-k09m): that of `picture`, the one being written, else of the one in the clips folder, and
+ * the listed size when the game has none. The listed size may be another until Bring all.
+ */
+export async function gamePictureSize(
+  root: string,
+  clips: string,
+  row: Pick<ImageRow, 'id' | 'width' | 'height'>,
+  picture?: Uint8Array,
+): Promise<LookSize> {
+  const png = picture ?? (await readablePng(resolveInRoot(root, join(clips, `${row.id}.png`))))
+  const { width, height } = png ? pngSize(png) : row
+  return { width, height }
+}
+
+/**
+ * A patch take's picture at `size`: its stored game version when that has it, else made again
+ * and not stored (the stored one stays at the listed size). Null when there is no stored version
+ * of that size and no `maker`.
+ */
+export async function patchPictureAt(
+  where: PatchTakeAt,
+  size: LookSize,
+  maker: PatchMaker | null,
+): Promise<Uint8Array | null | { error: string }> {
+  const { root, image, patch, n } = where
+  // A stored picture that cannot be decoded counts as gone: the game never gets a broken one.
+  const stored = await readablePng(resolveInRoot(root, patchGameOf(image, patch, n)))
+  if (stored && sameSize(pngSize(stored), size)) return stored
+  return maker && (await makePatchGame(where, maker, size))
+}
+
+/** `patchPictureAt` for a take in the game by its number on the patch's board; null when not. */
+async function boardPicture(
+  { root, image, patch, base, n }: PatchTakeAt,
+  board: PatchBoard,
+  size: LookSize,
+  maker: PatchMaker | null,
+): Promise<Uint8Array | null> {
+  // A take with no readable game version is not in the game.
+  if (!(await readablePng(resolveInRoot(root, patchGameOf(image, patch, n))))) return null
+  const under = board.takes.find((t) => t.n === n)?.under
+  const png = await patchPictureAt({ root, image, patch, base, n, under }, size, maker)
+  return png && !('error' in png) ? png : null
 }
 
 /**
@@ -166,7 +237,9 @@ export async function laidPicture(
 
 /**
  * The patches the game gets with take `base` of the image: those with a take in the game on it
- * (`inGame`) whose game version is stored. Returns the manifest's entries in patch id order (empty
+ * (`inGame`) whose game version is stored, each at the size of the image's picture (`picture`
+ * when one is being written, else the one in the clips folder): made again with `maker` when the
+ * stored version has another, and left out when it cannot be. Returns the manifest's entries in patch id order (empty
  * when there are none) and the pictures to write for them, each its path in the clips folder (one
  * name per patch is shared by every take of the image) and its stored game version; nothing is
  * written, so the caller writes them together with the manifest.
@@ -175,22 +248,24 @@ export async function patchesInGame(
   image: {
     root: string
     clips: string
-    row: Pick<ImageRow, 'id' | 'patches'>
+    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height'>
   },
   base: number,
+  { picture, maker = null }: { picture?: Uint8Array | null; maker?: PatchMaker | null } = {},
 ): Promise<{ entries: Record<string, ManifestPatch>; pictures: [string, Uint8Array][] }> {
   const { root, clips, row } = image
   const entries: Record<string, ManifestPatch> = {}
   const pictures: [string, Uint8Array][] = []
   const boards = await boardsOf(root, row)
+  const size = await gamePictureSize(root, clips, row, picture ?? undefined)
   for (const patch of [...row.patches].sort((a, b) => a.id.localeCompare(b.id))) {
     const board = boards[patch.id]
     if (!board) continue
     const n = board.inGame[String(base)]
     // A patch on top of another is in the game only while it lies on what is underneath.
     if (n === undefined || !choiceOn(row.patches, boards, patch.id, base)?.valid) continue
-    // A stored picture that cannot be decoded counts as gone: the game never gets a broken one.
-    const png = await readablePng(resolveInRoot(root, patchGameOf(row.id, patch.id, n)))
+    const at = { root, image: row.id, patch: patch.id, base, n }
+    const png = await boardPicture(at, board, size, maker)
     if (!png) continue
     const file = patchClipName(row.id, patch.id)
     pictures.push([join(clips, file), png])
@@ -230,30 +305,34 @@ async function boardsOf(
 /**
  * What a change of a patch's chosen take does to the patches lying on top of it (as-evwv): given
  * its board as it will be, those that still lie on what is underneath, with their pictures
- * written to the clips folder from their stored game versions, and those that no longer do and
- * must leave the manifest.
+ * written to the clips folder at the size of the image's picture there (from their stored game
+ * versions, or made again with `maker`), and those that no longer do and must leave the
+ * manifest.
  */
 export async function restack(
   image: {
     root: string
     clips: string
-    row: Pick<ImageRow, 'id' | 'patches'>
+    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height'>
   },
   base: number,
   patch: string,
   board: PatchBoard,
+  maker: PatchMaker | null,
 ): Promise<{ add: Record<string, ManifestPatch>; gone: string[] }> {
   const { root, clips, row } = image
   const boards = { ...(await boardsOf(root, row)), [patch]: board }
   const add: Record<string, ManifestPatch> = {}
   const gone: string[] = []
+  const size = await gamePictureSize(root, clips, row)
   for (const on of row.patches) {
     const stack = stackOf(row.patches, on.id)
     if (!stack.ok || !stack.under.some((u) => u.id === patch)) continue
-    const n = boards[on.id]?.inGame[String(base)]
+    const above = boards[on.id]
+    const n = above?.inGame[String(base)]
     const png =
-      n !== undefined && choiceOn(row.patches, boards, on.id, base)?.valid
-        ? await readablePng(resolveInRoot(root, patchGameOf(row.id, on.id, n)))
+      above && n !== undefined && choiceOn(row.patches, boards, on.id, base)?.valid
+        ? await boardPicture({ root, image: row.id, patch: on.id, base, n }, above, size, maker)
         : null
     if (!png) {
       gone.push(on.id)

@@ -468,6 +468,11 @@ export function createImageTakes({
           : await patchesInGame(
               { root: found.root, clips: found.config.clips, row: found.row },
               take,
+              {
+                // The picture written with this change, if one is: the patches take its size.
+                picture: next ? png : null,
+                maker: found.look && { look: found.look, upscaler },
+              },
             )
       const patches: Record<string, ManifestPatch> = inGame.entries
       // A patch the game stopped asking for stays in the list, as the image's own entry would.
