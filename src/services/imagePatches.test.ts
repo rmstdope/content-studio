@@ -50,34 +50,40 @@ const inn = {
   id: 'inn',
   title: 'Inn',
   text: 'a low inn',
-  width: 320,
-  height: 200,
+  width: 160,
+  height: 100,
   patches: [
     { id: 'door', title: 'The door', text: 'the door is gone' },
     { id: 'sign', title: 'The sign', text: 'the sign is new' },
   ],
 }
-const area = { x: 64, y: 64, width: 128, height: 128 }
+const area = { x: 32, y: 32, width: 64, height: 64 }
 const LOCK = 'content-studio/images/lock.json'
 const TAKE = 'content-studio/cache/image-takes/inn/3.png'
 const FOLDER = 'content-studio/cache/image-patches/inn/door'
 const BOARD = `${FOLDER}/board.json`
 const MANIFEST = 'web/images/manifest.json'
-const gameManifest = { inn: { file: 'inn.png', width: 320, height: 200 } }
+const gameManifest = { inn: { file: 'inn.png', width: 160, height: 100 } }
 
 const lock = {
   inn: {
     model: 'flux2-klein-4b',
     seed: 7,
     take: 3,
-    inputs: { text: 'a low inn', width: 320, height: 200 },
+    inputs: { text: 'a low inn', width: 160, height: 100 },
   },
 }
 
-/** Writes a take's picture, 256 pixels square, at `path` in the project at `root`. */
-function writeTake(root: string, path: string) {
+/**
+ * The side of a take's square picture: small, since decoding, matching and encoding it is what a
+ * test here costs. A test of what the studio keeps of an edit, in pixels, asks for a larger one.
+ */
+const TAKE_SIDE = 128
+
+/** Writes a take's picture, `side` pixels square, at `path` in the project at `root`. */
+function writeTake(root: string, path: string, side = TAKE_SIDE) {
   mkdirSync(dirname(join(root, path)), { recursive: true })
-  writeFileSync(join(root, path), fakePng(256, 256, 9))
+  writeFileSync(join(root, path), fakePng(side, side, 9))
 }
 
 /** A studio project whose image `inn` has take 3 chosen and its picture there, unless told otherwise. */
@@ -94,6 +100,7 @@ function setup({
   manifest,
   now,
   list = inn as object,
+  takeSide = TAKE_SIDE,
 }: {
   chosen?: boolean
   picture?: boolean
@@ -110,6 +117,8 @@ function setup({
   now?: () => number
   /** The image as the game lists it, in place of the inn with its two patches. */
   list?: object
+  /** The side of the chosen take's picture. */
+  takeSide?: number
 } = {}) {
   const root = tempRepo({
     'content-studio.json': projectJson({ images }),
@@ -117,7 +126,7 @@ function setup({
     ...(chosen ? { [LOCK]: lock, [MANIFEST]: gameManifest } : {}),
     ...(manifest === undefined ? {} : { [MANIFEST]: manifest }),
   })
-  if (picture) writeTake(root, TAKE)
+  if (picture) writeTake(root, TAKE, takeSide)
   const file = join(root, 'content-studio.json')
   const requests: ImageRequest[] = []
   const generator: ImageGenerator = {
@@ -222,8 +231,8 @@ describe('takes of a declared patch', () => {
     expect(requests).toEqual([
       {
         prompt: 'the door is gone',
-        width: 256,
-        height: 256,
+        width: 128,
+        height: 128,
         seed: 11,
         model: 'klein',
         editing: join(root, FOLDER, 'editing-1.png'),
@@ -289,11 +298,12 @@ describe('takes of a declared patch', () => {
     expect(decodePng(sentPixels!).data).toEqual(cropPixels(take, window).data)
     // Matched to the take, the drift is no change at all: the take shows everywhere.
     const png = decodePng(new Uint8Array(readFileSync(join(root, FOLDER, '1.png'))))
-    for (let i = 3; i < png.data.length; i += 4) expect(png.data[i]).toBe(0)
+    expect(png.data.findIndex((v, i) => i % 4 === 3 && v !== 0)).toBe(-1)
   })
 
   it('shows no step of colour where a kept object crosses the edge of the mark', async () => {
     const { root, file, patches, work } = setup({
+      takeSide: 256,
       makes: (request) => {
         const sent = decodePng(new Uint8Array(readFileSync(request.editing!)))
         // The model drifts everything by 25, then paints an object from inside the mark to well outside it.
@@ -320,6 +330,7 @@ describe('takes of a declared patch', () => {
 
   it('keeps an object the edit painted past the mark whole, and the rest of the take as it was', async () => {
     const { root, file, patches, work } = setup({
+      takeSide: 256,
       makes: (request) => {
         const sent = decodePng(new Uint8Array(readFileSync(request.editing!)))
         // The window starts 4 pixels in: the object runs from inside the mark to well outside it.
@@ -342,6 +353,7 @@ describe('takes of a declared patch', () => {
 
   it('tells the box round what a take keeps, past the mark for an object grown beyond it', async () => {
     const { root, file, patches, work } = setup({
+      takeSide: 256,
       makes: (request) => {
         const sent = decodePng(new Uint8Array(readFileSync(request.editing!)))
         for (let y = 106; y < 136; y++) {
@@ -363,7 +375,7 @@ describe('takes of a declared patch', () => {
   })
 
   it('follows a take’s file when it changes, and falls back to none when it cannot be read', async () => {
-    const { root, file, patches, work } = setup()
+    const { root, file, patches, work } = setup({ takeSide: 256 })
     await patches.make(file, 'inn', 'door', { count: 1, area })
     expect((await work()).takes[0]!.kept).toBeNull()
     expect((await work()).takes[0]!.changed).toBe('nothing')
@@ -464,7 +476,7 @@ describe('takes of a declared patch', () => {
     expect(file1).toBe(join(root, FOLDER, '1.png'))
     const png = new Uint8Array(readFileSync(file1!))
     expect(png[25]).toBe(6)
-    expect([decodePng(png).width, decodePng(png).height]).toEqual([256, 256])
+    expect([decodePng(png).width, decodePng(png).height]).toEqual([128, 128])
   })
 
   it('never shows a take as of an old look when it is brought to the look while the page reads', async () => {
@@ -532,6 +544,7 @@ describe('takes of a declared patch', () => {
   })
 
   it('matches the colours of the kept area to the take around it before saving', async () => {
+    const area = { x: 64, y: 64, width: 128, height: 128 }
     // Another tone everywhere, and the marked area painted over: the model's own colours.
     const paintedOver = (width: number, height: number) => {
       const pixels = decodePng(fakePng(width, height, 5))
@@ -543,6 +556,7 @@ describe('takes of a declared patch', () => {
       return pixels
     }
     const { root, file, patches, work } = setup({
+      takeSide: 256,
       makes: (request) => encodePng(paintedOver(request.width, request.height)),
     })
     await patches.make(file, 'inn', 'door', { count: 1, area })
@@ -735,17 +749,17 @@ describe('takes of a declared patch', () => {
   })
 
   it('fails an edit that comes back at another size, rather than patching the wrong place', async () => {
-    const { file, patches, work } = setup({ makes: () => fakePng(128, 128, 1) })
+    const { file, patches, work } = setup({ makes: () => fakePng(64, 64, 1) })
     await patches.make(file, 'inn', 'door', { count: 1, area })
     expect(await work()).toMatchObject({
       takes: [],
-      failed: [{ message: 'The edited picture came back at 128 × 128 instead of 256 × 256.' }],
+      failed: [{ message: 'The edited picture came back at 64 × 64 instead of 128 × 128.' }],
     })
   })
 
   it('does not time a patch take that came back wrong or was stopped', async () => {
     let clock = 0
-    const wrong = setup({ makes: () => fakePng(128, 128, 1), now: () => (clock += 3000) })
+    const wrong = setup({ makes: () => fakePng(64, 64, 1), now: () => (clock += 3000) })
     await wrong.patches.make(wrong.file, 'inn', 'door', { count: 1, area })
     await wrong.work()
     expect(existsSync(join(wrong.root, 'content-studio/cache/take-times.json'))).toBe(false)
@@ -1145,7 +1159,7 @@ describe('the game version of a patch', () => {
     await work()
     const png = new Uint8Array(readFileSync(join(root, FOLDER, '1.game.png')))
     expect(png[25]).toBe(6)
-    expect([decodePng(png).width, decodePng(png).height]).toEqual([320, 200])
+    expect([decodePng(png).width, decodePng(png).height]).toEqual([160, 100])
     expect(await patches.gameFile(file, 'inn', 'door', '1')).toBe(join(root, FOLDER, '1.game.png'))
     expect(await patches.gameFile(file, 'inn', 'door', '9')).toBeNull()
     expect(await patches.gameFile(file, 'inn', 'door', '../board')).toBeNull()
@@ -1183,7 +1197,7 @@ describe('a chosen take of a patch reaches the game', () => {
     expect(manifestOf(root)).toEqual({
       inn: {
         ...gameManifest.inn,
-        patches: { door: { file: 'inn.door.png', width: 320, height: 200 } },
+        patches: { door: { file: 'inn.door.png', width: 160, height: 100 } },
       },
     })
     expect(readFileSync(join(root, GAME_PATCH))).toEqual(
@@ -1369,9 +1383,9 @@ function chosenEarlier(root: string, patches: string[] = ['door', 'sign'], at = 
         n,
         seed: n,
         model: 'flux2-klein-4b',
-        width: 256,
-        height: 256,
-        madeFrom: { words: 'a low inn', style: '', width: 320, height: 200 },
+        width: TAKE_SIDE,
+        height: TAKE_SIDE,
+        madeFrom: { words: 'a low inn', style: '', width: 160, height: 100 },
         seen: true,
       })),
     }),
@@ -1631,13 +1645,13 @@ describe('remaking patches on a new take', () => {
   it('brings an area chosen on a take of another size into the pixels of this one', async () => {
     const { root, file, patches, requests, settled } = setup()
     chosenEarlier(root, ['door'], { x: 64, y: 64, width: 192, height: 192 })
-    // The earlier take, twice as large as this one (256), has been dropped from the image board:
+    // The earlier take, twice as large as this one (128), has been dropped from the image board:
     // its patch picture says how large it was.
     const board = join(root, IMAGE_BOARD)
     const boarded = JSON.parse(readFileSync(board, 'utf8'))
     boarded.takes = boarded.takes.filter((t: { n: number }) => t.n !== 2)
     writeFileSync(board, JSON.stringify(boarded))
-    writeFileSync(join(root, FOLDER, '1.png'), fakePng(512, 512, 1))
+    writeFileSync(join(root, FOLDER, '1.png'), fakePng(256, 256, 1))
     const view = (await patches.view(file, 'inn')) as ImagePatchesView
     expect(view.remake.earlier).toEqual({ door: earlierArea })
     await patches.remake(file, 'inn', { count: 1, marks: {} })
@@ -1653,7 +1667,7 @@ describe('remaking patches on a new take', () => {
     chosenEarlier(root, ['door'], { x: 64, y: 64, width: 192, height: 192 })
     const board = join(root, IMAGE_BOARD)
     const was = JSON.parse(readFileSync(board, 'utf8'))
-    Object.assign(was.takes[0], { width: 512, height: 512 })
+    Object.assign(was.takes[0], { width: 256, height: 256 })
     writeFileSync(board, JSON.stringify(was))
     const view = (await patches.view(file, 'inn')) as ImagePatchesView
     expect(view.remake.earlier).toEqual({ door: earlierArea })
