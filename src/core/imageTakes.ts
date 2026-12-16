@@ -311,7 +311,12 @@ export interface LookRunView {
   total: number
   done: number
   /** Images that could not be brought, with why. */
-  failed: { id: string; reason: 'missing' | string }[]
+  failed: {
+    id: string
+    reason: 'missing' | string
+    /** The patches the game does not show for it, by title, without those lying on one of them. */
+    unshown?: string[] | undefined
+  }[]
 }
 
 /** The notices above an act's images as the disk is now, with the run that may be going. */

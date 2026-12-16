@@ -8,13 +8,14 @@ import {
   type PatchArea,
   type Stackable,
 } from '../core/imagePatches'
-import { ImageBoardSchema, type ImageBoard } from '../core/imageTakes'
+import { ImageBoardSchema, ImageManifestSchema, type ImageBoard } from '../core/imageTakes'
 import {
   ImageLockSchema,
   ImageListSchema,
   readImageEditsValue,
   summarizeImages,
   type ChosenEntry,
+  type GameImage,
   type ImageEditsRead,
   type ImageListState,
   type TakeSize,
@@ -35,7 +36,7 @@ import { gameFilePath } from './musicLists'
 import type { LookSize } from '../core/imageLook'
 import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
 import { missingUpscaler, UPSCALER_DIR } from './upscaler'
-import { lostPicture, patchEngineId, shownNow } from './imagePatchGame'
+import { lostFromGame, lostPicture, patchEngineId, shownNow } from './imagePatchGame'
 import { readWithMarks } from './takeEngine'
 
 /** Where an image's takes are cached, one folder per image, `<n>.png` the model's picture and `<n>.game.png` the game's version. */
@@ -256,6 +257,28 @@ export async function readImageEdits(root: string): Promise<ImageEditsOnDisk> {
   return { ...readImageEditsValue(raw, IMAGES_EDITS_FILE), rawStyle }
 }
 
+/** By image id: the chosen patches the game's manifest leaves out, a picture of theirs being gone. */
+async function readPatchLost(
+  root: string,
+  manifestFile: string,
+  images: readonly GameImage[],
+  chosen: Readonly<Record<string, ChosenEntry>>,
+): Promise<Record<string, string[]>> {
+  if (!images.some((image) => image.patches.length)) return {}
+  const manifest = await readResource(root, manifestFile, ImageManifestSchema, [])
+  if (manifest === 'missing' || manifest === 'invalid') return {}
+  const lost: Record<string, string[]> = {}
+  for (const row of images) {
+    const take = chosen[row.id]?.take
+    const entry = manifest[row.id]
+    if (take === undefined || !entry || !row.patches.length) continue
+    const inManifest = (entry.patches ?? {}) as Record<string, unknown>
+    const ids = await lostFromGame({ root, row }, take, inManifest)
+    if (ids.length) lost[row.id] = ids
+  }
+  return lost
+}
+
 /**
  * The Images pages of a project, read fresh from disk. Null without an `images` section. Broken
  * files are added to `problems` and left out; a missing list is not a problem, the game has not
@@ -298,6 +321,9 @@ export async function readImages(
   }
   const styleLook = styleLookOf(edits)
   const listed = lists.flatMap((list) => (list.state.status === 'ok' ? list.state.images : []))
+  const patchLost = chosen.read
+    ? await readPatchLost(root, images.manifest, listed, chosen.entries)
+    : {}
   const upscalerMissing = ([2, 4] as const).filter((f) => missingUpscaler(upscalerDir, f) !== null)
   const takes = await readTakeLooks(root, listed, chosen, upscalerMissing)
   const summary = summarizeImages({
@@ -312,6 +338,7 @@ export async function readImages(
         ),
       ),
     )),
+    patchLost,
     gameFiles,
     look: styleLook.look,
     lookError: styleLook.error,

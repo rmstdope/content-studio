@@ -288,6 +288,27 @@ export async function setAsideOn(
 }
 
 /**
+ * The patches chosen on take `base` of the image that the game's manifest entry (`inManifest`)
+ * leaves out because a picture they are made from is gone.
+ */
+export async function lostFromGame(
+  image: { root: string; row: { id: string; patches: readonly Stackable[] } },
+  base: number,
+  inManifest: Readonly<Record<string, unknown>>,
+): Promise<string[]> {
+  const { root, row } = image
+  const boards = await boardsOf(root, row)
+  const lost: string[] = []
+  for (const { id } of row.patches) {
+    if (id in inManifest || !choiceOn(row.patches, boards, id, base)?.valid) continue
+    const n = boards[id]!.inGame[String(base)]
+    const take = boards[id]!.takes.find((t) => t.n === n)
+    if (take && (await lostPicture(root, row.id, boards, id, take))) lost.push(id)
+  }
+  return lost
+}
+
+/**
  * The picture a patch take is made from that is gone: the image's take it is painted on
  * (`image`), or that of a patch (its own, or one it lies on); null when all are there.
  */
@@ -331,7 +352,7 @@ export function shownNow(
 /** The boards of an image's patches that can be read, by patch id. */
 export async function boardsOf(
   root: string,
-  row: Pick<ImageRow, 'id' | 'patches'>,
+  row: { id: string; patches: readonly { id: string }[] },
 ): Promise<Record<string, PatchBoard>> {
   const boards: Record<string, PatchBoard> = {}
   for (const patch of row.patches) {

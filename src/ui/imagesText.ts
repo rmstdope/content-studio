@@ -393,15 +393,41 @@ export function upscaleNoticeText(count: number, missing: boolean): { head: stri
       }
 }
 
-/** The notice when some images could not be brought: what was done, and why the rest could not be. */
+/**
+ * The notice when some images could not be brought: what was done, and why the rest could not be.
+ * One that left patches out of the game says so in place of its old look staying.
+ */
 export function bringFailureText(
   total: number,
-  failed: { reason: string }[],
+  failed: { reason: string; unshown?: string[] | undefined }[],
 ): { head: string; rest: string } {
+  const unshown = [...new Set(failed.flatMap((f) => f.unshown ?? []))]
+  const kept = failed.filter((f) => !f.unshown?.length).length
+  const stays =
+    kept === 0
+      ? ''
+      : kept === failed.length
+        ? ` ${kept === 1 ? 'Its' : 'Their'} old look stays until you make new takes.`
+        : ` The ${kept === 1 ? 'other keeps its' : 'others keep their'} old look until you make new takes.`
   return {
     head: `Brought ${total - failed.length} of ${total} images to the new look.`,
-    rest: `${failed.length} couldn't be: ${bringReasons(failed)}. ${failed.length === 1 ? 'Its' : 'Their'} old look stays until you make new takes.`,
+    rest: `${failed.length} couldn't be: ${bringReasons(failed)}.${stays}${
+      unshown.length ? ` ${unshownSentence(unshown)}` : ''
+    }`,
   }
+}
+
+/**
+ * That the game does not show these patches (by title), a picture of theirs being gone, and what
+ * brings them back.
+ */
+export function unshownSentence(titles: readonly string[]): string {
+  const one = titles.length === 1
+  const named = titles.map((title) => `“${title}”`)
+  const list = one ? named[0]! : `${named.slice(0, -1).join(', ')} or ${named.at(-1)}`
+  return `The game does not show the ${one ? 'patch' : 'patches'} ${list}, nor any patch lying on ${
+    one ? 'it' : 'them'
+  }, until you choose ${one ? 'a new take of it' : 'new takes of them'}.`
 }
 
 /** Why the images of a run could not be brought, each reason said once. */

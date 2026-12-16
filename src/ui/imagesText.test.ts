@@ -52,6 +52,7 @@ import {
   setAsideDropSentence,
   setAsideSentence,
   setAsideTitle,
+  unshownSentence,
 } from './imagesText'
 import { piecesText, type Change, type Piece } from '../core/whatChanged'
 import type { SetAsideQuestion } from '../core/imagePatches'
@@ -176,6 +177,35 @@ describe('the game’s look words', () => {
       head: 'Brought 2 of 3 images to the new look.',
       rest: `1 couldn't be: the model's picture of its patch "Bread taken" is missing. Its old look stays until you make new takes.`,
     })
+  })
+})
+
+describe('a patch the game does not show (as-aj5u)', () => {
+  const missing = `the model's picture of its patch "Bread taken" is missing`
+  const said =
+    'The game does not show the patch “Bread taken”, nor any patch lying on it, until you choose a new take of it.'
+
+  it('is said in place of an old look that stays', () => {
+    expect(bringFailureText(1, [{ reason: missing, unshown: ['Bread taken'] }]).rest).toBe(
+      `1 couldn't be: ${missing}. ${said}`,
+    )
+  })
+
+  it('keeps the old-look sentence for the images that do keep it', () => {
+    expect(
+      bringFailureText(3, [
+        { reason: missing, unshown: ['Bread taken'] },
+        { reason: 'uv is missing' },
+      ]).rest,
+    ).toBe(
+      `2 couldn't be: ${missing}; uv is missing. The other keeps its old look until you make new takes. ${said}`,
+    )
+  })
+
+  it('names several patches together', () => {
+    expect(unshownSentence(['Bread taken', 'Fire out'])).toBe(
+      'The game does not show the patches “Bread taken” or “Fire out”, nor any patch lying on them, until you choose new takes of them.',
+    )
   })
 })
 
