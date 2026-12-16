@@ -27,6 +27,7 @@ import { rightAfterDrop, stepRight } from '../../../core/imageTakes'
 import {
   useChoosePatchTake,
   useDropPatchTake,
+  useImageTakes,
   useMakePatchTakes,
   useMarkPatchTakeSeen,
   useStopPatchTakes,
@@ -65,6 +66,8 @@ import {
 } from '../../imagesText'
 import { gameSpace, modelSpace, type PatchSpace } from '../../patchGameSpace'
 import { gameWaitText, tag } from './TakePicture'
+import { gameWords, otherShape } from '../../gameLook'
+import { GameWait } from './GameLook'
 import { failureLine, progressOf } from '../../musicTakesText'
 import { imageTimeLeftText } from '../../imageTakesText'
 import { closeUp, closeUpBox, closeUpLayer } from '../../patchCloseUp'
@@ -88,11 +91,11 @@ export type PatchStack =
 
 /** Where the pictures of a patch are, as the large view and the close-ups draw them. */
 interface Sources {
-  /** The image's chosen take. */
-  base: string
+  /** The image's chosen take; null when its game picture was made for another shape. */
+  base: string | null
   /** The chosen takes of the patches underneath, bottom first, laid over it. */
   lower: string[]
-  /** A take of the patch laid over it. */
+  /** A take of the patch laid over it; null while there is no picture of it to lay. */
   patch: (n: number, look: PatchTakeView['look']) => string | null
 }
 
@@ -119,7 +122,7 @@ function CloseUp({
   const crop = closeUp(space.place(area), space, kept && space.place(kept))
   const layer = closeUpLayer(crop, space)
   const over = n === null ? null : sources.patch(n, look)
-  if (n !== null && over === null) {
+  if (sources.base === null || (n !== null && over === null)) {
     return <span className="patch-closeup patch-closeup-empty" style={closeUpBox(crop)} />
   }
   return (
@@ -271,11 +274,14 @@ export function PatchWorkbench({
   // A choice or drop asked for by a key and not yet settled: a second press waits for it.
   const changing = useRef(false)
   const heading = useRef<HTMLSpanElement>(null)
+  const gameBox = useRef<HTMLInputElement>(null)
   const unchooseButton = useRef<HTMLButtonElement>(null)
   const makeButton = useRef<HTMLButtonElement>(null)
   const backButton = useRef<HTMLButtonElement>(null)
   const markOn = useWorkbenchMark()
   const fullScreen = useFullScreenLook(jobOpen)
+  // The takes say which game pictures of the image's own were made for another shape.
+  const takesView = useImageTakes(imageId)
   // The patch's keys are heard anywhere on the page, but only while this tab is the open one.
   const pageKeys = useDocumentKeys(jobOpen)
   const thumbs = useRef(new Map<number, HTMLButtonElement>())
@@ -337,10 +343,32 @@ export function PatchWorkbench({
   const version = tag(`${view.lookKey ?? ''}${take.n}`)
   const image = encodeURIComponent(imageId)
   const patch = encodeURIComponent(patchId)
+  // An old game picture of another shape is not shown, on the stage or in a close-up: a mark would
+  // lie beside what it is drawn on.
+  const imageTake =
+    takesView.data && 'takes' in takesView.data
+      ? takesView.data.takes.find((t) => t.n === take.n)
+      : undefined
+  const baseGone = game ? otherShape(imageTake) : null
+  // Until the takes have answered, it is not known whether the picture is of the shape listed now.
+  const baseUnknown = game && takesView.isPending
+  const baseOld = imageTake?.look === 'old' || imageTake?.held === 'old'
+  // The same for the patches underneath, which are laid over it.
+  const lowerGone =
+    game && stack?.kind === 'on'
+      ? stack.under
+          .map((u) =>
+            otherShape(view.patches.find((p) => p.id === u.id)?.takes.find((t) => t.n === u.n)),
+          )
+          .find(Boolean)
+      : null
   const sources: Sources = {
-    base: game
-      ? `/api/images/${image}/takes/${take.n}/game?v=${version}`
-      : `/api/images/${image}/takes/${take.n}`,
+    base: !game
+      ? `/api/images/${image}/takes/${take.n}`
+      : baseUnknown || baseGone || lowerGone
+        ? null
+        : // Its own address for an old picture, so the new one is asked for when it lands.
+          `/api/images/${image}/takes/${take.n}/game?v=${tag(`${view.lookKey ?? ''}${take.n}${baseOld ? 'old' : ''}`)}`,
     lower:
       stack?.kind === 'on'
         ? stack.under.map((u) =>
@@ -352,7 +380,7 @@ export function PatchWorkbench({
     patch: (n, look) =>
       !game
         ? `/api/images/${image}/patches/${patch}/takes/${n}`
-        : look === 'bringing' || look === 'missing'
+        : look === 'bringing' || look === 'missing' || otherShape(takes.find((t) => t.n === n))
           ? null
           : `/api/images/${image}/patches/${patch}/takes/${n}/game?v=${tag(`${view.lookKey ?? ''}${look}${n}`)}`,
   }
@@ -620,14 +648,21 @@ export function PatchWorkbench({
     game && (lookError !== null || shown?.look === 'bringing' || shown?.look === 'missing')
       ? (lookError ?? gameWaitText(shown!.look))
       : null
+  const reshaped =
+    lookError !== null
+      ? null
+      : (baseGone ?? lowerGone ?? (game && showing && shown ? otherShape(shown) : null))
+  const reshapedWords = reshaped && gameWords(reshaped)
   const layers = (
     <>
-      <img
-        className="patch-take"
-        src={sources.base}
-        alt="The chosen take of the image"
-        draggable={false}
-      />
+      {sources.base && (
+        <img
+          className="patch-take"
+          src={sources.base}
+          alt="The chosen take of the image"
+          draggable={false}
+        />
+      )}
       {sources.lower.map((src) => (
         <img key={src} className="patch-over" src={src} alt="" draggable={false} />
       ))}
@@ -648,23 +683,38 @@ export function PatchWorkbench({
         name: shown
           ? `Take ${shown.n}${showing ? '' : ' · patch off'}`
           : chosenTakeLabel(stack?.kind === 'on' ? stack.under : []),
-        view:
-          notShown !== null ? (
-            <LookMessage text={notShown} error={lookError !== null} />
-          ) : (
-            <LookBox shape={space}>
-              <div className="patch-stage" style={pixels}>
-                {layers}
-                {marking.seen}
-              </div>
-            </LookBox>
-          ),
+        view: reshapedWords ? (
+          <LookMessage
+            text={[reshapedWords.title, reshapedWords.detail].filter(Boolean).join(' ')}
+            error={false}
+          />
+        ) : notShown !== null ? (
+          <LookMessage text={notShown} error={lookError !== null} />
+        ) : (
+          <LookBox shape={space}>
+            <div className="patch-stage" style={pixels}>
+              {layers}
+              {marking.seen}
+            </div>
+          </LookBox>
+        ),
       }
 
   const picture = (
     <>
-      <FitPicture className="patch-picture" shape={space} take={take} game={view.game}>
-        {notShown !== null ? (
+      <FitPicture
+        className={reshaped ? 'patch-picture game-wait-frame' : 'patch-picture'}
+        shape={space}
+        take={take}
+        game={view.game}
+      >
+        {reshaped ? (
+          <GameWait
+            state={reshaped}
+            onShowModel={() => onGame(false)}
+            box={() => gameBox.current}
+          />
+        ) : notShown !== null ? (
           <div
             className={`look-empty${lookError !== null ? ' look-empty-err' : ''}`}
             role={lookError !== null ? 'alert' : 'status'}
@@ -861,6 +911,7 @@ export function PatchWorkbench({
           <h3>{takes.length === 0 ? 'Takes' : `Takes · ${takes.length}`}</h3>
           <label className="check">
             <input
+              ref={gameBox}
               type="checkbox"
               checked={game}
               onChange={(event) => onGame(event.target.checked)}

@@ -121,11 +121,13 @@ async function render(
   posted: { status: number; body: unknown } = { status: 200, body: { ok: true } },
   imageRow: RowOver = {},
   tabOpen = true,
+  takes?: () => unknown,
 ) {
   const sent: { method: string; path: string; body: unknown }[] = []
   globalThis.fetch = (async (path: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET'
-    if (method === 'GET') return Response.json(current())
+    if (method === 'GET')
+      return Response.json(takes && path === '/api/images/inn/takes' ? await takes() : current())
     sent.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : null })
     return Response.json(posted.body, { status: posted.status })
   }) as unknown as typeof fetch
@@ -1614,6 +1616,94 @@ describe('what the game gets', () => {
   })
 })
 
+describe('an old game picture made for another shape (as-tcn8)', () => {
+  const wait = (host: Element) => host.querySelector('.patch-picture .game-wait')
+  const box = (host: Element) =>
+    host.querySelector<HTMLInputElement>('.patch-takes input[type=checkbox]')!
+  const sources = (host: Element) =>
+    [...host.querySelectorAll('.patch-bench img')].map((i) => i.getAttribute('src')!.split('?')[0])
+  const open3 = async (
+    base: object,
+    patch: Partial<Marked<PatchWorkView['takes'][number]>> = {},
+  ) => {
+    const made = await render(
+      [patchRow('a')],
+      () => view([work('a', { takes: [takeOf(1, { chosen: true, ...patch })] })]),
+      undefined,
+      {},
+      true,
+      () => ({ ok: true, lookError: null, takes: [{ n: 3, look: 'ready', ...base }] }),
+    )
+    await open(made.host)
+    return made
+  }
+
+  it('shows the message in the picture’s place, with nothing to draw on, and the model’s on asking', async () => {
+    const { host } = await open3({ look: 'old', reshaped: true })
+    expect(text(wait(host)!)).toContain("The game's picture was made for another size.")
+    expect(host.querySelector('.patch-stage')).toBeNull()
+    expect(sources(host)).toEqual([])
+    await act(async () => wait(host)!.querySelector('button')!.click())
+    await settle()
+    expect(box(host).checked).toBe(false)
+    expect(document.activeElement).toBe(box(host))
+    expect(wait(host)).toBeNull()
+    expect(sources(host)).toContain('/api/images/inn/takes/3')
+  })
+
+  it('says it is being brought while the new picture is made', async () => {
+    const { host } = await open3({ look: 'bringing', held: 'old', reshaped: true })
+    expect(text(wait(host)!)).toContain("Bringing to the game's look…")
+    expect(sources(host)).toEqual([])
+  })
+
+  it('does so for a patch take laid over the picture, until it is taken off', async () => {
+    const { host } = await open3({}, { look: 'old', reshaped: true })
+    expect(text(wait(host)!)).toContain("The game's picture was made for another size.")
+    await key(host.querySelector('.patch-bench')!, 's')
+    expect(wait(host)).toBeNull()
+    expect(sources(host)).toContain('/api/images/inn/takes/3/game')
+  })
+
+  it('shows no game picture of the image’s take before the takes have said what it is', async () => {
+    const { host } = await render(
+      [patchRow('a')],
+      () => view([work('a')]),
+      undefined,
+      {},
+      true,
+      () => new Promise(() => {}),
+    )
+    await open(host)
+    expect(sources(host)).toEqual([])
+  })
+
+  it('asks for the picture at a new address once an old one has been brought again', async () => {
+    let look = 'old'
+    const { host, client } = await render(
+      [patchRow('a')],
+      () => view([work('a')]),
+      undefined,
+      {},
+      true,
+      () => ({ ok: true, lookError: null, takes: [{ n: 3, look }] }),
+    )
+    await open(host)
+    const src = () => host.querySelector('img.patch-take')!.getAttribute('src')
+    const old = src()
+    look = 'ready'
+    await act(async () => await client.invalidateQueries({ queryKey: ['image-takes'] }))
+    await settle()
+    expect(src()).not.toBe(old)
+  })
+
+  it('keeps showing an old picture of the same shape', async () => {
+    const { host } = await open3({ look: 'old' })
+    expect(wait(host)).toBeNull()
+    expect(sources(host)).toContain('/api/images/inn/takes/3/game')
+  })
+})
+
 describe('Make pressed straight after typing the words (as-d3b)', () => {
   /** An open patch with an area marked, whose words saves wait until `release` is called. */
   async function typedAndLeft(answer: () => Response) {
@@ -2110,6 +2200,24 @@ describe('a patch on top of another (as-evwv)', () => {
     expect(host.querySelectorAll('.patch-stage img').length).toBe(2)
   })
 
+  it('shows no picture or close-up with an old one of another shape underneath (as-tcn8)', async () => {
+    const { host } = await render(
+      [vines, stick()],
+      () =>
+        view([
+          work('vines', { takes: [takeOf(1, { chosen: true, look: 'old', reshaped: true })] }),
+          work('stick', { takes: [stickTake()], under: [{ id: 'vines', n: 1 }] }),
+        ]),
+      undefined,
+      { chosenTake: 3 },
+    )
+    await openStick(host)
+    expect(text(host.querySelector('.patch-picture .game-wait'))).toContain(
+      "The game's picture was made for another size.",
+    )
+    expect(host.querySelectorAll('.patch-bench img').length).toBe(0)
+  })
+
   it('labels the picture with the chosen take laid in when the patch has no take yet', async () => {
     const { host } = await render(
       [vines, stick()],
@@ -2366,6 +2474,20 @@ describe('the Patches tab’s picture in full screen (as-zz1t)', () => {
     const screen = await full()
     expect(screen.pictures()).toEqual([])
     expect(screen.overlay()!.textContent).toBe("Bringing to the game's look…Take 1")
+  })
+
+  it('says in words that the game’s picture was made for another size (as-tcn8)', async () => {
+    const { host } = await render([patchRow('a')], takes(), undefined, {}, true, () => ({
+      ok: true,
+      lookError: null,
+      takes: [{ n: 3, look: 'old', reshaped: true }],
+    }))
+    await open(host)
+    const screen = await full()
+    expect(screen.pictures()).toEqual([])
+    expect(screen.overlay()!.textContent).toContain(
+      "The game's picture was made for another size. Bring it with the button at the top of the page.",
+    )
   })
 
   it('does nothing, and does not list F, with no take of the image to patch', async () => {

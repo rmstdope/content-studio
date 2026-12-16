@@ -122,8 +122,8 @@ async function render({
       })
     }
     if (path.endsWith('/remake/close')) current = null
-    // The menus ask what a take is timed at; that is not a press.
-    if (!path.endsWith('/take-times'))
+    // The menus ask what a take is timed at, and the workbench reads the takes; neither is a press.
+    if (!path.endsWith('/take-times') && path !== '/api/images/inn/takes')
       sent.push({ path, body: init?.body ? JSON.parse(String(init.body)) : null })
     return Response.json(post.body, { status: post.status })
   }) as unknown as typeof fetch
