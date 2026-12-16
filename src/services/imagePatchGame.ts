@@ -7,6 +7,8 @@ import {
   PatchBoardSchema,
   stackOf,
   type PatchBoard,
+  type PatchTake,
+  type Stackable,
 } from '../core/imagePatches'
 import type { Pixels } from '../core/imagePixels'
 import type { ImageRow, ManifestPatch } from '../core/images'
@@ -285,8 +287,49 @@ export async function setAsideOn(
     .map((patch) => patch.id)
 }
 
+/**
+ * The picture a patch take is made from that is gone: the image's take it is painted on
+ * (`image`), or that of a patch (its own, or one it lies on); null when all are there.
+ */
+export async function lostPicture(
+  root: string,
+  image: string,
+  boards: Readonly<Record<string, PatchBoard | undefined>>,
+  patch: string,
+  take: Pick<PatchTake, 'n' | 'base' | 'under'>,
+): Promise<'image' | { patch: string } | null> {
+  const there = (path: string) => Bun.file(resolveInRoot(root, path)).exists()
+  if (!(await there(`${IMAGE_TAKES_DIR}/${image}/${take.base}.png`))) return 'image'
+  let at: { patch: string; n: number } | undefined = { patch, n: take.n }
+  let under = take.under
+  while (at) {
+    if (!(await there(patchPictureOf(image, at.patch, at.n)))) return { patch: at.patch }
+    at = under
+    under = at && boards[at.patch]?.takes.find((t) => t.n === at!.n)?.under
+  }
+  return null
+}
+
+/**
+ * Whether the game shows this patch take now: the one in the game on the image's chosen take
+ * (`chosen`), and not set aside. Choices made on other takes of the image are not.
+ */
+export function shownNow(
+  patches: readonly Stackable[],
+  boards: Readonly<Record<string, PatchBoard | undefined>>,
+  patch: string,
+  take: Pick<PatchTake, 'n' | 'base'>,
+  chosen: number | undefined,
+): boolean {
+  return (
+    take.base === chosen &&
+    boards[patch]?.inGame[String(take.base)] === take.n &&
+    !!choiceOn(patches, boards, patch, take.base)?.valid
+  )
+}
+
 /** The boards of an image's patches that can be read, by patch id. */
-async function boardsOf(
+export async function boardsOf(
   root: string,
   row: Pick<ImageRow, 'id' | 'patches'>,
 ): Promise<Record<string, PatchBoard>> {

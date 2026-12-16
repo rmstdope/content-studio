@@ -73,9 +73,11 @@ import {
   patchesInGame,
   changePatchBoard,
   patchEngineId,
-  patchPictureOf,
   patchGameOf,
   renderPatchGame,
+  boardsOf,
+  lostPicture,
+  shownNow,
 } from './imagePatchGame'
 import { enlargeFor, gameStanding, type Upscaler } from './upscaler'
 import { decodePng, readablePng, encodePng, pngSize } from './png'
@@ -640,13 +642,20 @@ export function createImageTakes({
 
   /**
    * Brings every take of the image's patches to the look now, from the model's stored pictures (a
-   * take whose picture is gone is skipped unless the game has it). The reason the first one could
-   * not be brought, naming its patch; null when all were.
+   * take made from a picture that is gone is skipped unless the game shows it now, on the image's
+   * chosen take). The reason the first one could not be brought, naming the patch whose picture
+   * is missing; null when all were.
    */
-  async function bringPatches(found: Found, key: string): Promise<string | null> {
+  async function bringPatches(
+    found: Found,
+    key: string,
+    chosen: number | undefined,
+  ): Promise<string | null> {
     if (!found.look) return null
     const look = found.look
     let failure: string | null = null
+    // Each patch's own board is taken fresh in its turn below.
+    const others = await boardsOf(found.root, found.row)
     for (const patch of found.row.patches) {
       const where = {
         projectFile: found.projectFile,
@@ -655,18 +664,12 @@ export function createImageTakes({
         patch: patch.id,
       }
       const bring = async (board: PatchBoard) => {
-        const inGame = new Set(Object.values(board.inGame))
+        const boards = { ...others, [patch.id]: board }
         let problem: string | null = null
         for (const take of board.takes) {
-          const exists = await Bun.file(
-            resolveInRoot(found.root, patchPictureOf(found.id, patch.id, take.n)),
-          ).exists()
-          if (!exists && !inGame.has(take.n)) continue
-          // A take painted on an image take that was dropped has nothing to be brought from.
-          const painted = await Bun.file(
-            resolveInRoot(found.root, `${IMAGE_TAKES_DIR}/${found.id}/${take.base}.png`),
-          ).exists()
-          if (!painted && !inGame.has(take.n)) continue
+          const lost = await lostPicture(found.root, found.id, boards, patch.id, take)
+          // A choice made on another take of the image cannot be seen or dropped: not reported.
+          if (lost && !shownNow(found.row.patches, boards, patch.id, take, chosen)) continue
           const there = await Bun.file(
             resolveInRoot(found.root, patchGameOf(found.id, patch.id, take.n)),
           ).exists()
@@ -694,9 +697,13 @@ export function createImageTakes({
             continue
           }
           if ('error' in made) {
+            const gone =
+              lost && lost !== 'image' ? found.row.patches.find((p) => p.id === lost.patch) : null
             problem ??=
               made.error === 'missing'
-                ? `the model's picture of its patch "${patch.title}" is missing`
+                ? lost === 'image'
+                  ? 'missing'
+                  : `the model's picture of its patch "${(gone ?? patch).title}" is missing`
                 : `its patch "${patch.title}" ${made.error}`
             continue
           }
@@ -759,7 +766,7 @@ export function createImageTakes({
           }
           await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
           if (failure) return failure
-          const patchFailure = await bringPatches(found, key)
+          const patchFailure = await bringPatches(found, key, chosen?.take)
           if (chosen && chosen.look !== key) {
             if (!chosenPng) return 'missing'
             const answer = await publish(found, chosenPng, (previous) =>
