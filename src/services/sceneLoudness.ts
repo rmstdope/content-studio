@@ -17,6 +17,7 @@ import {
   type SceneMix,
   type SceneRow,
 } from '../core/scenes'
+import { shortTitle } from '../core/title'
 import { ffmpegSceneAudio, ffmpegSceneRender, type SceneRender } from './sceneAudio'
 import { keepMeasure, measuresBroken } from './sceneMeasures'
 import { dirname } from 'node:path'
@@ -336,8 +337,8 @@ export async function renderScene(
   })
 }
 
-/** The acts being measured, by project and act: how far each has got. */
-const running = new Map<string, { done: number; total: number }>()
+/** The acts being measured, by project and act: the name the page gives it and how far it has got. */
+const running = new Map<string, { name: string; done: number; total: number }>()
 
 const keyOf = (projectFile: string, part: string) => `${projectFile}\0${part}`
 
@@ -347,7 +348,7 @@ export function making(projectFile: string): Record<string, { done: number; tota
   return Object.fromEntries(
     [...running]
       .filter(([key]) => key.startsWith(prefix))
-      .map(([key, v]) => [key.slice(prefix.length), v]),
+      .map(([key, { done, total }]) => [key.slice(prefix.length), { done, total }]),
   )
 }
 
@@ -355,6 +356,13 @@ export function making(projectFile: string): Record<string, { done: number; tota
 export type MeasureStart =
   | { ok: true; done: Promise<void> }
   | { ok: false; kind: 'unknown' | 'running' | 'unreadable'; message: string }
+
+/** The refusal of a start for an act that is being measured. */
+const alreadyRunning = (name: string): MeasureStart => ({
+  ok: false,
+  kind: 'running',
+  message: `${name} is being measured already`,
+})
 
 /**
  * Starts measuring every scene of an act in the background and returns at once. A second start for
@@ -367,15 +375,11 @@ export async function startMeasure(
   deps: { audio?: SceneAudio; files?: SceneFiles } = {},
 ): Promise<MeasureStart> {
   const key = keyOf(projectFile, part)
-  if (running.has(key)) {
-    return { ok: false, kind: 'running', message: `${part} is being measured already` }
-  }
+  const underWay = running.get(key)
+  if (underWay) return alreadyRunning(underWay.name)
   const loaded = await loadProject(projectFile)
   const act = loaded.ok ? loaded.summary.scenes?.acts.find((a) => a.id === part) : undefined
   if (!loaded.ok || !act) return { ok: false, kind: 'unknown', message: `${part} has no scenes` }
-  if (running.has(key)) {
-    return { ok: false, kind: 'running', message: `${part} is being measured already` }
-  }
   if (await measuresBroken(dirname(projectFile), part)) {
     return {
       ok: false,
@@ -383,7 +387,11 @@ export async function startMeasure(
       message: `${scenesLockFile(part)} cannot be read; fix or delete it, and measure again`,
     }
   }
-  const progress = { done: 0, total: act.scenes.filter((s) => !s.unreadable).length }
+  // No await between this check and the set: of two presses that arrive together, one gets through.
+  const meanwhile = running.get(key)
+  if (meanwhile) return alreadyRunning(meanwhile.name)
+  const total = act.scenes.filter((s) => !s.unreadable).length
+  const progress = { name: shortTitle(act.title), done: 0, total }
   running.set(key, progress)
   const files: SceneFiles = deps.files ?? {
     effect: (id) => effectCurrentFile(projectFile, id),

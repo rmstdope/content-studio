@@ -382,6 +382,20 @@ describe('startMeasure', () => {
     if (first.ok) await first.done
   })
 
+  it('runs one measure when two presses arrive together, naming the act as the page does', async () => {
+    const { projectFile } = repo()
+    const both = await Promise.all(
+      [1, 2].map(() => startMeasure(projectFile, 'act1', null, { audio: fakeAudio().audio })),
+    )
+    expect(both.filter((r) => r.ok)).toHaveLength(1)
+    expect(both.find((r) => !r.ok)).toEqual({
+      ok: false,
+      kind: 'running',
+      message: 'Act I is being measured already',
+    })
+    await Promise.all(both.map((r) => r.ok && r.done))
+  })
+
   it('ignores an open scene that is not in the act', async () => {
     const { root, projectFile } = repo()
     const started = await startMeasure(
