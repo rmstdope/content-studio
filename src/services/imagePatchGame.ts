@@ -189,6 +189,7 @@ export async function patchesInGame(
     const n = board.inGame[String(base)]
     // A patch on top of another is in the game only while it lies on what is underneath.
     if (n === undefined || !choiceOn(row.patches, boards, patch.id, base)?.valid) continue
+    // A stored picture that cannot be decoded counts as gone: the game never gets a broken one.
     const png = await readablePng(resolveInRoot(root, patchGameOf(row.id, patch.id, n)))
     if (!png) continue
     const file = patchClipName(row.id, patch.id)

@@ -5,10 +5,10 @@ import { projectJson, refusedSentence, tempRepo } from '../../test/helpers'
 import { makeAgainOf, type ImagePatchesView } from '../core/imagePatches'
 import { UPSCALER_WEIGHTS, weightsCommand } from '../core/upscale'
 import { WriteRefused } from './files'
+import { syncImageEntries } from './imageAreas'
 import { readImages } from './imageLists'
 import { createImagePatches } from './imagePatches'
 import { createImageTakes } from './imageTakes'
-import { syncImageEntries } from './imageAreas'
 import type { ImageGenerator } from './images'
 import { fakePng } from './imagesFake'
 import { decodePng, encodePng, pngSize } from './png'
@@ -456,6 +456,15 @@ describe('a chosen patch after the game lists another size, before Bring all', (
     list(s.root, { ...inn, height: 120 })
     await sync(s)
     expectTrueSizes(s)
+  })
+
+  it('leaves out a patch whose stored game version is broken', async () => {
+    const s = chosenPatch()
+    writeFileSync(join(s.root, `${FOLDER}/1.game.png`), 'not a picture')
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(await s.takes.choose(s.file, 'inn', 2)).toEqual({ ok: true })
+    expect(s.manifest().inn.patches).toBeUndefined()
+    expect(s.read('web/images/inn.door.png').toString()).not.toBe('not a picture')
   })
 
   it('holds when a take of the image is chosen again', async () => {
