@@ -979,7 +979,9 @@ export function MovementPanel({
     if (!drawing || drawing.picked === null) return
     setSpot(drawing.type, dropShape(spotOf(drawing.type), drawing.picked))
     persist(true)
-    draw({ ...drawingRef.current!, picked: null, confirm: false })
+    // With no shape left there is nothing to pick: clicks place the next one's corners.
+    const placing = spotOf(drawing.type).length === 0 ? [] : null
+    draw({ ...drawingRef.current!, placing, picked: null, confirm: false })
   }
   // The bar holds, unseen in the one cell with what it says and shows now, the words of every
   // step of drawing and its widest row of buttons: it is as tall as the tallest of them whichever
