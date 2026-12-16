@@ -1794,11 +1794,12 @@ those images and `lookNotice.takesOnly` the images whose other takes alone are o
 reads both to know what Bring all will do. A take is
 brought as soon as it is on the board (the view says `bringing` meanwhile, and Choose is off); a
 style that cannot be read leaves the take as the model made it, with the sentence saying what to
-fix (`explainStyleProblem`) and Choose refused. **Bring all** (`POST /api/images/bring-all`, one run A patch chosen on the take in the game that the manifest leaves out because a picture it is made from is gone (`lostFromGame`) is `notShown` on its row (as-aj5u). The notice of a run that left patches out names them instead of saying the old look stays (`unshown` on the run's failure, read again with each `GET /api/images/notices`, and the failure gone once all are back), and the Patches tab's line says the same (`unshownPatches`: a patch lying on a named one is covered by "nor any patch lying on it"). Choosing a new take writes the patch into the manifest again.
+fix (`explainStyleProblem`) and Choose refused. **Bring all** (`POST /api/images/bring-all`, one run
 per project in memory, polled by `GET`) brings every old image's takes and its chosen picture
 (clip, manifest at the listed size, lock `look`) from the stored pictures, counting `done` of
 `total`; an image whose chosen take's model picture is gone fails with that reason and keeps its
 old look, and the run stays in view with **Try again** until it is started again.
+A patch chosen on the take in the game that the manifest leaves out because a picture it is made from is gone (`lostFromGame`) is `notShown` on its row (as-aj5u). The notice of a run that left patches out names them instead of saying the old look stays (`unshown` on the run's failure, read again with each `GET /api/images/notices`, and the failure gone once all are back), and the Patches tab's line says the same (`unshownPatches`: a patch lying on a named one is covered by "nor any patch lying on it"). Choosing a new take writes the patch into the manifest again.
 While a run goes, an image it has still to bring (`services/lookQueue.ts`) has `bringing` for each
 take, and patch take, the game has no picture of, unless it waits for an upscaler that is not there,
 so Named areas and Movement say it is on its way (as-4he6). The run holds an image's board turn for

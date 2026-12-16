@@ -1380,12 +1380,17 @@ export function createImageTakes({
       // A failure that left patches out of the game is told as they are now: a new take puts one
       // back, and once all are back there is nothing left to say of it.
       const rows = summary.acts.flatMap((act) => act.rows)
-      const failed = run?.failed.flatMap((failure): LookRunView['failed'] => {
+      /** A failure as it stands now: none once every patch it left out is back. */
+      const standing = (failure: LookRunView['failed'][number]) => {
         if (!failure.unshown) return [failure]
         const unshown = unshownPatches(rows.find((r) => r.id === failure.id)?.patches ?? [])
         return unshown.length ? [{ ...failure, unshown }] : []
-      })
-      return { lookNotice, upscaleNotice, run: run && { ...run, failed: failed! } }
+      }
+      return {
+        lookNotice,
+        upscaleNotice,
+        run: run && { ...run, failed: run.failed.flatMap(standing) },
+      }
     },
 
     async bringAll(projectFile) {

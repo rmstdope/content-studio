@@ -488,7 +488,9 @@ describe('a chosen patch across a new look', () => {
     expect(view.patches[0]!.oldLook).toBe(true)
     // it is still in the game, so nothing says it is not shown (as-aj5u)
     expect((await rowOf(s)).row.patches[0]!.notShown).toBeUndefined()
-    expect((await s.takes.notices(s.file))?.run?.failed[0]?.unshown).toBeUndefined()
+    const failed = (await s.takes.notices(s.file))?.run?.failed
+    expect(failed).toHaveLength(1)
+    expect(failed![0]!.unshown).toBeUndefined()
   })
 
   /** Puts a folder where patch take `n`'s game version belongs, so writing it is refused. */

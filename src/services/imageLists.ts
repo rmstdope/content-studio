@@ -273,6 +273,8 @@ async function readPatchLost(
     const entry = manifest[row.id]
     if (take === undefined || !entry || !row.patches.length) continue
     const inManifest = (entry.patches ?? {}) as Record<string, unknown>
+    // The boards are read only when the manifest leaves a patch out.
+    if (row.patches.every((patch) => patch.id in inManifest)) continue
     const ids = await lostFromGame({ root, row }, take, inManifest)
     if (ids.length) lost[row.id] = ids
   }
