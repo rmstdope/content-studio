@@ -43,7 +43,7 @@ import {
   patchFolder,
   patchGameOf,
   gamePictureSize,
-  patchPictureAt,
+  makePatchGame,
   sameSize,
   readPatchBoard,
   laidPicture,
@@ -939,8 +939,30 @@ export function createImagePatches({
         if (!key || !look) {
           return { ok: false, message: found.row.look.error ?? "The game's look cannot be used." }
         }
-        // Whether the stored game version is now the one brought to the look.
-        let brought = false
+        // The game gets the take brought to the look: the stored version, or made now when its look is old.
+        const stored =
+          take.look === key
+            ? await readablePng(resolveInRoot(found.root, patchGameOf(id, patch, n)))
+            : null
+        const where = { root: found.root, image: id, patch, base: take.base, n, under: take.under }
+        const listed =
+          stored ??
+          (await renderPatchGame(where, look, found.row, upscaler).catch(
+            refusalAnswer(
+              'bringing the patch take to the look failed',
+              (sentence) => `Take ${n} could not be brought to the game's look: ${sentence}`,
+            ),
+          ))
+        if ('ok' in listed) return listed
+        if ('error' in listed) {
+          return {
+            ok: false,
+            message:
+              listed.error === 'missing'
+                ? 'That take’s picture is gone, so it cannot be chosen.'
+                : `Take ${n} could not be brought to the game's look: ${listed.error}`,
+          }
+        }
         const answer = await choices().run(
           `image-choice\0${projectFile}`,
           async (): Promise<ImagePatchAnswer> => {
@@ -958,47 +980,17 @@ export function createImagePatches({
                 message: `The game has no picture for ${id} yet. Choose a take of the image first.`,
               }
             }
-            // The game gets the take brought to the look: the stored version, or made now when its
-            // look is old or the picture the game has is of another size.
-            const where = {
-              root: found.root,
-              image: id,
-              patch,
-              base: take.base,
-              n,
-              under: take.under,
-            }
-            // The size of the picture the game has, which is not the listed one before Bring all.
+            // Before Bring all the picture the game has may not be of the listed size.
             const size = await gamePictureSize(found.root, found.config.clips, found.row)
-            const listedSize = sameSize(size, found.row)
-            const stored =
-              listedSize && take.look === key
-                ? await readablePng(resolveInRoot(found.root, patchGameOf(id, patch, n)))
-                : null
-            const png =
-              stored ??
-              (await (
-                listedSize
-                  ? renderPatchGame(where, look, found.row, upscaler)
-                  : patchPictureAt(where, size, { look, upscaler })
-              ).catch(
-                refusalAnswer(
-                  'bringing the patch take to the look failed',
-                  (sentence) => `Take ${n} could not be brought to the game's look: ${sentence}`,
-                ),
-              ))
-            // Null only without a maker, and there is one here.
-            if (png === null || 'ok' in png) return png
+            const png = sameSize(size, found.row)
+              ? listed
+              : await makePatchGame(where, { look, upscaler }, size)
             if ('error' in png) {
               return {
                 ok: false,
-                message:
-                  png.error === 'missing'
-                    ? 'That take’s picture is gone, so it cannot be chosen.'
-                    : `Take ${n} could not be brought to the game's look: ${png.error}`,
+                message: `Take ${n} could not be made at the size of the game's picture: ${png.error}`,
               }
             }
-            brought = listedSize
             const file = patchClipName(id, patch)
             await writeOrRefuse(found.root, join(found.config.clips, file), png)
             const listed = { ...(entry.patches as Record<string, unknown> | undefined) }
@@ -1025,7 +1017,7 @@ export function createImagePatches({
         board.chosen[String(take.base)] = n
         board.inGame[String(take.base)] = n
         take.seen = true
-        if (brought) take.look = key
+        take.look = key
         return { ok: true }
       })
     },

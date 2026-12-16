@@ -112,7 +112,7 @@ export interface PatchMaker {
  * differ round the patch (`gamePatch`). Returns the PNG, or the sentence saying why not
  * ('missing' when a picture is gone). Nothing is written.
  */
-async function makePatchGame(
+export async function makePatchGame(
   where: PatchTakeAt,
   { look, upscaler }: PatchMaker,
   size: LookSize,
@@ -169,40 +169,36 @@ export async function gamePictureSize(
   row: Pick<ImageRow, 'id' | 'width' | 'height'>,
   picture?: Uint8Array,
 ): Promise<LookSize> {
-  const png = picture ?? (await readablePng(resolveInRoot(root, join(clips, `${row.id}.png`))))
-  const { width, height } = png ? pngSize(png) : row
-  return { width, height }
+  if (picture) return pngSize(picture)
+  // Its header is enough: the picture itself is not needed.
+  try {
+    const head = Bun.file(resolveInRoot(root, join(clips, `${row.id}.png`))).slice(0, 33)
+    return pngSize(new Uint8Array(await head.arrayBuffer()))
+  } catch {
+    return { width: row.width, height: row.height }
+  }
 }
 
 /**
- * A patch take's picture at `size`: its stored game version when that has it, else made again
- * and not stored (the stored one stays at the listed size). Null when there is no stored version
- * of that size and no `maker`.
+ * The picture of a take in the game at `size`: its stored game version when that has it, whatever
+ * look it was brought to (the image's picture there has that look too, until Bring all), else
+ * made again with `maker` and not stored. Null when the take has no readable game version, or
+ * none of that size can be had.
  */
-export async function patchPictureAt(
-  where: PatchTakeAt,
-  size: LookSize,
-  maker: PatchMaker | null,
-): Promise<Uint8Array | null | { error: string }> {
-  const { root, image, patch, n } = where
-  // A stored picture that cannot be decoded counts as gone: the game never gets a broken one.
-  const stored = await readablePng(resolveInRoot(root, patchGameOf(image, patch, n)))
-  if (stored && sameSize(pngSize(stored), size)) return stored
-  return maker && (await makePatchGame(where, maker, size))
-}
-
-/** `patchPictureAt` for a take in the game by its number on the patch's board; null when not. */
 async function boardPicture(
   { root, image, patch, base, n }: PatchTakeAt,
   board: PatchBoard,
   size: LookSize,
   maker: PatchMaker | null,
 ): Promise<Uint8Array | null> {
-  // A take with no readable game version is not in the game.
-  if (!(await readablePng(resolveInRoot(root, patchGameOf(image, patch, n))))) return null
+  // A stored picture that cannot be decoded counts as gone: the game never gets a broken one.
+  const stored = await readablePng(resolveInRoot(root, patchGameOf(image, patch, n)))
+  if (!stored) return null
+  if (sameSize(pngSize(stored), size)) return stored
+  if (!maker) return null
   const under = board.takes.find((t) => t.n === n)?.under
-  const png = await patchPictureAt({ root, image, patch, base, n, under }, size, maker)
-  return png && !('error' in png) ? png : null
+  const png = await makePatchGame({ root, image, patch, base, n, under }, maker, size)
+  return 'error' in png ? null : png
 }
 
 /**
