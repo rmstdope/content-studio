@@ -235,9 +235,11 @@ async function click(target: Element | null | undefined) {
   await act(async () => (target as HTMLElement).click())
   await settle()
 }
-async function press(key: string, target: Element = document.body) {
+async function press(key: string, target: Element = document.body, init: KeyboardEventInit = {}) {
   await act(async () => {
-    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
+    )
   })
   await settle()
 }
@@ -962,6 +964,23 @@ describe('the Movement panel in full screen', () => {
     const { host } = await render()
     await press('f')
     expect(host.querySelector('.movement-float')).not.toBeNull()
+  })
+
+  it('leaves with F, also from a slider of the panel, and a held F changes nothing (as-ftul)', async () => {
+    fakeFullscreen()
+    const { host } = await render()
+    await press('f')
+    await press('f', document.body, { repeat: true })
+    expect(host.querySelector('.movement-float')).not.toBeNull()
+    await press('F')
+    expect(host.querySelector('.movement-float')).toBeNull()
+    await press('f', document.body, { repeat: true })
+    expect(host.querySelector('.movement-float')).toBeNull()
+
+    await press('f')
+    await click(switchFor(host, 'Dust'))
+    await press('f', host.querySelector('.movement-float input[type="range"]')!)
+    expect(host.querySelector('.movement-float')).toBeNull()
   })
 
   it('keeps the switches as they were set, in both directions', async () => {

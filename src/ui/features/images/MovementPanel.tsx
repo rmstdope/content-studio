@@ -730,7 +730,7 @@ export function MovementPanel({
     return () => document.removeEventListener('fullscreenchange', follow)
   }, [])
 
-  // Space pauses and plays, F opens full screen, while this tab is open and nobody is typing.
+  // Space pauses and plays, F opens full screen and leaves it, while this tab is open and nobody is typing.
   useEffect(() => {
     if (!open || !running) return
     const listen = (event: KeyboardEvent) => {
@@ -742,13 +742,14 @@ export function MovementPanel({
       if (event.key === ' ' && !own) {
         event.preventDefault()
         setPaused((was) => !was)
-      } else if (event.key === 'f' || event.key === 'F') {
-        openFull()
+      } else if ((event.key === 'f' || event.key === 'F') && !event.repeat) {
+        if (document.fullscreenElement && document.fullscreenElement === wrap.current) closeFull()
+        else openFull()
       }
     }
     document.addEventListener('keydown', listen)
     return () => document.removeEventListener('keydown', listen)
-  }, [open, running, openFull])
+  }, [open, running, openFull, closeFull])
 
   // A failed save of a spot opens a folded panel, so the message is seen.
   const spotFailed = drawing !== null && status === 'failed' && failedSpot
