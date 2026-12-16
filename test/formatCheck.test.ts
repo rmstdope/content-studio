@@ -1,0 +1,86 @@
+import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { delimiter, dirname, join, resolve } from 'node:path'
+
+const project = resolve(import.meta.dir, '..')
+const { scripts } = JSON.parse(readFileSync(join(project, 'package.json'), 'utf8')) as {
+  scripts: { 'format:check': string }
+}
+const messy = 'const a = {b:"c"};\n'
+
+/** Files `format:check` must name when they are unformatted. */
+const checked = [
+  'src/a.ts',
+  '.hidden/b.ts',
+  // Named by the classic CLI, which reads only the ignore files at the root.
+  'nested/ignored-here.ts',
+]
+/** Files the root ignore files keep out of the check. */
+const ignored = ['schema/s.ts', 'kept-out/c.ts', 'node_modules/p/d.ts']
+
+// Prettier starts a process and its workers, which takes seconds on a busy machine.
+setDefaultTimeout(60_000)
+
+let tree: string
+
+/** Writes a file in the temporary tree, making its folders. */
+function put(path: string, content: string) {
+  mkdirSync(dirname(join(tree, path)), { recursive: true })
+  writeFileSync(join(tree, path), content)
+}
+
+/** Runs a shell command in the temporary tree, with this project's prettier on the path. */
+function run(command: string) {
+  const done = Bun.spawnSync(['sh', '-c', command], {
+    cwd: tree,
+    env: {
+      ...process.env,
+      PATH: `${join(project, 'node_modules', '.bin')}${delimiter}${process.env.PATH}`,
+    },
+  })
+  return { code: done.exitCode, output: done.stdout.toString() + done.stderr.toString() }
+}
+
+/** The files a check named, of those in the tree. */
+function named(output: string): string[] {
+  return [...checked, ...ignored].filter((path) => output.includes(`[warn] ${path}`)).sort()
+}
+
+beforeAll(() => {
+  tree = mkdtempSync(join(tmpdir(), 'format-check-'))
+  for (const file of ['.prettierrc.json', '.prettierignore'])
+    copyFileSync(join(project, file), join(tree, file))
+  put('package.json', '{}\n')
+  put('.gitignore', 'kept-out\n')
+  put('nested/.gitignore', 'ignored-here.ts\n')
+  for (const path of [...checked, ...ignored]) put(path, messy)
+})
+
+afterAll(() => rmSync(tree, { recursive: true, force: true }))
+
+/**
+ * `format:check` runs prettier's experimental CLI, which checks files side by side. Its flags keep
+ * it to the classic CLI's answer: `--ignore-path` (its default also reads nested ignore files) and
+ * `--no-cache` (the classic check keeps none).
+ */
+describe('format:check', () => {
+  test('uses the multi-threaded checker', () => {
+    expect(scripts['format:check']).toContain('--experimental-cli')
+  })
+
+  test('fails on, and names, the unformatted files the classic CLI names', () => {
+    const classic = run('prettier --check .')
+    const ours = run(scripts['format:check'])
+    expect(named(classic.output)).toEqual([...checked].sort())
+    expect(named(ours.output)).toEqual(named(classic.output))
+    expect(ours.code).not.toBe(0)
+  })
+
+  test("passes once those files are formatted by the project's rules", () => {
+    expect(run(`prettier --write ${checked.join(' ')}`).code).toBe(0)
+    // The project's `.prettierrc.json` asks for single quotes and no semicolons.
+    expect(readFileSync(join(tree, 'src/a.ts'), 'utf8')).toBe("const a = { b: 'c' }\n")
+    expect(run(scripts['format:check'])).toMatchObject({ code: 0 })
+  })
+})
