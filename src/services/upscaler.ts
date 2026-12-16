@@ -61,6 +61,7 @@ export async function enlargeFor(
  */
 export function gameStanding({
   bringing,
+  queued = false,
   there,
   brought,
   key,
@@ -69,6 +70,8 @@ export function gameStanding({
   dir = UPSCALER_DIR,
 }: {
   bringing: boolean
+  /** A Bring all run has still to bring the take's image. */
+  queued?: boolean
   there: boolean
   brought: string | undefined
   key: string | null
@@ -93,10 +96,17 @@ export function gameStanding({
       ...shape,
     }
   }
-  if (there) return { look: brought === key ? 'ready' : 'old', ...shape }
-  if (brought !== undefined) return { look: 'missing', why: 'lost' }
   const factor = size ? upscaleFactor(size, game) : null
   const waits = factor !== null && missingUpscaler(dir, factor) !== null
+  if (there && brought !== undefined) {
+    // No page shows a picture of another shape, so it says the run is bringing the new one.
+    if (queued && reshaped && !waits) return { look: 'bringing', held: 'old', ...shape }
+    return { look: brought === key ? 'ready' : 'old', ...shape }
+  }
+  // The run is about to give the game this picture, unless the upscaler it needs is not there.
+  if (queued && (there || !waits)) return { look: 'bringing' }
+  if (there) return { look: 'old' }
+  if (brought !== undefined) return { look: 'missing', why: 'lost' }
   return { look: 'missing', ...(waits && { why: 'upscaler' }) }
 }
 

@@ -54,6 +54,7 @@ import {
 } from '../core/images'
 import { resolveInRoot } from '../core/paths'
 import { IMAGES_LOCK_FILE, type Problem } from '../core/project'
+import type { PatchBoard } from '../core/imagePatches'
 import { readResource, refusalAnswer, writeOrRefuse, writeTogether } from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
@@ -63,6 +64,7 @@ import { downloadOf, ImageToolError, makeImageTake, type ImageGenerator } from '
 import {
   patchesInGame,
   changePatchBoard,
+  patchEngineId,
   patchPictureOf,
   patchGameOf,
   renderPatchGame,
@@ -74,7 +76,14 @@ import { takeOut } from './takeOut'
 import { gameFilePath } from './musicLists'
 import { isSafeId } from './musicTakes'
 import { createSerial, type Serial } from './serial'
-import { createTakeEngine, describeFailure, type BoardAccess, type TakeEntry } from './takeEngine'
+import {
+  createTakeEngine,
+  describeFailure,
+  whileRendering,
+  type BoardAccess,
+  type TakeEntry,
+} from './takeEngine'
+import { leaveLookQueue, queuedForLook, queueForLook } from './lookQueue'
 import { openProject, type ProjectFailure } from './workspace'
 
 export { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, describeFailure }
@@ -624,7 +633,7 @@ export function createImageTakes({
         image: found.id,
         patch: patch.id,
       }
-      const problem = await changePatchBoard(where, async (board) => {
+      const bring = async (board: PatchBoard) => {
         const inGame = new Set(Object.values(board.inGame))
         let problem: string | null = null
         for (const take of board.takes) {
@@ -673,7 +682,15 @@ export function createImageTakes({
           take.look = key
         }
         return problem
-      })
+      }
+      const problem = await changePatchBoard(where, (board) =>
+        whileRendering(
+          'contentStudioPatchTakes',
+          found.projectFile,
+          patchEngineId(found.id, patch.id),
+          () => bring(board),
+        ),
+      )
       if (typeof problem === 'string') failure ??= problem
     }
     return failure
@@ -685,55 +702,58 @@ export function createImageTakes({
     if (!found || !('row' in found)) return 'the image is not in the game any more'
     const key = found.row.look.key
     if (!key) return found.row.look.error ?? "the game's look cannot be used"
-    const outcome = await engine.inTurn(
-      found.projectFile,
-      found.id,
-      async (): Promise<string | null> => {
-        const board = await readBoard(found)
-        if ('ok' in board) return `${board.file} cannot be used`
-        const problems: Problem[] = []
-        const lock = await lockNow(found, problems)
-        const chosen = lock?.[id]
-        // A take that cannot be brought keeps the board's note of those before it, and the image
-        // stays old (so is tried again) through its chosen picture or its unbrought take.
-        let failure: string | null = null
-        let chosenPng: Uint8Array | null = null
-        for (const take of board.takes) {
-          const exists = await Bun.file(resolveInRoot(found.root, pictureOf(id, take.n))).exists()
-          if (!exists && take.n !== chosen?.take) continue
-          const there = await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists()
-          if (take.look === key && there && take.n !== chosen?.take) continue
-          const made = await renderGame(found, take.n).catch(
-            refusalAnswer('bringing the take to the look failed', (sentence) => `${sentence}.`),
-          )
-          if ('ok' in made) {
-            failure ??= made.message
-            continue
+    const outcome = await engine.inTurn(found.projectFile, found.id, () =>
+      whileRendering(
+        'contentStudioImageTakes',
+        found.projectFile,
+        found.id,
+        async (): Promise<string | null> => {
+          const board = await readBoard(found)
+          if ('ok' in board) return `${board.file} cannot be used`
+          const problems: Problem[] = []
+          const lock = await lockNow(found, problems)
+          const chosen = lock?.[id]
+          // A take that cannot be brought keeps the board's note of those before it, and the image
+          // stays old (so is tried again) through its chosen picture or its unbrought take.
+          let failure: string | null = null
+          let chosenPng: Uint8Array | null = null
+          for (const take of board.takes) {
+            const exists = await Bun.file(resolveInRoot(found.root, pictureOf(id, take.n))).exists()
+            if (!exists && take.n !== chosen?.take) continue
+            const there = await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists()
+            if (take.look === key && there && take.n !== chosen?.take) continue
+            const made = await renderGame(found, take.n).catch(
+              refusalAnswer('bringing the take to the look failed', (sentence) => `${sentence}.`),
+            )
+            if ('ok' in made) {
+              failure ??= made.message
+              continue
+            }
+            if ('error' in made) {
+              failure ??= made.error
+              continue
+            }
+            take.look = key
+            if (take.n === chosen?.take) chosenPng = made
           }
-          if ('error' in made) {
-            failure ??= made.error
-            continue
+          await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
+          if (failure) return failure
+          const patchFailure = await bringPatches(found, key)
+          if (chosen && chosen.look !== key) {
+            if (!chosenPng) return 'missing'
+            const answer = await publish(found, chosenPng, (previous) =>
+              // The look holds the size the picture now has, so a changed size is settled with it.
+              previous && previous.look !== key ? { ...previous, look: key } : null,
+            )
+            if (!answer.ok) return answer.message
+          } else if (chosen) {
+            // The patches in the game are written again from their new versions.
+            const answer = await publish(found, null, () => null)
+            if (!answer.ok) return answer.message
           }
-          take.look = key
-          if (take.n === chosen?.take) chosenPng = made
-        }
-        await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
-        if (failure) return failure
-        const patchFailure = await bringPatches(found, key)
-        if (chosen && chosen.look !== key) {
-          if (!chosenPng) return 'missing'
-          const answer = await publish(found, chosenPng, (previous) =>
-            // The look holds the size the picture now has, so a changed size is settled with it.
-            previous && previous.look !== key ? { ...previous, look: key } : null,
-          )
-          if (!answer.ok) return answer.message
-        } else if (chosen) {
-          // The patches in the game are written again from their new versions.
-          const answer = await publish(found, null, () => null)
-          if (!answer.ok) return answer.message
-        }
-        return patchFailure
-      },
+          return patchFailure
+        },
+      ),
     )
     return outcome
   }
@@ -840,6 +860,8 @@ export function createImageTakes({
     async view(projectFile, id) {
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return found
+      // Asked before the board is read: a run that ends meanwhile shows at the next read.
+      const queued = queuedForLook(found.projectFile, id)
       const read = await engine.read(found.projectFile, id, accessOf(found))
       if ('ok' in read) return read
       const { board, entries, marked } = read
@@ -861,6 +883,7 @@ export function createImageTakes({
           isNew: !take.seen,
           ...gameStanding({
             bringing: marked.has(take.n),
+            queued,
             there: await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists(),
             brought: take.look,
             key: found.row.look.key,
@@ -1357,6 +1380,7 @@ export function createImageTakes({
         return { ok: true }
       }
       run.total = ids.length
+      queueForLook(projectFile, ids)
       void (async () => {
         for (const id of ids) {
           try {
@@ -1370,6 +1394,7 @@ export function createImageTakes({
           } catch (error) {
             run.failed.push({ id, reason: describeFailure(error) })
           }
+          leaveLookQueue(projectFile, id)
           run.done++
         }
         run.running = false
