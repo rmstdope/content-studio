@@ -384,7 +384,7 @@ describe('the box of a named area', () => {
     expect(await setImageAreaBox(file, 'inn', 'fountain', box)).toEqual({ ok: true })
     expect(JSON.parse(read(EDITS))).toEqual({
       style,
-      images: { inn: { areas: { fountain: box } } },
+      images: { inn: { areas: { fountain: { ...box, of: { width: 320, height: 200 } } } } },
     })
     expect(read('tts/act1/images.json')).toEqual(before)
   })
@@ -393,7 +393,10 @@ describe('the box of a named area', () => {
     const { file, read } = withArea()
     const pointed = { ...box, point: { x: 20, y: 30 } }
     expect(await setImageAreaBox(file, 'inn', 'fountain', pointed)).toEqual({ ok: true })
-    expect(JSON.parse(read(EDITS)).images.inn.areas.fountain).toEqual(pointed)
+    expect(JSON.parse(read(EDITS)).images.inn.areas.fountain).toEqual({
+      ...pointed,
+      of: { width: 320, height: 200 },
+    })
     expect(JSON.parse(read(MANIFEST)).inn.areas.fountain).toEqual({
       x: 0.03125,
       y: 0.1,

@@ -17,6 +17,7 @@ import {
   type ChosenEntry,
   type ImageEditsRead,
   type ImageListState,
+  type TakeSize,
   type ImagesSummary,
 } from '../core/images'
 import { LOCK_UNREAD, type LockRead } from '../core/lockRead'
@@ -154,12 +155,14 @@ export async function readPatchChoices(
   patchCarries: Record<string, Record<string, Record<number, string[]>>>
   patchAreas: Record<string, Record<string, Record<number, PatchArea>>>
   imageTakes: Record<string, number[]>
+  takeSizes: Record<string, Record<number, TakeSize>>
 }> {
   const patchChoices: Record<string, Record<string, number[]>> = {}
   const patchAreas: Record<string, Record<string, Record<number, PatchArea>>> = {}
   const patchChoice: Record<string, Record<string, Record<number, Choice>>> = {}
   const patchCarries: Record<string, Record<string, Record<number, string[]>>> = {}
   const imageTakes: Record<string, number[]> = {}
+  const takeSizes: Record<string, Record<number, TakeSize>> = {}
   for (const { id, patches } of images) {
     if (patches.length === 0 && !withBoxes.has(id)) continue
     const boards: Record<string, PatchBoard> = {}
@@ -191,9 +194,17 @@ export async function readPatchChoices(
     const carried = carriesOf(patches, choices)
     if (Object.keys(carried).length) patchCarries[id] = carried
     const { board } = await readImageBoard(root, id)
-    if (board !== 'missing' && board !== 'invalid') imageTakes[id] = board.takes.map((t) => t.n)
+    if (board !== 'missing' && board !== 'invalid') {
+      imageTakes[id] = board.takes.map((t) => t.n)
+      takeSizes[id] = Object.fromEntries(
+        board.takes.map(({ n, width, height, madeFrom }) => [
+          n,
+          { width, height, madeFor: { width: madeFrom.width, height: madeFrom.height } },
+        ]),
+      )
+    }
   }
-  return { patchChoices, patchChoice, patchCarries, patchAreas, imageTakes }
+  return { patchChoices, patchChoice, patchCarries, patchAreas, imageTakes, takeSizes }
 }
 
 /**
@@ -265,7 +276,9 @@ export async function readImages(
       root,
       listed,
       new Set(
-        Object.entries(edits.edits.images).flatMap(([id, edit]) => (edit.takeAreas ? [id] : [])),
+        Object.entries(edits.edits.images).flatMap(([id, edit]) =>
+          edit.takeAreas || edit.areas ? [id] : [],
+        ),
       ),
     )),
     gameFiles,
