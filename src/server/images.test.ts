@@ -338,6 +338,7 @@ describe('the image takes routes', () => {
       (await send('POST', '/api/images/inn/patches/remake', { count: 1, marks: {} })).status,
     ).toBe(409)
     expect((await send('POST', '/api/images/inn/patches/remake/close')).status).toBe(200)
+    expect((await send('POST', '/api/images/inn/patches/keep', { patches: [] })).status).toBe(400)
   })
 
   it('answers 400 to a model that is not an edit model, in a make or a remake', async () => {

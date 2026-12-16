@@ -1218,6 +1218,14 @@ describe('the patches the game asks for', () => {
         { known: true, take: null },
       ])
     })
+    it('says which take a patch in the game was painted on, when that is unanswered', () => {
+      const plain = rowOf({})
+      const row = rowOf({
+        chosen: { [inn.id]: { ...plain.madeFrom, take: 2 } },
+        patchPainted: { [inn.id]: { 'bread-taken': { 2: 1 }, 'lamp-lit': { 1: 1 } } },
+      })
+      expect(row.patches.map((p) => p.paintedEarlier)).toEqual([1, undefined])
+    })
     it('takes the image’s takes as unknown, and marks nothing dropped, when its board was not read', () => {
       const row = rowOf({ patchChoices: { [inn.id]: { 'bread-taken': [3] } } })
       expect(row.patches[0]).toMatchObject({ chosenOn: [3], chosenOnGone: false })

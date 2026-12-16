@@ -1,7 +1,13 @@
 import { EditModelMenu } from './EditModelMenu'
 import { EDIT_SETUP_LINE, editModel, type EditModelId } from '../../../core/imageModels'
 import { useEffect, useRef, useState } from 'react'
-import { planRemake, remakeCovered, tieOf, type ImagePatchesView } from '../../../core/imagePatches'
+import {
+  paintedEarlierOf,
+  planRemake,
+  remakeCovered,
+  tieOf,
+  type ImagePatchesView,
+} from '../../../core/imagePatches'
 import type { ImageRow, PatchRow } from '../../../core/images'
 import type { PatchArea } from '../../../core/imagePatches'
 import {
@@ -16,11 +22,15 @@ import { off } from '../../off'
 import { modelMissingWhy, WAIT_FOR_CHANGE } from '../../imagesText'
 import { useStopFocus } from '../../components/useStopFocus'
 import {
+  bothSentence,
+  keepLabel,
   leftOutLine,
+  paintedSentence,
   REMAKE_USES,
   remakeProgress,
   remakeSentence,
   remakeSummary,
+  waitingSentence,
 } from '../../remakeText'
 
 /** The id of a patch's row button, where focus goes after Close. */
@@ -48,6 +58,8 @@ export function RemakeLine({
   model,
   onModel,
   onOpen,
+  keeping,
+  onKeep,
 }: {
   row: ImageRow
   view: ImagePatchesView
@@ -58,6 +70,10 @@ export function RemakeLine({
   onModel: (model: EditModelId) => void
   /** Opens a patch's row and scrolls to it. */
   onOpen: (id: string) => void
+  /** A Keep is being saved. */
+  keeping: boolean
+  /** Keeps these patches, painted on an earlier take, as they are. */
+  onKeep: (ids: string[]) => void
 }) {
   const [count, setCount] = useState(2)
   // The red line when the press started nothing, null when none shows.
@@ -150,9 +166,41 @@ export function RemakeLine({
   }
 
   const covered: PatchRow[] = remakeCovered(row, view.patches)
+  const earlier = paintedEarlierOf(row)
   // Nothing is covered without a known take in the game.
   const inGame = row.chosen.known ? row.chosen.take : null
-  if (covered.length === 0 || inGame === null) return null
+  if (inGame === null) return null
+  /** Keep for those of `painted`; `mixed` when the line also covers patches not in the game. */
+  const keepButton = (painted: readonly PatchRow[], mixed: boolean) => (
+    <button
+      className="btn"
+      type="button"
+      data-keep=""
+      {...off(keeping && WAIT_FOR_CHANGE)}
+      onClick={() => onKeep(painted.map((p) => p.id))}
+    >
+      {keepLabel(
+        painted.map((p) => p.paintedEarlier!),
+        mixed,
+      )}
+    </button>
+  )
+  if (covered.length === 0) {
+    if (earlier.length === 0) return null
+    return (
+      <div className="remake">
+        <div className="remake-line">
+          <span className="remake-grow">
+            {waitingSentence(earlier.map((p) => p.paintedEarlier!))}
+          </span>
+          {keepButton(earlier, false)}
+        </div>
+      </div>
+    )
+  }
+  // Those the press would remake that are in the game, painted on an earlier take.
+  const painted = covered.filter((p) => earlier.includes(p))
+  const mixed = painted.length < covered.length
   const picture = view.chosen.known ? view.chosen.take : null
   const plan = picture
     ? planRemake(
@@ -178,8 +226,30 @@ export function RemakeLine({
     plan.make.length === 0,
   )
   if (plan.make.length === 0 && plan.leftOut.length > 0) {
-    return <p className="remake-leftout muted">{left}</p>
+    if (painted.length === 0) return <p className="remake-leftout muted">{left}</p>
+    return (
+      <div className="remake">
+        <div className="remake-line">
+          <span className="remake-grow">
+            {paintedSentence(
+              painted.length,
+              painted.map((p) => p.paintedEarlier!),
+            )}
+          </span>
+          {keepButton(painted, false)}
+        </div>
+        <span className="faint small">{left}</span>
+      </div>
+    )
   }
+  const made = painted.filter((p) => plan.make.some((m) => m.id === p.id))
+  const froms = made.map((p) => p.paintedEarlier!)
+  const sentence =
+    made.length === 0
+      ? remakeSentence(plan.make.length, inGame)
+      : made.length === plan.make.length
+        ? paintedSentence(made.length, froms)
+        : bothSentence(plan.make.length - made.length, froms, inGame)
   const remake = () => {
     setFailed(null)
     stop.reset()
@@ -196,7 +266,7 @@ export function RemakeLine({
   return (
     <div className="remake">
       <div className="remake-line">
-        <span className="remake-grow">{remakeSentence(plan.make.length, inGame)}</span>
+        <span className="remake-grow">{sentence}</span>
         <EditModelMenu
           value={model}
           onChange={onModel}
@@ -218,6 +288,7 @@ export function RemakeLine({
         <button
           className="btn btn-primary"
           type="button"
+          data-remake=""
           {...off(
             blocked,
             !modelHere && modelMissingWhy(editModel(model).name),
@@ -227,6 +298,7 @@ export function RemakeLine({
         >
           Remake patches on this take
         </button>
+        {painted.length > 0 && keepButton(painted, mixed)}
       </div>
       {blocked && <span className="muted small">{blocked}</span>}
       {!modelHere && <span className="faint small">{EDIT_SETUP_LINE}</span>}

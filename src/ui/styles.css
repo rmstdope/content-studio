@@ -6140,6 +6140,16 @@ textarea[aria-disabled='true'][data-why] {
 .remake-line > .adopt-error {
   flex-basis: 100%;
 }
+.painted-earlier-line {
+  margin: 0;
+}
+/* The green line after a fine-tune: its buttons go under its words in a narrow window. */
+.came-notice {
+  flex-wrap: wrap;
+}
+.came-notice .notice-text {
+  min-width: min(100%, 320px);
+}
 .remake-leftout {
   margin: 0 0 12px;
   overflow-wrap: anywhere;

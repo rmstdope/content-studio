@@ -92,6 +92,8 @@ interface Options {
   /** The inn's chosen take, and the takes its patches are chosen on (by patch id) and its board has. */
   gameTake?: number
   choices?: Record<string, number[]>
+  /** By patch then take of the image: the take its chosen one was painted on, unanswered. */
+  painted?: Record<string, Record<number, number>>
   imageTakes?: number[]
   /** The area each patch's chosen take was made with, by patch id then take of the image. */
   patchAreas?: Record<
@@ -156,6 +158,7 @@ function summary(options: Options = {}): ProjectSummary {
       upscalerMissing: options.waiting === 'missing' ? [4 as const] : [],
     }),
     ...(options.choices ? { patchChoices: { inn: options.choices } } : {}),
+    ...(options.painted ? { patchPainted: { inn: options.painted } } : {}),
     ...(options.patchAreas ? { patchAreas: { inn: options.patchAreas } } : {}),
     ...(options.imageTakes ? { imageTakes: { inn: options.imageTakes } } : {}),
   })
@@ -1425,6 +1428,19 @@ describe('the patches the game asks for', () => {
         'incomplete',
       ])
       expect(text(page.querySelector('.page-header .muted'))).toContain('0 of 2 finished')
+    })
+
+    it('names those painted on an earlier take, the image still counting as finished', () => {
+      const page = render(
+        actRoute,
+        settled({
+          choices: { 'lamp-lit': [4], 'door-ajar': [4] },
+          painted: { 'lamp-lit': { 4: 2 }, 'door-ajar': { 4: 1 } },
+        }),
+      )
+      expect(text(page.querySelector('.images-prompt .chg'))).toBe(
+        'painted on an earlier take: Lamp lit, Door ajar',
+      )
     })
 
     it('puts it after the line about the game’s changed words', () => {

@@ -4,6 +4,7 @@ import {
   imageChosen,
   makeAgainOf,
   overlappingPatches,
+  paintedEarlierOf,
   scaleArea,
   tieOf,
 } from '../../../core/imagePatches'
@@ -30,10 +31,15 @@ import {
   type PatchArea,
   type PatchWorkView,
 } from '../../../core/imagePatches'
-import { useImagePatchCompare, useImagePatches, useSetImagePatchWords } from '../../api'
+import {
+  useImagePatchCompare,
+  useImagePatches,
+  useKeepPatches,
+  useSetImagePatchWords,
+} from '../../api'
 import { startEditModel, type EditModelId } from '../../../core/imageModels'
 import { progressOf } from '../../musicTakesText'
-import { rowFailed, rowMaking } from '../../remakeText'
+import { fromChip, keepFailed, openEarlierLine, rowFailed, rowMaking } from '../../remakeText'
 import { patchChosen, patchesHeading, patchLayoutOf, patchStateText } from '../../imageJobs'
 import { patchRowId, RemakeLine } from './RemakeLine'
 import { PatchWorkbench, type PatchStack } from './PatchWorkbench'
@@ -64,7 +70,10 @@ function PatchBody({
   overlapLine,
   stack,
   imageRow,
+  earlier,
 }: {
+  /** The patch's own line when it is in the game painted on an earlier take, with its Keep. */
+  earlier: { from: number; keeping: boolean; onKeep: () => void } | null
   /** What the patch lies on top of, once the patches have loaded; null for a patch straight on the image. */
   stack: PatchStack | null
   imageRow: Pick<ImageRow, 'chosen' | 'patches'>
@@ -176,6 +185,19 @@ function PatchBody({
   return (
     <div className="game-patch-body">
       {notice}
+      {earlier && (
+        <p className="line-warn painted-earlier-line">
+          {openEarlierLine(earlier.from)}{' '}
+          <button
+            type="button"
+            className="link-button"
+            {...off(earlier.keeping && WAIT_FOR_CHANGE)}
+            onClick={earlier.onKeep}
+          >
+            Keep it as it is
+          </button>
+        </p>
+      )}
       {view && work ? (
         <PatchWorkbench
           imageId={imageId}
@@ -245,8 +267,22 @@ function stackOfPatch(
  * One patch is open at a time, the first whose game words changed under the user's, else the first.
  * Nothing on the page when the game asks for none.
  */
-export function GamePatchesPanel({ row }: { row: ImageRow }) {
+export function GamePatchesPanel({
+  row,
+  focusRemake = false,
+  onFocused,
+}: {
+  row: ImageRow
+  /** Asks for focus on the Remake button (Fine-tune's "Make them again…"). */
+  focusRemake?: boolean
+  /** Says the focus asked for has been given. */
+  onFocused?: () => void
+}) {
   const [saved, setSaved] = useState(false)
+  const keep = useKeepPatches(row.id)
+  // How many patches the last Keep that was not saved was of, and why.
+  const [notKept, setNotKept] = useState<{ why: string; count: number } | null>(null)
+  const panel = useRef<HTMLElement>(null)
   const query = useImagePatches(row.id)
   // The marks the person made their own live here, not in the open patch, so switching patches keeps them.
   // Each is kept with the size of the take it was drawn on: takes may differ in size.
@@ -280,6 +316,20 @@ export function GamePatchesPanel({ row }: { row: ImageRow }) {
     document.getElementById(patchRowId(reveal))?.scrollIntoView?.({ block: 'nearest' })
     setReveal(null)
   }, [reveal])
+  const openPatchId = row.patches.find((p) => p.id === openPick)?.id ?? row.patches[0]?.id
+  // The patches are read again after a take is chosen; wait for the ones of the take in the game.
+  const caughtUp =
+    !!view?.chosen.known && row.chosen.known && view.chosen.take?.n === row.chosen.take
+  useEffect(() => {
+    if (!focusRemake || !caughtUp || !openPatchId) return
+    const found = panel.current?.querySelector<HTMLElement>('[data-remake]')
+    const target =
+      found ??
+      panel.current?.querySelector<HTMLElement>('[data-keep]') ??
+      document.getElementById(patchRowId(openPatchId))
+    target?.focus()
+    onFocused?.()
+  })
   if (row.patches.length === 0) return null
   const patch = row.patches.find((p) => p.id === openPick) ?? row.patches[0]!
   const openId = patch.id
@@ -290,6 +340,23 @@ export function GamePatchesPanel({ row }: { row: ImageRow }) {
   const overlapLineOf = (id: string) => {
     const titles = overlapsOf(id)
     return titles.length > 0 ? overlapOpenLine(titles) : null
+  }
+  const painted = new Map(
+    paintedEarlierOf({ patches: row.patches, chosen }).map((p) => [p.id, p.paintedEarlier!]),
+  )
+  const onKeep = (ids: string[]) => {
+    setNotKept(null)
+    keep.mutate(ids, {
+      onSuccess: (answer) => {
+        if (answer.ok) document.getElementById(patchRowId(openId))?.focus()
+        else setNotKept({ why: answer.message ?? 'The studio refused it', count: ids.length })
+      },
+      onError: (error) => setNotKept({ why: error.message, count: ids.length }),
+    })
+  }
+  const fromOf = (id: string) => {
+    const from = painted.get(id)
+    return from === undefined ? null : <span className="chip chip-warn">{fromChip(from)}</span>
   }
   const heading = patchesHeading(row.patches, chosen)
   const list =
@@ -327,6 +394,7 @@ export function GamePatchesPanel({ row }: { row: ImageRow }) {
               </span>
               <span className="mono muted">{p.id}</span>
               {again.has(p.id) && <span className="chip chip-warn">Make again</span>}
+              {fromOf(p.id)}
               {work && (
                 <span className="patch-pick-state">
                   {work.making.length > 0 ? (
@@ -363,6 +431,7 @@ export function GamePatchesPanel({ row }: { row: ImageRow }) {
                 {p.overTitle && <span className="faint small"> {onTopSuffix(p.overTitle)}</span>}
               </span>
               {again.has(p.id) && <span className="chip chip-warn">Make again</span>}
+              {fromOf(p.id)}
             </>
           )}
         </button>
@@ -370,7 +439,7 @@ export function GamePatchesPanel({ row }: { row: ImageRow }) {
     )
   }
   return (
-    <section className="panel game-patches" aria-label="Patches the game asks for">
+    <section ref={panel} className="panel game-patches" aria-label="Patches the game asks for">
       <h2 className="sr-only">Patches the game asks for</h2>
       {saved && (
         <span className="saved" role="status">
@@ -403,7 +472,14 @@ export function GamePatchesPanel({ row }: { row: ImageRow }) {
             setOpenId(id)
             setReveal(id)
           }}
+          keeping={keep.isPending}
+          onKeep={onKeep}
         />
+      )}
+      {notKept && painted.size > 0 && (
+        <p className="adopt-error" role="alert">
+          {keepFailed(notKept.why, notKept.count)}
+        </p>
       )}
       <div ref={layout.ref} className={list ? 'patches-layout patches-lefty' : 'patches-layout'}>
         {/* The same elements beside and above, so that moving the list keeps its buttons, and focus. */}
@@ -431,6 +507,15 @@ export function GamePatchesPanel({ row }: { row: ImageRow }) {
           overlapLine={overlapLineOf(patch.id)}
           stack={chosen.known ? stackOfPatch(row, patch, workOf(patch.id)) : null}
           imageRow={row}
+          earlier={
+            painted.has(patch.id)
+              ? {
+                  from: painted.get(patch.id)!,
+                  keeping: keep.isPending,
+                  onKeep: () => onKeep([patch.id]),
+                }
+              : null
+          }
           makeAgainLine={
             again.has(patch.id)
               ? patch.stale !== undefined

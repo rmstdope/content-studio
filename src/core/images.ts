@@ -1134,6 +1134,11 @@ export interface PatchRow {
    * has none there; not known while the images lock cannot be read.
    */
   chosenArea: Chosen<PatchArea>
+  /**
+   * Its chosen take on the image's take in the game was painted on this earlier take, a fine-tune
+   * has changed the picture under it since, and the person has not answered that (as-v0bh).
+   */
+  paintedEarlier?: number | undefined
   /** The id of the patch the game asks this one to lie on top of. */
   over?: string | undefined
   /** The title of that patch, or the id as the game wrote it when the image has no such patch. */
@@ -1389,6 +1394,11 @@ export interface ImagesInput {
   patchChoices?: Record<string, Record<string, number[]>>
   /** The area each patch's chosen take on each take of an image was made with, by image id, patch id, then take of the image. */
   patchAreas?: Record<string, Record<string, Record<number, PatchArea>>>
+  /**
+   * By image id, patch id, then take of the image: the take the patch's chosen take there was
+   * really painted on, where a fine-tune changed the picture under it and that is unanswered.
+   */
+  patchPainted?: Record<string, Record<string, Record<number, number>>>
   /** By image id, patch id, then take of the image: the patch's chosen take there and whether it still lies on what is underneath (`choiceOn`). */
   patchChoice?: Record<string, Record<string, Record<number, Choice>>>
   /** By image id then patch id: the patches painted on each take of the patch (`carriesOf`), as ids. */
@@ -1534,6 +1544,8 @@ export function summarizeImages(input: ImagesInput): {
               : null
             : undefined
         const carried = input.patchCarries?.[image.id]?.[patch.id]
+        const paintedEarlier =
+          made?.take == null ? undefined : input.patchPainted?.[image.id]?.[patch.id]?.[made.take]
         const bases = input.patchChoices?.[image.id]?.[patch.id] ?? []
         // An image whose board was not read has takes unknown: nothing counts as dropped.
         const known = input.imageTakes?.[image.id]
@@ -1559,6 +1571,7 @@ export function summarizeImages(input: ImagesInput): {
           ...(stack && !stack.ok && { problem: stack }),
           ...(stale !== undefined && { stale }),
           ...(carried && { carries: carried }),
+          ...(paintedEarlier !== undefined && { paintedEarlier }),
         }
       }),
       areas: image.areas.map((area): AreaRow => {

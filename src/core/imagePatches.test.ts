@@ -23,6 +23,7 @@ import {
   imageChosen,
   makeAgainOf,
   overlappingPatches,
+  paintedEarlierOf,
   patchBoxesOverlap,
   planRemake,
   remakeCovered,
@@ -820,6 +821,29 @@ describe('patches set aside', () => {
       const gone = patch('Gone', [], true)
       expect(makeAgainOf(row(4, gone, well)).map((p) => p.title)).toEqual(['Gone'])
       expect(makeAgainOf(row(null, bread)).map((p) => p.title)).toEqual(['Bread taken'])
+    })
+  })
+
+  describe('the patches painted on an earlier take (as-v0bh)', () => {
+    const old = (p: PatchRow, from: number): PatchRow => ({ ...p, paintedEarlier: from })
+    const none = { takes: [], making: [], failed: [] }
+    const ids = (patches: readonly { id: string }[]) => patches.map((p) => p.id)
+
+    it('are those the row marks, but not one that needs making again anyway', () => {
+      expect(
+        paintedEarlierOf(row(2, old(bread, 1), old(lamp, 1), door)).map((p) => p.title),
+      ).toEqual(['Bread taken'])
+      expect(paintedEarlierOf({ ...row(2, old(bread, 1)), chosen: NOT_KNOWN })).toEqual([])
+    })
+
+    it('are covered by a press while they have no new take, nothing being made or failed', () => {
+      const image = row(2, lamp, old(bread, 1))
+      const carried = { n: 2, carried: true }
+      const work = (w: object) => [{ id: bread.id, ...none, ...w }] as never
+      expect(ids(remakeCovered(image, work({ takes: [carried] })))).toEqual([lamp.id, bread.id])
+      expect(ids(remakeCovered(image, work({ takes: [carried, { n: 3 }] })))).toEqual([lamp.id])
+      expect(ids(remakeCovered(image, work({ making: [{}] })))).toEqual([lamp.id])
+      expect(ids(remakeCovered(image, work({ failed: [{}] })))).toEqual([lamp.id])
     })
   })
 

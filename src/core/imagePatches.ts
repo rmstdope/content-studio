@@ -47,6 +47,14 @@ export const PatchTakeSchema = z.strictObject({
   words: z.string(),
   /** The area it was made with. */
   area: PatchAreaSchema,
+  /**
+   * Set on a take copied onto a fine-tuned take of the image (as-v0bh): the take of the image its
+   * paint was really made on, and whether a fine-tune changed the picture where it lies and the
+   * person has not answered that. Absent on a take the model painted here.
+   */
+  carried: z
+    .strictObject({ from: z.number().int().positive(), unanswered: z.boolean() })
+    .optional(),
   /** It has been laid over the picture once; a take that has not shows "new". */
   seen: z.boolean().default(false),
   /** What its game version (`<n>.game.png`) was brought to (`lookKey`); absent until it is. */
@@ -90,12 +98,17 @@ export const MakePatchTakesBody = z.union([
 /** The body of choosing a take of a patch. */
 export const ChoosePatchTakeBody = z.strictObject({ n: z.number().int().positive() })
 
+/** The body of keeping patches painted on an earlier take as they are (as-v0bh): their ids. */
+export const KeepPatchesBody = z.strictObject({ patches: z.array(z.string()).min(1) })
+
 /** A take of a patch as the page shows it. */
 export interface PatchTakeView {
   n: number
   area: PatchArea
   /** Made from words that have since changed. */
   earlier: boolean
+  /** Copied onto this take of the image by a fine-tune, not painted on it (as-v0bh). */
+  carried?: boolean
   /** Not yet laid over the picture. */
   isNew: boolean
   /**
@@ -213,6 +226,11 @@ export interface RemakePressView {
   left: number
   /** The edit model every take of the press is made with. */
   model: EditModelId
+  /**
+   * When the press remakes patches painted on an earlier take (as-v0bh): the takes of the image
+   * they were painted on, ascending, and whether that is all it makes. Absent when it remakes none.
+   */
+  replaces?: { from: number[]; all: boolean } | undefined
 }
 
 /** What the page needs for the press: the area of the earlier choice of each patch, and the latest press. */
@@ -941,6 +959,17 @@ export function makeAgainOf(row: Pick<ImageRow, 'chosen' | 'patches'>): PatchRow
   )
 }
 
+/**
+ * The patches in the game that were painted on an earlier take than the one they lie on, where a
+ * fine-tune changed the picture under them and the person has not answered that, in the game's
+ * order (as-v0bh). One that needs making again is left out: that already says more.
+ */
+export function paintedEarlierOf(row: Pick<ImageRow, 'chosen' | 'patches'>): PatchRow[] {
+  if (!row.chosen.known) return []
+  const again = new Set(makeAgainOf(row))
+  return row.patches.filter((patch) => patch.paintedEarlier !== undefined && !again.has(patch))
+}
+
 /** Whether two marked areas of one take share at least one dot; areas that only share a border do not. */
 export function patchBoxesOverlap(a: PatchArea, b: PatchArea): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
@@ -1013,7 +1042,9 @@ export function setAsideQuestion(
 /**
  * The patches one press of "Remake patches on this take" covers, in the game's order: those that
  * need making again (`makeAgainOf`) and have no take on the take in the game, none finished,
- * waiting, being made or failed.
+ * waiting, being made or failed; and those painted on an earlier take (`paintedEarlierOf`) with no
+ * take the model painted here, nothing waiting, being made or failed (the take carried over to it
+ * does not count).
  */
 export function remakeCovered(
   row: Pick<ImageRow, 'chosen' | 'patches'>,
@@ -1021,9 +1052,11 @@ export function remakeCovered(
 ): PatchRow[] {
   // No take in the game, or not known: there is nothing to make again on.
   if (!row.chosen.known || row.chosen.take === null) return []
-  return makeAgainOf(row).filter((patch) => {
+  const covered = new Set([...makeAgainOf(row), ...paintedEarlierOf(row)])
+  return row.patches.filter((patch) => {
+    if (!covered.has(patch)) return false
     const w = work.find((p) => p.id === patch.id)
-    return !w || (w.takes.length === 0 && w.making.length === 0 && w.failed.length === 0)
+    return !w || (!w.takes.some((t) => !t.carried) && !w.making.length && !w.failed.length)
   })
 }
 

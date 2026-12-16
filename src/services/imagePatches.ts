@@ -35,6 +35,7 @@ import { freeGpu, gpuQueue } from './gpu'
 import { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
 import {
   boardText,
+  changePatchBoard,
   patchBoardKey,
   patchEngineId,
   patchClipName,
@@ -119,6 +120,11 @@ export interface ImagePatches {
   choose(projectFile: string, id: string, patch: string, n: number): Promise<ImagePatchAnswer>
   /** Takes back the patch's chosen take on the image's chosen take; the take stays. */
   unchoose(projectFile: string, id: string, patch: string): Promise<ImagePatchAnswer>
+  /**
+   * Keeps the named patches' takes in the game as they are though they were painted on an earlier
+   * take (as-v0bh): all are saved, or none.
+   */
+  keep(projectFile: string, id: string, patches: string[]): Promise<ImagePatchAnswer>
   /** Takes a take that is not chosen off the board and deletes its picture. */
   drop(projectFile: string, id: string, patch: string, n: number): Promise<ImagePatchAnswer>
   /** Records that a take has been laid over the picture once. */
@@ -183,7 +189,12 @@ export function createImagePatches({
     globalThis as {
       contentStudioPatchRemakes?: Map<
         string,
-        { base: number; model: EditModelId; takes: Map<string, number[]> }
+        {
+          base: number
+          model: EditModelId
+          takes: Map<string, number[]>
+          replaces?: RemakePressView['replaces']
+        }
       >
     }
   ).contentStudioPatchRemakes ??= new Map())
@@ -584,6 +595,7 @@ export function createImagePatches({
       for (const t of board.takes.filter((t) => t.base === image.base)) {
         takes.push({
           n: t.n,
+          ...(t.carried && { carried: true }),
           area: t.area,
           earlier: t.words !== patch.words,
           isNew: !t.seen,
@@ -694,6 +706,7 @@ export function createImagePatches({
       running: running > 0,
       left: Math.round(left),
       model: press.model,
+      ...(press.replaces && { replaces: press.replaces }),
     }
   }
 
@@ -767,7 +780,13 @@ export function createImagePatches({
           title: patch.title,
           mark: request.marks[patch.id] ?? null,
           tie: tieOf(image.row, patch),
-          earlier: got.earlier[patch.id] ?? null,
+          // One painted on an earlier take is remade from the area it has on this take.
+          earlier:
+            (patch.paintedEarlier !== undefined && patch.chosenArea.known
+              ? patch.chosenArea.take
+              : null) ??
+            got.earlier[patch.id] ??
+            null,
         })),
         image.row,
         picture,
@@ -818,7 +837,17 @@ export function createImagePatches({
             .filter((n) => !before.has(n)),
         )
       }
-      presses.set(`${projectFile}\0${id}`, { base, model, takes })
+      const froms = plan.make.map(
+        ({ id: patch }) => image.row.patches.find((p) => p.id === patch)!.paintedEarlier,
+      )
+      const painted = froms.filter((from) => from !== undefined)
+      const replaces = painted.length
+        ? {
+            from: [...new Set(painted)].sort((a, b) => a - b),
+            all: painted.length === froms.length,
+          }
+        : undefined
+      presses.set(`${projectFile}\0${id}`, { base, model, takes, replaces })
       return {
         ok: true,
         patches: plan.make.map((m) => m.id),
@@ -973,6 +1002,37 @@ export function createImagePatches({
         take.look = key
         return { ok: true }
       })
+    },
+
+    async keep(projectFile, id, ids) {
+      const image = await resolve(projectFile, id)
+      if (!image || 'ok' in image) return image
+      if (image.base === null) return { ok: false, message: 'No take of the image is chosen.' }
+      const unknown = ids.find((patch) => !image.row.patches.some((p) => p.id === patch))
+      if (unknown !== undefined) {
+        return { ok: false, message: `The game asks for no patch “${unknown}” on this image.` }
+      }
+      const base = String(image.base)
+      const kept: { patch: string; n: number }[] = []
+      const set = (patch: string, to: boolean, n?: number) =>
+        changePatchBoard({ projectFile, root: image.root, image: id, patch }, (board) => {
+          const take = board.takes.find((t) => t.n === (n ?? board.chosen[base]))
+          if (!take?.carried || take.carried.unanswered === to) return null
+          take.carried.unanswered = to
+          return take.n
+        })
+      try {
+        for (const patch of ids) {
+          const n = await set(patch, false)
+          if (n !== null && typeof n !== 'number') return n
+          if (n !== null) kept.push({ patch, n })
+        }
+      } catch (error) {
+        // All stay marked: those saved before the refusal are put back.
+        for (const { patch, n } of kept) await set(patch, true, n).catch(() => {})
+        return refusalAnswer('keeping the patches failed', (sentence) => sentence)(error)
+      }
+      return { ok: true }
     },
 
     async unchoose(projectFile, id, patch) {

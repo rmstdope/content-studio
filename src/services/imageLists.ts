@@ -153,12 +153,14 @@ export async function readPatchChoices(
   patchChoice: Record<string, Record<string, Record<number, Choice>>>
   patchCarries: Record<string, Record<string, Record<number, string[]>>>
   patchAreas: Record<string, Record<string, Record<number, PatchArea>>>
+  patchPainted: Record<string, Record<string, Record<number, number>>>
   imageTakes: Record<string, number[]>
 }> {
   const patchChoices: Record<string, Record<string, number[]>> = {}
   const patchAreas: Record<string, Record<string, Record<number, PatchArea>>> = {}
   const patchChoice: Record<string, Record<string, Record<number, Choice>>> = {}
   const patchCarries: Record<string, Record<string, Record<number, string[]>>> = {}
+  const patchPainted: Record<string, Record<string, Record<number, number>>> = {}
   const imageTakes: Record<string, number[]> = {}
   for (const { id, patches } of images) {
     if (patches.length === 0 && !withBoxes.has(id)) continue
@@ -181,6 +183,9 @@ export async function readPatchChoices(
         if (!choice.valid) continue
         valid.push(Number(base))
         const take = board.takes.find((t) => t.n === n)
+        if (take?.carried?.unanswered) {
+          ;((patchPainted[id] ??= {})[patch.id] ??= {})[Number(base)] = take.carried.from
+        }
         const picture = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${base}.png`)
         if (take && (await Bun.file(picture).exists())) {
           ;((patchAreas[id] ??= {})[patch.id] ??= {})[Number(base)] = take.area
@@ -193,7 +198,7 @@ export async function readPatchChoices(
     const { board } = await readImageBoard(root, id)
     if (board !== 'missing' && board !== 'invalid') imageTakes[id] = board.takes.map((t) => t.n)
   }
-  return { patchChoices, patchChoice, patchCarries, patchAreas, imageTakes }
+  return { patchChoices, patchChoice, patchCarries, patchAreas, patchPainted, imageTakes }
 }
 
 /**

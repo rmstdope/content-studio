@@ -1,4 +1,6 @@
 import { fieldOwnsKeys, NOT_YET, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
+import { paintedEarlierOf } from '../../../core/imagePatches'
+import { usedEarlierButton, usedEarlierSentence } from '../../remakeText'
 import { WholeMarkLink } from './WholeMarkLink'
 import { useWorkbenchMark } from './useWorkbenchMark'
 import { useJobOpen } from './ImageJobTabs'
@@ -187,6 +189,7 @@ export function FineTunePanel({
   actName = 'the act',
   actNameOf = () => null,
   clock = browserClock,
+  onRemake,
 }: {
   row: ImageRow
   /** The act's short name, for its style among the reasons. */
@@ -195,6 +198,8 @@ export function FineTunePanel({
   actNameOf?: (id: string | null) => string | null
   /** What times the second a card that has just turned ready is off; a test gives its own. */
   clock?: DelayClock
+  /** Opens the Patches tab to make again the patches that kept an earlier take's colours. */
+  onRemake?: (() => void) | undefined
 }) {
   const query = useFineTunes(row.id)
   const make = useMakeFineTunes(row.id)
@@ -326,6 +331,9 @@ export function FineTunePanel({
       ? came.answer
       : null
   if (came && !cameHere) setCame(null)
+  // Read from the row, so that answering a patch takes it off the line.
+  const painted =
+    cameHere && row.chosen.known && row.chosen.take === cameHere.take ? paintedEarlierOf(row) : []
   keys.current = () => {}
   if (query.data && !('picture' in query.data))
     return <Problems title="The takes could not be listed" problems={query.data.problems} />
@@ -545,7 +553,7 @@ export function FineTunePanel({
     <section className="panel fine-tune" aria-label="Fine-tune the picture">
       <h2 className="sr-only">Fine-tune the picture</h2>
       {cameHere && (
-        <section className="notice notice-ok" aria-label="Fine-tune used" role="status">
+        <section className="notice notice-ok came-notice" aria-label="Fine-tune used" role="status">
           <div className="notice-text">
             <strong>{cameAlongLine(cameHere.take, cameHere.carried, cameHere.from)}</strong>{' '}
             {cameHere.behind.length > 0 && (
@@ -562,6 +570,15 @@ export function FineTunePanel({
                       : null
                 }
               />
+            )}
+            {painted.length > 0 && (
+              <span className="line-warn">
+                {usedEarlierSentence(
+                  painted.map((p) => p.title),
+                  cameHere.carried.patches,
+                  painted.map((p) => p.paintedEarlier!),
+                )}
+              </span>
             )}
           </div>
           <div className="notice-actions">
@@ -583,6 +600,11 @@ export function FineTunePanel({
                 }
               >
                 Undo accept
+              </button>
+            )}
+            {painted.length > 0 && (
+              <button type="button" className="btn" onClick={() => onRemake?.()}>
+                {usedEarlierButton(painted.length)}
               </button>
             )}
             <button

@@ -1,6 +1,11 @@
 import { CopyImageBody } from '../core/imageCopy'
 import { MakeFineTunesBody, UseFineTuneBody } from '../core/imageFineTunes'
-import { ChoosePatchTakeBody, MakePatchTakesBody, RemakePatchesBody } from '../core/imagePatches'
+import {
+  ChoosePatchTakeBody,
+  KeepPatchesBody,
+  MakePatchTakesBody,
+  RemakePatchesBody,
+} from '../core/imagePatches'
 import { ChooseImageTakeBody, MakeImageTakesBody } from '../core/imageTakes'
 import { ActStyleBody, CompareBody, StyleFieldBody, WordsBody } from '../core/images'
 import type { Action } from './mcpActions'
@@ -131,6 +136,12 @@ export const IMAGE_ACTIONS: readonly Action[] = [
   ),
   images('stop making the patches of an image', 'POST', '/api/images/:id/patches/remake/stop'),
   images('close the finished making of patches', 'POST', '/api/images/:id/patches/remake/close'),
+  images(
+    'keep patches painted on an earlier take as they are',
+    'POST',
+    '/api/images/:id/patches/keep',
+    KeepPatchesBody,
+  ),
   images(
     'make takes of a patch, or a failed one again',
     'POST',
