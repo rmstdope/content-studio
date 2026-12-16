@@ -6155,8 +6155,13 @@ textarea[aria-disabled='true'][data-why] {
   min-width: min(100%, 320px);
 }
 .remake-leftout {
-  margin: 0 0 12px;
   overflow-wrap: anywhere;
+}
+/* What stands last above the chips keeps the line's distance from them. Named through the panel, or
+   `.game-patches p` takes the margin away. */
+.game-patches .remake-leftout,
+.game-patches .keep-failed {
+  margin: 0 0 12px;
 }
 .confirm-heading {
   margin: 0;
