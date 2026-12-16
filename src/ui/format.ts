@@ -1,5 +1,6 @@
 import type { CharacterSummary } from '../core/summary'
 
+/** A part's short name, kept in `core` so the server names an act as the pages do. */
 export { shortTitle } from '../core/title'
 
 /** A part's title after the colon, or the whole title (`Act I: The Call` → `The Call`). */

@@ -5,13 +5,13 @@ import { ChangedBox } from '../../components/ChangedBox'
 import { fadesLine, heardAs } from '../../../core/fades'
 import { trackFor, type MusicListSummary, type TrackRow } from '../../../core/music'
 import {
-  actName,
   hasNowhere,
   moveTargets,
   movedFromLine,
   movedLineParts,
   nowhereLine,
 } from '../../../core/musicMove'
+import { shortTitle } from '../../../core/title'
 import {
   MAX_TAKES_AT_ONCE,
   type MakingView,
@@ -345,7 +345,7 @@ export function TakesPanel({
                 movedLineParts(
                   moved.n,
                   destination.track.title,
-                  destination.list.kind === 'act' ? actName(destination.list.title) : null,
+                  destination.list.kind === 'act' ? shortTitle(destination.list.title) : null,
                   moved.became,
                 ),
               )}

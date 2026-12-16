@@ -86,10 +86,15 @@ export function useSceneLoudness(partId: string) {
   }, [client, done])
   // The last one too: the run is gone from the studio's list once it has ended.
   const was = useRef(false)
+  const { reset } = start
   useEffect(() => {
-    if (was.current && !running) void client.invalidateQueries({ queryKey: ['project'] })
+    if (was.current && !running) {
+      void client.invalidateQueries({ queryKey: ['project'] })
+      // A press refused because of that measure (another tab's, an agent's) has nothing to say now.
+      reset()
+    }
     was.current = running !== null
-  }, [client, running])
+  }, [client, running, reset])
   const press = (open: { scene: string; entry: SceneMix } | null) => {
     if (asking.current) return
     asking.current = true

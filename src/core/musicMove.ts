@@ -1,6 +1,7 @@
 import type { MusicListSummary } from './music'
 import { STATUS_LABEL } from './musicChoose'
 import type { BoardTake, MakingSummary, TakeInputs } from './musicTake'
+import { shortTitle } from './title'
 
 /** A track a take can move to, as a row of the dialog's list. */
 export interface MoveTarget {
@@ -24,12 +25,6 @@ export interface MoveGroup {
 /** What a dialog's search says when no title contains the text. */
 export const NO_MATCH = 'No loop is called that.'
 
-/** An act's title before its colon (`Act 1: The Call` → `Act 1`). */
-export function actName(title: string): string {
-  const colon = title.indexOf(':')
-  return colon > 0 ? title.slice(0, colon) : title
-}
-
 /** A length as m:ss. */
 function clock(seconds: number): string {
   const whole = Math.round(seconds)
@@ -50,7 +45,7 @@ export function moveTargets(
   const groups = lists
     .filter((list) => list.kind === wanted)
     .map((list): MoveGroup => {
-      const act = actName(list.title)
+      const act = shortTitle(list.title)
       return {
         heading: list.kind === 'stingers' ? null : act,
         notListed:
