@@ -5307,6 +5307,39 @@ textarea[aria-disabled='true'][data-why] {
   color: var(--muted);
   max-width: 100%;
 }
+/* Why the game's picture is not there, in a box of the picture's shape. */
+.game-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  overflow: auto;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  background: var(--inset);
+  color: var(--muted);
+}
+.game-wait .btn {
+  align-self: center;
+}
+.game-wait-err {
+  border-color: transparent;
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+.game-wait-frame {
+  display: grid;
+  min-height: 160px;
+}
+.game-gap {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
 .look-empty-err {
   background: var(--danger-bg);
   color: var(--danger-ink);
@@ -5551,6 +5584,8 @@ textarea[aria-disabled='true'][data-why] {
   height: 100%;
   pointer-events: none;
   image-rendering: pixelated;
+  /* What the model made is cut as the game cuts it, so a box stands on the same thing. */
+  object-fit: cover;
 }
 .named-area-empty {
   display: grid;
