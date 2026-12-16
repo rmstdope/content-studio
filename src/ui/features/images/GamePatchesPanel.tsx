@@ -481,7 +481,7 @@ export function GamePatchesPanel({
         />
       )}
       {notKept && painted.size > 0 && (
-        <p className="adopt-error" role="alert">
+        <p className="adopt-error keep-failed" role="alert">
           {keepFailed(notKept.why, notKept.ids.length)}
         </p>
       )}

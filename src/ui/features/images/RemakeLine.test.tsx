@@ -1,5 +1,6 @@
 import { chosenOf } from '../../../core/lockRead'
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ImagePatchesView, PatchWorkView, RemakePressView } from '../../../core/imagePatches'
 import type { ImageRow, PatchRow } from '../../../core/images'
@@ -664,4 +665,57 @@ describe('the Remake patches line while the studio is stopped', () => {
       expect(error(host)).toBe('')
     })
   }
+})
+
+// What stands last above the chips gives them their distance, so it is read with the real
+// stylesheet in the page: a rule that loses the cascade is no distance (as-os1u).
+describe('the distance from the Patches line to the chips', () => {
+  const css = readFileSync(new URL('../../styles.css', import.meta.url), 'utf8')
+  const old = (id: string) => patch(id, { chosenOn: [4], paintedEarlier: 3 })
+  const carried = (id: string) =>
+    idle(id, { takes: [{ ...takeOf(1), carried: true }], chosen: chosenOf(true, 1) })
+  const two = { patches: [old('bread'), old('door')], work: [carried('bread'), carried('door')] }
+  const above = (host: Element) => {
+    const style = document.createElement('style')
+    style.textContent = css
+    document.head.append(style)
+    cleanups.push(() => style.remove())
+    const last = host.querySelector('.patches-layout')!.previousElementSibling!
+    return getComputedStyle(last).marginBottom
+  }
+
+  it('is there with only Keep on the line', async () => {
+    const { host } = await render({
+      patches: [old('door')],
+      work: [idle('door', { takes: [{ ...takeOf(1), carried: true }, takeOf(2)] })],
+    })
+    expect(above(host)).toBe('12px')
+  })
+
+  it.each([
+    ['being made', press({ running: true })],
+    ['made', press({ made: 6, left: null })],
+  ])('is the same while the takes are %s', async (_, pressed) => {
+    const { host } = await render({ ...two, pressed })
+    expect(above(host)).toBe('12px')
+  })
+
+  it('is the same under why Keep was not saved', async () => {
+    const { host } = await render({
+      ...two,
+      post: { status: 409, body: { ok: false, message: 'a.json could not be written' } },
+    })
+    await act(async () => button(host, 'Keep them as they are').click())
+    await act(async () => await new Promise((r) => setTimeout(r, 10)))
+    expect(host.querySelector('.patches-layout')!.previousElementSibling!.textContent).toContain(
+      'Not saved:',
+    )
+    expect(above(host)).toBe('12px')
+  })
+
+  it('is the same under the line that only says which patches are left out', async () => {
+    const { host } = await render({ earlier: {} })
+    expect(host.querySelector('.remake-leftout')).toBeTruthy()
+    expect(above(host)).toBe('12px')
+  })
 })

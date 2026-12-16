@@ -100,67 +100,72 @@ export function RemakeLine({
 
   if (press) {
     const titles = new Map(row.patches.map((p) => [p.id, p.title]))
+    // Keyed, so that no button of the press becomes Keep, focus and all, when the press is gone.
     if (press.running) {
       return (
-        <div className="remake-line">
-          <span className="remake-grow" role="status">
-            {remakeProgress(press.total, press.ids.length, press.left, press.model)}
-          </span>
-          <button
-            ref={stopButton}
-            className="btn"
-            type="button"
-            {...off(stop.isPending && WAIT_FOR_CHANGE)}
-            {...stopFocus}
-            onClick={() => stop.mutate()}
-          >
-            Stop
-          </button>
-          <StoppedLine error={stop.error} />
+        <div key="press" className="remake">
+          <div className="remake-line">
+            <span className="remake-grow" role="status">
+              {remakeProgress(press.total, press.ids.length, press.left, press.model)}
+            </span>
+            <button
+              ref={stopButton}
+              className="btn"
+              type="button"
+              {...off(stop.isPending && WAIT_FOR_CHANGE)}
+              {...stopFocus}
+              onClick={() => stop.mutate()}
+            >
+              Stop
+            </button>
+            <StoppedLine error={stop.error} />
+          </div>
         </div>
       )
     }
     const said = remakeSummary({ ...press, patches: press.ids.length })
     return (
-      <div className="remake-line">
-        <span className="remake-grow" role="status">
-          {said.lead}
-          {said.failed && (
-            <>
-              {' '}
-              {said.failed.before}
-              {press.failed.map((id, i) => (
-                <span key={id}>
-                  {i > 0 && ', '}
-                  <button type="button" className="link-button" onClick={() => onOpen(id)}>
-                    {titles.get(id) ?? id}
-                  </button>
-                </span>
-              ))}
-              {said.failed.after(press.failed.length)}
-            </>
-          )}
-        </span>
-        <button
-          ref={closeButton}
-          className="btn"
-          type="button"
-          {...off(close.isPending && WAIT_FOR_CHANGE)}
-          onClick={() =>
-            close.mutate(undefined, {
-              onSuccess: () => {
-                // The first row the press made takes for, else the first it tried.
-                const first =
-                  press.ids.find((id) => view.patches.find((p) => p.id === id)?.takes.length) ??
-                  press.ids[0]
-                if (first) document.getElementById(patchRowId(first))?.focus()
-              },
-            })
-          }
-        >
-          Close
-        </button>
-        <StoppedLine error={close.error} />
+      <div key="press" className="remake">
+        <div className="remake-line">
+          <span className="remake-grow" role="status">
+            {said.lead}
+            {said.failed && (
+              <>
+                {' '}
+                {said.failed.before}
+                {press.failed.map((id, i) => (
+                  <span key={id}>
+                    {i > 0 && ', '}
+                    <button type="button" className="link-button" onClick={() => onOpen(id)}>
+                      {titles.get(id) ?? id}
+                    </button>
+                  </span>
+                ))}
+                {said.failed.after(press.failed.length)}
+              </>
+            )}
+          </span>
+          <button
+            ref={closeButton}
+            className="btn"
+            type="button"
+            {...off(close.isPending && WAIT_FOR_CHANGE)}
+            onClick={() =>
+              close.mutate(undefined, {
+                onSuccess: () => {
+                  // The first row the press made takes for, else the first it tried.
+                  const first =
+                    press.ids.find((id) => view.patches.find((p) => p.id === id)?.takes.length) ??
+                    press.ids[0]
+                  if (first) document.getElementById(patchRowId(first))?.focus()
+                },
+              })
+            }
+          >
+            Close
+          </button>
+          <StoppedLine error={close.error} />
+        </div>
       </div>
     )
   }
