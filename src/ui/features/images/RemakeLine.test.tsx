@@ -694,7 +694,7 @@ describe('the distance from the Patches line to the chips', () => {
 
   it.each([
     ['being made', press({ running: true })],
-    ['made', press({ made: 6, left: null })],
+    ['made', press({ made: 6 })],
   ])('is the same while the takes are %s', async (_, pressed) => {
     const { host } = await render({ ...two, pressed })
     expect(above(host)).toBe('12px')
