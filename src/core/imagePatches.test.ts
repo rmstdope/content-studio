@@ -836,6 +836,11 @@ describe('patches set aside', () => {
       expect(paintedEarlierOf({ ...row(2, old(bread, 1)), chosen: NOT_KNOWN })).toEqual([])
     })
 
+    it('does not have a press cover a patch to make again that has a carried take here', () => {
+      const work = [{ id: lamp.id, ...none, takes: [{ n: 2, carried: true }] }] as never
+      expect(remakeCovered(row(2, lamp), work)).toEqual([])
+    })
+
     it('are covered by a press while they have no new take, nothing being made or failed', () => {
       const image = row(2, lamp, old(bread, 1))
       const carried = { n: 2, carried: true }

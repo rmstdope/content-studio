@@ -1052,11 +1052,14 @@ export function remakeCovered(
 ): PatchRow[] {
   // No take in the game, or not known: there is nothing to make again on.
   if (!row.chosen.known || row.chosen.take === null) return []
-  const covered = new Set([...makeAgainOf(row), ...paintedEarlierOf(row)])
+  const again = new Set(makeAgainOf(row))
+  const painted = new Set(paintedEarlierOf(row))
   return row.patches.filter((patch) => {
-    if (!covered.has(patch)) return false
+    if (!again.has(patch) && !painted.has(patch)) return false
     const w = work.find((p) => p.id === patch.id)
-    return !w || (!w.takes.some((t) => !t.carried) && !w.making.length && !w.failed.length)
+    if (!w) return true
+    const takes = painted.has(patch) ? w.takes.filter((t) => !t.carried) : w.takes
+    return !takes.length && !w.making.length && !w.failed.length
   })
 }
 

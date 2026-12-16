@@ -82,7 +82,14 @@ async function render({
   post = { status: 200, body: { ok: true } },
   models = { 'qwen-edit': 'whole', klein: 'whole' } as ImagePatchesView['models'],
   failedModels = [] as ImagePatchesView['remake']['failedModels'],
+  viewTake = chosenTake,
+  focusRemake = false,
+  onFocused,
 }: {
+  /** The take the patches view was read for, when it lags the row's. */
+  viewTake?: number | null
+  focusRemake?: boolean
+  onFocused?: () => void
   patches?: PatchRow[]
   work?: PatchWorkView[]
   earlier?: Record<string, typeof area>
@@ -102,7 +109,7 @@ async function render({
         ok: true,
         chosen: chosenOf(
           true,
-          chosenTake === null ? null : { n: chosenTake, width: 1024, height: 640, cropped: false },
+          viewTake === null ? null : { n: viewTake, width: 1024, height: 640, cropped: false },
         ),
         game: { width: 400, height: 400 },
         lookError: null,
@@ -130,6 +137,8 @@ async function render({
         QueryClientProvider,
         { client },
         createElement(GamePatchesPanel, {
+          focusRemake,
+          onFocused,
           row: {
             id: 'inn',
             width: 400,
@@ -200,6 +209,38 @@ describe('patches painted on an earlier take (as-v0bh)', () => {
     )
     expect(button(host, 'Remake patches on this take')).toBeUndefined()
     expect(button(host, 'Keep it as it is')).toBeTruthy()
+  })
+
+  describe('asked to focus from Fine-tune', () => {
+    let given = 0
+    const ask = (over: Parameters<typeof render>[0]) => {
+      given = 0
+      return render({ ...over, focusRemake: true, onFocused: () => given++ })
+    }
+
+    it('focuses Remake, and says it has', async () => {
+      const { host } = await ask(two)
+      expect(document.activeElement).toBe(button(host, 'Remake patches on this take'))
+      expect(given).toBeGreaterThan(0)
+    })
+
+    it('focuses Keep when there is no Remake', async () => {
+      const { host } = await ask({
+        patches: [old('door')],
+        work: [carried('door', [takeOf(2)])],
+      })
+      expect(document.activeElement).toBe(button(host, 'Keep it as it is'))
+    })
+
+    it('focuses the open patch’s chip when the line has neither', async () => {
+      const { host } = await ask({ ...two, pressed: press({ running: true }) })
+      expect(document.activeElement).toBe(host.querySelector('.patch-pick')!)
+    })
+
+    it('waits until the patches of the take in the game are read', async () => {
+      await ask({ ...two, viewTake: 3 })
+      expect(given).toBe(0)
+    })
   })
 
   it('keeps one from the open patch, and moves focus to its chip', async () => {

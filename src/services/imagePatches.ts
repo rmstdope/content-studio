@@ -1021,15 +1021,22 @@ export function createImagePatches({
           take.carried.unanswered = to
           return take.n
         })
+      // All stay marked when one cannot be saved: those saved before it are put back.
+      const putBack = async () => {
+        for (const { patch, n } of kept) await set(patch, true, n).catch(() => {})
+      }
       try {
         for (const patch of ids) {
           const n = await set(patch, false)
-          if (n !== null && typeof n !== 'number') return n
+          if (n !== null && typeof n !== 'number') {
+            await putBack()
+            const why = n.problems[0]?.message ?? 'cannot be used'
+            return { ok: false, message: `${n.file} cannot be read: ${why}` }
+          }
           if (n !== null) kept.push({ patch, n })
         }
       } catch (error) {
-        // All stay marked: those saved before the refusal are put back.
-        for (const { patch, n } of kept) await set(patch, true, n).catch(() => {})
+        await putBack()
         return refusalAnswer('keeping the patches failed', (sentence) => sentence)(error)
       }
       return { ok: true }
