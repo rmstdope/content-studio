@@ -736,11 +736,33 @@ describe('choosing', () => {
       expect(manifestAreas(read)).toEqual({ fountain: { x: 0, y: 0, width: 0.1, height: 0.1 } })
       expect(JSON.parse(read(EDITS)).images.inn.takeAreas).toEqual({
         '1': { fountain: box },
-        '2': { fountain: other },
+        '2': { fountain: { ...other, of: { width: 320, height: 200 } } },
       })
       await takes.choose(file, 'inn', 1)
       expect(manifestAreas(read)).toEqual({ fountain })
     })
+
+    it.each([
+      [320, 120],
+      [3840, 1440],
+    ])(
+      'keeps a box on the same things when Bring all follows a new listed size, %d × %d',
+      async (width, height) => {
+        const s = await withBox()
+        await s.takes.choose(s.file, 'inn', 1)
+        await setImageAreaBox(s.file, 'inn', 'fountain', box)
+        writeFileSync(
+          join(s.root, 'tts/act1/images.json'),
+          JSON.stringify([
+            { ...inn, width, height, areas: [{ id: 'fountain', title: 'Fountain' }] },
+          ]),
+        )
+        expect(await takes_bringAll(s, {})).toBeNull()
+        expect(manifestAreas(s.read)).toEqual({
+          fountain: { x: 0.25, y: 0.083333, width: 0.5, height: 0.833333 },
+        })
+      },
+    )
 
     it('takes the boxes of no take yet along with the next take chosen', async () => {
       const { takes, file, read } = await withBox()

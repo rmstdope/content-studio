@@ -1,6 +1,7 @@
 import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { resolveInRoot } from '../core/paths'
+import { areaSpace } from '../core/areaSpace'
 import {
   adoptAreas,
   applyActStyleChange,
@@ -162,7 +163,7 @@ export function setImageAreaBox(
       const why = box && checkAreaBox(box, size)
       return why
         ? [{ file, path: `images.${id}.areas.${area}`, message: why }]
-        : applyAreaBox(edits, id, area, box, size.take)
+        : applyAreaBox(edits, id, area, box && { ...box, of: areaSpace(size) }, size.take)
     },
     // The game gets the box in the same save; a clear never fails for want of an entry.
     (project) => passToGame(projectFile, project, id, { requireEntry: box !== null }),

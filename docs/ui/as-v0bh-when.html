@@ -1,0 +1,662 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Which fine-tunes make the page say it? · Choosing a fine-tune says when the patches that came
+      along keep their old colours
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .w {
+        background: #10121a;
+        color: #eceef3;
+        font:
+          13px/1.45 -apple-system,
+          system-ui,
+          sans-serif;
+        border: 1px solid #2a2d38;
+        border-radius: 10px;
+        overflow: hidden;
+        margin: 0 0 16px;
+      }
+      .w * {
+        box-sizing: border-box;
+      }
+      .tb {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        padding: 10px 14px 0;
+        background: #06070c;
+        color: #a9b0bd;
+        font-size: 12.5px;
+      }
+      .tb span {
+        padding-bottom: 6px;
+      }
+      .tb .on {
+        color: #eceef3;
+        border-bottom: 2px solid #ff6b2c;
+      }
+      .in {
+        padding: 12px 14px 14px;
+      }
+      .say {
+        font:
+          13px/1.5 system-ui,
+          sans-serif;
+        color: #3f3f46;
+        margin: 0 0 8px;
+      }
+      .nt {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid #1f5a40;
+        background: #10291f;
+        margin-bottom: 12px;
+      }
+      .nt .t {
+        flex: 1;
+        min-width: 0;
+      }
+      .nt b {
+        color: #3ddc97;
+        display: block;
+      }
+      .nt .am {
+        color: #ffc24b;
+        display: block;
+        margin-top: 3px;
+      }
+      .ac {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .b {
+        display: inline-block;
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/14%);
+        border-radius: 8px;
+        padding: 5px 11px;
+        color: #eceef3;
+        white-space: nowrap;
+      }
+      .b.p {
+        background: #ff6b2c;
+        color: #1a0a02;
+        border-color: #ff6b2c;
+        font-weight: 600;
+      }
+      .b.g {
+        background: none;
+        border-color: transparent;
+        color: #c7ccd6;
+      }
+      .b.off {
+        opacity: 0.45;
+      }
+      .b.fo {
+        outline: 2px solid #7aa7ff;
+        outline-offset: 2px;
+      }
+      .rm {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        align-items: center;
+        padding: 10px 12px;
+        background: #191c24;
+        border-radius: 9px;
+        margin-bottom: 6px;
+      }
+      .rm .gr {
+        flex: 1;
+        min-width: 200px;
+      }
+      .fn {
+        color: #8a91a0;
+        font-size: 12px;
+        margin: 0 0 12px;
+      }
+      .er {
+        color: #ff94a8;
+        margin: 0 0 12px;
+      }
+      .ch {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0 0 12px;
+        align-items: center;
+      }
+      .pk {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-weight: 600;
+      }
+      .pk.s {
+        border-color: #ff6b2c;
+      }
+      .pk i {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #3ddc97;
+        margin-right: 7px;
+      }
+      .cp {
+        font-size: 11px;
+        border-radius: 99px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 500;
+        background: #2d2412;
+        color: #ffc24b;
+      }
+      .cp.nw {
+        background: #142033;
+        color: #8fb5ff;
+      }
+      .pic {
+        position: relative;
+        border-radius: 8px;
+        overflow: hidden;
+        background: #0d0f14;
+        max-width: 520px;
+      }
+      .pic svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .cap {
+        color: #a9b0bd;
+        font-size: 12px;
+        margin: 0 0 6px;
+      }
+      @media (max-width: 640px) {
+        .nt {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .nt .ac {
+          justify-content: flex-end;
+        }
+        .in {
+          padding: 10px;
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">
+          Choosing a fine-tune says when the patches that came along keep their old colours
+        </div>
+        <h1 class="ux-heading">Which fine-tunes make the page say it?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Any that changed the picture where a patch is<span class="ux-tag ux-rec"
+              >Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Only whole-picture fine-tunes
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Any that changed the picture where a patch is<span class="ux-tag ux-rec"
+              >Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">A small touch-up beside a patch can bring the line up too.</p>
+          <p class="ux-why">
+            Recommended: A patch hides whatever the fine-tune changed under it, whether the whole
+            picture changed or only that place.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <p class="say">
+            <b>Whole picture fine-tuned:</b> every patch that came along is counted.
+          </p>
+          <div class="w">
+            <div class="tb">
+              <span class="">Make</span><span class="on">Fine-tune</span
+              ><span class="">Patches</span><span class="">Named areas</span
+              ><span class="">Movement</span>
+            </div>
+            <div class="in">
+              <div class="nt">
+                <div class="t">
+                  <b>Take 2 is in the game now. Its 2 chosen patches came along from Take 1.</b
+                  ><span class="am"
+                    >They were painted on Take 1, so their own colours may not match the new
+                    picture.</span
+                  >
+                </div>
+                <div class="ac">
+                  <span class="b">Make them again…</span><span class="b g">Close</span>
+                </div>
+              </div>
+              <div class="pic">
+                <svg viewBox="0 0 480 270">
+                  <rect width="480" height="270" fill="#1d3557" />
+                  <rect y="180" width="480" height="90" fill="#16263f" />
+                  <rect x="330" y="40" width="90" height="80" fill="#3d6296" />
+                  <path d="M375 40v80M330 80h90" stroke="#16263f" stroke-width="4" />
+                  <rect x="40" y="90" width="100" height="100" fill="#2b4a75" />
+                  <rect x="58" y="115" width="64" height="75" fill="#0c0d12" />
+                  <rect x="200" y="165" width="180" height="20" fill="#e08238" />
+                  <rect x="212" y="185" width="12" height="55" fill="#8f4a1b" />
+                  <rect x="356" y="185" width="12" height="55" fill="#8f4a1b" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <p class="say">
+            <b>Only a marked place fine-tuned, and the mark crosses Bread taken:</b> only that patch
+            is named. The mark is drawn here only to explain.
+          </p>
+          <div class="w">
+            <div class="tb">
+              <span class="">Make</span><span class="on">Fine-tune</span
+              ><span class="">Patches</span><span class="">Named areas</span
+              ><span class="">Movement</span>
+            </div>
+            <div class="in">
+              <div class="nt">
+                <div class="t">
+                  <b>Take 2 is in the game now. Its 2 chosen patches came along from Take 1.</b
+                  ><span class="am"
+                    >Bread taken was painted on Take 1, so its own colours may not match the new
+                    picture.</span
+                  >
+                </div>
+                <div class="ac">
+                  <span class="b">Make it again…</span><span class="b g">Close</span>
+                </div>
+              </div>
+              <div class="pic">
+                <svg viewBox="0 0 480 270">
+                  <rect width="480" height="270" fill="#8a4a22" />
+                  <rect y="180" width="480" height="90" fill="#5f3217" />
+                  <rect x="330" y="40" width="90" height="80" fill="#d98743" />
+                  <path d="M375 40v80M330 80h90" stroke="#5f3217" stroke-width="4" />
+                  <rect x="40" y="90" width="100" height="100" fill="#b5652e" />
+                  <rect x="58" y="115" width="64" height="75" fill="#0c0d12" />
+                  <rect x="200" y="165" width="180" height="20" fill="#e08238" />
+                  <rect x="212" y="185" width="12" height="55" fill="#8f4a1b" />
+                  <rect x="356" y="185" width="12" height="55" fill="#8f4a1b" />
+                  <rect
+                    x="180"
+                    y="140"
+                    width="220"
+                    height="110"
+                    fill="none"
+                    stroke="#fff"
+                    stroke-width="2"
+                    stroke-dasharray="6 4"
+                  />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <p class="say">
+            <b>A marked place away from every patch:</b> the green line as it is today.
+          </p>
+          <div class="w">
+            <div class="tb">
+              <span class="">Make</span><span class="on">Fine-tune</span
+              ><span class="">Patches</span><span class="">Named areas</span
+              ><span class="">Movement</span>
+            </div>
+            <div class="in">
+              <div class="nt">
+                <div class="t">
+                  <b>Take 2 is in the game now. Its 2 chosen patches came along from Take 1.</b>
+                </div>
+                <div class="ac"><span class="b g">Close</span></div>
+              </div>
+              <div class="pic">
+                <svg viewBox="0 0 480 270">
+                  <rect width="480" height="270" fill="#8a4a22" />
+                  <rect y="180" width="480" height="90" fill="#5f3217" />
+                  <rect x="330" y="40" width="90" height="80" fill="#d98743" />
+                  <path d="M375 40v80M330 80h90" stroke="#5f3217" stroke-width="4" />
+                  <rect x="40" y="90" width="100" height="100" fill="#b5652e" />
+                  <rect x="58" y="115" width="64" height="75" fill="#0c0d12" />
+                  <rect x="200" y="165" width="180" height="20" fill="#e08238" />
+                  <rect x="212" y="185" width="12" height="55" fill="#8f4a1b" />
+                  <rect x="356" y="185" width="12" height="55" fill="#8f4a1b" />
+                  <rect
+                    x="315"
+                    y="28"
+                    width="120"
+                    height="105"
+                    fill="none"
+                    stroke="#fff"
+                    stroke-width="2"
+                    stroke-dasharray="6 4"
+                  />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Only whole-picture fine-tunes</h2>
+          <p class="ux-cost">A marked change that a patch covers goes unmentioned.</p>
+        </div>
+        <div class="ux-draw">
+          <p class="say"><b>Whole picture fine-tuned:</b></p>
+          <div class="w">
+            <div class="tb">
+              <span class="">Make</span><span class="on">Fine-tune</span
+              ><span class="">Patches</span><span class="">Named areas</span
+              ><span class="">Movement</span>
+            </div>
+            <div class="in">
+              <div class="nt">
+                <div class="t">
+                  <b>Take 2 is in the game now. Its 2 chosen patches came along from Take 1.</b
+                  ><span class="am"
+                    >They were painted on Take 1, so their own colours may not match the new
+                    picture.</span
+                  >
+                </div>
+                <div class="ac">
+                  <span class="b">Make them again…</span><span class="b g">Close</span>
+                </div>
+              </div>
+              <div class="pic">
+                <svg viewBox="0 0 480 270">
+                  <rect width="480" height="270" fill="#1d3557" />
+                  <rect y="180" width="480" height="90" fill="#16263f" />
+                  <rect x="330" y="40" width="90" height="80" fill="#3d6296" />
+                  <path d="M375 40v80M330 80h90" stroke="#16263f" stroke-width="4" />
+                  <rect x="40" y="90" width="100" height="100" fill="#2b4a75" />
+                  <rect x="58" y="115" width="64" height="75" fill="#0c0d12" />
+                  <rect x="200" y="165" width="180" height="20" fill="#e08238" />
+                  <rect x="212" y="185" width="12" height="55" fill="#8f4a1b" />
+                  <rect x="356" y="185" width="12" height="55" fill="#8f4a1b" />
+                </svg>
+              </div>
+            </div>
+          </div>
+          <p class="say">
+            <b>Any marked place, also one that crosses Bread taken:</b> the green line as it is
+            today.
+          </p>
+          <div class="w">
+            <div class="tb">
+              <span class="">Make</span><span class="on">Fine-tune</span
+              ><span class="">Patches</span><span class="">Named areas</span
+              ><span class="">Movement</span>
+            </div>
+            <div class="in">
+              <div class="nt">
+                <div class="t">
+                  <b>Take 2 is in the game now. Its 2 chosen patches came along from Take 1.</b>
+                </div>
+                <div class="ac"><span class="b g">Close</span></div>
+              </div>
+              <div class="pic">
+                <svg viewBox="0 0 480 270">
+                  <rect width="480" height="270" fill="#8a4a22" />
+                  <rect y="180" width="480" height="90" fill="#5f3217" />
+                  <rect x="330" y="40" width="90" height="80" fill="#d98743" />
+                  <path d="M375 40v80M330 80h90" stroke="#5f3217" stroke-width="4" />
+                  <rect x="40" y="90" width="100" height="100" fill="#b5652e" />
+                  <rect x="58" y="115" width="64" height="75" fill="#0c0d12" />
+                  <rect x="200" y="165" width="180" height="20" fill="#e08238" />
+                  <rect x="212" y="185" width="12" height="55" fill="#8f4a1b" />
+                  <rect x="356" y="185" width="12" height="55" fill="#8f4a1b" />
+                  <rect
+                    x="180"
+                    y="140"
+                    width="220"
+                    height="110"
+                    fill="none"
+                    stroke="#fff"
+                    stroke-width="2"
+                    stroke-dasharray="6 4"
+                  />
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
