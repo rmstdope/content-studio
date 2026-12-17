@@ -351,6 +351,15 @@ describe('a chosen patch across a new look', () => {
     expect((await rowOf(s)).summary.lookNotice).toBeNull()
   })
 
+  it('still names that patch in the look notice after a restart (as-8mbj)', async () => {
+    const s = chosenPatch()
+    rmSync(join(s.root, FOLDER, '1.png'))
+    lower(s)
+    await run(s)
+    // a restart forgets the run; the look notice is all that is left, and it is read from the disk
+    expect((await rowOf(s)).summary.lookNotice).toMatchObject({ unshown: ['The door'] })
+  })
+
   /** `lamp`, listed first and asked to lie on `door`, with a take made and chosen there. */
   const lampOnDoor = async () => {
     const s = chosenPatch()
