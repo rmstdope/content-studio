@@ -89,7 +89,9 @@ export async function readStyleLook(
  * (on the image's `chosen` take) whatever its pictures. A take never brought that needs the upscaler for the listed size is in `waiting`
  * instead, as the weights it needs. One being brought now is in neither, unless the weights it
  * needs are `missing`. `gone` has, for each patch take the game shows whose patch picture is gone,
- * the patch whose picture it is and what the take's game version was brought to.
+ * the patch whose picture it is and what the take's game version was brought to. `chosenGone` says
+ * of an image whether its chosen take can be rendered again: `gone` when the take is on the board
+ * and its picture is not there, `unlisted` when the board has no such take.
  */
 async function readTakeLooks(
   root: string,
@@ -100,7 +102,9 @@ async function readTakeLooks(
   looks: Record<string, (string | null)[]>
   waiting: Record<string, UpscaleFactor[]>
   gone: Record<string, { patch: string; look: string | null }[]>
+  chosenGone: Record<string, 'gone' | 'unlisted'>
 }> {
+  const chosenGone: Record<string, 'gone' | 'unlisted'> = {}
   const gone: Record<string, { patch: string; look: string | null }[]> = {}
   const looks: Record<string, (string | null)[]> = {}
   const waiting: Record<string, UpscaleFactor[]> = {}
@@ -137,15 +141,23 @@ async function readTakeLooks(
         )
       }
     }
+    const entry = chosen.read ? chosen.entries[id] : undefined
+    // A board that cannot be read is Bring all's own failure, not a picture that is missing.
+    if (entry && read !== 'invalid' && !takes.some((t) => t.n === entry.take)) {
+      chosenGone[id] = 'unlisted'
+    }
     for (const take of takes) {
       const picture = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.n}.png`)
-      if (!(await Bun.file(picture).exists())) continue
+      if (!(await Bun.file(picture).exists())) {
+        if (take.n === entry?.take) chosenGone[id] = 'gone'
+        continue
+      }
       // A version that is gone counts as never brought, so Bring all makes it again.
       const game = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.n}.game.png`)
       note((await Bun.file(game).exists()) ? (take.look ?? null) : null, take, bringing.has(take.n))
     }
   }
-  return { looks, waiting, gone }
+  return { looks, waiting, gone, chosenGone }
 }
 
 /** A take's own picture and the size it was made for, as spots and areas are read through. */
@@ -352,6 +364,7 @@ export async function readImages(
     takeLooks: takes.looks,
     takeWaiting: takes.waiting,
     patchPicturesGone: takes.gone,
+    chosenPicturesGone: takes.chosenGone,
     upscalerMissing,
     editsInvalid: edits.styleBroken,
     parts: project.parts,

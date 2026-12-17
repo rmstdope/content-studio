@@ -1527,7 +1527,8 @@ export interface ImagesSummary {
   /**
    * One notice for a change of the game's look; null when every picture is up to date. `unshown`:
    * the titles of the patches the game does not show until a new take is chosen (as-8mbj).
-   * `needTake`: of those it still shows but Bring all cannot bring (as-omjl).
+   * `needTake`: of those it still shows but Bring all cannot bring (as-omjl). `needImageTake`: the
+   * titles of the images Bring all cannot bring, a picture of the chosen take gone (as-e82d).
    */
   lookNotice: {
     count: number
@@ -1535,6 +1536,7 @@ export interface ImagesSummary {
     changed: string[]
     unshown?: string[]
     needTake?: string[]
+    needImageTake?: string[]
   } | null
   /**
    * The images with takes never brought to the look because they need the upscaler first, and the
@@ -1583,6 +1585,11 @@ export interface ImagesInput {
    * picture it is and what the take's game version was brought to (null for never).
    */
   patchPicturesGone?: Record<string, { patch: string; look: string | null }[]>
+  /**
+   * By image id: the images whose chosen take cannot be rendered again, its picture being `gone`,
+   * or the take `unlisted` on the board (which matters only where the game's picture is old).
+   */
+  chosenPicturesGone?: Record<string, 'gone' | 'unlisted'>
   /**
    * By image id, patch id, then take of the image: the take the patch's chosen take there was
    * really painted on, where a fine-tune changed the picture under it and that is unanswered.
@@ -1662,6 +1669,8 @@ export function summarizeImages(input: ImagesInput): {
   // By image id: the patches whose picture is gone that Bring all would need (as-omjl).
   const unbrought = new Map<string, Set<string>>()
   const oldIds = new Set<string>()
+  // Those of them that need a new take before Bring all can bring them (as-e82d).
+  const unmadeIds = new Set<string>()
   const pictureIds = new Set<string>()
   const waitingIds = new Set<string>()
   const waitingFactors = new Set<UpscaleFactor>()
@@ -1713,6 +1722,10 @@ export function summarizeImages(input: ImagesInput): {
     // The game's picture is old only when the chosen take is; another take alone does not make it so.
     const pictureOld = key !== null && made !== undefined && (made.look ?? null) !== key
     if (pictureOld) pictureIds.add(image.id)
+    const chosenGone = input.chosenPicturesGone?.[image.id]
+    if (stale.length && (chosenGone === 'gone' || (chosenGone === 'unlisted' && pictureOld))) {
+      unmadeIds.add(image.id)
+    }
     // Takes the upscaler has not brought are not an old look: the look did not change (as-0rhu).
     const waiting = key === null ? [] : (input.takeWaiting?.[image.id] ?? [])
     if (waiting.length) {
@@ -1927,6 +1940,9 @@ export function summarizeImages(input: ImagesInput): {
       ),
     ),
   ]
+  const needImageTake = [...bases.values()]
+    .filter((row) => unmadeIds.has(row.id))
+    .map((row) => row.title)
   return {
     images: {
       acts,
@@ -1950,6 +1966,7 @@ export function summarizeImages(input: ImagesInput): {
               changed: lookChangeNames(lookPairs),
               ...(unshown.length > 0 && { unshown }),
               ...(needTake.length > 0 && { needTake }),
+              ...(needImageTake.length > 0 && { needImageTake }),
             }
           : null,
       upscaleNotice:

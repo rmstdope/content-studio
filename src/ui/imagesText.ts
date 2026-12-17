@@ -377,6 +377,7 @@ export function lookNoticeText(
   takesOnly = 0,
   unshown: readonly string[] = [],
   needTake: readonly string[] = [],
+  needImageTake: readonly string[] = [],
 ): { head: string; what: string; rest: string } {
   const picture =
     count === 1
@@ -394,6 +395,7 @@ export function lookNoticeText(
   const still = count === 0 ? takes : takesOnly > 0 ? `${picture} ${takes}` : picture
   const patches = [
     ...(unshown.length ? [unshownSentence(unshown)] : []),
+    ...(needImageTake.length ? [needImageTakeSentence(needImageTake)] : []),
     ...(needTake.length ? [needTakeSentence(needTake)] : []),
   ]
   return {
@@ -401,7 +403,8 @@ export function lookNoticeText(
     what: changed.length ? ` (${joined(changed)})` : '',
     // Bringing an image to the new look resizes it too, so no new take is needed for a size.
     // A patch whose picture is gone does need a new take, so it is named instead, whether the
-    // game has stopped showing it (as-8mbj) or not yet (as-omjl).
+    // game has stopped showing it (as-8mbj) or not yet (as-omjl). So does an image whose chosen
+    // take lost its picture (as-e82d).
     rest: `${still} ${patches.join(' ') || 'Nothing needs making again.'}`,
   }
 }
@@ -467,6 +470,14 @@ export function unshownSentence(titles: readonly string[]): string {
   return `The game does not show the ${one ? 'patch' : 'patches'} ${list}, nor any patch lying on ${
     one ? 'it' : 'them'
   }, until you choose ${one ? 'a new take of it' : 'new takes of them'}.`
+}
+
+/** That these images (by title) need new takes, their chosen take's picture being gone. */
+function needImageTakeSentence(titles: readonly string[]): string {
+  const named = titles.map((title) => `“${title}”`)
+  return titles.length === 1
+    ? `The image ${named[0]} needs a new take: the picture of its chosen take is missing.`
+    : `The images ${joined(named)} need new takes: the pictures of their chosen takes are missing.`
 }
 
 /** That these patches (by title), which the game still shows, need new takes to be brought. */

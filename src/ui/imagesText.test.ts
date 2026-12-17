@@ -174,6 +174,13 @@ describe('the game’s look words', () => {
     ).toBe(
       '1 image and its takes still have the old look. The game does not show the patch “Fire out”, nor any patch lying on it, until you choose a new take of it. The patches “Bread taken” and “Lamp lit” need new takes: pictures of theirs are missing.',
     )
+    // nor when it is the chosen take of an image that lost its picture (as-e82d)
+    expect(lookNoticeText(1, ["an image's size"], 0, [], [], ['Lantern hall']).rest).toBe(
+      '1 image and its takes still have the old look. The image “Lantern hall” needs a new take: the picture of its chosen take is missing.',
+    )
+    expect(lookNoticeText(2, ["an image's size"], 0, [], ['Lamp lit'], ['Inn', 'Hall']).rest).toBe(
+      '2 images and their takes still have the old look. The images “Inn” and “Hall” need new takes: the pictures of their chosen takes are missing. The patch “Lamp lit” needs a new take: a picture of it is missing.',
+    )
     expect(bringingText(6, 14)).toBe('Bringing images to the new look… 6 of 14')
     // a reason that is a whole sentence closes the notice's sentence only once
     expect(bringFailureText(1, [{ reason: 'uv is missing.' }]).rest).toBe(

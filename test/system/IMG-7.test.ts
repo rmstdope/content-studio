@@ -235,7 +235,8 @@ describe('IMG-7: the chosen pictures and their patches are brought to the new lo
     })
     expect(manifest()).toEqual(everything)
     expect(await looks()).toEqual({
-      notice: { count: 1, takesOnly: 0, changed: ['its palette'] },
+      // the notice names it: it is new takes, not the button, that bring it (as-e82d)
+      notice: { count: 1, takesOnly: 0, changed: ['its palette'], needImageTake: ['Mill'] },
       old: ['mill'],
     })
     // Brought from the pictures the studio kept: nothing was made again.
