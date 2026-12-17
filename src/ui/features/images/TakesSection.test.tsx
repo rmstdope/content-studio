@@ -2832,6 +2832,25 @@ describe('a chain of fine-tunes', () => {
     expect(document.activeElement?.textContent).toContain('Take 3')
   })
 
+  it('leaves the other take of two fine-tunes when one is dropped', async () => {
+    const s = await show(
+      view({
+        takes: [
+          take(2, { chosen: true }),
+          take(3, { inGameAt: 1 }),
+          take(4, { inGameAt: 2, fineTunedFrom: from(3) }),
+          take(5, { fineTunedFrom: from(3) }),
+        ],
+      }),
+      { chosenTake: 2, status: 'chosen' },
+    )
+    await s.click(s.container.querySelector<HTMLButtonElement>('[data-strip] button')!)
+    expect(s.right()).toBe('Take 4')
+    await s.click(s.button('Drop'))
+    expect(shown(s)).toEqual(['Take 2', 'Take 5'])
+    expect(s.right()).toBe('Take 5')
+  })
+
   it('brings both neighbours of a dropped middle step back, and compares the one before', async () => {
     const s = await show(
       view({

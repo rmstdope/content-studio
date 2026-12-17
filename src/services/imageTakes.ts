@@ -33,6 +33,7 @@ import {
   type LookRunView,
   type ImageTakeView,
 } from '../core/imageTakes'
+import { dropFromChains } from '../core/takeChains'
 import {
   ImageLockSchema,
   acceptableReasons,
@@ -390,8 +391,8 @@ export function createImageTakes({
   /**
    * Keeps on the take the lock's entry names, before the entry is replaced or removed, what the
    * entry counts it as made from (so an accept comes back with its take) and that it was in the
-   * game (so Make goes on showing it). The refusal when the board cannot be written, so the entry
-   * stays; null when there is nothing in the way.
+   * game (so Make goes on showing it). The refusal when an accept cannot be kept, so the entry
+   * stays; null when there is nothing in the way (a note alone never is: `saveNote`).
    */
   async function saveAccept(
     found: Found,
@@ -399,10 +400,24 @@ export function createImageTakes({
     chosen: ChosenEntry | undefined,
   ): Promise<{ ok: false; message: string } | null> {
     const kept = keepAccept(board, chosen)
-    if (!noteInGame(board.takes, chosen?.take) && !kept) return null
+    const noted = noteInGame(board.takes, chosen?.take)
+    if (!kept) {
+      if (noted) await saveNote(found, board)
+      return null
+    }
     return writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`).then(
       () => null,
-      refusalAnswer('keeping on the take what the lock says failed', (sentence) => `${sentence}.`),
+      refusalAnswer('keeping the accept on its take failed', (sentence) => `${sentence}.`),
+    )
+  }
+
+  /**
+   * Saves a board whose only news is which take was last in the game. That is the cache's own
+   * memory, never a reason to refuse or fail a change to the game, so a failure is only logged.
+   */
+  async function saveNote(found: Found, board: ImageBoard): Promise<void> {
+    await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`).catch(
+      (error: unknown) => console.error('noting the take last in the game failed', error),
     )
   }
 
@@ -1186,11 +1201,11 @@ export function createImageTakes({
         )
         if (!answer.ok) return answer
         const arrived = noteInGame(board.takes, n)
-        if (arrived || !take.seen || take.look !== key) {
+        if (!take.seen || take.look !== key) {
           take.seen = true
           take.look = key
           await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
-        }
+        } else if (arrived) await saveNote(found, board)
         return { ok: true }
       })
     },
@@ -1315,7 +1330,7 @@ export function createImageTakes({
           if (lock[id]?.take === n) {
             return { ok: false, message: 'That take is the one in the game; choose another first.' }
           }
-          board.takes = board.takes.filter((t) => t !== take)
+          board.takes = dropFromChains(board.takes, n, lock[id]?.take ?? null)
           return { dropped: take }
         },
       )

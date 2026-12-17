@@ -12,7 +12,7 @@ import {
   type ImageTakeView,
   type ImageTakesView,
 } from '../../../core/imageTakes'
-import { takesOnMake } from '../../../core/takeChains'
+import { dropFromChains, takesOnMake } from '../../../core/takeChains'
 import {
   setAsideQuestion,
   type SetAsideAsk,
@@ -513,10 +513,7 @@ export function TakesSection({
   }
   const onDrop = (n: number, confirmed = false) => {
     // The step before takes a dropped take's place: that one is compared, else the next as usual.
-    const rest = takesOnMake(
-      takes.filter((t) => t.n !== n),
-      inGame,
-    ).shown
+    const rest = takesOnMake(dropFromChains(takes, n, inGame), inGame).shown
     const back = rest.filter((m) => !chains.shown.includes(m))
     const from = takes.find((t) => t.n === n)?.fineTunedFrom?.take
     const beside = rightAfterDrop(strip, n)
@@ -525,7 +522,7 @@ export function TakesSection({
       (beside !== null && rest.includes(beside) ? beside : null)
     beforeChange()
     const show = () => {
-      set((v) => ({ ...v, takes: v.takes.filter((t) => t.n !== n) }))
+      set((v) => ({ ...v, takes: dropFromChains(v.takes, n, inGame) }))
       setRight(next)
     }
     const undo = confirmed ? null : showAtOnce(show)

@@ -1,5 +1,5 @@
 import { fineTuneHistory } from './imageFineTunes'
-import type { ImageTakeView } from './imageTakes'
+import { noteInGame, type ImageTakeView } from './imageTakes'
 
 /** What of a take says which chain it is in, and when it was last in the game. */
 export type ChainTake = Pick<ImageTakeView, 'n' | 'fineTunedFrom' | 'inGameAt'>
@@ -49,5 +49,29 @@ export function takesOnMake(takes: ChainTake[], inGame: number | null): TakesOnM
     hidden: hidden.sort((a, b) => a - b),
     owners: [...new Set(links.map((l) => l.n))].sort((a, b) => a - b),
     later: links.length > 0 && links.every((l) => l.after),
+  }
+}
+
+/**
+ * The takes once `dropped` is gone. Dropping takes only the take seen: where a step behind it,
+ * ranked above another shown take, would now lead past that one and hide it, that take is noted as
+ * later than the step (and the take in the game later still, so the latest stays the one in the game).
+ */
+export function dropFromChains<T extends ChainTake>(
+  takes: T[],
+  dropped: number,
+  inGame: number | null,
+): T[] {
+  const before = takesOnMake(takes, inGame).shown
+  const rest = takes.filter((t) => t.n !== dropped).map((t) => ({ ...t }))
+  const kept = new Set<number>()
+  for (;;) {
+    const shown = takesOnMake(rest, inGame).shown
+    // Each is noted once: one the take in the game now leads to is hidden all the same.
+    const gone = before.find((n) => n !== dropped && !shown.includes(n) && !kept.has(n))
+    if (gone === undefined) return rest
+    kept.add(gone)
+    noteInGame(rest, gone)
+    noteInGame(rest, inGame ?? undefined)
   }
 }

@@ -143,8 +143,8 @@ export function takeIsEarlier(
 }
 
 /**
- * Notes that take `n` is the one last in the game: it gets the next number after every other take's.
- * Answers whether anything changed (false for a take that is not there, or already the latest).
+ * Notes that take `n` is the one last in the game: its number becomes one more than the highest any
+ * other take holds. Answers whether anything changed (false for a take that is not there, or already the latest).
  */
 export function noteInGame(
   takes: { n: number; inGameAt?: number }[],

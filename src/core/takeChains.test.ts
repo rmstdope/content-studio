@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { takesOnMake, type ChainTake } from './takeChains'
+import { dropFromChains, takesOnMake, type ChainTake } from './takeChains'
 
 /** A take; `from` is the take it was fine-tuned from, `at` when it was last in the game. */
 const take = (n: number, from?: number, at?: number): ChainTake => ({
@@ -94,6 +94,20 @@ describe('takesOnMake', () => {
       owners: [6, 7],
       later: false,
     })
+  })
+
+  test('dropping a take leaves the other shown ones, though the step behind it was at more recently', () => {
+    const takes = [take(2), take(3, undefined, 1), take(4, 3, 2), take(5, 3)]
+    expect(takesOnMake(takes, 2).shown).toEqual([2, 4, 5])
+    const rest = dropFromChains(takes, 4, 2)
+    expect(takesOnMake(rest, 2).shown).toEqual([2, 5])
+    // The take in the game stays the latest, for when the lock cannot be read.
+    expect(rest.find((t) => t.n === 2)!.inGameAt).toBeGreaterThan(rest[2]!.inGameAt!)
+  })
+
+  test('dropping a take notes nothing when nothing shown would go', () => {
+    const takes = [take(2), take(3, undefined, 1), take(4, 3, 2)]
+    expect(dropFromChains(takes, 4, 2)).toEqual([take(2), take(3, undefined, 1)])
   })
 
   test('a fine-tune of the game’s own image is a chain of its own', () => {
