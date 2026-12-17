@@ -1407,7 +1407,7 @@ export function createImageTakes({
     async notices(projectFile) {
       // The run is copied before the disk is read: it is changed in place, and one that ends while
       // the disk is read must not be answered as over beside the notices from before its end.
-      const going = lookRuns.get(projectFile)
+      const going: LookRunView | undefined = lookRuns.get(projectFile)
       const run: LookRunView | null = going ? { ...going, failed: [...going.failed] } : null
       const opened = await openProject(projectFile)
       if (!opened.ok || !opened.project.images) return null
