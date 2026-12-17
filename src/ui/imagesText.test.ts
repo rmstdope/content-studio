@@ -164,6 +164,15 @@ describe('the game’s look words', () => {
     expect(lookNoticeText(0, ["an image's size"], 1, ['Bread taken']).rest).toBe(
       '1 image has takes that still have the old look. The game does not show the patch “Bread taken”, nor any patch lying on it, until you choose a new take of it.',
     )
+    // nor before Bring all, while the game still shows it (as-omjl)
+    expect(lookNoticeText(1, ["an image's size"], 0, [], ['Bread taken']).rest).toBe(
+      '1 image and its takes still have the old look. The patch “Bread taken” needs a new take: a picture of it is missing.',
+    )
+    expect(
+      lookNoticeText(1, ["an image's size"], 0, ['Fire out'], ['Bread taken', 'Lamp lit']).rest,
+    ).toBe(
+      '1 image and its takes still have the old look. The game does not show the patch “Fire out”, nor any patch lying on it, until you choose a new take of it. The patches “Bread taken” and “Lamp lit” need new takes: pictures of theirs are missing.',
+    )
     expect(bringingText(6, 14)).toBe('Bringing images to the new look… 6 of 14')
     // a reason that is a whole sentence closes the notice's sentence only once
     expect(bringFailureText(1, [{ reason: 'uv is missing.' }]).rest).toBe(

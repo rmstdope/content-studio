@@ -973,17 +973,35 @@ export function paintedEarlierOf(row: Pick<ImageRow, 'chosen' | 'patches'>): Pat
 }
 
 /**
- * The titles of the patches the game does not show because a picture is gone (`notShown`), in the
- * game's order, without those lying on another of them: a new take of that one is what is asked.
+ * Those of the patches `ids` names that lie on no other of them, in the game's order: a new take of
+ * that one is what is asked.
+ */
+export function lowestOf(patches: readonly PatchRow[], ids: ReadonlySet<string>): PatchRow[] {
+  return patches.filter((patch) => {
+    if (!ids.has(patch.id)) return false
+    const stack = stackOf(patches, patch.id)
+    return !stack.ok || !stack.under.some((under) => ids.has(under.id))
+  })
+}
+
+/**
+ * The titles of the patches the game does not show because a picture is gone (`notShown`), without
+ * those lying on another of them (`lowestOf`).
  */
 export function unshownPatches(patches: readonly PatchRow[]): string[] {
   const unshown = new Set(patches.filter((p) => p.notShown).map((p) => p.id))
-  return patches
-    .filter((patch) => {
-      if (!patch.notShown) return false
-      const stack = stackOf(patches, patch.id)
-      return !stack.ok || !stack.under.some((under) => unshown.has(under.id))
-    })
+  return lowestOf(patches, unshown).map((patch) => patch.title)
+}
+
+/**
+ * The titles of the patches the game still shows but cannot be brought to the look, the picture of
+ * one of `gone` being needed for it (as-omjl). One the game already does not show is left to
+ * `unshownPatches`, as is one lying on such a patch.
+ */
+export function needTakePatches(patches: readonly PatchRow[], gone: ReadonlySet<string>): string[] {
+  const without = patches.filter((p) => p.notShown || gone.has(p.id)).map((p) => p.id)
+  return lowestOf(patches, new Set(without))
+    .filter((patch) => !patch.notShown)
     .map((patch) => patch.title)
 }
 

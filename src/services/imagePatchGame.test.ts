@@ -360,6 +360,31 @@ describe('a chosen patch across a new look', () => {
     expect((await rowOf(s)).summary.lookNotice).toMatchObject({ unshown: ['The door'] })
   })
 
+  it('promises nothing before Bring all when the chosen patch picture is gone (as-omjl)', async () => {
+    const s = chosenPatch()
+    rmSync(join(s.root, FOLDER, '1.png'))
+    lower(s)
+    // the game still shows the patch, in its old size
+    expect((await rowOf(s)).row.patches[0]!.notShown).toBeUndefined()
+    expect((await rowOf(s)).summary.lookNotice).toMatchObject({ needTake: ['The door'] })
+    await run(s)
+    // once it is left out of the game it is told as that, and once only
+    const after = (await rowOf(s)).summary.lookNotice
+    expect(after).toMatchObject({ unshown: ['The door'] })
+    expect(after?.needTake).toBeUndefined()
+  })
+
+  it('asks no new take for a picture that was brought to the look before it went (as-omjl)', async () => {
+    const s = chosenPatch()
+    lower(s)
+    await run(s)
+    rmSync(join(s.root, FOLDER, '1.png'))
+    // another image's take would keep the notice up; here the patch itself needs nothing
+    expect((await rowOf(s)).summary.lookNotice).toBeNull()
+    restyle(s.root, newLook)
+    expect((await rowOf(s)).summary.lookNotice).toMatchObject({ needTake: ['The door'] })
+  })
+
   /** `lamp`, listed first and asked to lie on `door`, with a take made and chosen there. */
   const lampOnDoor = async () => {
     const s = chosenPatch()
@@ -393,6 +418,13 @@ describe('a chosen patch across a new look', () => {
       ['door', true],
     ])
     expect((await s.takes.notices(s.file))?.run?.failed[0]?.unshown).toEqual(['The door'])
+  })
+
+  it('asks before Bring all for a new take of the patch underneath only (as-omjl)', async () => {
+    const s = await lampOnDoor()
+    rmSync(join(s.root, FOLDER, '1.png'))
+    lower(s, s.listed)
+    expect((await rowOf(s)).summary.lookNotice).toMatchObject({ needTake: ['The door'] })
   })
 
   it('says nothing of a set-aside take whose patch underneath was dropped', async () => {

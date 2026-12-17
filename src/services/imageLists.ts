@@ -88,7 +88,8 @@ export async function readStyleLook(
  * never), counting only takes whose model picture is there, and a patch take the game shows now
  * (on the image's `chosen` take) whatever its pictures. A take never brought that needs the upscaler for the listed size is in `waiting`
  * instead, as the weights it needs. One being brought now is in neither, unless the weights it
- * needs are `missing`.
+ * needs are `missing`. `gone` has, for each patch take the game shows whose patch picture is gone,
+ * the patch whose picture it is and what the take's game version was brought to.
  */
 async function readTakeLooks(
   root: string,
@@ -98,7 +99,9 @@ async function readTakeLooks(
 ): Promise<{
   looks: Record<string, (string | null)[]>
   waiting: Record<string, UpscaleFactor[]>
+  gone: Record<string, { patch: string; look: string | null }[]>
 }> {
+  const gone: Record<string, { patch: string; look: string | null }[]> = {}
   const looks: Record<string, (string | null)[]> = {}
   const waiting: Record<string, UpscaleFactor[]> = {}
   for (const { id, width, height, patches } of images) {
@@ -125,8 +128,10 @@ async function readTakeLooks(
         const lost = await lostPicture(root, id, boards, patch.id, take)
         if (lost && !shownNow(patches, boards, patch.id, take, inTheGame)) continue
         const game = resolveInRoot(root, `${folder}/${take.n}.game.png`)
+        const look = (await Bun.file(game).exists()) ? (take.look ?? null) : null
+        if (lost && lost !== 'image') (gone[id] ??= []).push({ patch: lost.patch, look })
         note(
-          (await Bun.file(game).exists()) ? (take.look ?? null) : null,
+          look,
           takes.find((t) => t.n === take.base),
           onTheirWay.has(take.n),
         )
@@ -140,7 +145,7 @@ async function readTakeLooks(
       note((await Bun.file(game).exists()) ? (take.look ?? null) : null, take, bringing.has(take.n))
     }
   }
-  return { looks, waiting }
+  return { looks, waiting, gone }
 }
 
 /** A take's own picture and the size it was made for, as spots and areas are read through. */
@@ -346,6 +351,7 @@ export async function readImages(
     lookError: styleLook.error,
     takeLooks: takes.looks,
     takeWaiting: takes.waiting,
+    patchPicturesGone: takes.gone,
     upscalerMissing,
     editsInvalid: edits.styleBroken,
     parts: project.parts,
