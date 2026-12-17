@@ -1562,12 +1562,36 @@ describe('the Fine-tune tab’s picture in full screen (as-zz1t)', () => {
     await screen.press('ArrowLeft')
     expect(screen.name()).toBe('Fine-tune 1')
     expect(screen.pictures()[1]).toBe('/api/images/inn/fine-tunes/1')
-    await screen.press('s')
     await screen.press('c')
+    await screen.press('d')
+    await screen.press('z')
     expect(screen.pictures()).toHaveLength(2)
     expect(sent.filter((s) => s.path.endsWith('/use'))).toEqual([])
     await screen.press('Escape')
     expect(cards(host)[0]!.dataset.looking).toBe('true')
+  })
+
+  it('switches between before and after on S, naming it each time (as-o7g9)', async () => {
+    const { host } = await render(() => view({ tunes: [tune(2)] }))
+    const screen = await full()
+    await screen.press('s')
+    expect(screen.pictures()).toEqual(['/api/images/inn/takes/3'])
+    expect(screen.name()).toBe('Fine-tune 2 · before')
+    await screen.press('s')
+    expect(screen.pictures()).toHaveLength(2)
+    expect(screen.name()).toBe('Fine-tune 2')
+    await screen.press('s')
+    await screen.press('Escape')
+    expect(text(host.querySelector('[aria-pressed]'))).toContain('Before / after')
+    expect(host.querySelector('[aria-pressed="false"]')).not.toBeNull()
+  })
+
+  it('does nothing on S with no fine-tune made (as-o7g9)', async () => {
+    await render(() => view({ tunes: [] }))
+    const screen = await full()
+    await screen.press('s')
+    expect(screen.pictures()).toHaveLength(1)
+    expect(screen.name()).toBe('Take 3')
   })
 
   it('says it is showing the picture before the fine-tune', async () => {

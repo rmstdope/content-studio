@@ -636,6 +636,12 @@ export function FineTunePanel({
       : picture.kind === 'take'
         ? `Take ${picture.n}`
         : "The game's own image",
+    // S switches before and after as on the tab; the rest of the tab's keys stay out (as-o7g9).
+    onKey: (key: string) => {
+      if (key !== 's' || !shown) return false
+      setShowing((on) => !on)
+      return true
+    },
     view: (
       <LookBox shape={picture}>
         <img className="patch-take" src={baseSrc} alt="" />
