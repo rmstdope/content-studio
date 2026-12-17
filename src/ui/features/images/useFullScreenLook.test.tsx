@@ -18,7 +18,12 @@ afterEach(() => cleanups.splice(0).forEach((c) => c()))
 
 /** A tab with three takes, a button that has focus, and whatever `extra` adds beside them. */
 async function render(
-  over: { active?: boolean; nothing?: boolean; extra?: ReturnType<typeof createElement> } = {},
+  over: {
+    active?: boolean
+    nothing?: boolean
+    extra?: ReturnType<typeof createElement>
+    onKey?: (key: string) => boolean
+  } = {},
 ) {
   const screen = fakeFullScreen()
   const { clock, pass } = heldClock()
@@ -42,7 +47,11 @@ async function render(
       draw(
         over.nothing || gone
           ? null
-          : { name: `Take ${take}`, view: createElement('img', { alt: `picture ${take}` }) },
+          : {
+              name: `Take ${take}`,
+              view: createElement('img', { alt: `picture ${take}` }),
+              onKey: over.onKey,
+            },
         (by) => setTake((n) => Math.min(3, Math.max(1, n + by))),
       ),
     )
@@ -122,6 +131,28 @@ describe('full screen for looking (as-zz1t)', () => {
     expect((await tab.press('a', { metaKey: true })).defaultPrevented).toBe(false)
     expect(tab.heard).toEqual([])
     expect(tab.full()).not.toBeNull()
+  })
+
+  it('hands a key to the tab’s own handler, and names the picture again when it acts', async () => {
+    const tab = await render({ onKey: (key) => key === 's' })
+    await tab.press('f')
+    tab.heard.length = 0
+    await tab.pass(2000)
+    expect(tab.name()).toBeNull()
+    await tab.press('c')
+    expect(tab.name()).toBeNull()
+    await tab.press('s')
+    expect(tab.name()).toBe('Take 2')
+    expect(tab.heard).toEqual([])
+  })
+
+  it('does not hand a held key or one with a modifier to the tab’s handler', async () => {
+    const asked: string[] = []
+    const tab = await render({ onKey: (key) => asked.push(key) > 0 })
+    await tab.press('f')
+    await tab.press('s', { repeat: true })
+    await tab.press('s', { metaKey: true })
+    expect(asked).toEqual([])
   })
 
   it.each(['f', 'F', 'Escape'])('leaves on %s, and focus returns to where it was', async (key) => {

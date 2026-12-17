@@ -8,6 +8,12 @@ import { typingIn, useDocumentKeys } from './useWorkbenchKeys'
 export interface LookPicture {
   name: string
   view: ReactNode
+  /**
+   * A tab's own key in full screen (as-o7g9): called with the key of a press that is not held and
+   * has no modifier, after the arrows and F are dealt with. True when it acted, and the name is
+   * shown again.
+   */
+  onKey?: (key: string) => boolean
 }
 
 /** How long the name stays at the foot of the screen, in milliseconds. */
@@ -116,6 +122,8 @@ export function useFullScreenLook(
         latest.current.step(event.key === 'ArrowLeft' ? -1 : 1)
         setAsked((n) => n + 1)
       } else if (['Escape', 'f', 'F'].includes(event.key) && !event.repeat) leave()
+      else if (!event.repeat && latest.current.picture?.onKey?.(event.key.toLowerCase()))
+        setAsked((n) => n + 1)
     }
     const follow = () => {
       if (document.fullscreenElement !== box.current) setOpen(false)
