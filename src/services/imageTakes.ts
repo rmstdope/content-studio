@@ -1414,14 +1414,23 @@ export function createImageTakes({
       const summary = await readImages(dirname(projectFile), opened.project, [], upscalerDir)
       if (!summary) return null
       const { lookNotice, upscaleNotice } = summary
-      // A failure that left patches out of the game is told as they are now: a new take puts one
-      // back, and once all are back there is nothing left to say of it.
+      // A failure is told as the image is now. One that left patches out of the game names those
+      // still out, since a new take puts one back; any other goes once a new take, or anything
+      // else, has left the image with nothing to bring (as-78j5).
       const rows = summary.acts.flatMap((act) => act.rows)
-      /** A failure as it stands now: none once every patch it left out is back. */
+      /** A failure as it stands now: none once nothing of the image is left to put right. */
       const standing = (failure: LookRunView['failed'][number]) => {
-        if (!failure.unshown) return [failure]
-        const unshown = unshownPatches(rows.find((r) => r.id === failure.id)?.patches ?? [])
-        return unshown.length ? [{ ...failure, unshown }] : []
+        const row = rows.find((r) => r.id === failure.id)
+        if (failure.unshown) {
+          const unshown = unshownPatches(row?.patches ?? [])
+          return unshown.length ? [{ ...failure, unshown }] : []
+        }
+        return row?.takesOld || row?.awaitsUpscaler ? [failure] : []
+      }
+      // One that is over is forgotten, so a later change of look does not bring its reason back.
+      if (going && run && !run.running) {
+        const over = new Set(run.failed.filter((failure) => !standing(failure).length))
+        going.failed = going.failed.filter((failure) => !over.has(failure))
       }
       return {
         lookNotice,
