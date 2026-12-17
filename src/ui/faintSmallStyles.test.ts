@@ -21,7 +21,10 @@ function note(...parents: string[]): Element {
   return span
 }
 
-/** The value of the last rule that gives the element `property`: between equals, the one that wins. */
+/**
+ * The value of the last rule that gives the element `property`: between rules of equal specificity,
+ * the one that wins. Specificity is not weighed, so a more specific rule earlier in the sheet is not seen.
+ */
 function last(element: Element, property: string): string | undefined {
   return valuesInEveryWindow(element, property).at(-1)?.split(': ')[1]
 }
@@ -38,4 +41,18 @@ describe('an element with the classes faint and small', () => {
       expect(last(note(...parents), 'font-size')).toBe('12px')
     })
   }
+})
+
+describe('a key’s letter on the accent button', () => {
+  it('is small and dimmed, in the button’s own colour', () => {
+    const button = document.createElement('button')
+    button.className = 'btn btn-primary'
+    const key = document.createElement('span')
+    key.className = 'btn-key'
+    button.append(key)
+
+    expect(last(key, 'font-size')).toBe('12px')
+    expect(last(key, 'opacity')).toBe('0.7')
+    expect(last(key, 'color')).toBeUndefined()
+  })
 })
