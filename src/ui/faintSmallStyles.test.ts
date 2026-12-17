@@ -6,8 +6,8 @@ import { valuesInEveryWindow } from '../../test/stylesheet'
 beforeAll(() => GlobalRegistrator.register())
 afterAll(() => unregisterDom())
 
-/** An element with the classes faint and small, inside parents with the classes given. */
-function note(...parents: string[]): Element {
+/** An element with the classes given (faint and small unless said), inside the parents given. */
+function note(parents: string[] = [], classes = 'faint small'): Element {
   let host: Element = document.createElement('div')
   for (const name of parents) {
     const parent = document.createElement('div')
@@ -16,7 +16,7 @@ function note(...parents: string[]): Element {
     host = parent
   }
   const span = document.createElement('span')
-  span.className = 'faint small'
+  span.className = classes
   host.append(span)
   return span
 }
@@ -34,11 +34,34 @@ describe('an element with the classes faint and small', () => {
     const where = parents.length ? `in .${parents.join(' .')}` : 'standing anywhere'
 
     it(`is faint ${where}`, () => {
-      expect(last(note(...parents), 'color')).toBe('var(--faint)')
+      expect(last(note(parents), 'color')).toBe('var(--faint)')
     })
 
     it(`is 12px ${where}`, () => {
-      expect(last(note(...parents), 'font-size')).toBe('12px')
+      expect(last(note(parents), 'font-size')).toBe('12px')
+    })
+  }
+})
+
+describe('a note with only the class faint', () => {
+  for (const parents of [
+    [],
+    ['image-thumb-label'],
+    ['scene-panel', 'scene-loud-head'],
+    ['scene-panel'],
+    ['scene-loud-table'],
+  ]) {
+    it(`is faint ${parents.length ? `in .${parents.join(' .')}` : 'standing anywhere'}`, () => {
+      expect(last(note(parents, 'faint'), 'color')).toBe('var(--faint)')
+    })
+  }
+})
+
+describe('a note with the classes muted and small', () => {
+  for (const classes of ['muted small', 'mono muted small', 'setup-notes small muted']) {
+    it(`is faint and 12px as ${classes}`, () => {
+      expect(last(note([], classes), 'color')).toBe('var(--faint)')
+      expect(last(note([], classes), 'font-size')).toBe('12px')
     })
   }
 })

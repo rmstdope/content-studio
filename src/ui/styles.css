@@ -144,12 +144,14 @@ a {
   font-family: var(--mono);
 }
 
-.muted {
+.muted,
+.faint {
   color: var(--faint);
 }
 
-/* A secondary note, wherever it stands */
-.faint.small {
+/* A small secondary note, wherever it stands */
+.faint.small,
+.muted.small {
   color: var(--faint);
   font-size: 12px;
 }
