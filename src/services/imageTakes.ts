@@ -1446,14 +1446,13 @@ export function createImageTakes({
       // to download: then the page says so with the command, and they all go once it has run.
       const waited = !summary?.upscaleNotice?.download.length
       // an image several acts list has a row in each, and is brought once
-      const ids = [
-        ...new Set(
-          (summary?.acts ?? [])
-            .flatMap((act) => act.rows)
-            .filter((r) => r.takesOld || (waited && r.awaitsUpscaler))
-            .map((r) => r.id),
-        ),
-      ]
+      const titles = new Map(
+        (summary?.acts ?? [])
+          .flatMap((act) => act.rows)
+          .filter((r) => r.takesOld || (waited && r.awaitsUpscaler))
+          .map((r) => [r.id, r.title]),
+      )
+      const ids = [...titles.keys()]
       if (!ids.length) {
         release()
         return { ok: true }
@@ -1461,7 +1460,7 @@ export function createImageTakes({
       run.total = ids.length
       queueForLook(projectFile, ids)
       void (async () => {
-        for (const id of ids) {
+        for (const [id, title] of titles) {
           try {
             const failure = await bringImage(projectFile, id).catch(
               refusalAnswer('bringing the image to the new look failed', (s) => `${s}.`),
@@ -1469,10 +1468,10 @@ export function createImageTakes({
             if (failure) {
               const reason = typeof failure === 'string' ? failure : failure.message
               const unshown = await unshownNow(projectFile, id)
-              run.failed.push({ id, reason, ...(unshown.length && { unshown }) })
+              run.failed.push({ id, title, reason, ...(unshown.length && { unshown }) })
             }
           } catch (error) {
-            run.failed.push({ id, reason: describeFailure(error) })
+            run.failed.push({ id, title, reason: describeFailure(error) })
           }
           leaveLookQueue(projectFile, id)
           run.done++
