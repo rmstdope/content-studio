@@ -539,6 +539,77 @@ describe('choosing', () => {
     expect(await takes.currentFile(file, 'inn')).toBe(join(root, 'web/images/inn.png'))
   })
 
+  it('notes on the board which take was last in the game, choosing and un-choosing', async () => {
+    const { takes, file, read } = await made()
+    const noted = () =>
+      JSON.parse(read('content-studio/cache/images/inn.json')).takes.map(
+        (t: { inGameAt?: number }) => t.inGameAt,
+      )
+    await takes.choose(file, 'inn', 1)
+    expect(noted()).toEqual([1, undefined])
+    await takes.choose(file, 'inn', 2)
+    expect(noted()).toEqual([1, 2])
+    await takes.choose(file, 'inn', 1)
+    expect(noted()).toEqual([3, 2])
+    await takes.unchoose(file, 'inn')
+    expect(noted()).toEqual([3, 2])
+    const view = await takes.view(file, 'inn')
+    if (!view || !('takes' in view)) throw new Error('no view')
+    expect(view.takes.map((t) => t.inGameAt)).toEqual([3, 2])
+  })
+
+  it('notes a take chosen before the studio noted any, when it leaves the game', async () => {
+    const { takes, file, read, root } = await made()
+    await takes.choose(file, 'inn', 1)
+    const board = join(root, 'content-studio/cache/images/inn.json')
+    const old = JSON.parse(readFileSync(board, 'utf8'))
+    for (const take of old.takes) delete take.inGameAt
+    writeFileSync(board, JSON.stringify(old))
+    await takes.unchoose(file, 'inn')
+    expect(JSON.parse(read('content-studio/cache/images/inn.json')).takes[0].inGameAt).toBe(1)
+  })
+
+  it.skipIf(process.getuid?.() === 0)(
+    'still chooses and un-chooses when only the note of the take in the game cannot be saved',
+    async () => {
+      const { takes, file, read, root } = await made()
+      await takes.choose(file, 'inn', 1)
+      await takes.choose(file, 'inn', 2)
+      const boards = join(root, 'content-studio/cache/images')
+      const quiet = console.error
+      console.error = () => {}
+      chmodSync(boards, 0o555)
+      try {
+        expect(await takes.choose(file, 'inn', 1)).toEqual({ ok: true })
+        expect(JSON.parse(read(LOCK)).inn.take).toBe(1)
+        expect(await takes.unchoose(file, 'inn')).toEqual({ ok: true })
+      } finally {
+        console.error = quiet
+        chmodSync(boards, 0o755)
+      }
+    },
+  )
+
+  it('keeps the other shown takes shown when one is dropped', async () => {
+    const { takes, file, read, root, settled } = await made()
+    await takes.make(file, 'inn', { count: 3 })
+    const board = join(root, 'content-studio/cache/images/inn.json')
+    await takes.choose(file, 'inn', 1)
+    await settled('inn')
+    const data = JSON.parse(read('content-studio/cache/images/inn.json'))
+    const from = { take: 2, words: 'w' }
+    Object.assign(data.takes[1], { inGameAt: 1 })
+    Object.assign(data.takes[2], { inGameAt: 2, fineTunedFrom: from })
+    Object.assign(data.takes[3], { fineTunedFrom: from })
+    delete data.takes[0].inGameAt
+    writeFileSync(board, JSON.stringify(data))
+    expect(await takes.drop(file, 'inn', 3)).toEqual({ ok: true })
+    const after = JSON.parse(read('content-studio/cache/images/inn.json')).takes
+    const at = (n: number) => after.find((t: { n: number }) => t.n === n).inGameAt ?? 0
+    expect(at(4)).toBeGreaterThan(at(2))
+    expect(at(1)).toBeGreaterThan(at(4))
+  })
+
   it('choosing the take that is already chosen changes nothing', async () => {
     const { takes, file, read } = await made()
     await takes.choose(file, 'inn', 1)

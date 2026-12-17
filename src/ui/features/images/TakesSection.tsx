@@ -5,12 +5,14 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   MAX_IMAGE_TAKES_AT_ONCE,
+  noteInGame,
   rightAfterDrop,
   rowOrder,
   stepRight,
   type ImageTakeView,
   type ImageTakesView,
 } from '../../../core/imageTakes'
+import { dropFromChains, takesOnMake } from '../../../core/takeChains'
 import {
   setAsideQuestion,
   type SetAsideAsk,
@@ -71,6 +73,8 @@ import {
   setAsideLead,
   setAsideTitle,
   STYLE_BROKEN_WHY,
+  hiddenTakesLine,
+  SEE_HISTORY_LINK,
   takeCountText,
   unchooseNote,
   WAIT_FOR_CHANGE,
@@ -163,10 +167,26 @@ function SetAsideLists({ ask, question }: { ask: SetAsideAsk; question: SetAside
 }
 
 /**
+ * The takes once `to` is in the game instead of `from`: both noted as the studio will note them, so
+ * that what Make shows does not change again when the takes are next read.
+ */
+function changedOver(
+  takes: ImageTakeView[],
+  from: number | null,
+  to: number | null,
+): ImageTakeView[] {
+  const next = takes.map((t) => ({ ...t }))
+  noteInGame(next, from ?? undefined)
+  noteInGame(next, to ?? undefined)
+  return next
+}
+
+/**
  * An image's workbench: in a band across the top `prompt` (the image's words) and making takes;
  * under it the image the game uses beside one other take, each under a caption line with its
  * buttons (choosing, un-choosing and dropping, also by C and D) and as wide as its half but never
- * wider than its own size; under both the strip of takes to put on the right. A box switches every
+ * wider than its own size; under both the strip of takes to put on the right. Of a chain of
+ * fine-tunes only one take is shown (`takesOnMake`), and a line says which are not. A box switches every
  * take shown between what the model made and what the game gets. Which take is on the right, and
  * what the box says, are this page's, never saved; after a reload it is the newest, and what the
  * game gets.
@@ -177,7 +197,10 @@ export function TakesSection({
   saveWords,
   active = true,
   copyGroups = [],
+  onShowHistory,
 }: {
+  /** Opens Fine-tune with its History open: the link of the line about takes not shown. */
+  onShowHistory?: () => void
   row: ImageRow
   /** The images that can be copied from, by act (`copySources`); none when no other has a picture. */
   copyGroups?: CopyGroup[]
@@ -257,7 +280,10 @@ export function TakesSection({
   const ready = view && 'takes' in view ? view : null
   // While the lock cannot be read no take is known to be in the game: every take is in the strip.
   const inGame = ready?.chosen.known ? ready.chosen.take : null
-  const others = ready ? ready.takes.filter((t) => t.n !== inGame) : []
+  const chains = takesOnMake(ready?.takes ?? [], inGame)
+  // Every take the tab shows: a chain of fine-tunes gives one of its takes.
+  const onMake = ready ? ready.takes.filter((t) => chains.shown.includes(t.n)) : []
+  const others = onMake.filter((t) => t.n !== inGame)
   const strip = others.map((t) => t.n)
   const onRight = right !== null && strip.includes(right) ? right : (strip.at(-1) ?? null)
 
@@ -320,6 +346,7 @@ export function TakesSection({
   const model = picked && installed[picked] ? picked : fallback
   const otherInUse = fallback !== ready.projectModel
   const chosen = takes.find((t) => t.n === inGame)
+  const hiddenLine = hiddenTakesLine(chains, unread ? 'unknown' : inGame)
   const rightTake = takes.find((t) => t.n === onRight)
   const none = takes.length === 0 && making.length === 0
   const busy = making.length > 0
@@ -446,21 +473,27 @@ export function TakesSection({
   /** Chooses take `n`; `confirmed` is after the question, which waits for the save before it closes. */
   const onChoose = (n: number, confirmed = false) => {
     const before = chosen?.n ?? null
+    const next = changedOver(takes, before, n)
+    const nextStrip = takesOnMake(next, n).shown.filter((m) => m !== n)
     beforeChange()
     // The page shows the choice at once; a refusal puts it back as it was.
     const show = () => {
       set((v) => ({
         ...v,
         chosen: v.chosen.known ? { known: true, take: n } : v.chosen,
-        takes: v.takes.map((t) => ({ ...t, isNew: t.n === n ? false : t.isNew })),
+        takes: changedOver(v.takes, before, n).map((t) => ({
+          ...t,
+          isNew: t.n === n ? false : t.isNew,
+        })),
       }))
       setWasChosen(before)
-      setRight(before ?? rightAfterDrop(strip, n))
+      const after = before ?? rightAfterDrop(strip, n)
+      setRight(after !== null && nextStrip.includes(after) ? after : (nextStrip.at(-1) ?? null))
     }
     const undo = confirmed ? null : showAtOnce(show)
     // Focus is asked for once the save has settled: asked earlier, it would be given to the button
     // just before the button is switched off, and the browser drops it from a disabled button.
-    const focus = before !== null || strip.length > 1 ? 'choose' : 'right'
+    const focus = nextStrip.length > 0 ? 'choose' : 'right'
     changing.current = true
     choose.mutate(n, {
       onSuccess: (answer) => {
@@ -479,10 +512,17 @@ export function TakesSection({
     })
   }
   const onDrop = (n: number, confirmed = false) => {
-    const next = rightAfterDrop(strip, n)
+    // The step before takes a dropped take's place: that one is compared, else the next as usual.
+    const rest = takesOnMake(dropFromChains(takes, n, inGame), inGame).shown
+    const back = rest.filter((m) => !chains.shown.includes(m))
+    const from = takes.find((t) => t.n === n)?.fineTunedFrom?.take
+    const beside = rightAfterDrop(strip, n)
+    const next =
+      (from != null && back.includes(from) ? from : back[0]) ??
+      (beside !== null && rest.includes(beside) ? beside : null)
     beforeChange()
     const show = () => {
-      set((v) => ({ ...v, takes: v.takes.filter((t) => t.n !== n) }))
+      set((v) => ({ ...v, takes: dropFromChains(v.takes, n, inGame) }))
       setRight(next)
     }
     const undo = confirmed ? null : showAtOnce(show)
@@ -804,6 +844,7 @@ export function TakesSection({
                       unchoose.mutate(undefined, {
                         onSuccess: (answer) => {
                           if (!answer.ok) return
+                          set((v) => ({ ...v, takes: changedOver(v.takes, inGame, null) }))
                           setAsking(null)
                           focusLeft()
                         },
@@ -938,7 +979,20 @@ export function TakesSection({
         </section>
         <section className="panel takes-panel image-takes" data-area="strip" aria-label="Takes">
           <div className="takes-head">
-            <h2>{takes.length === 0 ? 'Takes' : `Takes · ${takes.length}`}</h2>
+            <h2>{onMake.length === 0 ? 'Takes' : `Takes · ${onMake.length}`}</h2>
+            {hiddenLine && (
+              <p className="faint small takes-hidden">
+                {hiddenLine.text}
+                {hiddenLine.link && (
+                  <>
+                    {' '}
+                    <button type="button" className="patch-back" onClick={onShowHistory}>
+                      {SEE_HISTORY_LINK}
+                    </button>
+                  </>
+                )}
+              </p>
+            )}
           </div>
           <span className="sr-only" role="status">
             {news.said}
@@ -950,7 +1004,7 @@ export function TakesSection({
             </span>
           )}
           <div className="image-thumbs" data-strip>
-            {rowOrder(takes, making, failed).map((entry) => {
+            {rowOrder(onMake, making, failed).map((entry) => {
               if (entry.kind !== 'take') {
                 return (
                   <PendingThumb

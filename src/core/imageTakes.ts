@@ -53,6 +53,8 @@ export const BoardTakeSchema = z.object({
   look: z.string().optional(),
   /** It has been shown on the right once; a take that has not shows "new". */
   seen: z.boolean().default(false),
+  /** When it was last in the game, as a count per board (`noteInGame`): the higher, the later. */
+  inGameAt: z.number().int().positive().optional(),
   /** Set on a take that is a fine-tune: the take it was made from (null: the game's own image) and the words. */
   fineTunedFrom: z
     .object({ take: z.number().int().positive().nullable(), words: z.string() })
@@ -140,6 +142,22 @@ export function takeIsEarlier(
   return countedFrom(take, chosen).words !== wordsNow
 }
 
+/**
+ * Notes that take `n` is the one last in the game: its number becomes one more than the highest any
+ * other take holds. Answers whether anything changed (false for a take that is not there, or already the latest).
+ */
+export function noteInGame(
+  takes: { n: number; inGameAt?: number }[],
+  n: number | undefined,
+): boolean {
+  const take = takes.find((t) => t.n === n)
+  if (!take) return false
+  const others = Math.max(0, ...takes.filter((t) => t !== take).map((t) => t.inGameAt ?? 0))
+  if ((take.inGameAt ?? 0) > others) return false
+  take.inGameAt = others + 1
+  return true
+}
+
 /** How many takes one press of Make can ask for. */
 export const MAX_IMAGE_TAKES_AT_ONCE = 10
 
@@ -185,6 +203,8 @@ export interface ImageTakeView {
   reshaped?: true
   /** The model's picture has another shape than the image, so the game's version cuts its edges. */
   cropped: boolean
+  /** When it was last in the game (`noteInGame`); absent for one that never was, or not noted. */
+  inGameAt?: number
   /** Set on a fine-tuned take: what it was fine-tuned from (null take: the game's own image) and the words. */
   fineTunedFrom?: { take: number | null; words: string }
   /** Set on a copy of another image's picture: the image's title and the take copied. */

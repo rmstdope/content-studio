@@ -1814,6 +1814,115 @@ describe('the jobs of an image’s page', () => {
     expect(text(tabsOf(page)[1]!.querySelector('.chip'))).toBe('2 new')
   })
 
+  it('opens Fine-tune with History open from the line about takes not shown', async () => {
+    const at = (n: number, over: object = {}) => ({
+      n,
+      width: 1024,
+      height: 640,
+      model: 'klein' as const,
+      earlier: false,
+      isNew: false,
+      look: 'ready' as const,
+      cropped: false,
+      ...over,
+    })
+    const real = globalThis.fetch
+    globalThis.fetch = (async () => Response.json({ ok: true })) as unknown as typeof fetch
+    cleanups.push(() => (globalThis.fetch = real))
+    const page = render(
+      image,
+      summary({
+        chosen: { inn: summary().images!.acts[0]!.rows[0]!.madeFrom },
+        gameTake: 4,
+      }),
+      {},
+      null,
+      false,
+      {
+        takes: [at(3), at(4, { fineTunedFrom: { take: 3, words: 'light it' } })],
+        chosen: { known: true, take: 4 },
+      },
+      (client) =>
+        client.setQueryData(['image-fine-tunes', 'inn'], {
+          ok: true,
+          picture: { kind: 'take', n: 4, width: 320, height: 200 },
+          maker: { ok: true },
+          models: {},
+          tunes: [],
+          making: [],
+          failed: [],
+          failedModels: [],
+        }),
+    )
+    await flush()
+    await act(async () => button(page, 'See History on Fine-tune').click())
+    await flush()
+    expect(shown(page)).toEqual(['Fine-tune the picture'])
+    expect(page.querySelector('.history-popover')).not.toBeNull()
+    expect(document.activeElement?.getAttribute('data-now')).toBe('true')
+    // Esc closes it, and going to Make and back does not open it again.
+    await act(async () => {
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      )
+    })
+    press('1')
+    press('2')
+    expect(page.querySelector('.history-popover')).toBeNull()
+  })
+
+  it('forgets an ask for History that could not be met once another tab is opened', async () => {
+    const at = (n: number, over: object = {}) => ({
+      n,
+      width: 1024,
+      height: 640,
+      model: 'klein' as const,
+      earlier: false,
+      isNew: false,
+      look: 'ready' as const,
+      cropped: false,
+      ...over,
+    })
+    const real = globalThis.fetch
+    globalThis.fetch = (async () => Response.json({ ok: true })) as unknown as typeof fetch
+    cleanups.push(() => (globalThis.fetch = real))
+    let client: InstanceType<typeof QueryClient>
+    const page = render(
+      image,
+      summary({ chosen: { inn: summary().images!.acts[0]!.rows[0]!.madeFrom }, gameTake: 4 }),
+      {},
+      null,
+      false,
+      {
+        takes: [at(3), at(4, { fineTunedFrom: { take: 3, words: 'light it' } })],
+        chosen: { known: true, take: 4 },
+      },
+      (made) => (client = made),
+    )
+    await flush()
+    // Fine-tune has nothing loaded yet, so there is no History to open.
+    await act(async () => button(page, 'See History on Fine-tune').click())
+    press('1')
+    await act(async () => {
+      client.setQueryData(['image-fine-tunes', 'inn'], {
+        ok: true,
+        picture: { kind: 'take', n: 4, width: 320, height: 200 },
+        maker: { ok: true },
+        models: {},
+        tunes: [],
+        making: [],
+        failed: [],
+        failedModels: [],
+      })
+      await new Promise((r) => setTimeout(r, 0))
+    })
+    press('2')
+    await flush()
+    expect(page.querySelector('.history-button')).not.toBeNull()
+    // A boolean: a failure must not print the whole DOM.
+    expect(page.querySelector('.history-popover') !== null).toBe(false)
+  })
+
   it('opens Make to focus the words after settling the game’s words from another tab', async () => {
     const changed = summary({ edits: { inn: { text: 'mine', gameWas: 'old' } } })
     const page = render(image, changed)

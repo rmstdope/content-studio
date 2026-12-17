@@ -2760,3 +2760,124 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     expect(s.calls.filter((c) => c.method !== 'GET' && !c.url.endsWith('/seen'))).toEqual([])
   })
 })
+
+describe('a chain of fine-tunes', () => {
+  const from = (take: number) => ({ take, words: 'light it' })
+  /** Takes 1, 2 and 3, with 4 fine-tuned from 3. */
+  const chain = (inGame: number) =>
+    view({
+      takes: [
+        take(1, { chosen: inGame === 1 }),
+        take(2, { chosen: inGame === 2 }),
+        take(3, { chosen: inGame === 3, inGameAt: 1 }),
+        take(4, { chosen: inGame === 4, inGameAt: 2, fineTunedFrom: from(3) }),
+      ],
+    })
+  const shown = (s: Awaited<ReturnType<typeof show>>) =>
+    [...s.container.querySelectorAll('[data-strip] .image-thumb-label .grow')].map(
+      (e) => e.textContent,
+    )
+  const line = (s: Awaited<ReturnType<typeof show>>) =>
+    s.container.querySelector('[data-area="strip"] .takes-hidden')?.textContent ?? null
+
+  it('shows the take in the game and not the one it was made from, and says so', async () => {
+    const s = await show(chain(4), { chosenTake: 4, status: 'chosen' })
+    expect(shown(s)).toEqual(['Take 1', 'Take 2', 'Take 4'])
+    expect(s.container.querySelector('[data-area="strip"] h2')?.textContent).toBe('Takes · 3')
+    expect(line(s)).toBe('Take 3 is not shown: it is a step of Take 4. See History on Fine-tune')
+    await s.key('ArrowLeft')
+    expect(s.right()).toBe('Take 1')
+    await s.key('ArrowRight')
+    expect(s.right()).toBe('Take 2')
+  })
+
+  it('has no line with nothing hidden', async () => {
+    const s = await show(view({ takes: three }))
+    expect(line(s)).toBeNull()
+  })
+
+  it('keeps the take the user was at when another is chosen, without a flash of the other', async () => {
+    const s = await show(
+      view({
+        takes: [
+          take(2),
+          take(3, { chosen: true, inGameAt: 1 }),
+          take(4, { inGameAt: 2, fineTunedFrom: from(3) }),
+        ],
+      }),
+      { chosenTake: 3, status: 'chosen' },
+    )
+    expect(line(s)).toBe(
+      'Take 4 is not shown: it is a later step of Take 3. See History on Fine-tune',
+    )
+    await s.click(s.button('Choose'))
+    expect(shown(s)).toEqual(['Take 2', 'Take 3'])
+    expect(line(s)).toBe(
+      'Take 4 is not shown: it is a later step of Take 3. Choose Take 3 to see its History on Fine-tune.',
+    )
+    expect(s.right()).toBe('Take 3')
+  })
+
+  it('drops only the take shown, and compares the step that takes its place', async () => {
+    const s = await show(chain(2), { chosenTake: 2, status: 'chosen' })
+    await s.click(s.container.querySelectorAll<HTMLButtonElement>('[data-strip] button')[1]!)
+    expect(s.right()).toBe('Take 4')
+    await s.click(s.button('Drop'))
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
+    expect(s.calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/4'))).toBe(true)
+    expect(shown(s)).toEqual(['Take 1', 'Take 2', 'Take 3'])
+    expect(s.right()).toBe('Take 3')
+    expect(document.activeElement?.textContent).toContain('Take 3')
+  })
+
+  it('leaves the other take of two fine-tunes when one is dropped', async () => {
+    const s = await show(
+      view({
+        takes: [
+          take(2, { chosen: true }),
+          take(3, { inGameAt: 1 }),
+          take(4, { inGameAt: 2, fineTunedFrom: from(3) }),
+          take(5, { fineTunedFrom: from(3) }),
+        ],
+      }),
+      { chosenTake: 2, status: 'chosen' },
+    )
+    await s.click(s.container.querySelector<HTMLButtonElement>('[data-strip] button')!)
+    expect(s.right()).toBe('Take 4')
+    await s.click(s.button('Drop'))
+    expect(shown(s)).toEqual(['Take 2', 'Take 5'])
+    expect(s.right()).toBe('Take 5')
+  })
+
+  it('brings both neighbours of a dropped middle step back, and compares the one before', async () => {
+    const s = await show(
+      view({
+        takes: [
+          take(2, { chosen: true }),
+          take(3),
+          take(4, { inGameAt: 1, fineTunedFrom: from(3) }),
+          take(5, { fineTunedFrom: from(4) }),
+        ],
+      }),
+      { chosenTake: 2, status: 'chosen' },
+    )
+    // 4 was last in the game: 3 and 5 are its steps.
+    expect(shown(s)).toEqual(['Take 2', 'Take 4'])
+    await s.click(s.button('Drop'))
+    expect(shown(s)).toEqual(['Take 2', 'Take 3', 'Take 5'])
+    expect(s.right()).toBe('Take 3')
+  })
+
+  it('hides the same takes while the lock cannot be read, with the first sentence only', async () => {
+    const s = await show(
+      view({
+        lockUnread: true,
+        takes: [take(3, { inGameAt: 2 }), take(4, { inGameAt: 1, fineTunedFrom: from(3) })],
+      }),
+    )
+    expect(shown(s)).toEqual(['Take 3'])
+    expect(line(s)).toBe('Take 4 is not shown: it is a later step of Take 3.')
+  })
+})
