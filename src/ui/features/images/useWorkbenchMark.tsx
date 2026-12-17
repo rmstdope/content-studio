@@ -9,7 +9,10 @@ import { typesText } from './useWorkbenchKeys'
 import { onWholeMarkLink } from './WholeMarkLink'
 
 /** Where an area lies on a picture of this size, in the percentages the page draws with. */
-function placed(area: PatchArea, size: { width: number; height: number }): CSSProperties {
+export function placedMark(
+  area: PatchArea,
+  size: { width: number; height: number },
+): CSSProperties {
   // A mark can reach past the part the game's version shows; it is drawn up to that picture's edge.
   const within = (at: number, side: number) => Math.min(Math.max(at, 0), side) / side
   const left = within(area.x, size.width)
@@ -95,7 +98,7 @@ export function useWorkbenchMark(): (on: WorkbenchMarkOn) => WorkbenchMark {
         {box && (
           <div
             className={`patch-mark${small ? ' patch-mark-small' : ''}`}
-            style={placed(box, shown)}
+            style={placedMark(box, shown)}
           />
         )}
         {box && small && <MarkTag placed={box} picture={shown} size={small} />}

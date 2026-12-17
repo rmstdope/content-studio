@@ -1,5 +1,7 @@
 /** The browser-storage key of where the full-screen panel was left. */
 export const FLOAT_KEY = 'content-studio.movement-float'
+/** The same for the Patches tab's panel, which is of another size and keeps its own place. */
+export const PATCHES_FLOAT_KEY = 'content-studio.patches-float'
 
 /** A place on the screen: the panel's top left corner, in pixels. */
 export interface FloatPlace {
@@ -33,9 +35,12 @@ export function clampFloat(
 }
 
 /** Where the panel was left, or null when nothing (usable) is remembered. */
-export function readFloat(storage: Reader | undefined = browserStorage()): FloatPlace | null {
+export function readFloat(
+  storage: Reader | undefined = browserStorage(),
+  key: string = FLOAT_KEY,
+): FloatPlace | null {
   try {
-    const raw = storage?.getItem(FLOAT_KEY)
+    const raw = storage?.getItem(key)
     if (!raw) return null
     const value: unknown = JSON.parse(raw)
     if (typeof value !== 'object' || value === null) return null
@@ -52,9 +57,10 @@ export function readFloat(storage: Reader | undefined = browserStorage()): Float
 export function writeFloat(
   place: FloatPlace,
   storage: Writer | undefined = browserStorage(),
+  key: string = FLOAT_KEY,
 ): void {
   try {
-    storage?.setItem(FLOAT_KEY, JSON.stringify(place))
+    storage?.setItem(key, JSON.stringify(place))
   } catch {
     // The place just is not remembered.
   }

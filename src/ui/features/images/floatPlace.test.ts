@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { clampFloat, FLOAT_KEY, readFloat, writeFloat } from './floatPlace'
+import { clampFloat, FLOAT_KEY, PATCHES_FLOAT_KEY, readFloat, writeFloat } from './floatPlace'
 
 const screen = { width: 1000, height: 600 }
 const size = { width: 300, height: 200 }
@@ -56,5 +56,19 @@ describe('the remembered place', () => {
         },
       ),
     ).not.toThrow()
+  })
+})
+
+describe('the Patches panel’s place', () => {
+  it('is kept apart from Movement’s (as-mrxj)', () => {
+    const kept = new Map<string, string>()
+    const storage = {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => void kept.set(key, value),
+    }
+    writeFloat({ left: 40, top: 30 }, storage, PATCHES_FLOAT_KEY)
+    expect([...kept.keys()]).toEqual(['content-studio.patches-float'])
+    expect(readFloat(storage, PATCHES_FLOAT_KEY)).toEqual({ left: 40, top: 30 })
+    expect(readFloat(storage, FLOAT_KEY)).toBeNull()
   })
 })

@@ -6,7 +6,9 @@ import { wholeKeyText } from '../../wholeMark'
 import { useAfterSaved } from '../../useAfterSaved'
 import { useJobOpen } from './ImageJobTabs'
 import { FitPicture } from './FitPicture'
-import { LookBox, LookMessage, questionOpen, useFullScreenLook } from './useFullScreenLook'
+import { isFullScreenKey, questionOpen } from './useFullScreenLook'
+import { patchTakeSource, takeSource } from './patchPictures'
+import type { FullSpot } from './patchFull'
 import { ChangeBadge, ChangeNote } from './MarkTag'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
@@ -67,7 +69,7 @@ import {
 } from '../../imagesText'
 import { gameSpace, modelSpace, type PatchSpace } from '../../patchGameSpace'
 import { gameWaitText, tag } from './TakePicture'
-import { gameWords, otherShape } from '../../gameLook'
+import { otherShape } from '../../gameLook'
 import { GameWait } from './GameLook'
 import { failureLine, progressOf } from '../../musicTakesText'
 import { imageTimeLeftText } from '../../imageTakesText'
@@ -213,7 +215,15 @@ export function PatchWorkbench({
   stack,
   imageRow,
   titleOf,
+  arrive,
+  onArrived,
+  onFull,
 }: {
+  /** Where full screen left this patch: the take to look at, and the patch on or off. */
+  arrive: FullSpot | null
+  onArrived: () => void
+  /** F was pressed where there is a picture to show. */
+  onFull: (spot: { n: number | null; on: boolean }) => void
   imageId: string
   patchId: string
   /** The patch's title, as the game names it. */
@@ -254,8 +264,8 @@ export function PatchWorkbench({
   const unchoose = useUnchoosePatchTake(imageId, patchId)
   const seen = useMarkPatchTakeSeen(imageId, patchId)
   const jobOpen = useJobOpen()
-  const [looking, setLooking] = useState<number | null>(null)
-  const [showing, setShowing] = useState(true)
+  const [looking, setLooking] = useState<number | null>(arrive?.n ?? null)
+  const [showing, setShowing] = useState(arrive?.on ?? true)
   const [count, setCount] = useState(2)
   const [asking, setAsking] = useState(false)
   // The question on a patch that others lie on top of, before it changes its chosen take.
@@ -282,7 +292,6 @@ export function PatchWorkbench({
   const makeButton = useRef<HTMLButtonElement>(null)
   const backButton = useRef<HTMLButtonElement>(null)
   const markOn = useWorkbenchMark()
-  const fullScreen = useFullScreenLook(jobOpen)
   // The takes say which game pictures of the image's own were made for another shape.
   const takesView = useImageTakes(imageId)
   // The patch's keys are heard anywhere on the page, but only while this tab is the open one.
@@ -306,6 +315,12 @@ export function PatchWorkbench({
   useEffect(() => {
     if (lookingAt !== looking) setLooking(lookingAt)
   })
+  useEffect(() => {
+    if (!arrive) return
+    setLooking(arrive.n)
+    setShowing(arrive.on)
+    onArrived()
+  }, [arrive]) // eslint-disable-line react-hooks/exhaustive-deps
   // A take laid over the picture once is no longer "new".
   useEffect(() => {
     if (jobOpen && shown?.isNew && !asked.current.has(shown.n)) {
@@ -344,8 +359,6 @@ export function PatchWorkbench({
 
   const space = game ? gameSpace(take, view.game) : modelSpace(take)
   const version = tag(`${view.lookKey ?? ''}${take.n}`)
-  const image = encodeURIComponent(imageId)
-  const patch = encodeURIComponent(patchId)
   // An old game picture of another shape is not shown, on the stage or in a close-up: a mark would
   // lie beside what it is drawn on.
   const imageTake =
@@ -366,26 +379,19 @@ export function PatchWorkbench({
           .find(Boolean)
       : null
   const sources: Sources = {
-    base: !game
-      ? `/api/images/${image}/takes/${take.n}`
-      : baseUnknown || baseGone || lowerGone
+    base:
+      game && (baseUnknown || baseGone || lowerGone)
         ? null
-        : // Its own address for an old picture, so the new one is asked for when it lands.
-          `/api/images/${image}/takes/${take.n}/game?v=${tag(`${view.lookKey ?? ''}${take.n}${baseOld ? 'old' : ''}`)}`,
+        : takeSource(imageId, take.n, game, view.lookKey, baseOld),
     lower:
       stack?.kind === 'on'
-        ? stack.under.map((u) =>
-            game
-              ? `/api/images/${image}/patches/${encodeURIComponent(u.id)}/takes/${u.n}/game?v=${version}`
-              : `/api/images/${image}/patches/${encodeURIComponent(u.id)}/takes/${u.n}`,
-          )
+        ? stack.under.map((u) => patchTakeSource(imageId, u.id, u.n, game, version))
         : [],
     patch: (n, look) =>
-      !game
-        ? `/api/images/${image}/patches/${patch}/takes/${n}`
-        : look === 'bringing' || look === 'missing' || otherShape(takes.find((t) => t.n === n))
-          ? null
-          : `/api/images/${image}/patches/${patch}/takes/${n}/game?v=${tag(`${view.lookKey ?? ''}${look}${n}`)}`,
+      game &&
+      (look === 'bringing' || look === 'missing' || otherShape(takes.find((t) => t.n === n)))
+        ? null
+        : patchTakeSource(imageId, patchId, n, game, tag(`${view.lookKey ?? ''}${look}${n}`)),
   }
   // A mark that is not the person's own starts from the named area, so it follows the area.
   const fromArea = tie?.box ? markFromArea(tie.box, imageSize, take) : null
@@ -483,6 +489,11 @@ export function PatchWorkbench({
     // With no picture shown there is nothing to mark, look at or choose.
     if (stack && stack.kind !== 'on') return
     if (marking.wholeKey(event) || event.defaultPrevented) return
+    if (isFullScreenKey(event)) {
+      event.preventDefault()
+      onFull({ n: lookingAt, on: showing })
+      return
+    }
     const target = event.target
     if (event.metaKey || event.ctrlKey || event.altKey) return
     if (!PATCH_KEYS.has(event.key.toLowerCase()) && !PATCH_KEYS.has(event.key)) return
@@ -658,7 +669,6 @@ export function PatchWorkbench({
     lookError !== null
       ? null
       : (baseGone ?? lowerGone ?? (game && showing && shown ? otherShape(shown) : null))
-  const reshapedWords = reshaped && gameWords(reshaped)
   const layers = (
     <>
       {sources.base && (
@@ -683,29 +693,6 @@ export function PatchWorkbench({
     </>
   )
   const pixels = game ? ({ imageRendering: 'pixelated' } as CSSProperties) : undefined
-  const look = blocked
-    ? null
-    : {
-        name: shown
-          ? `Take ${shown.n}${showing ? '' : ' · patch off'}`
-          : chosenTakeLabel(stack?.kind === 'on' ? stack.under : []),
-        view: reshapedWords ? (
-          <LookMessage
-            text={[reshapedWords.title, reshapedWords.detail].filter(Boolean).join(' ')}
-            error={false}
-          />
-        ) : notShown !== null ? (
-          <LookMessage text={notShown} error={lookError !== null} />
-        ) : (
-          <LookBox shape={space}>
-            <div className="patch-stage" style={pixels}>
-              {layers}
-              {marking.seen}
-            </div>
-          </LookBox>
-        ),
-      }
-
   const picture = (
     <>
       <FitPicture
@@ -896,7 +883,7 @@ export function PatchWorkbench({
           <span className="faint small patch-keys">
             <kbd>←</kbd> <kbd>→</kbd> take · <kbd>C</kbd> choose · <kbd>D</kbd> drop · <kbd>S</kbd>{' '}
             patch off/on · <kbd>{wholeKeyText()}</kbd> whole picture
-            {look && (
+            {!blocked && (
               <>
                 {' '}
                 · <kbd>F</kbd> full screen
@@ -990,7 +977,6 @@ export function PatchWorkbench({
           </>
         )}
       </div>
-      {fullScreen(look, stepTake)}
     </div>
   )
 }

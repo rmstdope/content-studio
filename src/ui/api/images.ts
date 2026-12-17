@@ -382,7 +382,7 @@ export function useImagePatches(imageId: string) {
  */
 function usePatchTakesChange<Input>(
   imageId: string,
-  patchId: string,
+  patchId: string | ((input: Input) => string),
   request: (input: Input) => { path: string; method: string; body?: unknown },
   /** Whether the change alters which takes are chosen, so the images rows reload too. */
   choice = false,
@@ -392,7 +392,7 @@ function usePatchTakesChange<Input>(
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
       const response = await fetchStudio(
-        `/api/images/${encodeURIComponent(imageId)}/patches/${encodeURIComponent(patchId)}${path}`,
+        `/api/images/${encodeURIComponent(imageId)}/patches/${encodeURIComponent(typeof patchId === 'string' ? patchId : patchId(input))}${path}`,
         {
           method,
           ...(body === undefined
@@ -496,6 +496,31 @@ export function useChoosePatchTake(imageId: string, patchId: string) {
       body: { n },
     }),
     true,
+  )
+}
+
+/** A take of one of an image's patches. */
+export interface PatchTake {
+  patch: string
+  n: number
+}
+
+/** Chooses a take of any patch: full screen keeps one request while the picked patch changes. */
+export function useChoosePatchTakeOfAny(imageId: string) {
+  return usePatchTakesChange<PatchTake>(
+    imageId,
+    (take) => take.patch,
+    ({ n }) => ({ path: '/choose', method: 'POST', body: { n } }),
+    true,
+  )
+}
+
+/** Says a take of any patch has been laid over the picture. */
+export function useMarkPatchTakeSeenOfAny(imageId: string) {
+  return usePatchTakesChange<PatchTake>(
+    imageId,
+    (take) => take.patch,
+    ({ n }) => ({ path: `/takes/${n}/seen`, method: 'POST' }),
   )
 }
 

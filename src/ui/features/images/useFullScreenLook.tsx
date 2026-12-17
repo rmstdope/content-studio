@@ -20,6 +20,14 @@ export function questionOpen(): boolean {
   ].some((element) => !element.closest('[hidden]'))
 }
 
+/** Whether a key press asks for full screen: F alone, pressed once, outside fields and questions. */
+export function isFullScreenKey(event: KeyboardEvent): boolean {
+  if (event.key !== 'f' && event.key !== 'F') return false
+  if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return false
+  if (event.defaultPrevented || typingIn(event.target) || questionOpen()) return false
+  return !document.fullscreenElement
+}
+
 /** A box of a picture's shape, as large as fits the screen, for what is laid over one another. */
 export function LookBox({
   shape,
@@ -82,10 +90,7 @@ export function useFullScreenLook(
 
   const keys = useDocumentKeys(active && !open)
   keys.current = (event) => {
-    if (event.key !== 'f' && event.key !== 'F') return
-    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return
-    if (event.defaultPrevented || typingIn(event.target) || questionOpen()) return
-    if (!latest.current.picture || document.fullscreenElement) return
+    if (!isFullScreenKey(event) || !latest.current.picture) return
     event.preventDefault()
     // Drawn at once: full screen is only given to an element on the page, during the key press.
     flushSync(() => {

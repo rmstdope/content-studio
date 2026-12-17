@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { LookSize } from '../../../core/imageLook'
 import {
   imageChosen,
@@ -48,6 +49,9 @@ import { patchRowId, RemakeLine } from './RemakeLine'
 import { PatchWorkbench, type PatchStack } from './PatchWorkbench'
 import { WordsField, type SaveWordsNow } from './WordsField'
 import { useRoom } from './useRoom'
+import type { DelayClock } from '../../delayClock'
+import { PatchFullScreen, type FullWarning } from './PatchFullScreen'
+import type { FullSpot } from './patchFull'
 
 /**
  * One open patch: the notice when the game changed its words under the user's, then the field of
@@ -74,7 +78,13 @@ function PatchBody({
   stack,
   imageRow,
   earlier,
+  arrive,
+  onArrived,
+  onFull,
 }: {
+  arrive: FullSpot | null
+  onArrived: () => void
+  onFull: (spot: { n: number | null; on: boolean }) => void
   /** The patch's own line when it is in the game painted on an earlier take, with its Keep. */
   earlier: { from: number; keeping: boolean; onKeep: () => void } | null
   /** What the patch lies on top of, once the patches have loaded; null for a patch straight on the image. */
@@ -223,6 +233,9 @@ function PatchBody({
           stack={stack}
           imageRow={imageRow}
           titleOf={(id) => imageRow.patches.find((p) => p.id === id)?.title ?? id}
+          arrive={arrive}
+          onArrived={onArrived}
+          onFull={onFull}
         />
       ) : (
         <>
@@ -275,7 +288,10 @@ export function GamePatchesPanel({
   row,
   focusRemake = false,
   onFocused,
+  clock,
 }: {
+  /** The clock full screen's own delays run on; the browser's unless a test gives one. */
+  clock?: DelayClock
   row: ImageRow
   /** Asks for focus on the Remake button (Fine-tune's "Make them again…"). */
   focusRemake?: boolean
@@ -297,6 +313,12 @@ export function GamePatchesPanel({
   const [picks, setPicks] = useState<Record<string, EditModelId>>({})
   const [remakePick, setRemakePick] = useState<EditModelId | null>(null)
   const layout = useRoom()
+  // Full screen: what it starts from while open, and where it left the tab until the patch has it.
+  const [full, setFull] = useState<FullSpot | null>(null)
+  const [arrive, setArrive] = useState<FullSpot | null>(null)
+  const [returning, setReturning] = useState<string | null>(null)
+  const fullBox = useRef<HTMLDivElement>(null)
+  const before = useRef<Element | null>(null)
   const view = query.data && 'patches' in query.data ? query.data : null
   const size = view?.chosen.known ? view.chosen.take : null
   const marks = Object.fromEntries(
@@ -334,6 +356,17 @@ export function GamePatchesPanel({
     target?.focus()
     onFocused?.()
   })
+  // Focus goes back to where it was before F, or to the open patch when that has left the page.
+  useEffect(() => {
+    if (returning === null) return
+    const was = before.current
+    const target =
+      was instanceof HTMLElement && was !== document.body && was.isConnected
+        ? was
+        : document.getElementById(patchRowId(returning))
+    target?.focus({ preventScroll: true })
+    setReturning(null)
+  }, [returning])
   if (row.patches.length === 0) return null
   const patch = row.patches.find((p) => p.id === openPick) ?? row.patches[0]!
   const openId = patch.id
@@ -375,6 +408,39 @@ export function GamePatchesPanel({
       },
     ) === 'list'
   const workOf = (id: string) => view?.patches.find((p) => p.id === id) ?? null
+  const stackOfId = (p: PatchRow) => (chosen.known ? stackOfPatch(row, p, workOf(p.id)) : null)
+  const makeAgainLineOf = (p: PatchRow) =>
+    again.has(p.id)
+      ? p.stale !== undefined
+        ? onTopStale(p.stale, p.overTitle ?? '')
+        : makeAgainOpenLine(p.chosenOn, chosen.known ? chosen.take : null)
+      : null
+  // The tab's own lines about a patch, as full screen shows them under the picked one.
+  const warningsOf = (p: PatchRow): FullWarning[] => {
+    const stack = stackOfId(p)
+    const from = painted.get(p.id)
+    const amber = [
+      from === undefined ? null : openEarlierLine(from),
+      overlapLineOf(p.id),
+      makeAgainLineOf(p),
+      stack?.kind === 'none' ? stack.text : null,
+    ].flatMap((text) => (text ? [{ text, error: false }] : []))
+    return p.problem ? [...amber, { text: p.problem.text, error: true }] : amber
+  }
+  const openFull = (spot: { n: number | null; on: boolean }) => {
+    before.current = document.activeElement
+    // Drawn at once: full screen is only given to an element on the page, during the key press.
+    flushSync(() => setFull({ patch: openId, ...spot }))
+    const request = fullBox.current?.requestFullscreen?.()
+    if (request) void request.catch(() => setFull(null))
+    else setFull(null)
+  }
+  const closeFull = (end: FullSpot) => {
+    setFull(null)
+    setOpenId(end.patch)
+    setArrive(end)
+    setReturning(end.patch)
+  }
   const pick = (p: PatchRow) => {
     const work = workOf(p.id)
     const newChip = work?.takes.some((t) => t.isNew) && <span className="chip chip-new">new</span>
@@ -521,7 +587,10 @@ export function GamePatchesPanel({
           onSaved={() => setSaved(true)}
           onEdit={() => setSaved(false)}
           overlapLine={overlapLineOf(patch.id)}
-          stack={chosen.known ? stackOfPatch(row, patch, workOf(patch.id)) : null}
+          stack={stackOfId(patch)}
+          arrive={arrive?.patch === patch.id ? arrive : null}
+          onArrived={() => setArrive(null)}
+          onFull={openFull}
           imageRow={row}
           earlier={
             painted.has(patch.id)
@@ -532,15 +601,22 @@ export function GamePatchesPanel({
                 }
               : null
           }
-          makeAgainLine={
-            again.has(patch.id)
-              ? patch.stale !== undefined
-                ? onTopStale(patch.stale, patch.overTitle ?? '')
-                : makeAgainOpenLine(patch.chosenOn, chosen.known ? chosen.take : null)
-              : null
-          }
+          makeAgainLine={makeAgainLineOf(patch)}
         />
       </div>
+      {full && view && (
+        <PatchFullScreen
+          boxRef={fullBox}
+          row={row}
+          view={view}
+          start={full}
+          game={games[full.patch] ?? true}
+          marks={marks}
+          warningsOf={warningsOf}
+          onClose={closeFull}
+          {...(clock && { clock })}
+        />
+      )}
     </section>
   )
 }
