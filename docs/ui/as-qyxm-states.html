@@ -1,0 +1,1293 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      The states — the line by the heading · Make shows only the take you&#39;re at, not the ones it
+      was fine-tuned from
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .q {
+        --edge: rgb(255 255 255/9%);
+        --text: #eceef3;
+        --soft: #c7ccd6;
+        --muted: #a9b0bd;
+        --faint: #8a91a0;
+        --accent: #ff6b2c;
+        --ok: #3ddc97;
+        background: #06070c;
+        color: var(--text);
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        padding: 16px;
+        border-radius: 10px;
+        color-scheme: dark;
+      }
+      .q * {
+        box-sizing: border-box;
+      }
+      .q .how {
+        background: #1d1426;
+        border: 1px solid #4a2d5c;
+        color: #e4cdf0;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 13px;
+        margin: 0 0 12px;
+      }
+      .q .how b {
+        color: #fff;
+      }
+      .q .moment {
+        color: #e4cdf0;
+        font-size: 13px;
+        margin: 18px 0 8px;
+        font-weight: 600;
+      }
+      .q .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        border-bottom: 1px solid var(--edge);
+        margin-bottom: 12px;
+      }
+      .q .tabs span {
+        padding: 6px 10px;
+        color: var(--muted);
+        border-bottom: 2px solid transparent;
+      }
+      .q .tabs .on {
+        color: var(--text);
+        border-color: var(--accent);
+      }
+      .q .panel {
+        background: rgb(255 255 255/3.5%);
+        border: 1px solid var(--edge);
+        border-radius: 12px;
+        padding: 12px;
+        margin-bottom: 12px;
+      }
+      .q .stage {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+      }
+      .q .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 8px;
+        align-items: center;
+        min-height: 32px;
+        margin-bottom: 7px;
+        font-size: 13px;
+      }
+      .q .lbl {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--faint);
+      }
+      .q .faint {
+        color: var(--faint);
+        font-size: 12px;
+      }
+      .q .sp {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+      }
+      .q .btn {
+        background: rgb(255 255 255/6%);
+        border: 1px solid var(--edge);
+        border-radius: 8px;
+        padding: 4px 10px;
+        color: var(--text);
+        white-space: nowrap;
+        font-size: 13px;
+      }
+      .q .btn.ghost {
+        background: none;
+      }
+      .q .btn.pri {
+        background: var(--accent);
+        color: #1a0a02;
+        border-color: var(--accent);
+        font-weight: 600;
+      }
+      .q kbd {
+        font:
+          11px ui-monospace,
+          monospace;
+        border: 1px solid currentColor;
+        opacity: 0.65;
+        border-radius: 4px;
+        padding: 0 4px;
+        margin-left: 3px;
+      }
+      .q svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 6px;
+      }
+      .q .head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        align-items: baseline;
+        margin-bottom: 10px;
+      }
+      .q .head h4 {
+        margin: 0;
+        font-size: 15px;
+      }
+      .q .lnk {
+        color: #ff9a6b;
+        text-decoration: underline;
+      }
+      .q .strip {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .q .th {
+        width: 138px;
+        font-size: 12px;
+        border: 2px solid transparent;
+        border-radius: 8px;
+        padding: 3px;
+      }
+      .q .th.ok {
+        border-color: var(--ok);
+      }
+      .q .th.on {
+        border-color: var(--accent);
+      }
+      .q .th div {
+        display: flex;
+        flex-direction: column;
+        padding: 4px 3px 0;
+      }
+      .q .ask {
+        border: 1px solid #5a3218;
+        background: #10121a;
+        border-radius: 12px;
+        padding: 14px;
+      }
+      .q .ask h4 {
+        margin: 0 0 6px;
+        font-size: 15px;
+      }
+      .q .ask ul {
+        margin: 6px 0;
+        padding-left: 20px;
+      }
+      .q .ask p {
+        margin: 0 0 6px;
+        color: var(--soft);
+      }
+      .q .acts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+        margin-top: 10px;
+      }
+      @media (max-width: 640px) {
+        .q {
+          padding: 10px;
+        }
+        .q .stage {
+          grid-template-columns: 1fr;
+        }
+        .q .th {
+          width: calc(50% - 5px);
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">
+          Make shows only the take you&#39;re at, not the ones it was fine-tuned from
+        </div>
+        <h1 class="ux-heading">The states — the line by the heading</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="1"
+            id="ux-tab-1"
+            aria-controls="ux-panel-1"
+            aria-selected="true"
+            tabindex="0"
+          >
+            Nothing hidden
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="2"
+            id="ux-tab-2"
+            aria-controls="ux-panel-2"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            One hidden
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="3"
+            id="ux-tab-3"
+            aria-controls="ux-panel-3"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            After undo
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="4"
+            id="ux-tab-4"
+            aria-controls="ux-panel-4"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Before and after
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="5"
+            id="ux-tab-5"
+            aria-controls="ux-panel-5"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Two fine-tunes
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="6"
+            id="ux-tab-6"
+            aria-controls="ux-panel-6"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Not in the game
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="7"
+            id="ux-tab-7"
+            aria-controls="ux-panel-7"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Nothing to compare
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+        <div class="ux-intro">
+          <h2 class="ux-name">Nothing hidden</h2>
+          <p class="ux-cost">no take was fine-tuned: Make is as today, with no line</p>
+        </div>
+        <div class="ux-draw">
+          <div class="q">
+            <div class="tabs">
+              <span class="on">Make</span><span>Fine-tune</span><span>Patches</span
+              ><span>Named areas</span><span>Movement</span>
+            </div>
+            <div class="panel">
+              <div class="stage">
+                <div>
+                  <div class="row">
+                    <span class="lbl">In the game</span><b>Take 3</b
+                    ><span class="sp"><span class="btn">Un-choose</span></span>
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 3">
+                    <defs>
+                      <linearGradient id="g11" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g11)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="row">
+                    <span class="lbl">Comparing</span><b>Take 2</b
+                    ><span class="sp"
+                      ><span class="btn ghost">Drop<kbd>D</kbd></span
+                      ><span class="btn pri">Choose<kbd>C</kbd></span></span
+                    >
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 2">
+                    <defs>
+                      <linearGradient id="g12" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#39245e" />
+                        <stop offset="1" stop-color="#d8708a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g12)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="70" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="69,22 78,22 73.5,15" fill="#b0433a" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="head"><h4>Takes · 3</h4></div>
+              <div class="strip">
+                <div class="th">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 1">
+                    <defs>
+                      <linearGradient id="g13" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#23405f" />
+                        <stop offset="1" stop-color="#8fb0c4" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g13)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="20" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="19,22 28,22 23.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 1</span></div>
+                </div>
+                <div class="th on">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 2">
+                    <defs>
+                      <linearGradient id="g14" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#39245e" />
+                        <stop offset="1" stop-color="#d8708a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g14)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="70" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="69,22 78,22 73.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 2</span></div>
+                </div>
+                <div class="th ok">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 3">
+                    <defs>
+                      <linearGradient id="g15" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g15)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 3</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">One hidden</h2>
+          <p class="ux-cost">the link opens the Fine-tune tab with History open</p>
+        </div>
+        <div class="ux-draw">
+          <div class="q">
+            <div class="tabs">
+              <span class="on">Make</span><span>Fine-tune</span><span>Patches</span
+              ><span>Named areas</span><span>Movement</span>
+            </div>
+            <div class="panel">
+              <div class="stage">
+                <div>
+                  <div class="row">
+                    <span class="lbl">In the game</span><b>Take 4</b
+                    ><span class="faint">Fine-tuned from Take 3: “light the lighthouse”</span
+                    ><span class="sp"><span class="btn">Un-choose</span></span>
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 4">
+                    <defs>
+                      <linearGradient id="g16" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g16)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <path d="M117 25 L40 10 L40 34 Z" fill="#ffe7a3" opacity=".5" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="row">
+                    <span class="lbl">Comparing</span><b>Take 2</b
+                    ><span class="sp"
+                      ><span class="btn ghost">Drop<kbd>D</kbd></span
+                      ><span class="btn pri">Choose<kbd>C</kbd></span></span
+                    >
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 2">
+                    <defs>
+                      <linearGradient id="g17" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#39245e" />
+                        <stop offset="1" stop-color="#d8708a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g17)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="70" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="69,22 78,22 73.5,15" fill="#b0433a" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="head">
+                <h4>Takes · 3</h4>
+                <span class="faint"
+                  >Take 3 is not shown: it is a step of Take 4.
+                  <span class="lnk">See History on Fine-tune</span></span
+                >
+              </div>
+              <div class="strip">
+                <div class="th">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 1">
+                    <defs>
+                      <linearGradient id="g18" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#23405f" />
+                        <stop offset="1" stop-color="#8fb0c4" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g18)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="20" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="19,22 28,22 23.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 1</span></div>
+                </div>
+                <div class="th on">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 2">
+                    <defs>
+                      <linearGradient id="g19" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#39245e" />
+                        <stop offset="1" stop-color="#d8708a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g19)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="70" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="69,22 78,22 73.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 2</span></div>
+                </div>
+                <div class="th ok">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 4">
+                    <defs>
+                      <linearGradient id="g20" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g20)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <path d="M117 25 L40 10 L40 34 Z" fill="#ffe7a3" opacity=".5" />
+                  </svg>
+                  <div><span>Take 4</span><span class="faint">fine-tuned from Take 3</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">After undo</h2>
+          <p class="ux-cost">every hidden take comes after the one you are at</p>
+        </div>
+        <div class="ux-draw">
+          <div class="q">
+            <div class="tabs">
+              <span class="on">Make</span><span>Fine-tune</span><span>Patches</span
+              ><span>Named areas</span><span>Movement</span>
+            </div>
+            <div class="panel">
+              <div class="stage">
+                <div>
+                  <div class="row">
+                    <span class="lbl">In the game</span><b>Take 3</b
+                    ><span class="sp"><span class="btn">Un-choose</span></span>
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 3">
+                    <defs>
+                      <linearGradient id="g21" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g21)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="row">
+                    <span class="lbl">Comparing</span><b>Take 2</b
+                    ><span class="sp"
+                      ><span class="btn ghost">Drop<kbd>D</kbd></span
+                      ><span class="btn pri">Choose<kbd>C</kbd></span></span
+                    >
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 2">
+                    <defs>
+                      <linearGradient id="g22" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#39245e" />
+                        <stop offset="1" stop-color="#d8708a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g22)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="70" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="69,22 78,22 73.5,15" fill="#b0433a" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="head">
+                <h4>Takes · 3</h4>
+                <span class="faint"
+                  >Take 4 is not shown: it is a later step of Take 3.
+                  <span class="lnk">See History on Fine-tune</span></span
+                >
+              </div>
+              <div class="strip">
+                <div class="th">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 1">
+                    <defs>
+                      <linearGradient id="g23" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#23405f" />
+                        <stop offset="1" stop-color="#8fb0c4" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g23)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="20" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="19,22 28,22 23.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 1</span></div>
+                </div>
+                <div class="th on">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 2">
+                    <defs>
+                      <linearGradient id="g24" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#39245e" />
+                        <stop offset="1" stop-color="#d8708a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g24)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="70" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="69,22 78,22 73.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 2</span></div>
+                </div>
+                <div class="th ok">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 3">
+                    <defs>
+                      <linearGradient id="g25" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g25)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 3</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Before and after</h2>
+          <p class="ux-cost">Take 3 became 4, then 5; you went back to Take 4</p>
+        </div>
+        <div class="ux-draw">
+          <div class="q">
+            <div class="tabs">
+              <span class="on">Make</span><span>Fine-tune</span><span>Patches</span
+              ><span>Named areas</span><span>Movement</span>
+            </div>
+            <div class="panel">
+              <div class="stage">
+                <div>
+                  <div class="row">
+                    <span class="lbl">In the game</span><b>Take 4</b
+                    ><span class="faint">Fine-tuned from Take 3: “light the lighthouse”</span
+                    ><span class="sp"><span class="btn">Un-choose</span></span>
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 4">
+                    <defs>
+                      <linearGradient id="g26" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g26)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <path d="M117 25 L40 10 L40 34 Z" fill="#ffe7a3" opacity=".5" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="row">
+                    <span class="lbl">Comparing</span><b>Take 2</b
+                    ><span class="sp"
+                      ><span class="btn ghost">Drop<kbd>D</kbd></span
+                      ><span class="btn pri">Choose<kbd>C</kbd></span></span
+                    >
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 2">
+                    <defs>
+                      <linearGradient id="g27" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#39245e" />
+                        <stop offset="1" stop-color="#d8708a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g27)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="70" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="69,22 78,22 73.5,15" fill="#b0433a" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="head">
+                <h4>Takes · 3</h4>
+                <span class="faint"
+                  >Takes 3 and 5 are not shown: they are steps of Take 4.
+                  <span class="lnk">See History on Fine-tune</span></span
+                >
+              </div>
+              <div class="strip">
+                <div class="th">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 1">
+                    <defs>
+                      <linearGradient id="g28" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#23405f" />
+                        <stop offset="1" stop-color="#8fb0c4" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g28)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="20" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="19,22 28,22 23.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 1</span></div>
+                </div>
+                <div class="th on">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 2">
+                    <defs>
+                      <linearGradient id="g29" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#39245e" />
+                        <stop offset="1" stop-color="#d8708a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g29)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="70" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="69,22 78,22 73.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 2</span></div>
+                </div>
+                <div class="th ok">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 4">
+                    <defs>
+                      <linearGradient id="g30" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g30)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <path d="M117 25 L40 10 L40 34 Z" fill="#ffe7a3" opacity=".5" />
+                  </svg>
+                  <div><span>Take 4</span><span class="faint">fine-tuned from Take 3</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Two fine-tunes</h2>
+          <p class="ux-cost">Takes 4 and 5 were both fine-tuned from Take 3</p>
+        </div>
+        <div class="ux-draw">
+          <div class="q">
+            <div class="tabs">
+              <span class="on">Make</span><span>Fine-tune</span><span>Patches</span
+              ><span>Named areas</span><span>Movement</span>
+            </div>
+            <div class="panel">
+              <div class="stage">
+                <div>
+                  <div class="row">
+                    <span class="lbl">In the game</span><b>Take 5</b
+                    ><span class="faint">Fine-tuned from Take 3: “add a full moon”</span
+                    ><span class="sp"><span class="btn">Un-choose</span></span>
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 5">
+                    <defs>
+                      <linearGradient id="g31" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g31)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <circle cx="36" cy="22" r="10" fill="#fff3d0" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="row">
+                    <span class="lbl">Comparing</span><b>Take 4</b
+                    ><span class="faint">Fine-tuned from Take 3: “light the lighthouse”</span
+                    ><span class="sp"
+                      ><span class="btn ghost">Drop<kbd>D</kbd></span
+                      ><span class="btn pri">Choose<kbd>C</kbd></span></span
+                    >
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 4">
+                    <defs>
+                      <linearGradient id="g32" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g32)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <path d="M117 25 L40 10 L40 34 Z" fill="#ffe7a3" opacity=".5" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="head">
+                <h4>Takes · 4</h4>
+                <span class="faint"
+                  >Take 3 is not shown: it is a step of Takes 4 and 5.
+                  <span class="lnk">See History on Fine-tune</span></span
+                >
+              </div>
+              <div class="strip">
+                <div class="th">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 1">
+                    <defs>
+                      <linearGradient id="g33" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#23405f" />
+                        <stop offset="1" stop-color="#8fb0c4" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g33)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="20" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="19,22 28,22 23.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 1</span></div>
+                </div>
+                <div class="th">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 2">
+                    <defs>
+                      <linearGradient id="g34" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#39245e" />
+                        <stop offset="1" stop-color="#d8708a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g34)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="70" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="69,22 78,22 73.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 2</span></div>
+                </div>
+                <div class="th on">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 4">
+                    <defs>
+                      <linearGradient id="g35" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g35)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <path d="M117 25 L40 10 L40 34 Z" fill="#ffe7a3" opacity=".5" />
+                  </svg>
+                  <div><span>Take 4</span><span class="faint">fine-tuned from Take 3</span></div>
+                </div>
+                <div class="th ok">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 5">
+                    <defs>
+                      <linearGradient id="g36" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g36)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <circle cx="36" cy="22" r="10" fill="#fff3d0" />
+                  </svg>
+                  <div><span>Take 5</span><span class="faint">fine-tuned from Take 3</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Not in the game</h2>
+          <p class="ux-cost">
+            another take was chosen; with several fine-tuned takes it ends “Choose one to see its
+            History on Fine-tune.”
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="q">
+            <div class="tabs">
+              <span class="on">Make</span><span>Fine-tune</span><span>Patches</span
+              ><span>Named areas</span><span>Movement</span>
+            </div>
+            <div class="panel">
+              <div class="stage">
+                <div>
+                  <div class="row">
+                    <span class="lbl">In the game</span><b>Take 2</b
+                    ><span class="sp"><span class="btn">Un-choose</span></span>
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 2">
+                    <defs>
+                      <linearGradient id="g37" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#39245e" />
+                        <stop offset="1" stop-color="#d8708a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g37)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="70" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="69,22 78,22 73.5,15" fill="#b0433a" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="row">
+                    <span class="lbl">Comparing</span><b>Take 4</b
+                    ><span class="faint">Fine-tuned from Take 3: “light the lighthouse”</span
+                    ><span class="sp"
+                      ><span class="btn ghost">Drop<kbd>D</kbd></span
+                      ><span class="btn pri">Choose<kbd>C</kbd></span></span
+                    >
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 4">
+                    <defs>
+                      <linearGradient id="g38" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g38)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <path d="M117 25 L40 10 L40 34 Z" fill="#ffe7a3" opacity=".5" />
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="head">
+                <h4>Takes · 3</h4>
+                <span class="faint"
+                  >Take 3 is not shown: it is a step of Take 4. Choose Take 4 to see its History on
+                  Fine-tune.</span
+                >
+              </div>
+              <div class="strip">
+                <div class="th">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 1">
+                    <defs>
+                      <linearGradient id="g39" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#23405f" />
+                        <stop offset="1" stop-color="#8fb0c4" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g39)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="20" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="19,22 28,22 23.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 1</span></div>
+                </div>
+                <div class="th ok">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 2">
+                    <defs>
+                      <linearGradient id="g40" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#39245e" />
+                        <stop offset="1" stop-color="#d8708a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g40)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="70" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="69,22 78,22 73.5,15" fill="#b0433a" />
+                  </svg>
+                  <div><span>Take 2</span></div>
+                </div>
+                <div class="th on">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 4">
+                    <defs>
+                      <linearGradient id="g41" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g41)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <path d="M117 25 L40 10 L40 34 Z" fill="#ffe7a3" opacity=".5" />
+                  </svg>
+                  <div><span>Take 4</span><span class="faint">fine-tuned from Take 3</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-7" aria-labelledby="ux-tab-7" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Nothing to compare</h2>
+          <p class="ux-cost">
+            the only take shown is the one in the game; the right side is as today
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="q">
+            <div class="tabs">
+              <span class="on">Make</span><span>Fine-tune</span><span>Patches</span
+              ><span>Named areas</span><span>Movement</span>
+            </div>
+            <div class="panel">
+              <div class="stage">
+                <div>
+                  <div class="row">
+                    <span class="lbl">In the game</span><b>Take 4</b
+                    ><span class="faint">Fine-tuned from Take 3: “light the lighthouse”</span
+                    ><span class="sp"><span class="btn">Un-choose</span></span>
+                  </div>
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 4">
+                    <defs>
+                      <linearGradient id="g42" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g42)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <path d="M117 25 L40 10 L40 34 Z" fill="#ffe7a3" opacity=".5" />
+                  </svg>
+                </div>
+                <div>
+                  <div class="row"><span class="lbl">Comparing</span><b>No other takes yet</b></div>
+                  <div
+                    style="
+                      border: 1px dashed rgb(255 255 255/18%);
+                      border-radius: 6px;
+                      aspect-ratio: 16/9;
+                      display: grid;
+                      place-items: center;
+                      text-align: center;
+                      padding: 20px;
+                      color: #a9b0bd;
+                    "
+                  >
+                    No other takes yet — make a few more to compare with the chosen one.
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="head">
+                <h4>Takes · 1</h4>
+                <span class="faint"
+                  >Take 3 is not shown: it is a step of Take 4.
+                  <span class="lnk">See History on Fine-tune</span></span
+                >
+              </div>
+              <div class="strip">
+                <div class="th ok">
+                  <svg viewBox="0 0 160 90" role="img" aria-label="Take 4">
+                    <defs>
+                      <linearGradient id="g43" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#1f2a55" />
+                        <stop offset="1" stop-color="#c96b4a" />
+                      </linearGradient>
+                    </defs>
+                    <rect width="160" height="90" fill="url(#g43)" />
+                    <rect y="58" width="160" height="32" fill="#14233d" />
+                    <rect x="112" y="22" width="7" height="36" fill="#d9d2c4" />
+                    <polygon points="111,22 120,22 115.5,15" fill="#b0433a" />
+                    <path d="M117 25 L40 10 L40 34 Z" fill="#ffe7a3" opacity=".5" />
+                  </svg>
+                  <div><span>Take 4</span><span class="faint">fine-tuned from Take 3</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
