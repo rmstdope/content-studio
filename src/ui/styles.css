@@ -4411,6 +4411,8 @@ textarea[aria-disabled='true'][data-why] {
 .takes-hidden {
   flex: 1 1 260px;
   margin: 0;
+  color: var(--faint);
+  font-size: 12px;
 }
 .takes-hidden .patch-back {
   font-size: inherit;
