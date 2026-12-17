@@ -554,6 +554,12 @@ describe('making fine-tunes', () => {
 })
 
 describe('the form', () => {
+  it('draws What to change as the studio’s text box, like the prompt on Make (as-2fyn)', async () => {
+    const { host } = await render(() => view())
+    // `brief-input` is the class of the prompt box on Make (`WordsField`).
+    expect(wordsBox(host).className).toBe('brief-input')
+  })
+
   it('has its labels above its fields, the model label visible', async () => {
     const { host } = await render(() => view())
     const form = host.querySelector('.fine-band')!
