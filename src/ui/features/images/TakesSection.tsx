@@ -864,6 +864,7 @@ export function TakesSection({
                 <LeftSide
                   row={row}
                   chosen={chosenOf(!unread, chosen ?? null)}
+                  inGameWithoutTake={ready.inGameWithoutTake}
                   heading={leftHeading}
                   opener={unchooseButton}
                   unchoosing={unchoose.isPending || open}
@@ -1076,6 +1077,7 @@ export function TakesSection({
 function LeftSide({
   row,
   chosen: inGame,
+  inGameWithoutTake,
   heading,
   opener,
   unchoosing,
@@ -1090,6 +1092,8 @@ function LeftSide({
 }: {
   row: ImageRow
   chosen: Chosen<ImageTakeView>
+  /** The take in the game whose picture the studio has lost, the game still having its copy. */
+  inGameWithoutTake: number | undefined
   heading: React.RefObject<HTMLSpanElement | null>
   opener: React.RefObject<HTMLButtonElement | null>
   unchoosing: boolean
@@ -1150,6 +1154,27 @@ function LeftSide({
           saving={saving}
           saved={saved}
         />
+      </>
+    )
+  }
+  if (inGameWithoutTake !== undefined) {
+    return (
+      <>
+        <div className="take-row">
+          {label}
+          <span aria-hidden="true">{' · '}</span>
+          <b>Take {inGameWithoutTake}</b>
+        </div>
+        <Picture
+          // The take is in the address: a browser keeps what it loaded at an address.
+          src={`/api/images/${encodeURIComponent(id)}/current?take=${inGameWithoutTake}`}
+          alt={`Take ${inGameWithoutTake}, what the game has`}
+          {...size}
+          limit
+        />
+        <span className="faint small">
+          The studio has lost the picture of take {inGameWithoutTake}. This is the game’s copy.
+        </span>
       </>
     )
   }

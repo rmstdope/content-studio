@@ -355,6 +355,10 @@ export function createImageTakes({
   }
   type Found = Exclude<Awaited<ReturnType<typeof resolve>>, ProjectFailure | null>
 
+  /** Where the game’s own copy of an image’s chosen take is. */
+  const clipOf = (found: Found, id: string) =>
+    resolveInRoot(found.root, join(found.config.clips, `${id}.png`))
+
   /** Every image model, and whether this computer has its weights. */
   async function installedModels() {
     return Promise.all(
@@ -967,8 +971,11 @@ export function createImageTakes({
       const models = await installedModels()
       const failures = await health.read(projectFile)
       const mflux = await generator.ready()
+      const lost =
+        chosen !== undefined && inGame === null && (await Bun.file(clipOf(found, id)).exists())
       return {
         ok: true,
+        ...(lost && { inGameWithoutTake: chosen }),
         generator: !mflux.ok
           ? mflux
           : models.some((m) => m.installed)
@@ -1496,7 +1503,7 @@ export function createImageTakes({
       const problems: Problem[] = []
       const lock = await lockNow(found, problems)
       if (lock?.[id]) {
-        const clip = resolveInRoot(found.root, join(found.config.clips, `${id}.png`))
+        const clip = clipOf(found, id)
         return (await Bun.file(clip).exists()) ? clip : null
       }
       // While the lock cannot be read, what the game shows is not known.

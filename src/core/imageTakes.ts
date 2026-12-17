@@ -278,6 +278,11 @@ export interface ImageTakesView {
    * a take that is not listed.
    */
   chosen: Chosen
+  /**
+   * The take in the game whose own picture is gone, so it is not listed, while the game still has
+   * its copy (which `…/current` serves).
+   */
+  inGameWithoutTake?: number
 }
 
 /** What is being made for an image, for the act's list. */
