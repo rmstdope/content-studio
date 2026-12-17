@@ -2752,9 +2752,15 @@ button.cue-chip[aria-expanded='true'] {
 }
 
 .put-line-working {
+  flex-wrap: nowrap;
   border-color: var(--own-line);
   background: var(--own-bg);
   color: var(--text-soft);
+}
+
+/* No button to drop under the words here: they wrap beside the ring, however narrow. */
+.put-line-working .notice-text {
+  min-width: 0;
 }
 
 .put-line-working strong {
@@ -2812,6 +2818,12 @@ button.cue-chip[aria-expanded='true'] {
 
   .notice-actions {
     justify-content: flex-end;
+  }
+
+  /* The ring stays beside the words: only a notice with buttons stacks. */
+  .put-line-working {
+    flex-direction: row;
+    align-items: center;
   }
 }
 
