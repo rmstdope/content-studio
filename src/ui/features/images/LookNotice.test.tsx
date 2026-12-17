@@ -139,6 +139,18 @@ describe('the notices above an act’s images', () => {
     expect(page.text()).not.toContain('Nothing needs making again.')
   })
 
+  it('name an image that needs a new take before Bring all, and promise nothing (as-e82d)', async () => {
+    const answers = studio()
+    const page = mount()
+    await page.open()
+    await answers.answer({
+      ...looks,
+      lookNotice: { ...looks.lookNotice!, needImageTake: ['Lantern hall'] },
+    })
+    expect(page.text()).toContain('The image “Lantern hall” needs a new take')
+    expect(page.text()).not.toContain('Nothing needs making again.')
+  })
+
   it('change when a later reading of the disk differs', async () => {
     const answers = studio()
     const page = mount()

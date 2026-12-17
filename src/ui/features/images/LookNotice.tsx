@@ -120,8 +120,8 @@ export function LookNotice({
       </section>
     )
   } else if (notice) {
-    const { count, changed, takesOnly, unshown, needTake } = notice
-    const text = lookNoticeText(count, changed, takesOnly, unshown, needTake)
+    const { count, changed, takesOnly, unshown, needTake, needImageTake } = notice
+    const text = lookNoticeText(count, changed, takesOnly, unshown, needTake, needImageTake)
     look = (
       <section className="notice notice-warn" aria-label="The game's look changed">
         <div className="notice-text">

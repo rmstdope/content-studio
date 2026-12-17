@@ -1715,6 +1715,38 @@ describe('bringing everything to a new look', () => {
     expect((await s.row('hall')).looksOld).toBe(false)
   })
 
+  it('names an image whose chosen take lost its picture, before Bring all (as-e82d)', async () => {
+    const s = await chosenImages()
+    rmSync(join(s.root, 'content-studio/cache/image-takes/inn/2.png'))
+    resizeInn(s.root)
+    const summary = await readImages(s.root, await openProjectOk(s.file), [])
+    expect(summary!.lookNotice).toMatchObject({ needImageTake: [(await s.row('inn')).title] })
+  })
+
+  it('names it too when only another take has the old look, and when the board is gone (as-e82d)', async () => {
+    const needed = async (s: { root: string; file: string }) =>
+      (await readImages(s.root, await openProjectOk(s.file), []))!.lookNotice?.needImageTake
+    const s = await chosenImages()
+    resizeInn(s.root)
+    expect(await takes_bringAll(s, { palette: warm })).toBeNull()
+    rmSync(join(s.root, 'content-studio/cache/image-takes/inn/2.png'))
+    // nothing is old, so Bring all would not touch the image
+    expect(await needed(s)).toBeUndefined()
+    // take 1 alone is old, but Bring all renders the chosen take with it, and fails
+    rmSync(join(s.root, 'content-studio/cache/image-takes/inn/1.game.png'))
+    expect(await needed(s)).toEqual(['Inn'])
+    expect((await takes_bringAll(s, { palette: warm }))?.failed).toEqual([
+      { id: 'inn', reason: 'missing' },
+    ])
+
+    // a fresh clone has the lock and none of the takes
+    const clone = await chosenImages()
+    rmSync(join(clone.root, 'content-studio/cache'), { recursive: true })
+    expect(await needed(clone)).toBeUndefined()
+    resizeInn(clone.root)
+    expect(await needed(clone)).toEqual(['Inn'])
+  })
+
   it('brings an image several acts list once', async () => {
     const s = setup(undefined, {
       'tts/act2/images.json': [inn],
