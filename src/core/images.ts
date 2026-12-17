@@ -4,7 +4,13 @@ import { areaSpace, boxNow, MIN_AREA_SIZE, spotNow } from './areaSpace'
 import type { LookSize } from './imageLook'
 import { describeLook, lookChanges, lookKey, lookKeySize, lookOf, type Look } from './imageLook'
 import { weightsCommand, type UpscaleFactor } from './upscale'
-import { stackOf, type Choice, type PatchArea, type StackProblem } from './imagePatches'
+import {
+  stackOf,
+  unshownPatches,
+  type Choice,
+  type PatchArea,
+  type StackProblem,
+} from './imagePatches'
 import { chosenOf, lockEntry, type Chosen, type LockRead } from './lockRead'
 import { problemsFrom, type Problem } from './project'
 
@@ -1517,8 +1523,11 @@ export interface StyleView {
 export interface ImagesSummary {
   acts: ImagesAct[]
   style: StyleView
-  /** One notice for a change of the game's look; null when every picture is up to date. */
-  lookNotice: { count: number; takesOnly: number; changed: string[] } | null
+  /**
+   * One notice for a change of the game's look; null when every picture is up to date. `unshown`:
+   * the titles of the patches the game does not show until a new take is chosen (as-8mbj).
+   */
+  lookNotice: { count: number; takesOnly: number; changed: string[]; unshown?: string[] } | null
   /**
    * The images with takes never brought to the look because they need the upscaler first, and the
    * commands that download the weights of it that are not here (none when they all are); null when
@@ -1890,6 +1899,7 @@ export function summarizeImages(input: ImagesInput): {
       canRefresh: list.canRefresh,
     }
   })
+  const unshown = [...new Set([...bases.values()].flatMap((row) => unshownPatches(row.patches)))]
   return {
     images: {
       acts,
@@ -1911,6 +1921,7 @@ export function summarizeImages(input: ImagesInput): {
               count: pictureIds.size,
               takesOnly: oldIds.size - pictureIds.size,
               changed: lookChangeNames(lookPairs),
+              ...(unshown.length > 0 && { unshown }),
             }
           : null,
       upscaleNotice:

@@ -160,6 +160,10 @@ describe('the game’s look words', () => {
     expect(lookNoticeText(2, ['its palette'], 3).rest).toBe(
       '2 images and their takes still have the old look. 3 more images have takes that still have the old look. Nothing needs making again.',
     )
+    // a patch the game does not show needs a new take, so nothing is promised (as-8mbj)
+    expect(lookNoticeText(0, ["an image's size"], 1, ['Bread taken']).rest).toBe(
+      '1 image has takes that still have the old look. The game does not show the patch “Bread taken”, nor any patch lying on it, until you choose a new take of it.',
+    )
     expect(bringingText(6, 14)).toBe('Bringing images to the new look… 6 of 14')
     // a reason that is a whole sentence closes the notice's sentence only once
     expect(bringFailureText(1, [{ reason: 'uv is missing.' }]).rest).toBe(

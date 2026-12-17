@@ -344,6 +344,7 @@ export function lookNoticeText(
   count: number,
   changed: string[],
   takesOnly = 0,
+  unshown: readonly string[] = [],
 ): { head: string; what: string; rest: string } {
   const picture =
     count === 1
@@ -363,7 +364,8 @@ export function lookNoticeText(
     head: "The game's look changed",
     what: changed.length ? ` (${joined(changed)})` : '',
     // Bringing an image to the new look resizes it too, so no new take is needed for a size.
-    rest: `${still} Nothing needs making again.`,
+    // A patch the game does not show does need a new take, so it is named instead (as-8mbj).
+    rest: `${still} ${unshown.length ? unshownSentence(unshown) : 'Nothing needs making again.'}`,
   }
 }
 
