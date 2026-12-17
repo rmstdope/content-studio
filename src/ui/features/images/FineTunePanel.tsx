@@ -741,7 +741,7 @@ export function FineTunePanel({
               <span className="lbl">What to change</span>
               <textarea
                 ref={wordsBox}
-                className="input"
+                className="brief-input"
                 rows={3}
                 value={words}
                 placeholder="Say what to add, remove or change"
