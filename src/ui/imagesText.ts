@@ -204,6 +204,37 @@ export function takeCountText(n: number): string {
   return `${n} ${n === 1 ? 'take' : 'takes'}`
 }
 
+/** "Take 3", or "Takes 3, 4 and 5". */
+function namedTakes(ns: readonly number[]): string {
+  if (ns.length === 1) return `Take ${ns[0]}`
+  return `Takes ${ns.slice(0, -1).join(', ')} and ${ns.at(-1)}`
+}
+
+/** The link that ends the line about takes not shown. */
+export const SEE_HISTORY_LINK = 'See History on Fine-tune'
+
+/**
+ * The line beside Make's Takes heading: which takes are not shown and what they are steps of, then
+ * how to reach them: with `link` when the take in the game is one they belong to (its History is
+ * the one Fine-tune shows), else what to do. Null with none hidden; `inGame` is `'unknown'` while
+ * no take is known to be in the game, and the line is then only its first sentence.
+ */
+export function hiddenTakesLine(
+  { hidden, owners, later }: { hidden: number[]; owners: number[]; later: boolean },
+  inGame: number | null | 'unknown',
+): { text: string; link: boolean } | null {
+  if (hidden.length === 0) return null
+  const one = hidden.length === 1
+  const step = `${later ? 'later ' : ''}step${one ? '' : 's'}`
+  const text =
+    `${namedTakes(hidden)} ${one ? 'is' : 'are'} not shown: ` +
+    `${one ? 'it is a' : 'they are'} ${step} of ${namedTakes(owners)}.`
+  if (inGame === 'unknown') return { text, link: false }
+  if (inGame !== null && owners.includes(inGame)) return { text, link: true }
+  const which = owners.length === 1 ? `Take ${owners[0]}` : 'one'
+  return { text: `${text} Choose ${which} to see its History on Fine-tune.`, link: false }
+}
+
 /** The make button: "Make 2 takes", or "Make 2 more takes" once the image has some. */
 export function makeTakesText(count: number, hasTakes: boolean): string {
   return `Make ${count}${hasTakes ? ' more' : ''} ${count === 1 ? 'take' : 'takes'}`

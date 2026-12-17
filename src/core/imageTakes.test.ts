@@ -6,6 +6,7 @@ import {
   countedFrom,
   keepAccept,
   madeBeforeAccept,
+  noteInGame,
   rightAfterDrop,
   rowOrder,
   stepRight,
@@ -302,5 +303,22 @@ describe('rowOrder', () => {
   it('carries each entry as it was', () => {
     const broke = failed(3)
     expect(rowOrder([], [], [broke])).toEqual([{ kind: 'failed', n: 3, failed: broke }])
+  })
+})
+
+describe('noting the take in the game', () => {
+  it('numbers each after every other, and leaves the latest as it is', () => {
+    const takes: { n: number; inGameAt?: number }[] = [{ n: 1 }, { n: 2 }]
+    expect(noteInGame(takes, 1)).toBe(true)
+    expect(noteInGame(takes, 2)).toBe(true)
+    expect(takes.map((t) => t.inGameAt)).toEqual([1, 2])
+    expect(noteInGame(takes, 2)).toBe(false)
+    expect(noteInGame(takes, 1)).toBe(true)
+    expect(takes.map((t) => t.inGameAt)).toEqual([3, 2])
+  })
+
+  it('does nothing for a take that is not there', () => {
+    expect(noteInGame([{ n: 1 }], 9)).toBe(false)
+    expect(noteInGame([{ n: 1 }], undefined)).toBe(false)
   })
 })

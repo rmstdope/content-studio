@@ -18,6 +18,7 @@ import {
   IMAGE_STATUS_LABEL,
   areaCaptionText,
   areasCountText,
+  hiddenTakesLine,
   disagreeText,
   listSeparator,
   joined,
@@ -746,5 +747,52 @@ describe('the green line after a fine-tune is chosen', () => {
     expect(undoAcceptFailedText('Nothing was accepted for this take.')).toBe(
       'It could not be put back out of date: Nothing was accepted for this take.',
     )
+  })
+})
+
+describe('the line about takes not shown', () => {
+  const line = (hidden: number[], owners: number[], inGame: number | null, later = false) =>
+    hiddenTakesLine({ hidden, owners, later }, inGame)
+
+  it('names one or several hidden takes and what they belong to', () => {
+    expect(line([3], [4], 4)).toEqual({
+      text: 'Take 3 is not shown: it is a step of Take 4.',
+      link: true,
+    })
+    expect(line([3, 4, 5], [6], 6)?.text).toBe(
+      'Takes 3, 4 and 5 are not shown: they are steps of Take 6.',
+    )
+    expect(line([1, 3, 4, 5], [6, 7], 6)?.text).toBe(
+      'Takes 1, 3, 4 and 5 are not shown: they are steps of Takes 6 and 7.',
+    )
+    expect(line([3], [4, 5], 5)?.text).toBe('Take 3 is not shown: it is a step of Takes 4 and 5.')
+  })
+
+  it('says later steps when every one comes after', () => {
+    expect(line([4], [3], 3, true)?.text).toBe('Take 4 is not shown: it is a later step of Take 3.')
+    expect(line([4, 5], [3], 3, true)?.text).toBe(
+      'Takes 4 and 5 are not shown: they are later steps of Take 3.',
+    )
+  })
+
+  it('says what to do, with no link, when the take in the game is none of them', () => {
+    expect(line([3], [4], 2)).toEqual({
+      text: 'Take 3 is not shown: it is a step of Take 4. Choose Take 4 to see its History on Fine-tune.',
+      link: false,
+    })
+    expect(line([1, 3], [4, 7], null)?.text).toBe(
+      'Takes 1 and 3 are not shown: they are steps of Takes 4 and 7. Choose one to see its History on Fine-tune.',
+    )
+  })
+
+  it('is only the first sentence while no take is known to be in the game', () => {
+    expect(hiddenTakesLine({ hidden: [3], owners: [4], later: false }, 'unknown')).toEqual({
+      text: 'Take 3 is not shown: it is a step of Take 4.',
+      link: false,
+    })
+  })
+
+  it('is nothing with nothing hidden', () => {
+    expect(line([], [], 1)).toBeNull()
   })
 })

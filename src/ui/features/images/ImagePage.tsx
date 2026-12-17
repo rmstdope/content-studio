@@ -125,6 +125,8 @@ export function ImagePage({
   }
   const [saved, setSaved] = useState(false)
   const [job, setJob] = useState<ImageJob>('make')
+  // Make's line about takes not shown asked for History on Fine-tune.
+  const [historyAsked, setHistoryAsked] = useState(false)
   // The image whose Remake button on Patches is to take focus.
   const [focusRemake, setFocusRemake] = useState<string | null>(null)
   const [effectsOn, setEffectsOn] = useState<number | null>(null)
@@ -270,6 +272,10 @@ export function ImagePage({
       <PutLine imageId={row.id} {...put} />
       <Job job="make" open={job}>
         <TakesSection
+          onShowHistory={() => {
+            setJob('fine-tune')
+            setHistoryAsked(true)
+          }}
           active={job === 'make'}
           row={row}
           copyGroups={copySources(images.acts, row.id, row)}
@@ -329,6 +335,8 @@ export function ImagePage({
           row={row}
           actName={shortTitle(act.title)}
           actNameOf={actName}
+          historyAsked={historyAsked}
+          onHistoryAsked={() => setHistoryAsked(false)}
           onRemake={() => {
             setJob('patches')
             setFocusRemake(row.id)

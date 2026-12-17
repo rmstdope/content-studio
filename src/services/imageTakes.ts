@@ -18,6 +18,7 @@ import {
   ImageManifestSchema,
   countedFrom,
   keepAccept,
+  noteInGame,
   madeBeforeAccept,
   takeIsEarlier,
   takeSize,
@@ -387,19 +388,21 @@ export function createImageTakes({
   })
 
   /**
-   * Keeps what the lock's entry counts its take as made from on that take, before the entry is
-   * replaced or removed, so an accept comes back with its take. The refusal when the board cannot
-   * be written, so the entry stays; null when there is nothing in the way.
+   * Keeps on the take the lock's entry names, before the entry is replaced or removed, what the
+   * entry counts it as made from (so an accept comes back with its take) and that it was in the
+   * game (so Make goes on showing it). The refusal when the board cannot be written, so the entry
+   * stays; null when there is nothing in the way.
    */
   async function saveAccept(
     found: Found,
     board: ImageBoard,
     chosen: ChosenEntry | undefined,
   ): Promise<{ ok: false; message: string } | null> {
-    if (!keepAccept(board, chosen)) return null
+    const kept = keepAccept(board, chosen)
+    if (!noteInGame(board.takes, chosen?.take) && !kept) return null
     return writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`).then(
       () => null,
-      refusalAnswer('keeping the accept on its take failed', (sentence) => `${sentence}.`),
+      refusalAnswer('keeping on the take what the lock says failed', (sentence) => `${sentence}.`),
     )
   }
 
@@ -919,6 +922,7 @@ export function createImageTakes({
           model: take.copiedFrom ? null : imageByMflux(take.model),
           earlier: takeIsEarlier(take, lock?.[id], found.row.words),
           isNew: !take.seen,
+          ...(take.inGameAt ? { inGameAt: take.inGameAt } : {}),
           ...gameStanding({
             bringing: marked.has(take.n),
             queued,
@@ -1181,7 +1185,8 @@ export function createImageTakes({
               },
         )
         if (!answer.ok) return answer
-        if (!take.seen || take.look !== key) {
+        const arrived = noteInGame(board.takes, n)
+        if (arrived || !take.seen || take.look !== key) {
           take.seen = true
           take.look = key
           await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)

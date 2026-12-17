@@ -7,17 +7,22 @@ import { scrollWithin } from '../../scrollWithin'
  * (the element marked `data-now`, else the first thing in the list) and the list opens scrolled to
  * it; Esc, a click outside, the button again, a step that calls `close`, another picture in the game
  * (`resetKey` changes) and the tab no longer being the open one (`active` false) close it, and
- * focus goes back to the button when the person closed it.
+ * focus goes back to the button when the person closed it. `asked` opens it from elsewhere on the
+ * page (Make's link), once the tab is the open one; `onAsked` says that was done.
  */
 export function HistoryMenu({
   count,
   resetKey,
   active,
+  asked = false,
+  onAsked,
   children,
 }: {
   count: number
   resetKey: string
   active: boolean
+  asked?: boolean
+  onAsked?: (() => void) | undefined
   children: (close: () => void) => ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -33,6 +38,10 @@ export function HistoryMenu({
       setOpen(false)
     }
   }
+  if (asked && active && !open) setOpen(true)
+  useEffect(() => {
+    if (asked && open) onAsked?.()
+  }, [asked, open, onAsked])
   const close = () => {
     setOpen(false)
     button.current?.focus({ preventScroll: true })

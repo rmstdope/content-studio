@@ -193,7 +193,12 @@ export function FineTunePanel({
   actNameOf = () => null,
   clock = browserClock,
   onRemake,
+  historyAsked = false,
+  onHistoryAsked,
 }: {
+  /** Make's link asked for History to be open; `onHistoryAsked` says it is. */
+  historyAsked?: boolean
+  onHistoryAsked?: () => void
   row: ImageRow
   /** The act's short name, for its style among the reasons. */
   actName?: string
@@ -831,7 +836,13 @@ export function FineTunePanel({
           {error && <span className="adopt-error">{error.message}</span>}
           {history && (
             <span className="fine-history">
-              <HistoryMenu count={steps.length} resetKey={pictureKey} active={jobOpen}>
+              <HistoryMenu
+                count={steps.length}
+                resetKey={pictureKey}
+                active={jobOpen}
+                asked={historyAsked}
+                onAsked={onHistoryAsked}
+              >
                 {(close) => (
                   <div className="history">
                     {steps.map((step) =>

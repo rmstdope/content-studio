@@ -3314,6 +3314,21 @@ button.cue-chip[aria-expanded='true'] {
   flex: 1 0 auto;
   margin: 0;
 }
+/* The line about takes not shown stands beside the heading, and wraps under it when narrow. */
+.takes-head:has(.takes-hidden) {
+  flex-wrap: wrap;
+  align-items: baseline;
+}
+.takes-head:has(.takes-hidden) h2 {
+  flex: 0 0 auto;
+}
+.takes-hidden {
+  flex: 1 1 260px;
+  margin: 0;
+}
+.takes-hidden .patch-back {
+  font-size: inherit;
+}
 .takes-controls {
   display: flex;
   flex: 1 1 520px;
