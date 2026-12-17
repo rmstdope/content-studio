@@ -24,4 +24,6 @@ test fail with the fix removed, in the whole file. A step or a lint for Sage to 
 
 ## Seen before
 
-Nothing like it in `docs/retrospectives/`.
+`docs/retrospectives/as-7pd8.md`: the same formatting of a happy-dom element made a run look hung, and it
+proposed this as a line in `.cerebro/traps.md`, which is still empty. New here: the run can end and
+count the failing test as passed.
