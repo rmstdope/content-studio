@@ -539,6 +539,25 @@ describe('choosing', () => {
     expect(await takes.currentFile(file, 'inn')).toBe(join(root, 'web/images/inn.png'))
   })
 
+  it('says the game still shows the chosen take when its picture is gone', async () => {
+    const { takes, file, root } = await made()
+    await takes.choose(file, 'inn', 2)
+    const view = async () => {
+      const v = await takes.view(file, 'inn')
+      if (!v || !('takes' in v)) throw new Error('no view')
+      return v
+    }
+    expect((await view()).inGameWithoutTake).toBeUndefined()
+    rmSync(join(root, 'content-studio/cache/image-takes/inn/2.png'))
+    expect(await view()).toMatchObject({
+      chosen: { known: true, take: null },
+      inGameWithoutTake: 2,
+    })
+    // With the game's copy gone too, the game shows no take.
+    rmSync(join(root, 'web/images/inn.png'))
+    expect((await view()).inGameWithoutTake).toBeUndefined()
+  })
+
   it('notes on the board which take was last in the game, choosing and un-choosing', async () => {
     const { takes, file, read } = await made()
     const noted = () =>
