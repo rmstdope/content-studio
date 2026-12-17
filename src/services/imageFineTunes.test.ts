@@ -20,7 +20,7 @@ import {
 import type { EditModelId } from '../core/imageModels'
 import { PICTURE_CHANGED, type FineTunesView } from '../core/imageFineTunes'
 import { createImageFineTunes } from './imageFineTunes'
-import { readStyleLook } from './imageLists'
+import { readImages, readStyleLook } from './imageLists'
 import { patchGameOf, renderPatchGame } from './imagePatchGame'
 import { createImagePatches } from './imagePatches'
 import { createImageTakes } from './imageTakes'
@@ -30,6 +30,8 @@ import { fakePng } from './imagesFake'
 import { decodePng, encodePng, encodeTransparentPng } from './png'
 import { createSerial, type Serial } from './serial'
 import { createFakeUpscaler } from './upscalerFake'
+import { UPSCALER_WEIGHTS } from '../core/upscale'
+import { openProject } from './workspace'
 
 const images = {
   from: { part: 'tts/{part}/images.json' },
@@ -622,6 +624,7 @@ describe('using a fine-tune', () => {
       ...deps,
       takes: {
         addTake: takes.addTake,
+        release: takes.release,
         choose: takes.choose,
         drop: takes.drop,
         accept: async () => ({ ok: false, message: 'The images lock could not be read.' }),
@@ -1122,6 +1125,77 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     expect(after.used).toMatchObject({ id: made.seen[0]!.using!.id, from: 'take-3', answer })
     expect(made.tunes.putting(made.file, 'inn')).toBeNull()
   })
+
+  it.each([
+    ['nothing else waits', true, null],
+    ['an older take and patch take really wait', false, { count: 1, download: [] }],
+  ])(
+    'counts no take of its own as waiting for the upscaler meanwhile, when %s (as-ts0c)',
+    async (_, brought, notice) => {
+      // The image is larger than its takes, so a take that has not reached the game waits for it.
+      const folder = 'content-studio/cache/image-patches/inn/door'
+      const doorBoard = door[`${folder}/board.json`]
+      const made = setup({
+        extra: {
+          ...door,
+          'content-studio/cache/images/inn.json': {
+            ...board,
+            takes: [{ ...board.takes[0], look: 'x' }],
+          },
+          [`${folder}/board.json`]: {
+            ...doorBoard,
+            takes: [{ ...doorBoard.takes[0], look: 'x' }],
+          },
+        },
+      })
+      writeFileSync(join(made.root, folder, '1.png'), patchPicture([200, 10, 10]))
+      if (brought) {
+        writeFileSync(join(made.root, folder, '1.game.png'), fakePng(320, 200, 4))
+        writeFileSync(
+          join(made.root, 'content-studio/cache/image-takes/inn/3.game.png'),
+          fakePng(320, 200, 4),
+        )
+      }
+      const weights = tempRepo(
+        Object.fromEntries(Object.values(UPSCALER_WEIGHTS).map(({ file }) => [file, 'x'])),
+      )
+      const noticeNow = async () => {
+        const opened = await openProject(made.file)
+        if (!opened.ok) throw new Error('not opened')
+        const summary = await readImages(made.root, opened.project, [], weights)
+        return summary!.upscaleNotice
+      }
+      const seen: Awaited<ReturnType<typeof noticeNow>>[] = []
+      const look = async () => void seen.push(await noticeNow())
+      const upscaler = createFakeUpscaler()
+      const watched = {
+        upscale: async (...args: Parameters<typeof upscaler.upscale>) => (
+          await look(),
+          upscaler.upscale(...args)
+        ),
+      }
+      const takes = createImageTakes({ ...made.deps, upscaler: watched })
+      const tunes = createImageFineTunes({
+        ...made.deps,
+        takes: { ...takes, choose: async (...args) => (await look(), takes.choose(...args)) },
+        upscaler: watched,
+      })
+      await made.tunes.make(made.file, 'inn', { count: 1, words: 'x', area: null })
+      await made.settled()
+      expect(await noticeNow()).toEqual(notice)
+      expect(await tunes.use(made.file, 'inn', 1)).toMatchObject({ ok: true })
+      expect(seen.length).toBeGreaterThan(2)
+      expect(seen).toEqual(seen.map(() => notice))
+      expect(await noticeNow()).toEqual(notice)
+      // Nothing stays shown as being brought once it is over.
+      const after = [
+        await made.takes.view(made.file, 'inn'),
+        await made.patches.view(made.file, 'inn'),
+      ]
+      expect(JSON.stringify(after)).not.toContain('"bringing":true')
+      expect(JSON.stringify(after)).not.toContain('"look":"bringing"')
+    },
+  )
 
   it('refuses new fine-tunes and another use meanwhile, naming the one being put in', async () => {
     const made = await withTwo(setup())

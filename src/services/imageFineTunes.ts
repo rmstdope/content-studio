@@ -42,6 +42,7 @@ import { editStep, queuedAnswer } from './imageEditStep'
 import {
   boardsOf,
   changePatchBoard,
+  patchEngineId,
   patchGameOf,
   patchPictureOf,
   renderPatchGame,
@@ -54,7 +55,7 @@ import { isSafeId } from './musicTakes'
 import { decodePng, encodePng, pngSize } from './png'
 import { createKeptReader } from './keptRead'
 import { createSerial, type Serial } from './serial'
-import { createTakeEngine, type BoardAccess, type TakeEntry } from './takeEngine'
+import { createTakeEngine, markTake, type BoardAccess, type TakeEntry } from './takeEngine'
 import { recordTakeTime, takeFigures } from './takeTimes'
 import type { Upscaler } from './upscaler'
 import { openProject, type ProjectFailure } from './workspace'
@@ -120,6 +121,8 @@ interface Job extends FineTunePutting {
   base?: number
   /** The new take is in the game: what goes wrong after that is no failure to put it there. */
   chosen?: boolean
+  /** Take the marks off the takes this use added, which count as being brought to the game. */
+  releases: (() => void)[]
 }
 
 /** What is remembered of each image's use of a fine-tune, by `<project file>\0<image>`. */
@@ -162,7 +165,7 @@ export function createImageFineTunes({
 }: {
   generator: ImageGenerator
   /** The image's takes, where a used fine-tune is added and chosen. */
-  takes: Pick<ImageTakes, 'addTake' | 'choose' | 'drop' | 'accept'>
+  takes: Pick<ImageTakes, 'addTake' | 'release' | 'choose' | 'drop' | 'accept'>
   /** Makes a carried patch's pictures larger on their way to the game. */
   upscaler: Upscaler
   queue?: Serial
@@ -653,12 +656,17 @@ export function createImageFineTunes({
       const key = keyOf(projectFile, id)
       const going = uses.putting.get(key)
       if (going) return Promise.resolve({ ok: false, message: beingPutText(going.n) })
-      const job: Job = { id: randomUUID(), n, step: { kind: 'saving' } }
+      const job: Job = { id: randomUUID(), n, step: { kind: 'saving' }, releases: [] }
       uses.putting.set(key, job)
       uses.presses.set(key, { count: (uses.presses.get(key)?.count ?? 0) + 1, n })
       uses.notPut.delete(key)
       return put(projectFile, id, job, options?.accept ?? true)
     },
+  }
+
+  /** The takes this use added have reached the game, or will not now. */
+  function release(job: Job) {
+    for (const done of job.releases.splice(0)) done()
   }
 
   /** Uses a fine-tune and keeps how it ended. */
@@ -682,6 +690,7 @@ export function createImageFineTunes({
       failed(describeFailure(error))
       throw error
     } finally {
+      release(job)
       uses.putting.delete(key)
     }
   }
@@ -700,6 +709,7 @@ export function createImageFineTunes({
     to: number,
     copies: ReadonlyMap<string, { old: number; n: number }>,
     mark: PatchArea | null,
+    job: Job,
   ): Promise<CarriedPatch | null> {
     const where = { projectFile: image.projectFile, root: image.root, image: image.id, patch }
     const made = await changePatchBoard(where, async (b) => {
@@ -716,6 +726,9 @@ export function createImageFineTunes({
       const below = old.under && copies.get(old.under.patch)
       const under = below && below.old === old.under!.n ? { ...old.under!, n: below.n } : old.under
       const { look: _, ...kept } = old
+      // Marked before it is on the board, like the image's new take.
+      const engineId = patchEngineId(image.id, patch)
+      job.releases.push(markTake('contentStudioPatchTakes', image.projectFile, engineId, n))
       b.next = n + 1
       // A whole-picture fine-tune changed the picture everywhere; a marked one where its mark is.
       // One not answered stays so through a fine-tune that does not touch it (as-v0bh).
@@ -823,6 +836,7 @@ export function createImageFineTunes({
       from,
     })
     if (!added || !added.ok) return added
+    job.releases.push(() => takes.release(projectFile, id, added.n))
     // What the picture had comes along to the new take before it is chosen, so the game gets it in the same save.
     let areas = 0
     let patches = 0
@@ -856,7 +870,7 @@ export function createImageFineTunes({
         if (chosenHere.some((p) => p.id === patch)) {
           job.step = { kind: 'patch', patch: ++brought, of: chosenHere.length }
         }
-        const copy = await carryPatch(image, patch, from, added.n, copies, tune.area)
+        const copy = await carryPatch(image, patch, from, added.n, copies, tune.area, job)
         if (!copy) continue
         copies.set(patch, copy)
         patches++
@@ -886,6 +900,7 @@ export function createImageFineTunes({
       return chosen
     }
     job.chosen = true
+    release(job)
     await clear(image)
     // What the new take is behind by is read again: it carries the old take's words and styles, or those accepted for it.
     const now = await resolve(projectFile, id)

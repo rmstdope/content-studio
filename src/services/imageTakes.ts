@@ -150,12 +150,16 @@ export interface ImageTakes {
    * Adds a take that was not made from the prompt, a fine-tune: its picture as the next number
    * and the board entry, made from the same words and style as the take it was fine-tuned from
    * (the image's own now when that is the game's own image). Null for an image not listed.
+   * The take is marked as being brought to the look; the caller ends that with `release` once it
+   * has chosen it or given it up.
    */
   addTake(
     projectFile: string,
     id: string,
     made: AddedTake,
   ): Promise<{ ok: true; n: number } | ProjectFailure | null>
+  /** Takes off the mark `addTake` put on take `n`. */
+  release(projectFile: string, id: string, n: number): void
   /**
    * Adds the picture of another image's chosen take as this image's next take, not chosen: no
    * model runs, and the source, its patches and areas are untouched. The copy is then brought to
@@ -1053,6 +1057,8 @@ export function createImageTakes({
           : found.row.madeFrom
         // The picture first: a take is on the board only once its file is there.
         await writeOrRefuse(found.root, pictureOf(id, n), made.png)
+        // Marked before it is on the board, so no page counts it as waiting for the upscaler.
+        engine.mark(found.projectFile, found.id, n)
         board.next = n + 1
         board.takes = [
           ...board.takes,
@@ -1069,6 +1075,10 @@ export function createImageTakes({
         ]
         return { ok: true as const, n }
       })
+    },
+
+    release(projectFile, id, n) {
+      engine.unmark(projectFile, id, n)
     },
 
     async copyFrom(projectFile, id, sourceId) {

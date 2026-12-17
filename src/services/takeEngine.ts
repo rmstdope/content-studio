@@ -106,6 +106,26 @@ function marksOf(slot: string): Map<string, Set<number>> {
   return (shared[`${slot}Marks`] ??= new Map())
 }
 
+/**
+ * Marks take `n` of an id in the engine in `slot` as being brought to the look, for a caller that
+ * has no engine; the answer takes the mark off again.
+ */
+export function markTake(slot: string, projectFile: string, id: string, n: number): () => void {
+  const key = `${projectFile}\0${id}`
+  const marks = marksOf(slot)
+  marks.set(key, (marks.get(key) ?? new Set<number>()).add(n))
+  for (const watch of markWatchers()) watch(slot, key, n)
+  return () => unmarkTake(slot, key, n)
+}
+
+/** Takes the mark off take `n` of the board `key` in the engine in `slot`, if it has one. */
+function unmarkTake(slot: string, key: string, n: number): void {
+  const marks = marksOf(slot)
+  const marked = marks.get(key)
+  marked?.delete(n)
+  if (marked?.size === 0) marks.delete(key)
+}
+
 /** What each read under way in `readWithMarks` is told of a take being marked. */
 type MarkWatcher = (slot: string, key: string, n: number) => void
 
@@ -218,17 +238,12 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
 
     /** Marks take `n` of an id as being brought to the look, until `unmark`. */
     mark(projectFile: string, id: string, n: number): void {
-      const key = keyOf(projectFile, id)
-      marks.set(key, (marks.get(key) ?? new Set<number>()).add(n))
-      for (const watch of markWatchers()) watch(slot, key, n)
+      markTake(slot, projectFile, id, n)
     },
 
     /** Takes the mark off take `n` of an id, if it has one. */
     unmark(projectFile: string, id: string, n: number): void {
-      const key = keyOf(projectFile, id)
-      const marked = marks.get(key)
-      marked?.delete(n)
-      if (marked?.size === 0) marks.delete(key)
+      unmarkTake(slot, keyOf(projectFile, id), n)
     },
 
     /**
