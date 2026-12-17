@@ -1627,6 +1627,32 @@ describe('bringing everything to a new look', () => {
       ]),
     )
 
+  it('no longer names a failed image once a new take of it is chosen (as-78j5)', async () => {
+    const s = await chosenImages()
+    await s.takes.make(s.file, 'hall', { count: 1 })
+    await s.settled('hall')
+    await s.takes.choose(s.file, 'hall', 1)
+    rmSync(join(s.root, 'content-studio/cache/image-takes/inn/2.png'))
+    rmSync(join(s.root, 'content-studio/cache/image-takes/hall/1.png'))
+    writeFileSync(
+      join(s.root, 'tts/act1/images.json'),
+      JSON.stringify([
+        { ...inn, width: 160 },
+        { ...inn, id: 'hall', title: 'Hall', width: 160 },
+      ]),
+    )
+    await takes_bringAll(s, { palette: warm })
+    const named = async () =>
+      (await s.takes.notices(s.file))!.run!.failed.map((failure) => failure.id)
+    expect(await named()).toEqual(['inn', 'hall'])
+    expect(await s.takes.choose(s.file, 'hall', 2)).toEqual({ ok: true })
+    expect(await named()).toEqual(['inn'])
+    // the look changing again makes the new take old, but it has lost nothing to be named for
+    writeStyle(s.root, { look: 'pixel art', keepOut: 'text', parts: {}, palette: ['#000000'] })
+    expect((await s.row('hall')).looksOld).toBe(true)
+    expect(await named()).toEqual(['inn'])
+  })
+
   it('brings a resized image to its new size once, and a second run leaves it as it is', async () => {
     const s = await chosenImages()
     resizeInn(s.root)
@@ -2542,6 +2568,16 @@ describe('takes the upscaler could not bring', () => {
 
   it('include a take on its way to an upscaler that has no weights', async () => {
     expect((await heldTake(false)).upscaleNotice?.count).toBe(1)
+  })
+
+  it('stay named when Bring all could not upscale them (as-78j5)', async () => {
+    const s = await waitingTake()
+    const weights = join(s.root, 'upscaler')
+    mkdirSync(weights, { recursive: true })
+    writeFileSync(join(weights, UPSCALER_WEIGHTS[4].file), '')
+    expect((await s.bringAll())?.failed.map((failure) => failure.id)).toEqual(['inn'])
+    const notices = await s.takes.notices(s.file)
+    expect(notices!.run!.failed.map((failure) => failure.id)).toEqual(['inn'])
   })
 
   it('are brought by Bring all once the weights are there', async () => {
