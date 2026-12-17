@@ -17,6 +17,7 @@ import {
   RemakePatchesBody,
   markFromArea,
   matchToTake,
+  needTakePatches,
   PATCH_FEATHER,
   scaleArea,
   PatchBoardSchema,
@@ -1392,5 +1393,22 @@ describe('what lies on a take of a patch', () => {
       expect(onTopQuestion(row(1), 'vines', { kind: 'choose', n: 1 }, 1)).toBeNull()
       expect(onTopQuestion(row(1), 'stick', { kind: 'unchoose' }, 2)).toBeNull()
     })
+  })
+})
+
+describe('needTakePatches (as-omjl)', () => {
+  const of = (id: string, over?: string, notShown?: true) =>
+    ({ id, title: id, ...(over && { over }), ...(notShown && { notShown }) }) as PatchRow
+
+  it('names the patches whose picture is gone, the lower one only of a stack', () => {
+    const rows = [of('lamp', 'door'), of('door'), of('well')]
+    expect(needTakePatches(rows, new Set(['lamp', 'door']))).toEqual(['door'])
+    expect(needTakePatches(rows, new Set(['lamp']))).toEqual(['lamp'])
+    expect(needTakePatches(rows, new Set())).toEqual([])
+  })
+
+  it('leaves out one the game does not show already, and those lying on it', () => {
+    const rows = [of('door', undefined, true), of('lamp', 'door'), of('well')]
+    expect(needTakePatches(rows, new Set(['door', 'lamp', 'well']))).toEqual(['well'])
   })
 })

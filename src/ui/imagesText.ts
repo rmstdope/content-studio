@@ -345,6 +345,7 @@ export function lookNoticeText(
   changed: string[],
   takesOnly = 0,
   unshown: readonly string[] = [],
+  needTake: readonly string[] = [],
 ): { head: string; what: string; rest: string } {
   const picture =
     count === 1
@@ -360,12 +361,17 @@ export function lookNoticeText(
         : `${takesOnly} images have`
   const takes = `${who} takes that still have the old look.`
   const still = count === 0 ? takes : takesOnly > 0 ? `${picture} ${takes}` : picture
+  const patches = [
+    ...(unshown.length ? [unshownSentence(unshown)] : []),
+    ...(needTake.length ? [needTakeSentence(needTake)] : []),
+  ]
   return {
     head: "The game's look changed",
     what: changed.length ? ` (${joined(changed)})` : '',
     // Bringing an image to the new look resizes it too, so no new take is needed for a size.
-    // A patch the game does not show does need a new take, so it is named instead (as-8mbj).
-    rest: `${still} ${unshown.length ? unshownSentence(unshown) : 'Nothing needs making again.'}`,
+    // A patch whose picture is gone does need a new take, so it is named instead, whether the
+    // game has stopped showing it (as-8mbj) or not yet (as-omjl).
+    rest: `${still} ${patches.join(' ') || 'Nothing needs making again.'}`,
   }
 }
 
@@ -430,6 +436,14 @@ export function unshownSentence(titles: readonly string[]): string {
   return `The game does not show the ${one ? 'patch' : 'patches'} ${list}, nor any patch lying on ${
     one ? 'it' : 'them'
   }, until you choose ${one ? 'a new take of it' : 'new takes of them'}.`
+}
+
+/** That these patches (by title), which the game still shows, need new takes to be brought. */
+function needTakeSentence(titles: readonly string[]): string {
+  const named = titles.map((title) => `“${title}”`)
+  return titles.length === 1
+    ? `The patch ${named[0]} needs a new take: a picture of it is missing.`
+    : `The patches ${joined(named)} need new takes: pictures of theirs are missing.`
 }
 
 /** Why the images of a run could not be brought, each reason said once. */

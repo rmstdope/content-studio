@@ -127,6 +127,18 @@ describe('the notices above an act’s images', () => {
     expect(page.text()).not.toContain('Nothing needs making again.')
   })
 
+  it('name a patch that needs a new take before Bring all, and promise nothing (as-omjl)', async () => {
+    const answers = studio()
+    const page = mount()
+    await page.open()
+    await answers.answer({
+      ...looks,
+      lookNotice: { ...looks.lookNotice!, needTake: ['Bread taken'] },
+    })
+    expect(page.text()).toContain('The patch “Bread taken” needs a new take')
+    expect(page.text()).not.toContain('Nothing needs making again.')
+  })
+
   it('change when a later reading of the disk differs', async () => {
     const answers = studio()
     const page = mount()

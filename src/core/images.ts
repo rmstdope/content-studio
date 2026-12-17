@@ -6,6 +6,7 @@ import { describeLook, lookChanges, lookKey, lookKeySize, lookOf, type Look } fr
 import { weightsCommand, type UpscaleFactor } from './upscale'
 import {
   stackOf,
+  needTakePatches,
   unshownPatches,
   type Choice,
   type PatchArea,
@@ -1526,8 +1527,15 @@ export interface ImagesSummary {
   /**
    * One notice for a change of the game's look; null when every picture is up to date. `unshown`:
    * the titles of the patches the game does not show until a new take is chosen (as-8mbj).
+   * `needTake`: of those it still shows but Bring all cannot bring (as-omjl).
    */
-  lookNotice: { count: number; takesOnly: number; changed: string[]; unshown?: string[] } | null
+  lookNotice: {
+    count: number
+    takesOnly: number
+    changed: string[]
+    unshown?: string[]
+    needTake?: string[]
+  } | null
   /**
    * The images with takes never brought to the look because they need the upscaler first, and the
    * commands that download the weights of it that are not here (none when they all are); null when
@@ -1570,6 +1578,11 @@ export interface ImagesInput {
   patchAreas?: Record<string, Record<string, Record<number, PatchArea>>>
   /** By image id: the chosen patches the game does not show, a picture of theirs being gone. */
   patchLost?: Record<string, string[]>
+  /**
+   * By image id: for each patch take the game shows whose patch picture is gone, the patch whose
+   * picture it is and what the take's game version was brought to (null for never).
+   */
+  patchPicturesGone?: Record<string, { patch: string; look: string | null }[]>
   /**
    * By image id, patch id, then take of the image: the take the patch's chosen take there was
    * really painted on, where a fine-tune changed the picture under it and that is unanswered.
@@ -1646,6 +1659,8 @@ export function summarizeImages(input: ImagesInput): {
     })
   }
 
+  // By image id: the patches whose picture is gone that Bring all would need (as-omjl).
+  const unbrought = new Map<string, Set<string>>()
   const oldIds = new Set<string>()
   const pictureIds = new Set<string>()
   const waitingIds = new Set<string>()
@@ -1689,6 +1704,11 @@ export function summarizeImages(input: ImagesInput): {
     ].filter((then, at, all) => all.indexOf(then) === at)
     const stale = key === null ? [] : thens.filter((then) => then !== key)
     for (const then of stale) lookPairs.push([then, key!])
+    // Bringing such a take needs the picture; one already brought to this look needs nothing.
+    const lost = (input.patchPicturesGone?.[image.id] ?? []).filter(
+      (gone) => key !== null && gone.look !== key,
+    )
+    if (lost.length) unbrought.set(image.id, new Set(lost.map((gone) => gone.patch)))
     if (stale.length) oldIds.add(image.id)
     // The game's picture is old only when the chosen take is; another take alone does not make it so.
     const pictureOld = key !== null && made !== undefined && (made.look ?? null) !== key
@@ -1900,6 +1920,13 @@ export function summarizeImages(input: ImagesInput): {
     }
   })
   const unshown = [...new Set([...bases.values()].flatMap((row) => unshownPatches(row.patches)))]
+  const needTake = [
+    ...new Set(
+      [...bases.values()].flatMap((row) =>
+        needTakePatches(row.patches, unbrought.get(row.id) ?? new Set()),
+      ),
+    ),
+  ]
   return {
     images: {
       acts,
@@ -1922,6 +1949,7 @@ export function summarizeImages(input: ImagesInput): {
               takesOnly: oldIds.size - pictureIds.size,
               changed: lookChangeNames(lookPairs),
               ...(unshown.length > 0 && { unshown }),
+              ...(needTake.length > 0 && { needTake }),
             }
           : null,
       upscaleNotice:
