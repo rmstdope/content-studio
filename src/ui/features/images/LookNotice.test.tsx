@@ -115,6 +115,18 @@ describe('the notices above an act’s images', () => {
     expect(page.text()).toBe('')
   })
 
+  it('name a patch the game does not show, and promise nothing (as-8mbj)', async () => {
+    const answers = studio()
+    const page = mount()
+    await page.open()
+    await answers.answer({
+      ...looks,
+      lookNotice: { ...looks.lookNotice!, unshown: ['Bread taken'] },
+    })
+    expect(page.text()).toContain('The game does not show the patch “Bread taken”')
+    expect(page.text()).not.toContain('Nothing needs making again.')
+  })
+
   it('change when a later reading of the disk differs', async () => {
     const answers = studio()
     const page = mount()
