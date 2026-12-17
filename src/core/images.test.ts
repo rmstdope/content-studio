@@ -554,6 +554,22 @@ describe('the game’s look in the rows', () => {
     const both = row({ chosen: chosenAs(other), takeLooks: { [inn.id]: [other] } })
     expect(both.acts[0]!.rows[0]).toMatchObject({ looksOld: true, takesOld: true })
   })
+  it('names an image needing a new take only where Bring all would fail on it (as-e82d)', () => {
+    const other = lookKey(lookOf({ ...style, palette: ['#000000'] }), size)
+    const needed = (how: 'gone' | 'unlisted', game: string, take: string) =>
+      row({
+        chosen: chosenAs(game),
+        takeLooks: { [inn.id]: [take] },
+        chosenPicturesGone: { [inn.id]: how },
+      }).lookNotice?.needImageTake
+    // a chosen take on the board is rendered whenever the image is brought
+    expect(needed('gone', nowKey, other)).toHaveLength(1)
+    // one the board lacks is only missed when the game's own picture is old
+    expect(needed('unlisted', nowKey, other)).toBeUndefined()
+    expect(needed('unlisted', other, other)).toHaveLength(1)
+    // nothing old, so nothing is brought
+    expect(needed('gone', nowKey, nowKey)).toBeUndefined()
+  })
   it('names what changed: depth, dithering, size, and a picture that never had a look', () => {
     const named = (then: string | null) =>
       row({ chosen: chosenAs(undefined), takeLooks: { [inn.id]: [then] } }).lookNotice?.changed
