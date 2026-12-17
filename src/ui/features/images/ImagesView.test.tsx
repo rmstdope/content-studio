@@ -946,7 +946,9 @@ describe('the game’s look', () => {
     expect(text(running.querySelector('[role="status"]'))).toBe(
       'Bringing takes to the game… 0 of 1',
     )
-    const failed = [{ id: 'inn', reason: 'uv is not on the PATH; it runs the upscaler.' }]
+    const failed = [
+      { id: 'inn', title: 'Inn', reason: 'uv is not on the PATH; it runs the upscaler.' },
+    ]
     const after = render(act, shown, {}, { running: false, total: 1, done: 1, failed })
     expect(text(after.querySelector('[aria-label="Takes waiting for the upscaler"]'))).toContain(
       "Couldn't be brought: uv is not on the PATH; it runs the upscaler.",
@@ -963,11 +965,15 @@ describe('the game’s look', () => {
   })
 
   it('turns red with the count and the reason when some could not be brought, and offers Try again', async () => {
-    const failed = Array.from({ length: 5 }, (_, i) => ({ id: `i${i}`, reason: 'missing' }))
+    const failed = Array.from({ length: 2 }, (_, i) => ({
+      id: `i${i}`,
+      title: `Room ${i + 1}`,
+      reason: 'missing',
+    }))
     const page = render(act, stale(), {}, { running: false, total: 14, done: 14, failed })
     const notice = page.querySelector('.notice-err')!
     expect(text(notice)).toBe(
-      "Brought 9 of 14 images to the new look. 5 couldn't be: the model's picture for each is missing. Their old look stays until you make new takes.Try again",
+      "Brought 12 of 14 images to the new look. 2 couldn't be: the model's pictures of “Room 1” and “Room 2” are missing. Their old look stays until you make new takes.Try again",
     )
     act_(() => button(page, 'Try again').click())
     await flush()
@@ -1010,7 +1016,7 @@ describe('the game’s look', () => {
   })
 
   it('puts a failure away once nothing is left with an old look', () => {
-    const failed = [{ id: 'i', reason: 'missing' }]
+    const failed = [{ id: 'i', title: 'Inn', reason: 'missing' }]
     const first = summary().images!.acts[0]!.rows
     const page = render(
       act,

@@ -333,6 +333,8 @@ export interface LookRunView {
   /** Images that could not be brought, with why. */
   failed: {
     id: string
+    title: string
+    /** `missing` when a picture the model made of the image cannot be read, else a sentence. */
     reason: 'missing' | string
     /** The patches the game does not show for it, by title, without those lying on one of them. */
     unshown?: string[] | undefined

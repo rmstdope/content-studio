@@ -321,7 +321,11 @@ describe('a chosen patch across a new look', () => {
     rmSync(join(s.root, FOLDER, '1.png'))
     lower(s)
     expect((await run(s))?.failed).toMatchObject([
-      { id: 'inn', reason: 'the model\'s picture of its patch "The door" is missing' },
+      {
+        id: 'inn',
+        title: 'Inn',
+        reason: 'the model\'s picture of its patch "The door" is missing',
+      },
     ])
     // and the image still counts as old, so it is offered again
     expect((await rowOf(s)).row.takesOld).toBe(true)
@@ -337,6 +341,7 @@ describe('a chosen patch across a new look', () => {
     expect((await s.takes.notices(s.file))?.run?.failed).toEqual([
       {
         id: 'inn',
+        title: 'Inn',
         reason: 'the model\'s picture of its patch "The door" is missing',
         unshown: ['The door'],
       },
@@ -410,7 +415,11 @@ describe('a chosen patch across a new look', () => {
     rmSync(join(s.root, FOLDER, '1.game.png'))
     lower(s, s.listed)
     expect((await run(s))?.failed).toMatchObject([
-      { id: 'inn', reason: 'the model\'s picture of its patch "The door" is missing' },
+      {
+        id: 'inn',
+        title: 'Inn',
+        reason: 'the model\'s picture of its patch "The door" is missing',
+      },
     ])
     // the one lying on it is not shown either, and only the bottom one is named (as-aj5u)
     expect((await rowOf(s)).row.patches.map((p) => [p.id, p.notShown])).toEqual([
@@ -511,7 +520,7 @@ describe('a chosen patch across a new look', () => {
     rmSync(join(s.root, FOLDER, '1.png'))
     restyle(s.root, newLook)
     const done = await run(s)
-    expect(done?.failed).toEqual([{ id: 'inn', reason: 'missing' }])
+    expect(done?.failed).toEqual([{ id: 'inn', title: 'Inn', reason: 'missing' }])
   })
 
   it('names the patch that could not be brought, and leaves it in the game in its old look', async () => {
@@ -522,7 +531,7 @@ describe('a chosen patch across a new look', () => {
     expect((await rowOf(s)).row.looksOld).toBe(true)
     const done = await run(s)
     expect(done?.failed).toEqual([
-      { id: 'inn', reason: `the model's picture of its patch "The door" is missing` },
+      { id: 'inn', title: 'Inn', reason: `the model's picture of its patch "The door" is missing` },
     ])
     expect(s.read('web/images/inn.door.png')).toEqual(old)
     const view = (await s.patches.view(s.file, 'inn')) as ImagePatchesView
@@ -557,7 +566,9 @@ describe('a chosen patch across a new look', () => {
     restyle(s.root, newLook)
     const sentence = inTheWay(s.root, 1)
     const { answer, logged } = await logging(() => run(s))
-    expect(answer?.failed).toEqual([{ id: 'inn', reason: `its patch "The door" ${sentence}` }])
+    expect(answer?.failed).toEqual([
+      { id: 'inn', title: 'Inn', reason: `its patch "The door" ${sentence}` },
+    ])
     expect(logged).toEqual(refusedLog)
   })
 

@@ -183,16 +183,21 @@ describe('the game’s look words', () => {
     )
     expect(bringingText(6, 14)).toBe('Bringing images to the new look… 6 of 14')
     // a reason that is a whole sentence closes the notice's sentence only once
-    expect(bringFailureText(1, [{ reason: 'uv is missing.' }]).rest).toBe(
+    expect(bringFailureText(1, [{ title: 'Inn', reason: 'uv is missing.' }]).rest).toBe(
       "1 couldn't be: uv is missing. Its old look stays until you make new takes.",
     )
-    expect(bringFailureText(14, Array(5).fill({ reason: 'missing' }))).toEqual({
-      head: 'Brought 9 of 14 images to the new look.',
-      rest: "5 couldn't be: the model's picture for each is missing. Their old look stays until you make new takes.",
+    expect(
+      bringFailureText(14, [
+        { title: 'Inn', reason: 'missing' },
+        { title: 'Old map', reason: 'missing' },
+      ]),
+    ).toEqual({
+      head: 'Brought 12 of 14 images to the new look.',
+      rest: "2 couldn't be: the model's pictures of “Inn” and “Old map” are missing. Their old look stays until you make new takes.",
     })
     expect(
       bringFailureText(3, [
-        { reason: `the model's picture of its patch "Bread taken" is missing` },
+        { title: 'Inn', reason: `the model's picture of its patch "Bread taken" is missing` },
       ]),
     ).toEqual({
       head: 'Brought 2 of 3 images to the new look.',
@@ -207,16 +212,16 @@ describe('a patch the game does not show (as-aj5u)', () => {
     'The game does not show the patch “Bread taken”, nor any patch lying on it, until you choose a new take of it.'
 
   it('is said in place of an old look that stays', () => {
-    expect(bringFailureText(1, [{ reason: missing, unshown: ['Bread taken'] }]).rest).toBe(
-      `1 couldn't be: ${missing}. ${said}`,
-    )
+    expect(
+      bringFailureText(1, [{ title: 'Inn', reason: missing, unshown: ['Bread taken'] }]).rest,
+    ).toBe(`1 couldn't be: ${missing}. ${said}`)
   })
 
   it('keeps the old-look sentence for the images that do keep it', () => {
     expect(
       bringFailureText(3, [
-        { reason: missing, unshown: ['Bread taken'] },
-        { reason: 'uv is missing' },
+        { title: 'Inn', reason: missing, unshown: ['Bread taken'] },
+        { title: 'Inn', reason: 'uv is missing' },
       ]).rest,
     ).toBe(
       `2 couldn't be: ${missing}; uv is missing. The other keeps its old look until you make new takes. ${said}`,
@@ -226,6 +231,21 @@ describe('a patch the game does not show (as-aj5u)', () => {
   it('names several patches together', () => {
     expect(unshownSentence(['Bread taken', 'Fire out'])).toBe(
       'The game does not show the patches “Bread taken” or “Fire out”, nor any patch lying on them, until you choose new takes of them.',
+    )
+  })
+})
+
+describe('the notice after a failed Bring all (as-5ge8)', () => {
+  const patch = `the model's picture of its patch "Bread taken" is missing`
+
+  it('names the image whose picture is missing, also beside one that failed for its patch', () => {
+    const failed = [
+      { title: 'Old map', reason: 'missing' },
+      { title: 'Lantern hall', reason: patch },
+    ]
+    // named last, so that "its patch" cannot be read as the named image's
+    expect(bringFailureText(2, failed).rest).toBe(
+      `2 couldn't be: ${patch}; the model's picture of “Old map” is missing. Their old look stays until you make new takes.`,
     )
   })
 })

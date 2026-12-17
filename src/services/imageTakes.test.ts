@@ -1708,7 +1708,7 @@ describe('bringing everything to a new look', () => {
       running: false,
       total: 2,
       done: 2,
-      failed: [{ id: 'inn', reason: 'missing' }],
+      failed: [{ id: 'inn', title: 'Inn', reason: 'missing' }],
     })
     // the old look stays for the image that could not be brought
     expect((await s.row('inn')).looksOld).toBe(true)
@@ -1736,7 +1736,7 @@ describe('bringing everything to a new look', () => {
     rmSync(join(s.root, 'content-studio/cache/image-takes/inn/1.game.png'))
     expect(await needed(s)).toEqual(['Inn'])
     expect((await takes_bringAll(s, { palette: warm }))?.failed).toEqual([
-      { id: 'inn', reason: 'missing' },
+      { id: 'inn', title: 'Inn', reason: 'missing' },
     ])
 
     // a fresh clone has the lock and none of the takes
@@ -2371,7 +2371,9 @@ describe('a game version that cannot be written', () => {
       const { answer, logged } = await refusingWrites(join(s.root, dirname(GAME)), () =>
         takes_bringAll(s, { palette: next }),
       )
-      expect(answer!.failed).toEqual([{ id: 'inn', reason: `${refusedSentence(GAME)}.` }])
+      expect(answer!.failed).toEqual([
+        { id: 'inn', title: 'Inn', reason: `${refusedSentence(GAME)}.` },
+      ])
       expect(logged).toEqual([['bringing the take to the look failed', expect.any(WriteRefused)]])
     },
   )
@@ -2385,7 +2387,11 @@ describe('a game version that cannot be written', () => {
         () => takes_bringAll(s, { palette: next }),
       )
       expect(answer!.failed).toEqual([
-        { id: 'inn', reason: `${refusedSentence('content-studio/cache/images/inn.json')}.` },
+        {
+          id: 'inn',
+          title: 'Inn',
+          reason: `${refusedSentence('content-studio/cache/images/inn.json')}.`,
+        },
       ])
       expect(logged).toEqual([
         ['bringing the image to the new look failed', expect.any(WriteRefused)],

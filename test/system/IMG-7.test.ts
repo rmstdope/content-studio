@@ -217,7 +217,7 @@ describe('IMG-7: the chosen pictures and their patches are brought to the new lo
       running: false,
       total: 3,
       done: 3,
-      failed: [{ id: 'mill', reason: 'missing' }],
+      failed: [{ id: 'mill', title: 'Mill', reason: 'missing' }],
     })
     for (const id of ['inn', 'well']) {
       expect(inGame(`${id}.png`)).toEqual({

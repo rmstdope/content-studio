@@ -441,7 +441,7 @@ export function upscaleNoticeText(count: number, missing: boolean): { head: stri
  */
 export function bringFailureText(
   total: number,
-  failed: { reason: string; unshown?: string[] | undefined }[],
+  failed: { title: string; reason: string; unshown?: string[] | undefined }[],
 ): { head: string; rest: string } {
   const unshown = [...new Set(failed.flatMap((f) => f.unshown ?? []))]
   const kept = failed.filter((f) => !f.unshown?.length).length
@@ -488,17 +488,17 @@ function needTakeSentence(titles: readonly string[]): string {
     : `The patches ${joined(named)} need new takes: pictures of theirs are missing.`
 }
 
-/** Why the images of a run could not be brought, each reason said once. */
-export function bringReasons(failed: { reason: string }[]): string {
-  const reasons = failed.map((f) =>
-    f.reason === 'missing'
-      ? failed.length === 1
-        ? "the model's picture is missing"
-        : "the model's picture for each is missing"
-      : f.reason,
-  )
+/**
+ * Why the images of a run could not be brought, each reason said once. Those missing a picture are
+ * named, and last, so that another reason's "its patch" is not read as theirs.
+ */
+export function bringReasons(failed: { title: string; reason: string }[]): string {
+  const reasons = [...new Set(failed.filter((f) => f.reason !== 'missing').map((f) => f.reason))]
+  const named = failed.filter((f) => f.reason === 'missing').map((f) => `“${f.title}”`)
+  if (named.length === 1) reasons.push(`the model's picture of ${named[0]} is missing`)
+  if (named.length > 1) reasons.push(`the model's pictures of ${joined(named)} are missing`)
   // The sentence closes itself after the last reason.
-  return [...new Set(reasons)].join('; ').replace(/\.$/, '')
+  return reasons.join('; ').replace(/\.$/, '')
 }
 
 /** The line under the picture of the Named areas panel: what can be done now. */
