@@ -957,6 +957,14 @@ describe('a late click meant for Stop', () => {
     expect(sent).toMatchObject([{ path: '/api/images/inn/fine-tunes/use', body: { n: 1 } }])
   })
 
+  it('writes Choose’s key in the accent button’s own ink, not as a faint note', async () => {
+    const { host } = await render(() => view({ tunes: [tune(1)], making: [] }))
+    const choose = button(host, 'Choose C')!
+    expect(choose.classList.contains('btn-primary')).toBe(true)
+    expect(choose.querySelector('.faint')).toBeNull()
+    expect(choose.querySelector('.btn-key')!.textContent).toBe('C')
+  })
+
   it('gives each card its own second, and leaves cards ready at load on', async () => {
     let served = view({ tunes: [tune(1)], making: [{ ...making[0]!, n: 2 }] })
     const { host, client } = await render(() => served)

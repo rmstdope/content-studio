@@ -955,7 +955,7 @@ export function FineTunePanel({
                 )}
                 onClick={() => shown && onUse(shown.n)}
               >
-                Choose <span className="faint small">C</span>
+                Choose <span className="btn-key">C</span>
               </button>
             </span>
           </div>

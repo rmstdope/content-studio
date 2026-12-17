@@ -148,6 +148,12 @@ a {
   color: var(--faint);
 }
 
+/* A secondary note, wherever it stands */
+.faint.small {
+  color: var(--faint);
+  font-size: 12px;
+}
+
 .label {
   font-size: 11px;
   text-transform: uppercase;
@@ -1056,6 +1062,11 @@ a.stat-link:focus-visible .stat-more {
 .btn-primary:hover:not([aria-disabled='true']) {
   background: var(--accent-grad);
   filter: brightness(1.08);
+}
+/* A key's letter on the accent button, in the button's own ink: grey does not read there */
+.btn-primary .btn-key {
+  font-size: 12px;
+  opacity: 0.7;
 }
 
 .btn[aria-disabled='true'] {
@@ -5585,7 +5596,7 @@ textarea[aria-disabled='true'][data-why] {
   align-items: center;
   gap: 2px 6px;
 }
-.image-thumb-label .faint {
+.image-thumb-label .faint:not(.small) {
   font-size: 11px;
 }
 .chip-new {
