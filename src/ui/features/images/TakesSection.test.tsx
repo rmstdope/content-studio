@@ -308,6 +308,13 @@ describe('the Takes section’s empty states', () => {
     )
   })
 
+  it('the same of an image with no file of its own in the game', async () => {
+    const s = await show(view({ inGameWithoutTake: 1 }), { chosenTake: 1, status: 'chosen' })
+    const side = s.container.querySelector('[data-side="left"]')!
+    expect(side.textContent).not.toContain('No picture yet')
+    expect(side.querySelector('img')?.getAttribute('src')).toBe('/api/images/inn/current?take=1')
+  })
+
   it('the game’s own image shows with its path, until a take is chosen', async () => {
     const s = await show(view(), { gameFile: { file: 'web/inn.png', exists: true } })
     expect(s.text()).toContain('The game’s own image'.replace('’', "'"))
