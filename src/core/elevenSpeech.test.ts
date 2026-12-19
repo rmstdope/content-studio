@@ -8,6 +8,7 @@ import {
   ELEVEN_TTS,
   elevenCredits,
   isElevenModel,
+  takesContext,
   takesLanguage,
   finalStepFor,
   stageWords,
@@ -60,6 +61,15 @@ describe('the language sent', () => {
     expect(takesLanguage('eleven_v3')).toBe(true)
     expect(takesLanguage('eleven_flash_v2_5')).toBe(true)
     expect(takesLanguage('eleven_multilingual_v2')).toBe(false)
+  })
+})
+
+describe('the text around a piece', () => {
+  it('goes with Multilingual v2 and Flash, but not with v3, which refuses it', () => {
+    expect(takesContext('eleven_multilingual_v2')).toBe(true)
+    expect(takesContext('eleven_flash_v2_5')).toBe(true)
+    expect(takesContext('eleven_v3')).toBe(false)
+    expect(takesContext('s2.1-pro')).toBe(false)
   })
 })
 

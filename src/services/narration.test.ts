@@ -1622,6 +1622,65 @@ describe('recordLine with an ElevenLabs voice', () => {
     ])
   })
 
+  /** A line recorded in three pieces, the narrator cast with an ElevenLabs voice. */
+  const threePieces = (draft: string) => {
+    const tuned = structuredClone(project)
+    ;(tuned.narration as { models?: unknown }).models = { elevenlabs: { draft } }
+    const sentence = (word: string) => `${word} ${'and on '.repeat(8)}it went.`
+    const sentences = ['Elior', 'Then', 'Last'].map(sentence)
+    const root = tempRepo({
+      ...files,
+      'content-studio.json': tuned,
+      'content-studio/narration/cast.json': {
+        speakers: { narrator: { voice: 'eleven:abc', style: '[warm]' } },
+        pronounce: { en: { Elior: 'El-ee-or' } },
+      },
+      'tts/act1/script.json': [{ id: 'k1', speaker: 'narrator', text: sentences.join(' ') }],
+    })
+    return { root, sentences }
+  }
+  const speakThree = async (draft: string) => {
+    const { root, sentences } = threePieces(draft)
+    const { client, requests } = fakeEleven()
+    const result = await recordLine(
+      join(root, 'content-studio.json'),
+      'act1',
+      'k1',
+      async () => fakeFish().fish,
+      {
+        encode: keepWav,
+        limiter: createLimiter(),
+        elevenlabs: async () => client,
+        credits: createBudget({ model: draft, dollars: 1000 }),
+      },
+    )
+    expect(result).toMatchObject({ ok: true })
+    return { requests, sentences }
+  }
+
+  it('tells ElevenLabs the text spoken before and after each piece, as it is said', async () => {
+    const { requests, sentences } = await speakThree('eleven_multilingual_v2')
+    const [first, second, third] = [
+      sentences[0]!.replace('Elior', 'El-ee-or'),
+      sentences[1]!,
+      sentences[2]!,
+    ]
+    expect(requests.map((r) => [r.previousText, r.text, r.nextText])).toEqual([
+      [undefined, first, second],
+      [first, second, third],
+      [second, third, undefined],
+    ])
+  })
+
+  it('tells Eleven v3 nothing of the pieces around: it refuses a request that does', async () => {
+    const { requests } = await speakThree('eleven_v3')
+    expect(requests).toHaveLength(3)
+    for (const request of requests) {
+      expect(request).not.toHaveProperty('previousText')
+      expect(request).not.toHaveProperty('nextText')
+    }
+  })
+
   it('refuses without an ElevenLabs key, and at a speed ElevenLabs does not take', async () => {
     expect(await recordEleven(elevenRoot(), null)).toEqual({
       ok: false,

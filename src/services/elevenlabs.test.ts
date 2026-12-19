@@ -193,6 +193,26 @@ describe('speaking', () => {
     })
   })
 
+  it('sends the text spoken before and after when given it, and neither field otherwise', async () => {
+    const { fetch, asked } = speechFetch()
+    const request = {
+      text: 'Come in.',
+      voice: 'v',
+      model: 'eleven_multilingual_v2',
+      settings: { stability: 0.5, similarityBoost: 0.75, style: 0, speed: 1 },
+    }
+    const client = createElevenLabsClient('k', { fetch })
+    await client.tts({ ...request, previousText: 'A knock.', nextText: 'Sit.' })
+    await client.tts(request)
+    expect(JSON.parse(String(asked[0]!.init.body))).toMatchObject({
+      previous_text: 'A knock.',
+      next_text: 'Sit.',
+    })
+    const bare = JSON.parse(String(asked[1]!.init.body))
+    expect(bare).not.toHaveProperty('previous_text')
+    expect(bare).not.toHaveProperty('next_text')
+  })
+
   it('sends no language when given none', async () => {
     const { fetch, asked } = speechFetch()
     await createElevenLabsClient('k', { fetch }).tts({
