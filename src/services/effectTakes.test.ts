@@ -1624,3 +1624,65 @@ describe('Trim silence on an effect take', () => {
     expect(board(ctx.root, 'door-creak').takes).toEqual([])
   })
 })
+
+describe('more takes like one of an effect’s takes (as-lijm)', () => {
+  const list = [
+    { id: 'door-creak', text: 'A slow wooden door creaks open', seconds: 3 },
+    { id: 'rain', text: 'Rain on a tent', seconds: 6, loop: true },
+  ]
+
+  async function made(id = 'door-creak', at = setup(undefined, list)) {
+    await at.takes.make(at.file, id, { count: 1 })
+    const source = (await at.settled(id)).takes[0]!
+    return { ...at, source }
+  }
+
+  const likeIt = (file: string) => ({ count: 1, like: { file, closeness: 'similar' as const } })
+
+  it('starts from the source’s sound, padded with silence to the length asked', async () => {
+    const at = await made()
+    expect(await at.takes.make(at.file, 'door-creak', likeIt(at.source.file))).toEqual({ ok: true })
+    const view = await at.settled('door-creak')
+    const request = at.requests[1]!
+    expect(request.like!.strength).toBe(0.42)
+    expect(wavSeconds(readWav(request.like!.wav))).toBe(3)
+    expect(view.takes[1]!.like).toEqual({
+      n: 1,
+      closeness: 'similar',
+      state: 'here',
+      file: at.source.file,
+    })
+    expect(view.takes[0]).toMatchObject({ modelId: 'small-sfx', earlier: false })
+    await setEffectDescription(at.file, 'door-creak', 'a heavier door')
+    expect((await at.settled('door-creak')).takes[0]!.earlier).toBe(true)
+  })
+
+  it('wraps a loop’s source round to the length a loop is asked at', async () => {
+    const at = await made('rain')
+    await at.takes.make(at.file, 'rain', likeIt(at.source.file))
+    await at.settled('rain')
+    expect(wavSeconds(readWav(at.requests[1]!.like!.wav))).toBe(at.requests[1]!.seconds)
+  })
+
+  it('says a dropped source is gone, and does not make a failed take from it again', async () => {
+    const at = await made()
+    await at.takes.make(at.file, 'door-creak', likeIt(at.source.file))
+    await at.settled('door-creak')
+    await at.takes.drop(at.file, 'door-creak', at.source.file)
+    const view = await at.settled('door-creak')
+    expect(view.takes[0]!.like).toEqual({ n: 1, closeness: 'similar', state: 'dropped' })
+  })
+
+  it('refuses a take that is not on the board, and one whose sound is missing', async () => {
+    const at = await made()
+    expect(await at.takes.make(at.file, 'door-creak', likeIt('0000000000000000.9.wav'))).toEqual({
+      ok: false,
+      message: 'That take is not on the board.',
+    })
+    rmSync(join(at.root, 'content-studio/cache/effect-takes/door-creak', at.source.file))
+    expect(await at.takes.make(at.file, 'door-creak', likeIt(at.source.file))).toEqual({
+      ok: false,
+      message: 'The sound of Take 1 is missing, so nothing can be made from it.',
+    })
+  })
+})

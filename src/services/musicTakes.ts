@@ -21,6 +21,7 @@ import {
   DEFAULT_MUSIC_MODEL,
   MUSIC_MODELS,
   modelLine,
+  modelOfRecipe,
   musicModel,
   onThisComputer,
   perMinuteWords,
@@ -732,6 +733,7 @@ export function createMusicTakes({
           peaks: take.peaks,
           earlier: take.hash !== hash,
           model: modelLine(take.model),
+          ...(modelOfRecipe(take.model) && { modelId: modelOfRecipe(take.model)!.id }),
           ...(take.movedFrom && { movedFrom: take.movedFrom }),
           ...(take.like && { like: asLike(take.like) }),
           ...(take.trim && {

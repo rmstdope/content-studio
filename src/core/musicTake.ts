@@ -172,6 +172,8 @@ export interface TakeView {
   earlier: boolean
   /** The music model that made it, as a line: "Balanced · XL turbo · 4B". */
   model: string
+  /** That model's id; absent for one the studio does not know. */
+  modelId?: MusicModelId
   /** The track it was moved from and its number there; absent on a take made for this track. */
   movedFrom?: MovedFrom
   /** The take it was made from, for one made by More like this. */

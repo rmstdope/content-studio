@@ -1,5 +1,6 @@
+import { goneWhy, likeOf, likeSource, likeStrength, noSoundWhy, type Like } from '../core/moreLike'
 import { chosenOf } from '../core/lockRead'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
@@ -72,7 +73,9 @@ const TAKE_FILE = /^([0-9a-f]{16})\.(\d+)\.wav$/
 const CPU = 'effects'
 
 /** What to make: this many new takes (with `model`, else the default for the effect), or the failed take with this number again. */
-export type MakeEffectRequest = { count: number; model?: EffectModelId } | { retry: number }
+export type MakeEffectRequest =
+  | { count: number; model?: EffectModelId; like?: { file: string; closeness: Like['closeness'] } }
+  | { retry: number }
 
 /** What asking for takes, dropping or stopping answered; null for an effect the project does not list. */
 export type EffectMakeResult =
@@ -126,6 +129,8 @@ interface Batch {
 interface Entry extends TakeEntry {
   /** The model it is made with. */
   model: EffectModelId
+  /** The take it is made from, for one made by More like this. */
+  like?: Like
 }
 
 /** What Make all answered: the effects that got takes, or why nothing was started. */
@@ -350,18 +355,60 @@ export function createEffectTakes({
   ): Promise<T | ProjectFailure> =>
     engine.changeBoard(projectFile, found.id, accessOf(found), change, undo)
 
-  function run(projectFile: string, found: Found, entry: Entry): Promise<void> {
+  /** What a new take keeps of the source, which is given its identity on the board if it has none. */
+  async function recordSource(
+    projectFile: string,
+    found: Found,
+    file: string,
+    closeness: Like['closeness'],
+  ): Promise<Like | { ok: false; message: string } | ProjectFailure> {
+    return changeBoard(projectFile, found, (board) => {
+      const take = board.takes.find((t) => fileOf(t) === file)
+      if (!take) return { ok: false as const, message: 'That take is not on the board.' }
+      take.uid ??= randomUUID()
+      return { track: found.id, title: found.id, n: take.n, uid: take.uid, closeness }
+    }).catch(refusalAnswer('making more like a take failed', (reason) => reason))
+  }
+
+  /** The source take's sound as made, or why nothing can be made from it. */
+  async function sourceSound(
+    found: Found,
+    take: EffectBoardTake,
+  ): Promise<Uint8Array | { ok: false; message: string }> {
+    try {
+      const path = takePath(found.root, found.folder, fileOf(take)).file
+      return new Uint8Array(await Bun.file(path).arrayBuffer())
+    } catch {
+      return { ok: false, message: noSoundWhy(take.n) }
+    }
+  }
+
+  function run(
+    projectFile: string,
+    found: Found,
+    entry: Entry,
+    /** The source take's sound, read at the press, so it may be dropped meanwhile. */
+    source?: Uint8Array,
+  ): Promise<void> {
     const { inputs } = found
+    const asked = inputs.loops ? loopRequestSeconds(inputs.seconds) : inputs.seconds
     return engine.run(projectFile, found.id, entry, {
       async job(stop) {
         const generate = () =>
           generator.generate(
             {
               prompt: inputs.description,
-              seconds: inputs.loops ? loopRequestSeconds(inputs.seconds) : inputs.seconds,
+              seconds: asked,
               seed: newSeed(),
               model: entry.model,
               ...(inputs.loops && { loops: true }),
+              ...(entry.like &&
+                source && {
+                  like: {
+                    wav: writeWav(likeSource(readWav(source), asked, Boolean(inputs.loops))),
+                    strength: likeStrength(entry.model, entry.like.closeness)!,
+                  },
+                }),
             },
             stop,
           )
@@ -381,6 +428,7 @@ export function createEffectTakes({
           peaks: peaks(wav, WAVEFORM_BARS),
           inputs,
           ...(shaped?.quietAt != null && { quietAt: shaped.quietAt }),
+          ...(entry.like && { like: entry.like }),
         }
         await engine.save(projectFile, found.id, accessOf(found), {
           entry,
@@ -569,9 +617,15 @@ export function createEffectTakes({
       const chosen = chosenEffects.read ? chosenEffects.entries[id]?.lock : undefined
       const takes: EffectTakeView[] = []
       let inGame: number | null = null
+      const listed: EffectBoardTake[] = []
       for (const take of board.takes) {
+        if (await Bun.file(takePath(root, folder, fileOf(take)).file).exists()) listed.push(take)
+      }
+      const here = listed.map((take) => ({ n: take.n, uid: take.uid, file: fileOf(take) }))
+      // Effects' takes don't move, so a source that is not on this board was dropped.
+      const asLike = (like: Like) => likeOf(like, id, here, () => null)
+      for (const take of listed) {
         const path = takePath(root, folder, fileOf(take)).file
-        if (!(await Bun.file(path).exists())) continue
         const loops = Boolean(take.inputs.loops)
         const trimmable =
           !take.trim && effectTrimOffered({ loops }, Boolean(found.inputs.loops))
@@ -584,6 +638,10 @@ export function createEffectTakes({
           seconds: take.seconds,
           peaks: take.peaks,
           model: modelName(take.model),
+          ...((EFFECT_MODEL_IDS as readonly string[]).includes(take.model) && {
+            modelId: take.model as EffectModelId,
+          }),
+          earlier: take.inputs.description !== found.inputs.description,
           loops,
           quietAt: take.quietAt ?? null,
           level: take.level ?? 1,
@@ -593,6 +651,7 @@ export function createEffectTakes({
             trim: { ...take.trim, seconds: trimmedSeconds(take.seconds, take.trim) },
           }),
           ...(trimmable && { trimmable }),
+          ...(take.like && { like: asLike(take.like) }),
         })
       }
       const split = engine.split(entries, takes)
@@ -609,11 +668,13 @@ export function createEffectTakes({
         expected: effectModel(entry.model).seconds,
         model: modelName(entry.model),
         ...(entry === first ? { chip: { using: gpuInUse() } } : {}),
+        ...(entry.like && { like: asLike(entry.like) }),
       }))
       // Whatever words they failed on: Try again makes them from the words as they are now.
       const failed: EffectFailedView[] = split.failed.map((entry) => ({
         n: entry.n,
         message: entry.message,
+        ...(entry.like && { like: asLike(entry.like) }),
       }))
       const modelsView = await modelsOf(projectFile, found.projectModel)
       return {
@@ -647,6 +708,31 @@ export function createEffectTakes({
       const ready = await generator.ready(model)
       if (!ready.ok) return { ok: false, message: ready.message }
 
+      // More like this: the source's sound is read now, so a drop afterwards does not stop it.
+      const asked = 'retry' in request ? undefined : request.like
+      const retried = 'retry' in request ? engine.entry(projectFile, id, request.retry) : undefined
+      let source: Uint8Array | undefined
+      let like: Like | undefined
+      if (asked || retried?.like) {
+        const board = await readEffectBoard(found.root, id)
+        if ('ok' in board) return board
+        const take = board.takes.find((t) =>
+          asked ? fileOf(t) === asked.file : t.uid === retried!.like!.uid,
+        )
+        if (!take) {
+          const message = asked ? 'That take is not on the board.' : goneWhy(retried!.like!.n)
+          return { ok: false, message }
+        }
+        const sound = await sourceSound(found, take)
+        if ('ok' in sound) return sound
+        source = sound
+        if (asked) {
+          const recorded = await recordSource(projectFile, found, asked.file, asked.closeness)
+          if ('ok' in recorded) return recorded
+          like = recorded
+        }
+      }
+
       // Takes started by hand (a retry too) end the summary of a finished press; read before the
       // entries change. One still running goes on.
       const press = batches.get(projectFile)
@@ -676,6 +762,7 @@ export function createEffectTakes({
             message: '',
             hash,
             model,
+            ...(like && { like }),
           }),
         )
         if (!Array.isArray(reserved)) return reserved
@@ -683,7 +770,7 @@ export function createEffectTakes({
       }
       if (ended) batches.delete(projectFile)
       for (const entry of queued) {
-        const make = () => run(projectFile, found, entry)
+        const make = () => run(projectFile, found, entry, source)
         void (entry.model === 'open-1' ? gpu.run(GPU, make) : cpu.run(CPU, make))
       }
       return { ok: true }

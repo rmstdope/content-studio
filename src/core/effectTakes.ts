@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { FadesSchema, hasFades, type Fades } from './fades'
 import { EFFECT_MODEL_IDS, type EffectModelId } from './effectModels'
 import type { ImageDownload } from './imageModels'
+import { CLOSENESS, LikeSchema, type LikeView } from './moreLike'
 import { TrimSchema } from './musicTrim'
 import { LevelSchema } from './effectLevel'
 
@@ -85,6 +86,10 @@ export const EffectBoardTakeSchema = z.object({
   trim: TrimSchema.optional(),
   /** The take's level, 0.1 to 2, applied last when it goes into the game; absent when it is 100%. */
   level: LevelSchema.optional(),
+  /** Its identity, given once a take is made from it. */
+  uid: z.string().optional(),
+  /** The take it was made from (More like this). */
+  like: LikeSchema.optional(),
 })
 
 /** An effect's board: the takes kept, and the number the next take gets (numbers are never reused). */
@@ -108,6 +113,11 @@ export const MakeEffectTakesBody = z.union([
       count: z.number().int().min(1).max(MAX_EFFECT_TAKES),
       /** The model to make them with; absent is the default for the effect. */
       model: z.enum(EFFECT_MODEL_IDS).optional(),
+      /** Start them from this take's sound, this close (More like this). */
+      like: z
+        .object({ file: z.string().min(1), closeness: z.enum(CLOSENESS) })
+        .strict()
+        .optional(),
     })
     .strict(),
   z.object({ retry: z.number().int().positive() }).strict(),
@@ -303,6 +313,10 @@ export interface EffectTakeView {
   peaks: number[]
   /** The model that made it: "Stable Audio 3 Small SFX". */
   model: string
+  /** That model's id; absent for one the studio does not know. */
+  modelId?: EffectModelId
+  /** Made from a description the effect no longer has. */
+  earlier?: boolean
   /** It was made to loop (seamless, the length the game asked) rather than to play once. */
   loops: boolean
   /** For a loop whose sound ended early: where it goes quiet, in seconds. */
@@ -311,6 +325,8 @@ export interface EffectTakeView {
   level: number
   /** The loudest sample of its sound, 0 to 1 of the top (the waveform's bars are relative to it). */
   peak: number
+  /** The take it was made from, for one made by More like this. */
+  like?: LikeView
   /** The fades saved with a take made to play once; absent when it has none. */
   fades?: Fades
   /** A take trimmed: what is cut from each end, and the length that is left. */
@@ -352,12 +368,14 @@ export interface EffectMakingView {
    * using the chip now; absent on the takes behind it, which say "waiting".
    */
   chip?: { using: GpuUse | null }
+  like?: LikeView
 }
 
 /** A take that could not be made, and why. */
 export interface EffectFailedView {
   n: number
   message: string
+  like?: LikeView
 }
 
 /** Which sound-effects models can make takes here: what the page and the Make all question need. */

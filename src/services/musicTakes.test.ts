@@ -2358,6 +2358,7 @@ describe('more takes like one of the takes (as-lijm)', () => {
       like: { n: 1, closeness: 'close', state: 'here', file: at.source.file },
     })
     expect(view.takes[0]!.like).toBeUndefined()
+    expect(view.takes[0]!.modelId).toBe('balanced')
   })
 
   it('says so of the takes waiting, and keeps it with the take across a restart', async () => {
