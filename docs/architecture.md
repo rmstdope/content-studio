@@ -1116,9 +1116,10 @@ padding to drop. The game loops a track, and a looping effect (§8.10), as a dec
 the samples that were encoded; a looping `<audio>` element is only the game's fallback and is not
 relied on. **Where it does** (as-8gml, measured on macOS with the studio's ffmpeg arguments, the
 decoded and looped samples compared with the WAV's, not listened to): Chrome 158 and Firefox 159
-(Playwright's build) keep the whole loop with no silence added. The game's desktop copy is Chromium,
-as Chrome is. **Safari 27.2 does not always**: it drops up to a frame of audio and puts silence in its
-place (about 11 to 26 ms), a gap at the seam. This was seen only in files whose LAME end padding is
+(Playwright's build) keep the whole loop with no silence added (four odd tones of the sweep below
+came out 23 samples, 0.5 ms, long, in sound, in every engine). The game's desktop copy is Chromium,
+as Chrome is. **Safari 27.2 does not always**: it loses up to a frame of audio (11 to 26 ms) and
+leaves silence where the buffer ends (10 to 23 ms in the sweep), a gap at the seam. This was seen only in files whose LAME end padding is
 a whole frame (1152 samples) or more, and not in all of those: of 384 encodes of 2 s and longer in
 Playwright's WebKit, which decoded as Safari did on the files both were given, 33 of 192 such files
 were damaged and none of the 192 with less. The padding follows from the loop's sample count. Every
