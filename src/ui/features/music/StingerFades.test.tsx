@@ -99,13 +99,14 @@ describe('fading a stinger take on its page', () => {
     const row = [...card.querySelectorAll('.take-row')].at(-1)!
     expect([...row.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
       'Fades…',
+      'More like this…',
       'Move…',
       'Drop',
       'Choose',
     ])
     const game = container.querySelector('.track-in-game')!
     const actions = [...game.querySelectorAll('.track-in-game-actions button')]
-    expect(actions.map((b) => b.textContent)).toEqual(['Fades…', 'Un-choose'])
+    expect(actions.map((b) => b.textContent)).toEqual(['Fades…', 'More like this…', 'Un-choose'])
   })
 
   it('gives a loop nothing', () => {
