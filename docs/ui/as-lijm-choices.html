@@ -1,0 +1,2008 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      What do you choose before making more like a take? · More takes like one you almost like
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .app {
+        --bg: #06070c;
+        --sidebar: rgb(10 11 18 / 55%);
+        --panel: #10121a;
+        /* Aurora: glass surfaces over the page's glows, with soft edges */
+        --glass: rgb(255 255 255 / 3.5%);
+        --glass-strong: rgb(255 255 255 / 6%);
+        --edge: rgb(255 255 255 / 8%);
+        --accent-grad: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        --accent-glow: 0 8px 24px rgb(255 90 100 / 30%);
+        --logo-glow: 0 6px 20px rgb(255 90 100 / 35%);
+        --glow-warm: rgb(255 90 120 / 14%);
+        --glow-cool: rgb(90 120 255 / 12%);
+        /* A dark well, for a delivery cue */
+        --well: rgb(0 0 0 / 25%);
+        /* What needs attention: a warm pill */
+        --attention-ink: #ffb38f;
+        --attention-bg: rgb(255 122 61 / 10%);
+        --attention-line: rgb(255 122 61 / 25%);
+        --ring-track: rgb(255 255 255 / 7%);
+        --raised: #191c24;
+        --raised-hover: #20242e;
+        --inset: #0d0f14;
+        --line: rgb(255 255 255 / 7%);
+        --line-strong: rgb(255 255 255 / 11%);
+        --text: #eceef3;
+        --text-soft: #c7ccd6;
+        --muted: #a9b0bd;
+        --faint: #8a91a0;
+        --accent: #ff6b2c;
+        --accent-hover: #ff8247;
+        --accent-ink: #1a0a02;
+        --accent-soft-bg: #2a1b12;
+        --accent-soft-ink: #ff9a6b;
+        --ok: #3ddc97;
+        --ok-bg: #10291f;
+        --ok-ink: #5be3ae;
+        --ok-line: rgb(61 220 151 / 30%);
+        --warn: #ffc24b;
+        --warn-bg: #2d2412;
+        --info: #7aa7ff;
+        --game-shape: #b9c6ff;
+        --danger-bg: #2e1720;
+        --danger-ink: #ff94a8;
+        --status-ok: #3ddc97;
+        --status-ok-bg: #10291f;
+        --status-weak: #ff94a8;
+        --status-weak-bg: #2e1720;
+        --status-stale: #ffc24b;
+        --status-stale-bg: #2d2412;
+        --status-missing: #8fb5ff;
+        --status-missing-bg: #142033;
+        --status-untracked: #b8bfcc;
+        --status-untracked-bg: #1d2029;
+        --status-uncast: #ff9a6b;
+        --status-uncast-bg: #2a1b12;
+        --status-orphan: #5e6575;
+        --tint-1: #ffc56b;
+        --tint-1-bg: #2e2414;
+        --tint-2: #5be3ae;
+        --tint-2-bg: #10291f;
+        --tint-3: #8fb5ff;
+        --tint-3-bg: #142033;
+        --tint-4: #ff94a8;
+        --tint-4-bg: #2e1720;
+        --tint-5: #b9a9ff;
+        --tint-5-bg: #211c35;
+        --tint-6: #e3c9a0;
+        --tint-6-bg: #2a241c;
+        --chip: #1a1d26;
+        --kept-bg: #0f1a16;
+        --kept-line: #1f5a40;
+        --keep-on-bg: #163b2b;
+        --keep-on-line: #2e8a62;
+        --drop-on-bg: #3a1a20;
+        --drop-on-line: #8a3443;
+        --accent-soft-line: #5a3218;
+        --own-bg: #16223a;
+        --own-ink: #8fb4ff;
+        --own-line: #2a3f66;
+        --design-bg: #1f1936;
+        --design-ink: #c4b5ff;
+        --design-line: #4a3d80;
+        --success-bg: #0f2219;
+        --chip-hover: #262a35;
+        --white: #fff;
+        --black: #000;
+        /* The patch under a name laid over a picture in full screen */
+        --look-name-bg: rgb(6 7 12 / 85%);
+        /* Black laid over what is behind, by how dark: drop shadows, outlines and backdrops */
+        --shade-40: rgb(0 0 0 / 40%);
+        --shade-50: rgb(0 0 0 / 50%);
+        --shade-53: #0008;
+        --shade-55: rgb(0 0 0 / 55%);
+        --shade-65: rgb(0 0 0 / 65%);
+        /* The panel colour, letting a picture show through */
+        --panel-80: rgb(16 18 26 / 80%);
+        --panel-92: rgb(16 18 26 / 92%);
+        --area-label-bg: rgb(12 13 18 / 86%);
+        --problems-bg: #1f1a10;
+        --problems-line: #5a4418;
+        --warn-line: #5a4a1e;
+        --danger-line: #6a2a3a;
+        --status-bar-bg: #1b1e27;
+        --adopt-bg: #16181f;
+        --row-line: #181b22;
+        --line-text-ink: #d5d9e1;
+        --shadow: 0 12px 32px rgb(0 0 0 / 45%);
+        --radius: 18px;
+        --font: 'Geist', system-ui, -apple-system, sans-serif;
+        --mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+        color-scheme: dark;
+        background:
+          radial-gradient(900px 500px at 85% -10%, var(--glow-warm), transparent 60%), var(--bg);
+        color: var(--text);
+        font: 14px/1.4 var(--font);
+        padding: 22px;
+        border-radius: 14px;
+        max-width: 1000px;
+        -webkit-font-smoothing: antialiased;
+        & * {
+          box-sizing: border-box;
+        }
+        & h2 {
+          margin: 0;
+          font-size: 16px;
+          color: var(--text);
+        }
+        & p {
+          margin: 0;
+        }
+        & select {
+          font: inherit;
+          font-size: 13px;
+          color: var(--text);
+          background: var(--raised);
+          border: 1px solid var(--line-strong);
+          border-radius: 9px;
+          min-height: 30px;
+          padding: 0 8px;
+          max-width: 100%;
+        }
+        & input[type='range'] {
+          width: 100%;
+          accent-color: var(--accent);
+        }
+        & .ttl {
+          font-size: 24px;
+          font-weight: 600;
+          margin: 0 0 2px;
+        }
+        & .stack {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+        & .opened {
+          border-color: var(--accent);
+        }
+        & .seg {
+          display: inline-flex;
+          border: 1px solid var(--line-strong);
+          border-radius: 10px;
+          overflow: hidden;
+          background: var(--inset);
+        }
+        & .seg button {
+          font: inherit;
+          font-size: 13px;
+          color: var(--muted);
+          background: none;
+          border: 0;
+          padding: 6px 13px;
+          min-height: 30px;
+          cursor: pointer;
+        }
+        & .seg button + button {
+          border-left: 1px solid var(--line-strong);
+        }
+        & .seg .on {
+          background: var(--accent-soft-bg);
+          color: var(--accent-soft-ink);
+          font-weight: 600;
+        }
+        & .from {
+          color: var(--accent-soft-ink);
+          font-size: 12px;
+        }
+        & .hear {
+          font: inherit;
+          font-size: 12px;
+          color: var(--accent-soft-ink);
+          background: none;
+          border: 0;
+          padding: 2px 0;
+          cursor: pointer;
+          display: inline-flex;
+          gap: 6px;
+          align-items: center;
+          align-self: flex-start;
+          text-decoration: underline;
+          text-underline-offset: 3px;
+          text-decoration-color: var(--accent-soft-line);
+        }
+        & .ctl {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px 14px;
+          align-items: center;
+        }
+        & .lab {
+          font-size: 13px;
+          color: var(--muted);
+        }
+        & .words {
+          width: 100%;
+          font: inherit;
+          font-size: 13px;
+          color: var(--text);
+          background: var(--inset);
+          border: 1px solid var(--line-strong);
+          border-radius: 9px;
+          padding: 8px 10px;
+        }
+        & .take-row {
+          flex-wrap: wrap;
+        }
+        & .take-row:has(.wave) {
+          flex-wrap: nowrap;
+        }
+        & .takes {
+          align-items: start;
+        }
+        & .btn.off {
+          opacity: 0.55;
+          cursor: default;
+        }
+        & .family {
+          grid-column: 1 / -1;
+          border: 1px solid var(--line-strong);
+          border-radius: 14px;
+          padding: 10px;
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+        & .family .kids {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+          margin-left: 26px;
+        }
+        & .tip {
+          font-size: 12px;
+          background: var(--raised-hover);
+          border: 1px solid var(--line-strong);
+          border-radius: 8px;
+          padding: 6px 9px;
+          align-self: flex-start;
+        }
+        & .cap {
+          color: var(--faint);
+          font-size: 13px;
+          margin: 4px 0 -6px;
+        }
+        .muted,
+        .faint {
+          color: var(--faint);
+        }
+        .faint.small,
+        .muted.small {
+          color: var(--faint);
+          font-size: 12px;
+        }
+        .panel {
+          padding: 20px 22px;
+          border-radius: 20px;
+          background: var(--glass);
+          border: 1px solid var(--edge);
+        }
+        .chip {
+          font-size: 11.5px;
+          padding: 3px 9px;
+          border-radius: 999px;
+          background: var(--glass-strong);
+          color: var(--muted);
+        }
+        .btn {
+          font: inherit;
+          font-size: 13px;
+          font-weight: 500;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          min-height: 36px;
+          padding: 0 14px;
+          border-radius: 11px;
+          border: 1px solid var(--edge);
+          background: var(--glass);
+          color: var(--text);
+          cursor: pointer;
+          white-space: nowrap;
+          align-self: flex-start;
+        }
+        .btn:hover:not([aria-disabled='true']) {
+          background: var(--glass-strong);
+        }
+        .adopt-error {
+          color: var(--danger-ink);
+        }
+        .btn-primary {
+          background: var(--accent-grad);
+          border-color: transparent;
+          color: var(--accent-ink);
+          font-weight: 600;
+          align-self: center;
+          box-shadow: var(--accent-glow);
+        }
+        .btn-primary:hover:not([aria-disabled='true']) {
+          background: var(--accent-grad);
+          filter: brightness(1.08);
+        }
+        .btn-primary .btn-key {
+          font-size: 12px;
+          opacity: 0.7;
+        }
+        .btn[aria-disabled='true'] {
+          opacity: 0.55;
+          cursor: default;
+        }
+        .field {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 13px;
+          color: var(--muted);
+        }
+        .field select,
+        .search {
+          font: inherit;
+          font-size: 13px;
+          color: var(--text);
+          background: var(--raised);
+          border: 1px solid var(--line-strong);
+          border-radius: 9px;
+          min-height: 36px;
+          padding: 0 10px;
+        }
+        .chip-ok {
+          background: var(--ok-bg);
+          color: var(--ok-ink);
+        }
+        .btn-ghost {
+          background: transparent;
+          border-color: transparent;
+          color: var(--muted);
+        }
+        .btn-small {
+          min-height: 28px;
+          padding: 0 8px;
+          font-size: 12px;
+        }
+        .take-actions {
+          flex-wrap: wrap;
+        }
+        .take .faint,
+        .track-in-game .faint {
+          color: var(--faint);
+        }
+        .take .small,
+        .track-in-game .small {
+          font-size: 12px;
+        }
+        .stage-switch {
+          display: flex;
+          gap: 6px;
+          flex-wrap: wrap;
+        }
+        .stage-switch label {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 13px;
+          padding: 5px 10px;
+          border: 1px solid var(--line-strong);
+          border-radius: 9px;
+          cursor: pointer;
+        }
+        .stage-switch label.on {
+          border-color: var(--accent);
+          color: var(--accent-soft-ink);
+        }
+        .stage-switch input {
+          position: absolute;
+          opacity: 0;
+          pointer-events: none;
+        }
+        .takes-panel {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+        .takes-head {
+          display: flex;
+          flex-wrap: nowrap;
+          align-items: center;
+          gap: 8px;
+        }
+        .takes-head h2 {
+          flex: 1 0 auto;
+          margin: 0;
+        }
+        .takes-controls {
+          display: flex;
+          flex: 1 1 520px;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: flex-end;
+          gap: 8px;
+          min-width: 0;
+        }
+        .takes-model {
+          flex: 1 1 200px;
+          min-width: 0;
+          max-width: 360px;
+          font: inherit;
+          font-size: 13px;
+          color: var(--text);
+          background: var(--raised);
+          border: 1px solid var(--line-strong);
+          border-radius: 9px;
+          min-height: 36px;
+          padding: 0 10px;
+        }
+        .takes-model[aria-disabled='true'],
+        .takes-count[aria-disabled='true'] {
+          opacity: 0.55;
+        }
+        .takes-count {
+          flex: 0 0 auto;
+          font: inherit;
+          font-size: 13px;
+          color: var(--text);
+          background: var(--raised);
+          border: 1px solid var(--line-strong);
+          border-radius: 9px;
+          min-height: 36px;
+          padding: 0 10px;
+        }
+        .grow {
+          flex: 1;
+        }
+        .takes {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 10px;
+        }
+        .take {
+          background: var(--raised);
+          border: 1px solid var(--line-strong);
+          border-radius: 12px;
+          padding: 10px 12px;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          min-width: 0;
+        }
+        .track-in-game {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          padding: 12px 14px;
+          border-radius: 12px;
+          background: var(--kept-bg);
+          border: 1px solid var(--kept-line);
+          min-width: 0;
+        }
+        .track-in-game-label {
+          font-size: 12px;
+          font-weight: 600;
+          text-transform: uppercase;
+          letter-spacing: 0.04em;
+          color: var(--ok-ink);
+        }
+        .track-in-game .take-row {
+          flex-wrap: wrap;
+        }
+        .track-in-game-actions {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px;
+        }
+        .take-making {
+          border-style: dashed;
+          color: var(--muted);
+        }
+        .take-row {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+        }
+        .take-making .take-row {
+          justify-content: space-between;
+        }
+        .play {
+          width: 28px;
+          height: 28px;
+          border-radius: 99px;
+          border: 1px solid var(--line-strong);
+          background: var(--panel);
+          color: var(--text);
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          font-size: 11px;
+          flex: none;
+          cursor: pointer;
+        }
+        .play:hover {
+          background: var(--raised-hover);
+        }
+        .wave {
+          position: relative;
+          flex: 1;
+          height: 34px;
+          min-width: 80px;
+          display: flex;
+          align-items: center;
+          gap: 1px;
+        }
+        .wave i {
+          flex: 1;
+          min-width: 1px;
+          background: var(--faint);
+          border-radius: 1px;
+        }
+        .wave .seam {
+          position: absolute;
+          top: -4px;
+          bottom: -4px;
+          right: 6%;
+          width: 2px;
+          background: var(--accent);
+        }
+        .wave .quiet {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          right: 0;
+          background: var(--warn-bg);
+          border-left: 1px dashed var(--warn);
+          pointer-events: none;
+        }
+        .wave i.cut {
+          opacity: 0.35;
+        }
+        .wave .cutzone {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          background: repeating-linear-gradient(
+            135deg,
+            var(--line-strong) 0 2px,
+            transparent 2px 6px
+          );
+          border-left: 1px dashed var(--line-strong);
+          border-right: 1px dashed var(--line-strong);
+          pointer-events: none;
+        }
+        .take-tag {
+          font-size: 11px;
+          color: var(--accent-soft-ink);
+          background: var(--accent-soft-bg);
+          border-radius: 999px;
+          padding: 1px 8px;
+        }
+        .wave .playhead {
+          position: absolute;
+          top: -4px;
+          bottom: -4px;
+          width: 2px;
+          margin-left: -1px;
+          background: var(--text);
+        }
+        .wave .env {
+          position: absolute;
+          inset: 0;
+          width: 100%;
+          height: 100%;
+          pointer-events: none;
+        }
+        .wave .env polyline {
+          fill: none;
+          stroke: var(--info);
+          stroke-width: 1.5;
+          vector-effect: non-scaling-stroke;
+        }
+        .editor {
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+          padding-top: 8px;
+          border-top: 1px solid var(--line);
+        }
+        .editor .fades {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px 18px;
+          align-items: center;
+        }
+        .editor .field {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          font-size: 13px;
+          color: var(--muted);
+        }
+        .editor .field input[type='number'] {
+          width: 64px;
+          font: inherit;
+          font-size: 13px;
+          color: var(--text);
+          background: var(--inset);
+          border: 1px solid var(--line-strong);
+          border-radius: 8px;
+          min-height: 30px;
+          padding: 0 8px;
+        }
+        .editor .field input.invalid {
+          border-color: var(--danger-ink);
+        }
+        .editor .field input[aria-disabled='true'] {
+          opacity: 0.5;
+        }
+        .editor .errline {
+          color: var(--danger-ink);
+          font-size: 12px;
+        }
+        .editor-actions {
+          flex-wrap: wrap;
+        }
+        .bar {
+          height: 6px;
+          border-radius: 99px;
+          background: var(--line-strong);
+          overflow: hidden;
+        }
+        .bar i {
+          display: block;
+          height: 100%;
+          background: var(--accent);
+          transition: width 1s linear;
+        }
+        .errbox {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          padding: 10px 14px;
+          border-radius: 12px;
+          background: var(--danger-bg);
+          border: 1px solid var(--danger-ink);
+        }
+        .errbox-text {
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          gap: 2px;
+          color: var(--danger-ink);
+        }
+        .takes-head:has(.takes-hidden) {
+          flex-wrap: wrap;
+          align-items: baseline;
+        }
+        .takes-head:has(.takes-hidden) h2 {
+          flex: 0 0 auto;
+        }
+        .wave i.over {
+          background: var(--danger-ink);
+        }
+        & .take-actions {
+          gap: 6px;
+        }
+        & .acts {
+          display: inline-flex;
+          gap: 4px;
+          margin-left: auto;
+        }
+        @media (max-width: 640px) {
+          padding: 12px;
+          & .takes,
+          & .family .kids {
+            grid-template-columns: 1fr;
+          }
+          & .family .kids {
+            margin-left: 10px;
+          }
+          & .panel {
+            padding: 14px;
+          }
+          & .takes-head,
+          & .takes-controls {
+            flex-wrap: wrap;
+          }
+          & .errbox {
+            flex-wrap: wrap;
+          }
+        }
+      }
+    </style>
+
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">More takes like one you almost like</div>
+        <h1 class="ux-heading">What do you choose before making more like a take?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Three steps<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — A slider
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="C"
+            id="ux-tab-C"
+            aria-controls="ux-panel-C"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            C — The batch spreads out
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="D"
+            id="ux-tab-D"
+            aria-controls="ux-panel-D"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            D — Three steps, and words
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Three steps<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">only three distances to pick from</p>
+          <p class="ux-why">
+            Recommended: one glance, one press, and each step can be tuned to sound clearly
+            different from the next
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="app">
+            <span class="faint small">Music › Act I ›</span>
+            <div class="ttl">Lantern Hall</div>
+            <div class="stack" style="margin-top: 14px">
+              <section class="panel takes-panel">
+                <div class="takes-head">
+                  <h2>Takes</h2>
+                  <div class="takes-controls">
+                    <select class="takes-model">
+                      <option>Balanced — about 3 min a take</option></select
+                    ><select class="takes-count">
+                      <option>2 takes</option>
+                    </select>
+                    <button type="button" class="btn btn-primary">Make 2 more takes</button>
+                  </div>
+                </div>
+                <div class="takes">
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 1</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 88%"></i><i style="height: 60%"></i
+                        ><i style="height: 12%"></i><i style="height: 46%"></i
+                        ><i style="height: 18%"></i><i style="height: 35%"></i
+                        ><i style="height: 68%"></i><i style="height: 6%"></i
+                        ><i style="height: 16%"></i><i style="height: 45%"></i
+                        ><i style="height: 97%"></i><i style="height: 40%"></i
+                        ><i style="height: 36%"></i><i style="height: 41%"></i
+                        ><i style="height: 6%"></i><i style="height: 58%"></i
+                        ><i style="height: 51%"></i><i style="height: 6%"></i
+                        ><i style="height: 8%"></i><i style="height: 65%"></i
+                        ><i style="height: 83%"></i><i style="height: 39%"></i
+                        ><i style="height: 60%"></i><i style="height: 18%"></i
+                        ><i style="height: 11%"></i><i style="height: 66%"></i
+                        ><i style="height: 29%"></i><i style="height: 28%"></i
+                        ><i style="height: 9%"></i><i style="height: 76%"></i
+                        ><i style="height: 58%"></i><i style="height: 59%"></i
+                        ><i style="height: 64%"></i><i style="height: 6%"></i
+                        ><i style="height: 34%"></i><i style="height: 50%"></i
+                        ><i style="height: 23%"></i><i style="height: 54%"></i
+                        ><i style="height: 7%"></i><i style="height: 62%"></i
+                        ><i style="height: 46%"></i><i style="height: 84%"></i
+                        ><i style="height: 47%"></i><i style="height: 6%"></i
+                        ><i style="height: 48%"></i><i style="height: 24%"></i
+                        ><i style="height: 40%"></i><i style="height: 59%"></i
+                        ><i style="height: 21%"></i><i style="height: 34%"></i
+                        ><i style="height: 56%"></i><i style="height: 94%"></i
+                        ><i style="height: 29%"></i><i style="height: 29%"></i
+                        ><i style="height: 40%"></i><i style="height: 10%"></i
+                        ><i style="height: 63%"></i><i style="height: 43%"></i
+                        ><i style="height: 13%"></i><i style="height: 12%"></i
+                        ><i style="height: 78%"></i><i style="height: 80%"></i
+                        ><i style="height: 28%"></i><i style="height: 52%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 2</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 8%"></i><i style="height: 71%"></i
+                        ><i style="height: 55%"></i><i style="height: 90%"></i
+                        ><i style="height: 74%"></i><i style="height: 6%"></i
+                        ><i style="height: 12%"></i><i style="height: 17%"></i
+                        ><i style="height: 25%"></i><i style="height: 24%"></i
+                        ><i style="height: 28%"></i><i style="height: 47%"></i
+                        ><i style="height: 53%"></i><i style="height: 100%"></i
+                        ><i style="height: 54%"></i><i style="height: 18%"></i
+                        ><i style="height: 19%"></i><i style="height: 37%"></i
+                        ><i style="height: 6%"></i><i style="height: 14%"></i
+                        ><i style="height: 35%"></i><i style="height: 20%"></i
+                        ><i style="height: 71%"></i><i style="height: 100%"></i
+                        ><i style="height: 44%"></i><i style="height: 47%"></i
+                        ><i style="height: 6%"></i><i style="height: 37%"></i
+                        ><i style="height: 14%"></i><i style="height: 10%"></i
+                        ><i style="height: 18%"></i><i style="height: 10%"></i
+                        ><i style="height: 88%"></i><i style="height: 80%"></i
+                        ><i style="height: 57%"></i><i style="height: 63%"></i
+                        ><i style="height: 15%"></i><i style="height: 16%"></i
+                        ><i style="height: 9%"></i><i style="height: 26%"></i
+                        ><i style="height: 8%"></i><i style="height: 22%"></i
+                        ><i style="height: 86%"></i><i style="height: 61%"></i
+                        ><i style="height: 84%"></i><i style="height: 56%"></i
+                        ><i style="height: 18%"></i><i style="height: 7%"></i
+                        ><i style="height: 15%"></i><i style="height: 19%"></i
+                        ><i style="height: 22%"></i><i style="height: 42%"></i
+                        ><i style="height: 62%"></i><i style="height: 62%"></i
+                        ><i style="height: 100%"></i><i style="height: 37%"></i
+                        ><i style="height: 6%"></i><i style="height: 11%"></i
+                        ><i style="height: 36%"></i><i style="height: 6%"></i
+                        ><i style="height: 11%"></i><i style="height: 46%"></i
+                        ><i style="height: 35%"></i><i style="height: 82%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                  <div class="take opened">
+                    <div class="take-row"><b class="grow">Take 3</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 37%"></i><i style="height: 69%"></i
+                        ><i style="height: 29%"></i><i style="height: 8%"></i
+                        ><i style="height: 63%"></i><i style="height: 41%"></i
+                        ><i style="height: 55%"></i><i style="height: 56%"></i
+                        ><i style="height: 32%"></i><i style="height: 35%"></i
+                        ><i style="height: 52%"></i><i style="height: 75%"></i
+                        ><i style="height: 11%"></i><i style="height: 31%"></i
+                        ><i style="height: 50%"></i><i style="height: 30%"></i
+                        ><i style="height: 79%"></i><i style="height: 39%"></i
+                        ><i style="height: 20%"></i><i style="height: 17%"></i
+                        ><i style="height: 76%"></i><i style="height: 59%"></i
+                        ><i style="height: 14%"></i><i style="height: 49%"></i
+                        ><i style="height: 24%"></i><i style="height: 42%"></i
+                        ><i style="height: 85%"></i><i style="height: 23%"></i
+                        ><i style="height: 9%"></i><i style="height: 22%"></i
+                        ><i style="height: 85%"></i><i style="height: 38%"></i
+                        ><i style="height: 37%"></i><i style="height: 45%"></i
+                        ><i style="height: 7%"></i><i style="height: 64%"></i
+                        ><i style="height: 68%"></i><i style="height: 25%"></i
+                        ><i style="height: 34%"></i><i style="height: 41%"></i
+                        ><i style="height: 70%"></i><i style="height: 34%"></i
+                        ><i style="height: 61%"></i><i style="height: 23%"></i
+                        ><i style="height: 13%"></i><i style="height: 73%"></i
+                        ><i style="height: 44%"></i><i style="height: 49%"></i
+                        ><i style="height: 37%"></i><i style="height: 52%"></i
+                        ><i style="height: 44%"></i><i style="height: 52%"></i
+                        ><i style="height: 66%"></i><i style="height: 6%"></i
+                        ><i style="height: 35%"></i><i style="height: 58%"></i
+                        ><i style="height: 35%"></i><i style="height: 74%"></i
+                        ><i style="height: 20%"></i><i style="height: 39%"></i
+                        ><i style="height: 29%"></i><i style="height: 76%"></i
+                        ><i style="height: 49%"></i><i style="height: 7%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="editor">
+                      <b>More like Take 3</b>
+                      <div class="ctl">
+                        <span class="lab">How close</span
+                        ><span class="seg"
+                          ><button type="button" class="">Close</button
+                          ><button type="button" class="on">Similar</button
+                          ><button type="button" class="">Looser</button></span
+                        >
+                      </div>
+                      <span class="faint small">The same idea, with its own turns.</span>
+                      <div class="ctl">
+                        <select>
+                          <option>Balanced — about 3 min a take</option></select
+                        ><select>
+                          <option>2 takes</option>
+                        </select>
+                      </div>
+                      <div class="take-row editor-actions">
+                        <span class="grow"></span
+                        ><button type="button" class="btn btn-small">Cancel</button
+                        ><button type="button" class="btn btn-small btn-primary">
+                          Make 2 takes
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 4</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 25%"></i><i style="height: 50%"></i
+                        ><i style="height: 7%"></i><i style="height: 6%"></i
+                        ><i style="height: 53%"></i><i style="height: 100%"></i
+                        ><i style="height: 49%"></i><i style="height: 56%"></i
+                        ><i style="height: 31%"></i><i style="height: 11%"></i
+                        ><i style="height: 44%"></i><i style="height: 27%"></i
+                        ><i style="height: 6%"></i><i style="height: 13%"></i
+                        ><i style="height: 71%"></i><i style="height: 79%"></i
+                        ><i style="height: 56%"></i><i style="height: 75%"></i
+                        ><i style="height: 10%"></i><i style="height: 6%"></i
+                        ><i style="height: 43%"></i><i style="height: 8%"></i
+                        ><i style="height: 32%"></i><i style="height: 6%"></i
+                        ><i style="height: 72%"></i><i style="height: 56%"></i
+                        ><i style="height: 80%"></i><i style="height: 70%"></i
+                        ><i style="height: 6%"></i><i style="height: 30%"></i
+                        ><i style="height: 22%"></i><i style="height: 10%"></i
+                        ><i style="height: 51%"></i><i style="height: 14%"></i
+                        ><i style="height: 51%"></i><i style="height: 51%"></i
+                        ><i style="height: 100%"></i><i style="height: 51%"></i
+                        ><i style="height: 16%"></i><i style="height: 38%"></i
+                        ><i style="height: 6%"></i><i style="height: 31%"></i
+                        ><i style="height: 45%"></i><i style="height: 22%"></i
+                        ><i style="height: 21%"></i><i style="height: 67%"></i
+                        ><i style="height: 100%"></i><i style="height: 37%"></i
+                        ><i style="height: 44%"></i><i style="height: 24%"></i
+                        ><i style="height: 7%"></i><i style="height: 50%"></i
+                        ><i style="height: 24%"></i><i style="height: 6%"></i
+                        ><i style="height: 7%"></i><i style="height: 87%"></i
+                        ><i style="height: 80%"></i><i style="height: 47%"></i
+                        ><i style="height: 61%"></i><i style="height: 6%"></i
+                        ><i style="height: 10%"></i><i style="height: 48%"></i
+                        ><i style="height: 7%"></i><i style="height: 22%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — A slider</h2>
+          <p class="ux-cost">
+            nobody can say what 45 sounds like, and two nearby settings may sound the same
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="app">
+            <span class="faint small">Music › Act I ›</span>
+            <div class="ttl">Lantern Hall</div>
+            <div class="stack" style="margin-top: 14px">
+              <section class="panel takes-panel">
+                <div class="takes-head">
+                  <h2>Takes</h2>
+                  <div class="takes-controls">
+                    <select class="takes-model">
+                      <option>Balanced — about 3 min a take</option></select
+                    ><select class="takes-count">
+                      <option>2 takes</option>
+                    </select>
+                    <button type="button" class="btn btn-primary">Make 2 more takes</button>
+                  </div>
+                </div>
+                <div class="takes">
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 1</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 88%"></i><i style="height: 60%"></i
+                        ><i style="height: 12%"></i><i style="height: 46%"></i
+                        ><i style="height: 18%"></i><i style="height: 35%"></i
+                        ><i style="height: 68%"></i><i style="height: 6%"></i
+                        ><i style="height: 16%"></i><i style="height: 45%"></i
+                        ><i style="height: 97%"></i><i style="height: 40%"></i
+                        ><i style="height: 36%"></i><i style="height: 41%"></i
+                        ><i style="height: 6%"></i><i style="height: 58%"></i
+                        ><i style="height: 51%"></i><i style="height: 6%"></i
+                        ><i style="height: 8%"></i><i style="height: 65%"></i
+                        ><i style="height: 83%"></i><i style="height: 39%"></i
+                        ><i style="height: 60%"></i><i style="height: 18%"></i
+                        ><i style="height: 11%"></i><i style="height: 66%"></i
+                        ><i style="height: 29%"></i><i style="height: 28%"></i
+                        ><i style="height: 9%"></i><i style="height: 76%"></i
+                        ><i style="height: 58%"></i><i style="height: 59%"></i
+                        ><i style="height: 64%"></i><i style="height: 6%"></i
+                        ><i style="height: 34%"></i><i style="height: 50%"></i
+                        ><i style="height: 23%"></i><i style="height: 54%"></i
+                        ><i style="height: 7%"></i><i style="height: 62%"></i
+                        ><i style="height: 46%"></i><i style="height: 84%"></i
+                        ><i style="height: 47%"></i><i style="height: 6%"></i
+                        ><i style="height: 48%"></i><i style="height: 24%"></i
+                        ><i style="height: 40%"></i><i style="height: 59%"></i
+                        ><i style="height: 21%"></i><i style="height: 34%"></i
+                        ><i style="height: 56%"></i><i style="height: 94%"></i
+                        ><i style="height: 29%"></i><i style="height: 29%"></i
+                        ><i style="height: 40%"></i><i style="height: 10%"></i
+                        ><i style="height: 63%"></i><i style="height: 43%"></i
+                        ><i style="height: 13%"></i><i style="height: 12%"></i
+                        ><i style="height: 78%"></i><i style="height: 80%"></i
+                        ><i style="height: 28%"></i><i style="height: 52%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 2</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 8%"></i><i style="height: 71%"></i
+                        ><i style="height: 55%"></i><i style="height: 90%"></i
+                        ><i style="height: 74%"></i><i style="height: 6%"></i
+                        ><i style="height: 12%"></i><i style="height: 17%"></i
+                        ><i style="height: 25%"></i><i style="height: 24%"></i
+                        ><i style="height: 28%"></i><i style="height: 47%"></i
+                        ><i style="height: 53%"></i><i style="height: 100%"></i
+                        ><i style="height: 54%"></i><i style="height: 18%"></i
+                        ><i style="height: 19%"></i><i style="height: 37%"></i
+                        ><i style="height: 6%"></i><i style="height: 14%"></i
+                        ><i style="height: 35%"></i><i style="height: 20%"></i
+                        ><i style="height: 71%"></i><i style="height: 100%"></i
+                        ><i style="height: 44%"></i><i style="height: 47%"></i
+                        ><i style="height: 6%"></i><i style="height: 37%"></i
+                        ><i style="height: 14%"></i><i style="height: 10%"></i
+                        ><i style="height: 18%"></i><i style="height: 10%"></i
+                        ><i style="height: 88%"></i><i style="height: 80%"></i
+                        ><i style="height: 57%"></i><i style="height: 63%"></i
+                        ><i style="height: 15%"></i><i style="height: 16%"></i
+                        ><i style="height: 9%"></i><i style="height: 26%"></i
+                        ><i style="height: 8%"></i><i style="height: 22%"></i
+                        ><i style="height: 86%"></i><i style="height: 61%"></i
+                        ><i style="height: 84%"></i><i style="height: 56%"></i
+                        ><i style="height: 18%"></i><i style="height: 7%"></i
+                        ><i style="height: 15%"></i><i style="height: 19%"></i
+                        ><i style="height: 22%"></i><i style="height: 42%"></i
+                        ><i style="height: 62%"></i><i style="height: 62%"></i
+                        ><i style="height: 100%"></i><i style="height: 37%"></i
+                        ><i style="height: 6%"></i><i style="height: 11%"></i
+                        ><i style="height: 36%"></i><i style="height: 6%"></i
+                        ><i style="height: 11%"></i><i style="height: 46%"></i
+                        ><i style="height: 35%"></i><i style="height: 82%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                  <div class="take opened">
+                    <div class="take-row"><b class="grow">Take 3</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 37%"></i><i style="height: 69%"></i
+                        ><i style="height: 29%"></i><i style="height: 8%"></i
+                        ><i style="height: 63%"></i><i style="height: 41%"></i
+                        ><i style="height: 55%"></i><i style="height: 56%"></i
+                        ><i style="height: 32%"></i><i style="height: 35%"></i
+                        ><i style="height: 52%"></i><i style="height: 75%"></i
+                        ><i style="height: 11%"></i><i style="height: 31%"></i
+                        ><i style="height: 50%"></i><i style="height: 30%"></i
+                        ><i style="height: 79%"></i><i style="height: 39%"></i
+                        ><i style="height: 20%"></i><i style="height: 17%"></i
+                        ><i style="height: 76%"></i><i style="height: 59%"></i
+                        ><i style="height: 14%"></i><i style="height: 49%"></i
+                        ><i style="height: 24%"></i><i style="height: 42%"></i
+                        ><i style="height: 85%"></i><i style="height: 23%"></i
+                        ><i style="height: 9%"></i><i style="height: 22%"></i
+                        ><i style="height: 85%"></i><i style="height: 38%"></i
+                        ><i style="height: 37%"></i><i style="height: 45%"></i
+                        ><i style="height: 7%"></i><i style="height: 64%"></i
+                        ><i style="height: 68%"></i><i style="height: 25%"></i
+                        ><i style="height: 34%"></i><i style="height: 41%"></i
+                        ><i style="height: 70%"></i><i style="height: 34%"></i
+                        ><i style="height: 61%"></i><i style="height: 23%"></i
+                        ><i style="height: 13%"></i><i style="height: 73%"></i
+                        ><i style="height: 44%"></i><i style="height: 49%"></i
+                        ><i style="height: 37%"></i><i style="height: 52%"></i
+                        ><i style="height: 44%"></i><i style="height: 52%"></i
+                        ><i style="height: 66%"></i><i style="height: 6%"></i
+                        ><i style="height: 35%"></i><i style="height: 58%"></i
+                        ><i style="height: 35%"></i><i style="height: 74%"></i
+                        ><i style="height: 20%"></i><i style="height: 39%"></i
+                        ><i style="height: 29%"></i><i style="height: 76%"></i
+                        ><i style="height: 49%"></i><i style="height: 7%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="editor">
+                      <b>More like Take 3</b>
+                      <div>
+                        <div class="take-row" style="justify-content: space-between">
+                          <span class="lab">Almost the same</span
+                          ><span class="lab">Only a hint of it</span>
+                        </div>
+                        <input type="range" value="45" aria-label="How close" />
+                      </div>
+                      <div class="ctl">
+                        <select>
+                          <option>Balanced — about 3 min a take</option></select
+                        ><select>
+                          <option>2 takes</option>
+                        </select>
+                      </div>
+                      <div class="take-row editor-actions">
+                        <span class="grow"></span
+                        ><button type="button" class="btn btn-small">Cancel</button
+                        ><button type="button" class="btn btn-small btn-primary">
+                          Make 2 takes
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 4</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 25%"></i><i style="height: 50%"></i
+                        ><i style="height: 7%"></i><i style="height: 6%"></i
+                        ><i style="height: 53%"></i><i style="height: 100%"></i
+                        ><i style="height: 49%"></i><i style="height: 56%"></i
+                        ><i style="height: 31%"></i><i style="height: 11%"></i
+                        ><i style="height: 44%"></i><i style="height: 27%"></i
+                        ><i style="height: 6%"></i><i style="height: 13%"></i
+                        ><i style="height: 71%"></i><i style="height: 79%"></i
+                        ><i style="height: 56%"></i><i style="height: 75%"></i
+                        ><i style="height: 10%"></i><i style="height: 6%"></i
+                        ><i style="height: 43%"></i><i style="height: 8%"></i
+                        ><i style="height: 32%"></i><i style="height: 6%"></i
+                        ><i style="height: 72%"></i><i style="height: 56%"></i
+                        ><i style="height: 80%"></i><i style="height: 70%"></i
+                        ><i style="height: 6%"></i><i style="height: 30%"></i
+                        ><i style="height: 22%"></i><i style="height: 10%"></i
+                        ><i style="height: 51%"></i><i style="height: 14%"></i
+                        ><i style="height: 51%"></i><i style="height: 51%"></i
+                        ><i style="height: 100%"></i><i style="height: 51%"></i
+                        ><i style="height: 16%"></i><i style="height: 38%"></i
+                        ><i style="height: 6%"></i><i style="height: 31%"></i
+                        ><i style="height: 45%"></i><i style="height: 22%"></i
+                        ><i style="height: 21%"></i><i style="height: 67%"></i
+                        ><i style="height: 100%"></i><i style="height: 37%"></i
+                        ><i style="height: 44%"></i><i style="height: 24%"></i
+                        ><i style="height: 7%"></i><i style="height: 50%"></i
+                        ><i style="height: 24%"></i><i style="height: 6%"></i
+                        ><i style="height: 7%"></i><i style="height: 87%"></i
+                        ><i style="height: 80%"></i><i style="height: 47%"></i
+                        ><i style="height: 61%"></i><i style="height: 6%"></i
+                        ><i style="height: 10%"></i><i style="height: 48%"></i
+                        ><i style="height: 7%"></i><i style="height: 22%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">C — The batch spreads out</h2>
+          <p class="ux-cost">
+            nothing to set, but few takes at the distance you wanted, and one take alone has no
+            spread
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="app">
+            <span class="faint small">Music › Act I ›</span>
+            <div class="ttl">Lantern Hall</div>
+            <div class="stack" style="margin-top: 14px">
+              <section class="panel takes-panel">
+                <div class="takes-head">
+                  <h2>Takes</h2>
+                  <div class="takes-controls">
+                    <select class="takes-model">
+                      <option>Balanced — about 3 min a take</option></select
+                    ><select class="takes-count">
+                      <option>2 takes</option>
+                    </select>
+                    <button type="button" class="btn btn-primary">Make 2 more takes</button>
+                  </div>
+                </div>
+                <div class="takes">
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 1</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 88%"></i><i style="height: 60%"></i
+                        ><i style="height: 12%"></i><i style="height: 46%"></i
+                        ><i style="height: 18%"></i><i style="height: 35%"></i
+                        ><i style="height: 68%"></i><i style="height: 6%"></i
+                        ><i style="height: 16%"></i><i style="height: 45%"></i
+                        ><i style="height: 97%"></i><i style="height: 40%"></i
+                        ><i style="height: 36%"></i><i style="height: 41%"></i
+                        ><i style="height: 6%"></i><i style="height: 58%"></i
+                        ><i style="height: 51%"></i><i style="height: 6%"></i
+                        ><i style="height: 8%"></i><i style="height: 65%"></i
+                        ><i style="height: 83%"></i><i style="height: 39%"></i
+                        ><i style="height: 60%"></i><i style="height: 18%"></i
+                        ><i style="height: 11%"></i><i style="height: 66%"></i
+                        ><i style="height: 29%"></i><i style="height: 28%"></i
+                        ><i style="height: 9%"></i><i style="height: 76%"></i
+                        ><i style="height: 58%"></i><i style="height: 59%"></i
+                        ><i style="height: 64%"></i><i style="height: 6%"></i
+                        ><i style="height: 34%"></i><i style="height: 50%"></i
+                        ><i style="height: 23%"></i><i style="height: 54%"></i
+                        ><i style="height: 7%"></i><i style="height: 62%"></i
+                        ><i style="height: 46%"></i><i style="height: 84%"></i
+                        ><i style="height: 47%"></i><i style="height: 6%"></i
+                        ><i style="height: 48%"></i><i style="height: 24%"></i
+                        ><i style="height: 40%"></i><i style="height: 59%"></i
+                        ><i style="height: 21%"></i><i style="height: 34%"></i
+                        ><i style="height: 56%"></i><i style="height: 94%"></i
+                        ><i style="height: 29%"></i><i style="height: 29%"></i
+                        ><i style="height: 40%"></i><i style="height: 10%"></i
+                        ><i style="height: 63%"></i><i style="height: 43%"></i
+                        ><i style="height: 13%"></i><i style="height: 12%"></i
+                        ><i style="height: 78%"></i><i style="height: 80%"></i
+                        ><i style="height: 28%"></i><i style="height: 52%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 2</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 8%"></i><i style="height: 71%"></i
+                        ><i style="height: 55%"></i><i style="height: 90%"></i
+                        ><i style="height: 74%"></i><i style="height: 6%"></i
+                        ><i style="height: 12%"></i><i style="height: 17%"></i
+                        ><i style="height: 25%"></i><i style="height: 24%"></i
+                        ><i style="height: 28%"></i><i style="height: 47%"></i
+                        ><i style="height: 53%"></i><i style="height: 100%"></i
+                        ><i style="height: 54%"></i><i style="height: 18%"></i
+                        ><i style="height: 19%"></i><i style="height: 37%"></i
+                        ><i style="height: 6%"></i><i style="height: 14%"></i
+                        ><i style="height: 35%"></i><i style="height: 20%"></i
+                        ><i style="height: 71%"></i><i style="height: 100%"></i
+                        ><i style="height: 44%"></i><i style="height: 47%"></i
+                        ><i style="height: 6%"></i><i style="height: 37%"></i
+                        ><i style="height: 14%"></i><i style="height: 10%"></i
+                        ><i style="height: 18%"></i><i style="height: 10%"></i
+                        ><i style="height: 88%"></i><i style="height: 80%"></i
+                        ><i style="height: 57%"></i><i style="height: 63%"></i
+                        ><i style="height: 15%"></i><i style="height: 16%"></i
+                        ><i style="height: 9%"></i><i style="height: 26%"></i
+                        ><i style="height: 8%"></i><i style="height: 22%"></i
+                        ><i style="height: 86%"></i><i style="height: 61%"></i
+                        ><i style="height: 84%"></i><i style="height: 56%"></i
+                        ><i style="height: 18%"></i><i style="height: 7%"></i
+                        ><i style="height: 15%"></i><i style="height: 19%"></i
+                        ><i style="height: 22%"></i><i style="height: 42%"></i
+                        ><i style="height: 62%"></i><i style="height: 62%"></i
+                        ><i style="height: 100%"></i><i style="height: 37%"></i
+                        ><i style="height: 6%"></i><i style="height: 11%"></i
+                        ><i style="height: 36%"></i><i style="height: 6%"></i
+                        ><i style="height: 11%"></i><i style="height: 46%"></i
+                        ><i style="height: 35%"></i><i style="height: 82%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                  <div class="take opened">
+                    <div class="take-row"><b class="grow">Take 3</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 37%"></i><i style="height: 69%"></i
+                        ><i style="height: 29%"></i><i style="height: 8%"></i
+                        ><i style="height: 63%"></i><i style="height: 41%"></i
+                        ><i style="height: 55%"></i><i style="height: 56%"></i
+                        ><i style="height: 32%"></i><i style="height: 35%"></i
+                        ><i style="height: 52%"></i><i style="height: 75%"></i
+                        ><i style="height: 11%"></i><i style="height: 31%"></i
+                        ><i style="height: 50%"></i><i style="height: 30%"></i
+                        ><i style="height: 79%"></i><i style="height: 39%"></i
+                        ><i style="height: 20%"></i><i style="height: 17%"></i
+                        ><i style="height: 76%"></i><i style="height: 59%"></i
+                        ><i style="height: 14%"></i><i style="height: 49%"></i
+                        ><i style="height: 24%"></i><i style="height: 42%"></i
+                        ><i style="height: 85%"></i><i style="height: 23%"></i
+                        ><i style="height: 9%"></i><i style="height: 22%"></i
+                        ><i style="height: 85%"></i><i style="height: 38%"></i
+                        ><i style="height: 37%"></i><i style="height: 45%"></i
+                        ><i style="height: 7%"></i><i style="height: 64%"></i
+                        ><i style="height: 68%"></i><i style="height: 25%"></i
+                        ><i style="height: 34%"></i><i style="height: 41%"></i
+                        ><i style="height: 70%"></i><i style="height: 34%"></i
+                        ><i style="height: 61%"></i><i style="height: 23%"></i
+                        ><i style="height: 13%"></i><i style="height: 73%"></i
+                        ><i style="height: 44%"></i><i style="height: 49%"></i
+                        ><i style="height: 37%"></i><i style="height: 52%"></i
+                        ><i style="height: 44%"></i><i style="height: 52%"></i
+                        ><i style="height: 66%"></i><i style="height: 6%"></i
+                        ><i style="height: 35%"></i><i style="height: 58%"></i
+                        ><i style="height: 35%"></i><i style="height: 74%"></i
+                        ><i style="height: 20%"></i><i style="height: 39%"></i
+                        ><i style="height: 29%"></i><i style="height: 76%"></i
+                        ><i style="height: 49%"></i><i style="height: 7%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="editor">
+                      <b>More like Take 3</b
+                      ><span class="faint small"
+                        >The first stays closest to Take 3, and each one after it wanders
+                        further.</span
+                      >
+                      <div class="ctl">
+                        <select>
+                          <option>Balanced — about 3 min a take</option></select
+                        ><select>
+                          <option>4 takes</option>
+                        </select>
+                      </div>
+                      <div class="take-row editor-actions">
+                        <span class="grow"></span
+                        ><button type="button" class="btn btn-small">Cancel</button
+                        ><button type="button" class="btn btn-small btn-primary">
+                          Make 4 takes
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 4</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 25%"></i><i style="height: 50%"></i
+                        ><i style="height: 7%"></i><i style="height: 6%"></i
+                        ><i style="height: 53%"></i><i style="height: 100%"></i
+                        ><i style="height: 49%"></i><i style="height: 56%"></i
+                        ><i style="height: 31%"></i><i style="height: 11%"></i
+                        ><i style="height: 44%"></i><i style="height: 27%"></i
+                        ><i style="height: 6%"></i><i style="height: 13%"></i
+                        ><i style="height: 71%"></i><i style="height: 79%"></i
+                        ><i style="height: 56%"></i><i style="height: 75%"></i
+                        ><i style="height: 10%"></i><i style="height: 6%"></i
+                        ><i style="height: 43%"></i><i style="height: 8%"></i
+                        ><i style="height: 32%"></i><i style="height: 6%"></i
+                        ><i style="height: 72%"></i><i style="height: 56%"></i
+                        ><i style="height: 80%"></i><i style="height: 70%"></i
+                        ><i style="height: 6%"></i><i style="height: 30%"></i
+                        ><i style="height: 22%"></i><i style="height: 10%"></i
+                        ><i style="height: 51%"></i><i style="height: 14%"></i
+                        ><i style="height: 51%"></i><i style="height: 51%"></i
+                        ><i style="height: 100%"></i><i style="height: 51%"></i
+                        ><i style="height: 16%"></i><i style="height: 38%"></i
+                        ><i style="height: 6%"></i><i style="height: 31%"></i
+                        ><i style="height: 45%"></i><i style="height: 22%"></i
+                        ><i style="height: 21%"></i><i style="height: 67%"></i
+                        ><i style="height: 100%"></i><i style="height: 37%"></i
+                        ><i style="height: 44%"></i><i style="height: 24%"></i
+                        ><i style="height: 7%"></i><i style="height: 50%"></i
+                        ><i style="height: 24%"></i><i style="height: 6%"></i
+                        ><i style="height: 7%"></i><i style="height: 87%"></i
+                        ><i style="height: 80%"></i><i style="height: 47%"></i
+                        ><i style="height: 61%"></i><i style="height: 6%"></i
+                        ><i style="height: 10%"></i><i style="height: 48%"></i
+                        ><i style="height: 7%"></i><i style="height: 22%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-D" aria-labelledby="ux-tab-D" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">D — Three steps, and words</h2>
+          <p class="ux-cost">
+            one more field; how well the models follow a change in words is untested, and the brief
+            already says it
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="app">
+            <span class="faint small">Music › Act I ›</span>
+            <div class="ttl">Lantern Hall</div>
+            <div class="stack" style="margin-top: 14px">
+              <section class="panel takes-panel">
+                <div class="takes-head">
+                  <h2>Takes</h2>
+                  <div class="takes-controls">
+                    <select class="takes-model">
+                      <option>Balanced — about 3 min a take</option></select
+                    ><select class="takes-count">
+                      <option>2 takes</option>
+                    </select>
+                    <button type="button" class="btn btn-primary">Make 2 more takes</button>
+                  </div>
+                </div>
+                <div class="takes">
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 1</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 88%"></i><i style="height: 60%"></i
+                        ><i style="height: 12%"></i><i style="height: 46%"></i
+                        ><i style="height: 18%"></i><i style="height: 35%"></i
+                        ><i style="height: 68%"></i><i style="height: 6%"></i
+                        ><i style="height: 16%"></i><i style="height: 45%"></i
+                        ><i style="height: 97%"></i><i style="height: 40%"></i
+                        ><i style="height: 36%"></i><i style="height: 41%"></i
+                        ><i style="height: 6%"></i><i style="height: 58%"></i
+                        ><i style="height: 51%"></i><i style="height: 6%"></i
+                        ><i style="height: 8%"></i><i style="height: 65%"></i
+                        ><i style="height: 83%"></i><i style="height: 39%"></i
+                        ><i style="height: 60%"></i><i style="height: 18%"></i
+                        ><i style="height: 11%"></i><i style="height: 66%"></i
+                        ><i style="height: 29%"></i><i style="height: 28%"></i
+                        ><i style="height: 9%"></i><i style="height: 76%"></i
+                        ><i style="height: 58%"></i><i style="height: 59%"></i
+                        ><i style="height: 64%"></i><i style="height: 6%"></i
+                        ><i style="height: 34%"></i><i style="height: 50%"></i
+                        ><i style="height: 23%"></i><i style="height: 54%"></i
+                        ><i style="height: 7%"></i><i style="height: 62%"></i
+                        ><i style="height: 46%"></i><i style="height: 84%"></i
+                        ><i style="height: 47%"></i><i style="height: 6%"></i
+                        ><i style="height: 48%"></i><i style="height: 24%"></i
+                        ><i style="height: 40%"></i><i style="height: 59%"></i
+                        ><i style="height: 21%"></i><i style="height: 34%"></i
+                        ><i style="height: 56%"></i><i style="height: 94%"></i
+                        ><i style="height: 29%"></i><i style="height: 29%"></i
+                        ><i style="height: 40%"></i><i style="height: 10%"></i
+                        ><i style="height: 63%"></i><i style="height: 43%"></i
+                        ><i style="height: 13%"></i><i style="height: 12%"></i
+                        ><i style="height: 78%"></i><i style="height: 80%"></i
+                        ><i style="height: 28%"></i><i style="height: 52%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 2</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 8%"></i><i style="height: 71%"></i
+                        ><i style="height: 55%"></i><i style="height: 90%"></i
+                        ><i style="height: 74%"></i><i style="height: 6%"></i
+                        ><i style="height: 12%"></i><i style="height: 17%"></i
+                        ><i style="height: 25%"></i><i style="height: 24%"></i
+                        ><i style="height: 28%"></i><i style="height: 47%"></i
+                        ><i style="height: 53%"></i><i style="height: 100%"></i
+                        ><i style="height: 54%"></i><i style="height: 18%"></i
+                        ><i style="height: 19%"></i><i style="height: 37%"></i
+                        ><i style="height: 6%"></i><i style="height: 14%"></i
+                        ><i style="height: 35%"></i><i style="height: 20%"></i
+                        ><i style="height: 71%"></i><i style="height: 100%"></i
+                        ><i style="height: 44%"></i><i style="height: 47%"></i
+                        ><i style="height: 6%"></i><i style="height: 37%"></i
+                        ><i style="height: 14%"></i><i style="height: 10%"></i
+                        ><i style="height: 18%"></i><i style="height: 10%"></i
+                        ><i style="height: 88%"></i><i style="height: 80%"></i
+                        ><i style="height: 57%"></i><i style="height: 63%"></i
+                        ><i style="height: 15%"></i><i style="height: 16%"></i
+                        ><i style="height: 9%"></i><i style="height: 26%"></i
+                        ><i style="height: 8%"></i><i style="height: 22%"></i
+                        ><i style="height: 86%"></i><i style="height: 61%"></i
+                        ><i style="height: 84%"></i><i style="height: 56%"></i
+                        ><i style="height: 18%"></i><i style="height: 7%"></i
+                        ><i style="height: 15%"></i><i style="height: 19%"></i
+                        ><i style="height: 22%"></i><i style="height: 42%"></i
+                        ><i style="height: 62%"></i><i style="height: 62%"></i
+                        ><i style="height: 100%"></i><i style="height: 37%"></i
+                        ><i style="height: 6%"></i><i style="height: 11%"></i
+                        ><i style="height: 36%"></i><i style="height: 6%"></i
+                        ><i style="height: 11%"></i><i style="height: 46%"></i
+                        ><i style="height: 35%"></i><i style="height: 82%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                  <div class="take opened">
+                    <div class="take-row"><b class="grow">Take 3</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 37%"></i><i style="height: 69%"></i
+                        ><i style="height: 29%"></i><i style="height: 8%"></i
+                        ><i style="height: 63%"></i><i style="height: 41%"></i
+                        ><i style="height: 55%"></i><i style="height: 56%"></i
+                        ><i style="height: 32%"></i><i style="height: 35%"></i
+                        ><i style="height: 52%"></i><i style="height: 75%"></i
+                        ><i style="height: 11%"></i><i style="height: 31%"></i
+                        ><i style="height: 50%"></i><i style="height: 30%"></i
+                        ><i style="height: 79%"></i><i style="height: 39%"></i
+                        ><i style="height: 20%"></i><i style="height: 17%"></i
+                        ><i style="height: 76%"></i><i style="height: 59%"></i
+                        ><i style="height: 14%"></i><i style="height: 49%"></i
+                        ><i style="height: 24%"></i><i style="height: 42%"></i
+                        ><i style="height: 85%"></i><i style="height: 23%"></i
+                        ><i style="height: 9%"></i><i style="height: 22%"></i
+                        ><i style="height: 85%"></i><i style="height: 38%"></i
+                        ><i style="height: 37%"></i><i style="height: 45%"></i
+                        ><i style="height: 7%"></i><i style="height: 64%"></i
+                        ><i style="height: 68%"></i><i style="height: 25%"></i
+                        ><i style="height: 34%"></i><i style="height: 41%"></i
+                        ><i style="height: 70%"></i><i style="height: 34%"></i
+                        ><i style="height: 61%"></i><i style="height: 23%"></i
+                        ><i style="height: 13%"></i><i style="height: 73%"></i
+                        ><i style="height: 44%"></i><i style="height: 49%"></i
+                        ><i style="height: 37%"></i><i style="height: 52%"></i
+                        ><i style="height: 44%"></i><i style="height: 52%"></i
+                        ><i style="height: 66%"></i><i style="height: 6%"></i
+                        ><i style="height: 35%"></i><i style="height: 58%"></i
+                        ><i style="height: 35%"></i><i style="height: 74%"></i
+                        ><i style="height: 20%"></i><i style="height: 39%"></i
+                        ><i style="height: 29%"></i><i style="height: 76%"></i
+                        ><i style="height: 49%"></i><i style="height: 7%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="editor">
+                      <b>More like Take 3</b>
+                      <div class="ctl">
+                        <span class="lab">How close</span
+                        ><span class="seg"
+                          ><button type="button" class="">Close</button
+                          ><button type="button" class="on">Similar</button
+                          ><button type="button" class="">Looser</button></span
+                        >
+                      </div>
+                      <label class="lab"
+                        >What to change (optional)<input
+                          class="words"
+                          style="margin-top: 6px"
+                          value="slower, without the drums"
+                      /></label>
+                      <div class="ctl">
+                        <select>
+                          <option>Balanced — about 3 min a take</option></select
+                        ><select>
+                          <option>2 takes</option>
+                        </select>
+                      </div>
+                      <div class="take-row editor-actions">
+                        <span class="grow"></span
+                        ><button type="button" class="btn btn-small">Cancel</button
+                        ><button type="button" class="btn btn-small btn-primary">
+                          Make 2 takes
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="take">
+                    <div class="take-row"><b class="grow">Take 4</b></div>
+                    <span class="faint small">Balanced · XL turbo · 4B</span>
+                    <div class="take-row">
+                      <button type="button" class="play" aria-label="Play">▶</button>
+                      <div class="wave">
+                        <i style="height: 25%"></i><i style="height: 50%"></i
+                        ><i style="height: 7%"></i><i style="height: 6%"></i
+                        ><i style="height: 53%"></i><i style="height: 100%"></i
+                        ><i style="height: 49%"></i><i style="height: 56%"></i
+                        ><i style="height: 31%"></i><i style="height: 11%"></i
+                        ><i style="height: 44%"></i><i style="height: 27%"></i
+                        ><i style="height: 6%"></i><i style="height: 13%"></i
+                        ><i style="height: 71%"></i><i style="height: 79%"></i
+                        ><i style="height: 56%"></i><i style="height: 75%"></i
+                        ><i style="height: 10%"></i><i style="height: 6%"></i
+                        ><i style="height: 43%"></i><i style="height: 8%"></i
+                        ><i style="height: 32%"></i><i style="height: 6%"></i
+                        ><i style="height: 72%"></i><i style="height: 56%"></i
+                        ><i style="height: 80%"></i><i style="height: 70%"></i
+                        ><i style="height: 6%"></i><i style="height: 30%"></i
+                        ><i style="height: 22%"></i><i style="height: 10%"></i
+                        ><i style="height: 51%"></i><i style="height: 14%"></i
+                        ><i style="height: 51%"></i><i style="height: 51%"></i
+                        ><i style="height: 100%"></i><i style="height: 51%"></i
+                        ><i style="height: 16%"></i><i style="height: 38%"></i
+                        ><i style="height: 6%"></i><i style="height: 31%"></i
+                        ><i style="height: 45%"></i><i style="height: 22%"></i
+                        ><i style="height: 21%"></i><i style="height: 67%"></i
+                        ><i style="height: 100%"></i><i style="height: 37%"></i
+                        ><i style="height: 44%"></i><i style="height: 24%"></i
+                        ><i style="height: 7%"></i><i style="height: 50%"></i
+                        ><i style="height: 24%"></i><i style="height: 6%"></i
+                        ><i style="height: 7%"></i><i style="height: 87%"></i
+                        ><i style="height: 80%"></i><i style="height: 47%"></i
+                        ><i style="height: 61%"></i><i style="height: 6%"></i
+                        ><i style="height: 10%"></i><i style="height: 48%"></i
+                        ><i style="height: 7%"></i><i style="height: 22%"></i
+                        ><span class="seam"></span>
+                      </div>
+                      <span class="faint small">1:32</span>
+                    </div>
+                    <div class="take-row take-actions">
+                      <button type="button" class="btn btn-small">Hear the seam</button
+                      ><button type="button" class="btn btn-small">More like this…</button
+                      ><span class="acts"
+                        ><button type="button" class="btn btn-small btn-ghost">Move…</button
+                        ><button type="button" class="btn btn-small btn-ghost">Drop</button
+                        ><button type="button" class="btn btn-small">Choose</button></span
+                      >
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
