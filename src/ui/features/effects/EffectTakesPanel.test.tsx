@@ -1076,8 +1076,15 @@ describe('Trim silence', () => {
   it('sits at the left of a card’s bottom row, with Drop and Choose at the right', () => {
     const { container } = render(row({ status: 'not-chosen' }), view({ takes: [trimmable(1)] }))
     const card = container.querySelector('.take')!
-    expect(labels(bottomRow(card))).toEqual(['Trim silence', 'Fades…', 'Drop', 'Choose'])
-    expect(bottomRow(card).querySelector('.grow')).not.toBeNull()
+    expect(labels(bottomRow(card))).toEqual([
+      'Trim silence',
+      'Fades…',
+      'More like this…',
+      'Drop',
+      'Choose',
+    ])
+    // Drop and Choose are one group, which keeps to the right as the row wraps.
+    expect(labels(bottomRow(card).querySelector('.take-end')!)).toEqual(['Drop', 'Choose'])
   })
 
   it('stays out of the listening row beside ▶ The chosen, then this', () => {
@@ -1213,6 +1220,7 @@ describe('Trim silence', () => {
     expect(labels(block.querySelector('.track-in-game-actions')!)).toEqual([
       'Trim silence',
       'Fades…',
+      'More like this…',
       'Un-choose',
     ])
     expect(buttons('Trim silence')).toHaveLength(1)
@@ -1421,7 +1429,13 @@ describe('Trim silence', () => {
       view({ takes: [trimmable(2, { chosen: true })] }),
     )
     const actions = container.querySelector('.track-in-game-actions')!
-    expect(labels(actions)).toEqual(['Trim silence', 'Fades…', 'Un-choose', 'Choose again'])
+    expect(labels(actions)).toEqual([
+      'Trim silence',
+      'Fades…',
+      'More like this…',
+      'Un-choose',
+      'Choose again',
+    ])
   })
 
   it('plays only the part between the cuts, in Play and in the comparison', async () => {
@@ -1470,6 +1484,60 @@ describe('Trim silence', () => {
     expect(buttons('Undo trim')).toHaveLength(1)
     expect(container.querySelector('[aria-label="In the game"]')!.textContent).toContain(
       'Undo trim',
+    )
+  })
+})
+
+describe('More like this… on a sound effect take (as-lijm)', () => {
+  const source = take(1, { modelId: 'small-sfx' })
+
+  it('asks for takes like it on the take’s model, starting on 4', async () => {
+    const { container, calls, button, click } = render(row(), view({ takes: [source] }))
+    await click(button('More like this…'))
+    expect(document.activeElement?.textContent).toBe('Similar')
+    const menu = container.querySelector<HTMLSelectElement>('.like-editor .takes-model')!
+    expect(menu.value).toBe('small-sfx')
+    await click(button('Make 4 takes'))
+    expect(JSON.parse(calls[0]!.body!)).toEqual({
+      count: 4,
+      model: 'small-sfx',
+      like: { file: source.file, closeness: 'similar' },
+    })
+    expect(container.querySelector('.like-editor')).toBeNull()
+  })
+
+  it('is on the take in the game, and says when a take was made from an earlier description', async () => {
+    const { container, button, click, text } = render(
+      chosenRow(),
+      view({ takes: [take(2, { chosen: true, earlier: true })] }),
+    )
+    expect(container.querySelector('.track-in-game')!.textContent).toContain('More like this…')
+    await click(button('More like this…'))
+    expect(text()).toContain(
+      'Take 2 was made from an earlier description. These follow the description as it is now.',
+    )
+    expect(container.querySelector('.track-in-game .like-editor')).not.toBeNull()
+    await click(button('Cancel'))
+    expect(document.activeElement?.textContent).toBe('More like this…')
+  })
+
+  it('plays the source from the take made from it, and names it on a failed take', () => {
+    const { container, text, button } = render(
+      row(),
+      view({
+        takes: [
+          source,
+          take(2, { like: { n: 1, closeness: 'close', state: 'here', file: source.file } }),
+        ],
+        failed: [
+          { n: 3, message: 'Out of memory.', like: { n: 9, closeness: 'close', state: 'dropped' } },
+        ],
+      }),
+    )
+    expect(container.querySelector('.like-origin')!.textContent).toBe('▶ like Take 1 · close')
+    expect(text()).toContain('Take 3, like Take 9, could not be made.')
+    expect(button('Try again').getAttribute('data-why')).toBe(
+      'Take 9 is no longer here, so this take cannot be made again.',
     )
   })
 })

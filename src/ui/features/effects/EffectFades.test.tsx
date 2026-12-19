@@ -140,12 +140,17 @@ describe('Fades… on a sound effect take', () => {
     for (const card of cards) {
       expect(names([...card.querySelectorAll('.take-row')].at(-1)!)).toEqual([
         'Fades…',
+        'More like this…',
         'Drop',
         'Choose',
       ])
     }
     const game = container.querySelector('.track-in-game')!
-    expect(names(game.querySelector('.track-in-game-actions')!)).toEqual(['Fades…', 'Un-choose'])
+    expect(names(game.querySelector('.track-in-game-actions')!)).toEqual([
+      'Fades…',
+      'More like this…',
+      'Un-choose',
+    ])
   })
 
   it('is not on a take made to loop, nor on any take of an effect that loops', () => {
