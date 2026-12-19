@@ -9,13 +9,26 @@ import { providerOf } from './voices'
  */
 const ELEVEN_SPEECH: Record<
   string,
-  { name: string; credits: number; language: boolean; cues: boolean }
+  { name: string; credits: number; language: boolean; cues: boolean; context: boolean }
 > = {
   // Eleven v3 reads `[bracket]` tags as directions, as Fish's models do.
-  eleven_v3: { name: 'Eleven v3', credits: 1, language: true, cues: true },
+  // It refuses the text before and after (`previous_text`, `next_text`): 400 unsupported_model.
+  eleven_v3: { name: 'Eleven v3', credits: 1, language: true, cues: true, context: false },
   // ElevenLabs takes no language_code with Multilingual v2; it and Flash would speak a cue aloud.
-  eleven_multilingual_v2: { name: 'Multilingual v2', credits: 1, language: false, cues: false },
-  eleven_flash_v2_5: { name: 'Flash v2.5', credits: 0.5, language: true, cues: false },
+  eleven_multilingual_v2: {
+    name: 'Multilingual v2',
+    credits: 1,
+    language: false,
+    cues: false,
+    context: true,
+  },
+  eleven_flash_v2_5: {
+    name: 'Flash v2.5',
+    credits: 0.5,
+    language: true,
+    cues: false,
+    context: true,
+  },
 }
 
 /** ElevenLabs' speech models, in the order menus offer them. */
@@ -60,6 +73,14 @@ export function readsCues(model: string): boolean {
 /** Whether an ElevenLabs model is told the language it speaks. */
 export function takesLanguage(model: string): boolean {
   return Object.hasOwn(ELEVEN_SPEECH, model) && ELEVEN_SPEECH[model]!.language
+}
+
+/**
+ * Whether an ElevenLabs model takes the text spoken before and after a request's own, which it
+ * carries the intonation on from and into.
+ */
+export function takesContext(model: string): boolean {
+  return Object.hasOwn(ELEVEN_SPEECH, model) && ELEVEN_SPEECH[model]!.context
 }
 
 /**

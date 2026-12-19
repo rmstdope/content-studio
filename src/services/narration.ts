@@ -57,6 +57,7 @@ import {
   modelForStage,
   requestsAtOnce,
   speedProblem,
+  takesContext,
   takesLanguage,
 } from '../core/elevenSpeech'
 import { providerId, providerOf } from '../core/voices'
@@ -138,12 +139,19 @@ export interface RecordOptions {
   elevenlabs?: ElevenLabsFactory
 }
 
+/** The pieces of the same line spoken just before and after one, as they are sent. */
+export interface Around {
+  previous?: string | undefined
+  next?: string | undefined
+}
+
 /** Speaks one piece of a line's text in its voice: its audio as WAV. */
-export type Speak = (text: string) => Promise<Uint8Array>
+export type Speak = (text: string, around?: Around) => Promise<Uint8Array>
 
 /**
  * What speaks a line's pieces: its voice's provider, Fish with its temperature, top-p and speed,
- * or ElevenLabs with its voice settings, the speed and the language; or why it cannot (no key for
+ * or ElevenLabs with its voice settings, the speed, the language and, for a model that takes it,
+ * the pieces around; or why it cannot (no key for
  * that provider, or a speed ElevenLabs does not take).
  */
 export async function speakerFor({
@@ -174,13 +182,17 @@ export async function speakerFor({
     const settings = { ...project.narration.generate.elevenlabs, speed: tts.speed }
     return {
       ok: true,
-      speak: (text) =>
+      speak: (text, around) =>
         client.tts({
           text,
           voice: providerId(inputs.voice),
           model: inputs.model,
           settings,
           ...(takesLanguage(inputs.model) && { language }),
+          ...(takesContext(inputs.model) && {
+            ...(around?.previous && { previousText: around.previous }),
+            ...(around?.next && { nextText: around.next }),
+          }),
         }),
     }
   }
@@ -452,11 +464,11 @@ export async function speakLine({
         cast.pronounce,
         narration.generate.chunkLimit,
       )
-      for (const text of texts) {
+      for (const [i, text] of texts.entries()) {
         // Charged before it is sent: nothing beyond what was confirmed reaches the provider.
         const refused = budget.spend(inputs.model, text, new Date())
         if (refused) throw new SpendRefused(refused)
-        spoken.push(await speak(text))
+        spoken.push(await speak(text, { previous: texts[i - 1], next: texts[i + 1] }))
       }
       return spoken
     })

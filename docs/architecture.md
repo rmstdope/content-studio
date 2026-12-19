@@ -734,7 +734,8 @@ An audition is for a character, not for a part: the result applies to every part
    today's rules (a job of kind `check`: Check N weak lines again on the Generate panel).
 3. **Generate** queues one job per line. For each line:
    1. build the spoken text and split it into sentence-sized chunks (`chunkLimit`);
-   2. TTS each chunk (WAV), join them with a 0.25 s pause (`GAP_SECONDS`);
+   2. TTS each chunk (WAV), join them with a 0.25 s pause (`GAP_SECONDS`); an ElevenLabs model that
+      takes it is also told the chunks before and after (§8.6);
    3. transcribe with Whisper, align the words to the shown text, compute the heard ratio (the share
       of shown words heard; punctuation on its own ("—", "…"), which nobody says, is no word and is
       only timed). Alignment is narrate.py's, with these departures. Words are compared without
@@ -1335,6 +1336,15 @@ only, the fingerprint needs no provider of its own.
   plan counts (`sentPieces`). The page still shows a line's cues (`cueInputs`), and when such a model
   is chosen, the cue editor says they are not spoken. The text is chunked at
   `generate.chunkLimit` as for Fish.
+- **The pieces around** (as-40n5). A line recorded in several pieces tells ElevenLabs, with each
+  piece, the piece before it (`previous_text`) and after it (`next_text`), as they are sent, so the
+  intonation carries across the joins. Only Multilingual v2 and Flash are told (`takesContext`):
+  Eleven v3, the default, refuses both (400 `unsupported_model`), so its pieces are sent alone, as
+  Fish's are. Only the same line's pieces are context, not the lines before and after. It is no part
+  of the fingerprint (it follows from the line's text and `chunkLimit`, which are), so no recorded
+  line goes stale; a line gets it when next recorded. The studio counts and confirms the credits of
+  the text sent alone; whether ElevenLabs also charges for the context is not yet checked with a
+  real key (as-9u9a), nor is how the joins sound.
 - **Languages.** Each language's voice may be either provider's; `language_code` is sent with models
   that take it.
 - **Credits, confirmed.** A part's plan prices each line by its voice's provider

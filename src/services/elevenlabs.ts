@@ -97,6 +97,10 @@ export interface SpeechRequest {
   settings: { stability: number; similarityBoost: number; style: number; speed: number }
   /** The language to speak, as an ISO 639-1 code, for a model that takes one. */
   language?: string
+  /** The text spoken just before this one, not spoken itself, for a model that takes it. */
+  previousText?: string
+  /** The text spoken just after this one, likewise. */
+  nextText?: string
 }
 
 /** A piece of music to make: what it should sound like, and how long it is. */
@@ -246,7 +250,7 @@ export function createElevenLabsClient(
   }
 
   return {
-    async tts({ text, voice, model, settings, language }) {
+    async tts({ text, voice, model, settings, language, previousText, nextText }) {
       try {
         const url = new URL(
           `/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=wav_24000`,
@@ -265,6 +269,8 @@ export function createElevenLabsClient(
               speed: settings.speed,
             },
             ...(language && { language_code: language }),
+            ...(previousText && { previous_text: previousText }),
+            ...(nextText && { next_text: nextText }),
           }),
           signal: AbortSignal.timeout(timeoutMs),
         })
