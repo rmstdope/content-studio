@@ -1681,6 +1681,18 @@ describe('recordLine with an ElevenLabs voice', () => {
     }
   })
 
+  it('sends Fish each piece of a long line as before, nothing of the pieces around', async () => {
+    const root = tempRepo(files)
+    const fish = fakeFish()
+    expect(await record(root, 'k2', fish.fish)).toMatchObject({ ok: true })
+    expect(fish.requests.length).toBeGreaterThan(1)
+    for (const request of fish.requests) {
+      expect(Object.keys(request).sort()).toEqual(
+        ['format', 'model', 'speed', 'temperature', 'text', 'topP', 'voice'].sort(),
+      )
+    }
+  })
+
   it('refuses without an ElevenLabs key, and at a speed ElevenLabs does not take', async () => {
     expect(await recordEleven(elevenRoot(), null)).toEqual({
       ok: false,
