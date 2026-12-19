@@ -3,7 +3,7 @@
  * request's `seconds`, a tone for its first half and silence after it, as Small SFX's one-shots
  * end, and answers with the seed it was given. A prompt that says "fail" gets an error.
  */
-import { writeFileSync } from 'node:fs'
+import { copyFileSync, writeFileSync } from 'node:fs'
 import { writeWav } from '../../src/core/wav'
 
 for await (const line of console) {
@@ -14,8 +14,13 @@ for await (const line of console) {
     seconds: number
     seed: number
     out: string
+    init_audio?: string
   }
-  if (process.env.FAKE_EFFECTS_LOG) writeFileSync(process.env.FAKE_EFFECTS_LOG, line)
+  if (process.env.FAKE_EFFECTS_LOG) {
+    writeFileSync(process.env.FAKE_EFFECTS_LOG, line)
+    // The starting sound is gone once the take is answered: kept beside the log.
+    if (request.init_audio) copyFileSync(request.init_audio, `${process.env.FAKE_EFFECTS_LOG}.init`)
+  }
   if (request.prompt.includes('fail')) {
     console.log(JSON.stringify({ id: request.id, error: 'out of memory' }))
     continue

@@ -11,7 +11,8 @@ Whisper on the GPU. It has its own libraries (torch 2.7.1, numpy 2), apart from 
 Open worker's.
 
 Reads one JSON request per line on stdin: {"id": "...", "prompt": "a door creak", "seconds": 3,
-"seed": 123, "out": "take.wav"}. Writes one JSON answer per line on stdout: {"id": "...",
+"seed": 123, "out": "take.wav"}, and for a take that starts from another's sound also
+"init_audio": "like.wav", "init_strength": 0.4 (the noise added to it, 0 to 1). Writes one JSON answer per line on stdout: {"id": "...",
 "seed": 123} after writing the take to `out` as a 16-bit WAV (44.1 kHz stereo; it often ends
 before `seconds`, in silence the studio trims), or {"id": "...", "error": "..."}. Anything the
 libraries print goes to stderr, so stdout carries only answers. The weights are read from the
@@ -53,7 +54,16 @@ def make(request: dict) -> int:
 
     net = load()
     seed = int(request["seed"])
-    audio = net.generate(prompt=request["prompt"], duration=float(request["seconds"]), seed=seed)
+    start = {}
+    if request.get("init_audio"):
+        sound, rate = soundfile.read(request["init_audio"], dtype="float32", always_2d=True)
+        start = {
+            "init_audio": (rate, torch.from_numpy(sound.T)),
+            "init_noise_level": float(request["init_strength"]),
+        }
+    audio = net.generate(
+        prompt=request["prompt"], duration=float(request["seconds"]), seed=seed, **start
+    )
     audio = audio[0].to(torch.float32).cpu()  # channels x samples
     peak = torch.max(torch.abs(audio))
     if peak > 1:

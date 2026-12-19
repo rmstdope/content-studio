@@ -7,6 +7,7 @@ import { musicModel, type MusicModelId } from '../core/musicModels'
 import { createLineWorker } from './lineWorker'
 import { withHome, type MusicGenerator, type MusicReady } from './music'
 import type { Machine } from './setup'
+import { withStartingSound } from './startingSound'
 
 /**
  * Where Stable Audio Open's models are looked for: a folder of its own in the user's cache, one
@@ -82,18 +83,21 @@ export function createStableAudioWorker({
   return {
     ready,
     installed: (model) => missingStableAudio(dir, model).length === 0,
-    async generate({ model, ...request }, signal) {
+    async generate({ model, like, ...request }, signal) {
       const out = join(tmpdir(), `content-studio-music-${randomUUID()}.wav`)
       const stop = () => worker.close()
       signal?.addEventListener('abort', stop, { once: true })
       try {
         if (signal?.aborted) throw new Error('The music generator was stopped.')
-        const answer = await worker.request({
-          ...request,
-          model_dir: join(dir, musicModel(model).folders[0]!),
-          small: model === 'shortest',
-          out,
-        })
+        const answer = await withStartingSound(like, (told) =>
+          worker.request({
+            ...request,
+            ...told,
+            model_dir: join(dir, musicModel(model).folders[0]!),
+            small: model === 'shortest',
+            out,
+          }),
+        )
         return { wav: new Uint8Array(await readFile(out)), seed: Number(answer.seed) }
       } finally {
         signal?.removeEventListener('abort', stop)

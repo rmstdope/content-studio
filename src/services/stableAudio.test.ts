@@ -75,6 +75,21 @@ describe('createStableAudioWorker', () => {
     })
   })
 
+  it('hands the worker a starting sound as a file, with the noise to add to it', async () => {
+    const seen = join(dir, 'like.json')
+    process.env.FAKE_ACESTEP_LOG = seen
+    const worker = createStableAudioWorker({ command: [process.execPath, fake], dir })
+    try {
+      const like = { wav: new Uint8Array([4, 5]), strength: 0.35 }
+      await worker.generate({ ...request, brief: 'a bell', model: 'short', like })
+    } finally {
+      worker.close()
+      delete process.env.FAKE_ACESTEP_LOG
+    }
+    expect(JSON.parse(readFileSync(seen, 'utf8'))).toMatchObject({ init_strength: 0.35 })
+    expect([...readFileSync(`${seen}.init`)]).toEqual([4, 5])
+  })
+
   it('sends a plain request on to the worker as it is', async () => {
     const seen = join(dir, 'plain.json')
     process.env.FAKE_ACESTEP_LOG = seen

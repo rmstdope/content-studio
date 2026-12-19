@@ -12,6 +12,7 @@ import {
 } from '../core/musicModels'
 import { createLineWorker } from './lineWorker'
 import type { Machine } from './setup'
+import { withStartingSound, type StartingSound } from './startingSound'
 
 /** What ACE-Step is asked to make: one take of a brief. `seconds` is the length to generate. */
 export interface MusicRequest {
@@ -25,6 +26,8 @@ export interface MusicRequest {
   model: MusicModelId
   /** A sound effect, not music: the brief is sent as it is, with no "instrumental", tempo or key. */
   plain?: boolean
+  /** The take to start from; absent for a take made from the brief alone. */
+  like?: StartingSound
 }
 
 /** One take as generated: a WAV, and the seed it was made from (absent from one that takes none). */
@@ -168,7 +171,7 @@ export function createAceStepWorker({
   return {
     ready,
     installed: (model) => missingFolders(checkpoints, model).length === 0,
-    async generate({ model, ...request }, signal) {
+    async generate({ model, like, ...request }, signal) {
       const out = join(tmpdir(), `content-studio-music-${randomUUID()}.wav`)
       // The worker makes one take at a time, so ending this one means stopping the worker; the
       // next take starts it again.
@@ -176,12 +179,15 @@ export function createAceStepWorker({
       signal?.addEventListener('abort', stop, { once: true })
       try {
         if (signal?.aborted) throw new Error('The music generator was stopped.')
-        const answer = await worker.request({
-          ...request,
-          dit: musicModel(model).folders[0],
-          lm: musicModel(model).folders[1],
-          out,
-        })
+        const answer = await withStartingSound(like, (told) =>
+          worker.request({
+            ...request,
+            ...told,
+            dit: musicModel(model).folders[0],
+            lm: musicModel(model).folders[1],
+            out,
+          }),
+        )
         return { wav: new Uint8Array(await readFile(out)), seed: Number(answer.seed) }
       } finally {
         signal?.removeEventListener('abort', stop)

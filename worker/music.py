@@ -10,7 +10,9 @@ Writes one JSON answer per line on stdout: {"id": "...", "seed": 123} after writ
 `out` as a 16-bit WAV, or {"id": "...", "error": "..."}. Anything the libraries print goes to
 stderr, so stdout carries only answers. The two models a request names (`dit` and `lm`, folders in
 $ACESTEP_CHECKPOINTS) are loaded on the first request that needs them, and swapped for another pair
-when a request names one. Always instrumental.
+when a request names one. Always instrumental. A take that starts from another's sound also has
+"init_audio": "like.wav" (as long as `seconds`) and "init_strength", how much of it is kept, 0 to 1:
+ACE-Step's "cover" task, which skips the language model.
 """
 
 import json
@@ -72,6 +74,13 @@ def make(request: dict) -> int:
     from acestep.inference import GenerationConfig, GenerationParams, generate_music
 
     dit, lm = load(request["dit"], request["lm"])
+    start = {}
+    if request.get("init_audio"):
+        start = {
+            "task_type": "cover",
+            "src_audio": request["init_audio"],
+            "cover_noise_strength": float(request["init_strength"]),
+        }
     params = GenerationParams(
         caption=request["brief"],
         lyrics="[Instrumental]",
@@ -81,7 +90,8 @@ def make(request: dict) -> int:
         duration=request["seconds"],
         seed=request["seed"],
         inference_steps=8,
-        thinking=True,
+        thinking=not start,
+        **start,
     )
     config = GenerationConfig(batch_size=1, use_random_seed=False, audio_format="wav")
     with tempfile.TemporaryDirectory() as folder:

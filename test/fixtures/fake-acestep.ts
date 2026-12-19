@@ -5,7 +5,7 @@
  * answered, and "killed" logs a line and is killed by the system (SIGKILL, as macOS does when
  * memory runs out).
  */
-import { writeFileSync } from 'node:fs'
+import { copyFileSync, writeFileSync } from 'node:fs'
 import { writeWav } from '../../src/core/wav'
 
 for await (const line of console) {
@@ -16,8 +16,13 @@ for await (const line of console) {
     seconds: number
     seed?: number
     out: string
+    init_audio?: string
   }
-  if (process.env.FAKE_ACESTEP_LOG) writeFileSync(process.env.FAKE_ACESTEP_LOG, line)
+  if (process.env.FAKE_ACESTEP_LOG) {
+    writeFileSync(process.env.FAKE_ACESTEP_LOG, line)
+    // The starting sound is gone once the take is answered: kept beside the log.
+    if (request.init_audio) copyFileSync(request.init_audio, `${process.env.FAKE_ACESTEP_LOG}.init`)
+  }
   if (request.brief.includes('crash')) process.exit(3)
   if (request.brief.includes('killed')) {
     console.error('2026-10-26 | INFO | acestep resource_tracker: leaked semaphore objects')
