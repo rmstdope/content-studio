@@ -2894,6 +2894,16 @@ Images' and scenes' routes are described with them:
    Small SFX's memory on the GPU, its time beside a running Whisper check, offline loading
    (`HF_HUB_OFFLINE`) once downloaded, and effects RetroQuest actually lists.
 
+10. **Narration stays at 64 kbps** (as-kojd). The default came from RetroQuest's `narrate.py`
+    and had never been compared by ear. In a blind test (December 2026), one line each from six
+    of RetroQuest's voices was encoded at 64, 96 and 128 kbps from the same WAV, the way the
+    studio writes a clip (mono, levelled to −16 LUFS, so through both MP3 encodes), in a hidden
+    random order: the listener heard no difference. At 64 kbps the game's narration (2,899 clips,
+    about 6 hours 11 minutes) is about 180 MB; by its length it would be about 267 MB at 96 and
+    357 MB at 128. A higher rate would cost that space for nothing heard. The takes were made
+    with Fish's free `s2.1-pro-free`, not the game's final `drama-3`, and no ElevenLabs voice
+    was heard.
+
 **Focus after Stop all (as-dxo).** On the four Make-all panels
 (Music, Stingers, Images, Sound effects) Stop all is greyed with `aria-disabled` while the stop is under
 way, so it keeps focus and its words. `useStopFocus` (`src/ui/components/useStopFocus.ts`) remembers whether
