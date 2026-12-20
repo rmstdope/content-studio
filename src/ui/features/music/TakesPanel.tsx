@@ -31,7 +31,29 @@ import {
   takesButton,
   tooLongOnTrack,
   type MusicModelId,
+  MUSIC_MODELS,
+  lengthReason,
+  musicModel,
 } from '../../../core/musicModels'
+import {
+  NO_LIKE_MODEL,
+  canStartFromTake,
+  cantStartEntry,
+  earlierLikeLine,
+  goneWhy,
+  likeFailedHeading,
+  likeModel,
+  noSoundWhy,
+  switchedLine,
+  type LikeView,
+} from '../../../core/moreLike'
+import {
+  MoreLikeButton,
+  MoreLikeChoices,
+  OriginLine,
+  useMoreLike,
+  type LikeSlots,
+} from '../../components/MoreLike'
 import {
   useAcceptTrackChange,
   useChooseTake,
@@ -140,7 +162,16 @@ export function TakesPanel({
   // Whether the model menu's list is probably open: then every entry reads in full.
   const [listOpen, setListOpen] = useState(false)
   const [countOpen, setCountOpen] = useState(false)
-  const { waiting: waitingForBrief, afterSaved } = useAfterSaved(saveBrief)
+  const { waiting: waitingForTop, afterSaved } = useAfterSaved(saveBrief)
+  // The choices' own press waits apart from the other Makes: only it keeps them from closing.
+  const { waiting: waitingForLike, afterSaved: afterLikeSaved } = useAfterSaved(saveBrief)
+  const waitingForBrief = waitingForTop || waitingForLike
+  // More like this: its own press, so its failure shows in the choices, and the model picked there.
+  const like = useMoreLike(2)
+  const likeMake = useMakeTakes(trackId)
+  const [likePick, setLikePick] = useState<MusicModelId | null>(null)
+  const [likeListOpen, setLikeListOpen] = useState(false)
+  const [likeCountOpen, setLikeCountOpen] = useState(false)
   if (!view)
     return (
       <section className="panel">
@@ -242,6 +273,179 @@ export function TakesPanel({
   }
   /** Starts the batch the menus say; the count stays as picked. */
   const makeBatch = () => afterBriefSaved(() => make.mutate({ count, model }))
+  /** Whether a model can make a take of this track from another take, here. */
+  const usableLike = (id: MusicModelId) =>
+    (view.models.find((m) => m.id === id)?.installed ?? false) &&
+    canMakeTrack(id, length.kind, length.seconds) &&
+    canStartFromTake(id)
+  const modelIds = MUSIC_MODELS.map((m) => m.id)
+  // While a press is on its way, its choices cannot be closed.
+  const likePending = like.open !== null && (likeMake.isPending || waitingForLike)
+  const likeWhy =
+    (!generator.ok && `${generator.message} Setup says what is missing.`) ||
+    (view.making.length > 0 &&
+      musicMakeWhy({
+        generator: null,
+        tooLong: null,
+        missing: null,
+        pending: false,
+        making: true,
+        savingBrief: false,
+      })) ||
+    (fading !== null && closeFadesFirst(fading)) ||
+    (!modelIds.some(usableLike) && NO_LIKE_MODEL) ||
+    (waitingForBrief && 'The brief is being saved. This turns on when it is.') ||
+    (likePending && WAIT_FOR_CHANGE)
+  const openLike = (n: number) => {
+    likeMake.reset()
+    setLikePick(null)
+    setFading(null)
+    like.setOpen(n)
+  }
+  const openFades = (n: number) => {
+    if (likePending) return
+    like.setOpen(null)
+    setFading(n)
+  }
+  /** The choices of "More like this…" for a take, while they are open on it. */
+  const likeChoices = (take: TakeView): ReactNode => {
+    if (like.open !== take.n) return null
+    const made = take.modelId ?? null
+    const opensOn = likeModel(made, view.defaultModel, modelIds, usableLike)
+    const chosenModel = (likePick && usableLike(likePick) ? likePick : opensOn) ?? view.defaultModel
+    const switched =
+      !likePick && made && opensOn && !usableLike(made)
+        ? switchedLine(
+            musicModel(made).name,
+            musicModel(opensOn).name,
+            !canStartFromTake(made)
+              ? 'cant'
+              : canMakeTrack(made, length.kind, length.seconds)
+                ? 'absent'
+                : 'long',
+          )
+        : null
+    const failure = likeMake.isError
+      ? likeMake.error.message
+      : likeMake.data && !likeMake.data.ok
+        ? 'message' in likeMake.data
+          ? likeMake.data.message
+          : `${likeMake.data.file} could not be used.`
+        : null
+    const menus = (
+      <>
+        <select
+          className="takes-model"
+          aria-label="Model for takes like this one"
+          value={chosenModel}
+          {...off(likePending && WAIT_FOR_CHANGE)}
+          onChange={(event) => {
+            setLikePick(event.target.value as MusicModelId)
+            setLikeListOpen(false)
+          }}
+          {...openTracking(setLikeListOpen)}
+        >
+          {MUSIC_GROUPS.map((group) => (
+            <optgroup key={group.heading} label={group.heading}>
+              {group.ids.map((id) => {
+                const installed = view.models.find((m) => m.id === id)?.installed ?? false
+                const cant = !canStartFromTake(id) && !lengthReason(id, length.kind, length.seconds)
+                return (
+                  <option
+                    key={id}
+                    value={id}
+                    label={
+                      id === chosenModel && !likeListOpen
+                        ? shortMenuLabel(id, installed, length)
+                        : undefined
+                    }
+                    disabled={!usableLike(id)}
+                  >
+                    {cant ? cantStartEntry(musicModel(id).name) : menuEntry(id, installed, length)}
+                  </option>
+                )
+              })}
+            </optgroup>
+          ))}
+        </select>
+        <select
+          className="takes-count"
+          aria-label="Number of takes like this one"
+          value={like.count}
+          {...off(likePending && WAIT_FOR_CHANGE)}
+          onChange={(event) => {
+            like.setCount(Number(event.target.value))
+            setLikeCountOpen(false)
+          }}
+          {...openTracking(setLikeCountOpen)}
+        >
+          {counts.map((n) => (
+            <option key={n} value={n} label={likeCountOpen ? undefined : takesCount(n)}>
+              {takeCountEntry(n, chosenModel, length)}
+            </option>
+          ))}
+        </select>
+      </>
+    )
+    return (
+      <MoreLikeChoices
+        n={take.n}
+        closeness={like.closeness}
+        onCloseness={like.setCloseness}
+        menus={menus}
+        count={like.count}
+        earlier={take.earlier ? earlierLikeLine(take.n, 'brief') : null}
+        switched={switched}
+        failure={failure}
+        pending={likePending}
+        makeWhy={
+          !usableLike(chosenModel)
+            ? NO_LIKE_MODEL
+            : (view.making.length > 0 && likeWhy) ||
+              (waitingForTop && 'The brief is being saved. This turns on when it is.')
+        }
+        onMake={() => {
+          likeMake.reset()
+          afterLikeSaved(() =>
+            likeMake.mutate(
+              {
+                count: like.count,
+                model: chosenModel,
+                like: { file: take.file, closeness: like.closeness },
+              },
+              { onSuccess: (result) => result.ok && like.close(take.n) },
+            ),
+          )
+        }}
+        onCancel={() => like.close(take.n)}
+      />
+    )
+  }
+  /** Where a take came from, playing the source as its own play button would while it is here. */
+  const origin = (from: LikeView | undefined): ReactNode => {
+    if (!from) return null
+    const source = from.state === 'here' ? view.takes.find((t) => t.file === from.file) : undefined
+    if (!source) return <OriginLine like={from} />
+    const id = `music-take-${trackId}-${source.n}`
+    const heard = heardAs(takeSoundUrl(trackId, source), source.fades)
+    return (
+      <OriginLine
+        like={from}
+        playing={player.playing === id}
+        onPlay={() =>
+          player.toggle(id, heard.url, { fade: heard.fade, loop: view.kind === 'loop' })
+        }
+      />
+    )
+  }
+  const likeOn = (take: TakeView) => ({
+    button: (
+      <MoreLikeButton why={likeWhy} opener={like.opener(take.n)} onOpen={() => openLike(take.n)} />
+    ),
+    choices: likeChoices(take),
+    origin: origin(take.like),
+  })
+  const gameTake = view.takes.find((take) => take.n === inGame)
   const result = make.data
   const movingTake = view.takes.find((take) => take.n === moving)
   const nowhere = hasNowhere(moveTargets(lists, { id: trackId, kind: view.kind }).groups)
@@ -264,7 +468,11 @@ export function TakesPanel({
       {view.failed.map((failed) => (
         <div className="errbox" role="alert" key={failed.n}>
           <div className="errbox-text">
-            <strong>Take {failed.n} could not be made.</strong>
+            <strong>
+              {failed.like
+                ? likeFailedHeading(failed.n, failed.like.n)
+                : `Take ${failed.n} could not be made.`}
+            </strong>
             <span className="muted small">
               {failureLine(failed.message, view.takes.length > 0)}
             </span>
@@ -273,6 +481,7 @@ export function TakesPanel({
             type="button"
             className="btn"
             {...off(
+              failed.like && failed.like.state !== 'here' && goneWhy(failed.like.n),
               !generator.ok && `${generator.message} Setup says what is missing.`,
               make.isPending && WAIT_FOR_CHANGE,
               waitingForBrief && 'The brief is being saved. Try again turns on when it is.',
@@ -298,9 +507,17 @@ export function TakesPanel({
         view={view}
         player={player}
         fading={fading}
-        onFades={setFading}
+        onFades={openFades}
         onFadesClosed={closeFades}
         fadesOpener={fadesOpener}
+        fadesWait={likePending}
+        like={
+          gameTake
+            ? likeOn(gameTake)
+            : inGame !== null
+              ? { button: <MoreLikeButton why={noSoundWhy(inGame)} onOpen={() => {}} /> }
+              : undefined
+        }
       />
       <section className="panel takes-panel">
         <TakesHead
@@ -409,7 +626,9 @@ export function TakesPanel({
                 locked={!view.chosen.known}
                 nowhere={nowhere}
                 fading={fading}
-                onFades={setFading}
+                onFades={openFades}
+                fadesWait={likePending}
+                like={likeOn(take)}
                 onFadesClosed={closeFades}
                 fadesOpener={fadesOpener(take.n)}
                 onMove={() => setMoving(take.n)}
@@ -469,7 +688,13 @@ function TakeCard({
   fadesOpener,
   onMove,
   opener,
+  fadesWait,
+  like,
 }: {
+  /** A press of More like this is on its way, so nothing may close its choices. */
+  fadesWait: boolean
+  /** "More like this…" on this take: its button, its open choices, and where the take came from. */
+  like: LikeSlots
   trackId: string
   kind: MusicTakesView['kind']
   take: TakeView
@@ -516,6 +741,7 @@ function TakeCard({
         {editing && <span className="chip chip-fade">fading</span>}
         {take.earlier && <span className="faint small">earlier brief</span>}
       </div>
+      {like.origin}
       {take.movedFrom && <span className="faint small">{movedFromLine(take.movedFrom)}</span>}
       <span className="faint small">{take.model}</span>
       {editing ? (
@@ -550,68 +776,76 @@ function TakeCard({
           </div>
           {trim.note}
           {take.fades && <span className="faint small">{fadesLine(take.fades)}</span>}
-          <div className="take-row take-actions">
-            {trim.button}
-            {kind === 'stinger' && (
-              <button
-                type="button"
-                ref={fadesOpener}
-                className="btn btn-small"
-                {...off(locked && MUSIC_LOCK_UNREAD, otherOpen && closeFadesFirst(fading))}
-                onClick={() => {
-                  if (playing) player.stop()
-                  onFades(take.n)
-                }}
-              >
-                Fades…
-              </button>
-            )}
-            {kind === 'loop' && (
-              <button
-                type="button"
-                className="btn btn-small"
-                onClick={() => player.toggle(seamId, `${url}?seam=1`, { fade: true })}
-              >
-                {seamPlaying ? 'Stop' : 'Hear the seam'}
-              </button>
-            )}
-            <span className="grow" />
-            <button
-              type="button"
-              ref={opener}
-              className="btn btn-ghost btn-small"
-              {...off(locked && MUSIC_LOCK_UNREAD, nowhere)}
-              onClick={onMove}
-            >
-              Move…
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-small"
-              {...off(
-                locked && MUSIC_LOCK_UNREAD,
-                (drop.isPending || choose.isPending) && WAIT_FOR_CHANGE,
+          {like.choices ?? (
+            <div className="take-row take-actions">
+              {trim.button}
+              {kind === 'stinger' && (
+                <button
+                  type="button"
+                  ref={fadesOpener}
+                  className="btn btn-small"
+                  {...off(
+                    locked && MUSIC_LOCK_UNREAD,
+                    otherOpen && closeFadesFirst(fading),
+                    fadesWait && WAIT_FOR_CHANGE,
+                  )}
+                  onClick={() => {
+                    if (playing) player.stop()
+                    onFades(take.n)
+                  }}
+                >
+                  Fades…
+                </button>
               )}
-              onClick={() => {
-                if (playing || seamPlaying) player.stop()
-                actions.press(`drop:${take.n}`)
-                drop.mutate(take.file)
-              }}
-            >
-              Drop
-            </button>
-            <button
-              type="button"
-              className="btn btn-small"
-              {...off(locked && MUSIC_LOCK_UNREAD, choose.isPending && WAIT_FOR_CHANGE)}
-              onClick={() => {
-                actions.press(`choose:${take.n}`)
-                choose.mutate(take.file)
-              }}
-            >
-              {choose.isPending ? 'Choosing…' : 'Choose'}
-            </button>
-          </div>
+              {kind === 'loop' && (
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  onClick={() => player.toggle(seamId, `${url}?seam=1`, { fade: true })}
+                >
+                  {seamPlaying ? 'Stop' : 'Hear the seam'}
+                </button>
+              )}
+              {like.button}
+              <span className="take-end">
+                <button
+                  type="button"
+                  ref={opener}
+                  className="btn btn-ghost btn-small"
+                  {...off(locked && MUSIC_LOCK_UNREAD, nowhere)}
+                  onClick={onMove}
+                >
+                  Move…
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-small"
+                  {...off(
+                    locked && MUSIC_LOCK_UNREAD,
+                    (drop.isPending || choose.isPending) && WAIT_FOR_CHANGE,
+                  )}
+                  onClick={() => {
+                    if (playing || seamPlaying) player.stop()
+                    actions.press(`drop:${take.n}`)
+                    drop.mutate(take.file)
+                  }}
+                >
+                  Drop
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-small"
+                  {...off(locked && MUSIC_LOCK_UNREAD, choose.isPending && WAIT_FOR_CHANGE)}
+                  onClick={() => {
+                    actions.press(`choose:${take.n}`)
+                    choose.mutate(take.file)
+                  }}
+                >
+                  {choose.isPending ? 'Choosing…' : 'Choose'}
+                </button>
+              </span>
+            </div>
+          )}
         </>
       )}
       {trim.failure}
@@ -646,6 +880,7 @@ function MakingCard({ making, first }: { making: MakingView; first: boolean }) {
         <b>Take {making.n}</b>
         <span className="small">{timeLeftText(making)}</span>
       </div>
+      {making.like && <OriginLine like={making.like} />}
       <span className="faint small">{making.model}</span>
       <div className="bar" role="progressbar" aria-label={`Take ${making.n}`}>
         <i style={{ width: `${Math.round(progressOf(making) * 100)}%` }} />

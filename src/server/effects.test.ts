@@ -96,6 +96,7 @@ describe('server, sound effect takes', () => {
       { id: 'coins', text: 'Coins spill on stone', seconds: 0.5 },
       { id: 'door-creak', text: 'A door creaks', seconds: 3 },
       { id: 'wind', text: 'Wind howls', seconds: 6, loops: true },
+      { id: 'echo', text: 'An echo', seconds: 1 },
     ],
   })
   const studio = startServer({
@@ -308,6 +309,16 @@ describe('server, sound effect takes', () => {
     const stopped = await send('POST', '/api/effects/door-creak/stop')
     expect(await stopped.json()).toEqual({ ok: true, stopped: 3 })
     expect((await view('door-creak')).making).toEqual([])
+  })
+
+  it('makes takes like one of the takes, and refuses an unknown closeness', async () => {
+    await send('POST', '/api/effects/echo/takes', { count: 1 })
+    const file = (await settled('echo')).takes[0].file as string
+    const ask = (closeness: string) =>
+      send('POST', '/api/effects/echo/takes', { count: 1, like: { file, closeness } })
+    expect((await ask('nearer')).status).toBe(400)
+    expect((await ask('close')).status).toBe(200)
+    expect((await settled('echo')).takes[1].like).toMatchObject({ n: 1, closeness: 'close' })
   })
 })
 

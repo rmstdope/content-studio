@@ -132,6 +132,7 @@ describe('Trim silence on a stinger’s takes', () => {
     expect([...row.querySelectorAll('button')].map((b) => b.textContent)).toEqual([
       'Trim silence',
       'Fades…',
+      'More like this…',
       'Move…',
       'Drop',
       'Choose',

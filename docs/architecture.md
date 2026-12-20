@@ -2467,6 +2467,54 @@ of nothing: a muted line, no button, naming every sound at the limit with its re
 as "the music"), or saying the sounds themselves are too quiet when every playing sound is there
 (`limitLine` in `ui/scenesText.ts`). A too loud scene always gets the ordinary change.
 
+### 8.12 More like this: takes from a take (as-lijm)
+
+A take of music (loop or stinger) or of a sound effect has **More like this…**, on its card and in
+the In the game block: new takes that start from that take's sound instead of from the words alone,
+follow the brief or description as it is now, and join the same list. The rules are in
+`core/moreLike.ts`, the choices and the line naming the source in `ui/components/MoreLike.tsx`.
+
+**The request** is the ordinary `POST …/:id/takes` with `like: { file, closeness }` beside `count`
+and `model`. The service reads the source's WAV at the press, so dropping or moving the source
+afterwards does not stop the takes, and hands each generator request `like: { wav, strength }`:
+the sound as made (trim, fades and level not applied) at the length a take is now asked at (a
+loop wraps round, a one-shot is followed by silence or cut, `likeSource`). The worker adapters write
+it to a temporary file (`services/startingSound.ts`) and send `init_audio` and `init_strength`.
+
+**What is kept.** The source gets a `uid` on its board the first time a take is made from it, and
+each take made from it keeps `like: { track, title, n, uid, closeness }`. Both travel with a take
+that moves, so a page can say the source was dropped, or which track it moved to (it reads the
+other tracks' boards only then). A take made from a take made this way names its direct source.
+Failed takes keep it too: Try again reads the source again and is refused once it has left.
+
+**How close** is one number per model and step (`likeStrength`): for the Stable Audio models the
+noise added to the take (`init_noise_level`; Open 1.0's sampler counts it as a sigma, the others
+from 0 to 1), for ACE-Step how much of it is kept (`cover_noise_strength` on its `cover` task, which
+skips the language model, so Balanced and Quick give the same). The native MLX diffusion ACE-Step
+uses on a Mac takes no such number (every step gave the same file), so the worker runs a take from a
+take on its PyTorch diffusion. ElevenLabs' music has no starting
+audio, so it has no number and is greyed, as any model would be whose takes did not keep the idea.
+The numbers were set by measuring takes against their source (correlation of log-mel spectrogram,
+loudness envelope and chroma), not by ear; move them in that one table.
+
+Correlation of the log-mel spectrogram with the source (1 is the same sound). ACE-Step on a 20 s
+loop, where a take made from the same words alone scored about 0.55:
+
+| Model           | Numbers asked | Close / Similar / Looser |
+| --------------- | ------------- | ------------------------ |
+| ACE-Step turbo  | 0.6, 0.2, 0.1 | 0.97 / 0.86 / 0.74       |
+| ACE-Step XL     | 0.6, 0.2, 0.1 | 0.97 / 0.89 / 0.83       |
+| ACE-Step XL sft | 0.6, 0.2, 0.1 | 0.97 / 0.85 / 0.73       |
+
+The Stable Audio models were measured at other points than the numbers chosen, which lie between
+them:
+
+| Model                 | Measured: number → correlation                   |
+| --------------------- | ------------------------------------------------ |
+| Open 1.0              | 0.5 → 0.97, 2 → 0.93, 6 → 0.86                   |
+| Open Small            | 0.2 → 0.92, 0.4 → 0.79, 0.6 → 0.55               |
+| Small SFX (mean of 3) | 0.2 → 0.95, 0.35 → 0.92, 0.5 → 0.85, 0.65 → 0.76 |
+
 ## 9. Server API
 
 Every route is in `src/server/routes/`, one file per medium (`narration`, `music`, `images`, `effects`, `scenes`, `setup`), composed in `startServer`; what they share is built once in `context.ts`. The take actions of music and of sound effects (list, make, serve, drop, fades, choose, trim, un-choose, accept, stop) are declared once, in `src/server/takeRoutes.ts` (`takeRoutes(c, { base, service, bodies })`), and their client hooks once, in `src/ui/api/takeHooks.ts` (`takeActions`, `useTakeAction`); each medium's file instantiates them and keeps its own extras (music's move and remove). Make all, its batch, Close and Stop all, which music, sound effects and images all have, are declared once in `src/server/makeAllRoutes.ts` (`makeAllRoutes(c, { base, stop, service, body?, stopRefuses? })`) and `src/ui/api/batchHooks.ts` (`useBatch`, `useMakeAllRequest`, `useStopAllRequest`, over a `MakeAllMedium`; the server's is `MakeAllRoutesMedium`). A file served as it is goes through `fileResponse` in `shared.ts`. Images share the part that goes by the image id alone (`takeListRoutes`: list, make, un-choose, accept, stop, and the same four client hooks on `useTakeAction`, with `alsoStale` naming the patches and fine-tunes queries); their numbered takes (choose, drop, serve, game, seen), patches and fine-tunes differ in shape and keep their own routes and hooks beside them. Tests follow the same split (`src/server/<medium>.test.ts`, with `test-support.ts`), and the client's hooks are in `src/ui/api/<medium>.ts`, so a change to one medium touches that medium's files; a new rule of the stylesheet goes at the end of its feature's section, nothing follows the line that ends the sections, and above the sections stands no rule carrying one feature's class prefix (`.image-`, `.scene-`, …) but the few classes several features share (`styles.test.ts`). Changes (POST, PUT, PATCH, DELETE) are taken only from

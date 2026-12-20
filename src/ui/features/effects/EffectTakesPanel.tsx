@@ -31,6 +31,25 @@ import {
   type EffectMakingView,
   type EffectTakeView,
 } from '../../../core/effectTakes'
+import {
+  NO_LIKE_MODEL,
+  canStartFromTake,
+  cantStartEntry,
+  earlierLikeLine,
+  goneWhy,
+  likeFailedHeading,
+  likeModel,
+  noSoundWhy,
+  switchedLine,
+  type LikeView,
+} from '../../../core/moreLike'
+import {
+  MoreLikeButton,
+  MoreLikeChoices,
+  OriginLine,
+  useMoreLike,
+  type LikeSlots,
+} from '../../components/MoreLike'
 import { ChangedBox } from '../../components/ChangedBox'
 import {
   orStudioStopped,
@@ -41,13 +60,13 @@ import {
   useMakeEffectTakes,
   useStopEffectTakes,
 } from '../../api'
-import { fadesLine } from '../../../core/fades'
+import { fadesLine, heardAs } from '../../../core/fades'
 import { Problems } from '../../components/Problems'
 import { TakesHead } from '../../components/TakesHead'
 import { useClipPlayer } from '../../components/useClipPlayer'
 import { failureLine, progressOf } from '../../musicTakesText'
 import { routeHref } from '../../route'
-import { compareClips, takePlayId } from '../../effectsPlay'
+import { compareClips, takePlayId, takeUrl } from '../../effectsPlay'
 import type { SaveWordsNow } from '../images/WordsField'
 import { TrackActionsContext, useTrackActions, useTrackActionsState } from '../../trackActions'
 import { EffectFadesEditor } from './EffectFadesEditor'
@@ -105,7 +124,14 @@ export function EffectTakesPanel({
   const [count, setCount] = useState(4)
   // The model the next press uses: Setup's, until a pick, which lasts while the page stays open.
   const [picked, setPicked] = useState<EffectModelId | null>(null)
-  const { waiting: waitingForWords, afterSaved: afterWordsSaved } = useAfterSaved(saveWords)
+  const { waiting: waitingForTop, afterSaved: afterWordsSaved } = useAfterSaved(saveWords)
+  // The choices' own press waits apart from the other Makes: only it keeps them from closing.
+  const { waiting: waitingForLike, afterSaved: afterLikeSaved } = useAfterSaved(saveWords)
+  const waitingForWords = waitingForTop || waitingForLike
+  // More like this: its own press, so its failure shows in the choices, and the model picked there.
+  const like = useMoreLike(4)
+  const likeMake = useMakeEffectTakes(id)
+  const [likePick, setLikePick] = useState<EffectModelId | null>(null)
   const view = takes.data
   if (!view) {
     return (
@@ -198,6 +224,149 @@ export function EffectTakesPanel({
   }
   const changed = row.changed
   const changes = row.changes
+  /** Whether a model can make a take from another take, here. */
+  const usableLike = (model: EffectModelId) =>
+    view.uv && states[model].download === 'whole' && canStartFromTake(model)
+  // While a press is on its way, its choices cannot be closed.
+  const likePending = like.open !== null && (likeMake.isPending || waitingForLike)
+  const likeBusy = effectsMakeWhy({ canMake: true, busy, waitingForWords: false, pending: false })
+  const likeWhy =
+    likeBusy ||
+    (fading !== null && effectFadesOpenWhy(fading)) ||
+    (!EFFECT_MODEL_IDS.some(usableLike) && NO_LIKE_MODEL) ||
+    effectsMakeWhy({ canMake: true, busy: false, waitingForWords, pending: false }) ||
+    (likePending && EFFECTS_PENDING)
+  const openLike = (n: number) => {
+    likeMake.reset()
+    setLikePick(null)
+    setFading(null)
+    like.setOpen(n)
+  }
+  const openFades = (n: number) => {
+    if (likePending) return
+    like.setOpen(null)
+    setFading(n)
+  }
+  /** The choices of "More like this…" for a take, while they are open on it. */
+  const likeChoices = (take: EffectTakeView) => {
+    if (like.open !== take.n) return null
+    const made = take.modelId ?? null
+    const opensOn = likeModel(made, view.projectModel, EFFECT_MODEL_IDS, usableLike)
+    const chosenModel = (likePick && usableLike(likePick) ? likePick : opensOn) ?? view.projectModel
+    const switched =
+      !likePick && made && opensOn && !usableLike(made)
+        ? switchedLine(
+            effectModel(made).name,
+            effectModel(opensOn).name,
+            canStartFromTake(made) ? 'absent' : 'cant',
+          )
+        : null
+    const failure = likeMake.isError
+      ? likeMake.error.message
+      : likeMake.data && !likeMake.data.ok
+        ? 'message' in likeMake.data
+          ? likeMake.data.message
+          : `${likeMake.data.file} could not be used.`
+        : null
+    const menus = (
+      <>
+        <select
+          className="takes-model"
+          aria-label="Model for takes like this one"
+          value={chosenModel}
+          {...off(likePending && EFFECTS_PENDING)}
+          onChange={(event) => setLikePick(event.target.value as EffectModelId)}
+        >
+          {EFFECT_MODEL_IDS.map((model) => (
+            <option key={model} value={model} disabled={!usableLike(model)}>
+              {canStartFromTake(model)
+                ? effectMenuEntry(model, states[model])
+                : cantStartEntry(effectModel(model).name)}
+            </option>
+          ))}
+        </select>
+        <select
+          className="takes-count"
+          aria-label="Number of takes like this one"
+          value={like.count}
+          {...off(likePending && EFFECTS_PENDING)}
+          onChange={(event) => like.setCount(Number(event.target.value))}
+        >
+          {Array.from({ length: MAX_EFFECT_TAKES }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {effectCountEntry(n)}
+            </option>
+          ))}
+        </select>
+      </>
+    )
+    return (
+      <MoreLikeChoices
+        n={take.n}
+        closeness={like.closeness}
+        onCloseness={like.setCloseness}
+        menus={menus}
+        count={like.count}
+        earlier={take.earlier ? earlierLikeLine(take.n, 'description') : null}
+        switched={switched}
+        failure={failure}
+        pending={likePending}
+        makeWhy={
+          !usableLike(chosenModel)
+            ? NO_LIKE_MODEL
+            : likeBusy ||
+              effectsMakeWhy({
+                canMake: true,
+                busy: false,
+                waitingForWords: waitingForTop,
+                pending: false,
+              })
+        }
+        onMake={() => {
+          likeMake.reset()
+          afterLikeSaved(() =>
+            likeMake.mutate(
+              {
+                count: like.count,
+                model: chosenModel,
+                like: { file: take.file, closeness: like.closeness },
+              },
+              { onSuccess: (result) => result.ok && like.close(take.n) },
+            ),
+          )
+        }}
+        onCancel={() => like.close(take.n)}
+      />
+    )
+  }
+  /** Where a take came from, playing the source as its own play button would while it is here. */
+  const origin = (from: LikeView | undefined) => {
+    if (!from) return null
+    const source = from.state === 'here' ? view.takes.find((t) => t.file === from.file) : undefined
+    if (!source) return <OriginLine like={from} />
+    const playId = takePlayId(id, source.n)
+    const heard = heardAs(takeUrl(id, source), effectFadesOf(source, row.loops))
+    return (
+      <OriginLine
+        like={from}
+        playing={player.playing === playId}
+        onPlay={() =>
+          player.toggle(
+            playId,
+            heard.url,
+            source.loops ? { loop: true, level: source.level } : { level: source.level },
+          )
+        }
+      />
+    )
+  }
+  const likeOn = (take: EffectTakeView): LikeSlots => ({
+    button: (
+      <MoreLikeButton why={likeWhy} opener={like.opener(take.n)} onOpen={() => openLike(take.n)} />
+    ),
+    choices: likeChoices(take),
+    origin: origin(take.like),
+  })
   return (
     <TrackActionsContext.Provider value={actions}>
       {!canMake && (
@@ -216,7 +385,11 @@ export function EffectTakesPanel({
       {view.failed.map((failed) => (
         <div className="errbox" role="alert" key={failed.n}>
           <div className="errbox-text">
-            <strong>Take {failed.n} could not be made.</strong>
+            <strong>
+              {failed.like
+                ? likeFailedHeading(failed.n, failed.like.n)
+                : `Take ${failed.n} could not be made.`}
+            </strong>
             <span className="muted small">
               {failureLine(failed.message, view.takes.length > 0)}
             </span>
@@ -225,6 +398,7 @@ export function EffectTakesPanel({
             type="button"
             className="btn"
             {...off(
+              failed.like && failed.like.state !== 'here' && goneWhy(failed.like.n),
               effectsMakeWhy({ canMake, busy: false, waitingForWords, pending: make.isPending }),
             )}
             onClick={() => afterSaved(() => make.mutate({ retry: failed.n }))}
@@ -248,9 +422,17 @@ export function EffectTakesPanel({
         view={view}
         player={player}
         fading={fading}
-        onFades={setFading}
+        onFades={openFades}
         onFadesClosed={closeFades}
         fadesOpener={fadesOpener}
+        fadesWait={likePending}
+        like={
+          chosen
+            ? likeOn(chosen)
+            : inGame !== null
+              ? { button: <MoreLikeButton why={noSoundWhy(inGame)} onOpen={() => {}} /> }
+              : undefined
+        }
       />
       <section className="panel takes-panel effect-takes" aria-label="Takes">
         <TakesHead
@@ -311,7 +493,9 @@ export function EffectTakesPanel({
                 comparing={comparing === take.n}
                 onCompare={() => compare(take)}
                 fading={fading}
-                onFades={setFading}
+                onFades={openFades}
+                fadesWait={likePending}
+                like={likeOn(take)}
                 onFadesClosed={closeFades}
                 fadesOpener={fadesOpener(take.n)}
               />
@@ -340,7 +524,13 @@ function TakeCard({
   onFades,
   onFadesClosed,
   fadesOpener,
+  fadesWait,
+  like,
 }: {
+  /** A press of More like this is on its way, so nothing may close its choices. */
+  fadesWait: boolean
+  /** "More like this…" on this take: its button, its open choices, and where the take came from. */
+  like: LikeSlots
   effect: string
   /** How the effect plays now: a take made the other way cannot be chosen. */
   effectLoops: boolean
@@ -391,6 +581,7 @@ function TakeCard({
         <EffectTrimmedTag take={take} />
         <KindChip take={take} effectLoops={effectLoops} />
       </div>
+      {like.origin}
       <span className="faint small">{take.model}</span>
       {editing ? (
         <EffectFadesEditor
@@ -425,55 +616,63 @@ function TakeCard({
               )}
             </div>
           )}
-          <div className="take-row take-actions">
-            {trim.button}
-            {effectFadable(take, effectLoops) && (
-              <button
-                type="button"
-                ref={fadesOpener}
-                className="btn btn-small"
-                {...off(locked && EFFECTS_LOCK_UNREAD, otherOpen && effectFadesOpenWhy(fading!))}
-                onClick={() => {
-                  if (playing || comparing) player.stop()
-                  onFades(take.n)
-                }}
-              >
-                Fades…
-              </button>
-            )}
-            <span className="grow" />
-            <button
-              type="button"
-              className="btn btn-ghost btn-small"
-              {...off(
-                locked && EFFECTS_LOCK_UNREAD,
-                (drop.isPending || choose.isPending) && EFFECTS_PENDING,
+          {like.choices ?? (
+            <div className="take-row take-actions">
+              {trim.button}
+              {effectFadable(take, effectLoops) && (
+                <button
+                  type="button"
+                  ref={fadesOpener}
+                  className="btn btn-small"
+                  {...off(
+                    locked && EFFECTS_LOCK_UNREAD,
+                    otherOpen && effectFadesOpenWhy(fading!),
+                    fadesWait && EFFECTS_PENDING,
+                  )}
+                  onClick={() => {
+                    if (playing || comparing) player.stop()
+                    onFades(take.n)
+                  }}
+                >
+                  Fades…
+                </button>
               )}
-              onClick={() => {
-                if (playing || comparing || seamPlaying) player.stop()
-                actions.press(`drop:${take.n}`)
-                drop.mutate(take.file)
-              }}
-            >
-              Drop
-            </button>
-            {effectTakeChoosable(take, effectLoops) && (
-              <button
-                type="button"
-                className="btn btn-small"
-                {...off(
-                  locked && EFFECTS_LOCK_UNREAD,
-                  (choose.isPending || drop.isPending) && EFFECTS_PENDING,
+              {like.button}
+              <span className="take-end">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-small"
+                  {...off(
+                    locked && EFFECTS_LOCK_UNREAD,
+                    (drop.isPending || choose.isPending) && EFFECTS_PENDING,
+                  )}
+                  onClick={() => {
+                    if (playing || comparing || seamPlaying) player.stop()
+                    actions.press(`drop:${take.n}`)
+                    drop.mutate(take.file)
+                  }}
+                >
+                  Drop
+                </button>
+                {effectTakeChoosable(take, effectLoops) && (
+                  <button
+                    type="button"
+                    className="btn btn-small"
+                    {...off(
+                      locked && EFFECTS_LOCK_UNREAD,
+                      (choose.isPending || drop.isPending) && EFFECTS_PENDING,
+                    )}
+                    onClick={() => {
+                      actions.press(`choose:${take.n}`)
+                      choose.mutate(take.file)
+                    }}
+                  >
+                    {choose.isPending ? 'Choosing…' : 'Choose'}
+                  </button>
                 )}
-                onClick={() => {
-                  actions.press(`choose:${take.n}`)
-                  choose.mutate(take.file)
-                }}
-              >
-                {choose.isPending ? 'Choosing…' : 'Choose'}
-              </button>
-            )}
-          </div>
+              </span>
+            </div>
+          )}
           {trim.failure}
         </>
       )}
@@ -503,6 +702,7 @@ function MakingCard({ making }: { making: EffectMakingView }) {
         <span className="small">{effectTimeLeft(making)}</span>
       </div>
       {chipLine && <span className="faint small">{chipLine}</span>}
+      {making.like && <OriginLine like={making.like} />}
       <span className="faint small">{making.model}</span>
       <div className="bar" role="progressbar" aria-label={`Take ${making.n}`}>
         <i style={{ width: `${Math.round(progressOf(making) * 100)}%` }} />

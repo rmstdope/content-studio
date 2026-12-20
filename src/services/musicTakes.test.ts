@@ -2316,3 +2316,139 @@ describe('trimming a stinger take', () => {
     expect(await m.takes.trim(m.file, 'defeat', moved.file, true)).toEqual({ ok: true })
   })
 })
+
+describe('more takes like one of the takes (as-lijm)', () => {
+  const two = {
+    'tts/act1/music.json': [
+      { id: 'hall', title: 'Hall', text: 'warm lute', seconds: 30 },
+      { id: 'road', title: 'The Long Road', text: 'slow drum', seconds: 40 },
+    ],
+  }
+
+  /** A track with one made take, and what the view says of the track after that. */
+  async function made(made = setup(undefined, two)) {
+    await made.takes.make(made.file, 'hall', { count: 1 })
+    const view = await viewOf(made, 'hall')
+    return { ...made, source: view.takes[0]! }
+  }
+
+  async function viewOf(at: ReturnType<typeof setup>, id: string) {
+    const view = await at.settled(id)
+    if (!view || !('ok' in view) || !view.ok) throw new Error('expected a view')
+    return view
+  }
+
+  const likeIt = (file: string, closeness: 'close' | 'similar' | 'looser' = 'similar') => ({
+    count: 1,
+    like: { file, closeness },
+  })
+
+  it('starts each take from the source’s sound, at the length a take is now asked at', async () => {
+    const at = await made()
+    expect(await at.takes.make(at.file, 'hall', likeIt(at.source.file, 'close'))).toEqual({
+      ok: true,
+    })
+    const view = await viewOf(at, 'hall')
+    const request = at.requests[1]!
+    expect(request.like!.strength).toBe(0.6)
+    // A loop of 30 s wrapped round to the 50 s it is generated at.
+    expect(wavSeconds(readWav(request.like!.wav))).toBe(50)
+    expect(view.takes[1]).toMatchObject({
+      n: 2,
+      like: { n: 1, closeness: 'close', state: 'here', file: at.source.file },
+    })
+    expect(view.takes[0]!.like).toBeUndefined()
+    expect(view.takes[0]!.modelId).toBe('balanced')
+  })
+
+  it('says so of the takes waiting, and keeps it with the take across a restart', async () => {
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const first = await made()
+    const held = createMusicTakes({
+      generator: fakeGenerator(undefined, [], gate).generator,
+      queue: createSerial(),
+      now: () => 0,
+    })
+    await held.make(first.file, 'hall', likeIt(first.source.file))
+    const view = await held.view(first.file, 'hall')
+    expect(view).toMatchObject({ making: [{ like: { n: 1, state: 'here' } }] })
+    release()
+    await viewOf(first, 'hall')
+    expect(
+      readFileSync(join(first.root, 'content-studio/cache/music/hall.json'), 'utf8'),
+    ).toContain('"closeness": "similar"')
+  })
+
+  it('refuses a model that can’t start from a take, and a take with no sound', async () => {
+    const at = await made()
+    expect(
+      await at.takes.make(at.file, 'hall', { ...likeIt(at.source.file), model: 'eleven' }),
+    ).toEqual({ ok: false, message: 'Eleven Music can’t start from a take.' })
+    expect(await at.takes.make(at.file, 'hall', likeIt('0000000000000000.9.wav'))).toEqual({
+      ok: false,
+      message: 'That take is not on the board.',
+    })
+    rmSync(join(at.root, 'content-studio/cache/music-takes/hall', at.source.file))
+    expect(await at.takes.make(at.file, 'hall', likeIt(at.source.file))).toEqual({
+      ok: false,
+      message: 'The sound of Take 1 is missing, so nothing can be made from it.',
+    })
+    expect(at.requests).toHaveLength(1)
+  })
+
+  it('finishes when the source is dropped while it is made, and says the source is gone', async () => {
+    const at = await made()
+    await at.takes.make(at.file, 'hall', likeIt(at.source.file, 'looser'))
+    await at.takes.drop(at.file, 'hall', at.source.file)
+    const view = await viewOf(at, 'hall')
+    expect(view.takes).toHaveLength(1)
+    expect(view.takes[0]!.like).toEqual({ n: 1, closeness: 'looser', state: 'dropped' })
+  })
+
+  it('names where the source moved, and the first track on a take that moved itself', async () => {
+    const at = await made()
+    await at.takes.make(at.file, 'hall', likeIt(at.source.file))
+    let view = await viewOf(at, 'hall')
+    await at.takes.move(at.file, 'hall', at.source.file, 'road')
+    view = await viewOf(at, 'hall')
+    expect(view.takes[0]!.like).toEqual({
+      n: 1,
+      closeness: 'similar',
+      state: 'moved',
+      place: 'The Long Road',
+    })
+    await at.takes.move(at.file, 'hall', view.takes[0]!.file, 'road')
+    const road = await viewOf(at, 'road')
+    expect(road.takes[1]!.like).toEqual({
+      n: 1,
+      closeness: 'similar',
+      state: 'elsewhere',
+      place: 'Hall',
+    })
+  })
+
+  it('makes a failed one again from the same take, as close, and not once it has left', async () => {
+    const at = await made(setup(undefined, two, [1]))
+    await at.takes.make(at.file, 'hall', { ...likeIt(at.source.file, 'close'), model: 'quick' })
+    let view = await viewOf(at, 'hall')
+    expect(view.failed).toMatchObject([
+      { n: 2, modelId: 'quick', like: { n: 1, closeness: 'close', state: 'here' } },
+    ])
+    await at.takes.make(at.file, 'hall', { retry: 2 })
+    view = await viewOf(at, 'hall')
+    expect(view.takes[1]).toMatchObject({ n: 2, like: { n: 1, closeness: 'close' } })
+    expect(at.requests.at(-1)).toMatchObject({ model: 'quick', like: { strength: 0.6 } })
+  })
+
+  it('refuses Try again once the source has left', async () => {
+    const at = await made(setup(undefined, two, [1]))
+    await at.takes.make(at.file, 'hall', likeIt(at.source.file))
+    await viewOf(at, 'hall')
+    await at.takes.drop(at.file, 'hall', at.source.file)
+    expect(await at.takes.make(at.file, 'hall', { retry: 2 })).toEqual({
+      ok: false,
+      message: 'Take 1 is no longer here, so this take cannot be made again.',
+    })
+  })
+})

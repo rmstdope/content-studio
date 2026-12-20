@@ -28,6 +28,7 @@ import { EffectFadesEditor } from './EffectFadesEditor'
 import { useTrackActions } from '../../trackActions'
 import { EffectTrimmedTag, useEffectTrimControl } from './effectTrim'
 import { containerKeys } from '../../components/containerKeys'
+import type { LikeSlots } from '../../components/MoreLike'
 
 /** One clip at a time, shared with the takes below. */
 export type Player = ReturnType<typeof useClipPlayer>
@@ -44,7 +45,13 @@ export function EffectInTheGame({
   onFades,
   onFadesClosed,
   fadesOpener,
+  fadesWait = false,
+  like,
 }: {
+  /** A press of More like this is on its way, so nothing may close its choices. */
+  fadesWait?: boolean
+  /** "More like this…" on the take in the game; absent when the game plays no take. */
+  like?: LikeSlots | undefined
   row: EffectRow
   view: EffectTakesView
   player: Player
@@ -199,6 +206,7 @@ export function EffectInTheGame({
         {take && <KindChip take={take} effectLoops={row.loops} />}
         {take && <span className="faint small">{take.model}</span>}
       </div>
+      {like?.origin}
       {take && editing ? (
         <EffectFadesEditor
           effect={row.id}
@@ -228,7 +236,8 @@ export function EffectInTheGame({
           </>
         )
       )}
-      {!editing && (
+      {!editing && like?.choices}
+      {!editing && !like?.choices && (
         <div className="track-in-game-actions">
           {trimControl.button}
           {take && effectFadable(take, row.loops) && (
@@ -239,6 +248,7 @@ export function EffectInTheGame({
               {...off(
                 !chosen.known && EFFECTS_LOCK_UNREAD,
                 fading !== null && effectFadesOpenWhy(fading),
+                fadesWait && EFFECTS_PENDING,
               )}
               onClick={() => {
                 if (player.playing === takePlayId(row.id, take.n)) player.stop()
@@ -249,6 +259,7 @@ export function EffectInTheGame({
             </button>
           )}
           {take?.loops && <HearTheSeam effect={row.id} take={take} player={player} />}
+          {like?.button}
           <span className="grow" />
           <button
             type="button"
@@ -280,7 +291,7 @@ export function EffectInTheGame({
         </div>
       )}
       {!editing && trimControl.failure}
-      {!editing && hint}
+      {!editing && !like?.choices && hint}
       {failedLine && <span className="adopt-error">{failedLine}</span>}
       {take &&
         actions.shows(`choose:${take.n}`) &&

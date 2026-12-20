@@ -21,6 +21,7 @@ import {
   DEFAULT_MUSIC_MODEL,
   MUSIC_MODELS,
   modelLine,
+  modelOfRecipe,
   musicModel,
   onThisComputer,
   perMinuteWords,
@@ -34,6 +35,7 @@ import { trackFor, type TrackRow } from '../core/music'
 import type { Problem } from '../core/project'
 import { resolveInRoot } from '../core/paths'
 import { movedBoardTake } from '../core/musicMove'
+import { goneWhy, likeOf, likeSource, likeStrength, noSoundWhy, type Like } from '../core/moreLike'
 import { TAKES_EACH, planMakeAll } from '../core/musicMakeAll'
 import { applyFades, fadesProblem, hasFades, type Fades } from '../core/fades'
 import {
@@ -97,7 +99,9 @@ const WAVEFORM_BARS = 120
 const TAKE_FILE = /^([0-9a-f]{16})\.(\d+)\.wav$/
 
 /** What to make: this many new takes, or the failed take with this number again. */
-export type MakeRequest = { count: number; model?: MusicModelId } | { retry: number }
+export type MakeRequest =
+  | { count: number; model?: MusicModelId; like?: { file: string; closeness: Like['closeness'] } }
+  | { retry: number }
 
 /** What asking for takes answered; null for a track the project does not list. */
 export type MakeResult = { ok: true } | { ok: false; message: string } | ProjectFailure | null
@@ -151,6 +155,11 @@ export type TrimResult =
   | ProjectFailure
   | null
 
+/** A source take's sound at the length a take of the track is now generated at. */
+function startingSound(source: Uint8Array, { kind, seconds }: Inputs): Uint8Array {
+  return writeWav(likeSource(readWav(source), generatedSeconds(kind, seconds), kind === 'loop'))
+}
+
 /** A track's takes as the page shows them, a project failure, or null for an unknown track. */
 export type TakesResult = MusicTakesView | ProjectFailure | null
 
@@ -190,6 +199,8 @@ interface Inputs {
 interface Entry extends TakeEntry {
   /** The music model it is made with; a retry makes it again with the same. */
   model: MusicModelId
+  /** The take it is made from, for one made by More like this. */
+  like?: Like
   /** The press of Make all that started it, which counts it if it is stopped; none if by hand. */
   press?: StoredBatch
 }
@@ -398,7 +409,8 @@ export function createMusicTakes({
     const { project } = opened
     const root = dirname(projectFile)
     if (!project.music) return null
-    const found = trackFor((await readMusic(root, project, []))?.lists ?? [], id)
+    const lists = (await readMusic(root, project, []))?.lists ?? []
+    const found = trackFor(lists, id)
     if (!found) return null
     const row: TrackRow = found.track
     const kind: Inputs['kind'] = found.list.kind === 'stingers' ? 'stinger' : 'loop'
@@ -416,12 +428,16 @@ export function createMusicTakes({
       model: project.music.model ?? DEFAULT_MUSIC_MODEL,
       listId: found.list.id,
       title: row.title,
+      /** Every track of the game's music, where a take may have moved to. */
+      tracks: lists.flatMap((list) => list.tracks),
       inputs,
       hash: musicTakeHash(inputs),
       folder: `${MUSIC_TAKES_DIR}/${id}`,
       board: `${MUSIC_BOARD_DIR}/${id}.json`,
     }
   }
+  /** The take new ones are like, with its sound as made. */
+  type Source = { take: BoardTake; wav: Uint8Array }
   type Found = Exclude<Awaited<ReturnType<typeof resolve>>, ProjectFailure | null>
 
   /** A track's board; an empty one before its first take; the problems if its file is broken. */
@@ -454,6 +470,8 @@ export function createMusicTakes({
     found: Found,
     entry: Entry,
     inputs: Inputs,
+    /** The source take's sound, read at the press, so it may be dropped or moved meanwhile. */
+    source?: Uint8Array,
   ): Promise<void> {
     // What the take costs, saved once ElevenLabs made it (billed, kept or not), or as it is
     // stopped while being made (the request was sent, so it may be billed).
@@ -497,6 +515,13 @@ export function createMusicTakes({
               key: inputs.key,
               seed,
               model: entry.model,
+              ...(entry.like &&
+                source && {
+                  like: {
+                    wav: startingSound(source, inputs),
+                    strength: likeStrength(entry.model, entry.like.closeness)!,
+                  },
+                }),
             },
             stop,
           )
@@ -520,6 +545,7 @@ export function createMusicTakes({
           seconds: wavSeconds(wav),
           peaks: peaks(wav, WAVEFORM_BARS),
           inputs,
+          ...(entry.like && { like: entry.like }),
         }
         await engine.save(projectFile, found.id, accessOf(found), {
           entry,
@@ -560,6 +586,11 @@ export function createMusicTakes({
     const retried = 'retry' in request ? engine.entry(projectFile, id, request.retry) : undefined
     const model =
       retried?.model ?? ('retry' in request ? found.model : (request.model ?? found.model))
+    const like = 'retry' in request ? undefined : request.like
+    const closeness = retried?.like?.closeness ?? like?.closeness
+    if (closeness && likeStrength(model, closeness) === null) {
+      return refused(`${musicModel(model).name} can’t start from a take.`)
+    }
     const tooLong = tooLongOnTrack(model, found.inputs.kind, found.inputs.seconds)
     if (tooLong) return refused(tooLong)
     if (!(await generator.installed(model))) {
@@ -575,7 +606,40 @@ export function createMusicTakes({
     if ('retry' in request && engine.entry(projectFile, id, request.retry)?.state !== 'failed') {
       return { ok: false as const, refusal: didNotFail(request.retry) }
     }
-    return { ok: true as const, found, model }
+    let from: Source | undefined
+    if (like || retried?.like) {
+      const board = await readBoard(found.root, found.board)
+      if ('ok' in board) return { ok: false as const, refusal: board }
+      const take = board.takes.find((t) =>
+        like ? fileOf(t) === like.file : t.uid === retried!.like!.uid,
+      )
+      if (!take) {
+        return refused(like ? 'That take is not on the board.' : goneWhy(retried!.like!.n))
+      }
+      try {
+        const path = takePath(found.root, found.folder, fileOf(take)).file
+        from = { take, wav: new Uint8Array(await Bun.file(path).arrayBuffer()) }
+      } catch {
+        return refused(noSoundWhy(take.n))
+      }
+    }
+    return { ok: true as const, found, model, from }
+  }
+
+  /** What new takes keep of the source, which is given its identity on the board if it has none. */
+  async function recordSource(
+    projectFile: string,
+    found: Found,
+    source: Source,
+    closeness: Like['closeness'],
+  ): Promise<Like | { ok: false; message: string } | ProjectFailure> {
+    const file = fileOf(source.take)
+    return changeBoard(projectFile, found, (board) => {
+      const take = board.takes.find((t) => fileOf(t) === file)
+      if (!take) return { ok: false as const, message: 'That take is not on the board.' }
+      take.uid ??= randomUUID()
+      return { track: found.id, title: found.title, n: take.n, uid: take.uid, closeness }
+    }).catch(refusalAnswer('making more like a take failed', (reason) => reason))
   }
 
   /** What one press on a list would do: its list and plan, or why it makes nothing. */
@@ -610,6 +674,32 @@ export function createMusicTakes({
     message: made && 'message' in made ? made.message : 'The takes could not be started.',
   })
 
+  /**
+   * How a page says where its takes came from: `takes` are those of the track's board that are
+   * there, `likes` every source named on the page. Other tracks' boards are read only for a source
+   * that has left this one.
+   */
+  async function likeViews(found: Found, takes: BoardTake[], likes: Like[]) {
+    const here = takes.map((take) => ({ n: take.n, uid: take.uid, file: fileOf(take) }))
+    const gone = new Set(
+      likes
+        .filter((like) => like.track === found.id && !here.some((t) => t.uid === like.uid))
+        .map((like) => like.uid),
+    )
+    const movedTo = new Map<string, string>()
+    if (gone.size) {
+      for (const track of found.tracks) {
+        if (track.id === found.id || !isSafeId(track.id)) continue
+        const board = await readBoard(found.root, `${MUSIC_BOARD_DIR}/${track.id}.json`)
+        if ('ok' in board) continue
+        for (const take of board.takes) {
+          if (take.uid && gone.has(take.uid)) movedTo.set(take.uid, track.title)
+        }
+      }
+    }
+    return (like: Like) => likeOf(like, found.id, here, (uid) => movedTo.get(uid) ?? null)
+  }
+
   const api: MusicTakes = {
     async view(projectFile, id) {
       const found = await resolve(projectFile, id)
@@ -622,9 +712,17 @@ export function createMusicTakes({
       const chosen = chosenTracks.read ? chosenTracks.entries[id]?.lock : undefined
       let inGame: number | null = null
       const takes: TakeView[] = []
+      const listed: BoardTake[] = []
       for (const take of board.takes) {
+        if (await Bun.file(takePath(root, folder, fileOf(take)).file).exists()) listed.push(take)
+      }
+      const asLike = await likeViews(
+        found,
+        listed,
+        [...listed, ...entries].flatMap((t) => (t.like ? [t.like] : [])),
+      )
+      for (const take of listed) {
         const path = takePath(root, folder, fileOf(take)).file
-        if (!(await Bun.file(path).exists())) continue
         const trimmable = inputs.kind === 'stinger' && !take.trim ? await scan(path) : null
         if (chosen?.take === take.n && chosen.fp === take.hash) inGame = take.n
         takes.push({
@@ -635,7 +733,9 @@ export function createMusicTakes({
           peaks: take.peaks,
           earlier: take.hash !== hash,
           model: modelLine(take.model),
+          ...(modelOfRecipe(take.model) && { modelId: modelOfRecipe(take.model)!.id }),
           ...(take.movedFrom && { movedFrom: take.movedFrom }),
+          ...(take.like && { like: asLike(take.like) }),
           ...(take.trim && {
             trim: { ...take.trim, seconds: trimmedSeconds(take.seconds, take.trim) },
           }),
@@ -651,6 +751,7 @@ export function createMusicTakes({
         model: lineOf(entry.model),
         expected: musicModel(entry.model).seconds,
         paid: musicModel(entry.model).perMinute !== null,
+        ...(entry.like && { like: asLike(entry.like) }),
       }))
       // Whatever brief they failed on: Try again makes them from the brief as it is now.
       const failed: FailedView[] = split.failed.map((entry) => ({
@@ -658,6 +759,7 @@ export function createMusicTakes({
         message: entry.message,
         model: lineOf(entry.model),
         modelId: entry.model,
+        ...(entry.like && { like: asLike(entry.like) }),
       }))
       const models = await Promise.all(
         MUSIC_MODELS.map(async ({ id }) => ({ id, installed: await generator.installed(id) })),
@@ -685,8 +787,14 @@ export function createMusicTakes({
       const press = pressing
       const checked = await checkMake(projectFile, id, request)
       if (!checked.ok) return checked.refusal
-      const { found, model } = checked
+      const { found, model, from } = checked
       const { inputs, hash } = found
+      let like: Like | undefined
+      if (!('retry' in request) && request.like && from) {
+        const recorded = await recordSource(projectFile, found, from, request.like.closeness)
+        if ('ok' in recorded) return recorded
+        like = recorded
+      }
       // Takes started by hand end the summary of a finished press (read before they are added);
       // one still running goes on.
       const ended = press
@@ -719,6 +827,7 @@ export function createMusicTakes({
             message: '',
             hash,
             model,
+            ...(like && { like }),
             ...(press && { press }),
           }),
         )
@@ -730,7 +839,7 @@ export function createMusicTakes({
         // Takes made on this computer wait for its GPU; takes made in the cloud wait only for
         // each other.
         const turn = onThisComputer(entry.model) ? GPU : CLOUD
-        const make = () => run(projectFile, found, entry, inputs)
+        const make = () => run(projectFile, found, entry, inputs, from?.wav)
         void queue.run(turn, turn === GPU ? () => holdGpu('music', make) : make)
       }
       return { ok: true }

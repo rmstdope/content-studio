@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, existsSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { wavSeconds } from '../core/musicTake'
@@ -34,6 +34,24 @@ describe('createAceStepWorker', () => {
     const take = await worker.generate({ ...request, brief: 'gentle lute' })
     expect(take.seed).toBe(42)
     expect(wavSeconds(readWav(take.wav))).toBe(3)
+  })
+
+  it('hands the worker a starting sound as a file, with how much of it to keep', async () => {
+    const log = join(dir0, 'like.json')
+    process.env.FAKE_ACESTEP_LOG = log
+    const logged = createAceStepWorker({ command: [process.execPath, fake] })
+    try {
+      const wav = new Uint8Array([1, 2, 3])
+      await logged.generate({ ...request, brief: 'a', like: { wav, strength: 0.6 } })
+      const sent = JSON.parse(readFileSync(log, 'utf8')) as Record<string, unknown>
+      expect(sent.init_strength).toBe(0.6)
+      expect(sent.like).toBeUndefined()
+      expect([...readFileSync(`${log}.init`)]).toEqual([1, 2, 3])
+      expect(existsSync(sent.init_audio as string)).toBe(false)
+    } finally {
+      logged.close()
+      delete process.env.FAKE_ACESTEP_LOG
+    }
   })
 
   it('passes on the worker’s error, and keeps working', async () => {

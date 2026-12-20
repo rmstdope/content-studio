@@ -10,6 +10,7 @@ import { createLineWorker } from './lineWorker'
 import { HUB_DIR, hubDownload } from './hubCache'
 import type { MusicGenerator } from './music'
 import { STABLE_AUDIO_DIR } from './stableAudio'
+import { withStartingSound, type StartingSound } from './startingSound'
 
 /** The worker script, run with uv (which installs Stability's `stable-audio-3` library the first time). */
 export const EFFECTS_WORKER = join(import.meta.dir, '../../worker/effects.py')
@@ -26,6 +27,8 @@ export interface EffectRequest {
    * is told nothing but the words, and ambience fills its length by itself.
    */
   loops?: boolean
+  /** The take to start from; absent for a take made from the words alone. */
+  like?: StartingSound
 }
 
 /** One finished effect: a 16-bit WAV with its trailing silence trimmed, and the seed it was made from. */
@@ -113,6 +116,7 @@ export function createOpenEffects(music: MusicGenerator): ModelEffects {
           key: null,
           seed: request.seed,
           plain: true,
+          ...(request.like && { like: request.like }),
         },
         signal,
       )
@@ -174,8 +178,10 @@ export function createEffectsWorker({
       signal?.addEventListener('abort', stop, { once: true })
       try {
         if (signal?.aborted) throw new Error('The effects generator was stopped.')
-        const { loops: _loops, ...asked } = request
-        const answer = await worker.request({ ...asked, out })
+        const { loops: _loops, like, ...asked } = request
+        const answer = await withStartingSound(like, (told) =>
+          worker.request({ ...asked, ...told, out }),
+        )
         const wav = trimTrailingSilence(readWav(new Uint8Array(await readFile(out))))
         return { wav: writeWav(wav), seed: Number(answer.seed) }
       } finally {

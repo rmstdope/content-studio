@@ -22,6 +22,7 @@ import { movedFromLine } from '../../../core/musicMove'
 import { FadesEditor } from './FadesEditor'
 import { useTrackActions } from '../../trackActions'
 import { containerKeys } from '../../components/containerKeys'
+import type { LikeSlots } from '../../components/MoreLike'
 
 /** One clip at a time, shared with the takes below. */
 type Player = ReturnType<typeof useClipPlayer>
@@ -126,7 +127,13 @@ export function InTheGame({
   onFades,
   onFadesClosed,
   fadesOpener,
+  fadesWait = false,
+  like,
 }: {
+  /** A press of More like this is on its way, so nothing may close its choices. */
+  fadesWait?: boolean
+  /** "More like this…" on the take in the game; absent when the game plays no take. */
+  like?: LikeSlots | undefined
   track: TrackRow
   view: MusicTakesView
   player: Player
@@ -310,6 +317,7 @@ export function InTheGame({
         {editing && <span className="chip chip-fade">fading</span>}
         {take && <span className="faint small">{take.model}</span>}
       </div>
+      {like?.origin}
       {take?.movedFrom && <span className="faint small">{movedFromLine(take.movedFrom)}</span>}
       {take && editing ? (
         <FadesEditor
@@ -333,7 +341,8 @@ export function InTheGame({
           </>
         )
       )}
-      {!editing && (
+      {!editing && like?.choices}
+      {!editing && !like?.choices && (
         <div className="track-in-game-actions">
           {trimControl.button}
           {take && view.kind === 'stinger' && (
@@ -341,7 +350,10 @@ export function InTheGame({
               type="button"
               className="btn btn-small"
               ref={fadesOpener(take.n)}
-              {...off(fading !== null && fading !== take.n && closeFadesFirst(fading))}
+              {...off(
+                fading !== null && fading !== take.n && closeFadesFirst(fading),
+                fadesWait && WAIT_FOR_CHANGE,
+              )}
               onClick={() => {
                 if (fading !== null) return
                 if (player.playing === `music-take-${track.id}-${take.n}`) player.stop()
@@ -351,6 +363,7 @@ export function InTheGame({
               Fades…
             </button>
           )}
+          {like?.button}
           <span className="grow" />
           <button
             type="button"
@@ -378,7 +391,7 @@ export function InTheGame({
           )}
         </div>
       )}
-      {!editing && hint}
+      {!editing && !like?.choices && hint}
       {trimControl.failure}
       {failedLine && <span className="adopt-error">{failedLine}</span>}
       {take && actions.shows(`choose:${take.n}`) && choose.data && !choose.data.ok && (

@@ -9,7 +9,9 @@
 Reads one JSON request per line on stdin: {"id": "...", "brief": "...", "kind": "loop|stinger",
 "seconds": 20, "bpm": 84 | null, "key": "D major" | null, "seed": 123,
 "model_dir": "~/.cache/stable-audio/stable-audio-open-1.0", "small": false, "plain": false,
-"out": "take.wav"}; "plain": true (a sound effect) sends the brief as it is.
+"out": "take.wav"}; "plain": true (a sound effect) sends the brief as it is. A take that starts
+from another's sound also has "init_audio": "like.wav" and "init_strength", the noise level added to
+it (Open 1.0's sampler counts it as a sigma, Small's from 0 to 1).
 Writes one JSON answer per line on stdout: {"id": "...", "seed": 123} after writing the take to
 `out` as a 16-bit WAV, or {"id": "...", "error": "..."}. Anything the libraries print goes to
 stderr, so stdout carries only answers. The model a request names (`model_dir`, a folder holding
@@ -85,6 +87,13 @@ def make(request: dict) -> int:
     conditioning = [{"prompt": prompt, "seconds_start": 0, "seconds_total": seconds}]
     # Open 1.0 is a 100-step diffusion model; Small is distilled to a handful of steps.
     small = bool(request.get("small"))
+    start = {}
+    if request.get("init_audio"):
+        sound, sound_rate = soundfile.read(request["init_audio"], dtype="float32", always_2d=True)
+        start = {
+            "init_audio": (sound_rate, torch.from_numpy(sound.T).to("mps")),
+            "init_noise_level": float(request["init_strength"]),
+        }
     audio = generate_diffusion_cond(
         net,
         conditioning=conditioning,
@@ -97,6 +106,7 @@ def make(request: dict) -> int:
         apg_scale=0.0,
         device="mps",
         seed=request["seed"],
+        **start,
     )
     audio = rearrange(audio, "b d n -> d (b n)")
     audio = audio[:, : int(seconds * rate)]

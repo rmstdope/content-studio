@@ -8,6 +8,7 @@ import {
   type MusicModelId,
 } from './musicModels'
 import { FadesSchema, type Fades } from './fades'
+import { CLOSENESS, LikeSchema, type LikeView } from './moreLike'
 import { TrimSchema } from './musicTrim'
 import { readWav, writeWav, type Wav } from './wav'
 import type { Chosen } from './lockRead'
@@ -171,8 +172,12 @@ export interface TakeView {
   earlier: boolean
   /** The music model that made it, as a line: "Balanced · XL turbo · 4B". */
   model: string
+  /** That model's id; absent for one the studio does not know. */
+  modelId?: MusicModelId
   /** The track it was moved from and its number there; absent on a take made for this track. */
   movedFrom?: MovedFrom
+  /** The take it was made from, for one made by More like this. */
+  like?: LikeView
   /** The fades saved with a stinger take; absent when it has none. */
   fades?: Fades
   /** A stinger take trimmed: what is cut from each end, and the length that is left. */
@@ -196,6 +201,7 @@ export interface MakingView {
   expected: number
   /** Made with a paid model, which may bill a take stopped while it is being made. */
   paid: boolean
+  like?: LikeView
 }
 
 /** A take that could not be made, and why. */
@@ -206,6 +212,7 @@ export interface FailedView {
   model: string
   /** That model's id, which Try again makes the take with again. */
   modelId: MusicModelId
+  like?: LikeView
 }
 
 /** A track's takes as its page shows them. */
@@ -259,6 +266,10 @@ export const BoardTakeSchema = z.object({
   fades: FadesSchema.optional(),
   /** Set when a stinger take was trimmed: what is cut from each end. Its WAV stays as generated. */
   trim: TrimSchema.optional(),
+  /** Its identity, given once a take is made from it: it stays with the take when it moves. */
+  uid: z.string().optional(),
+  /** The take it was made from (More like this). */
+  like: LikeSchema.optional(),
 })
 
 /** A track's board: the takes kept, and the number the next take gets (numbers are never reused). */
@@ -287,12 +298,19 @@ export interface MusicMakingSummary extends MakingSummary {
 /** The most takes one click asks for. */
 export const MAX_TAKES_AT_ONCE = 6
 
+/** Which take new ones are like, by its file on the board, and how close. */
+export const LikeTakeBody = z
+  .object({ file: z.string().min(1), closeness: z.enum(CLOSENESS) })
+  .strict()
+
 /** The body of a request for takes: this many new ones (with a model, else the project's), or a failed one again. */
 export const MakeTakesBody = z.union([
   z
     .object({
       count: z.number().int().min(1).max(MAX_TAKES_AT_ONCE),
       model: z.enum(MUSIC_MODEL_IDS).optional(),
+      /** Start them from this take's sound, this close (More like this). */
+      like: LikeTakeBody.optional(),
     })
     .strict(),
   z.object({ retry: z.number().int().positive() }).strict(),

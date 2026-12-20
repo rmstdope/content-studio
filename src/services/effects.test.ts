@@ -38,6 +38,23 @@ describe('createEffectsWorker', () => {
     })
   })
 
+  it('hands the worker a starting sound as a file, with the noise to add to it', async () => {
+    const log = join(mkdtempSync(join(tmpdir(), 'content-studio-effects-')), 'request.json')
+    process.env.FAKE_EFFECTS_LOG = log
+    const worker = createEffectsWorker({ command })
+    try {
+      const like = { wav: new Uint8Array([6, 7]), strength: 0.42 }
+      await worker.generate({ prompt: 'a door', seconds: 2, seed: 1, like })
+    } finally {
+      await worker.close()
+      delete process.env.FAKE_EFFECTS_LOG
+    }
+    const sent = JSON.parse(readFileSync(log, 'utf8')) as Record<string, unknown>
+    expect(sent.init_strength).toBe(0.42)
+    expect(sent.like).toBeUndefined()
+    expect([...readFileSync(`${log}.init`)]).toEqual([6, 7])
+  })
+
   it('tells the worker nothing of looping: it is told the words, the length and the seed', async () => {
     const log = join(mkdtempSync(join(tmpdir(), 'content-studio-effects-')), 'request.json')
     process.env.FAKE_EFFECTS_LOG = log
