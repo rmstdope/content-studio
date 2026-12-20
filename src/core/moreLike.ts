@@ -34,8 +34,9 @@ export type LikeModelId = MusicModelId | EffectModelId
 /** A model's numbers for close, similar and looser. */
 type Strengths = readonly [number, number, number]
 
-/** ACE-Step's `cover_noise_strength`: how much of the take is kept, 1 being all of it. */
-const ACE_STEP: Strengths = [0.8, 0.6, 0.4]
+/** ACE-Step's `cover_noise_strength`: how much of the take is kept, 1 being all of it.
+ * Turbo's 8 steps tell only some values apart (0.2 and 0.3 give the same take), hence the gaps. */
+const ACE_STEP: Strengths = [0.6, 0.2, 0.1]
 
 /**
  * What each model is asked for at each step, set by measuring its takes against the one they

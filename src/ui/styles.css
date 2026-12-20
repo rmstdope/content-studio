@@ -3682,6 +3682,65 @@ button.cue-chip[aria-expanded='true'] {
 .editor-actions {
   flex-wrap: wrap;
 }
+/* More like this (as-lijm): the choices in a take's card, and the line naming its source. */
+.like-how,
+.like-menus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.like-menus select {
+  max-width: 100%;
+}
+/* The three steps stay on one line together. */
+.like-steps {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.like-steps button {
+  padding: 4px 11px;
+  border: 0;
+  border-left: 1px solid var(--line-strong);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.like-steps button:first-child {
+  border-left: 0;
+}
+.like-steps button[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.like-steps button:focus-visible {
+  outline-offset: -2px;
+}
+.like-origin {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-soft-ink);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.like-origin:hover {
+  text-decoration: underline;
+}
+/* Move…, Drop and Choose keep together at the right, and wrap as one group. */
+.take-end {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
 .bar {
   height: 6px;
   border-radius: 99px;

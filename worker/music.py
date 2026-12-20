@@ -94,8 +94,16 @@ def make(request: dict) -> int:
         **start,
     )
     config = GenerationConfig(batch_size=1, use_random_seed=False, audio_format="wav")
+    # MLX's DiT ignores cover_noise_strength, so every step would sound the same: a take from a
+    # take runs on the PyTorch DiT.
+    mlx = dit.use_mlx_dit
+    if start:
+        dit.use_mlx_dit = False
     with tempfile.TemporaryDirectory() as folder:
-        result = generate_music(dit, lm, params, config, save_dir=folder)
+        try:
+            result = generate_music(dit, lm, params, config, save_dir=folder)
+        finally:
+            dit.use_mlx_dit = mlx
         if not result.success:
             raise RuntimeError(result.error or result.status_message)
         take = result.audios[0]

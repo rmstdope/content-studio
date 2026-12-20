@@ -2350,7 +2350,7 @@ describe('more takes like one of the takes (as-lijm)', () => {
     })
     const view = await viewOf(at, 'hall')
     const request = at.requests[1]!
-    expect(request.like!.strength).toBe(0.8)
+    expect(request.like!.strength).toBe(0.6)
     // A loop of 30 s wrapped round to the 50 s it is generated at.
     expect(wavSeconds(readWav(request.like!.wav))).toBe(50)
     expect(view.takes[1]).toMatchObject({
@@ -2438,7 +2438,7 @@ describe('more takes like one of the takes (as-lijm)', () => {
     await at.takes.make(at.file, 'hall', { retry: 2 })
     view = await viewOf(at, 'hall')
     expect(view.takes[1]).toMatchObject({ n: 2, like: { n: 1, closeness: 'close' } })
-    expect(at.requests.at(-1)).toMatchObject({ model: 'quick', like: { strength: 0.8 } })
+    expect(at.requests.at(-1)).toMatchObject({ model: 'quick', like: { strength: 0.6 } })
   })
 
   it('refuses Try again once the source has left', async () => {

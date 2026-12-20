@@ -42,6 +42,10 @@ describe('likeStrength', () => {
     }
   })
 
+  test('ACE-Step’s three steps are ones turbo’s 8-step schedule tells apart', () => {
+    expect(CLOSENESS.map((c) => likeStrength('balanced', c))).toEqual([0.6, 0.2, 0.1])
+  })
+
   test('Close is the nearest to the take: most of it kept by ACE-Step, least noise by Stable Audio', () => {
     const ace = CLOSENESS.map((c) => likeStrength('balanced', c)!)
     expect(ace).toEqual([...ace].sort((a, b) => b - a))
