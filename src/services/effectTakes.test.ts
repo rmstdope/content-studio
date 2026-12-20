@@ -1664,7 +1664,23 @@ describe('more takes like one of an effect’s takes (as-lijm)', () => {
     expect(wavSeconds(readWav(at.requests[1]!.like!.wav))).toBe(at.requests[1]!.seconds)
   })
 
-  it('says a dropped source is gone, and does not make a failed take from it again', async () => {
+  it('makes a failed one again from the same take, as close, and not once it has left', async () => {
+    const at = await made()
+    await setEffectDescription(at.file, 'door-creak', 'a door that will fail')
+    await at.takes.make(at.file, 'door-creak', likeIt(at.source.file))
+    const failed = (await at.settled('door-creak')).failed[0]!
+    expect(failed.like).toMatchObject({ n: 1, closeness: 'similar', state: 'here' })
+    expect(await at.takes.make(at.file, 'door-creak', { retry: failed.n })).toEqual({ ok: true })
+    await at.settled('door-creak')
+    expect(at.requests.at(-1)!.like).toEqual(at.requests.at(-2)!.like!)
+    await at.takes.drop(at.file, 'door-creak', at.source.file)
+    expect(await at.takes.make(at.file, 'door-creak', { retry: failed.n })).toEqual({
+      ok: false,
+      message: 'Take 1 is no longer here, so this take cannot be made again.',
+    })
+  })
+
+  it('says a dropped source is gone', async () => {
     const at = await made()
     await at.takes.make(at.file, 'door-creak', likeIt(at.source.file))
     await at.settled('door-creak')

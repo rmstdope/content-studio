@@ -162,7 +162,10 @@ export function TakesPanel({
   // Whether the model menu's list is probably open: then every entry reads in full.
   const [listOpen, setListOpen] = useState(false)
   const [countOpen, setCountOpen] = useState(false)
-  const { waiting: waitingForBrief, afterSaved } = useAfterSaved(saveBrief)
+  const { waiting: waitingForTop, afterSaved } = useAfterSaved(saveBrief)
+  // The choices' own press waits apart from the other Makes: only it keeps them from closing.
+  const { waiting: waitingForLike, afterSaved: afterLikeSaved } = useAfterSaved(saveBrief)
+  const waitingForBrief = waitingForTop || waitingForLike
   // More like this: its own press, so its failure shows in the choices, and the model picked there.
   const like = useMoreLike(2)
   const likeMake = useMakeTakes(trackId)
@@ -277,7 +280,7 @@ export function TakesPanel({
     canStartFromTake(id)
   const modelIds = MUSIC_MODELS.map((m) => m.id)
   // While a press is on its way, its choices cannot be closed.
-  const likePending = like.open !== null && (likeMake.isPending || waitingForBrief)
+  const likePending = like.open !== null && (likeMake.isPending || waitingForLike)
   const likeWhy =
     (!generator.ok && `${generator.message} Setup says what is missing.`) ||
     (view.making.length > 0 &&
@@ -395,10 +398,15 @@ export function TakesPanel({
         switched={switched}
         failure={failure}
         pending={likePending}
-        makeWhy={!usableLike(chosenModel) ? NO_LIKE_MODEL : view.making.length > 0 && likeWhy}
+        makeWhy={
+          !usableLike(chosenModel)
+            ? NO_LIKE_MODEL
+            : (view.making.length > 0 && likeWhy) ||
+              (waitingForTop && 'The brief is being saved. This turns on when it is.')
+        }
         onMake={() => {
           likeMake.reset()
-          afterSaved(() =>
+          afterLikeSaved(() =>
             likeMake.mutate(
               {
                 count: like.count,

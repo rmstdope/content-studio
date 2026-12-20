@@ -36,7 +36,7 @@ export const MUSIC_ACTIONS: readonly Action[] = [
     'POST',
     '/api/music/tracks/:id/takes',
     MakeTakesBody,
-    'makes takes (count 1 to the limit), or tries a failed one again; on the paid ElevenLabs model it spends credit, so it asks first',
+    'makes takes (count 1 to the limit; with like, from the sound of the take in that file, close, similar or looser), or tries a failed one again; on the paid ElevenLabs model it spends credit, so it asks first',
     { spends: true },
   ),
   change('POST', '/api/music/tracks/:id/stop', null, 'stops the takes being made'),

@@ -1506,6 +1506,21 @@ describe('More like this… on a sound effect take (as-lijm)', () => {
     expect(container.querySelector('.like-editor')).toBeNull()
   })
 
+  it('can be closed while the Make at the top waits for the words to be saved', async () => {
+    const { container, button, click } = render(
+      row(),
+      view({ takes: [source] }),
+      undefined,
+      () => new Promise<boolean>(() => {}),
+    )
+    await click(button('More like this…'))
+    await click(button('Make 4 more takes'))
+    expect(button('Cancel').getAttribute('aria-disabled')).toBeNull()
+    expect(button('Make 4 takes').getAttribute('aria-disabled')).toBe('true')
+    await click(button('Cancel'))
+    expect(container.querySelector('.like-editor')).toBeNull()
+  })
+
   it('is on the take in the game, and says when a take was made from an earlier description', async () => {
     const { container, button, click, text } = render(
       chosenRow(),

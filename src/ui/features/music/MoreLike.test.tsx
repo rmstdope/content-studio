@@ -55,7 +55,10 @@ const take = (n: number, over: Partial<Marked<TakeView>> = {}): Marked<TakeView>
 
 const ALL = ['balanced', 'quick', 'short', 'eleven'] as const
 
-function render(over: Partial<MusicTakesView> & { takes: TakeView[] }) {
+function render(
+  over: Partial<MusicTakesView> & { takes: TakeView[] },
+  saveBrief?: () => Promise<boolean> | null,
+) {
   const view: MusicTakesView = {
     ok: true,
     kind: 'loop',
@@ -87,7 +90,7 @@ function render(over: Partial<MusicTakesView> & { takes: TakeView[] }) {
       createElement(
         QueryClientProvider,
         { client },
-        createElement(TakesPanel, { track, lists: [] }),
+        createElement(TakesPanel, { track, lists: [], saveBrief }),
       ),
     ),
   )
@@ -163,6 +166,19 @@ describe('More like this… on a track’s take', () => {
     await click(buttons('Make 2 takes')[0]!)
     expect(editor()).not.toBeNull()
     expect(text()).toContain('No takes were started: the list of takes could not be written.')
+  })
+
+  it('can be closed while the Make at the top waits for the brief to be saved', async () => {
+    const { buttons, click, editor, container } = render(
+      { takes: [take(3)] },
+      () => new Promise<boolean>(() => {}),
+    )
+    await click(buttons('More like this…')[0]!)
+    await click(buttons('Make 2 more takes')[0]!)
+    expect(buttons('Cancel')[0]!.getAttribute('aria-disabled')).toBeNull()
+    expect(buttons('Make 2 takes')[0]!.getAttribute('aria-disabled')).toBe('true')
+    press(container.querySelector('.like-editor')!, 'Escape')
+    expect(editor()).toBeNull()
   })
 
   it('opens on the project’s model when the take’s can’t start from a take, and says so', async () => {

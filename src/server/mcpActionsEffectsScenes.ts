@@ -42,7 +42,8 @@ export const EFFECTS_AND_SCENES_ACTIONS: readonly Action[] = [
     page: 'Sound effects',
     method: 'POST',
     path: '/api/effects/:id/takes',
-    about: 'make takes for an effect',
+    about:
+      'make takes for an effect; with like, from the sound of the take in that file, close, similar or looser',
     body: MakeEffectTakesBody,
   },
   {

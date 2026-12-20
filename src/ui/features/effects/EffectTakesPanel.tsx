@@ -124,7 +124,10 @@ export function EffectTakesPanel({
   const [count, setCount] = useState(4)
   // The model the next press uses: Setup's, until a pick, which lasts while the page stays open.
   const [picked, setPicked] = useState<EffectModelId | null>(null)
-  const { waiting: waitingForWords, afterSaved: afterWordsSaved } = useAfterSaved(saveWords)
+  const { waiting: waitingForTop, afterSaved: afterWordsSaved } = useAfterSaved(saveWords)
+  // The choices' own press waits apart from the other Makes: only it keeps them from closing.
+  const { waiting: waitingForLike, afterSaved: afterLikeSaved } = useAfterSaved(saveWords)
+  const waitingForWords = waitingForTop || waitingForLike
   // More like this: its own press, so its failure shows in the choices, and the model picked there.
   const like = useMoreLike(4)
   const likeMake = useMakeEffectTakes(id)
@@ -225,7 +228,7 @@ export function EffectTakesPanel({
   const usableLike = (model: EffectModelId) =>
     view.uv && states[model].download === 'whole' && canStartFromTake(model)
   // While a press is on its way, its choices cannot be closed.
-  const likePending = like.open !== null && (likeMake.isPending || waitingForWords)
+  const likePending = like.open !== null && (likeMake.isPending || waitingForLike)
   const likeBusy = effectsMakeWhy({ canMake: true, busy, waitingForWords: false, pending: false })
   const likeWhy =
     likeBusy ||
@@ -308,10 +311,20 @@ export function EffectTakesPanel({
         switched={switched}
         failure={failure}
         pending={likePending}
-        makeWhy={!usableLike(chosenModel) ? NO_LIKE_MODEL : likeBusy}
+        makeWhy={
+          !usableLike(chosenModel)
+            ? NO_LIKE_MODEL
+            : likeBusy ||
+              effectsMakeWhy({
+                canMake: true,
+                busy: false,
+                waitingForWords: waitingForTop,
+                pending: false,
+              })
+        }
         onMake={() => {
           likeMake.reset()
-          afterWordsSaved(() =>
+          afterLikeSaved(() =>
             likeMake.mutate(
               {
                 count: like.count,
