@@ -2,8 +2,8 @@ import type { MusicMeter } from './musicMeter'
 
 /**
  * A stand-in meter for tests and for working on the studio's own pages
- * (`CONTENT_STUDIO_FAKE_MUSIC=1`): it reads the take's path, not its sound. "slow" is 100 bpm in A
- * minor, "voice" has a voice, "fail" fails, anything else is 85 bpm in D major.
+ * (`CONTENT_STUDIO_FAKE_MUSIC=1`): it reads the take's path, not its sound. "slow" is 100 bpm in F
+ * major, "voice" has a voice, "fail" fails, anything else is 85 bpm in D major.
  */
 export function createFakeMeter(delayMs = 0): MusicMeter {
   return {

@@ -54,7 +54,7 @@ describe('judge', () => {
   it('marks a tempo no folding of the measured one brings within 8% of the brief', () => {
     expect(judge({ ...fits, bpm: 90 })).toEqual([])
     expect(judge({ ...fits, bpm: 100 })).toEqual(['tempo'])
-    expect(judge({ ...fits, bpm: 100 })).toEqual(['tempo'])
+    expect(judge({ ...fits, bpm: 75 })).toEqual(['tempo'])
   })
 
   it('lets a measured tempo that is half, double, 3:2, 2:3, 4:3 or 3:4 of the brief pass', () => {
