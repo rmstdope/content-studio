@@ -1,4 +1,4 @@
-import { dirname } from 'node:path'
+import { basename, dirname } from 'node:path'
 import { characterVoice, setPronunciations } from '../../services/auditions'
 import { providerOf, VOICE_ID } from '../../core/voices'
 import { type ElevenLabsClient } from '../../services/elevenlabs'
@@ -58,6 +58,7 @@ import {
 import { freeVoices, readAddedVoices, voiceToSpeak } from '../../services/elevenVoices'
 import { freeableVoices } from '../../core/elevenLibrary'
 import { heardFor } from '../../services/heard'
+import { castTakeFile } from '../../services/voiceCheck'
 import { cleanedCopy, cleanedFile } from '../../services/cleanedCopy'
 import { cleanedLinesOf, originalClipFile } from '../../services/cleanLines'
 import { LEVEL_BUSY } from '../../services/levelJobs'
@@ -167,8 +168,17 @@ export function narrationRoutes(c: RouteContext) {
     },
     '/api/parts/:part': {
       GET: guard(async (request) => {
-        const result = await loadPart(projectFile, request.params.part, languageOf(request))
-        return result ? Response.json(result) : notFound()
+        const language = languageOf(request)
+        const result = await loadPart(projectFile, request.params.part, language)
+        if (!result) return notFound()
+        if (!result.ok) return Response.json(result)
+        // The cast voices the lines can be compared with.
+        const castTakes: Record<string, string | null> = {}
+        for (const who of new Set(result.part.lines.map((line) => line.speaker))) {
+          const file = await castTakeFile(projectFile, who, language)
+          castTakes[who] = file ? basename(file, '.mp3') : null
+        }
+        return Response.json({ ...result, part: { ...result.part, castTakes } })
       }),
     },
     '/api/parts/:part/adopt': {

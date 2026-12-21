@@ -268,6 +268,15 @@ export interface PartDetail extends PartState {
   manifestPath: string
   /** The share of words a take must be heard at to count as good (the project's `minHeard`). */
   minHeard: number
+  /** How alike a take must sound to the cast voice to pass (the project's `minAlike`). */
+  minAlike: number
+  /** How many times slower or faster than usual a take may be and pass (the project's `paceLimit`). */
+  paceLimit: number
+  /**
+   * The take of each speaker's cast voice that voices are compared with, by its key (`GET
+   * /api/takes/<key>.mp3`); null for a speaker with none. Filled by the route that serves the part.
+   */
+  castTakes: Record<string, string | null>
   /** The longest a piece of a line recorded in several is, in characters (`chunkLimit`). */
   chunkLimit: number
   /** The speakers whose lines follow their scene's cue (the project's `sceneCueSpeakers`). */
@@ -333,6 +342,9 @@ export async function loadPart(
       language: read.language,
       languages,
       minHeard: project.narration.generate.minHeard,
+      minAlike: project.narration.generate.minAlike,
+      paceLimit: project.narration.generate.paceLimit,
+      castTakes: {},
       chunkLimit: project.narration.generate.chunkLimit,
       sceneCueSpeakers: project.narration.generate.sceneCueSpeakers,
       draftModel: project.narration.models.fish.draft,

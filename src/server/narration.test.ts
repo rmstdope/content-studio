@@ -1823,6 +1823,10 @@ describe('server, checking voices', () => {
     await recordTake(projectFile, 'narrator', 'v1', async () => fish, createLimiter())
     const planned = await (await fetch(at('/api/parts/act1/plan'))).json()
     expect(planned.plan.unvoiced).toEqual(['a'])
+    // The part names the take, to play it beside a line.
+    const part = await (await fetch(at('/api/parts/act1'))).json()
+    expect(part.part.castTakes).toEqual({ narrator: expect.stringMatching(/^[0-9a-f]{16}$/) })
+    expect(part.part).toMatchObject({ minAlike: 0.75, paceLimit: 1.5 })
   })
 
   it('checks them in a job without new audio, counting the ones not like their cast voice', async () => {
