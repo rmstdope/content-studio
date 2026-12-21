@@ -20,6 +20,7 @@ import {
 } from './trimSilence'
 import { movedFromLine } from '../../../core/musicMove'
 import { FadesEditor } from './FadesEditor'
+import { MeasureChips, TakeMeasureNote } from './TakeMeasure'
 import { useTrackActions } from '../../trackActions'
 import { containerKeys } from '../../components/containerKeys'
 import type { LikeSlots } from '../../components/MoreLike'
@@ -316,7 +317,9 @@ export function InTheGame({
         )}
         {editing && <span className="chip chip-fade">fading</span>}
         {take && <span className="faint small">{take.model}</span>}
+        {take && <MeasureChips take={take} />}
       </div>
+      {take && <TakeMeasureNote trackId={track.id} take={take} />}
       {like?.origin}
       {take?.movedFrom && <span className="faint small">{movedFromLine(take.movedFrom)}</span>}
       {take && editing ? (

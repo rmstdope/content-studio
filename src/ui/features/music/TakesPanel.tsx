@@ -12,6 +12,9 @@ import {
   nowhereLine,
 } from '../../../core/musicMove'
 import { shortTitle } from '../../../core/title'
+import { MEASURE_TOOLS_MISSING_LINE, bestFitOrder } from '../../../core/musicMeasure'
+import { useTakeOrder } from '../../takeOrder'
+import { MeasureChips, OrderSwitch, TakeMeasureNote } from './TakeMeasure'
 import {
   MAX_TAKES_AT_ONCE,
   type MakingView,
@@ -118,6 +121,7 @@ export function TakesPanel({
   const accept = useAcceptTrackChange(trackId)
   const actions = useTrackActionsState()
   const player = useClipPlayer()
+  const [order, setOrder] = useTakeOrder()
   const view = takes.data
   const making = useMusicMaking().data ?? {}
   // The take the Move… dialog is open for, and where the last move went; neither outlives the page.
@@ -186,8 +190,9 @@ export function TakesPanel({
   // The chosen take is shown above, in the game's block; the cards are the others.
   // While the lock cannot be read no take is known to be in the game: every take is a card.
   const inGame = view.chosen.known ? view.chosen.take : null
-  const others = view.takes.filter((take) => take.n !== inGame)
-  const hasChosen = others.length < view.takes.length
+  const unsorted = view.takes.filter((take) => take.n !== inGame)
+  const others = order === 'fit' ? bestFitOrder(unsorted) : unsorted
+  const hasChosen = unsorted.length < view.takes.length
   const none = !others.length && !view.making.length
   const model = picked ?? view.defaultModel
   const here = view.models.find((m) => m.id === model)?.installed ?? false
@@ -533,6 +538,7 @@ export function TakesPanel({
             error: stop.error,
           }}
           make={{ result, error: make.error }}
+          order={!none && <OrderSwitch order={order} onChange={setOrder} />}
         >
           {!none && (
             <>
@@ -587,6 +593,11 @@ export function TakesPanel({
           <span className="takes-missing small">
             Choosing, dropping, moving, trimming and fading wait until the music lock can be read.
             You can still listen and make more takes.
+          </span>
+        )}
+        {!none && view.meter && (
+          <span className="takes-missing small" role="status">
+            {MEASURE_TOOLS_MISSING_LINE}
           </span>
         )}
         {!none && missing}
@@ -740,10 +751,12 @@ function TakeCard({
         <TrimmedTag take={take} />
         {editing && <span className="chip chip-fade">fading</span>}
         {take.earlier && <span className="faint small">earlier brief</span>}
+        <MeasureChips take={take} />
       </div>
       {like.origin}
       {take.movedFrom && <span className="faint small">{movedFromLine(take.movedFrom)}</span>}
       <span className="faint small">{take.model}</span>
+      <TakeMeasureNote trackId={trackId} take={take} />
       {editing ? (
         <FadesEditor
           trackId={trackId}

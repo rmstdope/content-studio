@@ -14,6 +14,7 @@ import { Failure } from './Failure'
 export function TakesHead({
   stop,
   make,
+  order,
   children,
 }: {
   stop: {
@@ -31,6 +32,8 @@ export function TakesHead({
     result: { ok: boolean; problems?: Problem[]; message?: string } | undefined
     error: Error | null
   }
+  /** The Order switch, between the heading and the controls; none where takes have no order to choose. */
+  order?: ReactNode
   /** The menus and Make; false while the empty state below holds them. */
   children: ReactNode
 }) {
@@ -39,6 +42,7 @@ export function TakesHead({
     <>
       <div className="takes-head">
         <h2>Takes</h2>
+        {order}
         {children && (
           <div className="takes-controls">
             {stop.making && (
