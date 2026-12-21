@@ -1,0 +1,591 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      What opens under a weak line when you press its reason? · Catching lines in the wrong voice or
+      at the wrong speed
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .st {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        padding: 16px;
+        border-radius: 12px;
+      }
+      .st .muted {
+        color: #a9b0bd;
+      }
+      .st .mono {
+        font-family: ui-monospace, Menlo, monospace;
+      }
+      .st table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .st td,
+      .st th {
+        padding: 10px 8px;
+        border-bottom: 1px solid #181b22;
+        vertical-align: top;
+        text-align: left;
+      }
+      .st th {
+        color: #8a91a0;
+        font-weight: 500;
+        font-size: 12px;
+      }
+      .st .pill {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 2px 9px;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .st .weak {
+        color: #ff94a8;
+        background: #2e1720;
+      }
+      .st .ok {
+        color: #3ddc97;
+        background: #10291f;
+      }
+      .st .stale {
+        color: #ffc24b;
+        background: #2d2412;
+      }
+      .st .who {
+        font-size: 12px;
+        color: #c7ccd6;
+      }
+      .st .why {
+        display: block;
+        color: #ff94a8;
+        font-size: 13px;
+        margin-top: 3px;
+      }
+      .st .why button {
+        all: unset;
+        cursor: pointer;
+        text-decoration: underline dotted;
+        text-underline-offset: 3px;
+      }
+      .st .btn {
+        display: inline-block;
+        border: 1px solid rgb(255 255 255/11%);
+        background: #191c24;
+        color: #eceef3;
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-size: 13px;
+        margin: 2px 0 2px 4px;
+        white-space: nowrap;
+      }
+      .st .btn.p {
+        background: #ff6b2c;
+        color: #1a0a02;
+        border-color: #ff6b2c;
+        font-weight: 600;
+      }
+      .st .open {
+        background: #0d0f14;
+        border: 1px solid rgb(255 255 255/7%);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin: 4px 0;
+      }
+      .st .chk {
+        display: grid;
+        grid-template-columns: 70px minmax(0, 1fr);
+        gap: 4px 12px;
+        padding: 8px 0;
+        border-top: 1px solid #181b22;
+      }
+      .st .chk:first-child {
+        border-top: 0;
+      }
+      .st .chk b {
+        font-weight: 600;
+        color: #c7ccd6;
+      }
+      .st .bad {
+        color: #ff94a8;
+      }
+      .st .good {
+        color: #3ddc97;
+      }
+      .st .soft {
+        color: #c7ccd6;
+      }
+      .st .play {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-size: 13px;
+        margin: 4px 6px 0 0;
+        background: #191c24;
+      }
+      .st .bar {
+        position: relative;
+        height: 14px;
+        border-radius: 7px;
+        background: rgb(255 255 255/7%);
+        margin: 6px 0 2px;
+      }
+      .st .band {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: #10291f;
+        border: 1px solid rgb(61 220 151/30%);
+        border-radius: 7px;
+      }
+      .st .dot {
+        position: absolute;
+        top: -3px;
+        width: 10px;
+        height: 18px;
+        border-radius: 5px;
+        margin-left: -5px;
+      }
+      .st .scale {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        color: #8a91a0;
+      }
+      .st .panel {
+        background: rgb(255 255 255/3.5%);
+        border: 1px solid rgb(255 255 255/8%);
+        border-radius: 14px;
+        padding: 12px 14px;
+        margin-bottom: 10px;
+      }
+      .st .lab {
+        font-size: 11px;
+        color: #8a91a0;
+        text-transform: none;
+      }
+      .st ul {
+        margin: 6px 0 0;
+        padding-left: 18px;
+      }
+      .st .check {
+        display: flex;
+        gap: 8px;
+        align-items: baseline;
+      }
+      .st .tabs span {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-size: 13px;
+        margin-right: 4px;
+        background: #191c24;
+      }
+      .st .tabs span.on {
+        background: #20242e;
+        outline: 1px solid rgb(255 255 255/11%);
+      }
+      @media (max-width: 600px) {
+        .st td:nth-child(3),
+        .st th:nth-child(3) {
+          display: none;
+        }
+        .st .chk {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Catching lines in the wrong voice or at the wrong speed</div>
+        <h1 class="ux-heading">What opens under a weak line when you press its reason?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — The three checks in words<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Each check as a bar
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — The three checks in words<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">a little more to read, but no chart to learn</p>
+          <p class="ux-why">
+            Recommended: Says what is wrong in a sentence, and the numbers back it up for anyone who
+            wants them.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="st">
+            <table>
+              <tr>
+                <th style="width: 70px">Status</th>
+                <th>Line</th>
+                <th style="width: 60px">Heard</th>
+                <th style="width: 200px"></th>
+              </tr>
+              <tr>
+                <td><span class="pill weak">Weak</span></td>
+                <td>
+                  <span class="who">Malakar · act4-02c2</span><br />I am sorry. Tell them— no. They
+                  know.<span class="why"><button>slower than Malakar usually speaks</button></span>
+                </td>
+                <td class="mono">100%</td>
+                <td style="text-align: right">
+                  <span class="btn">Takes</span><span class="btn">Retake</span
+                  ><span class="btn">Accept</span>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="pill weak">Weak</span></td>
+                <td>
+                  <span class="who">Mira · act4-1db3</span><br />I heard you. Up there, in the dark.
+                  I said we&rsquo;d hear, and I did.<span class="why"
+                    ><button>doesn&rsquo;t sound like Mira&rsquo;s cast voice</button></span
+                  >
+                  <div class="open">
+                    <div class="chk">
+                      <b>Voice</b>
+                      <div>
+                        <span class="bad">Doesn&rsquo;t sound like Mira&rsquo;s cast voice.</span>
+                        <span class="muted">61% alike; her other lines are 84% to 93%.</span
+                        ><br /><span class="play">▶ This line</span
+                        ><span class="play">▶ Mira&rsquo;s cast voice</span>
+                      </div>
+                    </div>
+                    <div class="chk">
+                      <b>Pace</b>
+                      <div class="soft">As Mira usually speaks.</div>
+                    </div>
+                    <div class="chk">
+                      <b>Words</b>
+                      <div class="soft">All heard.</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="mono">100%</td>
+                <td style="text-align: right">
+                  <span class="btn">Takes</span><span class="btn">Retake</span
+                  ><span class="btn">Accept</span>
+                </td>
+              </tr>
+            </table>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Each check as a bar</h2>
+          <p class="ux-cost">
+            shows at a glance how far off it is, but it is one more picture to learn to read
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="st">
+            <table>
+              <tr>
+                <th style="width: 70px">Status</th>
+                <th>Line</th>
+                <th style="width: 60px">Heard</th>
+                <th style="width: 200px"></th>
+              </tr>
+              <tr>
+                <td><span class="pill weak">Weak</span></td>
+                <td>
+                  <span class="who">Malakar · act4-02c2</span><br />I am sorry. Tell them— no. They
+                  know.<span class="why"><button>slower than Malakar usually speaks</button></span>
+                </td>
+                <td class="mono">100%</td>
+                <td style="text-align: right">
+                  <span class="btn">Takes</span><span class="btn">Retake</span
+                  ><span class="btn">Accept</span>
+                </td>
+              </tr>
+              <tr>
+                <td><span class="pill weak">Weak</span></td>
+                <td>
+                  <span class="who">Mira · act4-1db3</span><br />I heard you. Up there, in the dark.
+                  I said we&rsquo;d hear, and I did.<span class="why"
+                    ><button>doesn&rsquo;t sound like Mira&rsquo;s cast voice</button></span
+                  >
+                  <div class="open">
+                    <div class="chk">
+                      <b>Voice</b>
+                      <div>
+                        <span class="bad">Doesn&rsquo;t sound like Mira&rsquo;s cast voice.</span>
+                        <div class="bar">
+                          <div class="band" style="left: 70%; right: 5%"></div>
+                          <div class="dot" style="left: 52%; background: #ff94a8"></div>
+                        </div>
+                        <div class="scale">
+                          <span>unlike</span><span>her other lines</span><span>alike</span>
+                        </div>
+                        <span class="play">▶ This line</span
+                        ><span class="play">▶ Mira&rsquo;s cast voice</span>
+                      </div>
+                    </div>
+                    <div class="chk">
+                      <b>Pace</b>
+                      <div>
+                        <span class="soft">As Mira usually speaks.</span>
+                        <div class="bar">
+                          <div class="band" style="left: 30%; right: 35%"></div>
+                          <div class="dot" style="left: 47%; background: #3ddc97"></div>
+                        </div>
+                        <div class="scale">
+                          <span>faster</span><span>her usual</span><span>slower</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="chk">
+                      <b>Words</b>
+                      <div class="soft">All heard.</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="mono">100%</td>
+                <td style="text-align: right">
+                  <span class="btn">Takes</span><span class="btn">Retake</span
+                  ><span class="btn">Accept</span>
+                </td>
+              </tr>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>

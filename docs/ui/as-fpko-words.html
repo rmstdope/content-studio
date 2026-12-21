@@ -1,0 +1,581 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The words, exactly · Catching lines in the wrong voice or at the wrong speed</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Catching lines in the wrong voice or at the wrong speed</div>
+        <h1 class="ux-heading">The words, exactly</h1>
+      </header>
+      <div class="ux-intro">
+        <h2 class="ux-name">Everywhere the new checks show up besides the line itself</h2>
+      </div>
+      <div class="ux-draw">
+        <style>
+          .st {
+            background: #06070c;
+            color: #eceef3;
+            font:
+              14px/1.45 system-ui,
+              sans-serif;
+            padding: 16px;
+            border-radius: 12px;
+          }
+          .st .muted {
+            color: #a9b0bd;
+          }
+          .st .mono {
+            font-family: ui-monospace, Menlo, monospace;
+          }
+          .st table {
+            width: 100%;
+            border-collapse: collapse;
+          }
+          .st td,
+          .st th {
+            padding: 10px 8px;
+            border-bottom: 1px solid #181b22;
+            vertical-align: top;
+            text-align: left;
+          }
+          .st th {
+            color: #8a91a0;
+            font-weight: 500;
+            font-size: 12px;
+          }
+          .st .pill {
+            display: inline-block;
+            border-radius: 999px;
+            padding: 2px 9px;
+            font-size: 12px;
+            font-weight: 600;
+          }
+          .st .weak {
+            color: #ff94a8;
+            background: #2e1720;
+          }
+          .st .ok {
+            color: #3ddc97;
+            background: #10291f;
+          }
+          .st .stale {
+            color: #ffc24b;
+            background: #2d2412;
+          }
+          .st .who {
+            font-size: 12px;
+            color: #c7ccd6;
+          }
+          .st .why {
+            display: block;
+            color: #ff94a8;
+            font-size: 13px;
+            margin-top: 3px;
+          }
+          .st .why button {
+            all: unset;
+            cursor: pointer;
+            text-decoration: underline dotted;
+            text-underline-offset: 3px;
+          }
+          .st .btn {
+            display: inline-block;
+            border: 1px solid rgb(255 255 255/11%);
+            background: #191c24;
+            color: #eceef3;
+            border-radius: 8px;
+            padding: 5px 10px;
+            font-size: 13px;
+            margin: 2px 0 2px 4px;
+            white-space: nowrap;
+          }
+          .st .btn.p {
+            background: #ff6b2c;
+            color: #1a0a02;
+            border-color: #ff6b2c;
+            font-weight: 600;
+          }
+          .st .open {
+            background: #0d0f14;
+            border: 1px solid rgb(255 255 255/7%);
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin: 4px 0;
+          }
+          .st .chk {
+            display: grid;
+            grid-template-columns: 70px minmax(0, 1fr);
+            gap: 4px 12px;
+            padding: 8px 0;
+            border-top: 1px solid #181b22;
+          }
+          .st .chk:first-child {
+            border-top: 0;
+          }
+          .st .chk b {
+            font-weight: 600;
+            color: #c7ccd6;
+          }
+          .st .bad {
+            color: #ff94a8;
+          }
+          .st .good {
+            color: #3ddc97;
+          }
+          .st .soft {
+            color: #c7ccd6;
+          }
+          .st .play {
+            display: inline-flex;
+            gap: 6px;
+            align-items: center;
+            border: 1px solid rgb(255 255 255/11%);
+            border-radius: 999px;
+            padding: 3px 10px;
+            font-size: 13px;
+            margin: 4px 6px 0 0;
+            background: #191c24;
+          }
+          .st .bar {
+            position: relative;
+            height: 14px;
+            border-radius: 7px;
+            background: rgb(255 255 255/7%);
+            margin: 6px 0 2px;
+          }
+          .st .band {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            background: #10291f;
+            border: 1px solid rgb(61 220 151/30%);
+            border-radius: 7px;
+          }
+          .st .dot {
+            position: absolute;
+            top: -3px;
+            width: 10px;
+            height: 18px;
+            border-radius: 5px;
+            margin-left: -5px;
+          }
+          .st .scale {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #8a91a0;
+          }
+          .st .panel {
+            background: rgb(255 255 255/3.5%);
+            border: 1px solid rgb(255 255 255/8%);
+            border-radius: 14px;
+            padding: 12px 14px;
+            margin-bottom: 10px;
+          }
+          .st .lab {
+            font-size: 11px;
+            color: #8a91a0;
+            text-transform: none;
+          }
+          .st ul {
+            margin: 6px 0 0;
+            padding-left: 18px;
+          }
+          .st .check {
+            display: flex;
+            gap: 8px;
+            align-items: baseline;
+          }
+          .st .tabs span {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-right: 4px;
+            background: #191c24;
+          }
+          .st .tabs span.on {
+            background: #20242e;
+            outline: 1px solid rgb(255 255 255/11%);
+          }
+          @media (max-width: 600px) {
+            .st td:nth-child(3),
+            .st th:nth-child(3) {
+              display: none;
+            }
+            .st .chk {
+              grid-template-columns: 1fr;
+            }
+          }
+        </style>
+        <style>
+          .st mark {
+            background: #2e1720;
+            color: #ff94a8;
+            border-radius: 3px;
+            padding: 0 2px;
+          }
+          .st dl {
+            margin: 0;
+          }
+          .st .cmp {
+            display: grid;
+            grid-template-columns: 110px minmax(0, 1fr);
+            gap: 4px 10px;
+            margin-top: 6px;
+            font-size: 13px;
+          }
+          .st .cmp dt {
+            color: #8a91a0;
+          }
+          .st .cmp dd {
+            margin: 0;
+          }
+          .st .ok-acc {
+            display: block;
+            color: #a9b0bd;
+            font-size: 13px;
+            margin-top: 3px;
+          }
+          .st .spin {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border: 2px solid #a9b0bd;
+            border-right-color: transparent;
+            border-radius: 50%;
+            margin-right: 6px;
+          }
+        </style>
+        <div class="st">
+          <p class="lab">Generate panel, with weak lines and voices never checked</p>
+          <div class="panel">
+            <span class="lab">Generate · Act 4</span><br /><strong>Nothing to record</strong>
+            <div class="check" style="margin-top: 8px">
+              <input type="checkbox" /> Also retake 7 weak lines (too few words heard, or not like
+              their cast voice or pace)
+            </div>
+            <div class="check" style="margin-top: 10px">
+              <span class="muted"
+                >812 lines whose voice was never checked. Checking compares each with its cast
+                voice, without new audio.</span
+              ><span class="btn">Check 812 voices</span>
+            </div>
+            <div class="check" style="margin-top: 10px">
+              <span class="muted"
+                >7 weak lines, final ones included. Checking again checks their voice, pace and
+                words with today&rsquo;s rules, without new audio; lines that pass are weak no
+                longer.</span
+              ><span class="btn">Check 7 weak lines again</span>
+            </div>
+            <span class="muted" style="display: block; margin-top: 8px; font-size: 12px"
+              >s2.1-pro-free · 3.1 KB of text · free · each take checked for its words with Whisper,
+              its voice and its pace, up to 3 takes a line · files are written in place; commit them
+              when you are happy</span
+            >
+          </div>
+          <p class="lab">While the voices are checked, and after</p>
+          <div class="panel">
+            <strong>Checking voices · 120 of 812</strong> <span class="btn">Cancel</span><br /><span
+              class="muted"
+              >Checking act4-0a1f, act4-0a22</span
+            >
+          </div>
+          <div class="panel">
+            <strong>Checked voices</strong> <span class="btn">Close</span><br /><span class="muted"
+              >812 voices checked · 3 not like their cast voice</span
+            >
+          </div>
+          <p class="lab">A line&rsquo;s extra takes (Takes)</p>
+          <div class="panel">
+            <div style="overflow-x: auto">
+              <table>
+                <tr>
+                  <th></th>
+                  <th>Length</th>
+                  <th>Heard</th>
+                  <th>Voice</th>
+                  <th>Pace</th>
+                  <th>Made</th>
+                  <th></th>
+                </tr>
+                <tr>
+                  <td>▶</td>
+                  <td class="mono">4.9s</td>
+                  <td class="mono">100%</td>
+                  <td class="mono">88%</td>
+                  <td class="mono bad">1.8×</td>
+                  <td class="muted">21/12/2026, 10:02</td>
+                  <td><span class="btn">Use this take</span><span class="btn">Drop</span></td>
+                </tr>
+                <tr>
+                  <td>▶</td>
+                  <td class="mono">3.0s</td>
+                  <td class="mono">100%</td>
+                  <td class="mono">86%</td>
+                  <td class="mono">1.1×</td>
+                  <td class="muted">21/12/2026, 10:04</td>
+                  <td><span class="btn">Use this take</span><span class="btn">Drop</span></td>
+                </tr>
+              </table>
+            </div>
+            <span class="muted" style="font-size: 12px"
+              >Hovering: Heard “Share of the words Whisper heard” · Voice “How alike the take sounds
+              to the cast voice” · Pace “How long the take is against the character&rsquo;s usual
+              pace: 1× is usual”</span
+            >
+          </div>
+          <p class="lab">Settings page, Narration · Generate, beside Words heard</p>
+          <div class="panel">
+            <div class="chk">
+              <b>Words heard</b>
+              <div class="soft">
+                The share of a line&rsquo;s words Whisper must hear for a take to pass.
+                <span class="muted">90%</span>
+              </div>
+            </div>
+            <div class="chk">
+              <b>Voice alike</b>
+              <div class="soft">
+                How alike a take must sound to the character&rsquo;s cast voice to pass.
+                <span class="muted">75%</span>
+              </div>
+            </div>
+            <div class="chk">
+              <b>Pace</b>
+              <div class="soft">
+                How many times slower or faster than the character usually speaks a take may be and
+                still pass. <span class="muted">1.5</span>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <span class="lab">Changing Voice alike to 80%</span><br /><strong
+              >12 lines will show as not like their cast voice</strong
+            >, instead of 3 now. Nothing is made again; you choose what to record again.<br /><span
+              class="muted"
+              >After saving: Saved · 12 lines now not like their cast voice</span
+            >
+          </div>
+          <div class="panel">
+            <span class="lab">Changing Pace to 1.3</span><br /><strong
+              >31 lines will show as too slow or too fast</strong
+            >, instead of 7 now. Nothing is made again; you choose what to record again.<br /><span
+              class="muted"
+              >After saving: Saved · 31 lines now too slow or too fast</span
+            >
+          </div>
+          <p class="lab">Under the lines table, and the hover texts</p>
+          <div class="panel">
+            <span class="muted">On a row: … · <b>h</b> the checks · …</span><br />
+            <span class="muted" style="font-size: 12px"
+              >Heard number: “Open the checks: voice, pace and words” · Accept: “Keep this take as
+              it is: the line no longer shows as weak, until it is recorded again” · Check again:
+              “Check this take&rsquo;s voice, pace and words again with today&rsquo;s rules, without
+              recording anything”</span
+            >
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
