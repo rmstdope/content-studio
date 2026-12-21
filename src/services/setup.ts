@@ -13,6 +13,7 @@ import type { LookSize } from '../core/imageLook'
 import { takeSize } from '../core/imageTakes'
 import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
 import { missingUpscaler, UPSCALER_DIR } from './upscaler'
+import { sharedChecker } from './takeChecker'
 import { createImageHealth, type ImageHealthStore } from './imageHealth'
 import { readImages } from './imageLists'
 import { HUB_DIR } from './hubCache'
@@ -87,6 +88,8 @@ export async function checkSetup(
   },
   /** The folder of the upscaler's weights. */
   upscalerDir: string = UPSCALER_DIR,
+  /** Whether the checking model that marks takes is on this computer. */
+  checkerReady: () => boolean = () => sharedChecker().ready().ok,
 ): Promise<SetupResult> {
   const opened = await openProject(projectFile)
   if (!opened.ok) return opened
@@ -124,7 +127,7 @@ export async function checkSetup(
         }
       : null,
     images: project.images
-      ? await imageFacts(projectFile, project, images, health, upscalerDir)
+      ? await imageFacts(projectFile, project, images, health, upscalerDir, checkerReady)
       : null,
     effects: await effectFacts(projectFile, project, machine, effectHealth, effectModels),
     elevenlabs: elevenAnswer,
@@ -139,6 +142,7 @@ async function imageFacts(
   images: Pick<ImageGenerator, 'installed' | 'ready' | 'download'>,
   health: Pick<ImageHealthStore, 'read'>,
   upscalerDir: string,
+  checkerReady: () => boolean,
 ): Promise<NonNullable<SetupFacts['images']>> {
   const failures = await health.read(projectFile)
   const lists = await readImages(dirname(projectFile), project, [])
@@ -172,6 +176,7 @@ async function imageFacts(
     upscaler: upscalerNeeded(rows, project.images?.takeSize?.longSide).filter(
       (factor) => missingUpscaler(upscalerDir, factor) !== null,
     ),
+    ...(checkerReady() ? {} : { checkerMissing: true as const }),
   }
 }
 

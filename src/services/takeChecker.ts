@@ -3,7 +3,13 @@ import { rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MFLUX_NEEDS } from '../core/hubDownload'
-import { checkPrompt, parseFinding, type Finding } from '../core/takeChecks'
+import {
+  CHECKER_DOWNLOAD,
+  CHECKER_REPO,
+  checkPrompt,
+  parseFinding,
+  type Finding,
+} from '../core/takeChecks'
 import { onGpuFree } from './gpu'
 import { hubDownload, HUB_DIR } from './hubCache'
 import { createLineWorker } from './lineWorker'
@@ -15,12 +21,6 @@ export interface TakeChecker {
   /** What the check finds on `png`, painted from `words`. Rejects with the sentence saying why it cannot. */
   check(png: Uint8Array, words: string): Promise<Finding>
 }
-
-/** The checking model: Qwen2.5-VL-7B-Instruct, 4-bit for MLX (Apache-2.0, 5.6 GB on disk). */
-export const CHECKER_REPO = 'mlx-community/Qwen2.5-VL-7B-Instruct-4bit'
-
-/** The command that downloads the checking model, once. */
-export const CHECKER_DOWNLOAD = `hf download ${CHECKER_REPO}`
 
 /** The worker script, run with uv (which installs mlx-vlm the first time). */
 export const CHECK_WORKER = join(import.meta.dir, '../../worker/check_take.py')

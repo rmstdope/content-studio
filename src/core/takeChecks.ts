@@ -29,6 +29,12 @@ export type CheckView =
   | { state: 'failed'; message: string }
   | { state: 'found'; finds: Find[]; waved: boolean }
 
+/** The checking model: Qwen2.5-VL-7B-Instruct, 4-bit for MLX (Apache-2.0, 5.6 GB on disk). */
+export const CHECKER_REPO = 'mlx-community/Qwen2.5-VL-7B-Instruct-4bit'
+
+/** The command that downloads the checking model, once. */
+export const CHECKER_DOWNLOAD = `uvx --from huggingface_hub hf download ${CHECKER_REPO}`
+
 /** The amber line in Make takes while the checking model is not on this computer. */
 export const CHECKER_MISSING_LINE =
   'Takes aren’t checked for lettering, frames and missing things: the checking model isn’t on this computer. Setup says how to download it.'

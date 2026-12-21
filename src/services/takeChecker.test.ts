@@ -2,7 +2,8 @@ import { afterAll, describe, expect, it } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { CHECKER_REPO, createMlxChecker } from './takeChecker'
+import { CHECKER_REPO } from '../core/takeChecks'
+import { createMlxChecker } from './takeChecker'
 import { createFakeChecker } from './takeCheckerFake'
 
 const fake = join(import.meta.dir, '../../test/fixtures/fake-checker.ts')

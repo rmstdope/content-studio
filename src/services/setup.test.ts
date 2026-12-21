@@ -1,3 +1,4 @@
+import { CHECKER_DOWNLOAD } from '../core/takeChecks'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { describe, expect, it } from 'bun:test'
@@ -323,10 +324,40 @@ describe('checkSetup of the image models', () => {
       undefined,
       noAccount,
       { installed: here, ready: () => mfluxReady(machine), ...(download ? { download } : {}) },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => true,
     )
     if (!result.ok) throw new Error('expected checks')
     return result.checks.find((c) => c.id === 'imageModels')!
   }
+
+  it('is a problem, with the download, while the checking model that marks takes is not here', async () => {
+    const root = tempRepo({ 'content-studio.json': projectJson({ images: imagesSection }) })
+    const result = await checkSetup(
+      join(root, 'content-studio.json'),
+      credit,
+      mac,
+      {},
+      undefined,
+      noAccount,
+      { installed: () => true, ready: () => mfluxReady(mac) },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => false,
+    )
+    if (!result.ok) throw new Error('expected checks')
+    const row = result.checks.find((c) => c.id === 'imageModels')!
+    expect(row.state).toBe('problem')
+    expect(row.detail).toBe(
+      'The checking model for lettering, frames and missing things is not on this computer.',
+    )
+    expect(row.steps!.list.at(-1)!.commands).toEqual([CHECKER_DOWNLOAD])
+  })
 
   it('finds which models are missing and whether mflux can run', async () => {
     expect(await check(imagesSection, mac, () => true)).toMatchObject({ state: 'ok' })
@@ -538,6 +569,7 @@ describe('checkSetup and the upscaler', () => {
       undefined,
       undefined,
       join(root, 'upscaler'),
+      () => true,
     )
     if (!result.ok) throw new Error('expected checks')
     return result.checks.find((c) => c.id === 'imageModels')!
