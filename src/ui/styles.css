@@ -8021,3 +8021,66 @@ textarea[aria-disabled='true'][data-why] {
 }
 
 /* ===== End of the sections ===== */
+
+/* The checks under a line: voice, pace and words in words. */
+.line-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.check-row {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 4px 12px;
+}
+.check-row dt {
+  color: var(--muted);
+  font-size: 12px;
+  padding-top: 1px;
+}
+.check-row dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 0;
+}
+.check-weak .check-sentence {
+  color: var(--status-weak);
+}
+.check-muted .check-sentence {
+  color: var(--muted);
+}
+.check-plays {
+  display: flex;
+  gap: 8px;
+  flex-basis: 100%;
+  margin-top: 4px;
+}
+.check-row .heard-compare {
+  flex-basis: 100%;
+  margin-top: 4px;
+}
+@container panel (max-width: 700px) {
+  .check-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.reason-btn {
+  font: inherit;
+  font-size: 12px;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.reason-btn[aria-expanded='true'] {
+  text-decoration-style: solid;
+}
