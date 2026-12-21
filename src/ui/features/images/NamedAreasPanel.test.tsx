@@ -1715,3 +1715,46 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     expect(puts).toEqual([])
   })
 })
+
+describe('an area boxed on the worn edge that was cut off', () => {
+  const words =
+    'Boxed on the worn edge that was cut off, so the game does not use it now. Place it here, or press Keep the edges on Make to bring it back.'
+  const lines = (host: HTMLElement) =>
+    [...host.querySelectorAll('.place-again-line')].map((l) => l.textContent)
+  const chips = (host: HTMLElement) => rows(host).map((r) => r.querySelector('.chip')?.textContent)
+
+  it('reads Place again, with the agreed line once above the list', async () => {
+    const { host } = await render([
+      area('a', { onCutEdge: true }),
+      area('b', { onCutEdge: true }),
+      area('c'),
+    ])
+    expect(chips(host)).toEqual(['Place again', 'Place again', 'To place'])
+    expect(lines(host)).toEqual([words])
+    const line = host.querySelector('.place-again-line')!
+    expect(line.nextElementSibling?.classList.contains('named-areas-bar')).toBe(true)
+  })
+
+  it('is not said to be on another take, though it has a box there too', async () => {
+    const box = { x: 10, y: 10, width: 40, height: 30 }
+    const { host } = await render(
+      [
+        area('a', { onCutEdge: true, elsewhere: [1], boxes: { 1: box } }),
+        area('b', { elsewhere: [3], boxes: { 3: box } }),
+      ],
+      { chosenTake: 4 },
+    )
+    expect(lines(host)).toEqual([
+      words,
+      'Placed on take 3 of the image, so the game does not use it now. Place it here, or choose take 3 again to bring it back.',
+    ])
+  })
+
+  it('takes the line away as soon as the area is placed', async () => {
+    const { host, stage } = await render([area('a', { onCutEdge: true })])
+    expect(lines(host)).toEqual([words])
+    await drag(stage!, [20, 30], [120, 90])
+    expect(lines(host)).toEqual([])
+    expect(chips(host)).toEqual(['Placed'])
+  })
+})

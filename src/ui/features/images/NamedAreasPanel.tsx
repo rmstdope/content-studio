@@ -42,6 +42,7 @@ import {
   areaSaveFailedText,
   areaTagText,
   areasCountText,
+  CUT_EDGE_LINE,
   placeAgainLine,
 } from '../../imagesText'
 import { unlessStopped, useClearedStoppedLine } from '../../studioStopped'
@@ -263,8 +264,12 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
     return { ...area, placed: box !== null, box }
   })
   const placedCount = areas.filter((area) => area.placed).length
+  // The areas boxed on the take in the game's worn edge that is cut off now: their own line.
+  const onCutEdge = areas.filter((a) => !a.placed && a.onCutEdge)
   // The areas placed on another take and not on the one in the game, and the takes still there.
-  const again = areas.filter((a) => !a.placed && (a.elsewhere.length > 0 || a.elsewhereGone))
+  const again = areas.filter(
+    (a) => !a.placed && !a.onCutEdge && (a.elsewhere.length > 0 || a.elsewhereGone),
+  )
   const againTakes = [...new Set(again.flatMap((a) => a.elsewhere))].sort((a, b) => a - b)
   const current = areas.find((area) => area.id === selected) ?? null
 
@@ -610,6 +615,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
         <h2>Named areas</h2>
         <span className="muted"> · {areasCountText(placedCount, areas.length)}</span>
       </div>
+      {onCutEdge.length > 0 && <p className="place-again-line">{CUT_EDGE_LINE}</p>}
       {again.length > 0 && (
         <p className="place-again-line">{placeAgainLine(againTakes, inGame, again.length)}</p>
       )}
@@ -641,7 +647,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
                   <b>{area.title}</b>
                   {area.placed ? (
                     <span className="chip chip-ok">Placed</span>
-                  ) : area.elsewhere.length > 0 || area.elsewhereGone ? (
+                  ) : area.onCutEdge || area.elsewhere.length > 0 || area.elsewhereGone ? (
                     <span className="chip chip-attention">Place again</span>
                   ) : (
                     <span className="chip chip-attention">To place</span>
