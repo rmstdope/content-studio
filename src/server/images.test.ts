@@ -42,6 +42,7 @@ describe('the images routes', () => {
     fish,
     encode,
     transcriber: null,
+    checker: createFakeChecker(),
   })
   afterAll(() => studio.stop(true))
   const send = (method: string, path: string, body: unknown) =>
@@ -455,6 +456,7 @@ describe('the image takes routes', () => {
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       transcriber: null,
+      checker: createFakeChecker(),
       upscaler: createFakeUpscaler(),
       images: {
         ready: () => ({
@@ -544,6 +546,7 @@ describe('the image fine-tune routes', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
@@ -646,6 +649,7 @@ describe('the image patch routes', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
@@ -724,6 +728,7 @@ describe('the image model routes', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
@@ -808,6 +813,7 @@ describe('the motion renderer route', () => {
     fish,
     encode,
     transcriber: null,
+    checker: createFakeChecker(),
   })
   afterAll(() => studio.stop(true))
 
@@ -819,6 +825,7 @@ describe('the motion renderer route', () => {
       fish,
       encode,
       transcriber: null,
+      checker: createFakeChecker(),
     })
     const answer = await (await fetch(new URL('/api/images/motion', bare.url))).json()
     bare.stop(true)
@@ -862,6 +869,7 @@ describe('the image copy route', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
@@ -953,6 +961,7 @@ describe('the images routes while a fine-tune is put in the game (as-bypv)', () 
     fish,
     encode,
     transcriber: null,
+    checker: createFakeChecker(),
     upscaler: {
       upscale: async (...args) => {
         enlarging = true

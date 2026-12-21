@@ -21,6 +21,10 @@ export function TakeCheckNote({ id, take }: { id: string; take: ImageTakeView })
   const undo = useRef<HTMLButtonElement>(null)
   /** Which button focus is on its way to, once the change has landed. */
   const goTo = useRef<'undo' | 'wave' | null>(null)
+  /** Drops the focus move of a change that was refused or failed: nothing will flip to ask for it. */
+  const clearUnlessDone = (answer: unknown) => {
+    if (!(answer && typeof answer === 'object' && 'ok' in answer && answer.ok)) goTo.current = null
+  }
   const check = take.check
   const waved = check?.state === 'found' && check.waved
   useEffect(() => {
@@ -64,7 +68,7 @@ export function TakeCheckNote({ id, take }: { id: string; take: ImageTakeView })
           {...off(wave.isPending && WAIT)}
           onClick={() => {
             goTo.current = 'wave'
-            wave.mutate({ n: take.n, waved: false })
+            wave.mutate({ n: take.n, waved: false }, { onSettled: clearUnlessDone })
           }}
         >
           Undo
@@ -90,7 +94,7 @@ export function TakeCheckNote({ id, take }: { id: string; take: ImageTakeView })
           {...off(wave.isPending && WAIT)}
           onClick={() => {
             goTo.current = 'undo'
-            wave.mutate({ n: take.n, waved: true })
+            wave.mutate({ n: take.n, waved: true }, { onSettled: clearUnlessDone })
           }}
         >
           Not a problem

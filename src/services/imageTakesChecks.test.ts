@@ -218,6 +218,23 @@ describe('checking takes', () => {
     })
   })
 
+  it('checks a fine-tuned take as a new one, before the takes waiting', async () => {
+    const { takes, file, settled } = setup('a low inn')
+    await takes.make(file, 'inn', { count: 1 })
+    await settled()
+    const added = await takes.addTake(file, 'inn', {
+      png: fakePng(32, 20, 9),
+      model: 'flux2-klein-4b',
+      seed: 9,
+      words: 'Add a lamp',
+      from: 1,
+    })
+    expect(added).toMatchObject({ ok: true })
+    takes.release(file, 'inn', 2)
+    const view = await settled()
+    expect(view.takes.find((t) => t.n === 2)!.check).toMatchObject({ state: 'found' })
+  })
+
   it('checks nothing without a checker', async () => {
     const { takes, file, settled } = setup('a low inn', null)
     await takes.make(file, 'inn', { count: 1 })

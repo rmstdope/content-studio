@@ -369,11 +369,16 @@ export function createImageTakes({
    * Where a take's check stands, for its view; none while the checking model is missing. A take
    * with no result and no place on the list yet (made before the check existed) is put on it.
    */
-  function checkOf(projectFile: string, id: string, take: ImageBoardTake): CheckView | undefined {
+  function checkOf(
+    projectFile: string,
+    id: string,
+    take: ImageBoardTake,
+    off: boolean,
+  ): CheckView | undefined {
     if (take.check) {
       return { state: 'found', finds: findsOf(take.check.found), waved: take.waved === true }
     }
-    if (!checker || checks.unavailable() !== null) return undefined
+    if (off) return undefined
     let standing = checks.standing(projectFile, id, take.n)
     if (standing === null) {
       checks.schedule(projectFile, id, take.n, false)
@@ -987,6 +992,7 @@ export function createImageTakes({
       const lock = await lockNow(found, problems)
       const chosen = lock?.[id]?.take
       const takes: ImageTakeView[] = []
+      const checkerOff = !checker || checks.unavailable() !== null
       let inGame: number | null = null
       for (const take of board.takes) {
         if (!(await Bun.file(resolveInRoot(found.root, pictureOf(id, take.n))).exists())) continue
@@ -1011,7 +1017,7 @@ export function createImageTakes({
             dir: upscalerDir,
           }),
           cropped: isCropped(take, found.row),
-          ...checkField(checkOf(projectFile, id, take)),
+          ...checkField(checkOf(projectFile, id, take, checkerOff)),
           ...(take.fineTunedFrom ? { fineTunedFrom: take.fineTunedFrom } : {}),
           ...(take.copiedFrom
             ? { copiedFrom: { title: take.copiedFrom.title, take: take.copiedFrom.take } }
@@ -1046,7 +1052,7 @@ export function createImageTakes({
               },
         projectModel: found.config.model ?? DEFAULT_IMAGE_MODEL,
         models: models.map((m) => ({ ...m, failed: Boolean(failures[m.id]) })),
-        ...(checker && checks.unavailable() !== null
+        ...(checker && checkerOff
           ? { checker: { ok: false as const, message: checks.unavailable()! } }
           : {}),
         takes,
@@ -1162,6 +1168,10 @@ export function createImageTakes({
           },
         ]
         return { ok: true as const, n }
+      }).then((answer) => {
+        // Once it is on the board, so the check finds it.
+        if ('n' in answer) checks.schedule(found.projectFile, found.id, answer.n, true)
+        return answer
       })
     },
 
