@@ -114,11 +114,12 @@ describe('the marks of the check on a take', () => {
   })
 
   it('shows no chip and a faint line while waiting, checking or with nothing found', () => {
-    for (const [check, line] of [
+    const cases: [CheckView, string][] = [
       [{ state: 'waiting' }, 'Waiting to be checked.'],
       [{ state: 'checking' }, 'Checking…'],
       [{ state: 'found', waved: false, finds: [] }, 'The check found nothing.'],
-    ] as const) {
+    ]
+    for (const [check, line] of cases) {
       const s = show(take(check))
       expect(s.container.querySelectorAll('.chip-warn')).toHaveLength(0)
       expect(s.container.querySelector('.take-check')?.textContent).toBe(line)
