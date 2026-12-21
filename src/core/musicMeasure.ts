@@ -52,7 +52,7 @@ export const MeasureSchema = z.object({
   endsAt: z.number(),
   /** The share of samples at full scale, 0 to 1. */
   clipShare: z.number(),
-  /** How much louder the part crossfaded over a loop's start is than the start, in decibels. */
+  /** How much louder a loop's first seconds (the crossfade) are than its last, in decibels. */
   seamDb: z.number().nullable(),
   brief: MeasureBriefSchema,
 })
@@ -253,17 +253,14 @@ function rms(samples: Int16Array, from: number, to: number): number {
 
 /**
  * What can be told of a take from its sound alone, with no library: where the last sound ends, the
- * share of clipped samples and, for a loop, how much louder the part that is crossfaded over its
- * start (the `blendSeconds` after the cut) is than that start. A take too short to make the loop has no
- * seam figure.
+ * share of clipped samples and, for a loop, how much louder its first `blendSeconds` are than its
+ * last. The stored loop begins with the part of the take after the cut crossfaded in, so a start
+ * that is far louder or quieter than the end (a tail that faded out, or went quiet) is a seam the
+ * ear catches as the loop comes round. A loop shorter than twice that has no seam figure.
  */
 export function measureWav(
   wav: Wav,
-  {
-    seconds,
-    kind,
-    blendSeconds,
-  }: { seconds: number; kind: 'loop' | 'stinger'; blendSeconds: number },
+  { kind, blendSeconds }: { kind: 'loop' | 'stinger'; blendSeconds: number },
 ): { endsAt: number; clipShare: number; seamDb: number | null } {
   if (wav.format.bitsPerSample !== 16) throw new Error('only 16-bit audio can be measured')
   const { channels, sampleRate } = wav.format
@@ -277,29 +274,22 @@ export function measureWav(
   }
   const endsAt = last < 0 ? 0 : (Math.floor(last / channels) + 1) / sampleRate
   let seamDb: number | null = null
-  if (kind === 'loop') {
-    const cut = Math.round(seconds * sampleRate) * channels
-    const blend = Math.round(blendSeconds * sampleRate) * channels
-    if (samples.length >= cut + blend) {
-      const tail = rms(samples, cut, cut + blend)
-      const head = rms(samples, 0, blend)
-      seamDb =
-        tail === 0 && head === 0
-          ? 0
-          : Math.max(-60, Math.min(60, 20 * Math.log10(Math.max(tail, 1) / Math.max(head, 1))))
-    }
+  const blend = Math.round(blendSeconds * sampleRate) * channels
+  if (kind === 'loop' && samples.length >= 2 * blend) {
+    const head = rms(samples, 0, blend)
+    const tail = rms(samples, samples.length - blend, samples.length)
+    seamDb =
+      head === 0 && tail === 0
+        ? 0
+        : Math.max(-60, Math.min(60, 20 * Math.log10(Math.max(head, 1) / Math.max(tail, 1))))
   }
-  return {
-    endsAt,
-    clipShare: samples.length ? clipped / samples.length : 0,
-    seamDb,
-  }
+  return { endsAt, clipShare: samples.length ? clipped / samples.length : 0, seamDb }
 }
 
 /** `measureWav` on the bytes of a WAV file. */
 export function measureWavBytes(
   bytes: Uint8Array,
-  asked: { seconds: number; kind: 'loop' | 'stinger'; blendSeconds: number },
+  asked: { kind: 'loop' | 'stinger'; blendSeconds: number },
 ): ReturnType<typeof measureWav> {
   return measureWav(readWav(bytes), asked)
 }

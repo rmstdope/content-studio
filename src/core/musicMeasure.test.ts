@@ -201,29 +201,22 @@ describe('measureWav', () => {
 
   it('finds where the last sound ends', () => {
     const w = wav(10, (t) => (t < 6 ? tone(t) : 0))
-    expect(measureWav(w, { seconds: 8, kind: 'stinger', blendSeconds: 4 }).endsAt).toBeCloseTo(6, 1)
+    expect(measureWav(w, { kind: 'stinger', blendSeconds: 4 }).endsAt).toBeCloseTo(6, 1)
   })
 
   it('counts the samples at full scale', () => {
     const w = wav(2, (t) => (t < 0.1 ? 32767 : 1000 * Math.sin(t * 100)))
-    expect(measureWav(w, { seconds: 2, kind: 'stinger', blendSeconds: 4 }).clipShare).toBeCloseTo(
-      0.05,
-      2,
-    )
+    expect(measureWav(w, { kind: 'stinger', blendSeconds: 4 }).clipShare).toBeCloseTo(0.05, 2)
   })
 
   it('measures no seam for a stinger, and a smooth one for steady music', () => {
     const w = wav(12, tone)
-    expect(measureWav(w, { seconds: 4, kind: 'stinger', blendSeconds: 4 }).seamDb).toBeNull()
-    expect(
-      Math.abs(measureWav(w, { seconds: 8, kind: 'loop', blendSeconds: 4 }).seamDb!),
-    ).toBeLessThan(3)
+    expect(measureWav(w, { kind: 'stinger', blendSeconds: 4 }).seamDb).toBeNull()
+    expect(Math.abs(measureWav(w, { kind: 'loop', blendSeconds: 4 }).seamDb!)).toBeLessThan(3)
   })
 
-  it('finds a rough seam where the part crossfaded in is far louder than the start', () => {
+  it('finds a rough seam whose start is far quieter than its end', () => {
     const w = wav(12, (t) => tone(t) * (t < 4 ? 0.05 : 1))
-    expect(
-      Math.abs(measureWav(w, { seconds: 8, kind: 'loop', blendSeconds: 4 }).seamDb!),
-    ).toBeGreaterThan(6)
+    expect(Math.abs(measureWav(w, { kind: 'loop', blendSeconds: 4 }).seamDb!)).toBeGreaterThan(6)
   })
 })

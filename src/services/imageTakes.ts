@@ -344,6 +344,7 @@ export function createImageTakes({
   const checks = createTakeChecks({
     checker,
     queue,
+    look: (source: { png: Uint8Array; words: string }) => checker!.check(source.png, source.words),
     async load(projectFile, id, n) {
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return null
@@ -355,7 +356,7 @@ export function createImageTakes({
       if (!(await file.exists())) return null
       return { png: new Uint8Array(await file.arrayBuffer()), words: take.madeFrom.words }
     },
-    async save(projectFile, id, n, finding, words) {
+    async save(projectFile, id, n, finding, { words }) {
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return
       await changeBoard(found, (board) => {
