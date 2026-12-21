@@ -8,94 +8,164 @@ import type { ImageBoardTake } from './imageTakes'
 /** At least this share of a picture's area must stay after the cut, or it is left as made. */
 export const KEEP_AT_LEAST = 0.8
 
-/** A rim thinner than this many pixels is not worth a cut. */
+/** Paper found no deeper than this from the edge, in pixels, is a speck, not a rim. */
 const MIN_RIM = 3
 
-/** How far a line's mean colour may be from the paper's and still be paper (sum of the three channels). */
-const PAPER_DISTANCE = 60
+/** A worn rim is near white (its lightest channel at least this) and pale (channels this close). */
+const RIM = { light: 235, spread: 32 }
 
-/** The paper colour of a picture: the mean of its outermost ring, if that ring is light and pale; else null. */
-function paperOf({ width, height, data }: Pixels): [number, number, number] | null {
-  let r = 0
-  let g = 0
-  let b = 0
-  let n = 0
-  const add = (x: number, y: number) => {
-    const i = (y * width + x) * 4
-    r += data[i]!
-    g += data[i + 1]!
-    b += data[i + 2]!
-    n++
-  }
-  for (let x = 0; x < width; x++) {
-    add(x, 0)
-    add(x, height - 1)
-  }
-  for (let y = 1; y < height - 1; y++) {
-    add(0, y)
-    add(width - 1, y)
-  }
-  const paper: [number, number, number] = [r / n, g / n, b / n]
-  const max = Math.max(...paper)
-  const min = Math.min(...paper)
-  // Light, and not strongly coloured: the colour of paper, not of paint.
-  return max >= 170 && max - min <= 70 ? paper : null
+/** The paper a picture is painted on: darker than the rim can be, and still pale. */
+const PAGE = { light: 190, spread: 45 }
+
+/** A picture whose kept part still has this share of page round its own edge is painted on paper. */
+const PAINTED_ON_PAPER = 0.6
+
+/** How deep the kept part's edge is looked at for page, as a share of its shorter side. */
+const EDGE_DEPTH = 0.04
+
+/** Whether the pixel at byte `i` is at least this light and this pale. */
+function isPale(data: Uint8Array, i: number, { light, spread }: typeof RIM): boolean {
+  const r = data[i]!
+  const g = data[i + 1]!
+  const b = data[i + 2]!
+  const max = Math.max(r, g, b)
+  return max >= light && max - Math.min(r, g, b) <= spread
 }
 
-/** How many lines from one side are paper, `line(i)` giving the mean colour of line i; at most `limit`. */
-function rimOf(
-  paper: [number, number, number],
-  limit: number,
-  line: (i: number) => [number, number, number],
-): number {
-  let depth = 0
-  while (depth < limit) {
-    const [r, g, b] = line(depth)
-    const distance = Math.abs(r - paper[0]) + Math.abs(g - paper[1]) + Math.abs(b - paper[2])
-    if (distance > PAPER_DISTANCE) break
-    depth++
-  }
-  return depth
+/** The pixels beside `at` that are inside the picture. */
+function beside(at: number, width: number, height: number): number[] {
+  const x = at % width
+  const near: number[] = []
+  if (x > 0) near.push(at - 1)
+  if (x < width - 1) near.push(at + 1)
+  if (at >= width) near.push(at - width)
+  if (at < width * (height - 1)) near.push(at + width)
+  return near
 }
 
 /**
- * The part of a picture to keep when paper reaches its edges as a thin rim: the same share cut
- * from every side, so the shape stays. Null when there is no rim worth cutting, or the cut would
- * leave less than `KEEP_AT_LEAST` of the picture (a face fading into the paper, an item on paper).
+ * The near-white pixels joined to the picture's edge, 1 each: the rim, and whatever pale runs into
+ * it. A thread one pixel wide joins nothing: only near white with near white all round it is
+ * followed, and the followed part is then given its own outline back.
+ */
+function paperFromEdges({ width, height, data }: Pixels): Uint8Array {
+  const size = width * height
+  const pale = new Uint8Array(size)
+  for (let at = 0; at < size; at++) pale[at] = isPale(data, at * 4, RIM) ? 1 : 0
+  const solid = new Uint8Array(size)
+  for (let at = 0; at < size; at++)
+    solid[at] = pale[at] && beside(at, width, height).every((n) => pale[n]) ? 1 : 0
+  const followed = new Uint8Array(size)
+  const queue = new Int32Array(size)
+  let end = 0
+  const take = (at: number) => {
+    if (followed[at] || !solid[at]) return
+    followed[at] = 1
+    queue[end++] = at
+  }
+  for (let x = 0; x < width; x++) {
+    take(x)
+    take((height - 1) * width + x)
+  }
+  for (let y = 1; y < height - 1; y++) {
+    take(y * width)
+    take(y * width + width - 1)
+  }
+  for (let next = 0; next < end; next++) beside(queue[next]!, width, height).forEach(take)
+  const paper = followed.slice()
+  for (let next = 0; next < end; next++)
+    for (const n of beside(queue[next]!, width, height)) if (pale[n]) paper[n] = 1
+  return paper
+}
+
+/** Whether any paper lies `MIN_RIM` pixels or more into the picture. */
+function reachesIn(paper: Uint8Array, width: number, height: number): boolean {
+  return paper.some((there, at) => {
+    if (!there) return false
+    const x = at % width
+    const y = (at - x) / width
+    return Math.min(x, y, width - 1 - x, height - 1 - y) >= MIN_RIM - 1
+  })
+}
+
+/**
+ * The largest window of the picture's shape that holds no paper and at least `KEEP_AT_LEAST` of the
+ * picture, as near the middle as it fits; null when there is none.
+ */
+function largestClear(paper: Uint8Array, width: number, height: number): Window | null {
+  // sums[y][x]: how much paper lies above and left of (x, y).
+  const stride = width + 1
+  const sums = new Int32Array(stride * (height + 1))
+  for (let y = 0; y < height; y++) {
+    let row = 0
+    for (let x = 0; x < width; x++) {
+      row += paper[y * width + x]!
+      sums[(y + 1) * stride + x + 1] = sums[y * stride + x + 1]! + row
+    }
+  }
+  const heightAt = (w: number) => Math.round((w * height) / width)
+  const clear = (w: number): Window | null => {
+    const h = heightAt(w)
+    let best: Window | null = null
+    let off = Infinity
+    for (let y = 0; y <= height - h; y++) {
+      for (let x = 0; x <= width - w; x++) {
+        const top = y * stride + x
+        const bottom = (y + h) * stride + x
+        if (sums[bottom + w]! - sums[bottom]! - sums[top + w]! + sums[top]! !== 0) continue
+        const far = (x - (width - w) / 2) ** 2 + (y - (height - h) / 2) ** 2
+        if (far < off) {
+          off = far
+          best = { x, y, width: w, height: h }
+        }
+      }
+    }
+    return best
+  }
+  let low = Math.floor(width * Math.sqrt(KEEP_AT_LEAST))
+  while (low * heightAt(low) < KEEP_AT_LEAST * width * height) low++
+  // A window that fits means every smaller one does, so the widest is found by halving.
+  let high = width
+  let best: Window | null = null
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2)
+    const found = clear(middle)
+    if (found) {
+      best = found
+      low = middle + 1
+    } else high = middle - 1
+  }
+  return best
+}
+
+/** The share of the window's own outer edge that is page. */
+function pageShare({ width, data }: Pixels, window: Window): number {
+  const depth = Math.max(MIN_RIM, Math.round(Math.min(window.width, window.height) * EDGE_DEPTH))
+  let page = 0
+  let all = 0
+  for (let y = 0; y < window.height; y++) {
+    for (let x = 0; x < window.width; x++) {
+      if (Math.min(x, y, window.width - 1 - x, window.height - 1 - y) >= depth) continue
+      all++
+      if (isPale(data, ((window.y + y) * width + window.x + x) * 4, PAGE)) page++
+    }
+  }
+  return page / all
+}
+
+/**
+ * The part of a picture to keep when paper reaches its edges as a thin rim: the largest window of
+ * the picture's shape without it, so the shape stays. The rim is ragged and mostly in the corners,
+ * so it is followed pixel by pixel from the edges. Null when there is no rim worth cutting, when
+ * the cut would leave less than `KEEP_AT_LEAST` of the picture (a face fading into the paper, a
+ * pale sky running into the rim), or when the picture is painted on paper (an item).
  */
 export function findWornEdges(pixels: Pixels): Window | null {
-  const { width, height, data } = pixels
-  const paper = paperOf(pixels)
-  if (!paper) return null
-  const mean = (from: number, to: number, at: (k: number) => number): [number, number, number] => {
-    let r = 0
-    let g = 0
-    let b = 0
-    for (let k = from; k < to; k++) {
-      const i = at(k) * 4
-      r += data[i]!
-      g += data[i + 1]!
-      b += data[i + 2]!
-    }
-    const n = to - from
-    return [r / n, g / n, b / n]
-  }
-  const row = (y: number) => mean(0, width, (x) => y * width + x)
-  const column = (x: number) => mean(0, height, (y) => y * width + x)
-  // Looked at no deeper than the most a cut may take from a side.
-  const limit = (side: number) => Math.ceil(side * 0.25)
-  const top = rimOf(paper, limit(height), (i) => row(i))
-  const bottom = rimOf(paper, limit(height), (i) => row(height - 1 - i))
-  const left = rimOf(paper, limit(width), (i) => column(i))
-  const right = rimOf(paper, limit(width), (i) => column(width - 1 - i))
-  // The same share of every side: the deepest rim, as a share of its own side.
-  const share = Math.max(top / height, bottom / height, left / width, right / width)
-  const x = Math.ceil(share * width)
-  const y = Math.ceil(share * height)
-  if (Math.max(top, bottom, left, right) < MIN_RIM) return null
-  const kept = ((width - 2 * x) * (height - 2 * y)) / (width * height)
-  if (kept < KEEP_AT_LEAST) return null
-  return { x, y, width: width - 2 * x, height: height - 2 * y }
+  const { width, height } = pixels
+  const paper = paperFromEdges(pixels)
+  if (!reachesIn(paper, width, height)) return null
+  const window = largestClear(paper, width, height)
+  return window && pageShare(pixels, window) <= PAINTED_ON_PAPER ? window : null
 }
 
 /** The window of a take's picture the game's version is cut from; null when it is not cut (no rim, or the person kept the edges). */

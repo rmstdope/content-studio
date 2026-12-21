@@ -1826,9 +1826,13 @@ them to the game**, which is Bring all (that also takes these images, unless wei
 be downloaded; while any are, all the waiting images wait for that one download). A take being upscaled now is not waiting unless its weights are missing.
 
 **Worn edges** (as-5cth; `core/wornEdges.ts`, `services/wornTrim.ts`). Before a take is upscaled and
-brought to the listed size, a thin paper-coloured rim is cut off it (`findWornEdges`): the same share
-of every side, so the shape is kept, and only when at least `KEEP_AT_LEAST` (80 %) of the picture stays
-(a portrait fading into the paper, an item painted on paper, is left as made). A take is looked at
+brought to the listed size, a thin worn rim is cut off it (`findWornEdges`). The rim is ragged and
+mostly in the corners, so it is followed pixel by pixel: near-white pixels joined to the picture's edge
+(a thread one pixel wide joins nothing, and specks within 2 px of the edge are no rim). The game gets
+the largest window of the picture's shape that holds none of them, as near the middle as it fits, and
+only when at least `KEEP_AT_LEAST` (80 %) of the picture stays; a portrait fading into the paper, or a
+pale sky running into the rim, is left as made, and so is a picture painted on paper (an item), whose
+window would still have mostly pale paper round its own edge. A take is looked at
 once, and the answer is kept on its board entry as `trim` (null: nothing to cut); `edges: "kept"` is
 the person's choice to keep the rim (`trimOf` is the window to cut, null for either). `renderGame` and
 `makePatchGame` crop by it, so a patch is cut as the take it lies on is. A cut take's look key carries
