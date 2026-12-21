@@ -11,7 +11,7 @@ import {
   type EditModelId,
   type ImageDownload,
 } from '../core/imageModels'
-import { isCropped, type Pixels } from '../core/imagePixels'
+import { isCropped, type Pixels, type Window } from '../core/imagePixels'
 import { createKeptReader } from './keptRead'
 import { ImageBoardSchema, ImageManifestSchema, type ImageManifest } from '../core/imageTakes'
 import {
@@ -741,6 +741,8 @@ export function createImagePatches({
           EDIT_MODEL_IDS.map(async (id) => [id, await downloadOf(generator, id)] as const),
         ),
       ) as Record<EditModelId, ImageDownload>
+      const trim: Window | null =
+        image.base === null ? null : await trimOfBoardTake(image.root, id, image.base)
       return {
         ok: true,
         chosen: chosenOf(
@@ -750,6 +752,7 @@ export function createImagePatches({
             width: picture.width,
             height: picture.height,
             cropped: isCropped(picture, image.row),
+            ...(trim && { trim }),
           },
         ),
         game: { width: image.row.width, height: image.row.height },

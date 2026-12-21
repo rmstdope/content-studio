@@ -813,6 +813,15 @@ export function useMarkImageTakeSeen(imageId: string) {
   )
 }
 
+/** Keeps a take's worn edges (`kept`) or cuts them off again; the game's version is made again. */
+export function useSetImageEdges(imageId: string) {
+  return useImageTakesChange<{ n: number; kept: boolean }>(
+    imageId,
+    ({ n, kept }) => ({ path: `/takes/${n}/edges`, method: 'PUT', body: { kept } }),
+    true,
+  )
+}
+
 /** Says the marks of the check are not a problem for a take (`waved`), or takes that back. */
 export function useWaveImageTake(imageId: string) {
   return useImageTakesChange<{ n: number; waved: boolean }>(

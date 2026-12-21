@@ -370,6 +370,17 @@ export function modelCaption(width: number, height: number, cropped: boolean): s
   return `${width} × ${height}${cropped ? ' · cropped to fit' : ''}`
 }
 
+/** What follows the size under a take's picture when it has a worn rim (as-ytjr): the game's picture, or the model's with the game's edge marked. */
+export function edgesCaption(state: 'cut' | 'kept', showing: 'game' | 'model'): string {
+  if (state === 'kept') return 'Worn edges kept'
+  return showing === 'game' ? 'Worn edges cut off' : "The dashed line is the game's edge"
+}
+
+/** The button under a take's picture that keeps its worn edges or cuts them off again. */
+export function edgesButton(state: 'cut' | 'kept'): string {
+  return state === 'cut' ? 'Keep the edges' : 'Cut them off'
+}
+
 /** The notice when the game's look changed, in three parts: bold, what changed, the rest. */
 export function lookNoticeText(
   count: number,

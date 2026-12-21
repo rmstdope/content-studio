@@ -1,4 +1,5 @@
 import type { Chosen } from './lockRead'
+import type { Window } from './imagePixels'
 import { z } from 'zod'
 import type { ImagesSummary } from './images'
 import { outOfDateReasons, type ChosenEntry, type MadeFrom } from './images'
@@ -226,6 +227,8 @@ export interface ImageTakeView {
   reshaped?: true
   /** The model's picture has another shape than the image, so the game's version cuts its edges. */
   cropped: boolean
+  /** Present on a take whose picture has a worn rim: whether the game gets it cut off or kept, and the part of the picture the cut keeps. */
+  edges?: { state: 'cut' | 'kept'; window: Window }
   /** When it was last in the game (`noteInGame`); absent for one that never was, or not noted. */
   inGameAt?: number
   /** Set on a fine-tuned take: what it was fine-tuned from (null take: the game's own image) and the words. */

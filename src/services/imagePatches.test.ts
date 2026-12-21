@@ -1405,6 +1405,25 @@ function chosenEarlier(root: string, patches: string[] = ['door', 'sign'], at = 
   }
 }
 
+describe('the chosen take as the patches page reads it (as-ytjr)', () => {
+  it('carries the window its worn edges are cut to, and none once they are kept', async () => {
+    const { root, file, patches } = setup()
+    chosenEarlier(root, [])
+    const trim = { x: 8, y: 6, width: TAKE_SIDE - 16, height: TAKE_SIDE - 12 }
+    const board = JSON.parse(readFileSync(join(root, IMAGE_BOARD), 'utf8'))
+    board.takes[1].trim = trim
+    writeFileSync(join(root, IMAGE_BOARD), JSON.stringify(board))
+    const chosen = async () =>
+      ((await patches.view(file, 'inn')) as ImagePatchesView).chosen as {
+        take: { trim?: unknown }
+      }
+    expect((await chosen()).take.trim).toEqual(trim)
+    board.takes[1].edges = 'kept'
+    writeFileSync(join(root, IMAGE_BOARD), JSON.stringify(board))
+    expect((await chosen()).take.trim).toBeUndefined()
+  })
+})
+
 describe('remaking patches with a model', () => {
   it('makes every take of the press with the model, and the press names it', async () => {
     let release = () => {}

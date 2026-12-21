@@ -6876,6 +6876,32 @@ textarea[aria-disabled='true'][data-why] {
   gap: 4px 8px;
 }
 
+/* A take's worn edges (as-ytjr): the line under the picture with its button, and the game's edge on the model's picture. */
+.image-take-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  width: auto;
+}
+.image-edge-frame {
+  position: relative;
+  overflow: hidden;
+  line-height: 0;
+}
+.image-edge-frame > .image-take-picture {
+  display: block;
+  width: 100%;
+}
+.image-edge-line {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px dashed var(--warn);
+  box-shadow: 0 0 0 9999px var(--shade-40);
+  pointer-events: none;
+}
+
 /* ===== Sound effects ===== */
 
 /* Sound effects: a take's level slider, on its own row under the waveform */

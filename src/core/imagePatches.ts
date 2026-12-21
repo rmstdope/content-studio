@@ -183,6 +183,8 @@ export interface PatchedTake {
   width: number
   height: number
   cropped: boolean
+  /** The part of its picture the game's version is cut from when its worn edges are cut off; absent when they are not. */
+  trim?: Window
 }
 
 /** The patches of an image as the page shows them: those made on the take the game shows. */

@@ -357,7 +357,7 @@ export function PatchWorkbench({
     )
   }
 
-  const space = game ? gameSpace(take, view.game) : modelSpace(take)
+  const space = game ? gameSpace(take, view.game, take.trim) : modelSpace(take)
   const version = tag(`${view.lookKey ?? ''}${take.n}`)
   // An old game picture of another shape is not shown, on the stage or in a close-up: a mark would
   // lie beside what it is drawn on.
