@@ -184,6 +184,19 @@ describe('makeAll, stopAll and modelState', () => {
     expect(hall).toMatchObject({ takes: [{ n: 1 }], chosen: { known: true, take: 1 } })
   })
 
+  it('still says which take is in the game when its sound is gone from the cache', async () => {
+    const { root, file, takes, settled } = setup(undefined, two)
+    await takes.make(file, 'hall', { count: 1 })
+    const first = await settled('hall')
+    if (!first || !('ok' in first) || !first.ok) throw new Error('expected a view')
+    await takes.choose(file, 'hall', first.takes[0]!.file)
+    rmSync(join(root, 'content-studio/cache/music-takes/hall', first.takes[0]!.file))
+    expect(await takes.view(file, 'hall')).toMatchObject({
+      takes: [],
+      chosen: { known: true, take: 1 },
+    })
+  })
+
   it('leaves out a track already making takes', async () => {
     let release = () => {}
     const gate = new Promise<void>((resolve) => (release = resolve))
