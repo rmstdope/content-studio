@@ -67,9 +67,29 @@ export function parseFinding(answer: string): Finding | null {
   const wordToBool = (v: unknown) =>
     typeof v === 'string' && /^(true|false)$/i.test(v.trim()) ? /^true$/i.test(v.trim()) : v
   const yesNo = z.preprocess(wordToBool, z.boolean().nullable().optional())
+  // Writing in several places comes as a list: each entry is read as a lone answer would be, and
+  // words that mean none are dropped only when nothing else is there (a sign may well say "No").
+  const isNone = (v: string) => /^(none|no|null|n\/a)?\.?$/i.test(v.trim())
+  const listToAnswer = (v: unknown) => {
+    if (!Array.isArray(v)) return v
+    const entries = v.map(wordToBool)
+    if (!entries.every((e) => typeof e === 'string' || typeof e === 'boolean' || e === null))
+      return v
+    const words = entries
+      .filter((e) => typeof e === 'string')
+      .map((w) => w.trim())
+      .filter(Boolean)
+    if (words.some((w) => !isNone(w))) return words.join(', ')
+    return entries.includes(true)
+  }
   const read = z
     .object({
-      lettering: z.preprocess(wordToBool, z.union([z.string(), z.boolean(), z.null()])).optional(),
+      lettering: z
+        .preprocess(
+          (v) => listToAnswer(wordToBool(v)),
+          z.union([z.string(), z.boolean(), z.null()]),
+        )
+        .optional(),
       frame: yesNo,
       fold: yesNo,
       missing: z.array(z.string()).nullable().optional(),
@@ -77,12 +97,7 @@ export function parseFinding(answer: string): Finding | null {
     .safeParse(raw)
   if (!read.success) return null
   const { lettering, frame, fold, missing } = read.data
-  const text =
-    typeof lettering === 'string' && !/^(none|no|null|n\/a)\.?$/i.test(lettering.trim())
-      ? lettering.trim()
-      : typeof lettering === 'string'
-        ? ''
-        : lettering
+  const text = typeof lettering !== 'string' ? lettering : isNone(lettering) ? '' : lettering.trim()
   const things = (missing ?? []).map((m) => m.trim()).filter(Boolean)
   return {
     ...(text ? { lettering: text } : {}),

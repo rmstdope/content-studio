@@ -46,6 +46,32 @@ describe('parseFinding', () => {
     expect(parseFinding('{"lettering":false}')).toEqual({})
   })
 
+  it('reads lettering on several signs, answered as a list', () => {
+    expect(
+      parseFinding(
+        '{"lettering": ["Borcha", "Deer Inn"], "frame": false, "fold": false, "missing": []}',
+      ),
+    ).toEqual({ lettering: 'Borcha, Deer Inn' })
+  })
+
+  it('reads a list of no lettering as none', () => {
+    expect(parseFinding('{"lettering": []}')).toEqual({})
+    expect(parseFinding('{"lettering": ["", "none"]}')).toEqual({})
+  })
+
+  it('reads true, false and null inside a list as they are read alone', () => {
+    expect(parseFinding('{"lettering": ["INN", true]}')).toEqual({ lettering: 'INN' })
+    expect(parseFinding('{"lettering": ["INN", "false", null]}')).toEqual({ lettering: 'INN' })
+    expect(parseFinding('{"lettering": ["true"]}')).toEqual({ lettering: true })
+    expect(parseFinding('{"lettering": [true, false]}')).toEqual({ lettering: true })
+    expect(parseFinding('{"lettering": ["false"]}')).toEqual({})
+    expect(parseFinding('{"lettering": [false, null]}')).toEqual({})
+  })
+
+  it('keeps a sign reading No beside other writing', () => {
+    expect(parseFinding('{"lettering": ["NO", "ENTRY"]}')).toEqual({ lettering: 'NO, ENTRY' })
+  })
+
   it('gives null for an answer that is not one', () => {
     expect(parseFinding('I cannot tell')).toBeNull()
     expect(parseFinding('{"frame":"maybe"}')).toBeNull()
