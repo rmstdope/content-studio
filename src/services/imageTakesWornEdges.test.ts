@@ -163,6 +163,11 @@ describe('the check of a take with a frame', () => {
     expect(await s.takes.setEdges(s.file, 'inn', 1, false)).toEqual({ ok: true })
     expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
     expect(await waved()).toBe(true)
+    // Waving again while the frame is cut off takes nothing back from that wave.
+    expect(await s.takes.setEdges(s.file, 'inn', 1, false)).toEqual({ ok: true })
+    expect(await s.takes.wave(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await waved()).toBe(true)
   })
 
   it('marks the frame of a take that has no rim to cut', async () => {

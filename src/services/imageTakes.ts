@@ -1565,9 +1565,12 @@ export function createImageTakes({
         const take = board.takes.find((t) => t.n === n)
         if (!take) return { ok: false, message: 'That take is not on the board.' }
         if (!take.check) return { ok: false, message: 'That take has not been checked.' }
+        // Waving again never takes back what an earlier wave covered.
+        const covered = take.waved === true && !take.wavedUnframed
         if (waved) take.waved = true
         else delete take.waved
-        if (waved && take.check.found.frame && frameIsCut(take)) take.wavedUnframed = true
+        if (waved && !covered && take.check.found.frame && frameIsCut(take))
+          take.wavedUnframed = true
         else delete take.wavedUnframed
         return { ok: true }
       })
