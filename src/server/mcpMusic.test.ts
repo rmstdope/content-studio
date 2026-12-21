@@ -39,6 +39,7 @@ describe('an agent doing the Music and Stingers steps', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -248,6 +249,7 @@ describe('an agent making music on a paid project model', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
@@ -321,6 +323,7 @@ describe.each([
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
@@ -424,6 +427,7 @@ describe('an agent met by a refusal on a paid project model', () => {
     let generated = 0
     const studio = startServer({
       meter: null,
+      matcher: null,
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       fish,

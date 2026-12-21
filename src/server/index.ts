@@ -7,6 +7,7 @@ import { type ImageGenerator } from '../services/images'
 import type { Upscaler } from '../services/upscaler'
 import type { TakeChecker } from '../services/takeChecker'
 import type { MusicMeter } from '../services/musicMeter'
+import type { EffectMatcher } from '../services/effectMatcher'
 import { type Transcriber } from '../services/transcriber'
 import type { VoicePrinter } from '../services/voicePrint'
 import { type SceneRender } from '../services/sceneAudio'
@@ -54,6 +55,8 @@ export interface ServerOptions {
   checker?: TakeChecker
   /** The meter of music takes (tests: null for none); by default the measuring worker, or a stand-in when `CONTENT_STUDIO_FAKE_MUSIC=1`. */
   meter?: MusicMeter | null
+  /** The matcher of sound effect takes (tests: null for none); by default the matching worker, or a stand-in when `CONTENT_STUDIO_FAKE_EFFECTS=1`. */
+  matcher?: EffectMatcher | null
   /** The sound effects generator to use (tests); by default the Small SFX worker, or a stand-in when `CONTENT_STUDIO_FAKE_EFFECTS=1`. */
   effects?: EffectGenerator
   /** What Setup looks at for tools, keys and model folders (tests); by default this computer. */

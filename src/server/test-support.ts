@@ -66,6 +66,7 @@ export function startBase() {
   })
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

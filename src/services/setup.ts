@@ -15,6 +15,7 @@ import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
 import { missingUpscaler, UPSCALER_DIR } from './upscaler'
 import { sharedChecker } from './takeChecker'
 import { sharedMeter } from './musicMeter'
+import { sharedMatcher } from './effectMatcher'
 import { createImageHealth, type ImageHealthStore } from './imageHealth'
 import { readImages } from './imageLists'
 import { HUB_DIR } from './hubCache'
@@ -93,6 +94,8 @@ export async function checkSetup(
   checkerReady: () => boolean = () => sharedChecker().ready().ok,
   /** Whether the tools that measure music takes are on this computer. */
   meterReady: () => boolean = () => sharedMeter().ready().ok,
+  /** Whether the model that compares effect takes with their description is on this computer. */
+  matcherReady: () => boolean = () => sharedMatcher().ready().ok,
 ): Promise<SetupResult> {
   const opened = await openProject(projectFile)
   if (!opened.ok) return opened
@@ -133,7 +136,10 @@ export async function checkSetup(
     images: project.images
       ? await imageFacts(projectFile, project, images, health, upscalerDir, checkerReady)
       : null,
-    effects: await effectFacts(projectFile, project, machine, effectHealth, effectModels),
+    effects: {
+      ...(await effectFacts(projectFile, project, machine, effectHealth, effectModels)),
+      ...(matcherReady() ? {} : { matcherMissing: true as const }),
+    },
     elevenlabs: elevenAnswer,
   }
   return { ok: true, checks: setupChecks(facts) }

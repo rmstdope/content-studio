@@ -569,6 +569,7 @@ describe('server, with problems', () => {
   })
   const other = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(broken, 'content-studio.json'),
     port: 0,
     fish: null,

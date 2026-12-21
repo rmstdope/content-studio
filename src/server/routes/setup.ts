@@ -45,6 +45,7 @@ export function setupRoutes(c: RouteContext) {
     putStageModel,
     takeChecker,
     musicMeter,
+    effectMatcher,
   } = c
   return {
     '/api/project': {
@@ -77,6 +78,7 @@ export function setupRoutes(c: RouteContext) {
             undefined,
             () => takeChecker.ready().ok,
             () => musicMeter?.ready().ok ?? true,
+            () => effectMatcher?.ready().ok ?? true,
           ),
         ),
       ),

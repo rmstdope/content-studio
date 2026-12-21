@@ -19,6 +19,7 @@ describe('the body an agent is told, against the body the route takes', () => {
   const root = tempRepo({ 'content-studio.json': projectJson() })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
   })

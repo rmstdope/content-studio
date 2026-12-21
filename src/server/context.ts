@@ -80,6 +80,8 @@ import { createFakeUpscaler } from '../services/upscalerFake'
 import { sharedChecker } from '../services/takeChecker'
 import { createFakeChecker } from '../services/takeCheckerFake'
 import { sharedMeter } from '../services/musicMeter'
+import { sharedMatcher } from '../services/effectMatcher'
+import { createFakeMatcher } from '../services/effectMatcherFake'
 import { createFakeMeter } from '../services/musicMeterFake'
 import { createWhisperWorker, type Transcriber } from '../services/transcriber'
 import { createVoiceWorker, type VoicePrinter } from '../services/voicePrint'
@@ -186,6 +188,7 @@ export function createContext({
   upscaler,
   checker,
   meter,
+  matcher,
   effects,
   sceneRender,
   sceneAudio,
@@ -224,9 +227,17 @@ export function createContext({
   const musicGenerator = music ?? sharedMusic(projectFile)
   const effectGenerator = effects ?? sharedEffects(musicGenerator)
   const effectHealth = createEffectHealth()
+  const effectMatcher =
+    matcher === null
+      ? undefined
+      : (matcher ??
+        (process.env.CONTENT_STUDIO_FAKE_EFFECTS === '1'
+          ? createFakeMatcher(800)
+          : sharedMatcher()))
   const effectTakes = createEffectTakes({
     generator: effectGenerator,
     health: effectHealth,
+    matcher: effectMatcher,
     ...(encode ? { encode } : {}),
   })
   const musicMeter =
@@ -982,6 +993,7 @@ export function createContext({
     imageGenerator,
     takeChecker,
     musicMeter,
+    effectMatcher,
     imageHealth,
     imagePatches,
     imageTakes,

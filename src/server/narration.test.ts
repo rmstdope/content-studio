@@ -33,6 +33,7 @@ describe('server, accepting a weak line', () => {
   }
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile,
     port: 0,
     fish,
@@ -72,6 +73,7 @@ describe.skipIf(!canRefuseWrites)('server, a save nothing answers', () => {
   })
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(ownRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -102,6 +104,7 @@ describe('server, words that sound the same', () => {
   })
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(ownRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -162,6 +165,7 @@ describe('server, a character per language', () => {
   const asked: (string | undefined)[] = []
   const languageServer = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(languageRoot, 'content-studio.json'),
     port: 0,
     fish: {
@@ -245,6 +249,7 @@ describe('server, without an API key', () => {
   })
   const other = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(keyless, 'content-studio.json'),
     port: 0,
     fish: null,
@@ -271,6 +276,7 @@ describe('server, without an API key', () => {
   it('says when Fish cannot tell the credit', async () => {
     const down = startServer({
       meter: null,
+      matcher: null,
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       fish: {
@@ -312,6 +318,7 @@ describe('server, generating a part', () => {
   })
   const gen = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(genRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -425,6 +432,7 @@ describe('server, refreshing and generating', () => {
   }
   const busy = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(busyRoot, 'content-studio.json'),
     port: 0,
     fish: heldFish,
@@ -478,6 +486,7 @@ describe('server, generating a part whose dialog is gone', () => {
   })
   const gone = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(goneRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -518,6 +527,7 @@ describe('server, generating only what was shown', () => {
   })
   const shown = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(shownRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -566,6 +576,7 @@ describe('server, takes not checked', () => {
   })
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(plainRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -603,6 +614,7 @@ describe.skipIf(!Bun.which('ffmpeg'))('server, measuring clips', () => {
   }
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile,
     port: 0,
     fish,
@@ -725,6 +737,7 @@ describe('server, a paid draft model', () => {
   }
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(paidRoot, 'content-studio.json'),
     port: 0,
     fish: account,
@@ -899,6 +912,7 @@ describe('server, paid recording and what changes meanwhile', () => {
   }
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile,
     port: 0,
     fish: held,
@@ -1106,6 +1120,7 @@ describe('server, a paid job refused for a refresh', () => {
   }
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish: account,
@@ -1175,6 +1190,7 @@ describe('server, the final recording', () => {
   }
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish: account,
@@ -1264,6 +1280,7 @@ describe('server, a final stage without a final model', () => {
   })
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
@@ -1312,6 +1329,7 @@ describe('server, a paid audition', () => {
   }
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(paidRoot, 'content-studio.json'),
     port: 0,
     fish: account,
@@ -1481,6 +1499,7 @@ describe('server, a paid audition ended with takes queued', () => {
   }
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish: account,
@@ -1539,6 +1558,7 @@ describe('server, a paid audition with a take in flight', () => {
   }
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish: account,
@@ -1588,6 +1608,7 @@ describe('server, a part in another language', () => {
   })
   const swedish = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(many, 'content-studio.json'),
     port: 0,
     fish,
@@ -1647,6 +1668,7 @@ describe('server, generating per language', () => {
   const spoken: string[] = []
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(languageRoot, 'content-studio.json'),
     port: 0,
     fish: {
@@ -1793,6 +1815,7 @@ describe('server, a character save that cannot be written', () => {
   })
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(ownRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -1844,6 +1867,7 @@ describe('server, checking voices', () => {
   }
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile,
     port: 0,
     fish,
