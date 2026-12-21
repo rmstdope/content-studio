@@ -28,7 +28,8 @@ async function show(
   castTake: string | null,
   toggle = (_id: string, _url: string) => {},
 ) {
-  globalThis.fetch = (async () => Response.json({ ok: true, heard: null })) as typeof fetch
+  globalThis.fetch = (async (_url: unknown) =>
+    Response.json({ ok: true, heard: null })) as typeof fetch
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)

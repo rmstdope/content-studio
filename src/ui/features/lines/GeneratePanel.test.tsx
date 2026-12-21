@@ -28,6 +28,7 @@ const plan: GenerationPlan = {
   weak: [],
   unmeasured: [],
   recheck: [],
+  unvoiced: [],
   drafted: 0,
   untracked: 0,
   missing: 2,
@@ -231,6 +232,101 @@ describe('GeneratePanel, when generation cannot be planned', () => {
     expect(container.textContent).toContain(cues.message)
     expect(container.textContent).not.toContain(cast.message)
     expect(container.textContent).not.toContain('until the problems above are fixed')
+    await act(() => page.unmount())
+  })
+})
+
+describe('GeneratePanel, checking voices', () => {
+  const realFetch = globalThis.fetch
+  afterEach(() => {
+    globalThis.fetch = realFetch
+    document.body.innerHTML = ''
+  })
+
+  const models = { draft: 's2.1-pro-free', final: 's2.1-pro-free', finalStep: false, both: false }
+  const job = (overrides: Record<string, unknown>) => ({
+    id: 'j1',
+    kind: 'voice',
+    part: 'act1',
+    language: null,
+    speaker: null,
+    status: 'running',
+    total: 812,
+    done: 120,
+    skipped: 0,
+    failed: [],
+    unlike: 0,
+    recording: ['act4-0a1f', 'act4-0a22'],
+    removed: 0,
+    removingOrphans: false,
+    orphanError: null,
+    startedAt: '2026-12-21T10:00:00Z',
+    finishedAt: null,
+    ...overrides,
+  })
+
+  async function show(answers: (path: string, init?: RequestInit) => Response) {
+    globalThis.fetch = (async (path: string, init?: RequestInit) =>
+      answers(path, init)) as unknown as typeof fetch
+    const container = document.createElement('div')
+    document.body.append(container)
+    const page = createRoot(container)
+    await act(() =>
+      page.render(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+          createElement(GeneratePanel, { partId: 'act1', language: null, speaker: null, models }),
+        ),
+      ),
+    )
+    return { container, page }
+  }
+
+  it('offers to check the voices never checked, without new audio, and starts the job', async () => {
+    const started: unknown[] = []
+    const unvoiced = Array.from({ length: 812 }, (_, i) => `k${i}`)
+    const { container, page } = await show((path, init) => {
+      if (path.startsWith('/api/parts/act1/plan')) {
+        return Response.json({ ok: true, plan: { ...plan, eleven: null, unvoiced }, parallel: 4 })
+      }
+      if (path.includes('/jobs/latest')) return Response.json(null)
+      if (path.startsWith('/api/parts/act1/jobs') && init?.method === 'POST') {
+        started.push(JSON.parse(String(init.body)))
+        return Response.json({ error: 'stop here' }, { status: 409 })
+      }
+      return new Response('', { status: 404 })
+    })
+    await until(() => (container.textContent ?? '').includes('Check 812 voices'))
+    expect(container.textContent).toContain(
+      '812 lines whose voice was never checked. Checking compares each with its cast voice, without new audio.',
+    )
+    const button = [...container.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Check 812 voices',
+    )!
+    await act(() => button.click())
+    await until(() => started.length === 1)
+    expect(started[0]).toMatchObject({ kind: 'voice', keys: unvoiced })
+    await act(() => page.unmount())
+  })
+
+  it('shows the progress of the voices checked, then what it found', async () => {
+    let latest = job({})
+    const { container, page } = await show((path) => {
+      if (path.includes('/jobs/latest')) return Response.json(latest)
+      if (path.startsWith('/api/parts/act1/plan')) {
+        return Response.json({ ok: true, plan, parallel: 4 })
+      }
+      return new Response('', { status: 404 })
+    })
+    await until(() => (container.textContent ?? '').includes('Checking voices'))
+    expect(container.textContent).toContain('120 of 812')
+    expect(container.textContent).toContain('Checking act4-0a1f, act4-0a22')
+    expect([...container.querySelectorAll('button')].map((b) => b.textContent)).toContain('Cancel')
+    latest = job({ status: 'done', done: 812, recording: [], unlike: 3 })
+    await until(() => (container.textContent ?? '').includes('Checked voices'))
+    expect(container.textContent).toContain('812 voices checked · 3 not like their cast voice')
+    expect([...container.querySelectorAll('button')].map((b) => b.textContent)).toContain('Close')
     await act(() => page.unmount())
   })
 })
