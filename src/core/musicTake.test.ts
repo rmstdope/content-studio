@@ -263,3 +263,29 @@ describe('shapeLoop at a real sample rate', () => {
     expect(samplesOf(shaped).length).toBe(1152 * 40)
   })
 })
+
+describe('a take’s measure on the board', () => {
+  const take = {
+    n: 1,
+    hash: '0123456789abcdef',
+    seconds: 90,
+    peaks: [],
+    inputs: { brief: 'b', kind: 'loop', seconds: 90, bpm: 84, key: 'D major' },
+  }
+  test('is kept with the take, with whether it was waved away', () => {
+    const measure = {
+      bpm: 85,
+      key: 'D major',
+      voice: false,
+      endsAt: 90,
+      clipShare: 0,
+      seamDb: 1,
+      brief: { bpm: 84, key: 'D major', seconds: 90, kind: 'loop' as const },
+    }
+    const read = BoardTakeSchema.parse({ ...take, measure, waved: true })
+    expect(read.measure).toEqual(measure)
+    expect(read.waved).toBe(true)
+    expect(BoardTakeSchema.parse(take).measure).toBeUndefined()
+    expect(BoardTakeSchema.safeParse({ ...take, measure: { bpm: 1 } }).success).toBe(false)
+  })
+})
