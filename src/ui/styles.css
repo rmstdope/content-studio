@@ -3392,6 +3392,15 @@ button.cue-chip[aria-expanded='true'] {
 .takes-missing {
   color: var(--warn);
 }
+.match-missing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.match-missing .btn {
+  color: var(--text);
+}
 .grow {
   flex: 1;
 }

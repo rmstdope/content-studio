@@ -235,6 +235,10 @@ describe('takes put in order by the matching model', () => {
       'Takes aren’t put in order: the model that compares a sound with its description isn’t on this computer.',
     )
     expect(text()).toContain('Open Setup')
+    // Amber text, not the red box of something that failed.
+    const line = container.querySelector('.match-missing')!
+    expect(line.classList.contains('takes-missing')).toBe(true)
+    expect(container.querySelector('.errbox')).toBeNull()
     const menu = container.querySelector<HTMLSelectElement>(
       'select[aria-label="Number of new takes"]',
     )!

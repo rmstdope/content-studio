@@ -10,6 +10,10 @@ export interface HubNeeds {
   besideWeights: readonly string[]
   /** Folders whose every listed file is fetched. */
   folders: readonly string[]
+  /** Endings of a weights file, for a repository that publishes none as `.safetensors`. */
+  weights?: readonly string[]
+  /** Files the model cannot do without, required whatever the listing says. */
+  files?: readonly string[]
 }
 
 /** What mflux fetches: the `.json` files beside weights (not the weights at the top) and `tokenizer/**`. */
@@ -43,6 +47,9 @@ const dirOf = (path: string): string =>
   path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
 const join = (folder: string, name: string): string => (folder === '' ? name : `${folder}/${name}`)
 
+const isWeights = (path: string, weights: readonly string[]): boolean =>
+  weights.some((ending) => path.endsWith(ending))
+
 /** The listed paths `needs` says the model fetches. */
 function neededOf(listing: readonly string[], needs: HubNeeds): string[] {
   const weighted = new Set(
@@ -59,7 +66,7 @@ function neededOf(listing: readonly string[], needs: HubNeeds): string[] {
 }
 
 /** Whether a folder holds a `config.json` or shards but no shard index or single weights file yet. */
-function foldersWaiting(files: readonly string[]): boolean {
+function foldersWaiting(files: readonly string[], weights: readonly string[]): boolean {
   const byFolder = new Map<string, string[]>()
   for (const file of files) {
     const folder = dirOf(file)
@@ -70,7 +77,7 @@ function foldersWaiting(files: readonly string[]): boolean {
   }
   return [...byFolder.values()].some((names) => {
     const indexed = names.some((n) => n.endsWith('.safetensors.index.json'))
-    const single = names.some((n) => n.endsWith('.safetensors') && !SHARD_FILE.test(n))
+    const single = names.some((n) => isWeights(n, weights) && !SHARD_FILE.test(n))
     return (
       (names.includes('config.json') || names.some((n) => SHARD_FILE.test(n))) &&
       !indexed &&
@@ -82,7 +89,7 @@ function foldersWaiting(files: readonly string[]): boolean {
 /**
  * How much of a model's download the cache `view` holds, against what the model needs: `absent`
  * with no view, `whole` when there are weights and every file that is required is there, and
- * `partial` otherwise. Required is: no link to a missing blob; every shard an index names; a folder
+ * `partial` otherwise. Required is: every file `needs` names; no link to a missing blob; every shard an index names; a folder
  * with a config or shards has its index or weights; every part a `model_index.json` lists has files;
  * every file the repository's listing names that `needs` takes; and no unfinished blob unless a shard
  * index vouches for the snapshot, for then it is a leftover.
@@ -91,7 +98,9 @@ export function judgeHubDownload(view: HubCacheView | undefined, needs: HubNeeds
   if (!view) return 'absent'
   const present = new Set(view.files)
   const has = (prefix: string) => view.files.some((file) => file.startsWith(`${prefix}/`))
+  const weights = needs.weights ?? ['.safetensors']
   const missing = [
+    ...(needs.files ?? []).filter((file) => !present.has(file)),
     ...view.shardIndexes.flatMap(({ path, shards }) =>
       shards === null ? [path] : shards.filter((shard) => !present.has(join(dirOf(path), shard))),
     ),
@@ -102,10 +111,10 @@ export function judgeHubDownload(view: HubCacheView | undefined, needs: HubNeeds
   ]
   const vouched = view.shardIndexes.length > 0
   const finished =
-    view.files.some((file) => file.endsWith('.safetensors')) &&
+    view.files.some((file) => isWeights(file, weights)) &&
     !view.broken &&
     missing.length === 0 &&
-    !foldersWaiting(view.files) &&
+    !foldersWaiting(view.files, weights) &&
     (vouched || !view.unfinishedBlob)
   return finished ? 'whole' : 'partial'
 }
