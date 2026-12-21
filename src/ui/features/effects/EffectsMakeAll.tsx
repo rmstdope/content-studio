@@ -8,12 +8,12 @@ import {
   type EffectModelState,
 } from '../../../core/effectModels'
 import {
-  MAKE_ALL_TAKES,
   batchSummary,
   leftOutLines,
   makeAllButton,
   makeAllHeading,
   makeAllLine,
+  makeAllPerEffect,
   makeAllModelLine,
   planMakeAll,
   type KnownMakeAllPlan,
@@ -125,6 +125,16 @@ export function EffectsMakeAll({ effects }: { effects: EffectsSummary }) {
         </p>
       )
     }
+    const perEffect = makeAllPerEffect(
+      defaultEffectModel(
+        models.projectModel,
+        Object.fromEntries(
+          models.models.map(({ id, download, failed }) => [id, { download, failed }]),
+        ) as Record<EffectModelId, EffectModelState>,
+        models.uv,
+      ),
+      models.matching === true,
+    )
     return (
       <p className="effects-make-all-line">
         <span>{makeAllLine(plan.startable.length)}</span>
@@ -137,7 +147,7 @@ export function EffectsMakeAll({ effects }: { effects: EffectsSummary }) {
             setAsking(true)
           }}
         >
-          {makeAllButton()}
+          {makeAllButton(perEffect)}
         </button>
       </p>
     )
@@ -196,6 +206,7 @@ function Question({
   models: {
     projectModel: EffectModelId
     uv: boolean
+    matching?: boolean
     models: { id: EffectModelId; download: EffectModelState['download']; failed: boolean }[]
   }
   pending: boolean
@@ -217,7 +228,7 @@ function Question({
         : main.download === 'partial'
           ? 'partial'
           : 'failed'
-  const takes = plan.startable.length * MAKE_ALL_TAKES
+  const takes = plan.startable.length * makeAllPerEffect(model, models.matching === true)
   const heading = makeAllHeading(takes, plan.startable.length)
   return (
     <div
