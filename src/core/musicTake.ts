@@ -49,6 +49,21 @@ export function wavSeconds(wav: Wav): number {
   return wav.data.length / frame / wav.format.sampleRate
 }
 
+/** The samples in an MP3 frame. */
+const MP3_FRAME = 1152
+
+/**
+ * The number of samples a loop of `frames` is made, at most half an MP3 frame fewer. LAME pads the
+ * end of the file to a whole frame, and when that padding is a whole frame or more (the loop's
+ * count modulo 1152 is 1 to 576) Safari drops audio from the end and leaves silence (§8.5, as-9k96).
+ * A count that is a whole number of frames, or has more than 576 over, is kept; one shorter than a
+ * frame is too.
+ */
+export function loopFrames(frames: number): number {
+  const over = frames % MP3_FRAME
+  return frames >= MP3_FRAME && over > 0 && over <= MP3_FRAME / 2 ? frames - over : frames
+}
+
 /**
  * A loop from a take generated `LOOP_EXTRA_SECONDS` longer: cut at `seconds`, with the
  * `blendSeconds` (`SEAM_SECONDS`) after the cut crossfaded (equal power) over its start, so the end runs into
@@ -57,7 +72,7 @@ export function wavSeconds(wav: Wav): number {
 export function shapeLoop(wav: Wav, seconds: number, blendSeconds = SEAM_SECONDS): Wav {
   const { channels, sampleRate } = wav.format
   const samples = samplesOf(wav)
-  const cut = Math.round(seconds * sampleRate)
+  const cut = loopFrames(Math.round(seconds * sampleRate))
   const blend = Math.round(blendSeconds * sampleRate)
   if (samples.length / channels < cut + blend) {
     throw new Error(`the take is too short to make a loop of ${seconds} seconds`)

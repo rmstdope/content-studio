@@ -172,10 +172,11 @@ describe.skipIf(Bun.which('ffmpeg') === null)('SFX-1: a sound effect is made and
 
     await choose('wind', view.takes[0]!.file)
 
-    expect(manifest()).toMatchObject({ wind: { file: 'wind.mp3', duration: 4 } })
+    expect(manifest()).toMatchObject({ wind: { file: 'wind.mp3', duration: 3.997 } })
     const clip = decoded(join(root, 'audio/effects/wind.mp3'))
-    // Exactly the length the game asked for: nothing is added to the end it goes round from.
-    expect(clip.length).toBe(4 * RATE)
+    // The length the game asked for, cut to whole MP3 frames (153 of 1152 samples) so that Safari
+    // decodes all of it (as-9k96): nothing is added to the end it goes round from.
+    expect(clip.length).toBe(153 * 1152)
     // The end and the start as they are heard one after the other, 20 ms of each.
     const edge = RATE / 50
     const round = [...clip.slice(-edge), ...clip.slice(0, edge)]

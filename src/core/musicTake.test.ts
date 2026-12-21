@@ -6,6 +6,7 @@ import {
   LOOP_EXTRA_SECONDS,
   SEAM_SECONDS,
   generatedSeconds,
+  loopFrames,
   peaks,
   seamWav,
   shapeLoop,
@@ -229,5 +230,36 @@ describe('a request for takes', () => {
   test('asks for 1 to 6 at once', () => {
     for (const count of [1, 6]) expect(MakeTakesBody.safeParse({ count }).success).toBe(true)
     for (const count of [0, 7, 1.5]) expect(MakeTakesBody.safeParse({ count }).success).toBe(false)
+  })
+})
+
+describe('loopFrames (as-9k96: Safari drops the audio of an MP3 whose end padding is a whole frame)', () => {
+  test('keeps a count that is a whole number of frames or leaves more than half a frame over', () => {
+    expect(loopFrames(1152 * 40)).toBe(1152 * 40)
+    expect(loopFrames(1152 * 40 + 577)).toBe(1152 * 40 + 577)
+    expect(loopFrames(1152 * 40 + 1151)).toBe(1152 * 40 + 1151)
+  })
+
+  test('shortens a count with 1 to 576 samples over a frame to the whole frames', () => {
+    expect(loopFrames(1152 * 40 + 1)).toBe(1152 * 40)
+    expect(loopFrames(1152 * 40 + 576)).toBe(1152 * 40)
+  })
+
+  test('leaves a loop shorter than a frame as it is', () => {
+    expect(loopFrames(500)).toBe(500)
+  })
+})
+
+describe('shapeLoop at a real sample rate', () => {
+  test('is shortened so that its count never leaves 1 to 576 samples over a frame', () => {
+    const rate = 44100
+    const frames = 1152 * 40 + 100
+    const samples = new Int16Array(frames + rate)
+    const source: Wav = {
+      format: { channels: 1, sampleRate: rate, bitsPerSample: 16 },
+      data: new Uint8Array(samples.buffer),
+    }
+    const shaped = shapeLoop(source, frames / rate, 0.1)
+    expect(samplesOf(shaped).length).toBe(1152 * 40)
   })
 })

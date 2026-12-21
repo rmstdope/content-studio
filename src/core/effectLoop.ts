@@ -1,4 +1,4 @@
-import { shapeLoop, wavSeconds } from './musicTake'
+import { loopFrames, shapeLoop, wavSeconds } from './musicTake'
 import type { Wav } from './wav'
 
 /** The longest crossfade at a loop's seam, in seconds: effects are short, and ambience needs little. */
@@ -44,7 +44,10 @@ function fitted(wav: Wav, seconds: number): Wav {
  * cut where its sound ends, at most the seam after `seconds`, and that stretch crossfaded over the
  * start, as a music loop's.
  */
-export function shapeEffectLoop(wav: Wav, seconds: number): { wav: Wav; quietAt: number | null } {
+export function shapeEffectLoop(wav: Wav, asked: number): { wav: Wav; quietAt: number | null } {
+  // Shortened to what an MP3 of it decodes whole in Safari (as-9k96); the seam follows.
+  const { sampleRate } = wav.format
+  const seconds = loopFrames(Math.round(asked * sampleRate)) / sampleRate
   const sounded = wavSeconds(wav)
   if (sounded < seconds - FULL_TOLERANCE_SECONDS) {
     return { wav: fitted(wav, seconds), quietAt: Math.round(sounded * 1000) / 1000 }

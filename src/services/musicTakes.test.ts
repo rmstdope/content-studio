@@ -404,8 +404,8 @@ describe('createMusicTakes', () => {
     if (!view || !('ok' in view) || !view.ok) throw new Error('expected a view')
     expect(view.kind).toBe('loop')
     expect(view.takes.map((t) => [t.n, t.seconds, t.seed])).toEqual([
-      [1, 30, 100],
-      [2, 30, 101],
+      [1, 29.952, 100],
+      [2, 29.952, 101],
     ])
     expect(view.takes[0]!.peaks.length).toBeGreaterThan(10)
     // Generated 20 s longer than it plays.
@@ -480,7 +480,7 @@ describe('createMusicTakes', () => {
     expect(view.takes.map((t) => t.n)).toEqual([1, 2])
     const path = await takes.takeFile(file, 'hall', view.takes[1]!.file)
     expect(path).toStartWith(join(root, 'content-studio/cache/music-takes/hall/'))
-    expect(wavSeconds(readWav(new Uint8Array(readFileSync(path!))))).toBe(30)
+    expect(wavSeconds(readWav(new Uint8Array(readFileSync(path!))))).toBe(29.952)
   })
 
   it('keeps the takes of an earlier brief on the board, marked, and numbers on from them', async () => {

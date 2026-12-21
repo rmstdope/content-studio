@@ -99,3 +99,23 @@ describe('shapeEffectLoop', () => {
     ).toBeNull()
   })
 })
+
+describe('shapeEffectLoop at a real sample rate (as-9k96)', () => {
+  const rate = 44100
+  const frames = 1152 * 40 + 100
+  const wavOf = (n: number, level: number): Wav => ({
+    format: { channels: 1, sampleRate: rate, bitsPerSample: 16 },
+    data: new Uint8Array(new Int16Array(n).fill(level).buffer),
+  })
+
+  it('shortens a loop that sounds all the way to whole frames', () => {
+    const { wav } = shapeEffectLoop(wavOf(frames + rate, 1000), frames / rate)
+    expect(samplesOf(wav).length).toBe(1152 * 40)
+  })
+
+  it('shortens a loop that goes quiet early too', () => {
+    const { wav, quietAt } = shapeEffectLoop(wavOf(rate, 1000), frames / rate)
+    expect(samplesOf(wav).length).toBe(1152 * 40)
+    expect(quietAt).not.toBeNull()
+  })
+})
