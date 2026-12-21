@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import type { ImageTakesView } from '../core/imageTakes'
@@ -6,10 +7,12 @@ import type { Finding } from '../core/takeChecks'
 import type { ImageGenerator } from './images'
 import { fakePng } from './imagesFake'
 import { createImageTakes } from './imageTakes'
+import { GPU } from './gpu'
 import { createSerial } from './serial'
 import { createFakeChecker } from './takeCheckerFake'
 import type { TakeChecker } from './takeChecker'
 import { createFakeUpscaler } from './upscalerFake'
+import { UPSCALER_WEIGHTS } from '../core/upscale'
 
 const images = {
   from: { part: 'tts/{part}/images.json' },
@@ -29,19 +32,37 @@ const generator: ImageGenerator = {
 }
 
 /** A studio with one image whose words are `text`, taking checks from `checker`. */
-function setup(text: string, checker: TakeChecker | null = createFakeChecker()) {
+function setup(
+  text: string,
+  checker: TakeChecker | null = createFakeChecker(),
+  { width = 320, height = 200 } = {},
+) {
   const root = tempRepo({
     'content-studio.json': projectJson({ images }),
-    'tts/act1/images.json': [{ id: 'inn', title: 'Inn', text, width: 320, height: 200 }],
+    'tts/act1/images.json': [{ id: 'inn', title: 'Inn', text, width, height }],
     'content-studio/images/edits.json': { style: STYLE, images: {} },
   })
   const file = join(root, 'content-studio.json')
   let seed = 1
+  // The upscaler waits its turn on the same GPU queue as the checks, as the real one does.
+  const queue = createSerial()
+  const fake = createFakeUpscaler()
+  const upscaled: string[] = []
   const takes = createImageTakes({
     generator,
-    upscaler: createFakeUpscaler(),
+    upscaler: {
+      upscale: (...asked) =>
+        queue.run(
+          GPU,
+          async () => {
+            upscaled.push(`${asked[1]}x`)
+            return fake.upscale(...asked)
+          },
+          { ahead: true },
+        ),
+    },
     upscalerDir: join(root, 'upscaler'),
-    queue: createSerial(),
+    queue,
     free: () => {},
     newSeed: () => seed++,
     ...(checker && { checker }),
@@ -62,7 +83,7 @@ function setup(text: string, checker: TakeChecker | null = createFakeChecker()) 
     }
     throw new Error('never settled')
   }
-  return { root, file, takes, settled }
+  return { root, file, takes, settled, upscaled }
 }
 
 describe('checking takes', () => {
@@ -241,5 +262,52 @@ describe('checking takes', () => {
     const view = await settled()
     expect(view.takes[0]!.check).toBeUndefined()
     expect(view.checker).toBeUndefined()
+  })
+
+  it('brings an image to a new look while its take is being checked', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    let ready = false
+    let checking = false
+    const checker: TakeChecker = {
+      ready: () => (ready ? { ok: true } : { ok: false, message: 'not here' }),
+      async check() {
+        checking = true
+        await held
+        return { frame: true }
+      },
+    }
+    // Past twice the take's own size, so bringing it needs the upscaler.
+    const { root, file, takes, settled } = setup('a low inn', checker, {
+      width: 2080,
+      height: 1300,
+    })
+    mkdirSync(join(root, 'upscaler'))
+    writeFileSync(join(root, 'upscaler', UPSCALER_WEIGHTS[4].file), '')
+    await takes.make(file, 'inn', { count: 1 })
+    await settled()
+    // A take made before the check, and a new look it has to be brought to.
+    writeFileSync(
+      join(root, 'content-studio/images/edits.json'),
+      JSON.stringify({ style: { ...STYLE, palette: ['#ff0000'] }, images: {} }),
+    )
+    ready = true
+    for (let i = 0; i < 300 && !checking; i++) {
+      await takes.view(file, 'inn')
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(await takes.bringAll(file)).toEqual({ ok: true })
+    // Let the run reach the upscaler, which waits for the check's turn on the GPU.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(takes.lookRun(file)?.running).toBe(true)
+    release()
+    for (let i = 0; i < 300 && takes.lookRun(file)?.running; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(takes.lookRun(file)?.running ?? false).toBe(false)
+    expect((await settled()).takes[0]!.check).toMatchObject({
+      state: 'found',
+      finds: [{ kind: 'frame' }],
+    })
   })
 })
