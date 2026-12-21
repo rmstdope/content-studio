@@ -78,6 +78,8 @@ import { createFakeImages } from '../services/imagesFake'
 import { sharedUpscaler } from '../services/upscaler'
 import { createFakeUpscaler } from '../services/upscalerFake'
 import { createWhisperWorker, type Transcriber } from '../services/transcriber'
+import { createVoiceWorker, type VoicePrinter } from '../services/voicePrint'
+import { createVoiceCheck, type VoiceCheck } from '../services/voiceCheck'
 import { declaredLanguage } from '../core/project'
 import { cacheNameFor, loadProject, openProject, readPart } from '../services/workspace'
 import {
@@ -125,6 +127,18 @@ export function sharedWhisper(): Transcriber {
 }
 
 /**
+ * The process's one voice worker (speaker prints on the CPU), kept across `--dev` reloads like
+ * Whisper's, started on its first print and ended with the studio.
+ */
+export function sharedVoice(): VoicePrinter {
+  const state = globalThis as { contentStudioVoice?: VoicePrinter }
+  if (!state.contentStudioVoice) {
+    state.contentStudioVoice = createVoiceWorker()
+  }
+  return state.contentStudioVoice
+}
+
+/**
  * The process's music generators as one, kept across `--dev` reloads like Whisper's: the ACE-Step
  * and Stable Audio workers, each started with its first take and ended with the studio, and Eleven
  * Music, with the project's ElevenLabs key read on every use. `CONTENT_STUDIO_FAKE_MUSIC=1` swaps
@@ -161,6 +175,7 @@ export function createContext({
   fish,
   encode,
   transcriber,
+  voicePrinter,
   music,
   elevenlabs,
   images,
@@ -715,6 +730,12 @@ export function createContext({
     return transcriber !== undefined ? transcriber : onGpu(sharedWhisper())
   }
 
+  /** The voice check of this project: the one printer given (tests), else the process's worker; none when null. */
+  function voiceCheckFor(): VoiceCheck | null {
+    const printer = voicePrinter !== undefined ? voicePrinter : sharedVoice()
+    return printer ? createVoiceCheck(projectFile, printer) : null
+  }
+
   /** What generating a part (or one speaker in it) would do, or why it can't be planned. */
   /** Saves a voice's level in the cast (the lines in the game are set by `levelJobs`). */
   function changeLevel(id: string, level: number, language?: string) {
@@ -772,8 +793,17 @@ export function createContext({
       takes: narration.generate.transcriber === 'none' ? 1 : narration.generate.takes,
       elevenModelOf,
     }
+    // The speakers whose cast voice has a take to compare lines with.
+    const voiceCheck = voiceCheckFor()
+    const voiced = new Set<string>()
+    if (voiceCheck) {
+      for (const who of new Set(read.input.lines.map((line) => line.speaker))) {
+        if (await voiceCheck.castTake(who, read.language)) voiced.add(who)
+      }
+    }
     const plan = planGeneration(state, {
       ...pricing,
+      voiced,
       speaker,
       checked: narration.generate.transcriber !== 'none',
       includeWeak,
@@ -953,6 +983,7 @@ export function createContext({
     sittings,
     spendLog,
     transcriberFor,
+    voiceCheckFor,
     unknownUse,
     whileGoing,
   }

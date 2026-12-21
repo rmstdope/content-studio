@@ -7,7 +7,13 @@ import { createBudget, spendProblem } from '../../core/spend'
 import { outcomeOf, summariseSpending } from '../../core/spending'
 import { moveCue, moveSceneCue, setCue, setInsideCue, setSceneCue } from '../../services/cues'
 import { isRefreshing, refreshDialog } from '../../services/refresh'
-import { acceptLine, measureLine, recordLine, removeOrphans } from '../../services/narration'
+import {
+  acceptLine,
+  measureLine,
+  recordLine,
+  removeOrphans,
+  voiceLine,
+} from '../../services/narration'
 import { setElevenSettings } from '../../services/models'
 import { setSoundAlike } from '../../services/soundAlike'
 import { recordTake, takeFile, tryLine } from '../../services/takes'
@@ -149,6 +155,7 @@ export function narrationRoutes(c: RouteContext) {
     sittings,
     spendLog,
     transcriberFor,
+    voiceCheckFor,
     unknownUse,
     whileGoing,
   } = c
@@ -205,6 +212,7 @@ export function narrationRoutes(c: RouteContext) {
         const result = await measureLine(projectFile, part, key, {
           transcriber,
           again: true,
+          voiceCheck: voiceCheckFor(),
           language: languageOf(request),
         })
         if (!result) return notFound()
@@ -248,6 +256,7 @@ export function narrationRoutes(c: RouteContext) {
                 elevenLimiter: elevenWork,
                 elevenlabs: elevenFor,
                 transcriber: await transcriberFor(),
+                voiceCheck: voiceCheckFor(),
                 stage: body.data.stage,
                 budget: admitted.budget,
                 credits: admitted.credits,
@@ -310,7 +319,12 @@ export function narrationRoutes(c: RouteContext) {
         const { kind } = body.data
         // Measuring and checking again use Whisper alone: no new audio, nothing spent.
         const measuring = kind !== 'record'
-        const offered = { record: plan.keys, measure: plan.unmeasured, check: plan.recheck }[kind]
+        const offered = {
+          record: plan.keys,
+          measure: plan.unmeasured,
+          check: plan.recheck,
+          voice: plan.unvoiced,
+        }[kind]
         const keys = offered.filter((key) => shownKeys.has(key))
         const orphans = measuring ? [] : plan.orphans.filter((key) => shownOrphans.has(key))
         if (!keys.length && !orphans.length) {
@@ -361,26 +375,34 @@ export function narrationRoutes(c: RouteContext) {
           orphans,
           parallel,
           record: async (key) =>
-            measuring
-              ? measureLine(projectFile, part, key, {
-                  transcriber: await transcriberFor(),
-                  again: kind === 'check',
+            kind === 'voice'
+              ? voiceLine(projectFile, part, key, {
+                  voiceCheck: voiceCheckFor()!,
                   onlyIfNeeded: true,
                   language,
                 })
-              : recordLine(projectFile, part, key, fishFor, {
-                  encode,
-                  limiter: fishWork,
-                  elevenLimiter: elevenWork,
-                  elevenlabs: elevenFor,
-                  onlyIfNeeded: true,
-                  retakeWeak,
-                  stage,
-                  budget,
-                  credits,
-                  transcriber: await transcriberFor(),
-                  language,
-                }),
+              : measuring
+                ? measureLine(projectFile, part, key, {
+                    transcriber: await transcriberFor(),
+                    again: kind === 'check',
+                    voiceCheck: voiceCheckFor(),
+                    onlyIfNeeded: true,
+                    language,
+                  })
+                : recordLine(projectFile, part, key, fishFor, {
+                    encode,
+                    limiter: fishWork,
+                    elevenLimiter: elevenWork,
+                    elevenlabs: elevenFor,
+                    onlyIfNeeded: true,
+                    retakeWeak,
+                    stage,
+                    budget,
+                    credits,
+                    transcriber: await transcriberFor(),
+                    voiceCheck: voiceCheckFor(),
+                    language,
+                  }),
           removeOrphans: (keys) => removeOrphans(projectFile, part, keys, language),
           onEnd: () => {
             release()
