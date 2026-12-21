@@ -8,7 +8,13 @@ GlobalRegistrator.register()
 const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
-const { TakeCaption, GameEdge } = await import('./TakeEdges')
+const { TakeCaption, GameEdge, useEdgesPress } = await import('./TakeEdges')
+
+/** The caption with its press, as `TakePicture` holds them. */
+function Caption(props: Omit<Parameters<typeof TakeCaption>[0], 'edges'>) {
+  const edges = useEdgesPress('inn', props.take)
+  return createElement(TakeCaption, { ...props, edges })
+}
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -68,7 +74,7 @@ function show(
               game: { width: 1920, height: 1080 },
               children: createElement('img'),
             })
-          : createElement(TakeCaption, { id: 'inn', take: now, text, showing }),
+          : createElement(Caption, { take: now, text, showing }),
       ),
     ),
   )

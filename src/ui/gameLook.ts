@@ -24,13 +24,13 @@ export function otherShape(
  * Where take `n`'s game picture stands. `base` is the take's route (its picture is `<base>/game`),
  * `take` what the view says of it (undefined: it says nothing, so the picture is asked for and
  * loading it tells), `unreadable` the pictures that failed to load and `epoch` a count that makes
- * them asked for afresh. The address changes with the look, and between an old picture and the
+ * them asked for afresh. The address changes with the look, with the worn edges cut or kept, and between an old picture and the
  * new one, but not while an old one is being brought again, so it stays up until the new one lands.
  */
 export function gameState(
   base: string,
   n: number,
-  take: Pick<ImageTakeView, 'look' | 'held' | 'why' | 'reshaped'> | undefined,
+  take: Pick<ImageTakeView, 'look' | 'held' | 'why' | 'reshaped' | 'edges'> | undefined,
   {
     lookKey,
     lookError,
@@ -51,7 +51,8 @@ export function gameState(
   const gone = otherShape(take)
   if (gone) return gone
   const old = take?.look === 'old' || take?.held === 'old'
-  const version = tag(`${lookKey ?? ''}/${n}/${old ? 'old' : 'now'}/${epoch}`)
+  const edges = take?.edges?.state ?? ''
+  const version = tag(`${lookKey ?? ''}/${n}/${old ? 'old' : 'now'}/${edges}/${epoch}`)
   const src = `${base}/game?v=${version}`
   return unreadable.has(src) ? { kind: 'lost' } : { kind: 'shown', src, old }
 }

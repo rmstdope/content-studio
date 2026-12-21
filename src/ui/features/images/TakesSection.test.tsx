@@ -1656,13 +1656,17 @@ describe('a take’s picture', () => {
     const big = { ...row, width: 1920, height: 1080 }
     act(() =>
       root.render(
-        createElement(TakePicture, {
-          id: 'inn',
-          take: take(2, { look: 'old' }),
-          row: big,
-          lookError: null,
-          showing: 'game',
-        }),
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(TakePicture, {
+            id: 'inn',
+            take: take(2, { look: 'old' }),
+            row: big,
+            lookError: null,
+            showing: 'game',
+          }),
+        ),
       ),
     )
     const picture = container.querySelector<HTMLImageElement>('img')!
