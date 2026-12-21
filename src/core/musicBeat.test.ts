@@ -55,6 +55,13 @@ describe('alignedLoopCut', () => {
     ).toBeNull()
   })
 
+  test('finds no beat in noise', () => {
+    let seed = 7
+    const noise = () =>
+      ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648 - 0.5) * 16000
+    expect(alignedLoopCut(make(40, noise), 20, 4, 120)).toBeNull()
+  })
+
   test('finds no beat in a take too short for the cut and its blend', () => {
     expect(alignedLoopCut(clicks(22, 120), 20, 4, 120)).toBeNull()
   })
