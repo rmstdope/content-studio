@@ -13,7 +13,7 @@ import {
 } from './fingerprint'
 import { sameModel } from './retirement'
 import { weakReasons, type WeakReason } from './lineChecks'
-import { paceCheck, usualPaces, type PaceCheck } from './pace'
+import { paceCheck, usualPaces, type PaceCheck, type UsualPace } from './pace'
 import type { Project } from './project'
 import { openingFor, parseCued, type InsideCue } from './cued'
 import {
@@ -191,16 +191,7 @@ export function planPart(input: PlanInput): PartState {
   const partFinalStep = finalStepFor(narration, voicesOf(input.lines, cast.speakers))
 
   const names = voiceNames(cast)
-  // Each character's usual pace, from the part's clips that are there and have a length.
-  const usual = usualPaces(
-    lines.flatMap(({ line }) => {
-      const clip = manifest[line.key]
-      const seconds = clip?.duration
-      return clip && files.has(clip.file) && seconds
-        ? [{ speaker: line.speaker, text: line.text, seconds }]
-        : []
-    }),
-  )
+  const usual = partPaces(input)
   const states = lines.map(({ line, english }): LineState => {
     const scene = line.scene ?? null
     const followsScene =
@@ -475,4 +466,18 @@ function unspokenStages(draft: boolean, final: boolean): LineState['unspokenCues
   if (draft && final) return null
   if (!draft && !final) return 'both'
   return draft ? 'final' : 'draft'
+}
+
+/** Each character's usual pace, from the part's clips that are there and have a length. */
+export function partPaces(input: PlanInput): Record<string, UsualPace> {
+  const { manifest, files } = input
+  return usualPaces(
+    withSource(input.lines, input.source).flatMap(({ line }) => {
+      const clip = manifest[line.key]
+      const seconds = clip?.duration
+      return clip && files.has(clip.file) && seconds
+        ? [{ speaker: line.speaker, text: line.text, seconds }]
+        : []
+    }),
+  )
 }

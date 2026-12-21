@@ -19,6 +19,7 @@ import type { ElevenLabsClient, SpeechRequest } from './elevenlabs'
 import type { FishClient, TtsRequest } from './fish'
 import { createLimiter, type Limiter } from './limit'
 import type { Transcriber } from './transcriber'
+import type { VoiceCheck } from './voiceCheck'
 import { acceptLine, measureLine, recordLine, removeOrphans } from './narration'
 import { inPartTurn } from './partFiles'
 import { adoptPart, loadPart } from './workspace'
@@ -606,6 +607,56 @@ describe('recordLine, checked with Whisper', () => {
       readFileSync(join(root, 'content-studio/narration/act1.lock.json'), 'utf8'),
     )
     expect(lock.k1).toMatchObject({ heard: 1, takes: 1 })
+  })
+
+  /** A voice check that finds each take, in turn, as alike to the cast voice as `alikes` say. */
+  function sounding(...alikes: (number | null)[]): VoiceCheck & { calls: number } {
+    const check = {
+      calls: 0,
+      async castTake() {
+        return null
+      },
+      async alike() {
+        return null
+      },
+      async alikeWav() {
+        return alikes[Math.min(check.calls++, alikes.length - 1)]!
+      },
+    }
+    return check
+  }
+
+  const recordVoiced = (root: string, voiceCheck: VoiceCheck, fish: FishClient) =>
+    recordLine(join(root, 'content-studio.json'), 'act1', 'k1', async () => fish, {
+      encode: keepWav,
+      limiter: createLimiter(),
+      transcriber: hearing(['El-ee-or', 'wakes', 'up.']),
+      voiceCheck,
+    })
+
+  it('takes another take while the voice is not like the cast voice, and keeps the one that is', async () => {
+    const root = tempRepo(files)
+    const { requests, fish } = fakeFish()
+    const voice = sounding(0.5, 0.9)
+    const result = await recordVoiced(root, voice, fish)
+    expect(result).toMatchObject({ ok: true, key: 'k1', takes: 2 })
+    expect(requests).toHaveLength(2)
+    const lock = JSON.parse(
+      readFileSync(join(root, 'content-studio/narration/act1.lock.json'), 'utf8'),
+    )
+    expect(lock.k1).toMatchObject({ heard: 1, alike: 0.9, takes: 2 })
+  })
+
+  it('keeps the best take when none passes, and never fails a line for a voice check that cannot be made', async () => {
+    const root = tempRepo(files)
+    const voice = sounding(0.4, 0.6, 0.5)
+    await recordVoiced(root, voice, fakeFish().fish)
+    const lock = () =>
+      JSON.parse(readFileSync(join(root, 'content-studio/narration/act1.lock.json'), 'utf8'))
+    expect(lock().k1).toMatchObject({ takes: 3, alike: 0.6 })
+    const none = tempRepo(files)
+    const result = await recordVoiced(none, sounding(null), fakeFish().fish)
+    expect(result).toMatchObject({ ok: true, takes: 1 })
   })
 
   it('hears a known name Whisper spells one letter off, at the start of the line', async () => {

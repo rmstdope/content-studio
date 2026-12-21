@@ -15,7 +15,7 @@ import { LEVEL, levelDb } from '../core/level'
 import { CleanedSchema, type Cleaned } from '../core/cleanedLines'
 import { clipInputs, fingerprint, madeFrom, type ClipInputs } from '../core/fingerprint'
 import { languageName } from '../core/languages'
-import { planPart } from '../core/planner'
+import { partPaces, planPart } from '../core/planner'
 import { resolveInRoot } from '../core/paths'
 import type { Problem, Project } from '../core/project'
 import { pythonJson } from '../core/pyjson'
@@ -47,6 +47,9 @@ import {
 } from './files'
 import type { Limiter } from './limit'
 import type { Transcriber } from './transcriber'
+import type { VoiceCheck } from './voiceCheck'
+import { weakReasons } from '../core/lineChecks'
+import { paceCheck } from '../core/pace'
 import { keepHeard } from './heard'
 import { inPartTurn } from './partFiles'
 import { readPart, type Ears, type ProjectFailure } from './workspace'
@@ -135,6 +138,8 @@ export interface RecordOptions {
   transcriber?: Transcriber | null
   /** The language to record (the source language when absent or not declared). */
   language?: string
+  /** Compares each take with the cast voice; none: the voice is not checked. */
+  voiceCheck?: VoiceCheck | null
   /** The ElevenLabs client for a line with an ElevenLabs voice: none, and such a line is refused. */
   elevenlabs?: ElevenLabsFactory
 }
@@ -217,6 +222,8 @@ export interface Take {
   /** What Whisper heard, and the shown words it missed (none when not checked). */
   words: string[]
   missed: number[]
+  /** How alike the take sounds to the cast voice; absent or null when that was not checked. */
+  alike?: number | null
 }
 
 /**
@@ -240,6 +247,7 @@ export async function recordLine(
     onlyIfNeeded = false,
     retakeWeak = false,
     transcriber = null,
+    voiceCheck = null,
     budget = FREE_ONLY,
     credits = NO_CREDITS,
     elevenLimiter = limiter,
@@ -358,7 +366,9 @@ export async function recordLine(
     // Takes until one is heard well enough (up to generate.takes), keeping the best: as narrate.py.
     const checker = narration.generate.transcriber === 'none' ? null : transcriber
     let best: Take | null = null
+    let bestReasons = 0
     let takes = 0
+    const usual = partPaces(read.input)
     for (let take = 1; take <= (checker ? narration.generate.takes : 1); take++) {
       const made = await makeTake(take)
       // A later take that cannot be made keeps the best one already paid for.
@@ -373,9 +383,34 @@ export async function recordLine(
         if (best) break
         return { ok: false, reason: 'transcribe', message: messageOf(error) }
       }
+      if (voiceCheck) {
+        attempt.alike = await alikeOf(voiceCheck, line.speaker, read.language, made.clip.wav)
+      }
       takes = take
-      if (!best || (attempt.heard ?? 0) > (best.heard ?? 0)) best = attempt
-      if (attempt.heard === null || attempt.heard >= narration.generate.minHeard) break
+      // Up to `takes` takes until one passes every check; the one failing the fewest, and
+      // heard best of those, is kept.
+      const reasons = weakReasons(
+        {
+          heard: attempt.heard ?? undefined,
+          alike: attempt.alike,
+          pace: paceCheck(
+            { speaker: line.speaker, text: line.text, seconds: made.clip.seconds },
+            usual,
+            narration.generate.paceLimit,
+          ),
+        },
+        narration.generate,
+      ).length
+      if (
+        !best ||
+        reasons < bestReasons ||
+        (reasons === bestReasons &&
+          (attempt.heard ?? 0) + (attempt.alike ?? 0) > (best.heard ?? 0) + (best.alike ?? 0))
+      ) {
+        best = attempt
+        bestReasons = reasons
+      }
+      if (reasons === 0) break
     }
     if (!best) return null
     return commitClip({
@@ -393,6 +428,25 @@ export async function recordLine(
       takes,
       finalFp,
     })
+  }
+}
+
+/**
+ * How alike a take sounds to its character's cast voice, rounded as the lock keeps it; null when
+ * there is no cast take to compare with or the voice check cannot be made (a check that cannot be
+ * made passes).
+ */
+export async function alikeOf(
+  voice: VoiceCheck,
+  speaker: string,
+  language: string,
+  wav: Uint8Array,
+): Promise<number | null> {
+  try {
+    const alike = await voice.alikeWav(speaker, language, wav)
+    return alike === null ? null : Math.round(alike * 1000) / 1000
+  } catch {
+    return null
   }
 }
 
@@ -625,6 +679,7 @@ export async function commitClip({
           made: madeFrom(inputs),
           takes,
           ...(take.heard === null ? {} : { heard: take.heard }),
+          ...(take.alike == null ? {} : { alike: take.alike }),
           ...(level === LEVEL.default ? {} : { level }),
           at,
         }
