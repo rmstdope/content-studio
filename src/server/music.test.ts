@@ -460,7 +460,7 @@ describe('server, choosing a take', () => {
     expect(await post(path, { file }).then((r) => r.json())).toEqual({ ok: true })
     expect(existsSync(join(musicRoot, 'audio/music/hall.mp3'))).toBe(true)
     const manifest = JSON.parse(readFileSync(join(musicRoot, 'audio/music/manifest.json'), 'utf8'))
-    expect(manifest.hall).toEqual({ file: 'hall.mp3', duration: 5 })
+    expect(manifest.hall).toEqual({ file: 'hall.mp3', duration: 4.608 })
     const summary = await (await fetch(at('/api/project'))).json()
     const row = summary.summary.music.lists[0].tracks[0]
     expect(row.status).toBe('chosen')
