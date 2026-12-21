@@ -90,6 +90,45 @@ describe('shapeLoop', () => {
   })
 })
 
+describe('shapeLoop on a beat', () => {
+  const rate = 8000
+  const beat = 60 / 118
+  const clicks = (seconds: number): Wav => {
+    const samples = new Int16Array(Math.round(seconds * rate))
+    samples.forEach((_, i) => {
+      const t = i / rate
+      const n = Math.floor(t / beat)
+      const into = t - n * beat
+      samples[i] =
+        into > 0.06
+          ? 0
+          : Math.round(
+              (n % 4 === 0 ? 20000 : 9000) * Math.sin(2 * Math.PI * 800 * into) * (1 - into / 0.06),
+            )
+    })
+    return {
+      format: { channels: 1, sampleRate: rate, bitsPerSample: 16 },
+      data: new Uint8Array(samples.buffer),
+    }
+  }
+
+  test('is cut on a whole number of bars of its own beat when the brief tempo is given', () => {
+    const bar = 4 * beat
+    const seconds = wavSeconds(shapeLoop(clicks(40), 20, SEAM_SECONDS, 120))
+    expect(Math.abs(seconds / bar - Math.round(seconds / bar))).toBeLessThan(0.08 / bar)
+    expect(Math.abs(seconds - 20)).toBeLessThanOrEqual(bar / 2)
+  })
+
+  test('is cut exactly as asked without a tempo', () => {
+    expect(wavSeconds(shapeLoop(clicks(40), 20))).toBe(20)
+  })
+
+  test('is cut as asked when the take has no beat', () => {
+    const steady = make(40, () => 1000)
+    expect(wavSeconds(shapeLoop(steady, 20, SEAM_SECONDS, 120))).toBe(20)
+  })
+})
+
 describe('shapeStinger', () => {
   const tone = (t: number) => 8000 * Math.sin(t * 40)
 

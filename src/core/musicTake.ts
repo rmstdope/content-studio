@@ -9,6 +9,7 @@ import {
 } from './musicModels'
 import { FadesSchema, type Fades } from './fades'
 import { CLOSENESS, LikeSchema, type LikeView } from './moreLike'
+import { alignedLoopCut } from './musicBeat'
 import { MeasureSchema, type MeasureView } from './musicMeasure'
 import { TrimSchema } from './musicTrim'
 import { readWav, writeWav, type Wav } from './wav'
@@ -69,11 +70,20 @@ export function loopFrames(frames: number): number {
  * A loop from a take generated `LOOP_EXTRA_SECONDS` longer: cut at `seconds`, with the
  * `blendSeconds` (`SEAM_SECONDS`) after the cut crossfaded (equal power) over its start, so the end runs into
  * the beginning without a seam. Where the two sum past full scale the blend is held at it.
+ * Given the brief's tempo `bpm` (a hint, not the truth), the cut moves to the bar line of the
+ * take's own beat nearest the asked length, so the blended tail lines up with the start; a take
+ * with no steady beat is cut as asked (§8.5, as-cuh2).
  */
-export function shapeLoop(wav: Wav, seconds: number, blendSeconds = SEAM_SECONDS): Wav {
+export function shapeLoop(
+  wav: Wav,
+  seconds: number,
+  blendSeconds = SEAM_SECONDS,
+  bpm?: number | null,
+): Wav {
   const { channels, sampleRate } = wav.format
   const samples = samplesOf(wav)
-  const cut = loopFrames(Math.round(seconds * sampleRate))
+  const aligned = bpm === undefined ? null : alignedLoopCut(wav, seconds, blendSeconds, bpm)
+  const cut = loopFrames(aligned ?? Math.round(seconds * sampleRate))
   const blend = Math.round(blendSeconds * sampleRate)
   if (samples.length / channels < cut + blend) {
     throw new Error(`the take is too short to make a loop of ${seconds} seconds`)
@@ -163,9 +173,12 @@ export function shapeTake(
   bytes: Uint8Array,
   kind: 'loop' | 'stinger',
   seconds: number,
+  bpm: number | null = null,
 ): Uint8Array {
   const wav = readWav(bytes)
-  return writeWav(kind === 'loop' ? shapeLoop(wav, seconds) : shapeStinger(wav, seconds))
+  return writeWav(
+    kind === 'loop' ? shapeLoop(wav, seconds, SEAM_SECONDS, bpm) : shapeStinger(wav, seconds),
+  )
 }
 
 /** Where a moved take came from: the track's title as it was, and the take's number there. */
