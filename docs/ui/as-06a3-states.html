@@ -1,0 +1,859 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The states — chips and facts beneath · Music takes measured against their brief</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .ms {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        padding: 18px;
+        border-radius: 14px;
+      }
+      .ms .panel {
+        padding: 18px 20px;
+        border-radius: 20px;
+        background: rgb(255 255 255/3.5%);
+        border: 1px solid rgb(255 255 255/8%);
+      }
+      .ms .head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .ms h3 {
+        margin: 0;
+        font-size: 20px;
+        flex: 1;
+      }
+      .ms .seg {
+        display: inline-flex;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 10px;
+        overflow: hidden;
+        font-size: 12px;
+      }
+      .ms .seg span {
+        padding: 6px 10px;
+        color: #a9b0bd;
+      }
+      .ms .seg .on {
+        background: #20242e;
+        color: #eceef3;
+      }
+      .ms .lab {
+        font-size: 12px;
+        color: #8a91a0;
+      }
+      .ms .takes {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      @media (max-width: 700px) {
+        .ms .takes {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .ms .take {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .ms .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .ms .grow {
+        flex: 1;
+      }
+      .ms .faint {
+        color: #8a91a0;
+        font-size: 12px;
+      }
+      .ms .chip {
+        font-size: 11.5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: #2d2412;
+        color: #ffc24b;
+        white-space: nowrap;
+      }
+      .ms .chip.ok {
+        background: #10291f;
+        color: #5be3ae;
+      }
+      .ms .play {
+        width: 28px;
+        height: 28px;
+        border-radius: 99px;
+        border: 1px solid rgb(255 255 255/11%);
+        background: #10121a;
+        color: #eceef3;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        flex: none;
+      }
+      .ms .wave {
+        flex: 1;
+        height: 28px;
+        border-radius: 6px;
+        background: repeating-linear-gradient(90deg, #5e6575 0 2px, transparent 2px 5px);
+        opacity: 0.7;
+        min-width: 40px;
+      }
+      .ms .btn {
+        font-size: 12px;
+        min-height: 28px;
+        padding: 0 8px;
+        border-radius: 8px;
+        border: 1px solid rgb(255 255 255/11%);
+        background: #20242e;
+        color: #eceef3;
+        display: inline-flex;
+        align-items: center;
+      }
+      .ms .ghost {
+        background: transparent;
+        border-color: transparent;
+        color: #c7ccd6;
+      }
+      .ms .end {
+        margin-left: auto;
+        display: inline-flex;
+        gap: 6px;
+      }
+      .ms .warn {
+        color: #ffc24b;
+      }
+      .ms .facts {
+        font-size: 12px;
+        color: #8a91a0;
+      }
+      .ms .facts b {
+        font-weight: 500;
+        color: #ffc24b;
+      }
+      .ms .err {
+        color: #ff94a8;
+        font-size: 12px;
+      }
+      .ms .link {
+        color: #7aa7ff;
+        font-size: 12px;
+        text-decoration: underline;
+      }
+      .ms .amberline {
+        background: #2d2412;
+        color: #ffc24b;
+        border-radius: 10px;
+        padding: 8px 12px;
+        font-size: 12.5px;
+        margin-bottom: 10px;
+      }
+      .ms .note {
+        color: #8a91a0;
+        font-size: 12px;
+        margin: 14px 0 6px;
+      }
+      .ms .one {
+        max-width: 460px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Music takes measured against their brief</div>
+        <h1 class="ux-heading">The states — chips and facts beneath</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="1"
+            id="ux-tab-1"
+            aria-controls="ux-panel-1"
+            aria-selected="true"
+            tabindex="0"
+          >
+            Fits the brief
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="2"
+            id="ux-tab-2"
+            aria-controls="ux-panel-2"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Several misses
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="3"
+            id="ux-tab-3"
+            aria-controls="ux-panel-3"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Waiting to be measured
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="4"
+            id="ux-tab-4"
+            aria-controls="ux-panel-4"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Measuring
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="5"
+            id="ux-tab-5"
+            aria-controls="ux-panel-5"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Couldn&#39;t measure
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="6"
+            id="ux-tab-6"
+            aria-controls="ux-panel-6"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            No tempo or key in the brief
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="7"
+            id="ux-tab-7"
+            aria-controls="ux-panel-7"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            A stinger
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="8"
+            id="ux-tab-8"
+            aria-controls="ux-panel-8"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Made from an earlier brief
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="9"
+            id="ux-tab-9"
+            aria-controls="ux-panel-9"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Best fit first
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="10"
+            id="ux-tab-10"
+            aria-controls="ux-panel-10"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            No measuring tools
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="11"
+            id="ux-tab-11"
+            aria-controls="ux-panel-11"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            In the game
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+        <div class="ux-intro">
+          <h2 class="ux-name">Fits the brief</h2>
+          <p class="ux-cost">no chips; the facts line says what was measured</p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="takes one">
+              <div class="take">
+                <div class="row"><b class="grow">Take 1</b></div>
+                <span class="faint">Balanced</span
+                ><span class="facts"
+                  >85 bpm · D major · no voice · full length · no clipping · smooth seam</span
+                >
+                <div class="row">
+                  <span class="play">▶</span><span class="wave"></span
+                  ><span class="faint">1:30</span>
+                </div>
+                <div class="row">
+                  <span class="btn">Hear the seam</span
+                  ><span class="end"
+                    ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                    ><span class="btn">Choose</span></span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Several misses</h2>
+          <p class="ux-cost">
+            one chip per miss in this order: tempo, key, voice, ends early, clips, seam; the chips
+            wrap and only this card grows
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="takes one">
+              <div class="take">
+                <div class="row">
+                  <b class="grow">Take 4</b><span class="chip">61 bpm</span
+                  ><span class="chip">A minor</span><span class="chip">voice</span
+                  ><span class="chip">ends 0:52</span><span class="chip">clips</span
+                  ><span class="chip">rough seam</span>
+                </div>
+                <span class="faint">Balanced</span
+                ><span class="facts"
+                  >61 bpm, brief 84 · A minor, brief D major · a voice · ends at 0:52 of 1:30 ·
+                  clips · rough seam</span
+                >
+                <div class="row">
+                  <span class="play">▶</span><span class="wave"></span
+                  ><span class="faint">0:52</span>
+                </div>
+                <div class="row">
+                  <span class="btn">Hear the seam</span
+                  ><span class="end"
+                    ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                    ><span class="btn">Choose</span></span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Waiting to be measured</h2>
+          <p class="ux-cost">
+            a new take, or one made before measuring existed (those are measured by themselves the
+            first time their track is opened, after any new takes)
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="takes one">
+              <div class="take">
+                <div class="row"><b class="grow">Take 5</b></div>
+                <span class="faint">Balanced</span
+                ><span class="facts">Waiting to be measured.</span>
+                <div class="row">
+                  <span class="play">▶</span><span class="wave"></span
+                  ><span class="faint">1:30</span>
+                </div>
+                <div class="row">
+                  <span class="btn">Hear the seam</span
+                  ><span class="end"
+                    ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                    ><span class="btn">Choose</span></span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Measuring</h2>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="takes one">
+              <div class="take">
+                <div class="row"><b class="grow">Take 5</b></div>
+                <span class="faint">Balanced</span><span class="facts">Measuring…</span>
+                <div class="row">
+                  <span class="play">▶</span><span class="wave"></span
+                  ><span class="faint">1:30</span>
+                </div>
+                <div class="row">
+                  <span class="btn">Hear the seam</span
+                  ><span class="end"
+                    ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                    ><span class="btn">Choose</span></span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Couldn&#39;t measure</h2>
+          <p class="ux-cost">the take itself is fine to use; no chips</p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="takes one">
+              <div class="take">
+                <div class="row"><b class="grow">Take 5</b></div>
+                <span class="faint">Balanced</span
+                ><span class="err"
+                  >This take couldn’t be measured: the measuring tool stopped with exit code
+                  1.</span
+                >
+                <div class="row"><span class="btn">Measure again</span></div>
+                <div class="row">
+                  <span class="play">▶</span><span class="wave"></span
+                  ><span class="faint">1:30</span>
+                </div>
+                <div class="row">
+                  <span class="btn">Hear the seam</span
+                  ><span class="end"
+                    ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                    ><span class="btn">Choose</span></span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">No tempo or key in the brief</h2>
+          <p class="ux-cost">
+            Lantern hall asks for neither, so tempo and key are shown but never a miss
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="takes one">
+              <div class="take">
+                <div class="row"><b class="grow">Take 1</b></div>
+                <span class="faint">Balanced</span
+                ><span class="facts"
+                  >92 bpm · E minor · no voice · full length · no clipping · smooth seam</span
+                >
+                <div class="row">
+                  <span class="play">▶</span><span class="wave"></span
+                  ><span class="faint">1:20</span>
+                </div>
+                <div class="row">
+                  <span class="btn">Hear the seam</span
+                  ><span class="end"
+                    ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                    ><span class="btn">Choose</span></span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-7" aria-labelledby="ux-tab-7" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">A stinger</h2>
+          <p class="ux-cost">no seam is measured for a stinger</p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="takes one">
+              <div class="take">
+                <div class="row"><b class="grow">Take 1</b><span class="chip">ends 0:04</span></div>
+                <span class="faint">Balanced</span
+                ><span class="facts"
+                  >120 bpm · C major · no voice · ends at 0:04 of 0:08 · no clipping</span
+                >
+                <div class="row">
+                  <span class="play">▶</span><span class="wave"></span
+                  ><span class="faint">0:04</span>
+                </div>
+                <div class="row">
+                  <span class="btn">Fades…</span
+                  ><span class="end"
+                    ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                    ><span class="btn">Choose</span></span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-8" aria-labelledby="ux-tab-8" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Made from an earlier brief</h2>
+          <p class="ux-cost">
+            measured against the brief it was made from, and not measured again when the brief
+            changes
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="takes one">
+              <div class="take">
+                <div class="row">
+                  <b class="grow">Take 2</b><span class="faint">earlier brief</span
+                  ><span class="chip">112 bpm</span>
+                </div>
+                <span class="faint">Balanced</span
+                ><span class="facts"
+                  >112 bpm, brief 84 · D major · no voice · full length · no clipping · smooth
+                  seam</span
+                >
+                <div class="row">
+                  <span class="play">▶</span><span class="wave"></span
+                  ><span class="faint">1:30</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-9" aria-labelledby="ux-tab-9" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Best fit first</h2>
+          <p class="ux-cost">
+            takes with fewest misses first, ties by take number; waved takes count as fitting; takes
+            not yet measured, or that couldn’t be, come last; takes being made stay at the end as
+            today
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div>
+              <div class="panel">
+                <div class="head">
+                  <h3>Takes</h3>
+                  <span class="lab">Order</span
+                  ><span class="seg"
+                    ><span>By number</span><span class="on">Best fit first</span></span
+                  >
+                </div>
+                <div class="faint">
+                  Take 1 · Take 3 (1 miss) · Take 2 (2 misses) · Take 4 (2 misses) · Take 5
+                  (waiting)
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-10" aria-labelledby="ux-tab-10" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">No measuring tools</h2>
+          <p class="ux-cost">
+            the tools are not on this computer: one amber line in Takes, no chips and no facts line
+            on any take
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div>
+              <div class="panel">
+                <div class="amberline">
+                  Takes aren’t measured against the brief: the measuring tools aren’t on this
+                  computer. Setup says how to get them.
+                </div>
+                <div class="take">
+                  <div class="row"><b class="grow">Take 1</b></div>
+                  <span class="faint">Balanced</span>
+                  <div class="row">
+                    <span class="play">▶</span><span class="wave"></span
+                    ><span class="faint">1:30</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-11" aria-labelledby="ux-tab-11" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">In the game</h2>
+          <p class="ux-cost">
+            the chosen take keeps its chips in its heading and its facts line, Not a problem
+            included
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="takes one">
+              <div class="take">
+                <div class="row">
+                  <b class="grow">Take 3 · in the game</b><span class="chip">rough seam</span>
+                </div>
+                <span class="facts"
+                  >84 bpm · D major · no voice · full length · no clipping · rough seam</span
+                >
+                <div class="row">
+                  <span class="btn">Not a problem</span
+                  ><span class="faint">The marks go away for this take.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
