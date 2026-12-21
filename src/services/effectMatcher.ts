@@ -16,8 +16,16 @@ export interface EffectMatcher {
 /** The worker script, run with uv (which installs the model's libraries the first time). */
 export const MATCH_WORKER = join(import.meta.dir, '../../worker/match_take.py')
 
-/** The files the matching model's repository needs: its weights and the settings beside them. */
-const MATCH_NEEDS = { besideWeights: ['.safetensors', '.json'], folders: [] } as const
+/**
+ * What the matching model needs of its repository: its weights, published only as
+ * `pytorch_model.bin`, and what reads the sound and the words.
+ */
+const MATCH_NEEDS = {
+  besideWeights: [],
+  folders: [],
+  weights: ['.safetensors', '.bin'],
+  files: ['config.json', 'preprocessor_config.json', 'tokenizer.json'],
+} as const
 
 /**
  * The matching worker (worker/match_take.py), started on first use and kept. It runs on the

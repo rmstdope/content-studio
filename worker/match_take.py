@@ -36,18 +36,22 @@ def answer(payload: dict) -> None:
 def score(request: dict) -> float:
     repo = request["model"]
     if repo not in loaded:
-        loaded[repo] = (ClapProcessor.from_pretrained(repo), ClapModel.from_pretrained(repo).eval())
+        loaded[repo] = (
+            ClapProcessor.from_pretrained(repo, local_files_only=True),
+            ClapModel.from_pretrained(repo, local_files_only=True).eval(),
+        )
     processor, model = loaded[repo]
     samples, _ = librosa.load(request["path"], sr=48000, mono=True)
     try:
         inputs = processor(text=[request["text"]], audio=[samples], sampling_rate=48000, return_tensors="pt", padding=True)
     except TypeError:  # older transformers name the keyword `audios`
         inputs = processor(text=[request["text"]], audios=[samples], sampling_rate=48000, return_tensors="pt", padding=True)
+    # The whole model's own outputs: the projected embeddings, the same in every transformers version
+    # (`get_text_features` returns them wrapped differently from one version to the next).
     with torch.no_grad():
-        text = model.get_text_features(input_ids=inputs["input_ids"], attention_mask=inputs["attention_mask"])
-        sound = model.get_audio_features(input_features=inputs["input_features"])
-    text = torch.nn.functional.normalize(text, dim=-1)
-    sound = torch.nn.functional.normalize(sound, dim=-1)
+        outputs = model(**inputs)
+    text = torch.nn.functional.normalize(outputs.text_embeds, dim=-1)
+    sound = torch.nn.functional.normalize(outputs.audio_embeds, dim=-1)
     return float((text * sound).sum())
 
 

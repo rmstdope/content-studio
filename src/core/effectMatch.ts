@@ -8,7 +8,7 @@ export const MATCH_REPO = 'laion/clap-htsat-unfused'
 export const MATCH_DOWNLOAD = `uvx --from huggingface_hub hf download ${MATCH_REPO}`
 
 /** What the download weighs, as Setup says it. */
-export const MATCH_SIZE = 'about 0.8 GB'
+export const MATCH_SIZE = 'about 0.6 GB'
 
 /**
  * Where the lines between close, fair and far fall, as the cosine of the sound's and the words'

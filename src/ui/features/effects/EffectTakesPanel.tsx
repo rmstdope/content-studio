@@ -525,10 +525,8 @@ export function EffectTakesPanel({
           </span>
         )}
         {view.matcher && others.length > 0 && (
-          <div className="errbox match-missing" role="status">
-            <div className="errbox-text">
-              <span>{MATCH_MISSING_LINE}</span>
-            </div>
+          <div className="small takes-missing match-missing" role="status">
+            <span>{MATCH_MISSING_LINE}</span>
             <a className="btn" href={routeHref({ view: 'setup' })}>
               Open Setup
             </a>

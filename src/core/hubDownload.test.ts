@@ -163,3 +163,30 @@ describe('judgeHubDownload', () => {
     expect(judgeHubDownload(view, needs ?? WEIGHTS_ONLY_NEEDS)).toBe(expected)
   })
 })
+
+describe('a model whose weights are not safetensors', () => {
+  const needs = {
+    besideWeights: [],
+    folders: [],
+    weights: ['.bin'],
+    files: ['config.json', 'tokenizer.json'],
+  }
+  const view = (files: string[]) => ({
+    files,
+    broken: false,
+    shardIndexes: [],
+    modelIndexes: [],
+    unfinishedBlob: false,
+  })
+
+  it('is whole with its weights and the files it names', () => {
+    const files = ['config.json', 'pytorch_model.bin', 'tokenizer.json']
+    expect(judgeHubDownload(view(files), needs)).toBe('whole')
+    expect(judgeHubDownload(view(files), WEIGHTS_ONLY_NEEDS)).toBe('partial')
+  })
+
+  it('is partial without the weights, or without a file it names', () => {
+    expect(judgeHubDownload(view(['config.json', 'tokenizer.json']), needs)).toBe('partial')
+    expect(judgeHubDownload(view(['config.json', 'pytorch_model.bin']), needs)).toBe('partial')
+  })
+})

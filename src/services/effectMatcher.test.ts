@@ -19,16 +19,37 @@ function download(hubDir: string): void {
   mkdirSync(join(folder, 'refs'), { recursive: true })
   writeFileSync(join(folder, 'refs', 'main'), 'abc')
   mkdirSync(join(folder, 'blobs'), { recursive: true })
-  writeFileSync(join(folder, 'blobs', 'w'), 'x')
-  writeFileSync(join(folder, 'blobs', 'c'), '{}')
-  symlinkSync(join(folder, 'blobs', 'w'), join(snapshot, 'model.safetensors'))
-  symlinkSync(join(folder, 'blobs', 'c'), join(snapshot, 'config.json'))
+  // The files of laion/clap-htsat-unfused as published: its weights are pytorch_model.bin only.
+  for (const name of PUBLISHED) {
+    writeFileSync(join(folder, 'blobs', name), 'x')
+    symlinkSync(join(folder, 'blobs', name), join(snapshot, name))
+  }
 }
+
+const PUBLISHED = [
+  'config.json',
+  'merges.txt',
+  'preprocessor_config.json',
+  'pytorch_model.bin',
+  'special_tokens_map.json',
+  'tokenizer.json',
+  'tokenizer_config.json',
+  'vocab.json',
+]
 
 const make = (hubDir: string, hasUv = true) =>
   createWorkerMatcher({ command: [process.execPath, fake], hubDir, hasUv: () => hasUv })
 
 describe('createWorkerMatcher', () => {
+  it('counts a download without its tokenizer as not downloaded', () => {
+    const cut = mkdtempSync(join(tmpdir(), 'cs-matcher-cut-'))
+    download(cut)
+    const folder = join(cut, `models--${MATCH_REPO.replace('/', '--')}`)
+    rmSync(join(folder, 'snapshots', 'abc', 'tokenizer.json'))
+    expect(make(cut).downloaded()).toBe(false)
+    rmSync(cut, { recursive: true, force: true })
+  })
+
   it('says the model is not on this computer, and how to download it', async () => {
     const empty = mkdtempSync(join(tmpdir(), 'cs-matcher-empty-'))
     const matcher = make(empty)

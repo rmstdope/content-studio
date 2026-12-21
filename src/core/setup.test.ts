@@ -938,7 +938,7 @@ describe('the Sound-effect models row', () => {
     expect(check.steps).toEqual({
       list: [
         {
-          parts: ['Download the matching model, once (about 0.8 GB):'],
+          parts: ['Download the matching model, once (about 0.6 GB):'],
           commands: ['uvx --from huggingface_hub hf download laion/clap-htsat-unfused'],
         },
       ],
