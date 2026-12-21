@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import type { ImageTakeView } from '../../../core/imageTakes'
-import { useSetImageEdges } from '../../api'
+import { useImageEdgesPresses, useSetImageEdges } from '../../api'
 import { edgesButton, edgesCaption, refusal } from '../../imagesText'
 import { off } from '../../off'
 import { gameWindow } from '../../patchGameSpace'
@@ -20,29 +20,17 @@ export interface EdgesPress {
 }
 
 /**
- * The press for the take shown, held by whoever shows both its picture and its caption. What is on
- * the way or failed belongs to the take pressed, not to another one compared meanwhile.
+ * The press for the take shown, for whoever shows both its picture and its caption. What is on the
+ * way or failed belongs to the take pressed, not to another one compared or pressed meanwhile.
  */
 export function useEdgesPress(id: string, take: ImageTakeView): EdgesPress {
   const set = useSetImageEdges(id)
-  const [failed, setFailed] = useState<{ n: number; message: string } | null>(null)
+  const last = useImageEdgesPresses(id)(take.n)
   return {
-    pending: set.isPending && set.variables?.n === take.n,
-    failure: failed?.n === take.n ? failed.message : null,
-    press: (done) => {
-      const n = take.n
-      setFailed(null)
-      set.mutate(
-        { n, kept: take.edges?.state === 'cut' },
-        {
-          onSuccess: (answer) => {
-            const message = refusal(answer)
-            setFailed(message ? { n, message } : null)
-          },
-          onSettled: done,
-        },
-      )
-    },
+    pending: last?.pending ?? false,
+    failure: last?.answer ? refusal(last.answer) : null,
+    press: (done) =>
+      set.mutate({ n: take.n, kept: take.edges?.state === 'cut' }, { onSettled: done }),
   }
 }
 

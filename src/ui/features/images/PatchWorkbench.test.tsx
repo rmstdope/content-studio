@@ -2216,6 +2216,24 @@ describe('a patch on top of another (as-evwv)', () => {
     expect(host.querySelectorAll('.patch-stage img').length).toBe(2)
   })
 
+  it('asks for the picture underneath again once it is brought to the look (as-ytjr)', async () => {
+    const underneath = async (look: 'bringing' | 'ready' | 'old') => {
+      const { host } = await render(
+        [vines, stick()],
+        () =>
+          view([
+            work('vines', { takes: [takeOf(1, { chosen: true, look })] }),
+            work('stick', { takes: [stickTake()], under: [{ id: 'vines', n: 1 }] }),
+          ]),
+        undefined,
+        { chosenTake: 3 },
+      )
+      await openStick(host)
+      return [...host.querySelectorAll('.patch-stage img')][1]!.getAttribute('src')
+    }
+    expect(await underneath('old')).not.toBe(await underneath('ready'))
+  })
+
   it('shows no picture or close-up with an old one of another shape underneath (as-tcn8)', async () => {
     const { host } = await render(
       [vines, stick()],

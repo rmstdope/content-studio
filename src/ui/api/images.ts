@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, useMutationState } from '@tanstack/react-query'
 import type { FineTunesView, UseFineTuneAnswer } from '../../core/imageFineTunes'
 import type { ImagePatchesView, PatchArea } from '../../core/imagePatches'
 import type { ImageMakingSummary, ImageNotices, ImageTakesView } from '../../core/imageTakes'
@@ -316,9 +316,12 @@ function useImageTakesChange<Input>(
   imageId: string,
   request: (input: Input) => { path: string; method: string; body?: unknown },
   project: boolean,
+  /** Names the mutation, for a caller that reads what became of each of its calls. */
+  mutationKey?: string[],
 ) {
   const client = useQueryClient()
   return useStudioMutation({
+    mutationKey,
     mutationFn: async (input: Input) => {
       const { path, method, body } = request(input)
       const response = await fetchStudio(
@@ -819,7 +822,26 @@ export function useSetImageEdges(imageId: string) {
     imageId,
     ({ n, kept }) => ({ path: `/takes/${n}/edges`, method: 'PUT', body: { kept } }),
     true,
+    edgesKey(imageId),
   )
+}
+
+const edgesKey = (imageId: string) => ['image-edges', imageId]
+
+/**
+ * What became of the last press of each take's edges button, whichever part of the page pressed it
+ * and whether or not that part is still there: on its way, or what the server answered.
+ */
+export function useImageEdgesPresses(imageId: string) {
+  const presses = useMutationState({
+    filters: { mutationKey: edgesKey(imageId) },
+    select: (mutation) => ({
+      n: (mutation.state.variables as { n: number } | undefined)?.n,
+      pending: mutation.state.status === 'pending',
+      answer: mutation.state.data as ImageTakesAnswer | undefined,
+    }),
+  })
+  return (n: number) => presses.findLast((press) => press.n === n)
 }
 
 /** Says the marks of the check are not a problem for a take (`waved`), or takes that back. */

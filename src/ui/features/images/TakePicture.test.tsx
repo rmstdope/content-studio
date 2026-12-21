@@ -40,11 +40,12 @@ const take = (n: number, state?: 'cut' | 'kept'): ImageTakeView => ({
 })
 
 /** A take's picture whose press is answered only when `answer` is called. */
-function show(first: ImageTakeView) {
-  let answer = () => {}
+function show(first: ImageTakeView, current = false) {
+  // The answer of each press, oldest first.
+  const answers: ((body: object) => void)[] = []
   globalThis.fetch = (() =>
     new Promise<Response>((resolve) => {
-      answer = () => resolve(Response.json({ ok: true }))
+      answers.push((body) => resolve(Response.json(body)))
     })) as unknown as typeof fetch
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const container = document.createElement('div')
@@ -66,6 +67,7 @@ function show(first: ImageTakeView) {
             row,
             lookError: null,
             showing: 'game',
+            current,
           }),
         ),
       ),
@@ -81,8 +83,8 @@ function show(first: ImageTakeView) {
       act(() => container.querySelector('button')!.click())
       await tick()
     },
-    answer: async () => {
-      answer()
+    answer: async (press = 0, body: object = { ok: true }) => {
+      answers[press]!(body)
       await tick()
     },
   }
@@ -116,5 +118,29 @@ describe("a take's picture while its worn edges are put back or cut off (as-ytjr
     s.render(take(3, 'cut'))
     expect(s.picture()).not.toBeNull()
     expect(s.button().getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('keeps what is on the way, and why it failed, for each take pressed', async () => {
+    const s = show(take(2, 'cut'))
+    await s.press()
+    s.render(take(3, 'cut'))
+    await s.press()
+    s.render(take(2, 'cut'))
+    expect(s.picture()).toBeNull()
+    expect(s.button().getAttribute('aria-disabled')).toBe('true')
+    const message = "The edges could not be put back: the take's picture is missing."
+    await s.answer(0, { ok: false, message })
+    expect(s.container.querySelector('[role="alert"]')?.textContent).toBe(message)
+    expect(s.picture()).not.toBeNull()
+  })
+
+  it('shows the chosen take at its new address once the press is answered', async () => {
+    const s = show(take(2, 'cut'), true)
+    const before = s.picture()!.getAttribute('src')
+    await s.press()
+    expect(s.picture()).toBeNull()
+    await s.answer()
+    s.render(take(2, 'kept'))
+    expect(s.picture()!.getAttribute('src')).not.toBe(before)
   })
 })
