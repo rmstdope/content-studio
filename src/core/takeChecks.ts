@@ -67,19 +67,28 @@ export function parseFinding(answer: string): Finding | null {
   const wordToBool = (v: unknown) =>
     typeof v === 'string' && /^(true|false)$/i.test(v.trim()) ? /^true$/i.test(v.trim()) : v
   const yesNo = z.preprocess(wordToBool, z.boolean().nullable().optional())
-  // Writing in several places comes as a list, of which the words that mean none are dropped.
+  // Writing in several places comes as a list: each entry is read as a lone answer would be, and
+  // words that mean none are dropped only when nothing else is there (a sign may well say "No").
   const isNone = (v: string) => /^(none|no|null|n\/a)?\.?$/i.test(v.trim())
-  const listToText = (v: unknown) =>
-    Array.isArray(v) && v.every((w) => typeof w === 'string')
-      ? v
-          .filter((w) => !isNone(w))
-          .map((w) => w.trim())
-          .join(', ')
-      : v
+  const listToAnswer = (v: unknown) => {
+    if (!Array.isArray(v)) return v
+    const entries = v.map(wordToBool)
+    if (!entries.every((e) => typeof e === 'string' || typeof e === 'boolean' || e === null))
+      return v
+    const words = entries
+      .filter((e) => typeof e === 'string')
+      .map((w) => w.trim())
+      .filter(Boolean)
+    if (words.some((w) => !isNone(w))) return words.join(', ')
+    return entries.includes(true)
+  }
   const read = z
     .object({
       lettering: z
-        .preprocess((v) => listToText(wordToBool(v)), z.union([z.string(), z.boolean(), z.null()]))
+        .preprocess(
+          (v) => listToAnswer(wordToBool(v)),
+          z.union([z.string(), z.boolean(), z.null()]),
+        )
         .optional(),
       frame: yesNo,
       fold: yesNo,
