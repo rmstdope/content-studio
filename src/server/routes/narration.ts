@@ -719,6 +719,7 @@ export function narrationRoutes(c: RouteContext) {
                 limiter: fishWork,
                 elevenLimiter: elevenWork,
                 transcriber: await transcriberFor(),
+                voiceCheck: voiceCheckFor(),
                 budget: admitted.budget,
                 credits: admitted.credits,
                 language: languageOf(request),

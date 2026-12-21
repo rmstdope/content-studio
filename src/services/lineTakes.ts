@@ -20,15 +20,18 @@ import { ffmpegEncoder, type Encoder } from './audio'
 import { characterFile, listFiles, readJson, writeTogether } from './files'
 import type { Limiter } from './limit'
 import {
+  alikeOf,
   checkTake,
   commitClip,
   finalFingerprint,
+  paceOfTake,
   speakLine,
   speakerFor,
   type RecordResult,
 } from './narration'
 import type { ElevenLabsFactory } from './elevenlabs'
 import type { Transcriber } from './transcriber'
+import type { VoiceCheck } from './voiceCheck'
 import { DEFAULT_ELEVEN_MODEL } from '../core/elevenSpeech'
 import { providerOf } from '../core/voices'
 import { openProject, readPart, type PartRead, type ProjectFailure } from './workspace'
@@ -96,6 +99,7 @@ export async function takeLine(
     limiter,
     elevenLimiter = limiter,
     transcriber = null,
+    voiceCheck = null,
     budget,
     credits = NO_CREDITS,
     language,
@@ -105,6 +109,8 @@ export async function takeLine(
     limiter: Limiter
     elevenLimiter?: Limiter
     transcriber?: Transcriber | null
+    /** Compares the take with the cast voice; none: the voice is not checked. */
+    voiceCheck?: VoiceCheck | null
     /** What a Fish line's take may spend, in dollars. */
     budget: Budget
     /** What an ElevenLabs line's take may spend, in credits; none when absent. */
@@ -169,6 +175,10 @@ export async function takeLine(
     made: madeFrom(inputs),
     seconds: checked.clip.seconds,
     heard: checked.heard,
+    alike: voiceCheck
+      ? await alikeOf(voiceCheck, line.speaker, read.language, checked.clip.wav)
+      : null,
+    pace: paceOfTake(read.input, line, checked.clip.seconds, narration.generate.paceLimit),
     timed: checked.timed,
     words: checked.words,
     missed: checked.missed,
@@ -251,6 +261,7 @@ export async function useLineTake(
       clip: { wav, seconds: take.seconds },
       timed: take.timed,
       heard: take.heard,
+      alike: take.alike ?? null,
       words: take.words,
       missed: take.missed,
     },

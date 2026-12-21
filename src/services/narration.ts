@@ -15,7 +15,7 @@ import { LEVEL, levelDb } from '../core/level'
 import { CleanedSchema, type Cleaned } from '../core/cleanedLines'
 import { clipInputs, fingerprint, madeFrom, type ClipInputs } from '../core/fingerprint'
 import { languageName } from '../core/languages'
-import { partPaces, planPart } from '../core/planner'
+import { partPaces, planPart, type PlanInput } from '../core/planner'
 import { resolveInRoot } from '../core/paths'
 import type { Problem, Project } from '../core/project'
 import { pythonJson } from '../core/pyjson'
@@ -448,6 +448,24 @@ export async function alikeOf(
   } catch {
     return null
   }
+}
+
+/**
+ * A take's pace over its character's usual one in the part (1 is usual), rounded to two places; null
+ * when its pace cannot be judged (too short a line, too few lines of the character).
+ */
+export function paceOfTake(
+  input: PlanInput,
+  line: Line,
+  seconds: number,
+  limit: number,
+): number | null {
+  const { ratio } = paceCheck(
+    { speaker: line.speaker, text: line.text, seconds },
+    partPaces(input),
+    limit,
+  )
+  return ratio === null ? null : Math.round(ratio * 100) / 100
 }
 
 /** A clip's voice checked, or why not. Null for an unknown part or line. */
