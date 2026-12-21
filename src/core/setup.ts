@@ -14,6 +14,7 @@ import {
 } from './imageModels'
 import { MUSIC_MODELS, musicModel, type MusicModelId } from './musicModels'
 import type { FishTierSchema } from './project'
+import { METER_DOWNLOAD } from './musicMeasure'
 import { CHECKER_DOWNLOAD } from './takeChecks'
 import { weightsCommand, type UpscaleFactor } from './upscale'
 
@@ -92,6 +93,8 @@ export interface SetupFacts {
     model: MusicModelId
     /** The Stable Audio models that are not in `~/.cache/stable-audio`. */
     stableAudioMissing: MusicModelId[]
+    /** The classifier that measures takes against their brief is not on this computer. */
+    meterMissing?: true
   } | null
   /** The image models, or null when the project has no `images` section. */
   images: {
@@ -207,7 +210,7 @@ export function setupChecks(facts: SetupFacts): SetupCheck[] {
     fish(facts),
     requests(facts),
     refresh(facts),
-    music(facts),
+    musicWithMeter(facts),
     stableAudio(facts),
     imageModels(facts),
     effectModels(facts),
@@ -360,6 +363,25 @@ function refresh(facts: SetupFacts): SetupCheck {
         detail:
           'No refresh.part command in the project file (optional): extract the dialog outside the studio.',
       }
+}
+
+/** The music row, a problem as well while the tools that measure takes are not on this computer (as-06a3). */
+function musicWithMeter(facts: SetupFacts): SetupCheck {
+  const check = music(facts)
+  if (facts.music?.meterMissing !== true) return check
+  const sentence = 'The tools that measure takes against their brief are not on this computer.'
+  return {
+    ...check,
+    state: 'problem',
+    detail: check.state === 'problem' ? `${check.detail} ${sentence}` : sentence,
+    steps: {
+      list: [
+        ...(check.steps?.list ?? []),
+        { parts: ['Download the voice classifier, once:'], commands: [METER_DOWNLOAD] },
+      ],
+      note: check.steps?.note ?? 'Then press Check again.',
+    },
+  }
 }
 
 function music(facts: SetupFacts): SetupCheck {

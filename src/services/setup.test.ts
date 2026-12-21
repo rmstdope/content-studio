@@ -1,3 +1,4 @@
+import { METER_DOWNLOAD } from '../core/musicMeasure'
 import { CHECKER_DOWNLOAD } from '../core/takeChecks'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
@@ -20,6 +21,19 @@ const musicSection = {
   manifest: 'web/public/audio/music/generated/manifest.json',
 }
 const credit = async (): Promise<CreditResult> => ({ ok: true, credit: 3 })
+/** The trailing arguments of `checkSetup` that say the checking model and the measuring tools are here. */
+const WITH_TOOLS = [
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  undefined,
+  () => true,
+  () => true,
+] as const
+
 const mac: Machine = { which: () => true, platform: 'darwin', arch: 'arm64' }
 const byId = (checks: { id: string; state: string }[]) =>
   Object.fromEntries(checks.map((c) => [c.id, c.state]))
@@ -220,9 +234,13 @@ describe('checkSetup, requests at once', () => {
       'models/acestep-v15-xl-turbo/.keep': '',
     })
     const run = async () => {
-      const result = await checkSetup(join(root, 'content-studio.json'), credit, mac, {
-        ACESTEP_CHECKPOINTS: join(root, 'models'),
-      })
+      const result = await checkSetup(
+        join(root, 'content-studio.json'),
+        credit,
+        mac,
+        { ACESTEP_CHECKPOINTS: join(root, 'models') },
+        ...WITH_TOOLS,
+      )
       if (!result.ok) throw new Error('expected checks')
       return result.checks.find((c) => c.id === 'music')
     }
@@ -240,9 +258,13 @@ describe('checkSetup, requests at once', () => {
       'models/acestep-v15-xl-turbo/.keep': '',
       'models/acestep-5Hz-lm-4B/.keep': '',
     })
-    const result = await checkSetup(join(root, 'content-studio.json'), credit, mac, {
-      ACESTEP_CHECKPOINTS: join(root, 'models'),
-    })
+    const result = await checkSetup(
+      join(root, 'content-studio.json'),
+      credit,
+      mac,
+      { ACESTEP_CHECKPOINTS: join(root, 'models') },
+      ...WITH_TOOLS,
+    )
     if (!result.ok) throw new Error('expected checks')
     const check = result.checks.find((c) => c.id === 'music')
     expect(check).toMatchObject({
@@ -357,6 +379,44 @@ describe('checkSetup of the image models', () => {
       'The checking model for lettering, frames and missing things is not on this computer.',
     )
     expect(row.steps!.list.at(-1)!.commands).toEqual([CHECKER_DOWNLOAD])
+  })
+
+  it('makes the music row a problem, with the download, while the measuring tools are not here', async () => {
+    const root = tempRepo({
+      'content-studio.json': projectJson({
+        music: {
+          from: { part: 'tts/{part}/music.json' },
+          clips: 'audio/music',
+          manifest: 'audio/music/manifest.json',
+        },
+      }),
+    })
+    const run = async (meterReady: boolean) => {
+      const result = await checkSetup(
+        join(root, 'content-studio.json'),
+        credit,
+        mac,
+        {},
+        undefined,
+        noAccount,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        () => true,
+        () => meterReady,
+      )
+      if (!result.ok) throw new Error('expected checks')
+      return result.checks.find((c) => c.id === 'music')!
+    }
+    const row = await run(false)
+    expect(row.state).toBe('problem')
+    expect(row.detail).toContain(
+      'The tools that measure takes against their brief are not on this computer.',
+    )
+    expect(row.steps!.list.at(-1)!.commands).toEqual([METER_DOWNLOAD])
+    expect((await run(true)).detail).not.toContain('measure takes')
   })
 
   it('finds which models are missing and whether mflux can run', async () => {

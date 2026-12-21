@@ -14,6 +14,7 @@ import { takeSize } from '../core/imageTakes'
 import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
 import { missingUpscaler, UPSCALER_DIR } from './upscaler'
 import { sharedChecker } from './takeChecker'
+import { sharedMeter } from './musicMeter'
 import { createImageHealth, type ImageHealthStore } from './imageHealth'
 import { readImages } from './imageLists'
 import { HUB_DIR } from './hubCache'
@@ -90,6 +91,8 @@ export async function checkSetup(
   upscalerDir: string = UPSCALER_DIR,
   /** Whether the checking model that marks takes is on this computer. */
   checkerReady: () => boolean = () => sharedChecker().ready().ok,
+  /** Whether the tools that measure music takes are on this computer. */
+  meterReady: () => boolean = () => sharedMeter().ready().ok,
 ): Promise<SetupResult> {
   const opened = await openProject(projectFile)
   if (!opened.ok) return opened
@@ -120,6 +123,7 @@ export async function checkSetup(
           ready: aceStepReady(machine, checkpoints, project.music.model),
           checkpoints,
           model: project.music.model ?? DEFAULT_MUSIC_MODEL,
+          ...(meterReady() ? {} : { meterMissing: true as const }),
           stableAudioMissing: MUSIC_MODELS.filter(
             ({ id, family }) =>
               family === 'stable-audio' && missingStableAudio(stableAudioDir, id).length > 0,
