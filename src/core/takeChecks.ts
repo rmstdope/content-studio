@@ -67,9 +67,20 @@ export function parseFinding(answer: string): Finding | null {
   const wordToBool = (v: unknown) =>
     typeof v === 'string' && /^(true|false)$/i.test(v.trim()) ? /^true$/i.test(v.trim()) : v
   const yesNo = z.preprocess(wordToBool, z.boolean().nullable().optional())
+  // Writing in several places comes as a list, of which the words that mean none are dropped.
+  const isNone = (v: string) => /^(none|no|null|n\/a)?\.?$/i.test(v.trim())
+  const listToText = (v: unknown) =>
+    Array.isArray(v) && v.every((w) => typeof w === 'string')
+      ? v
+          .filter((w) => !isNone(w))
+          .map((w) => w.trim())
+          .join(', ')
+      : v
   const read = z
     .object({
-      lettering: z.preprocess(wordToBool, z.union([z.string(), z.boolean(), z.null()])).optional(),
+      lettering: z
+        .preprocess((v) => listToText(wordToBool(v)), z.union([z.string(), z.boolean(), z.null()]))
+        .optional(),
       frame: yesNo,
       fold: yesNo,
       missing: z.array(z.string()).nullable().optional(),
@@ -77,12 +88,7 @@ export function parseFinding(answer: string): Finding | null {
     .safeParse(raw)
   if (!read.success) return null
   const { lettering, frame, fold, missing } = read.data
-  const text =
-    typeof lettering === 'string' && !/^(none|no|null|n\/a)\.?$/i.test(lettering.trim())
-      ? lettering.trim()
-      : typeof lettering === 'string'
-        ? ''
-        : lettering
+  const text = typeof lettering !== 'string' ? lettering : isNone(lettering) ? '' : lettering.trim()
   const things = (missing ?? []).map((m) => m.trim()).filter(Boolean)
   return {
     ...(text ? { lettering: text } : {}),
