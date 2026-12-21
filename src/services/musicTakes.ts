@@ -603,7 +603,7 @@ export function createMusicTakes({
         await save('done')
         // Stopped while it was made: it is discarded, and no longer in the map.
         if (stop.aborted) return
-        const shaped = shapeTake(take.wav, inputs.kind, inputs.seconds)
+        const shaped = shapeTake(take.wav, inputs.kind, inputs.seconds, inputs.bpm)
         const wav = readWav(shaped)
         const made: BoardTake = {
           n: entry.n,
