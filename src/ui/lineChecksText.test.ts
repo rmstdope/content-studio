@@ -76,6 +76,14 @@ describe('paceRow', () => {
   })
 })
 
+describe('paceRow, without a length', () => {
+  it('says the length is not known', () => {
+    expect(paceRow(line({ pace: null }), 1.5).sentence).toBe(
+      "Its length is not known, so its pace can't be judged.",
+    )
+  })
+})
+
 describe('wordsRow', () => {
   it('says all heard, or the share and what passes', () => {
     expect(wordsRow(line({ heard: 1 }), 0.9)).toMatchObject({ tone: 'ok', sentence: 'All heard.' })

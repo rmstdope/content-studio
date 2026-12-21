@@ -8,33 +8,49 @@ import { loadWorkspace } from './workspace'
 import type { VoicePrinter } from './voicePrint'
 
 /**
- * The file of a character's cast voice's take, as the character's page keeps it (the free Fish
- * model, or the ElevenLabs audition model), or null when there is none.
+ * The files of several characters' cast voice takes, as the characters' pages keep them (the free
+ * Fish model, or the ElevenLabs audition model), null for one with none; the workspace is read
+ * once for all of them.
  */
+export async function castTakeFiles(
+  projectFile: string,
+  characterIds: string[],
+  language?: string,
+): Promise<Record<string, string | null>> {
+  const found: Record<string, string | null> = Object.fromEntries(
+    characterIds.map((id) => [id, null]),
+  )
+  const loaded = await loadWorkspace(projectFile)
+  if (!loaded.ok || !loaded.cast || castProblems(loaded.summary.problems).length) return found
+  const { project, cast: theCast, summary } = loaded
+  for (const characterId of characterIds) {
+    const character = summary.characters.find((c) => c.id === characterId)
+    if (!character) continue
+    const seen = auditionIn(project, theCast, summary, characterId, language)
+    const voice = character.languages[seen.language]?.voice
+    if (!voice) continue
+    const key = recordedTakes(
+      dirname(projectFile),
+      project,
+      seen.cast,
+      characterId,
+      seen.audition,
+      [voice],
+      FREE_MODELS[0],
+      seen.language,
+    )[voice]
+    found[characterId] = key ? await takeFile(projectFile, key) : null
+  }
+  return found
+}
+
+/** The file of one character's cast voice take, or null when there is none. */
 export async function castTakeFile(
   projectFile: string,
   characterId: string,
   language?: string,
 ): Promise<string | null> {
-  const loaded = await loadWorkspace(projectFile)
-  if (!loaded.ok || !loaded.cast || castProblems(loaded.summary.problems).length) return null
-  const { project, cast: theCast, summary } = loaded
-  if (!summary.characters.some((c) => c.id === characterId)) return null
-  const seen = auditionIn(project, theCast, summary, characterId, language)
-  const voice = summary.characters.find((c) => c.id === characterId)?.languages[seen.language]
-    ?.voice
-  if (!voice) return null
-  const key = recordedTakes(
-    dirname(projectFile),
-    project,
-    seen.cast,
-    characterId,
-    seen.audition,
-    [voice],
-    FREE_MODELS[0],
-    seen.language,
-  )[voice]
-  return key ? takeFile(projectFile, key) : null
+  return (await castTakeFiles(projectFile, [characterId], language))[characterId] ?? null
 }
 
 /** Compares clips with their character's cast voice. */

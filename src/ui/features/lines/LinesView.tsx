@@ -185,6 +185,13 @@ export function LinesView({
     const target = event.target as HTMLElement
     const row = target.closest<HTMLTableRowElement>('tr[data-key]')
     if (!row) return
+    // Esc closes the checks of the row, and focus goes back to what opened them.
+    if (event.key === 'Escape' && comparing === row.dataset.key) {
+      setComparing(null)
+      ;(opener.current ?? row).focus()
+      event.preventDefault()
+      return
+    }
     const action = lineKeyAction({
       key: event.key,
       modifier: event.metaKey || event.ctrlKey || event.altKey,
@@ -217,6 +224,8 @@ export function LinesView({
         break
       case 'heard':
         click('.heard-btn')
+        // Closed again, focus returns to the row the key was pressed on.
+        opener.current = row
         break
       case 'cue':
         click('.cue-button')

@@ -79,7 +79,7 @@ import { sharedUpscaler } from '../services/upscaler'
 import { createFakeUpscaler } from '../services/upscalerFake'
 import { createWhisperWorker, type Transcriber } from '../services/transcriber'
 import { createVoiceWorker, type VoicePrinter } from '../services/voicePrint'
-import { createVoiceCheck, type VoiceCheck } from '../services/voiceCheck'
+import { castTakeFiles, createVoiceCheck, type VoiceCheck } from '../services/voiceCheck'
 import { declaredLanguage } from '../core/project'
 import { cacheNameFor, loadProject, openProject, readPart } from '../services/workspace'
 import {
@@ -732,7 +732,9 @@ export function createContext({
 
   /** The voice check of this project: the one printer given (tests), else the process's worker; none when null. */
   function voiceCheckFor(): VoiceCheck | null {
-    const printer = voicePrinter !== undefined ? voicePrinter : sharedVoice()
+    // Without a take checker (tests) there is no voice worker either, unless one is given.
+    const printer =
+      voicePrinter !== undefined ? voicePrinter : transcriber === null ? null : sharedVoice()
     return printer ? createVoiceCheck(projectFile, printer) : null
   }
 
@@ -797,9 +799,12 @@ export function createContext({
     const voiceCheck = voiceCheckFor()
     const voiced = new Set<string>()
     if (voiceCheck) {
-      for (const who of new Set(read.input.lines.map((line) => line.speaker))) {
-        if (await voiceCheck.castTake(who, read.language)) voiced.add(who)
-      }
+      const takes = await castTakeFiles(
+        projectFile,
+        [...new Set(read.input.lines.map((line) => line.speaker))],
+        read.language,
+      )
+      for (const [who, file] of Object.entries(takes)) if (file) voiced.add(who)
     }
     const plan = planGeneration(state, {
       ...pricing,

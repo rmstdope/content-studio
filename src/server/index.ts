@@ -38,7 +38,7 @@ export interface ServerOptions {
   sceneAudio?: SceneAudio
   /** The take checker to use (tests: null for none); by default a Whisper worker, started on use. */
   transcriber?: Transcriber | null
-  /** The voice printer to use (tests: null for none); by default a worker, started on use. */
+  /** The voice printer to use (tests: null for none, which a null `transcriber` also means); by default a worker, started on use. */
   voicePrinter?: VoicePrinter | null
   /** The music generator to use (tests); by default an ACE-Step worker, started on use. */
   music?: MusicGenerator

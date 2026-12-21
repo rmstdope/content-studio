@@ -135,20 +135,18 @@ async function changedClips(
 async function weakLines(
   projectFile: string,
   change: Change,
-  why?: 'voice' | 'pace',
+  why: 'voice' | 'pace' | 'words',
 ): Promise<SettingEffect> {
   let now = 0
   let after = 0
-  // Lines weak for the one reason, or all the weak ones.
+  // Lines weak for the one reason.
   const weak = (state: PartState) =>
-    why
-      ? state.lines.filter((line) => line.status === 'weak' && line.weakFor.includes(why)).length
-      : state.counts.weak
+    state.lines.filter((line) => line.status === 'weak' && line.weakFor.includes(why)).length
   await plans(projectFile, change, (_, __, before, then) => {
     now += weak(before)
     after += weak(then)
   })
-  return why ? { kind: 'lines', why, after, now } : { kind: 'lines', after, now }
+  return why === 'words' ? { kind: 'lines', after, now } : { kind: 'lines', why, after, now }
 }
 
 /** The scenes off their loudness, against the file's target and against the new one. */
@@ -166,7 +164,7 @@ async function offScenes(projectFile: string, change: Change): Promise<SettingEf
 function affected(projectFile: string, key: string, change: Change): Promise<SettingEffect> {
   const wording = CLIP_WORDINGS[key]
   if (wording) return changedClips(projectFile, change, wording)
-  if (key === 'narration.generate.minHeard') return weakLines(projectFile, change)
+  if (key === 'narration.generate.minHeard') return weakLines(projectFile, change, 'words')
   if (key === 'narration.generate.minAlike') return weakLines(projectFile, change, 'voice')
   if (key === 'narration.generate.paceLimit') return weakLines(projectFile, change, 'pace')
   if (key.startsWith('scenes.')) return offScenes(projectFile, change)

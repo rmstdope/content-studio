@@ -43,7 +43,14 @@ export function voiceRow(line: LineState, minAlike: number, hasCastTake: boolean
 export function paceRow(line: LineState, limit: number): CheckRow {
   const name = displayName(line.speaker)
   const pace = line.pace
-  if (!pace || pace.state === 'short') {
+  if (!pace) {
+    return {
+      tone: 'muted',
+      sentence: "Its length is not known, so its pace can't be judged.",
+      detail: null,
+    }
+  }
+  if (pace.state === 'short') {
     return { tone: 'muted', sentence: 'Too short to judge its pace.', detail: null }
   }
   if (pace.state === 'few') {
