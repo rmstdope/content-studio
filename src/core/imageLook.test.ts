@@ -83,3 +83,17 @@ describe("explaining a style that can't be used", () => {
     )
   })
 })
+
+describe('a look with the worn edges cut off', () => {
+  const look = lookOf(StyleSchema.parse({ ...base, colourDepth: '8-bit' }))
+  it('has its own key only for a cut take, so every older key stays the same', () => {
+    expect(lookKey(look, size, false)).toBe(lookKey(look, size))
+    expect(lookKey(look, size, true)).not.toBe(lookKey(look, size))
+    expect(JSON.parse(lookKey(look, size, true)).e).toBe(1)
+  })
+  it('names the cut in the notice', () => {
+    expect(lookChanges(lookKey(look, size), lookKey(look, size, true))).toEqual([
+      'worn edges are cut off',
+    ])
+  })
+})

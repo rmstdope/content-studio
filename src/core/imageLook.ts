@@ -55,8 +55,12 @@ export function describeLook(look: Look | null, size: LookSize): string {
   return `${shape} · ${what} · ${DITHERING_WORDS[look.dithering]}`
 }
 
-/** What a game's version was brought to, as one stable string: the size, the colours and the dithering. */
-export function lookKey(look: Look, size: LookSize): string {
+/**
+ * What a game's version was brought to, as one stable string: the size, the colours and the
+ * dithering, and `e: 1` when the worn edges were cut off first (a key without it is the same as
+ * before the cut existed).
+ */
+export function lookKey(look: Look, size: LookSize, cut = false): string {
   const colours =
     look.colours.kind === 'palette'
       ? look.colours.palette.map((c) => c.join(','))
@@ -68,6 +72,7 @@ export function lookKey(look: Look, size: LookSize): string {
     h: size.height,
     c: colours,
     d: look.colours.kind === 'full' ? 'none' : look.dithering,
+    ...(cut && { e: 1 }),
   })
 }
 
@@ -86,7 +91,7 @@ export function lookKeySize(key: string): LookSize | null {
 /** What differs between two looks, named for the notice; `null` is a picture never brought to one. */
 export function lookChanges(then: string | null, now: string): string[] {
   if (then === null) return ['its look']
-  let a: { w: number; h: number; c: unknown; d: string }
+  let a: { w: number; h: number; c: unknown; d: string; e?: number }
   let b: typeof a
   try {
     a = JSON.parse(then)
@@ -104,6 +109,7 @@ export function lookChanges(then: string | null, now: string): string[] {
   }
   if (a.d !== b.d) changes.push('its dithering')
   if (a.w !== b.w || a.h !== b.h) changes.push("an image's size")
+  if ((a.e ?? 0) !== (b.e ?? 0)) changes.push('worn edges are cut off')
   return changes
 }
 

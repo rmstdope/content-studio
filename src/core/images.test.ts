@@ -169,6 +169,18 @@ describe('the images lock', () => {
     expect(JSON.parse(formatImageLock({ a: unbrought })).a.inputs.look).toBeUndefined()
   })
 
+  it('writes a cut picture’s look with edges: cut, and reads it back', () => {
+    const cut = {
+      ...chosen,
+      look: lookKey(lookOf({ palette: [] }), { width: 320, height: 200 }, true),
+    }
+    expect(JSON.parse(formatImageLock({ a: cut })).a.inputs.look).toEqual({
+      colourDepth: 'full',
+      edges: 'cut',
+    })
+    expect(ImageLockSchema.parse(JSON.parse(formatImageLock({ a: cut })))).toEqual({ a: cut })
+  })
+
   it('keeps the size a picture was brought to when it is not the entry’s own, and reads it back', () => {
     const resized = { ...chosen, look: key({ palette: [] }, 640, 400) }
     const text = formatImageLock({ a: resized })

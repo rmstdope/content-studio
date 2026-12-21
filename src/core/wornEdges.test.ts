@@ -47,3 +47,13 @@ describe('findWornEdges', () => {
     expect(findWornEdges(framed(320, 180, 2))).toBeNull()
   })
 })
+
+describe('the window a take is cut to', () => {
+  const trim = { x: 5, y: 3, width: 90, height: 54 }
+  it('is the rim found, unless the edges were kept or none was found', () => {
+    expect(trimOf({ trim })).toEqual(trim)
+    expect(trimOf({ trim, edges: 'kept' })).toBeNull()
+    expect(trimOf({ trim: null })).toBeNull()
+    expect(trimOf({})).toBeNull()
+  })
+})

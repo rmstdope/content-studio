@@ -3,6 +3,7 @@
  * picture, so the game's version can be made without it.
  */
 import type { Pixels, Window } from './imagePixels'
+import type { ImageBoardTake } from './imageTakes'
 
 /** At least this share of a picture's area must stay after the cut, or it is left as made. */
 export const KEEP_AT_LEAST = 0.8
@@ -95,4 +96,9 @@ export function findWornEdges(pixels: Pixels): Window | null {
   const kept = ((width - 2 * x) * (height - 2 * y)) / (width * height)
   if (kept < KEEP_AT_LEAST) return null
   return { x, y, width: width - 2 * x, height: height - 2 * y }
+}
+
+/** The window of a take's picture the game's version is cut from; null when it is not cut (no rim, or the person kept the edges). */
+export function trimOf(take: Pick<ImageBoardTake, 'trim' | 'edges'>): Window | null {
+  return take.edges === 'kept' ? null : (take.trim ?? null)
 }

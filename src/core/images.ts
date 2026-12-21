@@ -540,6 +540,8 @@ const LockLookSchema = z.object({
   dithering: z.enum(['flat', 'patterned', 'scattered']).optional(),
   width: z.number().optional(),
   height: z.number().optional(),
+  /** The worn edges were cut off the take first. */
+  edges: z.literal('cut').optional(),
 })
 
 /** One entry of `content-studio/images/lock.json`: the chosen take, and what it was made from in the clear. */
@@ -579,7 +581,7 @@ export const ImageLockSchema = z.record(
       ...(take !== undefined && { take }),
       ...(seed !== undefined && { seed }),
       ...(model !== undefined && { model }),
-      ...(lookFields && { look: lookKey(lookOf(lookFields), lookSize) }),
+      ...(lookFields && { look: lookKey(lookOf(lookFields), lookSize, look?.edges === 'cut') }),
       ...(at !== undefined && { at }),
     }
   }),
@@ -597,7 +599,14 @@ function lookFields(
   size: { width: number; height: number },
 ): z.infer<typeof LockLookSchema> | null {
   try {
-    const { w, h, c, d } = JSON.parse(key) as { w: unknown; h: unknown; c: unknown; d: unknown }
+    const { w, h, c, d, e } = JSON.parse(key) as {
+      w: unknown
+      h: unknown
+      c: unknown
+      d: unknown
+      e?: unknown
+    }
+    const edges = e === 1 ? ({ edges: 'cut' } as const) : {}
     const dithering = LockLookSchema.shape.dithering.safeParse(d).data
     const other =
       typeof w === 'number' && typeof h === 'number' && (w !== size.width || h !== size.height)
@@ -609,12 +618,12 @@ function lookFields(
           .split(',')
           .map((n) => Number(n).toString(16).padStart(2, '0'))
           .join('')}`
-      return { palette: c.map(hex), ...(dithering && { dithering }), ...other }
+      return { palette: c.map(hex), ...(dithering && { dithering }), ...other, ...edges }
     }
     if (c === 8 || c === 16) {
-      return { colourDepth: `${c}-bit`, ...(dithering && { dithering }), ...other }
+      return { colourDepth: `${c}-bit`, ...(dithering && { dithering }), ...other, ...edges }
     }
-    if (c === 'full') return { colourDepth: 'full', ...other }
+    if (c === 'full') return { colourDepth: 'full', ...other, ...edges }
   } catch {
     // not a key of ours
   }
@@ -1204,7 +1213,14 @@ export function resolveCompare(
 /** What differs in the looks the pictures were brought to and the look now, each named once, in a fixed order. */
 function lookChangeNames(pairs: [string | null, string][]): string[] {
   const names = new Set(pairs.flatMap(([then, now]) => lookChanges(then, now)))
-  const order = ['its palette', 'its colour depth', 'its dithering', "an image's size", 'its look']
+  const order = [
+    'its palette',
+    'its colour depth',
+    'its dithering',
+    "an image's size",
+    'worn edges are cut off',
+    'its look',
+  ]
   return order.filter((name) => names.has(name))
 }
 
