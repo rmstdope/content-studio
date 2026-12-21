@@ -5629,6 +5629,11 @@ textarea[aria-disabled='true'][data-why] {
   row-gap: 6px;
   min-width: 0;
 }
+/* An empty box keeps its shape's height: stretched to a taller row (the picture beside it with its
+   caption), its aspect ratio would widen it out of its half. */
+.image-side > .image-take-empty {
+  align-self: start;
+}
 .image-notes {
   grid-row: 3;
   display: flex;
