@@ -154,10 +154,10 @@ describe('what a setting affects', () => {
     const project = await recorded()
     const lock = join(project, '..', 'content-studio/narration/act1.lock.json')
     const entries = await Bun.file(lock).json()
-    entries.a.alike = 0.8
-    entries.b.alike = 0.6
+    entries.a.alike = 0.6
+    entries.b.alike = 0.4
     await Bun.write(lock, JSON.stringify(entries))
-    expect(await settingEffect(project, 'narration.generate.minAlike', 0.85)).toEqual({
+    expect(await settingEffect(project, 'narration.generate.minAlike', 0.65)).toEqual({
       ok: true,
       effect: { kind: 'lines', why: 'voice', after: 2, now: 1 },
     })

@@ -139,9 +139,9 @@ describe('planPart', () => {
   })
 
   it('marks a clip that does not sound like its cast voice as weak for its voice', () => {
-    const lock = { ...trackedLock, m1: entryFor(lines[1]!, cast, { heard: 1, alike: 0.6 }) }
+    const lock = { ...trackedLock, m1: entryFor(lines[1]!, cast, { heard: 1, alike: 0.4 }) }
     const state = planPart(input({ lock }))
-    expect(state.lines[1]).toMatchObject({ status: 'weak', alike: 0.6, weakFor: ['voice'] })
+    expect(state.lines[1]).toMatchObject({ status: 'weak', alike: 0.4, weakFor: ['voice'] })
     expect(state.lines[0]).toMatchObject({ status: 'ok', alike: null, weakFor: [] })
   })
 

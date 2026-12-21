@@ -321,7 +321,7 @@
               "maximum": 1
             },
             "minAlike": {
-              "default": 0.75,
+              "default": 0.55,
               "title": "Voice alike",
               "description": "How alike a take must sound to the character's cast voice to pass.",
               "type": "number",

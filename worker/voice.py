@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["speechbrain==1.0.3", "torch", "torchaudio", "numpy"]
+# dependencies = ["speechbrain==1.0.3", "torch==2.8.0", "torchaudio==2.8.0", "numpy<2.4", "requests", "huggingface_hub<0.26"]
 # ///
 """Content Studio's voice worker: a speaker embedding of a clip, with SpeechBrain's ECAPA-TDNN
 (spkrec-ecapa-voxceleb, Apache-2.0), the model loaded once.

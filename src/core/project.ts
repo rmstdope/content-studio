@@ -215,7 +215,7 @@ const NarrationSchema = z
           title: 'Words heard',
           description: "The share of a line's words Whisper must hear for a take to pass.",
         }),
-        minAlike: z.number().min(0).max(1).default(0.75).meta({
+        minAlike: z.number().min(0).max(1).default(0.55).meta({
           title: 'Voice alike',
           description: "How alike a take must sound to the character's cast voice to pass.",
         }),
