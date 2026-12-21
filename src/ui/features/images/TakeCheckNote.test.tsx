@@ -91,6 +91,13 @@ describe('the marks of the check on a take', () => {
     expect(chips).toEqual(['lettering', 'frame', 'fold', 'missing 3'])
   })
 
+  it('puts the chips after the take’s other marks', () => {
+    const s = show({ ...take(found()), isNew: true })
+    const chips = [...s.container.querySelectorAll('.chip')].map((c) => c.textContent)
+    expect(chips[0]).toBe('new')
+    expect(chips.slice(1)).toEqual(['lettering', 'frame', 'fold', 'missing 3'])
+  })
+
   it('writes the note with a line for each find, in order, and the button with its hint', () => {
     const s = show(take(found()))
     expect(s.container.querySelector('.take-check b')?.textContent).toBe('The check found')

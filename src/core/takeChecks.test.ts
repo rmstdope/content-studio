@@ -22,6 +22,18 @@ describe('parseFinding', () => {
     })
   })
 
+  it('reads the words "true" and "false" as booleans', () => {
+    expect(
+      parseFinding(
+        '```json\n{"lettering": "false", "frame": "false", "fold": "false", "missing": []}\n```',
+      ),
+    ).toEqual({})
+    expect(parseFinding('{"lettering":"true","frame":"True","fold":"false"}')).toEqual({
+      lettering: true,
+      frame: true,
+    })
+  })
+
   it('reads no lettering, an empty string and false alike as none', () => {
     expect(parseFinding('{"lettering":null,"frame":false,"fold":false,"missing":[]}')).toEqual({})
     expect(parseFinding('{"lettering":""}')).toEqual({})

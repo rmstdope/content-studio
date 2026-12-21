@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { fakePng } from '../services/imagesFake'
+import { createFakeChecker } from '../services/takeCheckerFake'
 import { startServer } from './index'
 import { encode, fish } from './test-support'
 
@@ -60,6 +61,7 @@ describe('an agent doing the Images steps through the MCP', () => {
     fish,
     encode,
     transcriber: null,
+    checker: createFakeChecker(),
     images: {
       ready: () => ({ ok: true }),
       installed: () => true,
