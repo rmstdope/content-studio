@@ -482,6 +482,8 @@ export function createEffectTakes({
           bytes,
           stop,
           change(board) {
+            const before = board.made ?? board.takes.length
+            board.made = before + (board.takes.some((t) => t.n === made.n) ? 0 : 1)
             board.takes = [...board.takes.filter((t) => t.n !== made.n), made].sort(
               (a, b) => a.n - b.n,
             )
@@ -751,6 +753,7 @@ export function createEffectTakes({
         chosen: chosenOf(chosenEffects.read, inGame),
         asked: board.asked ?? listed.length,
         batches: board.batches ?? 0,
+        made: board.made ?? board.takes.length,
         ...(matcherOff &&
           !matcherOff.ok && { matcher: { ok: false as const, message: matcherOff.message } }),
       }
@@ -881,6 +884,7 @@ export function createEffectTakes({
           if (chosen?.take === take.n && chosen.fp === take.hash) {
             return { ok: false, message: 'That take is the one in the game; choose another first.' }
           }
+          board.made ??= board.takes.length
           board.takes = board.takes.filter((t) => t !== take)
           return { dropped: take }
         },

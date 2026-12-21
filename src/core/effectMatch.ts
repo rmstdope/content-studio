@@ -123,19 +123,24 @@ export function foldLabel(count: number, open: boolean): string {
 
 /** The head line above the takes of an effect that is not being made. */
 export function matchHeadLine(input: {
+  /** How many takes have been made, the dropped and chosen ones included. */
   made: number
+  /** How many takes are in the list the line stands above. */
+  listed: number
   asked: number
   batches: number
   /** Some take was made from words the effect no longer has. */
   reworded: boolean
 }): string {
-  const { made, asked, batches, reworded } = input
+  const { made, listed, asked, batches, reworded } = input
+  const count =
+    batches > 1 && made >= asked ? `${asked} takes asked for, ${made} made.` : `Made ${made}.`
+  const closest =
+    asked === 1 || listed < asked
+      ? 'The closest to the description is first.'
+      : `The ${asked} closest to the description are first.`
   const again = reworded ? ' Put in order again for the new description.' : ''
-  if (made < asked) {
-    return `Made ${made}. The closest to the description is first.${again}`
-  }
-  const first = batches > 1 ? `${asked} takes asked for, ${made} made.` : `Made ${made}.`
-  return `${first} The ${asked} closest to the description are first.${again}`
+  return `${count} ${closest}${again}`
 }
 
 /** The head line while takes are made: "Making 12 takes · 5 made, about 15 s left. …" (`left` as `waitOf` words it). */

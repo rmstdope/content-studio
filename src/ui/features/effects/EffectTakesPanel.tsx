@@ -146,7 +146,7 @@ export function EffectTakesPanel({
   const [likePick, setLikePick] = useState<EffectModelId | null>(null)
   // Whether the fold of the takes further from the description is open: while the page is open only.
   const [foldOpen, setFoldOpen] = useState(false)
-  // How many takes were on the page when the takes being made began, to count this run's.
+  // How many takes had been made when the takes being made began, to count this run's.
   const madeBefore = useRef<number | null>(null)
   const wasIdle = useRef(false)
   const makeButton = useRef<HTMLButtonElement | null>(null)
@@ -189,13 +189,15 @@ export function EffectTakesPanel({
   const ranked = view.matching === true || view.takes.some((take) => take.match !== undefined)
   const asked = view.asked ?? others.length
   const { shown, rest } = rankTakes(others, asked, ranked)
+  // How many takes have been made: a drop or a choose takes none of them back.
+  const made = view.made ?? view.takes.length
   const bestN = ranked && shown[0]?.match?.state === 'scored' ? shown[0].n : null
   // A run seen to begin counts from the takes there were; one found already going counts them all.
   if (!view.making.length) {
     madeBefore.current = null
     wasIdle.current = true
   } else if (madeBefore.current === null) {
-    madeBefore.current = wasIdle.current ? others.length : 0
+    madeBefore.current = wasIdle.current ? made : made - others.length
   }
   const none = !others.length && !view.making.length
   const busy = view.making.length > 0
@@ -271,19 +273,20 @@ export function EffectTakesPanel({
   /** What the head of the takes says: how many were made and that the closest are first. */
   function headLine(): string {
     if (view && 'making' in view && view.making.length) {
-      const made = others.length - (madeBefore.current ?? 0)
+      const madeNow = made - (madeBefore.current ?? 0)
       const left = view.making.reduce(
         (sum, m) => sum + (m.state === 'making' ? Math.max(0, m.expected - m.elapsed) : m.expected),
         0,
       )
       return matchMakingLine({
-        total: made + view.making.length,
-        made,
+        total: madeNow + view.making.length,
+        made: madeNow,
         left: waitOf(Math.max(1, Math.round(left))),
       })
     }
     return matchHeadLine({
-      made: others.length,
+      made,
+      listed: others.length,
       asked,
       batches: (view && 'batches' in view ? view.batches : 1) ?? 1,
       reworded: others.some((take) => take.earlier),

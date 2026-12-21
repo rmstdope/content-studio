@@ -538,6 +538,30 @@ describe('createEffectTakes', () => {
     })
   })
 
+  it('still says how many takes were made after one is dropped or chosen', async () => {
+    const { file, takes, settled } = setup()
+    await takes.make(file, 'coins', { count: 3 })
+    const view = await settled('coins')
+    expect(view.made).toBe(3)
+    await takes.drop(file, 'coins', view.takes[0]!.file)
+    expect((await settled('coins')).made).toBe(3)
+    await takes.choose(file, 'coins', view.takes[1]!.file)
+    expect((await settled('coins')).made).toBe(3)
+    await takes.make(file, 'coins', { count: 1 })
+    expect((await settled('coins')).made).toBe(4)
+  })
+
+  it('counts the takes of a board from before as made, also once one is dropped', async () => {
+    const { root, file, takes, settled } = setup()
+    await takes.make(file, 'coins', { count: 3 })
+    const view = await settled('coins')
+    const path = join(root, 'content-studio/cache/effect-boards/coins.json')
+    const { made: _made, ...before } = JSON.parse(readFileSync(path, 'utf8'))
+    writeFileSync(path, JSON.stringify(before))
+    await takes.drop(file, 'coins', view.takes[0]!.file)
+    expect((await settled('coins')).made).toBe(3)
+  })
+
   it('refuses to drop while the lock cannot be read, and shows the lock as unread', async () => {
     const { file, takes, settled } = setup(undefined, undefined, {
       'content-studio/effects/lock.json': '{ nope',
