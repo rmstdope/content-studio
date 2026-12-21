@@ -649,11 +649,11 @@ describe('recordLine, checked with Whisper', () => {
 
   it('keeps the best take when none passes, and never fails a line for a voice check that cannot be made', async () => {
     const root = tempRepo(files)
-    const voice = sounding(0.4, 0.6, 0.5)
+    const voice = sounding(0.2, 0.4, 0.3)
     await recordVoiced(root, voice, fakeFish().fish)
     const lock = () =>
       JSON.parse(readFileSync(join(root, 'content-studio/narration/act1.lock.json'), 'utf8'))
-    expect(lock().k1).toMatchObject({ takes: 3, alike: 0.6 })
+    expect(lock().k1).toMatchObject({ takes: 3, alike: 0.4 })
     const none = tempRepo(files)
     const result = await recordVoiced(none, sounding(null), fakeFish().fish)
     expect(result).toMatchObject({ ok: true, takes: 1 })
@@ -1796,14 +1796,14 @@ describe('the voice of a recorded line', () => {
 
   it('is checked by itself without new audio, and counted when not like the cast voice', async () => {
     const { projectFile, lock } = await recorded()
-    const result = await voiceLine(projectFile, 'act1', 'k4', { voiceCheck: check(0.61) })
-    expect(result).toEqual({ ok: true, key: 'k4', alike: 0.61, unlike: true })
-    expect(lock().alike).toBe(0.61)
+    const result = await voiceLine(projectFile, 'act1', 'k4', { voiceCheck: check(0.4) })
+    expect(result).toEqual({ ok: true, key: 'k4', alike: 0.4, unlike: true })
+    expect(lock().alike).toBe(0.4)
     // Checked once: a job finds nothing more to do for it.
     expect(
       await voiceLine(projectFile, 'act1', 'k4', { voiceCheck: check(0.9), onlyIfNeeded: true }),
     ).toEqual({ ok: true, key: 'k4', skipped: true })
-    expect(lock().alike).toBe(0.61)
+    expect(lock().alike).toBe(0.4)
   })
 
   it('says when the cast voice has no take to compare with, and writes nothing', async () => {
