@@ -4457,10 +4457,6 @@ textarea[aria-disabled='true'][data-why] {
 }
 .check-row dd {
   margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 0;
 }
 .check-weak .check-sentence {
   color: var(--status-weak);
@@ -4471,11 +4467,9 @@ textarea[aria-disabled='true'][data-why] {
 .check-plays {
   display: flex;
   gap: 8px;
-  flex-basis: 100%;
   margin-top: 4px;
 }
 .check-row .heard-compare {
-  flex-basis: 100%;
   margin-top: 4px;
 }
 @container panel (max-width: 700px) {
@@ -4498,7 +4492,8 @@ textarea[aria-disabled='true'][data-why] {
 .reason-btn[aria-expanded='true'] {
   text-decoration-style: solid;
 }
-.take-weak {
+.take-weak,
+.table .num.take-weak {
   color: var(--status-weak);
 }
 .take-head {
