@@ -981,6 +981,7 @@ export function createContext({
     imageFineTunes,
     imageGenerator,
     takeChecker,
+    musicMeter,
     imageHealth,
     imagePatches,
     imageTakes,
