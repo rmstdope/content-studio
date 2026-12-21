@@ -7,6 +7,17 @@ import {
 } from '../../effectsText'
 import { off } from '../../off'
 import { useEffect, useRef, useState } from 'react'
+import {
+  MATCH_MISSING_LINE,
+  foldLabel,
+  makeSeconds,
+  matchHeadLine,
+  matchMakingLine,
+  rankTakes,
+  SMALL_SFX_TAKES_PER_SHOWN,
+} from '../../../core/effectMatch'
+import { useKeepFocus } from '../../useKeepFocus'
+import { EffectMatchMark } from './EffectMatch'
 import type { EffectRow } from '../../../core/effects'
 import {
   EFFECT_MODEL_IDS,
@@ -28,6 +39,7 @@ import {
   effectTakeChoosable,
   effectTimeLeft,
   makeEffectTakesLabel,
+  waitOf,
   type EffectMakingView,
   type EffectTakeView,
 } from '../../../core/effectTakes'
@@ -132,6 +144,14 @@ export function EffectTakesPanel({
   const like = useMoreLike(4)
   const likeMake = useMakeEffectTakes(id)
   const [likePick, setLikePick] = useState<EffectModelId | null>(null)
+  // Whether the fold of the takes further from the description is open: while the page is open only.
+  const [foldOpen, setFoldOpen] = useState(false)
+  // How many takes were on the page when the takes being made began, to count this run's.
+  const madeBefore = useRef<number | null>(null)
+  const wasIdle = useRef(false)
+  const makeButton = useRef<HTMLButtonElement | null>(null)
+  const takesList = useRef<HTMLDivElement | null>(null)
+  const keepFocus = useKeepFocus(takesList)
   const view = takes.data
   if (!view) {
     return (
@@ -165,6 +185,18 @@ export function EffectTakesPanel({
   const inGame = view.chosen.known ? view.chosen.take : null
   const chosen = view.takes.find((take) => take.n === inGame)
   const others = view.takes.filter((take) => take.n !== inGame)
+  // With the matching model every take has a match: they are put in order, the best asked-for shown.
+  const ranked = view.matching === true || view.takes.some((take) => take.match !== undefined)
+  const asked = view.asked ?? others.length
+  const { shown, rest } = rankTakes(others, asked, ranked)
+  const bestN = ranked && shown[0]?.match?.state === 'scored' ? shown[0].n : null
+  // A run seen to begin counts from the takes there were; one found already going counts them all.
+  if (!view.making.length) {
+    madeBefore.current = null
+    wasIdle.current = true
+  } else if (madeBefore.current === null) {
+    madeBefore.current = wasIdle.current ? others.length : 0
+  }
   const none = !others.length && !view.making.length
   const busy = view.making.length > 0
   const canMake = view.canMake
@@ -178,6 +210,14 @@ export function EffectTakesPanel({
     afterWordsSaved(ask)
   }
   const makeBatch = () => afterSaved(() => make.mutate({ count, model }))
+  /** What a press of Make for `n` takes makes, on Small SFX with the matching model: three for each, and about how long. */
+  const makes = (n: number) =>
+    model === 'small-sfx' && view.matching
+      ? {
+          takes: n * SMALL_SFX_TAKES_PER_SHOWN,
+          seconds: makeSeconds(n * SMALL_SFX_TAKES_PER_SHOWN, effectModel(model).seconds),
+        }
+      : undefined
   const menu = (
     <>
       <select
@@ -202,14 +242,20 @@ export function EffectTakesPanel({
       >
         {Array.from({ length: MAX_EFFECT_TAKES }, (_, i) => i + 1).map((n) => (
           <option key={n} value={n}>
-            {effectCountEntry(n)}
+            {effectCountEntry(n, makes(n))}
           </option>
         ))}
       </select>
     </>
   )
   const button = (hasTakes: boolean) => (
-    <button type="button" className="btn btn-primary" {...off(makeWhy)} onClick={makeBatch}>
+    <button
+      type="button"
+      ref={makeButton}
+      className="btn btn-primary"
+      {...off(makeWhy)}
+      onClick={makeBatch}
+    >
       {makeEffectTakesLabel(count, hasTakes)}
     </button>
   )
@@ -221,6 +267,27 @@ export function EffectTakesPanel({
     }
     setComparing(take.n)
     player.playInTurn(compareClips(id, chosen, take, row.loops))
+  }
+  /** What the head of the takes says: how many were made and that the closest are first. */
+  function headLine(): string {
+    if (view && 'making' in view && view.making.length) {
+      const made = others.length - (madeBefore.current ?? 0)
+      const left = view.making.reduce(
+        (sum, m) => sum + (m.state === 'making' ? Math.max(0, m.expected - m.elapsed) : m.expected),
+        0,
+      )
+      return matchMakingLine({
+        total: made + view.making.length,
+        made,
+        left: waitOf(Math.max(1, Math.round(left))),
+      })
+    }
+    return matchHeadLine({
+      made: others.length,
+      asked,
+      batches: (view && 'batches' in view ? view.batches : 1) ?? 1,
+      reworded: others.some((take) => take.earlier),
+    })
   }
   const changed = row.changed
   const changes = row.changes
@@ -457,6 +524,19 @@ export function EffectTakesPanel({
             {effectSwitchedLine(view.projectModel, fallback, switchedReason)}
           </span>
         )}
+        {view.matcher && others.length > 0 && (
+          <div className="errbox match-missing" role="status">
+            <div className="errbox-text">
+              <span>{MATCH_MISSING_LINE}</span>
+            </div>
+            <a className="btn" href={routeHref({ view: 'setup' })}>
+              Open Setup
+            </a>
+          </div>
+        )}
+        {ranked && (others.length > 0 || busy) && (
+          <p className="muted small match-head">{headLine()}</p>
+        )}
         {!view.chosen.known && (
           <span className="takes-missing small">
             Choosing, dropping, fading and setting levels wait until the sound effects lock can be
@@ -480,13 +560,14 @@ export function EffectTakesPanel({
             </div>
           </div>
         ) : (
-          <div className="takes">
-            {others.map((take) => (
+          <div className="takes" ref={takesList} {...keepFocus}>
+            {shown.map((take) => (
               <TakeCard
                 key={take.n}
                 effect={id}
                 effectLoops={row.loops}
                 take={take}
+                best={take.n === bestN}
                 player={player}
                 locked={!view.chosen.known}
                 canCompare={Boolean(chosen)}
@@ -498,11 +579,49 @@ export function EffectTakesPanel({
                 like={likeOn(take)}
                 onFadesClosed={closeFades}
                 fadesOpener={fadesOpener(take.n)}
+                onDropped={() => makeButton.current?.focus()}
               />
             ))}
-            {view.making.map((making) => (
+            {rest.length > 0 && (
+              <button
+                type="button"
+                className="btn takes-fold"
+                aria-expanded={foldOpen}
+                onClick={() => setFoldOpen(!foldOpen)}
+              >
+                {foldLabel(rest.length, foldOpen)}
+              </button>
+            )}
+            {foldOpen &&
+              rest.map((take) => (
+                <TakeCard
+                  key={take.n}
+                  effect={id}
+                  effectLoops={row.loops}
+                  take={take}
+                  best={false}
+                  player={player}
+                  locked={!view.chosen.known}
+                  canCompare={Boolean(chosen)}
+                  comparing={comparing === take.n}
+                  onCompare={() => compare(take)}
+                  fading={fading}
+                  onFades={openFades}
+                  fadesWait={likePending}
+                  like={likeOn(take)}
+                  onFadesClosed={closeFades}
+                  fadesOpener={fadesOpener(take.n)}
+                  onDropped={() => makeButton.current?.focus()}
+                />
+              ))}
+            {(ranked ? view.making.slice(0, 2) : view.making).map((making) => (
               <MakingCard key={making.n} making={making} />
             ))}
+            {ranked && view.making.length > 2 && (
+              <p className="faint small takes-waiting">
+                … and {view.making.length - 2} more waiting
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -515,6 +634,7 @@ function TakeCard({
   effect,
   effectLoops,
   take,
+  best,
   player,
   locked,
   canCompare,
@@ -526,7 +646,12 @@ function TakeCard({
   fadesOpener,
   fadesWait,
   like,
+  onDropped,
 }: {
+  /** The closest take to the description: it carries the "best match" chip. */
+  best: boolean
+  /** Called once the take is dropped, so the focus can go to the Make button. */
+  onDropped: () => void
   /** A press of More like this is on its way, so nothing may close its choices. */
   fadesWait: boolean
   /** "More like this…" on this take: its button, its open choices, and where the take came from. */
@@ -577,9 +702,11 @@ function TakeCard({
     <div className="take">
       <div className="take-row">
         <b className="grow">Take {take.n}</b>
+        {best && <span className="chip chip-ok">best match</span>}
         {editing && <span className="chip chip-fade">fading</span>}
         <EffectTrimmedTag take={take} />
         <KindChip take={take} effectLoops={effectLoops} />
+        {take.match && <EffectMatchMark match={take.match} />}
       </div>
       {like.origin}
       <span className="faint small">{take.model}</span>
@@ -649,7 +776,7 @@ function TakeCard({
                   onClick={() => {
                     if (playing || comparing || seamPlaying) player.stop()
                     actions.press(`drop:${take.n}`)
-                    drop.mutate(take.file)
+                    drop.mutate(take.file, { onSuccess: (result) => result.ok && onDropped() })
                   }}
                 >
                   Drop

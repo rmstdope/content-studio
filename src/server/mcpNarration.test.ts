@@ -237,6 +237,7 @@ describe('an agent recording a batch that removes orphaned clips', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

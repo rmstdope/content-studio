@@ -7,6 +7,7 @@ import type { ImageDownload } from './imageModels'
 import { CLOSENESS, LikeSchema, type LikeView } from './moreLike'
 import { TrimSchema } from './musicTrim'
 import { LevelSchema } from './effectLevel'
+import { EffectMatchSchema, type MatchView } from './effectMatch'
 
 /** What a sound-effect take is made from: the description in use and the length the game asks. */
 export const EffectInputsSchema = z.object({
@@ -90,12 +91,18 @@ export const EffectBoardTakeSchema = z.object({
   uid: z.string().optional(),
   /** The take it was made from (More like this). */
   like: LikeSchema.optional(),
+  /** How it compares with the description (the matching model), with the words it was compared with. */
+  match: EffectMatchSchema.optional(),
 })
 
 /** An effect's board: the takes kept, and the number the next take gets (numbers are never reused). */
 export const EffectBoardSchema = z.object({
   next: z.number().int().positive(),
   takes: z.array(EffectBoardTakeSchema),
+  /** How many takes have been asked for in all, which is how many the page shows; absent on a board from before. */
+  asked: z.number().int().nonnegative().optional(),
+  /** How many presses of Make asked for takes (a Try again is none). */
+  batches: z.number().int().nonnegative().optional(),
 })
 
 /** An effect's saved board. */
@@ -298,9 +305,16 @@ export function makeEffectTakesLabel(count: number, hasTakes: boolean): string {
   return `Make ${count}${hasTakes ? ' more' : ''} ${takes}`
 }
 
-/** A menu entry of the count: "1 take" … "8 takes". */
-export function effectCountEntry(count: number): string {
-  return `${count} ${count === 1 ? 'take' : 'takes'}`
+/**
+ * A menu entry of the count: "1 take" … "8 takes"; on Small SFX with the matching model, how many
+ * it makes and about how long that takes ("4 takes · makes 12, about 25 s").
+ */
+export function effectCountEntry(
+  count: number,
+  makes?: { takes: number; seconds: number },
+): string {
+  const entry = `${count} ${count === 1 ? 'take' : 'takes'}`
+  return makes ? `${entry} · makes ${makes.takes}, about ${waitOf(makes.seconds)}` : entry
 }
 
 /** One take on an effect's page. */
@@ -327,6 +341,8 @@ export interface EffectTakeView {
   peak: number
   /** The take it was made from, for one made by More like this. */
   like?: LikeView
+  /** How it compares with the description; absent while there is no matching model. */
+  match?: MatchView
   /** The fades saved with a take made to play once; absent when it has none. */
   fades?: Fades
   /** A take trimmed: what is cut from each end, and the length that is left. */
@@ -387,6 +403,8 @@ export interface EffectModelsView {
   projectModel: EffectModelId
   /** Whether uv, which runs the models, is on the PATH. */
   uv: boolean
+  /** Whether the matching model is here, so Small SFX makes more takes than are shown and puts them in order. */
+  matching?: boolean
   /** Each model: how much of it is on this computer, and whether its last effect failed. */
   models: { id: EffectModelId; download: ImageDownload; failed: boolean }[]
 }
@@ -394,6 +412,12 @@ export interface EffectModelsView {
 /** An effect's takes as its page shows them. */
 export interface EffectTakesView extends EffectModelsView {
   takes: EffectTakeView[]
+  /** How many takes have been asked for in all: how many the page shows when they are put in order. */
+  asked?: number
+  /** How many presses of Make asked for takes. */
+  batches?: number
+  /** Set when takes are not put in order, and why: the matching model is not on this computer. */
+  matcher?: { ok: false; message: string }
   making: EffectMakingView[]
   failed: EffectFailedView[]
   /**

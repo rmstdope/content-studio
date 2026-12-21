@@ -38,6 +38,7 @@ describe('an agent doing the Sound effects and Scenes steps through the MCP', ()
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

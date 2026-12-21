@@ -9,6 +9,7 @@ import { mfluxReady } from '../../src/services/images'
 import { createFakeImages } from '../../src/services/imagesFake'
 import { createFakeChecker } from '../../src/services/takeCheckerFake'
 import { createFakeMeter } from '../../src/services/musicMeterFake'
+import { createFakeMatcher } from '../../src/services/effectMatcherFake'
 import type { SetupResult } from '../../src/services/setup'
 import { projectJson, tempRepo } from '../helpers'
 import { startStudio } from './studio'
@@ -70,6 +71,11 @@ describe('SET-1: Setup shows what is missing, how to install it, and what is the
         ...createFakeChecker(),
         ready: () => (installed.models ? { ok: true } : { ok: false, message: 'missing' }),
       },
+      matcher: {
+        ...createFakeMatcher(),
+        downloaded: () => installed.models,
+        ready: () => (installed.models ? { ok: true } : { ok: false, message: 'missing' }),
+      },
       meter: {
         ...createFakeMeter(),
         ready: () => (installed.models ? { ok: true } : { ok: false, message: 'missing' }),
@@ -108,7 +114,10 @@ describe('SET-1: Setup shows what is missing, how to install it, and what is the
     // uv runs Whisper, the music models and the sound-effect models: each of those rows says so.
     expect(row('whisper').fix).toContain('brew install uv')
     expect(row('music').fix).toContain('brew install uv')
-    expect(commands(row('effectModels'))).toEqual(['brew install uv'])
+    expect(commands(row('effectModels'))).toEqual([
+      'brew install uv',
+      hf('laion/clap-htsat-unfused'),
+    ])
     expect(commands(row('imageModels'))[0]).toBe('uv tool install --upgrade mflux')
     expect(row('key').fix).toContain('Put FISH_AUDIO_API_KEY=... in .env')
     expect(row('elevenlabsKey').fix).toContain('Put ELEVENLABS_API_KEY=... in .env')
@@ -162,6 +171,7 @@ describe('SET-1: Setup shows what is missing, how to install it, and what is the
     expect(commands(row('effectModels'))).toEqual([
       `HF_TOKEN=… ${hf('stabilityai/stable-audio-3-small-sfx')}`,
       `HF_TOKEN=… ${hf('stabilityai/stable-audio-open-1.0')} --local-dir ~/.cache/stable-audio/stable-audio-open-1.0`,
+      hf('laion/clap-htsat-unfused'),
     ])
   })
 

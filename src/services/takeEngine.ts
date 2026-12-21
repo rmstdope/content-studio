@@ -331,6 +331,8 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
       make: (n: number) => E,
       /** What the press makes, as the refusal says it ("takes", "fine-tunes"). */
       noun = 'takes',
+      /** Also changes the board in the same save as the numbers are reserved. */
+      alsoChange?: (board: B) => void,
     ): Promise<E[] | ProjectFailure | { ok: false; message: string }> {
       const key = keyOf(projectFile, id)
       // Registered before the board is awaited, so two presses at once share one map.
@@ -339,6 +341,7 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
       const first = await this.changeBoard(projectFile, id, access, (board) => {
         const first = Math.max(board.next, ...[...entries.values()].map((entry) => entry.n + 1))
         board.next = first + count
+        alsoChange?.(board)
         return first
       }).catch(
         refusalAnswer('reserving the take numbers failed', (reason) => noneMade(noun, reason)),

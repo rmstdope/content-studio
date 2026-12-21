@@ -15,6 +15,7 @@ import {
 import { MUSIC_MODELS, musicModel, type MusicModelId } from './musicModels'
 import type { FishTierSchema } from './project'
 import { METER_DOWNLOAD } from './musicMeasure'
+import { MATCH_DOWNLOAD, MATCH_SIZE } from './effectMatch'
 import { CHECKER_DOWNLOAD } from './takeChecks'
 import { weightsCommand, type UpscaleFactor } from './upscale'
 
@@ -129,6 +130,8 @@ export interface SetupFacts {
     listed: boolean
     /** The project's main effects model. */
     model: EffectModelId
+    /** The model that compares takes with their description is not on this computer (optional). */
+    matcherMissing?: true
     /** Each effect model: how much of its download is here, and its last effect if that failed. */
     models: Record<
       EffectModelId,
@@ -858,7 +861,25 @@ const isAre = (n: number) => (n > 1 ? 'are' : 'is')
 
 /** The row for the sound-effect models of the studio. */
 function effectModels(facts: SetupFacts): SetupCheck {
-  return effectModelsRow(facts.effects, EFFECT_FAMILY)
+  const check = effectModelsRow(facts.effects, EFFECT_FAMILY)
+  if (facts.effects.matcherMissing !== true) return check
+  // Optional: the row keeps its state, and says what the matching model is for and how to get it.
+  const sentence =
+    'Optional: puts takes in order, closest to the description first. The matching model is not on this computer.'
+  return {
+    ...check,
+    notes: [...(check.notes ?? []), sentence],
+    steps: {
+      list: [
+        ...(check.steps?.list ?? []),
+        {
+          parts: [`Download the matching model, once (${MATCH_SIZE}):`],
+          commands: [MATCH_DOWNLOAD],
+        },
+      ],
+      note: check.steps?.note || 'Then press Check again.',
+    },
+  }
 }
 
 /**

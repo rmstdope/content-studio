@@ -56,6 +56,7 @@ describe.skipIf(!hasFfmpeg)('studio_fetch tells a sound in words', () => {
   writeFileSync(join(root, 'audio/music/hall.mp3'), tone())
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber,
@@ -137,6 +138,7 @@ describe.skipIf(!hasFfmpeg)('studio_fetch when Whisper is switched off in the pr
   writeFileSync(join(root, 'audio/act1/a.mp3'), tone())
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber,

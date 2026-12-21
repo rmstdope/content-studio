@@ -7000,6 +7000,56 @@ textarea[aria-disabled='true'][data-why] {
   margin-top: 12px;
 }
 
+/* Sound effect takes put in order by how close they are to the description (as-c3zl) */
+.take-row:has(> .match-mark) {
+  flex-wrap: wrap;
+}
+.match-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.match-word {
+  font-weight: 600;
+}
+.match-close {
+  color: var(--ok-ink);
+}
+.match-fair {
+  color: var(--text);
+}
+.match-far {
+  color: var(--muted);
+}
+.match-bar {
+  width: 56px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--glass-strong);
+  overflow: hidden;
+}
+.match-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--info);
+}
+.match-failed {
+  color: var(--warn);
+}
+.takes-fold {
+  width: 100%;
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+.takes-waiting {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.match-head {
+  margin: 0;
+}
+
 /* ===== Scenes ===== */
 
 /* The Scenes pages */

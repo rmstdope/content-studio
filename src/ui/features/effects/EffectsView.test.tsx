@@ -895,6 +895,19 @@ describe('Make all, on the Sound effects list', () => {
     expect(filtered.text()).toContain('2 effects have no chosen take')
   })
 
+  it('says Small SFX makes the best of 12 for each effect when the matching model is here', () => {
+    const { text, button } = render(
+      list,
+      effects({ rows: four }),
+      undefined,
+      seeds().map(([key, value]) =>
+        key[0] === 'effect-models' ? [key, { ...models(), matching: true }] : [key, value],
+      ) as [readonly unknown[], unknown][],
+    )
+    act(() => button('Make 4 takes each · the best of 12').click())
+    expect(text()).toContain('Make 48 takes for 4 effects?')
+  })
+
   it('says "1 effect has no chosen take" for one', () => {
     const { text } = render(list, effects({ rows: [row('a'), chosen('b')] }), undefined, seeds())
     expect(text()).toContain('1 effect has no chosen take')

@@ -281,6 +281,7 @@ describe('models', () => {
       canMake: true,
       projectModel: 'small-sfx',
       uv: true,
+      matching: false,
       models: [
         { id: 'small-sfx', download: 'whole', failed: false },
         { id: 'open-1', download: 'partial', failed: false },

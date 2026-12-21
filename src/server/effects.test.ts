@@ -22,6 +22,7 @@ describe('server, the sound effects', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(effectsRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -102,6 +103,7 @@ describe('server, sound effect takes', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(effectsRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -338,6 +340,7 @@ describe('server, trimming a sound effect take', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

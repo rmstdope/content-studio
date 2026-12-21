@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { EFFECT_MODELS, type EffectModelId } from './effectModels'
 import type { EffectRow } from './effects'
+import { takesMade } from './effectMatch'
 import { waitOf, type EffectMakingSummary } from './effectTakes'
 
 /** How many takes one press makes for each effect. */
@@ -66,8 +67,14 @@ export function makeAllLine(n: number): string {
 }
 
 /** The panel's button. */
-export function makeAllButton(): string {
-  return `Make ${MAKE_ALL_TAKES} takes each`
+export function makeAllButton(made: number = MAKE_ALL_TAKES): string {
+  const line = `Make ${MAKE_ALL_TAKES} takes each`
+  return made > MAKE_ALL_TAKES ? `${line} · the best of ${made}` : line
+}
+
+/** How many takes the press makes for each effect on `model`: more than shown when the matching model can put them in order. */
+export function makeAllPerEffect(model: EffectModelId, matching: boolean): number {
+  return takesMade(model, MAKE_ALL_TAKES, matching)
 }
 
 /** The question's heading: "Make 16 takes for 4 effects?". */

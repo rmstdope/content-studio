@@ -51,6 +51,9 @@ import { readEffects } from './effectsLists'
 import type { EffectGenerator } from './effects'
 import type { EffectHealthStore } from './effectHealth'
 import { gpuInUse, gpuQueue, GPU, holdGpu } from './gpu'
+import { createTakeChecks } from './takeChecks'
+import type { EffectMatcher } from './effectMatcher'
+import { matchOf, takesMade } from '../core/effectMatch'
 import { createTakeEngine, takePath, type BoardAccess, type TakeEntry } from './takeEngine'
 import { refusalAnswer, refusalSentence, writeOrRefuse } from './files'
 import type { CommitResult } from './musicClips'
@@ -242,6 +245,8 @@ export function createEffectTakes({
   now = Date.now,
   newSeed = () => Math.floor(Math.random() * 2 ** 31),
   encode = ffmpegEncoder,
+  matcher,
+  matchQueue = createSerial(),
 }: {
   generator: EffectGenerator
   health?: Pick<EffectHealthStore, 'read' | 'record' | 'clear'>
@@ -255,6 +260,10 @@ export function createEffectTakes({
   newSeed?: () => number
   /** Encodes the chosen take (tests); ffmpeg by default. */
   encode?: Encoder
+  /** Compares every take with its description; none, and takes are made as asked and not put in order. */
+  matcher?: EffectMatcher
+  /** Where the comparisons wait their turn (the processor); one queue of this studio's own by default. */
+  matchQueue?: Serial
 }): EffectTakes {
   // On `globalThis`, so a `--dev` reload keeps what is being made and the one queue.
   const shared = globalThis as {
@@ -312,6 +321,42 @@ export function createEffectTakes({
       return null
     }
   }
+
+  /** The comparing of takes with their description, and where the scores are kept (on the board take). */
+  const matches = createTakeChecks<
+    { path: string; text: string },
+    { score: number; against: string }
+  >({
+    checker: matcher,
+    queue: matchQueue,
+    hold: (job) => job(),
+    async look({ path, text }) {
+      return { score: await matcher!.score(path, text), against: text }
+    },
+    async load(projectFile, id, n) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('inputs' in found)) return null
+      const board = await readEffectBoard(found.root, id)
+      if ('ok' in board) return null
+      const take = board.takes.find((t) => t.n === n)
+      if (!take || take.match?.against === found.inputs.description) return null
+      const path = takePath(found.root, found.folder, fileOf(take)).file
+      if (!(await Bun.file(path).exists())) return null
+      return { path, text: found.inputs.description }
+    },
+    async save(projectFile, id, n, match) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('inputs' in found)) return
+      const saved = await changeBoard(projectFile, found, (board) => {
+        const take = board.takes.find((t) => t.n === n)
+        if (take) take.match = match
+      })
+      // A board that cannot be written is a failed comparing, not one to start over on every read.
+      if (saved && typeof saved === 'object' && 'ok' in saved && saved.ok === false) {
+        throw new Error('the take’s board could not be written')
+      }
+    },
+  })
 
   async function resolve(projectFile: string, id: string) {
     if (!SAFE_ID.test(id)) return null
@@ -447,6 +492,8 @@ export function createEffectTakes({
             await health?.clear(projectFile, entry.model).catch(() => {})
           },
         })
+        // Put in its place as soon as it is compared; the takes made later wait behind it.
+        matches.schedule(projectFile, found.id, made.n, true)
       },
       async failed() {
         const last = entry.message.split('\n').filter(Boolean).pop() ?? entry.message
@@ -478,6 +525,7 @@ export function createEffectTakes({
       canMake: runnable.some(Boolean),
       projectModel,
       uv: hasUv(),
+      matching: matcher?.ready().ok === true,
       models: EFFECT_MODEL_IDS.map((model) => ({ id: model, ...states[model] })),
     }
   }
@@ -596,6 +644,19 @@ export function createEffectTakes({
     })
   }
 
+  /**
+   * How a take compares with the words in use, for its view. A take with no score for them and no
+   * place on the list yet (made before comparing existed, or its words changed) is put on it.
+   */
+  function matchOfTake(projectFile: string, id: string, take: EffectBoardTake, words: string) {
+    let standing = matches.standing(projectFile, id, take.n)
+    if (take.match?.against !== words && standing === null) {
+      matches.schedule(projectFile, id, take.n, false)
+      standing = 'waiting'
+    }
+    return matchOf(take.match, words, standing)
+  }
+
   const api: EffectTakes = {
     async models(projectFile) {
       const opened = await openProject(projectFile)
@@ -621,6 +682,8 @@ export function createEffectTakes({
       for (const take of board.takes) {
         if (await Bun.file(takePath(root, folder, fileOf(take)).file).exists()) listed.push(take)
       }
+      const matcherOff = matcher?.ready()
+      const comparing = matcher !== undefined && matcherOff?.ok === true
       const here = listed.map((take) => ({ n: take.n, uid: take.uid, file: fileOf(take) }))
       // Effects' takes don't move, so a source that is not on this board was dropped.
       const asLike = (like: Like) => likeOf(like, id, here, () => null)
@@ -633,6 +696,7 @@ export function createEffectTakes({
             : null
         if (chosen?.take === take.n && chosen.fp === take.hash) inGame = take.n
         takes.push({
+          ...(comparing && { match: matchOfTake(projectFile, id, take, found.inputs.description) }),
           n: take.n,
           file: fileOf(take),
           seconds: take.seconds,
@@ -683,6 +747,10 @@ export function createEffectTakes({
         making,
         failed,
         chosen: chosenOf(chosenEffects.read, inGame),
+        asked: board.asked ?? listed.length,
+        batches: board.batches ?? 0,
+        ...(matcherOff &&
+          !matcherOff.ok && { matcher: { ok: false as const, message: matcherOff.message } }),
       }
     },
 
@@ -750,11 +818,13 @@ export function createEffectTakes({
         }
         queued = [failed]
       } else {
+        // Small SFX makes more than asked so the best can be shown, when something can compare them.
+        const extras = !request.like && matcher?.ready().ok === true
         const reserved = await engine.reserve(
           projectFile,
           id,
           accessOf(found),
-          request.count,
+          takesMade(model, request.count, extras),
           (n) => ({
             n,
             state: 'waiting',
@@ -764,6 +834,11 @@ export function createEffectTakes({
             model,
             ...(like && { like }),
           }),
+          undefined,
+          (board) => {
+            board.asked = (board.asked ?? board.takes.length) + request.count
+            board.batches = (board.batches ?? 0) + 1
+          },
         )
         if (!Array.isArray(reserved)) return reserved
         queued = reserved
@@ -817,6 +892,7 @@ export function createEffectTakes({
       await rm(takePath(found.root, found.folder, fileOf(outcome.dropped)).file, {
         force: true,
       })
+      matches.forget(projectFile, id, outcome.dropped.n)
       return { ok: true }
     },
 

@@ -19,6 +19,7 @@ describe('the count of changes an agent made through the MCP', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

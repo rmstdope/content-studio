@@ -41,6 +41,7 @@ describe('server, the spending record', () => {
   }
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile,
     port: 0,
     fish: account,
@@ -147,6 +148,7 @@ describe('server, the spending record', () => {
   it('keeps the record across a restart of the studio', async () => {
     const again = startServer({
       meter: null,
+      matcher: null,
       projectFile,
       port: 0,
       fish: account,
@@ -179,6 +181,7 @@ describe('server, the spending record', () => {
     })
     const free = startServer({
       meter: null,
+      matcher: null,
       projectFile: join(freeRepo, 'content-studio.json'),
       port: 0,
       fish: account,

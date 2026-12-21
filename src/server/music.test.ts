@@ -24,6 +24,7 @@ describe('server, the music pages', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -126,6 +127,7 @@ describe('server, the music pages', () => {
   it('refuses with a reason when the project has no shared command', async () => {
     const plain = startServer({
       meter: null,
+      matcher: null,
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       fish,
@@ -159,6 +161,7 @@ describe('server, what music takes cost', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -222,6 +225,7 @@ describe('server, a track’s takes', () => {
   const made: string[] = []
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -421,6 +425,7 @@ describe('server, choosing a take', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -570,6 +575,7 @@ describe('server, playing what a track plays now', () => {
   mkdirSync(join(musicRoot, 'game/dir.mp3'))
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -634,6 +640,7 @@ describe('server, removing music the game no longer asks for', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -686,6 +693,7 @@ describe('server, the music model', () => {
   const asked: string[] = []
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
@@ -767,6 +775,7 @@ describe('server, no music model without music', () => {
     const root = tempRepo({ 'content-studio.json': projectJson() })
     const studio = startServer({
       meter: null,
+      matcher: null,
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       fish,
@@ -797,6 +806,7 @@ describe('server, moving a take', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -862,6 +872,7 @@ describe('server, trimming a stinger take', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
@@ -954,6 +965,7 @@ describe('server, a stinger take’s fades', () => {
   })
   const studio = startServer({
     meter: null,
+    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

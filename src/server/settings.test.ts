@@ -10,6 +10,7 @@ describe('server, the settings of the project file', () => {
   const file = join(root, 'content-studio.json')
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: file,
     port: 0,
     fish,
@@ -55,6 +56,7 @@ describe('server, changing one setting', () => {
   writeFileSync(file, `${text}\r\n`)
   const server = startServer({
     meter: null,
+    matcher: null,
     projectFile: file,
     port: 0,
     fish,
