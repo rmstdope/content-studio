@@ -5,7 +5,7 @@ const text = 'This is a line of about thirty letters'
 
 describe('spokenLength', () => {
   it('counts letters and digits only', () => {
-    expect(spokenLength('Hi, Mira! 42…')).toBe(7)
+    expect(spokenLength('Hi, Mira! 42…')).toBe(8)
   })
 })
 
