@@ -1,0 +1,90 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { cosine } from '../core/lineChecks'
+import { FREE_MODELS } from '../core/project'
+import { auditionIn, castProblems, recordedTakes, takeFile } from './takes'
+import { loadWorkspace } from './workspace'
+import type { VoicePrinter } from './voicePrint'
+
+/** Compares clips with their character's cast voice. */
+export interface VoiceCheck {
+  /** The file of the cast voice's take on the character's page, or null when there is none. */
+  castTake(characterId: string, language?: string): Promise<string | null>
+  /**
+   * How alike the audio file at `file` sounds to the character's cast voice (0 to 1), or null when
+   * there is no cast take to compare with. Rejects when the voice worker fails.
+   */
+  alike(characterId: string, language: string | undefined, file: string): Promise<number | null>
+  /** The same for a WAV not yet written anywhere (a take being recorded). */
+  alikeWav(
+    characterId: string,
+    language: string | undefined,
+    wav: Uint8Array,
+  ): Promise<number | null>
+}
+
+/**
+ * The voice check of a project: the cast voice's take found as the character's page keeps it, its
+ * print made once and remembered for the life of this check (made for one job or one request).
+ */
+export function createVoiceCheck(projectFile: string, printer: VoicePrinter): VoiceCheck {
+  const cast = new Map<string, Promise<{ file: string; print: number[] } | null>>()
+
+  async function castTake(characterId: string, language?: string): Promise<string | null> {
+    const loaded = await loadWorkspace(projectFile)
+    if (!loaded.ok || !loaded.cast || castProblems(loaded.summary.problems).length) return null
+    const { project, cast: theCast, summary } = loaded
+    if (!summary.characters.some((c) => c.id === characterId)) return null
+    const seen = auditionIn(project, theCast, summary, characterId, language)
+    const voice = summary.characters.find((c) => c.id === characterId)?.languages[seen.language]
+      ?.voice
+    if (!voice) return null
+    const key = recordedTakes(
+      dirname(projectFile),
+      project,
+      seen.cast,
+      characterId,
+      seen.audition,
+      [voice],
+      FREE_MODELS[0],
+      seen.language,
+    )[voice]
+    return key ? takeFile(projectFile, key) : null
+  }
+
+  function castPrint(characterId: string, language: string | undefined) {
+    const id = `${characterId}\0${language ?? ''}`
+    let found = cast.get(id)
+    if (!found) {
+      found = castTake(characterId, language).then(async (file) =>
+        file ? { file, print: await printer.print(file) } : null,
+      )
+      // A failed print is tried again next time.
+      found.catch(() => cast.delete(id))
+      cast.set(id, found)
+    }
+    return found
+  }
+
+  async function alike(characterId: string, language: string | undefined, file: string) {
+    const reference = await castPrint(characterId, language)
+    return reference ? cosine(reference.print, await printer.print(file)) : null
+  }
+
+  return {
+    castTake,
+    alike,
+    async alikeWav(characterId, language, wav) {
+      if (!(await castPrint(characterId, language))) return null
+      const folder = await mkdtemp(join(tmpdir(), 'content-studio-voice-'))
+      try {
+        const file = join(folder, 'take.wav')
+        await writeFile(file, wav)
+        return await alike(characterId, language, file)
+      } finally {
+        await rm(folder, { recursive: true, force: true })
+      }
+    },
+  }
+}
