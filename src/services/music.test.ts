@@ -177,6 +177,7 @@ describe('the worker’s request', () => {
     expect(JSON.parse(readFileSync(seen, 'utf8'))).toMatchObject({
       dit: 'acestep-v15-xl-sft',
       lm: 'acestep-5Hz-lm-4B',
+      brief: 'instrumental video game soundtrack, a',
     })
   })
 })

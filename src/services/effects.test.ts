@@ -135,7 +135,7 @@ describe('createOpenEffects', () => {
     return { music, seen }
   }
 
-  it('asks the Stable Audio worker for Short with the description as it is, and trims the take', async () => {
+  it('asks the Stable Audio worker for Short with the description worded for Open 1.0, and trims the take', async () => {
     const { music, seen } = fakeMusic()
     const take = await createOpenEffects(music).generate({
       prompt: 'a door creak',
@@ -145,7 +145,7 @@ describe('createOpenEffects', () => {
     expect(seen).toEqual([
       {
         model: 'short',
-        brief: 'a door creak',
+        brief: 'a door creak, high-quality sound effect',
         kind: 'stinger',
         seconds: 4,
         bpm: null,

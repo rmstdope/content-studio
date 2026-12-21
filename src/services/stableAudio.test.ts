@@ -71,7 +71,7 @@ describe('createStableAudioWorker', () => {
     }
     expect(JSON.parse(readFileSync(seen, 'utf8'))).toMatchObject({
       model_dir: join(dir, 'stable-audio-open-1.0'),
-      brief: 'a bell',
+      brief: 'Soundtrack, instrumental video game stinger, a bell',
     })
   })
 
@@ -100,10 +100,9 @@ describe('createStableAudioWorker', () => {
       worker.close()
       delete process.env.FAKE_ACESTEP_LOG
     }
-    expect(JSON.parse(readFileSync(seen, 'utf8'))).toMatchObject({
-      brief: 'a door creak',
-      plain: true,
-    })
+    const sent = JSON.parse(readFileSync(seen, 'utf8'))
+    expect(sent.brief).toBe('a door creak')
+    expect(sent).not.toHaveProperty('plain')
   })
 
   it('says what is missing when the worker cannot start', async () => {
