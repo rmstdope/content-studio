@@ -197,7 +197,7 @@ export function EffectTakesPanel({
     madeBefore.current = null
     wasIdle.current = true
   } else if (madeBefore.current === null) {
-    madeBefore.current = wasIdle.current ? made : 0
+    madeBefore.current = wasIdle.current ? made : made - others.length
   }
   const none = !others.length && !view.making.length
   const busy = view.making.length > 0

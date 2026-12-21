@@ -168,6 +168,19 @@ describe('takes put in order by the matching model', () => {
     expect(text()).toContain('Making 2 takes · 1 made')
   })
 
+  it('counts only the listed takes in a run found already going, not the dropped ones', () => {
+    const making = [13, 14].map((n) => ({
+      n,
+      state: 'waiting' as const,
+      elapsed: 0,
+      expected: 2,
+      model: 'Stable Audio 3 Small SFX',
+    }))
+    const takes = twelve().slice(0, 2)
+    const { text } = render(view({ takes, made: 12, making, asked: 6, batches: 2 }))
+    expect(text()).toContain('Making 4 takes · 2 made')
+  })
+
   it('counts the batches when there were more than one', () => {
     const { text } = render(view({ takes: twelve(), asked: 8, batches: 2 }))
     expect(text()).toContain(
