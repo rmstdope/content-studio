@@ -31,3 +31,33 @@ converted `model.safetensors` (about 0.6 GB) into the Hugging Face cache, beside
 the studio (`worker/measure_take.py` does not).
 
 **Seen before.** Not found.
+
+## A live view that nothing asked for again
+
+**What happened.** The rework (#911) still left every take on "comparing…" after a new description:
+the page asked for takes again only while takes were being made. Verification failed a second time.
+
+**Why.** A background job was added to the service without the page's poll condition learning of
+it, and the component tests seed the query with polling off.
+
+**Cost.** A second failed verification and a third pass.
+
+**Prevent by.** In the plan for a bead that adds a background job: name the UI query that polls for
+its result, and test that query with queries enabled.
+
+**Seen before.** Not found.
+
+## Copying the sample project for a live check also copies its git-ignored env file
+
+**What happened.** To check the fix in the running studio, the producer copied
+`test/fixtures/sample` to its scratch folder. The copy took the ignored env file with it, the
+file guard refused to remove it, and the live check was left to the verifier.
+
+**Why.** `cp -R` copies ignored files, and the sample in a prepared tree can hold one.
+
+**Cost.** No live check by the producer, and a stray copy the navigator has to delete.
+
+**Prevent by.** A script that copies only the sample's tracked files (`git archive`), named in the
+`verify-content-studio` skill and usable by a producer.
+
+**Seen before.** Not found.
