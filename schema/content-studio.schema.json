@@ -320,6 +320,21 @@
               "minimum": 0,
               "maximum": 1
             },
+            "minAlike": {
+              "default": 0.75,
+              "title": "Voice alike",
+              "description": "How alike a take must sound to the character's cast voice to pass.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "paceLimit": {
+              "default": 1.5,
+              "title": "Pace",
+              "description": "How many times slower or faster than the character usually speaks a take may be and still pass.",
+              "type": "number",
+              "minimum": 1
+            },
             "takes": {
               "default": 3,
               "title": "Takes",

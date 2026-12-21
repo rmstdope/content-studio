@@ -53,6 +53,8 @@ const EDITABLE: Record<string, SettingControl> = {
   'narration.generate.fish.topP': 'slider',
   'narration.generate.fish.speed': 'number',
   'narration.generate.minHeard': 'slider',
+  'narration.generate.minAlike': 'slider',
+  'narration.generate.paceLimit': 'number',
   'narration.generate.takes': 'number',
   [CHUNK_KEY]: 'number',
   'narration.generate.parallel': 'number',
@@ -176,6 +178,8 @@ export function isCounted(key: string): boolean {
   return (
     Object.hasOwn(CLIP_WORDINGS, key) ||
     key === 'narration.generate.minHeard' ||
+    key === 'narration.generate.minAlike' ||
+    key === 'narration.generate.paceLimit' ||
     key.startsWith('scenes.')
   )
 }
@@ -231,6 +235,8 @@ export const NUMBERS: Record<string, { min?: number; over?: number; max?: number
     'narration.generate.fish.topP': { min: 0, max: 1 },
     'narration.generate.fish.speed': { over: 0 },
     'narration.generate.minHeard': { min: 0, max: 1 },
+    'narration.generate.minAlike': { min: 0, max: 1 },
+    'narration.generate.paceLimit': { min: 1 },
     'narration.generate.takes': { min: 1, whole: true },
     [CHUNK_KEY]: { min: 100, whole: true },
     'narration.generate.parallel': { min: 1, whole: true },

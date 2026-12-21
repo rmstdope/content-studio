@@ -82,6 +82,8 @@ the others are changed on Setup, on Characters or here in the file.
       "fish": { "temperature": 0.7, "topP": 0.7, "speed": 1 },
       "elevenlabs": { "stability": 0.5, "similarityBoost": 0.75, "style": 0 },
       "minHeard": 0.9,
+      "minAlike": 0.75,
+      "paceLimit": 1.5,
       "takes": 3,
       "chunkLimit": 400,
       "parallel": 4,
@@ -180,6 +182,8 @@ effects and scenes are the same in every language, so their paths never do.
 | `generate.fish`                                  | Fish's voice settings: `temperature` and `topP` (0 to 1), `speed` (more than 0).                                                                                                                      | 0.7, 0.7, 1                               |
 | `generate.elevenlabs`                            | ElevenLabs' voice settings: `stability` (0, 0.5 or 1), `similarityBoost` and `style` (0 to 1).                                                                                                        | 0.5, 0.75, 0                              |
 | `generate.minHeard`                              | The share of a line's words Whisper must hear for a take to pass.                                                                                                                                     | `0.9`                                     |
+| `generate.minAlike`                              | How alike a take must sound to the character's cast voice to pass (0 to 1).                                                                                                                           | `0.75`                                    |
+| `generate.paceLimit`                             | How many times slower or faster than the character usually speaks a take may be and still pass.                                                                                                       | `1.5`                                     |
 | `generate.takes`                                 | How many takes of a line are tried before the best is kept.                                                                                                                                           | `3`                                       |
 | `generate.chunkLimit`                            | The longest piece sent in one request, in characters; 100 or more.                                                                                                                                    | `400`                                     |
 | `generate.parallel`                              | How many requests run at once.                                                                                                                                                                        | `4`                                       |
