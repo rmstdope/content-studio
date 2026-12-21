@@ -14,6 +14,7 @@ import {
 } from './imageModels'
 import { MUSIC_MODELS, musicModel, type MusicModelId } from './musicModels'
 import type { FishTierSchema } from './project'
+import { CHECKER_DOWNLOAD } from './takeChecks'
 import { weightsCommand, type UpscaleFactor } from './upscale'
 
 /** The name of the variable that holds the Fish Audio API key (`services/env.ts` reads it). */
@@ -102,6 +103,8 @@ export interface SetupFacts {
     patchModel: ImageDownload
     /** The upscaler weights the game's pictures need that are not on this computer. */
     upscaler: UpscaleFactor[]
+    /** The checking model that marks takes is not on this computer. */
+    checkerMissing?: true
     /** Each image model: how much of its download is here, and its last take if that failed. */
     models: Record<
       ImageModelId,
@@ -524,16 +527,27 @@ const EXTRA_IMAGE_MODEL: ImageModelId = 'qwen-image'
 function imageModels(facts: SetupFacts): SetupCheck {
   const check = imageModelRow(facts)
   const missing = facts.images?.upscaler ?? []
-  if (!missing.length) return check
-  const sentence = 'The upscaler for the game’s pictures is not on this computer.'
+  const checker = facts.images?.checkerMissing === true
+  if (!missing.length && !checker) return check
+  const sentences = [
+    ...(missing.length ? ['The upscaler for the game’s pictures is not on this computer.'] : []),
+    ...(checker
+      ? ['The checking model for lettering, frames and missing things is not on this computer.']
+      : []),
+  ].join(' ')
   return {
     ...check,
     state: 'problem',
-    detail: check.state === 'problem' ? `${check.detail} ${sentence}` : sentence,
+    detail: check.state === 'problem' ? `${check.detail} ${sentences}` : sentences,
     steps: {
       list: [
         ...(check.steps?.list ?? []),
-        { parts: ['Download the upscaler, once:'], commands: missing.map(weightsCommand) },
+        ...(missing.length
+          ? [{ parts: ['Download the upscaler, once:'], commands: missing.map(weightsCommand) }]
+          : []),
+        ...(checker
+          ? [{ parts: ['Download the checking model, once:'], commands: [CHECKER_DOWNLOAD] }]
+          : []),
       ],
       note: check.steps?.note ?? 'Then press Check again.',
     },

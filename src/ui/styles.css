@@ -3395,6 +3395,38 @@ button.cue-chip[aria-expanded='true'] {
 .grow {
   flex: 1;
 }
+/* What the check found on a take, under its large picture (as-4u89). */
+.take-check {
+  margin: 8px 0 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.take-check-found {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-line);
+  color: var(--warn);
+  font-size: 12.5px;
+}
+.take-check-found p {
+  margin: 0;
+}
+.take-check-found ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.take-check-actions,
+.take-check-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.take-check-actions {
+  margin-top: 8px;
+}
 .takes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

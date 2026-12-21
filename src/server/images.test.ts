@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { startServer } from './index'
 import { createFakeUpscaler } from '../services/upscalerFake'
+import { createFakeChecker } from '../services/takeCheckerFake'
 import { encode, fish, gate, until } from './test-support'
 
 describe('the images routes', () => {
@@ -41,6 +42,7 @@ describe('the images routes', () => {
     fish,
     encode,
     transcriber: null,
+    checker: createFakeChecker(),
   })
   afterAll(() => studio.stop(true))
   const send = (method: string, path: string, body: unknown) =>
@@ -289,6 +291,7 @@ describe('the image takes routes', () => {
     port: 0,
     transcriber: null,
     upscaler: createFakeUpscaler(),
+    checker: createFakeChecker(),
     images: {
       ready: () => ({ ok: true }),
       installed: () => true,
@@ -390,6 +393,19 @@ describe('the image takes routes', () => {
     })
   })
 
+  it('shows what the check found on a take, and waves it away and back, checks again, over the routes', async () => {
+    const checked = async () => (await view()).takes[0].check
+    for (let i = 0; i < 100 && (await checked())?.state !== 'found'; i++) await Bun.sleep(10)
+    expect(await checked()).toEqual({ state: 'found', finds: [], waved: false })
+    expect((await send('POST', '/api/images/inn/takes/1/wave')).status).toBe(200)
+    expect(await checked()).toEqual({ state: 'found', finds: [], waved: true })
+    expect((await send('DELETE', '/api/images/inn/takes/1/wave')).status).toBe(200)
+    expect((await checked()).waved).toBe(false)
+    expect((await send('POST', '/api/images/inn/takes/9/wave')).status).toBe(409)
+    expect((await send('POST', '/api/images/inn/takes/1/check')).status).toBe(200)
+    expect((await send('POST', '/api/images/inn/takes/9/check')).status).toBe(409)
+  })
+
   it('marks a take seen, drops one, refuses to drop the chosen one, and un-chooses', async () => {
     expect((await send('POST', '/api/images/inn/takes/1/seen')).status).toBe(200)
     expect((await view()).takes[0].isNew).toBe(false)
@@ -440,6 +456,7 @@ describe('the image takes routes', () => {
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       transcriber: null,
+      checker: createFakeChecker(),
       upscaler: createFakeUpscaler(),
       images: {
         ready: () => ({
@@ -529,6 +546,7 @@ describe('the image fine-tune routes', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
@@ -631,6 +649,7 @@ describe('the image patch routes', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
@@ -709,6 +728,7 @@ describe('the image model routes', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
@@ -793,6 +813,7 @@ describe('the motion renderer route', () => {
     fish,
     encode,
     transcriber: null,
+    checker: createFakeChecker(),
   })
   afterAll(() => studio.stop(true))
 
@@ -804,6 +825,7 @@ describe('the motion renderer route', () => {
       fish,
       encode,
       transcriber: null,
+      checker: createFakeChecker(),
     })
     const answer = await (await fetch(new URL('/api/images/motion', bare.url))).json()
     bare.stop(true)
@@ -847,6 +869,7 @@ describe('the image copy route', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
       ready: () => ({ ok: true }),
@@ -938,6 +961,7 @@ describe('the images routes while a fine-tune is put in the game (as-bypv)', () 
     fish,
     encode,
     transcriber: null,
+    checker: createFakeChecker(),
     upscaler: {
       upscale: async (...args) => {
         enlarging = true

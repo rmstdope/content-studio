@@ -104,6 +104,17 @@ export const IMAGE_ACTIONS: readonly Action[] = [
     `${DELETES} and ${SET_ASIDE}`,
   ),
   images('mark a take as seen', 'POST', '/api/images/:id/takes/:n/seen'),
+  images(
+    'say the marks of the check are not a problem for a take',
+    'POST',
+    '/api/images/:id/takes/:n/wave',
+  ),
+  images(
+    'take back that the marks of the check are not a problem',
+    'DELETE',
+    '/api/images/:id/takes/:n/wave',
+  ),
+  images('check a take again after its check failed', 'POST', '/api/images/:id/takes/:n/check'),
   asking(
     images(
       'choose a take for the game; behind in the answer is what it is out of date for',

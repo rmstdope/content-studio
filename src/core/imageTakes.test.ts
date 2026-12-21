@@ -322,3 +322,39 @@ describe('noting the take in the game', () => {
     expect(noteInGame([{ n: 1 }], undefined)).toBe(false)
   })
 })
+
+describe('a checked take on the board', () => {
+  const take = {
+    n: 1,
+    seed: 7,
+    model: 'flux2-klein-4b',
+    width: 1024,
+    height: 640,
+    madeFrom: { words: 'w', style: 's', width: 320, height: 200 },
+  }
+
+  it('keeps what the check found and that it was waved away', () => {
+    const board = ImageBoardSchema.parse({
+      takes: [
+        {
+          ...take,
+          check: { found: { lettering: 'INN', missing: ['egg'] }, words: 'w' },
+          waved: true,
+        },
+        { ...take, n: 2 },
+      ],
+    })
+    expect(board.takes[0]!.check?.found).toEqual({ lettering: 'INN', missing: ['egg'] })
+    expect(board.takes[0]!.waved).toBe(true)
+    expect(board.takes[1]!.check).toBeUndefined()
+    expect(board.takes[1]!.waved).toBeUndefined()
+  })
+
+  it('refuses a find that is not one', () => {
+    expect(
+      ImageBoardSchema.safeParse({
+        takes: [{ ...take, check: { found: { frame: false }, words: 'w' } }],
+      }).success,
+    ).toBe(false)
+  })
+})

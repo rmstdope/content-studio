@@ -4,6 +4,7 @@ import type { ImagesSummary } from './images'
 import { outOfDateReasons, type ChosenEntry, type MadeFrom } from './images'
 import { IMAGE_MODEL_IDS, MAX_IMAGE_SIDE, type ImageModelId } from './imageModels'
 import { DEFAULT_TAKE_LONG_SIDE } from './takeLongSide'
+import { FindingSchema, type CheckView } from './takeChecks'
 
 /**
  * The size a take is made at: the image's shape with the longer side `longSide` (the project's
@@ -63,6 +64,10 @@ export const BoardTakeSchema = z.object({
   copiedFrom: z
     .object({ image: z.string(), title: z.string(), take: z.number().int().positive() })
     .optional(),
+  /** What the check found, against the words the take was made from; absent until it has been checked. */
+  check: z.object({ found: FindingSchema, words: z.string() }).optional(),
+  /** The person said the marks of the check are not a problem for this take. */
+  waved: z.literal(true).optional(),
 })
 
 /** An image's board, `content-studio/cache/images/<id>.json`: the takes made, and the next number. */
@@ -209,6 +214,8 @@ export interface ImageTakeView {
   fineTunedFrom?: { take: number | null; words: string }
   /** Set on a copy of another image's picture: the image's title and the take copied. */
   copiedFrom?: { title: string; take: number }
+  /** Where the check of the take stands; absent while the checking model is not on this computer. */
+  check?: CheckView
 }
 
 /** A take waiting or being made. */
@@ -267,6 +274,8 @@ export interface ImageTakesView {
     /** Its last take failed (Setup says how). */
     failed: boolean
   }[]
+  /** Present, with the reason, while the checking model is not on this computer. */
+  checker?: { ok: false; message: string }
   takes: ImageTakeView[]
   making: ImageMakingView[]
   failed: ImageFailedView[]

@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'bun:test'
+import {
+  chipOf,
+  checkFailedLine,
+  checkPrompt,
+  findLine,
+  findsOf,
+  joinThings,
+  parseFinding,
+} from './takeChecks'
+
+describe('parseFinding', () => {
+  it('reads the model’s JSON answer', () => {
+    expect(
+      parseFinding('{"lettering":"THE INN","frame":true,"fold":false,"missing":["the feather"]}'),
+    ).toEqual({ lettering: 'THE INN', frame: true, missing: ['the feather'] })
+  })
+
+  it('finds the JSON among other words and code fences', () => {
+    expect(parseFinding('Sure:\n```json\n{"lettering":true,"frame":false}\n```')).toEqual({
+      lettering: true,
+    })
+  })
+
+  it('reads no lettering, an empty string and false alike as none', () => {
+    expect(parseFinding('{"lettering":null,"frame":false,"fold":false,"missing":[]}')).toEqual({})
+    expect(parseFinding('{"lettering":""}')).toEqual({})
+    expect(parseFinding('{"lettering":false}')).toEqual({})
+  })
+
+  it('gives null for an answer that is not one', () => {
+    expect(parseFinding('I cannot tell')).toBeNull()
+    expect(parseFinding('{"frame":"maybe"}')).toBeNull()
+    expect(parseFinding('{"missing":"the egg"}')).toBeNull()
+  })
+})
+
+describe('findsOf', () => {
+  it('lists the finds in the order lettering, frame, fold, missing', () => {
+    expect(
+      findsOf({ missing: ['the egg'], fold: true, frame: true, lettering: 'INN' }).map(
+        (f) => f.kind,
+      ),
+    ).toEqual(['lettering', 'frame', 'fold', 'missing'])
+  })
+
+  it('lists nothing for nothing found, and no empty missing list', () => {
+    expect(findsOf({})).toEqual([])
+    expect(findsOf({ missing: [] })).toEqual([])
+  })
+})
+
+describe('the words', () => {
+  it('writes the chips', () => {
+    expect(
+      findsOf({ lettering: true, frame: true, fold: true, missing: ['a', 'b'] }).map(chipOf),
+    ).toEqual(['lettering', 'frame', 'fold', 'missing 2'])
+  })
+
+  it('writes the lines', () => {
+    const lines = findsOf({
+      lettering: 'THE INN',
+      frame: true,
+      fold: true,
+      missing: ['the egg', 'the feather', 'the rafter'],
+    }).map(findLine)
+    expect(lines).toEqual([
+      'Lettering: “THE INN”.',
+      'A frame or border round the picture.',
+      'A fold down the middle, like an open book.',
+      'Missing from the description: the egg, the feather and the rafter.',
+    ])
+    expect(findLine({ kind: 'lettering', text: null })).toBe('Lettering on the picture.')
+    expect(findLine({ kind: 'missing', things: ['the feather'] })).toBe(
+      'Missing from the description: the feather.',
+    )
+  })
+
+  it('joins with commas and "and"', () => {
+    expect(joinThings(['a'])).toBe('a')
+    expect(joinThings(['a', 'b'])).toBe('a and b')
+    expect(joinThings(['a', 'b', 'c'])).toBe('a, b and c')
+  })
+
+  it('writes a failed check in one sentence', () => {
+    expect(checkFailedLine('the checking model stopped with exit code 1')).toBe(
+      'This take couldn’t be checked: the checking model stopped with exit code 1.',
+    )
+    expect(checkFailedLine('it ran out of memory.')).toBe(
+      'This take couldn’t be checked: it ran out of memory.',
+    )
+  })
+})
+
+describe('checkPrompt', () => {
+  it('carries the description and asks for JSON', () => {
+    const prompt = checkPrompt('An inn with an egg on the table')
+    expect(prompt).toContain('An inn with an egg on the table')
+    expect(prompt).toContain('"missing"')
+  })
+})
