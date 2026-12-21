@@ -84,6 +84,8 @@ export const BoardTakeSchema = z.object({
   check: z.object({ found: FindingSchema, words: z.string() }).optional(),
   /** The person said the marks of the check are not a problem for this take. */
   waved: z.literal(true).optional(),
+  /** That was said while the frame was left out of the finds, its edges being cut off (as-nm2w): it does not cover the frame. */
+  wavedUnframed: z.literal(true).optional(),
 })
 
 /** An image's board, `content-studio/cache/images/<id>.json`: the takes made, and the next number. */

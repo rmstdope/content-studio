@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { StyleSchema } from './images'
-import { describeLook, explainStyleProblem, lookChanges, lookKey, lookOf } from './imageLook'
+import {
+  describeLook,
+  explainStyleProblem,
+  isCutKey,
+  lookChanges,
+  lookKey,
+  lookOf,
+} from './imageLook'
 
 const base = { look: 'pixel art', palette: [] as string[] }
 const size = { width: 320, height: 180 }
@@ -95,5 +102,14 @@ describe('a look with the worn edges cut off', () => {
     expect(lookChanges(lookKey(look, size), lookKey(look, size, true))).toEqual([
       'worn edges are cut off',
     ])
+  })
+})
+
+describe('isCutKey', () => {
+  it('reads from a look key whether the worn edges were cut off', () => {
+    expect(isCutKey('{"w":320,"h":200,"e":1}')).toBe(true)
+    expect(isCutKey('{"w":320,"h":200}')).toBe(false)
+    expect(isCutKey('null')).toBe(false)
+    expect(isCutKey('not a key')).toBe(false)
   })
 })

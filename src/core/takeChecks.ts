@@ -95,7 +95,7 @@ export function parseFinding(answer: string): Finding | null {
 /**
  * The finds of a finding, in the order a page lists them: lettering, frame, fold, missing. A frame
  * is left out when the game's version has its worn edges cut off (`cut`): the check looked at the
- * model's own picture, and the game gets none of it.
+ * model's own picture, and cannot say whether the frame was more than the rim that is cut.
  */
 export function findsOf(finding: Finding, cut = false): Find[] {
   return [

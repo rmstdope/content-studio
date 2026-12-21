@@ -375,6 +375,9 @@ export function createImageTakes({
     },
   })
 
+  /** Whether the game's version of a take has its worn edges cut off, a frame with them. */
+  const frameIsCut = (take: ImageBoardTake) => take.look !== undefined && isCutKey(take.look)
+
   /**
    * Where a take's check stands, for its view; none while the checking model is missing. A take
    * with no result and no place on the list yet (made before the check existed) is put on it.
@@ -386,8 +389,14 @@ export function createImageTakes({
     off: boolean,
   ): CheckView | undefined {
     if (take.check) {
-      const cut = take.look !== undefined && isCutKey(take.look)
-      return { state: 'found', finds: findsOf(take.check.found, cut), waved: take.waved === true }
+      const cut = frameIsCut(take)
+      // A wave given while the frame was not on screen does not cover the frame once it is back.
+      const unseen = take.wavedUnframed === true && take.check.found.frame === true && !cut
+      return {
+        state: 'found',
+        finds: findsOf(take.check.found, cut),
+        waved: take.waved === true && !unseen,
+      }
     }
     if (off) return undefined
     let standing = checks.standing(projectFile, id, take.n)
@@ -1558,6 +1567,8 @@ export function createImageTakes({
         if (!take.check) return { ok: false, message: 'That take has not been checked.' }
         if (waved) take.waved = true
         else delete take.waved
+        if (waved && take.check.found.frame && frameIsCut(take)) take.wavedUnframed = true
+        else delete take.wavedUnframed
         return { ok: true }
       })
     },

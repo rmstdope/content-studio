@@ -141,6 +141,30 @@ describe('the check of a take with a frame', () => {
     expect(await findsOfFirst(s)).toEqual([{ kind: 'fold' }])
   })
 
+  it('does not count a wave given while the frame was cut off as a wave of the frame', async () => {
+    const s = setup(0.04, words, true)
+    await s.made()
+    await findsOfFirst(s)
+    const waved = async () => {
+      const view = await s.takes.view(s.file, 'inn')
+      const check = view && 'ok' in view && view.ok ? view.takes[0]?.check : undefined
+      return check?.state === 'found' && check.waved
+    }
+    expect(await s.takes.wave(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await waved()).toBe(true)
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await waved()).toBe(false)
+    expect(await s.takes.setEdges(s.file, 'inn', 1, false)).toEqual({ ok: true })
+    expect(await waved()).toBe(true)
+    // A wave given with the frame on screen covers it, cut or kept.
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await s.takes.wave(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await waved()).toBe(true)
+    expect(await s.takes.setEdges(s.file, 'inn', 1, false)).toEqual({ ok: true })
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await waved()).toBe(true)
+  })
+
   it('marks the frame of a take that has no rim to cut', async () => {
     const s = setup(0, words, true)
     await s.made()
