@@ -356,4 +356,26 @@ describe("what the Make tab is told of a take's edges (as-ytjr)", () => {
     await plain.made()
     expect(await edgesOf(plain)).toBeUndefined()
   })
+
+  it('reads a cut take, and a kept one, as brought to the look; a picture from before the cut as old, without the button', async () => {
+    const s = setup(0.04)
+    await s.made()
+    const first = async () => {
+      const view = await s.takes.view(s.file, 'inn')
+      if (!view || !('ok' in view) || !view.ok) throw new Error('view')
+      return view.takes[0]!
+    }
+    expect(await first()).toMatchObject({ look: 'ready', edges: { state: 'cut' } })
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await first()).toMatchObject({ look: 'ready', edges: { state: 'kept' } })
+    // Put the take back as an earlier studio left it: made before the rim was cut.
+    const board = s.board()
+    delete board.takes[0].edges
+    delete board.takes[0].trim
+    board.takes[0].look = JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })
+    writeFileSync(join(s.root, 'content-studio/cache/images/inn.json'), JSON.stringify(board))
+    const old = await first()
+    expect(old.look).toBe('old')
+    expect(old.edges).toBeUndefined()
+  })
 })

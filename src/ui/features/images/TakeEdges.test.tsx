@@ -102,6 +102,12 @@ describe('the line under a take with worn edges', () => {
     )
   })
 
+  it("shows the size alone on the model's picture of a take whose edges were kept", () => {
+    const s = show(take('kept'), 'model')
+    expect(s.container.textContent).toBe('1920 × 1080')
+    expect(s.button()).toBeNull()
+  })
+
   it('presses Keep the edges: asks the server, keeps focus on the button', async () => {
     const s = show(take('cut'), 'game')
     s.button()!.focus()

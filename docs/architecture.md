@@ -1845,10 +1845,10 @@ picture), and `boxNow` / `spotNow` read it through the take's window now (`TakeS
 maps between the two). One that lies on the rim that is cut is to be placed again (`AreaRow.onCutEdge`,
 with the line "Boxed on the worn edge that was cut off, …") and comes back, unmoved, when the edges are
 kept. `markFromArea` (the server's Remake, `planRemake`) and the UI's `gameSpace` take the window too;
-the UI's `gameSpace` takes it from the take's `edges.window`. Nothing is switched: a take with a rim
+the UI's `gameSpace` takes it from the patches view's `PatchedTake.trim`. Nothing is switched: a take with a rim
 is cut as soon as it is looked at. The take as the page reads it (`ImageTakeView.edges`, from
 `rimOfTake`: the board's `trim` or the picture's own rim, whether or not it is kept) says `cut` or
-`kept` with the window. The Make tab shows it under the picture, both In the game and Comparing
+`kept` with the window once its game version is made so (a picture still in the game from before the cut shows no caption and no button until Bring all, and reads the old look). The Make tab shows it under the picture, both In the game and Comparing
 (`TakeEdges.tsx`): `<size> · Worn edges cut off` with **Keep the edges**, `· Worn edges kept` with
 **Cut them off** (a `PUT …/edges`, the button disabled while the game's version is made again, focus
 kept on it, a refusal in red under it); on the model's picture a cut take has a dashed line at the

@@ -1447,7 +1447,7 @@ describe('the game’s look', () => {
     const started = new Promise<void>((resolve) => (bringStarted = resolve))
     let releaseBring = () => {}
     const bringHeld = new Promise<void>((resolve) => (releaseBring = resolve))
-    // The page asks three times: reading the game's images, finding the take's worn rim, and again after it read the board.
+    // The page asks three times: reading the game's images, once more for the take's list, and again after it read the board.
     let pageAsks: (() => Promise<void>) | null = null
     let asked = 0
     const realFile = Bun.file

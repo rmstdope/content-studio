@@ -21,11 +21,10 @@ export function TakeCaption(props: {
   text: string
   showing: Showing
 }) {
-  return props.take.edges ? (
-    <EdgesCaption {...props} />
-  ) : (
-    <span className="faint small">{props.text}</span>
-  )
+  // The model's picture of a take whose edges were kept shows its size alone: there is no cut to show.
+  const shown =
+    props.take.edges && !(props.showing === 'model' && props.take.edges.state === 'kept')
+  return shown ? <EdgesCaption {...props} /> : <span className="faint small">{props.text}</span>
 }
 
 /** The caption of a take with a worn rim; apart so that a take without one needs no query client. */

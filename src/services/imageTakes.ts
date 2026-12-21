@@ -1041,6 +1041,10 @@ export function createImageTakes({
         if (!(await Bun.file(resolveInRoot(found.root, pictureOf(id, take.n))).exists())) continue
         if (chosen === take.n) inGame = take.n
         const rim = await rimOfTake(found.root, id, take, true)
+        // The look the take's game version is expected to have: cut when its rim is cut.
+        const cutNow = rim !== null && take.edges !== 'kept'
+        const expected =
+          cutNow && found.row.look.key ? cutKey(found.row.look.key) : found.row.look.key
         takes.push({
           n: take.n,
           width: take.width,
@@ -1055,18 +1059,20 @@ export function createImageTakes({
             queued,
             there: await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists(),
             brought: take.look,
-            key: found.row.look.key,
+            key: expected,
             size: take,
             game: found.row,
             dir: upscalerDir,
           }),
           cropped: isCropped(take, found.row),
-          ...(rim && {
-            edges: {
-              state: take.edges === 'kept' ? ('kept' as const) : ('cut' as const),
-              window: rim,
-            },
-          }),
+          // Shown once the game's version is made so: a picture still in the game from before the cut waits for Bring all.
+          ...(rim &&
+            take.look === expected && {
+              edges: {
+                state: cutNow ? ('cut' as const) : ('kept' as const),
+                window: rim,
+              },
+            }),
           ...checkField(checkOf(projectFile, id, take, checkerOff)),
           ...(take.fineTunedFrom ? { fineTunedFrom: take.fineTunedFrom } : {}),
           ...(take.copiedFrom
