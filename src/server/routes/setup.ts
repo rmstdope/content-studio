@@ -43,6 +43,7 @@ export function setupRoutes(c: RouteContext) {
     musicGenerator,
     projectFile,
     putStageModel,
+    takeChecker,
   } = c
   return {
     '/api/project': {
@@ -72,6 +73,8 @@ export function setupRoutes(c: RouteContext) {
             imageHealth,
             effectHealth,
             effectGenerator,
+            undefined,
+            () => takeChecker.ready().ok,
           ),
         ),
       ),

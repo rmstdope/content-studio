@@ -936,6 +936,7 @@ export function createContext({
     holdCredits,
     imageFineTunes,
     imageGenerator,
+    takeChecker,
     imageHealth,
     imagePatches,
     imageTakes,

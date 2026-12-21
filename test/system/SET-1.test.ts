@@ -7,6 +7,7 @@ import type { SetupCheck } from '../../src/core/setup'
 import { createFakeEffects } from '../../src/services/effectsFake'
 import { mfluxReady } from '../../src/services/images'
 import { createFakeImages } from '../../src/services/imagesFake'
+import { createFakeChecker } from '../../src/services/takeCheckerFake'
 import type { SetupResult } from '../../src/services/setup'
 import { projectJson, tempRepo } from '../helpers'
 import { startStudio } from './studio'
@@ -64,6 +65,10 @@ describe('SET-1: Setup shows what is missing, how to install it, and what is the
       },
       images: { ...createFakeImages(0), ready: () => mfluxReady(machine), download },
       effects: { ...createFakeEffects(0), download },
+      checker: {
+        ...createFakeChecker(),
+        ready: () => (installed.models ? { ok: true } : { ok: false, message: 'missing' }),
+      },
     },
   )
 
@@ -143,6 +148,7 @@ describe('SET-1: Setup shows what is missing, how to install it, and what is the
       hf('Tongyi-MAI/Z-Image-Turbo'),
       hf('Qwen/Qwen-Image'),
       hf('Qwen/Qwen-Image-Edit-2511'),
+      hf('mlx-community/Qwen2.5-VL-7B-Instruct-4bit'),
     ])
     expect(commands(row('effectModels'))).toEqual([
       `HF_TOKEN=… ${hf('stabilityai/stable-audio-3-small-sfx')}`,
