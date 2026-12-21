@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { refusalAnswer, WriteRefused } from './files'
-import type { MeasureResult, RecordResult } from './narration'
+import type { MeasureResult, RecordResult, VoiceResult } from './narration'
 
-/** What a job does to each line: record it, measure its clip, or check its weak clip again. */
-export type JobKind = 'record' | 'measure' | 'check'
+/** What a job does to each line: record it, measure its clip, or check its weak clip again, or check its voice. */
+export type JobKind = 'record' | 'measure' | 'check' | 'voice'
 
 /** What doing one line gave. */
-export type StepResult = RecordResult | MeasureResult
+export type StepResult = RecordResult | MeasureResult | VoiceResult
 
 /** A generation job as the page shows it. */
 export interface JobState {
@@ -27,6 +27,8 @@ export interface JobState {
    */
   skipped: number
   failed: { key: string; message: string }[]
+  /** Voices checked that were not like their cast voice (a voices job only). */
+  unlike: number
   /** Lines being recorded right now. */
   recording: string[]
   /** Orphaned clips removed at the end. */
@@ -117,6 +119,7 @@ export function createJobs(): Jobs {
           done: 0,
           skipped: 0,
           failed: [],
+          unlike: 0,
           recording: [],
           removed: 0,
           removingOrphans: false,
@@ -176,6 +179,7 @@ async function run(job: Running, options: JobOptions): Promise<void> {
         const why = failure(result)
         if (why) state.failed.push({ key, message: why })
         else if (result?.ok && 'skipped' in result) state.skipped++
+        else if (result?.ok && 'unlike' in result && result.unlike) state.unlike++
       } catch (error) {
         state.failed.push({ key, message: messageOf(error) })
       } finally {
