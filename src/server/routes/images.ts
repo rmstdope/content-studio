@@ -11,7 +11,7 @@ import {
   RemakePatchesBody,
 } from '../../core/imagePatches'
 import { CopyImageBody } from '../../core/imageCopy'
-import { ChooseImageTakeBody, MakeImageTakesBody } from '../../core/imageTakes'
+import { ChooseImageTakeBody, MakeImageTakesBody, SetEdgesBody } from '../../core/imageTakes'
 import {
   resolveImageCompare,
   resolveImagePatchCompare,
@@ -409,6 +409,20 @@ export function imagesRoutes(c: RouteContext) {
           await imageTakes.markSeen(projectFile, request.params.id, Number(request.params.n)),
         ),
       ),
+    },
+    '/api/images/:id/takes/:n/edges': {
+      PUT: fromOwnPage(async (request) => {
+        const body = SetEdgesBody.safeParse(await request.json().catch(() => null))
+        if (!body.success) return badBody(SetEdgesBody, body.error)
+        return imageAnswer(
+          await imageTakes.setEdges(
+            projectFile,
+            request.params.id,
+            Number(request.params.n),
+            body.data.kept,
+          ),
+        )
+      }),
     },
     '/api/images/:id/takes/:n/wave': {
       POST: fromOwnPage(async (request) =>

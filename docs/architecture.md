@@ -1834,9 +1834,19 @@ the person's choice to keep the rim (`trimOf` is the window to cut, null for eit
 `makePatchGame` crop by it, so a patch is cut as the take it lies on is. A cut take's look key carries
 `e: 1` (`lookKey`, `cutKey`), the lock's `inputs.look.edges` is `"cut"`, and a picture in the game with
 a rim is the old look (the notice names "worn edges are cut off") until Bring all, which cuts it.
-This is built in steps and the whole is switched on only with the last (`wornEdgesCut`, off): the
-route that keeps or cuts the edges, the moving of areas, spots and patches with the cut, and the Make
-tab's caption and button are as-2pnx and as-ytjr.
+`setEdges(projectFile, id, n, kept)` (`PUT /api/images/:id/takes/:n/edges { kept }`, in the MCP
+registry) makes the game's version of the take again on a copy of its board entry, and only when that
+is made writes the board (`edges`, `look`) and, for the chosen take, publishes manifest and lock
+(`publish`); a missing picture answers `The edges could not be put back: the take's picture is
+missing.` (or `… cut off …`) and leaves the take as it was, and a publish that fails puts the board and
+the game version back. Boxes and spots are fractions of the game's picture, so they move with the cut:
+a saved box or spot keeps the window of the take's picture it was marked on (`cut`, absent: the whole
+picture), and `boxNow` / `spotNow` read it through the take's window now (`TakeSize.trim`; `recut`
+maps between the two). One that lies on the rim that is cut is to be placed again (`AreaRow.onCutEdge`,
+with the line "Boxed on the worn edge that was cut off, …") and comes back, unmoved, when the edges are
+kept. `markFromArea` and the UI's `gameSpace` take the window too. This is built in steps and the whole
+is switched on only with the last (`wornEdgesCut`, off): the Make tab's caption, button and dashed line
+and the Named areas line are as-ytjr.
 
 **The notices' own reading** (as-op8g; `useImageNotices`, `LookNotice.tsx`, `GET /api/images/notices`,
 `ImageTakes.notices`; mockups `docs/ui/as-op8g-*.html`). The page does not take the two notices or

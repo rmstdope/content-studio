@@ -6,7 +6,7 @@ import {
   MakePatchTakesBody,
   RemakePatchesBody,
 } from '../core/imagePatches'
-import { ChooseImageTakeBody, MakeImageTakesBody } from '../core/imageTakes'
+import { ChooseImageTakeBody, MakeImageTakesBody, SetEdgesBody } from '../core/imageTakes'
 import { ActStyleBody, CompareBody, StyleFieldBody, WordsBody } from '../core/images'
 import type { Action } from './mcpActions'
 import { AreaBoxBody, EffectsBody, ZoomBody } from './shared'
@@ -104,6 +104,12 @@ export const IMAGE_ACTIONS: readonly Action[] = [
     `${DELETES} and ${SET_ASIDE}`,
   ),
   images('mark a take as seen', 'POST', '/api/images/:id/takes/:n/seen'),
+  images(
+    'keep the worn edges of a take or cut them off',
+    'PUT',
+    '/api/images/:id/takes/:n/edges',
+    SetEdgesBody,
+  ),
   images(
     'say the marks of the check are not a problem for a take',
     'POST',

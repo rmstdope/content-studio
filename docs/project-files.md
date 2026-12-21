@@ -567,7 +567,8 @@ The look of every image, and the studio's changes to images.
           "width": 60,
           "height": 120,
           "point": { "x": 70, "y": 90 },
-          "of": { "width": 320, "height": 200 }
+          "of": { "width": 320, "height": 200 },
+          "cut": { "x": 10, "y": 6, "width": 236, "height": 148 }
         }
       },
       "takeAreas": {
@@ -578,7 +579,8 @@ The look of every image, and the studio's changes to images.
             "width": 60,
             "height": 118,
             "point": { "x": 72, "y": 90 },
-            "of": { "width": 320, "height": 200 }
+            "of": { "width": 320, "height": 200 },
+            "cut": { "x": 10, "y": 6, "width": 236, "height": 148 }
           }
         }
       },
@@ -597,7 +599,8 @@ The look of every image, and the studio's changes to images.
             ]
           ],
           "mark": [0.8, 0.05],
-          "of": { "width": 320, "height": 200 }
+          "of": { "width": 320, "height": 200 },
+          "cut": { "x": 10, "y": 6, "width": 236, "height": 148 }
         },
         "smoke": {
           "on": false,
@@ -631,11 +634,13 @@ The look of every image, and the studio's changes to images.
 | `images.<id>.text`, `gameWas`            | A rewording.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | none                         |
 | `images.<id>.patches.<patch>`            | A rewording of a patch the game asks for: `text` and `gameWas`, as for an image. Kept when the game stops asking.                                                                                                                                                                                                                                                                                                                                                                                    | none                         |
 | `images.<id>.areas.<area>`               | The box marked for a named area: `{ x, y, width, height }`, whole game pixels (the image's listed size, or for one larger than 1920×1080 its shape fitted inside that; at least 4 each way, inside the picture), and optionally `point: { x, y }`, where the game marks the thing, inside the box (absent: the centre). Boxes of no take yet; they go with the take chosen. Kept when the game stops asking. `of: { width, height }` is the size, in the same pixels, the box was marked in (below). | none                         |
+| `images.<id>.areas.<area>.cut`           | The part of the take's own picture (`x`, `y`, `width`, `height`, in its pixels) the box was marked on when the take's worn edges were cut off. Absent: the whole picture. The box is read through the take's cut as it is now, so Keep the edges brings back one that lay on the rim.                                                                                                                                                                                                                | none                         |
 | `images.<id>.effects.<type>`             | An effect of the game's motion renderer for this image: `{ on, settings }`, `settings` by setting id. `on` puts it in the game; off keeps the values. Optionally `patch` (a patch id of the image) and `patchTitle`: the effect shows only while that patch is laid; or `unlessPatch` (a patch id) with `patchTitle`: it shows only while that patch is not laid (never both); kept when the game stops listing the patch. Kept when the renderer stops having the type.                             | none                         |
 | `images.<id>.effects.<type>.title`       | What the renderer called the effect when it was saved, to name it when the renderer is not there.                                                                                                                                                                                                                                                                                                                                                                                                    | none                         |
 | `images.<id>.effects.<type>.spot`        | The shapes drawn in the studio that the effect plays inside, as in the images manifest below.                                                                                                                                                                                                                                                                                                                                                                                                        | none                         |
 | `images.<id>.effects.<type>.mark`        | With a spot, where the effect's light comes from, when moved from the middle of the shapes.                                                                                                                                                                                                                                                                                                                                                                                                          | none                         |
 | `images.<id>.effects.<type>.of`          | The size, in the game's pixels, the spot and mark were drawn at (`width`, `height`). When the game lists another size they are moved to stay on the same things; where they no longer fit, the spot is kept here, not passed to the game, and asked for again.                                                                                                                                                                                                                                       | none                         |
+| `images.<id>.effects.<type>.cut`         | The same for the spot and mark: the part of the take's own picture (`x`, `y`, `width`, `height`) they were drawn on when its worn edges were cut off. Absent: the whole picture.                                                                                                                                                                                                                                                                                                                     | none                         |
 | `images.<id>.effects.<type>.anotherTake` | `true` when the spot no longer fitted at the time another take was chosen: it is asked for again until the listed shape is the one in `of`.                                                                                                                                                                                                                                                                                                                                                          | none                         |
 | `images.<id>.effects.<type>.fixed`       | `true` when the renderer said the game cannot place the effect elsewhere: the shape is kept but not passed on.                                                                                                                                                                                                                                                                                                                                                                                       | none                         |
 | `images.<id>.zoom`                       | The image's slow zoom: `on`, and the `seconds` and `percent` kept for when it is.                                                                                                                                                                                                                                                                                                                                                                                                                    | none                         |

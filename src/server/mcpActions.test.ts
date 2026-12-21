@@ -57,6 +57,7 @@ const ASKS_NOTHING = [
   'PUT /api/images/:id/zoom',
   'POST /api/images/:id/takes',
   'POST /api/images/:id/takes/:n/seen',
+  'PUT /api/images/:id/takes/:n/edges',
   'POST /api/music/tracks/:id/takes/:file/wave',
   'DELETE /api/music/tracks/:id/takes/:file/wave',
   'POST /api/music/tracks/:id/takes/:file/measure',

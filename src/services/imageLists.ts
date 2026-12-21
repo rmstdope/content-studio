@@ -179,8 +179,19 @@ async function readTakeLooks(
 }
 
 /** A take's own picture and the size it was made for, as spots and areas are read through. */
-function sizeOfTake({ width, height, madeFrom }: ImageBoard['takes'][number]): TakeSize {
-  return { width, height, madeFor: { width: madeFrom.width, height: madeFrom.height } }
+async function sizeOfTake(
+  root: string,
+  id: string,
+  take: ImageBoard['takes'][number],
+): Promise<TakeSize> {
+  const { width, height, madeFrom } = take
+  const trim = await trimOfTake(root, id, take)
+  return {
+    width,
+    height,
+    madeFor: { width: madeFrom.width, height: madeFrom.height },
+    ...(trim && { trim }),
+  }
 }
 
 /** The size of take `n` of an image, when its board is there to say. */
@@ -192,7 +203,7 @@ export async function takeSizeOf(
   const { board } = await readImageBoard(root, id)
   if (board === 'missing' || board === 'invalid') return undefined
   const take = board.takes.find((t) => t.n === n)
-  return take && sizeOfTake(take)
+  return take && (await sizeOfTake(root, id, take))
 }
 
 /**
@@ -258,7 +269,11 @@ export async function readPatchChoices(
     const { board } = await readImageBoard(root, id)
     if (board !== 'missing' && board !== 'invalid') {
       imageTakes[id] = board.takes.map((t) => t.n)
-      takeSizes[id] = Object.fromEntries(board.takes.map((take) => [take.n, sizeOfTake(take)]))
+      takeSizes[id] = Object.fromEntries(
+        await Promise.all(
+          board.takes.map(async (take) => [take.n, await sizeOfTake(root, id, take)] as const),
+        ),
+      )
     }
   }
   return {
@@ -367,13 +382,8 @@ export async function readImages(
     ...(await readPatchChoices(
       root,
       listed,
-      new Set(
-        Object.entries(edits.edits.images).flatMap(([id, edit]) =>
-          edit.takeAreas || edit.areas || Object.values(edit.effects ?? {}).some((e) => e.spot)
-            ? [id]
-            : [],
-        ),
-      ),
+      // Every image's takes are sized: a box or spot saved now is marked on the take's cut (as-2pnx).
+      new Set(listed.map((image) => image.id)),
     )),
     patchLost,
     gameFiles,

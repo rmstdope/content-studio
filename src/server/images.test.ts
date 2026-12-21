@@ -410,6 +410,13 @@ describe('the image takes routes', () => {
     expect((await send('POST', '/api/images/inn/takes/9/check')).status).toBe(409)
   })
 
+  it('keeps a take’s worn edges or cuts them off over the route, and refuses a bad body or a take not there', async () => {
+    expect((await send('PUT', '/api/images/inn/takes/1/edges', { kept: true })).status).toBe(200)
+    expect((await send('PUT', '/api/images/inn/takes/1/edges', { kept: false })).status).toBe(200)
+    expect((await send('PUT', '/api/images/inn/takes/1/edges', { kept: 'yes' })).status).toBe(400)
+    expect((await send('PUT', '/api/images/inn/takes/9/edges', { kept: true })).status).toBe(409)
+  })
+
   it('marks a take seen, drops one, refuses to drop the chosen one, and un-chooses', async () => {
     expect((await send('POST', '/api/images/inn/takes/1/seen')).status).toBe(200)
     expect((await view()).takes[0].isNew).toBe(false)

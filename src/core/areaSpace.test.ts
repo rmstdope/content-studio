@@ -222,3 +222,76 @@ describe('rebaseSpots, for before another take is chosen', () => {
     expect(effectsToSave(drawn, shown, stored, size).embers!.anotherTake).toBeUndefined()
   })
 })
+
+describe('a saved box when the worn edges of its take are cut or kept (as-2pnx)', () => {
+  const image = { width: 320, height: 200 }
+  const take = { width: 400, height: 250 }
+  // A 10-pixel rim on every side of the take's own picture.
+  const cut = { x: 10, y: 10, width: 380, height: 230 }
+  const on = { x: 100, y: 80, width: 60, height: 40, of: image }
+
+  it('keeps a box on the same thing when the edges are cut afterwards', () => {
+    const now = boxNow(on, image, take, undefined, cut)
+    expect(now).not.toBeNull()
+    // The thing is at 125 of the take; the game's picture now starts at 16 (the cut, narrowed to the game's shape) and is 368 wide.
+    expect(now!.x).toBe(Math.round(((125 - 16) / 368) * 320))
+  })
+
+  it('puts a box marked on the cut picture back where it was when the edges are kept', () => {
+    const marked = { ...on, cut }
+    const kept = boxNow(marked, image, take, undefined, null)
+    expect(kept).not.toBeNull()
+    expect(boxNow(marked, image, take, undefined, cut)).toEqual({
+      x: 100,
+      y: 80,
+      width: 60,
+      height: 40,
+    })
+  })
+
+  it('is to be placed again when its thing lies on the rim that was cut off, and comes back with it', () => {
+    const rim = { x: 0, y: 0, width: 6, height: 40, of: image }
+    expect(boxNow(rim, image, take, undefined, cut)).toBeNull()
+    expect(boxNow(rim, image, take, undefined, null)).toEqual({
+      x: 0,
+      y: 0,
+      width: 6,
+      height: 40,
+    })
+  })
+
+  it('cannot be told without the take’s picture when the cut changed', () => {
+    expect(boxNow(on, image, undefined, undefined, cut)).toBeNull()
+  })
+
+  it('is unchanged while no take is cut', () => {
+    expect(boxNow(on, image, take, undefined, null)).toEqual({
+      x: 100,
+      y: 80,
+      width: 60,
+      height: 40,
+    })
+  })
+
+  it('moves a spot with the cut as it moves a box', () => {
+    const spot = [
+      [
+        [0.5, 0.5],
+        [0.6, 0.5],
+        [0.6, 0.6],
+      ],
+    ] as [number, number][][]
+    const moved = spotNow({ spot, of: image }, image, take, undefined, cut)
+    expect(moved).not.toBeNull()
+    expect(moved!.spot[0]![0]![0]).toBeCloseTo((0.5 * 400 - 10) / 380, 3)
+    const onRim = [
+      [
+        [0.0, 0.5],
+        [0.01, 0.5],
+        [0.01, 0.6],
+      ],
+    ] as [number, number][][]
+    expect(spotNow({ spot: onRim, of: image }, image, take, undefined, cut)).toBeNull()
+    expect(spotNow({ spot: onRim, of: image }, image, take, undefined, null)).not.toBeNull()
+  })
+})

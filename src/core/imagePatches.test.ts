@@ -1412,3 +1412,16 @@ describe('needTakePatches (as-omjl)', () => {
     expect(needTakePatches(rows, new Set(['door', 'lamp', 'well']))).toEqual(['well'])
   })
 })
+
+describe('a named area’s mark on a take whose worn edges are cut off (as-2pnx)', () => {
+  it('lands on the take’s own pixels past the rim that was cut', () => {
+    const image = { width: 320, height: 200 }
+    const take = { width: 400, height: 250 }
+    const trim = { x: 20, y: 10, width: 340, height: 230 }
+    const box = { x: 160, y: 100, width: 40, height: 20 }
+    const plain = markFromArea(box, image, take)!
+    const cut = markFromArea(box, image, take, trim)!
+    // 160 of 320 is 170 of a 340-wide cut, from 20: 190 of the take, against 200 whole.
+    expect(cut.x).toBe(plain.x - 10)
+  })
+})
