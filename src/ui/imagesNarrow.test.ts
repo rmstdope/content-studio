@@ -211,3 +211,9 @@ describe('the copy window in a narrow window', () => {
     expect(rule('.takes-copy-why')).toMatch(/flex:\s*1 1 14em/)
   })
 })
+
+describe('the empty box in a side of the stage', () => {
+  it('keeps the height of its shape, or a taller row beside it widens it out of its half', () => {
+    expect(rule('.image-side > .image-take-empty')).toMatch(/align-self:\s*start/)
+  })
+})
