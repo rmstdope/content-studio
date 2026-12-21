@@ -38,10 +38,10 @@ function fitted(wav: Wav, seconds: number): Wav {
 }
 
 /**
- * A loop from a take made at `loopRequestSeconds` (its trailing silence trimmed), exactly `seconds`
- * long. A sound that ends before `seconds` is kept as it is, padded with silence, and says where
+ * A loop from a take made at `loopRequestSeconds` (its trailing silence trimmed), `asked` seconds
+ * long, cut to whole MP3 frames (`loopFrames`). A sound that ends before `seconds` is kept as it is, padded with silence, and says where
  * it goes quiet (`quietAt`): crossfading silence over the start would dip it. Otherwise the take is
- * cut where its sound ends, at most the seam after `seconds`, and that stretch crossfaded over the
+ * cut where its sound ends, at most the seam after `asked`, and that stretch crossfaded over the
  * start, as a music loop's.
  */
 export function shapeEffectLoop(wav: Wav, asked: number): { wav: Wav; quietAt: number | null } {
