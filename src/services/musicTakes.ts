@@ -784,6 +784,9 @@ export function createMusicTakes({
       const takes: TakeView[] = []
       const listed: BoardTake[] = []
       for (const take of board.takes) {
+        // The chosen take is in the game even when its sound is gone from the cache: the panel
+        // says so, and why nothing can be made from it.
+        if (chosen?.take === take.n && chosen.fp === take.hash) inGame = take.n
         if (await Bun.file(takePath(root, folder, fileOf(take)).file).exists()) listed.push(take)
       }
       const asLike = await likeViews(
@@ -796,7 +799,6 @@ export function createMusicTakes({
       for (const take of listed) {
         const path = takePath(root, folder, fileOf(take)).file
         const trimmable = inputs.kind === 'stinger' && !take.trim ? await scan(path) : null
-        if (chosen?.take === take.n && chosen.fp === take.hash) inGame = take.n
         takes.push({
           n: take.n,
           file: fileOf(take),

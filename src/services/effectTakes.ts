@@ -680,6 +680,9 @@ export function createEffectTakes({
       let inGame: number | null = null
       const listed: EffectBoardTake[] = []
       for (const take of board.takes) {
+        // The chosen take is in the game even when its sound is gone from the cache: the panel
+        // says so, and why nothing can be made from it.
+        if (chosen?.take === take.n && chosen.fp === take.hash) inGame = take.n
         if (await Bun.file(takePath(root, folder, fileOf(take)).file).exists()) listed.push(take)
       }
       const matcherOff = matcher?.ready()
@@ -694,7 +697,6 @@ export function createEffectTakes({
           !take.trim && effectTrimOffered({ loops }, Boolean(found.inputs.loops))
             ? await scan(path)
             : null
-        if (chosen?.take === take.n && chosen.fp === take.hash) inGame = take.n
         takes.push({
           ...(comparing && { match: matchOfTake(projectFile, id, take, found.inputs.description) }),
           n: take.n,

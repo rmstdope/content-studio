@@ -499,6 +499,18 @@ describe('createEffectTakes', () => {
     expect((await settled('door-creak')).chosen).toEqual({ known: true, take: 1 })
   })
 
+  it('still says which take is in the game when its sound is gone from the cache', async () => {
+    const { root, file, takes, settled } = setup()
+    await takes.make(file, 'door-creak', { count: 1 })
+    const view = await settled('door-creak')
+    await takes.choose(file, 'door-creak', view.takes[0]!.file)
+    rmSync(join(root, 'content-studio/cache/effect-takes/door-creak', view.takes[0]!.file))
+    expect(await takes.view(file, 'door-creak')).toMatchObject({
+      takes: [],
+      chosen: { known: true, take: 1 },
+    })
+  })
+
   it('refuses to choose a take that is not on the board', async () => {
     const { file, takes } = setup()
     expect(await takes.choose(file, 'coins', '0123456789abcdef.9.wav')).toEqual({
