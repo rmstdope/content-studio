@@ -28,7 +28,7 @@ export const LINE_KEYS: LineKey[] = [
   { keys: ['f'], shown: 'f', does: 'play from here', action: 'fromHere' },
   { keys: ['r'], shown: 'r', does: 'record or retake', action: 'record' },
   { keys: ['a'], shown: 'a', does: 'accept', action: 'accept' },
-  { keys: ['h'], shown: 'h', does: 'what was heard', action: 'heard' },
+  { keys: ['h'], shown: 'h', does: 'the checks', action: 'heard' },
   { keys: ['c'], shown: 'c', does: 'cue', action: 'cue' },
   { keys: ['p'], shown: 'p', does: 'place a cue inside', action: 'place' },
   { keys: ['n'], shown: 'n', does: 'note', action: 'note' },
