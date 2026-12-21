@@ -4,8 +4,25 @@ import { findWornEdges, KEEP_AT_LEAST, trimOf } from './wornEdges'
 
 const PAPER: [number, number, number] = [236, 226, 204]
 const PAINT: [number, number, number] = [60, 90, 50]
+/** A worn rim that is not near white, as much of a take's is. */
+const DIM: [number, number, number] = [222, 216, 204]
+/** The paper a thing is painted on: pale, but darker than a worn rim. */
+const CREAM: [number, number, number] = [222, 214, 196]
 
-/** A picture of `width` × `height` painted green, with `rim` pixels of paper round it (a ragged edge on top). */
+/** Paints every pixel of `picture` that `where` picks. */
+function paint(
+  { width, data, height }: Pixels,
+  colour: [number, number, number],
+  where: (x: number, y: number) => boolean,
+): void {
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (where(x, y)) data.set([...colour, 255], (y * width + x) * 4)
+    }
+  }
+}
+
+/** A picture of `width` × `height` painted green, with `rim` pixels of paper round it. */
 function framed(width: number, height: number, rim: number): Pixels {
   const data = new Uint8Array(width * height * 4)
   for (let y = 0; y < height; y++) {
@@ -19,15 +36,75 @@ function framed(width: number, height: number, rim: number): Pixels {
 }
 
 describe('findWornEdges', () => {
-  it('finds a thin paper rim and cuts the same share of every side, keeping the shape', () => {
+  it('finds a thin paper rim and cuts it off all round, keeping the shape', () => {
     const cut = findWornEdges(framed(320, 180, 6))
     expect(cut).not.toBeNull()
     expect(cut!.x).toBeGreaterThanOrEqual(6)
     expect(cut!.x).toBeLessThanOrEqual(12)
     expect(cut!.y).toBeGreaterThanOrEqual(6)
-    expect(cut!.width).toBe(320 - 2 * cut!.x)
-    expect(cut!.height).toBe(180 - 2 * cut!.y)
+    expect(Math.abs(cut!.width - (320 - 2 * cut!.x))).toBeLessThanOrEqual(1)
+    expect(Math.abs(cut!.height - (180 - 2 * cut!.y))).toBeLessThanOrEqual(1)
     expect(Math.abs(cut!.width / cut!.height - 320 / 180)).toBeLessThan(0.05)
+  })
+
+  it('cuts a ragged rim that is mostly in the corners', () => {
+    const picture = framed(320, 180, 0)
+    paint(picture, PAPER, (x, y) => Math.min(x, 319 - x) + Math.min(y, 179 - y) < 22)
+    const cut = findWornEdges(picture)!
+    expect(cut).not.toBeNull()
+    expect((cut.width * cut.height) / (320 * 180)).toBeGreaterThanOrEqual(KEEP_AT_LEAST)
+    expect(Math.abs(cut.width / cut.height - 320 / 180)).toBeLessThan(0.02)
+    for (let y = cut.y; y < cut.y + cut.height; y++)
+      for (let x = cut.x; x < cut.x + cut.width; x++)
+        expect(picture.data[(y * 320 + x) * 4]).toBe(PAINT[0])
+  })
+
+  it('cuts a worn rim that is darker than near white', () => {
+    const picture = framed(320, 180, 0)
+    paint(picture, DIM, (x, y) => Math.min(x, y, 319 - x, 179 - y) < 6)
+    const cut = findWornEdges(picture)!
+    expect(cut).not.toBeNull()
+    expect(cut.x).toBeGreaterThanOrEqual(6)
+    expect(cut.y).toBeGreaterThanOrEqual(6)
+  })
+
+  it('cuts only the near-white rim when a paler part of the picture runs into it', () => {
+    const picture = framed(320, 180, 6)
+    paint(picture, DIM, (x, y) => y >= 6 && y < 80 && x > 60 && x < 260)
+    const cut = findWornEdges(picture)!
+    expect(cut).not.toBeNull()
+    expect(cut.y).toBeLessThanOrEqual(8)
+  })
+
+  it('keeps as much as it can, off the middle when one side is worn more', () => {
+    const picture = framed(320, 180, 0)
+    paint(picture, PAPER, (x) => x < 12)
+    const cut = findWornEdges(picture)!
+    expect(cut.x).toBe(12)
+    expect(cut.width).toBeGreaterThanOrEqual(300)
+    expect(Math.abs(cut.y - (180 - cut.height) / 2)).toBeLessThanOrEqual(1)
+  })
+
+  it('leaves a picture whose pale sky joins the rim and reaches deep', () => {
+    const picture = framed(320, 180, 6)
+    paint(picture, PAPER, (x, y) => y < 80 && x > 60 && x < 260)
+    expect(findWornEdges(picture)).toBeNull()
+  })
+
+  it('does not follow a thread of white from the rim into a pale sky', () => {
+    const picture = framed(320, 180, 6)
+    paint(picture, PAPER, (x, y) => y >= 40 && y < 90 && x > 60 && x < 260)
+    paint(picture, PAPER, (x, y) => x === 100 && y < 40)
+    const cut = findWornEdges(picture)!
+    expect(cut).not.toBeNull()
+    expect(cut.y).toBeLessThanOrEqual(8)
+  })
+
+  it('leaves a picture painted on paper, though its outermost paper is near white', () => {
+    const picture = framed(320, 180, 6)
+    paint(picture, CREAM, (x, y) => x >= 6 && x < 314 && y >= 6 && y < 174)
+    paint(picture, PAINT, (x, y) => x > 110 && x < 210 && y > 50 && y < 130)
+    expect(findWornEdges(picture)).toBeNull()
   })
 
   it('leaves a picture painted to its edges as it is', () => {
