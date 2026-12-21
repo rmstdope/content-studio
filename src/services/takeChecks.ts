@@ -31,8 +31,10 @@ interface Job {
 
 /**
  * Runs the checks one at a time on the GPU `queue`, each when its turn comes, taking the first take
- * of the list then (so a take made later goes before older ones). `load` gives what there is to look at, `save` stores what was found. The list and the standings are this studio's own: a `--dev`
- * reload forgets them, and the next read of a board puts its unchecked takes on the list again.
+ * of the list then (so a take made later goes before older ones). `load` gives what there is to
+ * look at, inside the turn; `save` stores what was found, after it. The list and the standings are
+ * this studio's own: a `--dev` reload forgets them, and the next read of a board puts its unchecked
+ * takes on the list again.
  */
 export function createTakeChecks<Source, Result>({
   checker,
@@ -63,19 +65,39 @@ export function createTakeChecks<Source, Result>({
   const standings = new Map<string, CheckStanding>()
   const keyOf = (j: Job) => `${j.projectFile}\0${j.id}\0${j.n}`
 
-  async function next(): Promise<void> {
+  /** Looks at the first take of the list. It runs in the queue's turn, so it takes no board turn. */
+  async function lookAtNext() {
     const job = list.shift()
-    if (!job || !checker) return
+    if (!job || !checker) return null
     const key = keyOf(job)
     standings.set(key, 'checking')
     try {
       const source = await load(job.projectFile, job.id, job.n)
       if (!source) return void standings.delete(key)
-      const found = await hold(() => look(source))
+      return { job, key, source, found: await hold(() => look(source)) }
+    } catch (error) {
+      fail(key, error)
+    }
+  }
+
+  function fail(key: string, error: unknown): void {
+    standings.set(key, { failed: error instanceof Error ? error.message : String(error) })
+  }
+
+  /**
+   * One check in its turn, then its save. The save waits for the take's board, and whoever holds
+   * the board may be waiting for the queue (bringing a take to the look upscales it in the board's
+   * turn), so the turn is given back first: saving inside it stopped the studio (as-4u89).
+   */
+  async function next(): Promise<void> {
+    const looked = await queue.run(GPU, lookAtNext)
+    if (!looked) return
+    const { job, key, source, found } = looked
+    try {
       await save(job.projectFile, job.id, job.n, found, source)
       standings.delete(key)
     } catch (error) {
-      standings.set(key, { failed: error instanceof Error ? error.message : String(error) })
+      fail(key, error)
     }
   }
 
@@ -101,7 +123,7 @@ export function createTakeChecks<Source, Result>({
       standings.set(key, 'waiting')
       if (fresh) list.unshift(job)
       else list.push(job)
-      void queue.run(GPU, next).catch(() => {})
+      void next().catch(() => {})
     },
     again(projectFile, id, n) {
       const key = keyOf({ projectFile, id, n })
