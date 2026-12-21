@@ -4,6 +4,7 @@ import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ImageRow } from '../../../core/images'
+import type { CheckView } from '../../../core/takeChecks'
 import type { CopyGroup } from '../../../core/imageCopy'
 import type { ImageTakeView, ImageTakesView } from '../../../core/imageTakes'
 import { studioAction } from '../../studioStopped'
@@ -2906,7 +2907,11 @@ describe('a chain of fine-tunes', () => {
 })
 
 describe('what the check found, on the takes', () => {
-  const frame = { state: 'found' as const, waved: false, finds: [{ kind: 'frame' as const }] }
+  const frame: Extract<CheckView, { state: 'found' }> = {
+    state: 'found',
+    waved: false,
+    finds: [{ kind: 'frame' }],
+  }
 
   it('marks the small take, and puts the note under both large pictures, the chosen one with its chips too', async () => {
     const s = await show(
@@ -2931,7 +2936,7 @@ describe('what the check found, on the takes', () => {
       }),
     )
     const thumbs = [...s.container.querySelectorAll('[data-strip] button')]
-    expect(thumbs.map((t) => t.querySelectorAll('.chip-warn').length)).toEqual([1, 0])
+    expect(thumbs.map((t) => t.querySelectorAll('.chip-warn').length)).toEqual([1, 0, 0])
     expect(thumbs[0]!.textContent).toContain('frame')
   })
 
