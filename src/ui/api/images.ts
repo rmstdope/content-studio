@@ -184,6 +184,14 @@ export function useImageTakes(imageId: string) {
     refetchInterval: (query) => {
       const view = query.state.data
       if (view && 'takes' in view && view.takes.some((t) => t.look === 'bringing')) return 1000
+      // Takes still waiting to be checked or being checked: their marks arrive on their own.
+      if (
+        view &&
+        'takes' in view &&
+        view.takes.some((t) => t.check?.state === 'waiting' || t.check?.state === 'checking')
+      ) {
+        return 2000
+      }
       return view && 'making' in view && takesAreBeingMade(view.making) ? 3000 : false
     },
   })
@@ -322,8 +330,8 @@ function useImageTakesChange<Input>(
             : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
         },
         {
-          // Marking a take seen shows no line of its own.
-          silent: path.endsWith('/seen'),
+          // Marking a take seen, or waving a check's marks away, shows no line of its own.
+          silent: /\/(seen|wave|check)$/.test(path),
         },
       )
       if (!response.ok && response.status !== 409) {
@@ -801,6 +809,24 @@ export function useMarkImageTakeSeen(imageId: string) {
   return useImageTakesChange<number>(
     imageId,
     (n) => ({ path: `/takes/${n}/seen`, method: 'POST' }),
+    false,
+  )
+}
+
+/** Says the marks of the check are not a problem for a take (`waved`), or takes that back. */
+export function useWaveImageTake(imageId: string) {
+  return useImageTakesChange<{ n: number; waved: boolean }>(
+    imageId,
+    ({ n, waved }) => ({ path: `/takes/${n}/wave`, method: waved ? 'POST' : 'DELETE' }),
+    false,
+  )
+}
+
+/** Checks a take again after its check failed. */
+export function useCheckImageTakeAgain(imageId: string) {
+  return useImageTakesChange<number>(
+    imageId,
+    (n) => ({ path: `/takes/${n}/check`, method: 'POST' }),
     false,
   )
 }

@@ -55,6 +55,8 @@ import {
   useUnchooseImageTake,
 } from '../../api'
 import { TakeMarks } from './TakeMarks'
+import { TakeCheckNote } from './TakeCheckNote'
+import { CHECKER_MISSING_LINE } from '../../../core/takeChecks'
 import { LookMessage, useFullScreenLook } from './useFullScreenLook'
 import { Confirm } from '../../components/Confirm'
 import { off } from '../../off'
@@ -754,6 +756,11 @@ export function TakesSection({
                     : `${imageModel(ready.projectModel).short}, the project's image model, isn't on this computer, so these takes use ${imageModel(fallback).short}. Setup says how to download it.`}
               </span>
             )}
+            {ready.checker && (
+              <span className="takes-missing small" role="status">
+                {CHECKER_MISSING_LINE}
+              </span>
+            )}
             <div className="takes-make">{controls}</div>
             <span className="faint small">
               1 to {MAX_IMAGE_TAKES_AT_ONCE} at a time · {forTakesText(figures[model], count)}
@@ -947,13 +954,16 @@ export function TakesSection({
                       </button>
                     </Confirm>
                   ) : (
-                    <TakePicture
-                      id={id}
-                      take={rightTake}
-                      row={row}
-                      lookError={lookError}
-                      showing={showing}
-                    />
+                    <>
+                      <TakePicture
+                        id={id}
+                        take={rightTake}
+                        row={row}
+                        lookError={lookError}
+                        showing={showing}
+                      />
+                      <TakeCheckNote id={id} take={rightTake} />
+                    </>
                   )}
                   {lookError !== null && (
                     <div className="image-notes">
@@ -1154,6 +1164,7 @@ function LeftSide({
           saving={saving}
           saved={saved}
         />
+        <TakeCheckNote id={id} take={chosen} />
       </>
     )
   }

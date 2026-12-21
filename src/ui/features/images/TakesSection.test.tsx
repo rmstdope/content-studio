@@ -2904,3 +2904,50 @@ describe('a chain of fine-tunes', () => {
     expect(line(s)).toBe('Take 4 is not shown: it is a later step of Take 3.')
   })
 })
+
+describe('what the check found, on the takes', () => {
+  const frame = { state: 'found' as const, waved: false, finds: [{ kind: 'frame' as const }] }
+
+  it('marks the small take, and puts the note under both large pictures, the chosen one with its chips too', async () => {
+    const s = await show(
+      view({ takes: [take(1, { chosen: true, check: frame }), take(2, { check: frame })] }),
+      { chosenTake: 1, status: 'chosen' },
+    )
+    const chips = (scope: string) =>
+      [...s.container.querySelectorAll(`${scope} .chip-warn`)].map((c) => c.textContent)
+    expect(chips('[data-side="left"]')).toEqual(['frame'])
+    expect(chips('[data-side="right"]')).toEqual(['frame'])
+    for (const side of ['left', 'right']) {
+      const note = s.container.querySelector(`[data-side="${side}"] .take-check`)!
+      expect(note.textContent).toContain('A frame or border round the picture.')
+      expect(note.textContent).toContain('Not a problem')
+    }
+  })
+
+  it('marks a take in the strip with a chip, and a take with nothing found with none', async () => {
+    const s = await show(
+      view({
+        takes: [take(1, { check: frame }), take(2, { check: { ...frame, finds: [] } }), take(3)],
+      }),
+    )
+    const thumbs = [...s.container.querySelectorAll('[data-strip] button')]
+    expect(thumbs.map((t) => t.querySelectorAll('.chip-warn').length)).toEqual([1, 0])
+    expect(thumbs[0]!.textContent).toContain('frame')
+  })
+
+  it('says in an amber line in Make takes that takes are not checked while the model is missing', async () => {
+    const s = await show(
+      view({
+        takes: [take(1)],
+        checker: { ok: false, message: 'The checking model is not on this computer.' },
+      }),
+    )
+    expect(s.container.querySelector('.image-make .takes-missing')?.textContent).toBe(
+      'Takes aren’t checked for lettering, frames and missing things: the checking model isn’t on this computer. Setup says how to download it.',
+    )
+    expect(s.container.querySelector('.take-check')).toBeNull()
+    expect(
+      (await show(view({ takes: [take(1)] }))).container.querySelector('.takes-missing'),
+    ).toBeNull()
+  })
+})

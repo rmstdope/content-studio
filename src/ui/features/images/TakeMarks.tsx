@@ -2,9 +2,11 @@ import { fineTuneCaption } from '../../../core/imageFineTunes'
 import { copiedFromCaption, copiedFromThumb } from '../../../core/imageCopy'
 import { imageModel } from '../../../core/imageModels'
 import type { ImageTakeView } from '../../../core/imageTakes'
+import { chipOf } from '../../../core/takeChecks'
 
 /**
- * The marks of an image take, written once for every label that names it: new, Old look, the model,
+ * The marks of an image take, written once for every label that names it: new, Old look, what the
+ * check found (one amber chip per kind, none once waved away), the model,
  * earlier words, and where it was fine-tuned or copied from. `kind` says where it stands: a
  * `heading` (Comparing, or In the game with `inGame`, which shows neither new nor earlier words) or
  * a `thumb` in the strip (shorter words for where a take came from, and no model). `wasChosen`
@@ -23,6 +25,15 @@ export function TakeMarks({
 }) {
   const isNew = take.isNew && !inGame && <span className="chip chip-new">new</span>
   const oldLook = take.look === 'old' && <span className="chip chip-warn">Old look</span>
+  const check = take.check
+  const found =
+    check?.state === 'found' && !check.waved
+      ? check.finds.map((find) => (
+          <span key={find.kind} className="chip chip-warn">
+            {chipOf(find)}
+          </span>
+        ))
+      : null
   const earlier = take.earlier && !inGame && (
     <span className={kind === 'thumb' ? 'faint' : 'faint small'}>earlier words</span>
   )
@@ -41,6 +52,7 @@ export function TakeMarks({
         )}
         {take.copiedFrom && <span className="faint">{copiedFromThumb(take.copiedFrom.title)}</span>}
         {oldLook}
+        {found}
         {isNew}
       </>
     )
@@ -49,6 +61,7 @@ export function TakeMarks({
     <>
       {isNew}
       {oldLook}
+      {found}
       {take.model && <span className="faint small">{imageModel(take.model).short}</span>}
       {earlier}
       {take.fineTunedFrom && (
