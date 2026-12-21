@@ -8,7 +8,7 @@ import type { TakeOrder } from '../../takeOrder'
 /** What a button does while a change is on its way. */
 const WAIT = 'Wait for the change that is on its way.'
 
-/** One amber chip per miss of a take's measuring, in its heading; none for a take that fits, is not measured or was waved away. */
+/** One amber chip per mark of a take's measuring, in its heading; none for a take that fits, is not measured or was waved away. */
 export function MeasureChips({ take }: { take: TakeView }) {
   const measure = take.measure
   if (measure?.state !== 'measured') return null

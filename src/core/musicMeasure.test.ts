@@ -175,7 +175,7 @@ describe('factsLine', () => {
 })
 
 describe('measureView', () => {
-  it('has a chip per miss, with the measured value, and none once waved', () => {
+  it('has a chip per mark, with the measured value, and none once waved', () => {
     const bad = {
       ...fits,
       bpm: 100,
@@ -201,8 +201,8 @@ describe('measureView', () => {
 
   it('marks the tempo only when the key misses too', () => {
     const slow = { ...fits, bpm: 100, brief: { ...fits.brief, bpm: 84 } }
-    const view = (change: Partial<typeof slow>, waved = false) =>
-      measureView({ measure: { ...slow, ...change }, waved })
+    const view = (change: Partial<typeof slow>) =>
+      measureView({ measure: { ...slow, ...change }, waved: false })
     expect(view({})).toMatchObject({ chips: [], fit: 0, marked: false })
     expect(view({ key: null })).toMatchObject({ chips: [], fit: 0, marked: false })
     expect(view({ brief: { ...slow.brief, key: null } })).toMatchObject({ chips: [], fit: 0 })
@@ -240,7 +240,7 @@ describe('measureFailedLine', () => {
 
 describe('bestFitOrder', () => {
   const m = (n: number, fit: number) => ({ n, measure: { state: 'measured' as const, fit } })
-  it('puts the fewest misses first, ties by number, unmeasured after', () => {
+  it('puts the fewest marks first, ties by number, unmeasured after', () => {
     const takes = [
       { n: 1, measure: { state: 'waiting' as const } },
       m(2, 2),
