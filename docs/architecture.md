@@ -2621,6 +2621,18 @@ Every music take is measured once after it is made, against the brief it was mad
 
 Two things follow for the build. First, tempo and key are the measures that carry the cost: as built they would have put a chip on most takes, and on most of the takes in the game, which would teach a person to ignore the chips; the folded tempo and the neighbouring-key rule above are what the next piece builds. Second, the measured tempo and key are still shown in the facts line whatever the rule marks, so a person can read them. Not tried: a key or tempo library other than librosa (the licence list above rules out the usual alternatives), and the takes of other models, whose tempo and key may be easier or harder to read.
 
+**Against the navigator's ear** (as-lr5r, 2026-12-22). The navigator listened to 69 takes, all `acestep-v15-xl-sft`, on the 16 RetroQuest Act III boards that had no take chosen, without seeing any mark, and ticked the ones they would not use: 22 of the 69. The same takes were then judged by the rules above. The marks do **not** catch most of the rejected takes, so they cannot be trusted to save listening: 23 takes were marked, of which 10 were rejected (43 %, against 32 % of all takes), and 12 of the 22 rejected takes carried no mark (26 % of the 46 unmarked). Skipping every marked take would have lost 13 good ones and still left 12 bad ones to hear.
+
+| Mark                  | Marked | Rejected of those |
+| --------------------- | ------ | ----------------- |
+| Tempo and key         | 6      | 5                 |
+| Key, without tempo    | 6      | 3                 |
+| Tempo, without key    | 10     | 2                 |
+| Voice                 | 1      | 0                 |
+| Loop seam (any marks) | 1      | 0                 |
+
+The seam take is also counted under tempo; ends early and clips marked nothing. A key mark says a little, above all with a tempo mark; a tempo mark on its own says nothing (fewer of those takes were rejected than of takes at large), so whether it should be shown at all is filed as as-z9yj. Why the unmarked takes were rejected was not recorded, so no new measure is proposed. These are small numbers from one listener, one act and one model, and the takes with both marks come from three boards.
+
 **When.** `services/musicTakes.ts` owns a `createTakeChecks` list (the same module the image checks use, made generic over what is looked at: `look`, `load`, `save`, an optional `hold`) on its own serial queue, not the GPU's, so it never waits for a generator or holds its memory. A take made, or moved in, is put first on the list; takes made before measuring existed are put at the back the first time their track's page is read. Standings (`waiting`, `measuring`, a failure's sentence) are in memory; a restart forgets a failure and the next read schedules the take again. While the tools are not on this computer nothing is scheduled and the view carries `meter: { ok: false, message }`, shown as an amber line at the top of Takes; no take carries a `measure`.
 
 **What is kept.** On the take's board entry (`BoardTakeSchema`): `measure` with the raw figures (`bpm`, `key`, `voice`, `endsAt`, `clipShare`, `seamDb`) and the `brief` it was measured against, so the verdicts can move without measuring again, and `waved: true` once the person pressed Not a problem. It is the take's: it survives reloads, leaves with the take when it is dropped, goes with it when it is moved, and is never made again when the brief changes. Nothing of it is written to the game's files, the lock or the manifest.
