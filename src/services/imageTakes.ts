@@ -88,6 +88,9 @@ import { takeOut } from './takeOut'
 import { gameFilePath } from './musicLists'
 import { isSafeId } from './musicTakes'
 import { createSerial, type Serial } from './serial'
+import { createTakeChecks } from './takeChecks'
+import type { TakeChecker } from './takeChecker'
+import { findsOf, type CheckView } from '../core/takeChecks'
 import {
   createTakeEngine,
   describeFailure,
@@ -202,6 +205,10 @@ export interface ImageTakes {
   notices(projectFile: string): Promise<ImageNotices | null>
   /** Records that a take has been shown on the right once. */
   markSeen(projectFile: string, id: string, n: number): Promise<ImageTakesAnswer>
+  /** Says the marks of the check are not a problem for a take (`wave`), or takes that back (`waved: false`). */
+  wave(projectFile: string, id: string, n: number, waved: boolean): Promise<ImageTakesAnswer>
+  /** Checks a take whose check failed again, before the takes waiting. */
+  checkAgain(projectFile: string, id: string, n: number): Promise<ImageTakesAnswer>
   /** What is being made in the project, by image, for the lists' status. */
   making(projectFile: string): Promise<Record<string, ImageMakingSummary>>
   /** Setup's image model, each model's state, and whether images can be made at all. */
@@ -264,6 +271,9 @@ export type ImageModelStateResult =
     }
   | ProjectFailure
 
+/** A take view's `check` entry, left out when there is none. */
+const checkField = (check: CheckView | undefined) => (check ? { check } : {})
+
 /** A take's picture, relative to the project root. */
 const pictureOf = (id: string, n: number) => `${IMAGE_TAKES_DIR}/${id}/${n}.png`
 
@@ -292,6 +302,7 @@ export function createImageTakes({
   newSeed = () => Math.floor(Math.random() * 2 ** 31),
   health = createImageHealth(),
   upscalerDir,
+  checker,
 }: {
   generator: ImageGenerator
   /** Makes a take smaller than the listed size larger on its way to the game. */
@@ -305,6 +316,8 @@ export function createImageTakes({
   health?: ImageHealthStore
   /** The folder of the upscaler's weights (tests). */
   upscalerDir?: string
+  /** Looks at every take after it is made; none, and takes are not checked. */
+  checker?: TakeChecker
 }): ImageTakes {
   const shared = globalThis as {
     contentStudioImageBoards?: Serial
@@ -326,6 +339,50 @@ export function createImageTakes({
     now,
   })
   const { entriesOf } = engine
+
+  /** The checks of the takes: what a take is checked against, and where the findings are kept. */
+  const checks = createTakeChecks({
+    checker,
+    queue,
+    async load(projectFile, id, n) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('row' in found)) return null
+      const board = await readBoard(found)
+      if ('ok' in board) return null
+      const take = board.takes.find((t) => t.n === n)
+      if (!take || take.check) return null
+      const file = Bun.file(resolveInRoot(found.root, pictureOf(id, n)))
+      if (!(await file.exists())) return null
+      return { png: new Uint8Array(await file.arrayBuffer()), words: take.madeFrom.words }
+    },
+    async save(projectFile, id, n, finding, words) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('row' in found)) return
+      await changeBoard(found, (board) => {
+        const take = board.takes.find((t) => t.n === n)
+        if (take) take.check = { found: finding, words }
+      })
+    },
+  })
+
+  /**
+   * Where a take's check stands, for its view; none while the checking model is missing. A take
+   * with no result and no place on the list yet (made before the check existed) is put on it.
+   */
+  function checkOf(projectFile: string, id: string, take: ImageBoardTake): CheckView | undefined {
+    if (take.check) {
+      return { state: 'found', finds: findsOf(take.check.found), waved: take.waved === true }
+    }
+    if (!checker || checks.unavailable() !== null) return undefined
+    let standing = checks.standing(projectFile, id, take.n)
+    if (standing === null) {
+      checks.schedule(projectFile, id, take.n, false)
+      standing = 'waiting'
+    }
+    return typeof standing === 'object'
+      ? { state: 'failed', message: standing.failed }
+      : { state: standing }
+  }
 
   /** Whether any take of the press is still waiting or being made. */
   const pressRunning = (projectFile: string, press: StoredBatch) =>
@@ -663,6 +720,7 @@ export function createImageTakes({
       },
     })
     // The take is made and marked until it is brought: what fails here must not fail the run.
+    if (made !== null) checks.schedule(found.projectFile, found.id, made, true)
     if (made !== null) await bringTake(found, made).catch(() => {})
   }
 
@@ -953,6 +1011,7 @@ export function createImageTakes({
             dir: upscalerDir,
           }),
           cropped: isCropped(take, found.row),
+          ...checkField(checkOf(projectFile, id, take)),
           ...(take.fineTunedFrom ? { fineTunedFrom: take.fineTunedFrom } : {}),
           ...(take.copiedFrom
             ? { copiedFrom: { title: take.copiedFrom.title, take: take.copiedFrom.take } }
@@ -987,6 +1046,9 @@ export function createImageTakes({
               },
         projectModel: found.config.model ?? DEFAULT_IMAGE_MODEL,
         models: models.map((m) => ({ ...m, failed: Boolean(failures[m.id]) })),
+        ...(checker && checks.unavailable() !== null
+          ? { checker: { ok: false as const, message: checks.unavailable()! } }
+          : {}),
         takes,
         making,
         failed,
@@ -1149,6 +1211,7 @@ export function createImageTakes({
       )
       if ('n' in added) {
         engine.mark(found.projectFile, found.id, added.n)
+        checks.schedule(found.projectFile, found.id, added.n, true)
         await bringTake(found, added.n)
       }
       return added
@@ -1342,6 +1405,7 @@ export function createImageTakes({
         },
       )
       if (!outcome || !('dropped' in outcome)) return outcome
+      checks.forget(projectFile, id, n)
       await rm(resolveInRoot(found.root, pictureOf(id, n)), { force: true })
       await rm(resolveInRoot(found.root, gameOf(id, n)), { force: true })
       return { ok: true }
@@ -1357,6 +1421,31 @@ export function createImageTakes({
         return { ok: true }
       })
       return outcome
+    },
+
+    async wave(projectFile, id, n, waved) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('row' in found)) return found
+      return changeBoard(found, (board): ImageTakesAnswer => {
+        const take = board.takes.find((t) => t.n === n)
+        if (!take) return { ok: false, message: 'That take is not on the board.' }
+        if (!take.check) return { ok: false, message: 'That take has not been checked.' }
+        if (waved) take.waved = true
+        else delete take.waved
+        return { ok: true }
+      })
+    },
+
+    async checkAgain(projectFile, id, n) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('row' in found)) return found
+      const board = await readBoard(found)
+      if ('ok' in board) return board
+      if (!board.takes.some((t) => t.n === n)) {
+        return { ok: false, message: 'That take is not on the board.' }
+      }
+      checks.again(projectFile, id, n)
+      return { ok: true }
     },
 
     async making(projectFile) {

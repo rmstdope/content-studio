@@ -1,0 +1,111 @@
+import type { Finding } from '../core/takeChecks'
+import { GPU, gpuQueue, holdGpu } from './gpu'
+import type { Serial } from './serial'
+import type { TakeChecker } from './takeChecker'
+
+/** Where a take's check stands while it has no result stored. */
+export type CheckStanding = 'waiting' | 'checking' | { failed: string }
+
+/** A take to look at: its picture and the words it was made from, or null when it is gone or already checked. */
+export type CheckSource = { png: Uint8Array; words: string } | null
+
+/** The take checks of a studio: which wait, which run, which failed, and the order they run in. */
+export interface TakeChecks {
+  /** The standing of a take's check, or null when it has none (not scheduled, or done). */
+  standing(projectFile: string, id: string, n: number): CheckStanding | null
+  /**
+   * Puts a take on the GPU queue's list of checks unless it is already there or failed. A `fresh`
+   * take (just made, or asked again) goes before the ones waiting, an earlier take after them.
+   * Does nothing while the checking model is not on this computer.
+   */
+  schedule(projectFile: string, id: string, n: number, fresh: boolean): void
+  /** Forgets a failed check and schedules the take again, first. */
+  again(projectFile: string, id: string, n: number): void
+  /** Forgets everything about a take (it was dropped). */
+  forget(projectFile: string, id: string, n: number): void
+  /** Why takes are not checked now, or null when they are. */
+  unavailable(): string | null
+}
+
+/** A take on the list, with the key its standing is kept under. */
+interface Job {
+  projectFile: string
+  id: string
+  n: number
+}
+
+/**
+ * Runs the checks one at a time on the GPU `queue`, each when its turn comes, taking the first take
+ * of the list then (so a take made later goes before older ones). `load` gives a take's picture and
+ * words, `save` stores what was found. The list and the standings are this studio's own: a `--dev`
+ * reload forgets them, and the next read of a board puts its unchecked takes on the list again.
+ */
+export function createTakeChecks({
+  checker,
+  queue = gpuQueue(),
+  load,
+  save,
+}: {
+  checker: TakeChecker | undefined
+  queue?: Serial
+  load: (projectFile: string, id: string, n: number) => Promise<CheckSource>
+  save: (projectFile: string, id: string, n: number, found: Finding, words: string) => Promise<void>
+}): TakeChecks {
+  const list: Job[] = []
+  const standings = new Map<string, CheckStanding>()
+  const keyOf = (j: Job) => `${j.projectFile}\0${j.id}\0${j.n}`
+
+  async function next(): Promise<void> {
+    const job = list.shift()
+    if (!job || !checker) return
+    const key = keyOf(job)
+    standings.set(key, 'checking')
+    try {
+      const source = await load(job.projectFile, job.id, job.n)
+      if (!source) return void standings.delete(key)
+      const found = await holdGpu('image', () => checker.check(source.png, source.words))
+      await save(job.projectFile, job.id, job.n, found, source.words)
+      standings.delete(key)
+    } catch (error) {
+      standings.set(key, { failed: error instanceof Error ? error.message : String(error) })
+    }
+  }
+
+  return {
+    standing: (projectFile, id, n) => standings.get(keyOf({ projectFile, id, n })) ?? null,
+    unavailable() {
+      if (!checker) return null
+      const ready = checker.ready()
+      return ready.ok ? null : ready.message
+    },
+    schedule(projectFile, id, n, fresh) {
+      if (!checker?.ready().ok) return
+      const job = { projectFile, id, n }
+      const key = keyOf(job)
+      const standing = standings.get(key)
+      if (standing === 'checking' || (standing && typeof standing === 'object')) return
+      if (standing === 'waiting') {
+        // Already on the list: a take made now moves to the front.
+        const at = list.findIndex((j) => keyOf(j) === key)
+        if (fresh && at > 0) list.unshift(...list.splice(at, 1))
+        return
+      }
+      standings.set(key, 'waiting')
+      if (fresh) list.unshift(job)
+      else list.push(job)
+      void queue.run(GPU, next).catch(() => {})
+    },
+    again(projectFile, id, n) {
+      const key = keyOf({ projectFile, id, n })
+      if (typeof standings.get(key) === 'object') standings.delete(key)
+      this.schedule(projectFile, id, n, true)
+    },
+    forget(projectFile, id, n) {
+      const job = { projectFile, id, n }
+      const key = keyOf(job)
+      standings.delete(key)
+      const at = list.findIndex((j) => keyOf(j) === key)
+      if (at >= 0) list.splice(at, 1)
+    },
+  }
+}
