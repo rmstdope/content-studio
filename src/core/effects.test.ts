@@ -33,6 +33,11 @@ describe('effectName and effectSeconds', () => {
     expect(effectSeconds(0.5)).toBe('0.5 s')
     expect(effectSeconds(10)).toBe('10 s')
   })
+
+  it('rounds a loop cut to whole MP3 frames to the manifest’s three decimals', () => {
+    expect(effectSeconds(7.993469387755102)).toBe('7.993 s')
+    expect(effectSeconds(3.997)).toBe('3.997 s')
+  })
 })
 
 describe('an effect that loops', () => {

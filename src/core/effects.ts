@@ -107,9 +107,9 @@ export function effectName(id: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1)
 }
 
-/** A length as the page writes it: "3 s", "0.5 s". */
+/** A length as the page writes it, to three decimals as the manifest keeps it: "3 s", "7.993 s". */
 export function effectSeconds(seconds: number): string {
-  return `${seconds} s`
+  return `${Math.round(seconds * 1000) / 1000} s`
 }
 
 /**
