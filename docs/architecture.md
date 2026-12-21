@@ -165,7 +165,7 @@ content-studio/
 ├── worker/                 long-lived Python workers run with uv, JSON lines on stdin/stdout:
 │                           transcribe.py (mlx-whisper), music.py (ACE-Step), stable_audio.py
 │                           (Stable Audio Open), effects.py (Stable Audio 3 Small SFX),
-│                           upscale.py (Real-ESRGAN)
+│                           upscale.py (Real-ESRGAN), voice.py (SpeechBrain ECAPA-TDNN speaker prints)
 ├── scripts/schema.ts       writes schema/content-studio.schema.json (`bun run schema`)
 ├── schema/                 the project file's JSON Schema, from core/projectSchema.ts
 ├── test/                   helpers.ts (tempRepo, projectJson, fakes), fixtures/ (the sample project
@@ -435,7 +435,7 @@ a line's cached takes stay as recorded. The switch is saved by `PATCH /api/chara
 
 **Cleaning the lines already in the game** (as-bifl.2): while the switch is on, the Voice panel counts the speaker's lines in the game in the language shown (`cleanedLinesOf`: a manifest entry, its clip in the clips folder and a lock entry) and offers **Clean n lines…**, which asks first. A line is _cleaned_ when `content-studio/narration/<part>[.<lang>].cleaned.json` (`CleanedSchema`) holds `{ at, original }` for its key and `at` is still the lock entry's `at`: recording the line again moves the lock's time on, so a line recorded again is never counted cleaned and a stale record is only forgotten. The original is kept as `content-studio/narration/originals/<part>[.<lang>]/<key>.mp3` (committed, not cache: it is shared with the project like the switch). `cleanLine` (`services/cleanLines.ts`), in the part's turn, decodes the clip, encodes it with `clean: true` into a hidden temporary file in the clips folder, copies the original, writes the record, and only then renames the cleaned file over the clip, so a failure part-way never loses the original; the lock and manifest are untouched (the clean-up does not change the length). `putBackLine` copies the original over the clip and forgets the record and the copy, and is safe to repeat. A record left with no lines is not kept (`saveCleaned`, `services/cleanedRecord.ts`, also used when a line is forgotten as an orphan or recorded again without): the file and the part's empty originals folder are removed, so the game repository shows nothing new. `commitClip` keeps the original of a line cleaned as it is recorded (it is encoded once more without the clean-up) and writes its record, and forgets the record of a line recorded without. The work is a job per voice and language (`services/cleanJobs.ts`, in memory, one line at a time, a failed line noted and the rest go on): `POST /api/characters/:id/cleaned-lines/clean`, `/put-back` and `/stop` (a clean-up stops after the line in hand; a put back cannot be stopped), `GET /api/characters/:id/cleaned-lines` for the count, the cleaned clips and the job (the page asks again every second while one runs, so leaving the page and coming back shows where it is). Switching the switch off while any line is cleaned asks first, saves the switch, then puts back **every** cleaned line of the voice; for a cleaned line, hearing "As recorded" plays the kept original (`GET /api/parts/:part/originals/:file`) and "Cleaned" the game's clip.
 
-**The voice's level** (as-ohm7): `level` on a character, or on its entry under `languages`, is how loud the voice plays, in whole percent from 10 to 200 (absent: 100, which is the clip as levelled today; `core/level.ts`, `voiceOf` gives it as `level`, `projectCast` carries it, `CharacterLanguage.level`). It is a **relative gain** (`levelDb`: 50% is about −6 dB, 200% about +6 dB), applied after the project's levelling (`EncodeOptions.gainDb`, `gainClip` in `services/audio.ts`: the constant gain and peak limiter of `levelClip`, relative to the clip's own loudness rather than a target, so it works when `narration.output.lufs` is null too; since an MP3 encode alone costs about half a dB, which compounded over rewrites (as-stb4), the result is measured and the gain corrected, from the clip as it was, up to four encodes, until within 0.1 LU of the clip's loudness plus the gain, correcting by at most 1 dB so a clip the limiter holds down above 100% falls short rather than being limited harder (a clip too short to measure gets the gain once); above 100% the limiter softens the loudest peaks). A clip's own level is `level` on its lock entry (loose; absent: 100; written with the clip by `commitClip`, so a line recorded again never keeps a stale one); the fingerprint reads neither, so nothing goes stale. `POST /api/characters/:id/level` `{ level }` refuses while the voice's lines are being cleaned ("Wait for the lines to finish being cleaned.") or set, saves the cast (`setLevel`; a failed save touches no clip), then starts a job (`services/levelJobs.ts`, in memory, one voice and language at a time, one line at a time, a failed line noted and the rest go on, **no Stop**, so a voice is never left on two levels by choice) that `levelLine` (`services/levelLines.ts`) runs on each chosen line not at the level: in the part's turn the clip is copied to a hidden temporary file in the clips folder, raised or lowered by the gain between its level and the new one, renamed over the clip, and the lock entry's `level` written (no key at 100); the manifest is untouched. Takes that were not chosen, the page's take and audition takes are never touched. `GET …/cleaned-lines` also answers `levels` (each line in the game with its clip's level) and `levelJob`. Originals kept for the clean-up are always **at 100%**: `commitClip` encodes them without the gain, `cleanLine` brings a clip at another level back to 100% before keeping it (and encodes the cleaned clip at the clip's level), and `putBackLine` puts the voice's level on the original again, so the clean-up and the level work together in either order. A game clip's cleaned copy for hearing keeps the clip's level. Going back to 100% re-encodes the MP3 and comes back within 0.1 LU of the old clip's loudness, not byte for byte, unless a level above 100% made the limiter soften it; peaks the limiter softened above 100% stay softened. The page (`LevelControl`) tries a level before setting it: the slider only changes what the loop plays (`useCompareLoop`'s gains, through a Web Audio gain node, over the level each file already carries: a game clip its own, the take and a kept original 100%), "Set n%…" asks first when lines are in the game, and the heading shows an `n%` tag after "Cleaned" when the saved level is not 100%. A line that cannot be set or cleaned reports `lineFailure` (`core/level.ts`): "Line <key>: …" with a plain reason (a missing clip is "missing from the clips folder"; a tool's words about a hidden temporary file are never shown), wrapped in the panel. Focus goes to the slider when Undo, Set or the rewriting's buttons go away, and the softening note follows the Not-set line. Narration lock entries are written with their fields in one order (`orderLockEntry`, `formatLock`): `fp, voice, model, hashes, heard, takes, level, adopted, accepted, at`, then fields a newer version added.
+**The voice's level** (as-ohm7): `level` on a character, or on its entry under `languages`, is how loud the voice plays, in whole percent from 10 to 200 (absent: 100, which is the clip as levelled today; `core/level.ts`, `voiceOf` gives it as `level`, `projectCast` carries it, `CharacterLanguage.level`). It is a **relative gain** (`levelDb`: 50% is about −6 dB, 200% about +6 dB), applied after the project's levelling (`EncodeOptions.gainDb`, `gainClip` in `services/audio.ts`: the constant gain and peak limiter of `levelClip`, relative to the clip's own loudness rather than a target, so it works when `narration.output.lufs` is null too; since an MP3 encode alone costs about half a dB, which compounded over rewrites (as-stb4), the result is measured and the gain corrected, from the clip as it was, up to four encodes, until within 0.1 LU of the clip's loudness plus the gain, correcting by at most 1 dB so a clip the limiter holds down above 100% falls short rather than being limited harder (a clip too short to measure gets the gain once); above 100% the limiter softens the loudest peaks). A clip's own level is `level` on its lock entry (loose; absent: 100; written with the clip by `commitClip`, so a line recorded again never keeps a stale one); the fingerprint reads neither, so nothing goes stale. `POST /api/characters/:id/level` `{ level }` refuses while the voice's lines are being cleaned ("Wait for the lines to finish being cleaned.") or set, saves the cast (`setLevel`; a failed save touches no clip), then starts a job (`services/levelJobs.ts`, in memory, one voice and language at a time, one line at a time, a failed line noted and the rest go on, **no Stop**, so a voice is never left on two levels by choice) that `levelLine` (`services/levelLines.ts`) runs on each chosen line not at the level: in the part's turn the clip is copied to a hidden temporary file in the clips folder, raised or lowered by the gain between its level and the new one, renamed over the clip, and the lock entry's `level` written (no key at 100); the manifest is untouched. Takes that were not chosen, the page's take and audition takes are never touched. `GET …/cleaned-lines` also answers `levels` (each line in the game with its clip's level) and `levelJob`. Originals kept for the clean-up are always **at 100%**: `commitClip` encodes them without the gain, `cleanLine` brings a clip at another level back to 100% before keeping it (and encodes the cleaned clip at the clip's level), and `putBackLine` puts the voice's level on the original again, so the clean-up and the level work together in either order. A game clip's cleaned copy for hearing keeps the clip's level. Going back to 100% re-encodes the MP3 and comes back within 0.1 LU of the old clip's loudness, not byte for byte, unless a level above 100% made the limiter soften it; peaks the limiter softened above 100% stay softened. The page (`LevelControl`) tries a level before setting it: the slider only changes what the loop plays (`useCompareLoop`'s gains, through a Web Audio gain node, over the level each file already carries: a game clip its own, the take and a kept original 100%), "Set n%…" asks first when lines are in the game, and the heading shows an `n%` tag after "Cleaned" when the saved level is not 100%. A line that cannot be set or cleaned reports `lineFailure` (`core/level.ts`): "Line <key>: …" with a plain reason (a missing clip is "missing from the clips folder"; a tool's words about a hidden temporary file are never shown), wrapped in the panel. Focus goes to the slider when Undo, Set or the rewriting's buttons go away, and the softening note follows the Not-set line. Narration lock entries are written with their fields in one order (`orderLockEntry`, `formatLock`): `fp, voice, model, hashes, made, heard, alike, takes, level, adopted, accepted, at`, then fields a newer version added.
 
 **Hearing it** (`services/cleanedCopy.ts`): the Voice panel's _Hear it on_ menu plays one recorded
 line, or the take, in a loop, as recorded and cleaned. `POST /api/cleaned` with `{ part, file }` or
@@ -550,14 +550,14 @@ act.
 
 The **planner** gives every line one status:
 
-| Status      | Meaning                                                                | Action when generating              |
-| ----------- | ---------------------------------------------------------------------- | ----------------------------------- |
-| `ok`        | clip exists, fingerprint matches                                       | none                                |
-| `weak`      | up to date, but the best take was heard below `minHeard`, not accepted | offered for a retake, not automatic |
-| `stale`     | clip exists, fingerprint differs; the UI names the inputs that changed | re-record                           |
-| `missing`   | no clip, or its file is absent on disk                                 | record                              |
-| `untracked` | clip exists but has no lock entry: made before the studio              | none; offered for adoption          |
-| `uncast`    | speaker has no voice                                                   | blocked until cast                  |
+| Status      | Meaning                                                                  | Action when generating              |
+| ----------- | ------------------------------------------------------------------------ | ----------------------------------- |
+| `ok`        | clip exists, fingerprint matches                                         | none                                |
+| `weak`      | up to date, but fails a check (voice, pace or words, §8.2), not accepted | offered for a retake, not automatic |
+| `stale`     | clip exists, fingerprint differs; the UI names the inputs that changed   | re-record                           |
+| `missing`   | no clip, or its file is absent on disk                                   | record                              |
+| `untracked` | clip exists but has no lock entry: made before the studio                | none; offered for adoption          |
+| `uncast`    | speaker has no voice                                                     | blocked until cast                  |
 
 Clips in the manifest whose key is no longer in the dialog are listed as **orphans** (removed after
 confirmation when generating), and cues whose key is gone as **orphaned cues**. While the dialog
@@ -731,7 +731,22 @@ An audition is for a character, not for a part: the result applies to every part
    are recorded with `narration.models.fish.draft` (`narration.models.elevenlabs.draft` for a
    character cast with an ElevenLabs voice). Up-to-date clips Whisper never checked can be measured
    instead, without new audio (a job of kind `measure`), and weak lines checked again with
-   today's rules (a job of kind `check`: Check N weak lines again on the Generate panel).
+   today's rules (a job of kind `check`: Check N weak lines again on the Generate panel, now also
+   voice and pace: `measureLine` with `again` and a `voiceCheck`). A third kind, `voice`, checks the
+   voice of up-to-date lines never checked (`voiceLine`, `GenerationPlan.unvoiced`: lines of
+   characters whose cast voice has a take), writing `alike` to the lock, with no new audio and
+   nothing spent; the job counts the lines not like their cast voice (`JobState.unlike`).
+   Pace needs no check: it is worked out from the clip's kept length, so a part's too-slow or
+   too-fast lines show as weak when it is first opened. `alike` is the one thing a line keeps of
+   its voice: the take's pace is never stored (an extra take keeps its own `alike` and `pace`).
+   On the lines page a weak line's reasons ("doesn't sound like Mira's cast voice", "slower than
+   Mira usually speaks", the words one), joined by " · " in that order, are a button, as is the Heard
+   number of any recorded line, opening **the checks** (`LineChecks`): Voice with a play button
+   for the line and one for the cast voice, Pace and Words, each in a sentence with its numbers.
+   `minAlike` (Voice alike, default 55%, set from RetroQuest's lines: the same voice scored 62–90%
+   and another voice at most 50%) and `paceLimit` (Pace, 1.5: on RetroQuest 7 of 2,593 lines
+   are further out) are settings beside Words heard, and their effect says how many lines would
+   turn weak for that reason (`SettingEffect` `lines` with `why`).
 3. **Generate** queues one job per line. For each line:
    1. build the spoken text and split it into sentence-sized chunks (`chunkLimit`);
    2. TTS each chunk (WAV), join them with a 0.25 s pause (`GAP_SECONDS`); an ElevenLabs model that
@@ -782,7 +797,18 @@ An audition is for a character, not for a part: the result applies to every part
       "одну"), are words that sound the same as their digits, in the part's own language
       (`core/numbers.ts`). A title-case word mid-sentence ("The Call") is taken for a name, outside
       German;
-   4. retry up to `takes` times until the heard ratio reaches `minHeard`, keep the best take;
+   4. **three checks decide whether a take passes** (as-fpko): its **words** (the heard ratio reaches
+      `minHeard`), its **voice** (`alike`, the cosine of its speaker print, `core/lineChecks.ts`
+      `cosine`, with the print of the character's cast voice take, at least `minAlike`; the prints
+      come from `worker/voice.py`, SpeechBrain's ECAPA-TDNN (Apache-2.0) on the CPU through
+      `services/voicePrint.ts`, and the cast take is the one the character's page keeps, free Fish model or
+      ElevenLabs' audition model, `services/voiceCheck.ts`) and its **pace** (`core/pace.ts`: seconds
+      per letter or digit of the shown text over the character's median in the part and language,
+      at most `paceLimit` times slower or faster, 1/`paceLimit` the other way). Pace is judged only
+      for a line of 12 letters or more, of a character with 8 lines or more recorded in the part;
+      a voice with no cast take is not judged. A check that cannot be made passes, and a voice
+      worker that cannot start never fails a recording. Retry up to `takes` times until a take
+      passes all three, keep the one failing the fewest, heard and alike best of those;
    5. encode MP3 into the clips folder, update the manifest and lock entries, write both (the
       manifest exactly as Python's `json.dumps(indent=1)` writes it, `core/pyjson.ts`, so untouched
       entries keep their bytes); then
@@ -863,8 +889,8 @@ An audition is for a character, not for a part: the result applies to every part
   confirmed, so no more than that reaches Fish. Whisper's best is not always the best read; this
   lets the ear decide.
 - Keys on the lines table (built): a row takes focus (Tab, or a click); j/k and the arrows
-  move, space or Enter plays, f plays from there, r records or retakes, a accepts, h shows what
-  was heard, c edits the cue, n the note, t opens the takes. A hint under the table lists them. Nothing while typing
+  move, space or Enter plays, f plays from there, r records or retakes, a accepts, h opens the checks
+  (voice, pace, words), c edits the cue, n the note, t opens the takes. A hint under the table lists them. Nothing while typing
   in a field, nothing with Cmd, Ctrl or Alt held (the browser's shortcuts stay its own), and on a
   button in the row space and Enter are the button's.
 - A note on a line (built): a note to oneself under the line's text on the lines page ("too
