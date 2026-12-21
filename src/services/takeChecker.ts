@@ -1,0 +1,95 @@
+import { randomUUID } from 'node:crypto'
+import { rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { MFLUX_NEEDS } from '../core/hubDownload'
+import { checkPrompt, parseFinding, type Finding } from '../core/takeChecks'
+import { onGpuFree } from './gpu'
+import { hubDownload, HUB_DIR } from './hubCache'
+import { createLineWorker } from './lineWorker'
+
+/** Looks at a take for lettering, a frame, a fold and what its description names. Behind an interface, so tests use a fake. */
+export interface TakeChecker {
+  /** Whether the checking model is on this computer: `ok`, or the sentence saying it is not. */
+  ready(): { ok: true } | { ok: false; message: string }
+  /** What the check finds on `png`, painted from `words`. Rejects with the sentence saying why it cannot. */
+  check(png: Uint8Array, words: string): Promise<Finding>
+}
+
+/** The checking model: Qwen2.5-VL-7B-Instruct, 4-bit for MLX (Apache-2.0, 5.6 GB on disk). */
+export const CHECKER_REPO = 'mlx-community/Qwen2.5-VL-7B-Instruct-4bit'
+
+/** The command that downloads the checking model, once. */
+export const CHECKER_DOWNLOAD = `hf download ${CHECKER_REPO}`
+
+/** The worker script, run with uv (which installs mlx-vlm the first time). */
+export const CHECK_WORKER = join(import.meta.dir, '../../worker/check_take.py')
+
+/**
+ * The checking worker (worker/check_take.py), started on first use and closed when an image take
+ * needs the memory. The caller holds the GPU's turn (`imageTakes` runs each check on the GPU queue). `command` replaces the worker, `hubDir`
+ * the folder of the downloads, `hasUv` the check for uv (tests).
+ */
+export function createMlxChecker({
+  command = ['uv', 'run', '--quiet', '--script', CHECK_WORKER],
+  timeoutMs = 10 * 60_000,
+  hubDir = HUB_DIR,
+  hasUv = () => Bun.which('uv') !== null,
+}: {
+  command?: string[]
+  timeoutMs?: number
+  hubDir?: string
+  hasUv?: () => boolean
+} = {}): TakeChecker & { close(): Promise<void> } {
+  const worker = createLineWorker({
+    name: 'The checking model',
+    command,
+    timeoutMs,
+    couldNotStart: (why) => `The checking model could not start (${why}). It needs uv.`,
+    killed:
+      'The checking model was stopped by the computer, most likely because it ran out of memory.',
+  })
+  return {
+    ready() {
+      if (hubDownload(hubDir, CHECKER_REPO, MFLUX_NEEDS) !== 'whole') {
+        return {
+          ok: false,
+          message: `The checking model is not on this computer. Download it with ${CHECKER_DOWNLOAD}.`,
+        }
+      }
+      return hasUv()
+        ? { ok: true }
+        : { ok: false, message: 'uv is not on the PATH; it runs the checking model.' }
+    },
+    async check(png, words) {
+      const ready = this.ready()
+      if (!ready.ok) throw new Error(ready.message)
+      const image = join(tmpdir(), `content-studio-check-${randomUUID()}.png`)
+      try {
+        await writeFile(image, png)
+        const answer = await worker.request({
+          model: CHECKER_REPO,
+          image,
+          prompt: checkPrompt(words),
+        })
+        const finding = parseFinding(String(answer.text ?? ''))
+        if (!finding) throw new Error('the checking model’s answer could not be read')
+        return finding
+      } finally {
+        await rm(image, { force: true })
+      }
+    },
+    close: () => worker.close(),
+  }
+}
+
+/** The process's one checker, kept across `--dev` reloads; an image take frees its memory. */
+export function sharedChecker(): TakeChecker {
+  const state = globalThis as { contentStudioChecker?: TakeChecker }
+  if (!state.contentStudioChecker) {
+    const checker = createMlxChecker()
+    onGpuFree(() => checker.close())
+    state.contentStudioChecker = checker
+  }
+  return state.contentStudioChecker
+}
