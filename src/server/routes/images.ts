@@ -410,6 +410,25 @@ export function imagesRoutes(c: RouteContext) {
         ),
       ),
     },
+    '/api/images/:id/takes/:n/wave': {
+      POST: fromOwnPage(async (request) =>
+        imageAnswer(
+          await imageTakes.wave(projectFile, request.params.id, Number(request.params.n), true),
+        ),
+      ),
+      DELETE: fromOwnPage(async (request) =>
+        imageAnswer(
+          await imageTakes.wave(projectFile, request.params.id, Number(request.params.n), false),
+        ),
+      ),
+    },
+    '/api/images/:id/takes/:n/check': {
+      POST: fromOwnPage(async (request) =>
+        imageAnswer(
+          await imageTakes.checkAgain(projectFile, request.params.id, Number(request.params.n)),
+        ),
+      ),
+    },
     '/api/images/:id/choose': {
       POST: fromOwnPage(
         unlessPut(async (request) => {

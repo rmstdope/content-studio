@@ -159,7 +159,7 @@ describe('checking takes', () => {
     await takes.make(file, 'inn', { count: 2 })
     await settled()
     const { setImageWords } = await import('./imageEdits')
-    expect((await setImageWords(file, 'inn', 'a quiet field')).ok).toBe(true)
+    expect((await setImageWords(file, 'inn', 'a quiet field'))?.ok).toBe(true)
     const view = await settled()
     expect(view.takes.map((t) => t.check)).toEqual([
       { state: 'found', finds: [{ kind: 'frame' }], waved: false },

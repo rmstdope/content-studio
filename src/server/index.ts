@@ -5,6 +5,7 @@ import { type MusicGenerator } from '../services/music'
 import { type EffectGenerator } from '../services/effects'
 import { type ImageGenerator } from '../services/images'
 import type { Upscaler } from '../services/upscaler'
+import type { TakeChecker } from '../services/takeChecker'
 import { type Transcriber } from '../services/transcriber'
 import { type SceneRender } from '../services/sceneAudio'
 import type { SceneAudio } from '../services/sceneLoudness'
@@ -45,6 +46,8 @@ export interface ServerOptions {
   images?: ImageGenerator
   /** The upscaler of the game's pictures (tests); by default Real-ESRGAN, or a stand-in when `CONTENT_STUDIO_FAKE_IMAGES=1`. */
   upscaler?: Upscaler
+  /** The checker of image takes (tests); by default the checking model's worker, or a stand-in when `CONTENT_STUDIO_FAKE_IMAGES=1`. */
+  checker?: TakeChecker
   /** The sound effects generator to use (tests); by default the Small SFX worker, or a stand-in when `CONTENT_STUDIO_FAKE_EFFECTS=1`. */
   effects?: EffectGenerator
   /** What Setup looks at for tools, keys and model folders (tests); by default this computer. */

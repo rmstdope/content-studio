@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { startServer } from './index'
 import { createFakeUpscaler } from '../services/upscalerFake'
+import { createFakeChecker } from '../services/takeCheckerFake'
 import { encode, fish, gate, until } from './test-support'
 
 describe('the images routes', () => {
@@ -289,6 +290,7 @@ describe('the image takes routes', () => {
     port: 0,
     transcriber: null,
     upscaler: createFakeUpscaler(),
+    checker: createFakeChecker(),
     images: {
       ready: () => ({ ok: true }),
       installed: () => true,
@@ -388,6 +390,19 @@ describe('the image takes routes', () => {
       status: 'chosen',
       chosen: { known: true, take: 2 },
     })
+  })
+
+  it('shows what the check found on a take, and waves it away and back, checks again, over the routes', async () => {
+    const checked = async () => (await view()).takes[0].check
+    for (let i = 0; i < 100 && (await checked())?.state !== 'found'; i++) await Bun.sleep(10)
+    expect(await checked()).toEqual({ state: 'found', finds: [], waved: false })
+    expect((await send('POST', '/api/images/inn/takes/1/wave')).status).toBe(200)
+    expect(await checked()).toEqual({ state: 'found', finds: [], waved: true })
+    expect((await send('DELETE', '/api/images/inn/takes/1/wave')).status).toBe(200)
+    expect((await checked()).waved).toBe(false)
+    expect((await send('POST', '/api/images/inn/takes/9/wave')).status).toBe(409)
+    expect((await send('POST', '/api/images/inn/takes/1/check')).status).toBe(200)
+    expect((await send('POST', '/api/images/inn/takes/9/check')).status).toBe(409)
   })
 
   it('marks a take seen, drops one, refuses to drop the chosen one, and un-chooses', async () => {

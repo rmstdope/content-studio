@@ -77,6 +77,8 @@ import { createMfluxGenerator } from '../services/images'
 import { createFakeImages } from '../services/imagesFake'
 import { sharedUpscaler } from '../services/upscaler'
 import { createFakeUpscaler } from '../services/upscalerFake'
+import { sharedChecker } from '../services/takeChecker'
+import { createFakeChecker } from '../services/takeCheckerFake'
 import { createWhisperWorker, type Transcriber } from '../services/transcriber'
 import { declaredLanguage } from '../core/project'
 import { cacheNameFor, loadProject, openProject, readPart } from '../services/workspace'
@@ -165,6 +167,7 @@ export function createContext({
   elevenlabs,
   images,
   upscaler,
+  checker,
   effects,
   sceneRender,
   sceneAudio,
@@ -184,12 +187,16 @@ export function createContext({
   const imageUpscaler =
     upscaler ??
     (process.env.CONTENT_STUDIO_FAKE_IMAGES === '1' ? createFakeUpscaler() : sharedUpscaler())
+  const takeChecker =
+    checker ??
+    (process.env.CONTENT_STUDIO_FAKE_IMAGES === '1' ? createFakeChecker(1500) : sharedChecker())
   const imagePatches = createImagePatches({ generator: imageGenerator, upscaler: imageUpscaler })
   const imageHealth = createImageHealth()
   const imageTakes = createImageTakes({
     generator: imageGenerator,
     upscaler: imageUpscaler,
     health: imageHealth,
+    checker: takeChecker,
   })
   const imageFineTunes = createImageFineTunes({
     generator: imageGenerator,
