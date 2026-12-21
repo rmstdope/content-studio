@@ -64,8 +64,8 @@ describe('createWorkerMatcher', () => {
 describe('createFakeMatcher', () => {
   it('reads the take’s path', async () => {
     const matcher = createFakeMatcher()
-    expect(await matcher.score('/x/close.1.wav')).toBe(0.45)
-    expect(await matcher.score('/x/far.1.wav')).toBe(0.05)
-    await expect(matcher.score('/x/fail.1.wav')).rejects.toThrow('exit code 1')
+    expect(await matcher.score('/x/close.1.wav', 'a door')).toBe(0.45)
+    expect(await matcher.score('/x/far.1.wav', 'a door')).toBe(0.05)
+    await expect(matcher.score('/x/fail.1.wav', 'a door')).rejects.toThrow('exit code 1')
   })
 })
