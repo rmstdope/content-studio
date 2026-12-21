@@ -10,7 +10,7 @@ export interface HubNeeds {
   besideWeights: readonly string[]
   /** Folders whose every listed file is fetched. */
   folders: readonly string[]
-  /** Endings of a weights file, for a repository that publishes none as `.safetensors`. */
+  /** Endings of a weights file, `.safetensors` when left out; for a repository that publishes none. */
   weights?: readonly string[]
   /** Files the model cannot do without, required whatever the listing says. */
   files?: readonly string[]
@@ -89,10 +89,10 @@ function foldersWaiting(files: readonly string[], weights: readonly string[]): b
 /**
  * How much of a model's download the cache `view` holds, against what the model needs: `absent`
  * with no view, `whole` when there are weights and every file that is required is there, and
- * `partial` otherwise. Required is: every file `needs` names; no link to a missing blob; every shard an index names; a folder
- * with a config or shards has its index or weights; every part a `model_index.json` lists has files;
- * every file the repository's listing names that `needs` takes; and no unfinished blob unless a shard
- * index vouches for the snapshot, for then it is a leftover.
+ * `partial` otherwise. Required is: every file `needs` names; no link to a missing blob; every
+ * shard an index names; a folder with a config or shards has its index or weights; every part a
+ * `model_index.json` lists has files; every file the repository's listing names that `needs` takes;
+ * and no unfinished blob unless a shard index vouches for the snapshot, for then it is a leftover.
  */
 export function judgeHubDownload(view: HubCacheView | undefined, needs: HubNeeds): ImageDownload {
   if (!view) return 'absent'
