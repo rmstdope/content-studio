@@ -992,6 +992,16 @@ starting point. Tracks are always instrumental (no lyrics). `bpm` and `key` ("D 
 to ACE-Step as its own fields. A stinger is at most 10
 seconds.
 
+**Worded for the model** (as-951b; `musicPrompt` and `effectPrompt` in `core/requestWording.ts`, pure,
+called by the services where each request is built; §12 decision 11). The brief the person wrote and
+the game's text are never changed, and neither is any file or lock: only the request sent to a
+model is worded for it. ACE-Step is asked for `instrumental video game soundtrack, <brief>` (a
+stinger: `stinger`), with tempo and key in their own fields; Stable Audio Open for `Soundtrack,
+instrumental video game music, <brief>, <key>, <bpm> BPM`; each without a closing full stop or a
+", no vocals" clause (every model is told it is instrumental another way). Eleven Music and
+Small SFX are asked as before: the brief with `, 84 BPM, D major` added, and the description as
+written.
+
 **Edits** (`content-studio/music/edits.json`, read and written by the studio): what the studio
 changed of a track's brief, length, tempo and key, `{ id: { text?, gameWas?, seconds?, bpm?, key? } }`,
 like a line's cue over a character's style; `null` for `bpm` or `key` means none, over the game's. A
@@ -1523,7 +1533,8 @@ id, nothing is cast and its card says a design from an earlier session may need 
 with one model, _Eleven Music_ (id `eleven`, recipe `eleven-music-v2.5`, `longest` 600 s, so loops
 up to 580 s, no folders, no download, about a minute a take until measured), in its own menu group,
 "ElevenLabs · in the cloud, paid". A take is `POST /v1/music` with `model_id` `music_v2_5`, the
-brief (with the tempo and key added as `, 84 BPM, D major`) as `prompt`, `music_length_ms` from
+brief (with the tempo and key added as `, 84 BPM, D major`, untouched by the wording of
+§8.5) as `prompt`, `music_length_ms` from
 `generatedSeconds`, and `force_instrumental`. A project naming `eleven` as `music.model` cannot be
 read by an older studio.
 
@@ -2014,8 +2025,9 @@ interrupted and absent downloads are told apart by `hubDownload` (`src/services/
 and **Stable Audio Open 1.0** (`open-1`, about 100 s a take, GPU). Open 1.0 runs on the music's
 Stable Audio worker (`worker/stable_audio.py`, model Short, the folder
 `~/.cache/stable-audio/stable-audio-open-1.0`) through `createOpenEffects(music)` in
-`src/services/effects.ts`: the request carries `plain: true`, so the worker sends the description as
-it is (no "instrumental", tempo or key), and the studio trims the take's trailing silence like Small
+`src/services/effects.ts`: the request carries `plain: true` and the description worded as `<description>,
+high-quality sound effect` (`effectPrompt`), which the worker sends as it is (no "instrumental",
+tempo or key), and the studio trims the take's trailing silence like Small
 SFX's. One worker serves music and effects, so a `--dev` reload and the image takes' freeing of the
 GPU treat it as the music's. `createEffectGenerator` sends each request, readiness check and
 download check to its model's generator. Open 1.0's download is whole or absent, since a folder
@@ -3016,6 +3028,16 @@ Images' and scenes' routes are described with them:
     357 MB at 128. A higher rate would cost that space for nothing heard. The takes were made
     with Fish's free `s2.1-pro-free`, not the game's final `drama-3`, and no ElevenLabs voice
     was heard.
+11. **A brief is worded for the model that reads it** (as-951b). Each maker documents its own
+    caption style, so the request (never the brief, the lock or any file) is worded per model
+    (`core/requestWording.ts`; wording in §8.5). The same brief and seed were made twice (today's
+    wording, the new one) and heard blind, in a shuffled order, by the navigator (December 2026,
+    13 pairs on RetroQuest's briefs, loudness matched): ACE-Step Careful (3 pairs), Stable Audio
+    Open 1.0 as music (3) and as effects (3) sounded equal; Small SFX was better with the new
+    wording on one effect and worse on another (4 pairs, two equal), so it keeps the description as
+    written. Eleven Music was not tested: the account was on the free plan, which has no Music
+    API, so it keeps today's wording until a paid plan allows a listen. A template judged equal is
+    kept: it is the maker's documented style, and costs nothing.
 
 **Focus after Stop all (as-dxo).** On the four Make-all panels
 (Music, Stingers, Images, Sound effects) Stop all is greyed with `aria-disabled` while the stop is under
