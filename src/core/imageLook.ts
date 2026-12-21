@@ -87,6 +87,15 @@ export function cutKey(key: string): string {
   }
 }
 
+/** Whether a look key says the worn edges were cut off the picture brought to it. */
+export function isCutKey(key: string): boolean {
+  try {
+    return (JSON.parse(key) as { e?: unknown } | null)?.e === 1
+  } catch {
+    return false
+  }
+}
+
 /** The size a look key says a picture was brought to; null for a key that is not one of ours. */
 export function lookKeySize(key: string): LookSize | null {
   try {

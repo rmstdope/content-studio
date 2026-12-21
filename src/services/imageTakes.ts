@@ -13,7 +13,7 @@ import {
 } from '../core/imageModels'
 import { planImagesMakeAll, TAKES_EACH } from '../core/imagesMakeAll'
 import { bringToLook, cropPixels, isCropped } from '../core/imagePixels'
-import { cutKey } from '../core/imageLook'
+import { cutKey, isCutKey } from '../core/imageLook'
 import { trimOf } from '../core/wornEdges'
 import { keyOnBase, lookForRim, rimOfTake } from './wornTrim'
 import {
@@ -386,7 +386,8 @@ export function createImageTakes({
     off: boolean,
   ): CheckView | undefined {
     if (take.check) {
-      return { state: 'found', finds: findsOf(take.check.found), waved: take.waved === true }
+      const cut = take.look !== undefined && isCutKey(take.look)
+      return { state: 'found', finds: findsOf(take.check.found, cut), waved: take.waved === true }
     }
     if (off) return undefined
     let standing = checks.standing(projectFile, id, take.n)
