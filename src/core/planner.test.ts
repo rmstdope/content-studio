@@ -138,6 +138,54 @@ describe('planPart', () => {
     expect(state.lines[0]).toMatchObject({ status: 'weak', heard: 0.8 })
   })
 
+  it('marks a clip that does not sound like its cast voice as weak for its voice', () => {
+    const lock = { ...trackedLock, m1: entryFor(lines[1]!, cast, { heard: 1, alike: 0.4 }) }
+    const state = planPart(input({ lock }))
+    expect(state.lines[1]).toMatchObject({ status: 'weak', alike: 0.4, weakFor: ['voice'] })
+    expect(state.lines[0]).toMatchObject({ status: 'ok', alike: null, weakFor: [] })
+  })
+
+  it("marks a clip far from its character's usual pace as weak for its pace, never one too few lines make unknown", () => {
+    const many = Array.from({ length: 9 }, (_, n) => ({
+      key: `a${n}`,
+      speaker: 'mira',
+      text: 'The same twenty letters.',
+    }))
+    const slow = { key: 'slow', speaker: 'mira', text: 'The same twenty letters.' }
+    const all = [...many, slow]
+    const manifest = Object.fromEntries(
+      all.map((l) => [
+        l.key,
+        { file: `${l.key}.mp3`, speaker: 'mira', duration: l === slow ? 9 : 3 },
+      ]),
+    )
+    const lock = Object.fromEntries(all.map((l) => [l.key, entryFor(l)]))
+    const state = planPart(
+      input({ lines: all, manifest, lock, files: new Set(all.map((l) => `${l.key}.mp3`)) }),
+    )
+    const by = Object.fromEntries(state.lines.map((l) => [l.key, l]))
+    expect(by.slow).toMatchObject({ status: 'weak', weakFor: ['pace'] })
+    expect(by.slow!.pace).toMatchObject({ state: 'slow', recorded: 10 })
+    expect(by.a0).toMatchObject({ status: 'ok', weakFor: [] })
+    // Two lines of a character: no usual pace to judge by.
+    const two = planPart(input({ lock: trackedLock }))
+    expect(two.lines[1]!.pace).toMatchObject({ state: 'few' })
+    expect(two.lines[1]!.status).toBe('ok')
+  })
+
+  it('lists several reasons in the order voice, pace, words, and counts the line once', () => {
+    const lock = { ...trackedLock, m1: entryFor(lines[1]!, cast, { heard: 0.5, alike: 0.1 }) }
+    const state = planPart(input({ lock }))
+    expect(state.lines[1]!.weakFor).toEqual(['voice', 'words'])
+    expect(state.counts.weak).toBe(1)
+  })
+
+  it('takes an accepted weak clip as ok whatever the reason', () => {
+    const lock = { ...trackedLock, m1: entryFor(lines[1]!, cast, { alike: 0.1, accepted: true }) }
+    const state = planPart(input({ lock }))
+    expect(state.lines[1]).toMatchObject({ status: 'ok', accepted: true, weakFor: ['voice'] })
+  })
+
   it('takes a weak clip the user accepted as ok, saying it was accepted', () => {
     const lock = { ...trackedLock, n1: entryFor(lines[0]!, cast, { heard: 0.8, accepted: true }) }
     const state = planPart(input({ lock }))

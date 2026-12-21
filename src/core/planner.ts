@@ -12,6 +12,8 @@ import {
   type StaleReason,
 } from './fingerprint'
 import { sameModel } from './retirement'
+import { weakReasons, type WeakReason } from './lineChecks'
+import { paceCheck, usualPaces, type PaceCheck, type UsualPace } from './pace'
 import type { Project } from './project'
 import { openingFor, parseCued, type InsideCue } from './cued'
 import {
@@ -95,7 +97,13 @@ export interface LineState {
   /** The same, each with its old and new value; empty unless the line is stale. */
   changes: Change[]
   heard: number | null
-  /** Whether the user accepted the clip though it was heard below the bar. */
+  /** How alike the clip sounds to the cast voice; null when never checked. */
+  alike: number | null
+  /** The clip's pace against its character's usual one; null without a clip. */
+  pace: PaceCheck | null
+  /** The checks the clip fails, voice then pace then words (also for an accepted line). */
+  weakFor: WeakReason[]
+  /** Whether the user accepted the clip though it fails a check. */
   accepted: boolean
   duration: number | null
   file: string | null
@@ -183,6 +191,7 @@ export function planPart(input: PlanInput): PartState {
   const partFinalStep = finalStepFor(narration, voicesOf(input.lines, cast.speakers))
 
   const names = voiceNames(cast)
+  const usual = partPaces(input)
   const states = lines.map(({ line, english }): LineState => {
     const scene = line.scene ?? null
     const followsScene =
@@ -210,6 +219,9 @@ export function planPart(input: PlanInput): PartState {
         reasons: [],
         changes: [],
         heard: null,
+        alike: null,
+        pace: null,
+        weakFor: [],
         accepted: false,
         duration: null,
         file: null,
@@ -252,13 +264,26 @@ export function planPart(input: PlanInput): PartState {
       const against = finalInputs && sameModel(entry.model, finalModel) ? finalInputs : inputs
       reasons = staleReasons(entry, against)
       changes = staleChanges(reasons, entry, against, names)
-    } else if (
-      entry.heard !== undefined &&
-      entry.heard < narration.generate.minHeard &&
-      !entry.accepted
-    )
-      status = 'weak'
-    else status = 'ok'
+    } else status = 'ok'
+    const duration = file ? (clip?.duration ?? null) : null
+    const pace =
+      file && duration
+        ? paceCheck(
+            { speaker: line.speaker, text: line.text, seconds: duration },
+            usual,
+            narration.generate.paceLimit,
+          )
+        : null
+    const alike = file ? (entry?.alike ?? null) : null
+    // A clip that matches its inputs is weak for each check it fails, unless the user kept it.
+    const weakFor =
+      status === 'ok'
+        ? weakReasons(
+            { heard: entry?.heard, alike, pace },
+            { minHeard: narration.generate.minHeard, minAlike: narration.generate.minAlike },
+          )
+        : []
+    if (status === 'ok' && weakFor.length && !entry?.accepted) status = 'weak'
     counts[status]++
     return {
       key: line.key,
@@ -281,8 +306,11 @@ export function planPart(input: PlanInput): PartState {
       reasons,
       changes,
       heard: file ? (entry?.heard ?? null) : null,
-      accepted: status === 'ok' && Boolean(entry?.accepted),
-      duration: file ? (clip?.duration ?? null) : null,
+      alike,
+      pace,
+      weakFor,
+      accepted: status === 'ok' && Boolean(entry?.accepted) && weakFor.length > 0,
+      duration,
       file,
     }
   })
@@ -438,4 +466,18 @@ function unspokenStages(draft: boolean, final: boolean): LineState['unspokenCues
   if (draft && final) return null
   if (!draft && !final) return 'both'
   return draft ? 'final' : 'draft'
+}
+
+/** Each character's usual pace, from the part's clips that are there and have a length. */
+export function partPaces(input: PlanInput): Record<string, UsualPace> {
+  const { manifest, files } = input
+  return usualPaces(
+    withSource(input.lines, input.source).flatMap(({ line }) => {
+      const clip = manifest[line.key]
+      const seconds = clip?.duration
+      return clip && files.has(clip.file) && seconds
+        ? [{ speaker: line.speaker, text: line.text, seconds }]
+        : []
+    }),
+  )
 }

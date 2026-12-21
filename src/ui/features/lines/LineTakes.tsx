@@ -20,6 +20,8 @@ export function LineTakes({
   lineKey,
   language,
   draftModel,
+  minAlike,
+  paceLimit,
   playing,
   toggle,
 }: {
@@ -30,6 +32,10 @@ export function LineTakes({
   draftModel: string
   playing: string | null
   toggle: (id: string, url: string) => void
+  /** How alike a take must sound to the cast voice to pass; its value is shown in the weak colour below. */
+  minAlike: number
+  /** How many times slower or faster than usual a take may be and pass. */
+  paceLimit: number
 }) {
   const list = useLineTakes(partId, lineKey, language)
   const {
@@ -68,6 +74,20 @@ export function LineTakes({
         <span className="muted">{words.empty}</span>
       ) : (
         <ol className="take-list">
+          <li className="take-head muted" aria-hidden="true">
+            <span className="icon-btn" />
+            <span className="mono num">Length</span>
+            <span className="mono num">Heard</span>
+            <span className="mono num" title="How alike the take sounds to the cast voice">
+              Voice
+            </span>
+            <span
+              className="mono num"
+              title="How long the take is against the character's usual pace: 1× is usual"
+            >
+              Pace
+            </span>
+          </li>
           {list.data.takes.map((t) => (
             <li key={t.id} className={t.current ? undefined : 'stale'}>
               <button
@@ -81,6 +101,18 @@ export function LineTakes({
               <span className="mono num">{seconds(t.seconds)}</span>
               <span className="mono num" title="Share of the words Whisper heard">
                 {percent(t.heard)}
+              </span>
+              <span
+                className={`mono num${t.alike !== null && t.alike < minAlike ? ' take-weak' : ''}`}
+                title="How alike the take sounds to the cast voice"
+              >
+                {percent(t.alike)}
+              </span>
+              <span
+                className={`mono num${t.pace !== null && (t.pace > paceLimit || t.pace < 1 / paceLimit) ? ' take-weak' : ''}`}
+                title="How long the take is against the character's usual pace: 1× is usual"
+              >
+                {t.pace === null ? '—' : `${t.pace.toFixed(1)}×`}
               </span>
               <span className="muted take-when">
                 {new Date(t.at).toLocaleString()}

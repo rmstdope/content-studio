@@ -215,6 +215,15 @@ const NarrationSchema = z
           title: 'Words heard',
           description: "The share of a line's words Whisper must hear for a take to pass.",
         }),
+        minAlike: z.number().min(0).max(1).default(0.55).meta({
+          title: 'Voice alike',
+          description: "How alike a take must sound to the character's cast voice to pass.",
+        }),
+        paceLimit: z.number().min(1).default(1.5).meta({
+          title: 'Pace',
+          description:
+            'How many times slower or faster than the character usually speaks a take may be and still pass.',
+        }),
         takes: z.number().int().min(1).default(3).meta({
           title: 'Takes',
           description: 'How many takes of a line are tried before the best is kept.',

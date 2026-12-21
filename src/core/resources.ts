@@ -357,6 +357,8 @@ export const LockEntrySchema = z.looseObject({
   made: MadeSchema.optional(),
   /** Share of the words Whisper heard in the kept take; absent for adopted clips. */
   heard: z.number().min(0).max(1).optional(),
+  /** How alike the kept take sounds to the character's cast voice (0 to 1); absent when never checked. */
+  alike: z.number().min(0).max(1).optional(),
   takes: z.number().int().min(1).optional(),
   /** How loud the clip was set to, in percent: the voice's level when it was made (100 when absent). */
   level: z.number().int().min(LEVEL.min).max(LEVEL.max).optional(),
@@ -375,6 +377,7 @@ const LOCK_FIELD_ORDER = [
   'hashes',
   'made',
   'heard',
+  'alike',
   'takes',
   'level',
   'adopted',

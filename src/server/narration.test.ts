@@ -11,6 +11,7 @@ import {
 import { type FishClient } from '../services/fish'
 import { createLimiter } from '../services/limit'
 import { recordLine } from '../services/narration'
+import { recordTake } from '../services/takes'
 import { startServer } from './index'
 import { encode, fish, gate, startBase, until } from './test-support'
 
@@ -1786,4 +1787,66 @@ describe('server, a character save that cannot be written', () => {
       }
     },
   )
+})
+
+describe('server, checking voices', () => {
+  const voiceRoot = tempRepo({
+    'content-studio.json': projectJson(),
+    'content-studio/narration/cast.json': { speakers: { narrator: { voice: 'v1' } } },
+    'tts/act1/script.json': [{ id: 'a', speaker: 'narrator', text: 'Once upon a time.' }],
+  })
+  const projectFile = join(voiceRoot, 'content-studio.json')
+  // The clips of the part sound unlike the cast voice's take.
+  const printer = {
+    print: async (path: string) => (path.includes('/audio/') ? [0, 1] : [1, 0]),
+    close() {},
+  }
+  const server = startServer({
+    projectFile,
+    port: 0,
+    fish,
+    encode,
+    transcriber: null,
+    voicePrinter: printer,
+  })
+  afterAll(() => server.stop(true))
+  const at = (path: string) => new URL(path, server.url)
+  const own = { origin: server.url.origin, 'content-type': 'application/json' }
+
+  it('offers the lines whose voice was never checked only once the cast voice has a take', async () => {
+    await recordLine(projectFile, 'act1', 'a', async () => fish, {
+      encode,
+      limiter: createLimiter(),
+    })
+    const before = await (await fetch(at('/api/parts/act1/plan'))).json()
+    expect(before.plan.unvoiced).toEqual([])
+    await recordTake(projectFile, 'narrator', 'v1', async () => fish, createLimiter())
+    const planned = await (await fetch(at('/api/parts/act1/plan'))).json()
+    expect(planned.plan.unvoiced).toEqual(['a'])
+    // The part names the take, to play it beside a line.
+    const part = await (await fetch(at('/api/parts/act1'))).json()
+    expect(part.part.castTakes).toEqual({ narrator: expect.stringMatching(/^[0-9a-f]{16}$/) })
+    expect(part.part).toMatchObject({ minAlike: 0.55, paceLimit: 1.5 })
+  })
+
+  it('checks them in a job without new audio, counting the ones not like their cast voice', async () => {
+    const started = await (
+      await fetch(at('/api/parts/act1/jobs'), {
+        method: 'POST',
+        headers: own,
+        body: JSON.stringify({ kind: 'voice', speaker: null, keys: ['a'], orphans: [] }),
+      })
+    ).json()
+    expect(started.kind).toBe('voice')
+    let done = await (await fetch(at(`/api/jobs/${started.id}`))).json()
+    while (done.status === 'running') {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      done = await (await fetch(at(`/api/jobs/${started.id}`))).json()
+    }
+    expect(done).toMatchObject({ status: 'done', failed: [], unlike: 1 })
+    const part = await (await fetch(at('/api/parts/act1'))).json()
+    expect(part.part.lines[0]).toMatchObject({ status: 'weak', alike: 0, weakFor: ['voice'] })
+    const planned = await (await fetch(at('/api/parts/act1/plan'))).json()
+    expect(planned.plan.unvoiced).toEqual([])
+  })
 })

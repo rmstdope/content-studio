@@ -15,7 +15,7 @@ import { LEVEL, levelDb } from '../core/level'
 import { CleanedSchema, type Cleaned } from '../core/cleanedLines'
 import { clipInputs, fingerprint, madeFrom, type ClipInputs } from '../core/fingerprint'
 import { languageName } from '../core/languages'
-import { planPart } from '../core/planner'
+import { partPaces, planPart, type PlanInput } from '../core/planner'
 import { resolveInRoot } from '../core/paths'
 import type { Problem, Project } from '../core/project'
 import { pythonJson } from '../core/pyjson'
@@ -47,6 +47,9 @@ import {
 } from './files'
 import type { Limiter } from './limit'
 import type { Transcriber } from './transcriber'
+import type { VoiceCheck } from './voiceCheck'
+import { weakReasons } from '../core/lineChecks'
+import { paceCheck } from '../core/pace'
 import { keepHeard } from './heard'
 import { inPartTurn } from './partFiles'
 import { readPart, type Ears, type ProjectFailure } from './workspace'
@@ -135,6 +138,8 @@ export interface RecordOptions {
   transcriber?: Transcriber | null
   /** The language to record (the source language when absent or not declared). */
   language?: string
+  /** Compares each take with the cast voice; none: the voice is not checked. */
+  voiceCheck?: VoiceCheck | null
   /** The ElevenLabs client for a line with an ElevenLabs voice: none, and such a line is refused. */
   elevenlabs?: ElevenLabsFactory
 }
@@ -217,6 +222,8 @@ export interface Take {
   /** What Whisper heard, and the shown words it missed (none when not checked). */
   words: string[]
   missed: number[]
+  /** How alike the take sounds to the cast voice; absent or null when that was not checked. */
+  alike?: number | null
 }
 
 /**
@@ -240,6 +247,7 @@ export async function recordLine(
     onlyIfNeeded = false,
     retakeWeak = false,
     transcriber = null,
+    voiceCheck = null,
     budget = FREE_ONLY,
     credits = NO_CREDITS,
     elevenLimiter = limiter,
@@ -358,7 +366,9 @@ export async function recordLine(
     // Takes until one is heard well enough (up to generate.takes), keeping the best: as narrate.py.
     const checker = narration.generate.transcriber === 'none' ? null : transcriber
     let best: Take | null = null
+    let bestReasons = 0
     let takes = 0
+    const usual = partPaces(read.input)
     for (let take = 1; take <= (checker ? narration.generate.takes : 1); take++) {
       const made = await makeTake(take)
       // A later take that cannot be made keeps the best one already paid for.
@@ -373,9 +383,34 @@ export async function recordLine(
         if (best) break
         return { ok: false, reason: 'transcribe', message: messageOf(error) }
       }
+      if (voiceCheck) {
+        attempt.alike = await alikeOf(voiceCheck, line.speaker, read.language, made.clip.wav)
+      }
       takes = take
-      if (!best || (attempt.heard ?? 0) > (best.heard ?? 0)) best = attempt
-      if (attempt.heard === null || attempt.heard >= narration.generate.minHeard) break
+      // Up to `takes` takes until one passes every check; the one failing the fewest, and
+      // heard best of those, is kept.
+      const reasons = weakReasons(
+        {
+          heard: attempt.heard ?? undefined,
+          alike: attempt.alike,
+          pace: paceCheck(
+            { speaker: line.speaker, text: line.text, seconds: made.clip.seconds },
+            usual,
+            narration.generate.paceLimit,
+          ),
+        },
+        narration.generate,
+      ).length
+      if (
+        !best ||
+        reasons < bestReasons ||
+        (reasons === bestReasons &&
+          (attempt.heard ?? 0) + (attempt.alike ?? 0) > (best.heard ?? 0) + (best.alike ?? 0))
+      ) {
+        best = attempt
+        bestReasons = reasons
+      }
+      if (reasons === 0) break
     }
     if (!best) return null
     return commitClip({
@@ -394,6 +429,128 @@ export async function recordLine(
       finalFp,
     })
   }
+}
+
+/**
+ * How alike a take sounds to its character's cast voice, rounded as the lock keeps it; null when
+ * there is no cast take to compare with or the voice check cannot be made (a check that cannot be
+ * made passes).
+ */
+export async function alikeOf(
+  voice: VoiceCheck,
+  speaker: string,
+  language: string,
+  wav: Uint8Array,
+): Promise<number | null> {
+  try {
+    const alike = await voice.alikeWav(speaker, language, wav)
+    return alike === null ? null : Math.round(alike * 1000) / 1000
+  } catch {
+    return null
+  }
+}
+
+/**
+ * A take's pace over its character's usual one in the part (1 is usual), rounded to two places; null
+ * when its pace cannot be judged (too short a line, too few lines of the character).
+ */
+export function paceOfTake(
+  input: PlanInput,
+  line: Line,
+  seconds: number,
+  limit: number,
+): number | null {
+  const { ratio } = paceCheck(
+    { speaker: line.speaker, text: line.text, seconds },
+    partPaces(input),
+    limit,
+  )
+  return ratio === null ? null : Math.round(ratio * 100) / 100
+}
+
+/** A clip's voice checked, or why not. Null for an unknown part or line. */
+export type VoiceResult =
+  | { ok: true; key: string; alike: number; unlike: boolean }
+  | { ok: true; key: string; skipped: true }
+  | { ok: false; reason: 'not-recorded' | 'no-take' | 'voice'; message: string }
+  | { ok: false; problems: Problem[] }
+  | ProjectFailure
+  | null
+
+/**
+ * Checks the voice of a recorded clip without new audio: how alike it sounds to its character's
+ * cast voice, written to the lock as `alike`. Only up-to-date clips (accepted ones too) whose
+ * voice was never checked are; in a job, a line that no longer needs it is skipped. Nothing is
+ * written if the clip was recorded again meanwhile.
+ */
+export async function voiceLine(
+  projectFile: string,
+  partId: string,
+  key: string,
+  {
+    voiceCheck,
+    onlyIfNeeded = false,
+    language,
+  }: { voiceCheck: VoiceCheck; onlyIfNeeded?: boolean; language?: string },
+): Promise<VoiceResult> {
+  const read = await readPart(projectFile, partId, language)
+  if (!read || !read.ok) return read
+  if (read.problems.length) return { ok: false, problems: read.problems }
+  const line = read.input.lines.find((l) => l.key === key)
+  if (!line) return null
+  const state = planPart(read.input).lines.find((l) => l.key === key)
+  const entry = read.input.manifest[key]
+  const before = read.input.lock[key]
+  const fits = (state?.status === 'ok' || state?.status === 'weak') && before?.alike === undefined
+  if (!fits || !entry || !before) {
+    if (onlyIfNeeded && state) return { ok: true, key, skipped: true }
+    return {
+      ok: false,
+      reason: 'not-recorded',
+      message: 'Only up-to-date clips whose voice was never checked can be checked.',
+    }
+  }
+  const root = dirname(projectFile)
+  let alike: number | null
+  try {
+    alike = await voiceOfClip(
+      voiceCheck,
+      line.speaker,
+      read.language,
+      resolveInRoot(root, join(read.paths.clipsPath, entry.file)),
+    )
+  } catch (error) {
+    return { ok: false, reason: 'voice', message: messageOf(error) }
+  }
+  if (alike === null) {
+    return {
+      ok: false,
+      reason: 'no-take',
+      message: `${line.speaker}'s cast voice has no take kept to compare with.`,
+    }
+  }
+  return inPartTurn(projectFile, partId, async (): Promise<VoiceResult> => {
+    const found: Problem[] = []
+    const lock = await lockNow(root, read.paths.lockPath, found)
+    if (!lock) return { ok: false, problems: found }
+    const locked = lock[key]
+    // Recorded again while it was being checked: the new clip is checked by its own recording.
+    if (!locked || locked.at !== before.at) return { ok: true, key, skipped: true }
+    lock[key] = { ...locked, alike }
+    await writeOrRefuse(root, read.paths.lockPath, formatLock(lock))
+    return { ok: true, key, alike, unlike: alike < read.project.narration.generate.minAlike }
+  })
+}
+
+/** How alike a kept clip sounds to its character's cast voice, rounded as the lock keeps it; null with no cast take. */
+async function voiceOfClip(
+  voice: VoiceCheck,
+  speaker: string,
+  language: string,
+  file: string,
+): Promise<number | null> {
+  const alike = await voice.alike(speaker, language, file)
+  return alike === null ? null : Math.round(alike * 1000) / 1000
 }
 
 /** A line spoken by Fish: its joined audio, or why not. */
@@ -625,6 +782,7 @@ export async function commitClip({
           made: madeFrom(inputs),
           takes,
           ...(take.heard === null ? {} : { heard: take.heard }),
+          ...(take.alike == null ? {} : { alike: take.alike }),
           ...(level === LEVEL.default ? {} : { level }),
           at,
         }
@@ -848,7 +1006,11 @@ export async function acceptLine(
 export type MeasureResult =
   | { ok: true; key: string; heard: number; duration: number }
   | { ok: true; key: string; skipped: true }
-  | { ok: false; reason: 'not-recorded' | 'unchecked' | 'decode' | 'transcribe'; message: string }
+  | {
+      ok: false
+      reason: 'not-recorded' | 'unchecked' | 'decode' | 'transcribe' | 'voice'
+      message: string
+    }
   | { ok: false; problems: Problem[] }
   | ProjectFailure
   | null
@@ -858,6 +1020,8 @@ export interface MeasureOptions {
   transcriber: Transcriber | null
   /** Check a clip Whisper already checked again (Check again), with the rules of today. */
   again?: boolean
+  /** With `again`: the voice is checked too, against the cast voice's take; none: it is not. */
+  voiceCheck?: VoiceCheck | null
   /** In a job: a line that no longer needs it when its turn comes is skipped, not refused. */
   onlyIfNeeded?: boolean
   /** The language of the clip (the source language when absent or not declared). */
@@ -880,6 +1044,7 @@ export async function measureLine(
     transcriber,
     decode = decodeClip,
     again = false,
+    voiceCheck = null,
     onlyIfNeeded = false,
     language,
   }: MeasureOptions,
@@ -954,6 +1119,15 @@ export async function measureLine(
   }
   const duration = pyRound(seconds)
   const heard = pyRound(aligned.ratio)
+  // Checked again, the voice is heard too; a voice that cannot be made is not guessed at.
+  let alike: number | null = null
+  if (again && voiceCheck) {
+    try {
+      alike = await voiceOfClip(voiceCheck, line.speaker, read.language, clip)
+    } catch (error) {
+      return { ok: false, reason: 'voice', message: messageOf(error) }
+    }
+  }
 
   const result = await inPartTurn(projectFile, partId, async (): Promise<MeasureResult> => {
     const found: Problem[] = []
@@ -967,7 +1141,7 @@ export async function measureLine(
       return { ok: true, key, skipped: true }
     }
     manifest[key] = { ...now, duration, words: aligned.timed }
-    lock[key] = { ...locked, heard }
+    lock[key] = { ...locked, heard, ...(alike === null ? {} : { alike }) }
     await writeOrRefuse(root, read.paths.manifestPath, `${pythonJson(sorted(manifest))}\n`)
     await writeOrRefuse(root, read.paths.lockPath, formatLock(lock))
     await keepWhatWasHeard(projectFile, read.cacheName, key, {

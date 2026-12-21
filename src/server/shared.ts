@@ -246,10 +246,10 @@ export const JobBody = z
      * Record lines (default), measure clips never checked, or check weak lines again: the last
      * two with Whisper alone, without new audio.
      */
-    kind: z
-      .enum(['record', 'measure', 'check'])
-      .default('record')
-      .meta({ description: 'measure and check use Whisper alone, no credit' }),
+    kind: z.enum(['record', 'measure', 'check', 'voice']).default('record').meta({
+      description:
+        'measure and check use Whisper alone, voice compares clips with the cast voice, no credit',
+    }),
     /** Record with the draft model (default), or the final recording with the final one. */
     stage: z.enum(['draft', 'final']).default('draft'),
     /** Retake the weak lines among `keys` (only when the user ticked it). */

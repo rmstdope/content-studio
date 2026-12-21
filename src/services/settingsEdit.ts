@@ -32,7 +32,7 @@ export interface ClipTally {
 export type SettingEffect =
   /** The clips that were up to date and would not be, and those (`back`) that would be again. */
   | ({ kind: 'clips'; wording: ClipWording; back: ClipTally } & ClipTally)
-  | { kind: 'lines'; after: number; now: number }
+  | { kind: 'lines'; why?: 'voice' | 'pace'; after: number; now: number }
   | { kind: 'scenes'; after: number; now: number }
   | { kind: 'none' }
 
@@ -132,14 +132,21 @@ async function changedClips(
 }
 
 /** The lines not heard well, as they are and as they would be. */
-async function weakLines(projectFile: string, change: Change): Promise<SettingEffect> {
+async function weakLines(
+  projectFile: string,
+  change: Change,
+  why: 'voice' | 'pace' | 'words',
+): Promise<SettingEffect> {
   let now = 0
   let after = 0
+  // Lines weak for the one reason.
+  const weak = (state: PartState) =>
+    state.lines.filter((line) => line.status === 'weak' && line.weakFor.includes(why)).length
   await plans(projectFile, change, (_, __, before, then) => {
-    now += before.counts.weak
-    after += then.counts.weak
+    now += weak(before)
+    after += weak(then)
   })
-  return { kind: 'lines', after, now }
+  return why === 'words' ? { kind: 'lines', after, now } : { kind: 'lines', why, after, now }
 }
 
 /** The scenes off their loudness, against the file's target and against the new one. */
@@ -157,7 +164,9 @@ async function offScenes(projectFile: string, change: Change): Promise<SettingEf
 function affected(projectFile: string, key: string, change: Change): Promise<SettingEffect> {
   const wording = CLIP_WORDINGS[key]
   if (wording) return changedClips(projectFile, change, wording)
-  if (key === 'narration.generate.minHeard') return weakLines(projectFile, change)
+  if (key === 'narration.generate.minHeard') return weakLines(projectFile, change, 'words')
+  if (key === 'narration.generate.minAlike') return weakLines(projectFile, change, 'voice')
+  if (key === 'narration.generate.paceLimit') return weakLines(projectFile, change, 'pace')
   if (key.startsWith('scenes.')) return offScenes(projectFile, change)
   return Promise.resolve({ kind: 'none' })
 }

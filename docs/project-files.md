@@ -82,6 +82,8 @@ the others are changed on Setup, on Characters or here in the file.
       "fish": { "temperature": 0.7, "topP": 0.7, "speed": 1 },
       "elevenlabs": { "stability": 0.5, "similarityBoost": 0.75, "style": 0 },
       "minHeard": 0.9,
+      "minAlike": 0.55,
+      "paceLimit": 1.5,
       "takes": 3,
       "chunkLimit": 400,
       "parallel": 4,
@@ -180,6 +182,8 @@ effects and scenes are the same in every language, so their paths never do.
 | `generate.fish`                                  | Fish's voice settings: `temperature` and `topP` (0 to 1), `speed` (more than 0).                                                                                                                      | 0.7, 0.7, 1                               |
 | `generate.elevenlabs`                            | ElevenLabs' voice settings: `stability` (0, 0.5 or 1), `similarityBoost` and `style` (0 to 1).                                                                                                        | 0.5, 0.75, 0                              |
 | `generate.minHeard`                              | The share of a line's words Whisper must hear for a take to pass.                                                                                                                                     | `0.9`                                     |
+| `generate.minAlike`                              | How alike a take must sound to the character's cast voice to pass (0 to 1).                                                                                                                           | `0.55`                                    |
+| `generate.paceLimit`                             | How many times slower or faster than the character usually speaks a take may be and still pass.                                                                                                       | `1.5`                                     |
 | `generate.takes`                                 | How many takes of a line are tried before the best is kept.                                                                                                                                           | `3`                                       |
 | `generate.chunkLimit`                            | The longest piece sent in one request, in characters; 100 or more.                                                                                                                                    | `400`                                     |
 | `generate.parallel`                              | How many requests run at once.                                                                                                                                                                        | `4`                                       |
@@ -736,19 +740,20 @@ Two more locks record something else, in the same layout.
 changed, and the values themselves, which say what they were. A line has one clip, so it has no
 `take` or `seed`.
 
-| Field      | What it is                                                                                 |
-| ---------- | ------------------------------------------------------------------------------------------ |
-| `fp`       | A fingerprint of everything the clip was made from.                                        |
-| `voice`    | The voice that spoke it.                                                                   |
-| `model`    | The model that made it.                                                                    |
-| `hashes`   | Short hashes of its `cue`, its `text`, what was `said` and the voice `settings`.           |
-| `made`     | The values it was made from (below); absent for a clip made before they were kept.         |
-| `heard`    | The share of the words Whisper heard, 0 to 1; absent for an adopted clip.                  |
-| `takes`    | How many takes were tried.                                                                 |
-| `level`    | The level the clip is at, in percent, as recorded or as set on it since; no key means 100. |
-| `adopted`  | `true` for a clip made before the studio.                                                  |
-| `accepted` | `true` when a weak clip was accepted as it is.                                             |
-| `at`       | When it was recorded.                                                                      |
+| Field      | What it is                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| `fp`       | A fingerprint of everything the clip was made from.                                         |
+| `voice`    | The voice that spoke it.                                                                    |
+| `model`    | The model that made it.                                                                     |
+| `hashes`   | Short hashes of its `cue`, its `text`, what was `said` and the voice `settings`.            |
+| `made`     | The values it was made from (below); absent for a clip made before they were kept.          |
+| `heard`    | The share of the words Whisper heard, 0 to 1; absent for an adopted clip.                   |
+| `alike`    | How alike the kept take sounds to the character's cast voice, 0 to 1; absent until checked. |
+| `takes`    | How many takes were tried.                                                                  |
+| `level`    | The level the clip is at, in percent, as recorded or as set on it since; no key means 100.  |
+| `adopted`  | `true` for a clip made before the studio.                                                   |
+| `accepted` | `true` when a weak clip was accepted as it is.                                              |
+| `at`       | When it was recorded.                                                                       |
 
 In `made`: `voiceName`, the voice's name in the cast; `cue`, the line's opening cue; `inside`, the
 cues placed inside its words (`at` words come before each `cue`), absent when there are none;
@@ -758,7 +763,7 @@ as one string.
 <!-- prettier-ignore -->
 ```json
 {
- "a1": {"fp":"5d2c1a9e0b7f4c63","voice":"7d805071401d4b738334f332a8c320c2","model":"s2.1-pro-free","hashes":{"cue":"9a0c","text":"41be","said":"77d2","settings":"c013"},"made":{"voiceName":"Old Tom","cue":"[weary]","inside":[{"at":1,"cue":"[sighs]"}],"text":"Back to the boat!","said":"Back to the boat!","settings":"[0.7,0.7,1,200,\"mp3\",128,1]"},"heard":0.82,"takes":3,"level":80,"accepted":true,"at":"2026-11-04T08:12:09.511Z"},
+ "a1": {"fp":"5d2c1a9e0b7f4c63","voice":"7d805071401d4b738334f332a8c320c2","model":"s2.1-pro-free","hashes":{"cue":"9a0c","text":"41be","said":"77d2","settings":"c013"},"made":{"voiceName":"Old Tom","cue":"[weary]","inside":[{"at":1,"cue":"[sighs]"}],"text":"Back to the boat!","said":"Back to the boat!","settings":"[0.7,0.7,1,200,\"mp3\",128,1]"},"heard":0.82,"alike":0.88,"takes":3,"level":80,"accepted":true,"at":"2026-11-04T08:12:09.511Z"},
  "a2": {"fp":"e4b7092c6d1a8f35","voice":"7d805071401d4b738334f332a8c320c2","model":"s2.1-pro-free","hashes":{"cue":"9a0c","text":"d5f1","said":"0b6a","settings":"c013"},"adopted":true,"at":"2026-10-01T12:00:00.000Z"}
 }
 ```

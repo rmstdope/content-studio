@@ -20,6 +20,11 @@ export interface GenerationPlan {
    * none when takes are not checked.
    */
   recheck: string[]
+  /**
+   * Up-to-date lines in scope whose voice was never checked, of characters whose cast voice has a
+   * take to compare with (Check voices, without new audio).
+   */
+  unvoiced: string[]
   /** In a final plan: clips up to date with the draft model, recorded again with the final one. */
   drafted: number
   /** Clips the studio has no record of (made before it), recorded again in a final plan. */
@@ -96,6 +101,7 @@ export function planGeneration(
     includeWeak = false,
     final = false,
     elevenModelOf = () => null,
+    voiced = new Set<string>(),
     at,
   }: {
     model: string
@@ -115,6 +121,8 @@ export function planGeneration(
     final?: boolean
     /** Which lines ElevenLabs speaks, and with which model; by default none. */
     elevenModelOf?: ElevenModelOf
+    /** The speakers whose cast voice has a take to compare with; by default none. */
+    voiced?: ReadonlySet<string>
     /** When the plan is priced: prices change, promotions end. */
     at: Date
   },
@@ -158,6 +166,15 @@ export function planGeneration(
           .filter((line) => line.status === 'ok' && line.file && line.heard === null)
           .map((line) => line.key)
       : [],
+    unvoiced: lines
+      .filter(
+        (line) =>
+          (line.status === 'ok' || line.status === 'weak') &&
+          line.file &&
+          line.alike === null &&
+          voiced.has(line.speaker),
+      )
+      .map((line) => line.key),
     recheck: checked ? lines.filter((line) => line.status === 'weak').map((line) => line.key) : [],
     missing: toRecord.filter((line) => line.status === 'missing').length,
     drafted: final

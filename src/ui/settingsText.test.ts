@@ -113,6 +113,13 @@ describe('what the effect box says', () => {
       '31 lines will show as not heard well, instead of 12 now. Nothing is made again; you choose what to record again.',
     ])
     expect(said({ kind: 'lines', after: 1, now: 0 })[1]).toStartWith('1 line will show')
+    expect(said({ kind: 'lines', why: 'voice', after: 12, now: 3 })).toEqual([
+      'warm',
+      '12 lines will show as not like their cast voice, instead of 3 now. Nothing is made again; you choose what to record again.',
+    ])
+    expect(said({ kind: 'lines', why: 'pace', after: 31, now: 7 })[1]).toStartWith(
+      '31 lines will show as too slow or too fast, instead of 7 now.',
+    )
     expect(said({ kind: 'scenes', after: 3, now: 0 })).toEqual([
       'warm',
       '3 scenes will show as off their loudness, instead of 0 now. Nothing is mixed again.',
@@ -156,6 +163,12 @@ describe('the line after a save', () => {
     )
     expect(savedWords({ kind: 'lines', after: 31, now: 12 })).toBe(
       'Saved · 31 lines now not heard well',
+    )
+    expect(savedWords({ kind: 'lines', why: 'voice', after: 12, now: 3 })).toBe(
+      'Saved · 12 lines now not like their cast voice',
+    )
+    expect(savedWords({ kind: 'lines', why: 'pace', after: 31, now: 7 })).toBe(
+      'Saved · 31 lines now too slow or too fast',
     )
     expect(savedWords({ kind: 'scenes', after: 1, now: 0 })).toBe(
       'Saved · 1 scene now off its loudness',

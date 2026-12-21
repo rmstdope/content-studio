@@ -21,6 +21,10 @@ export const LineTakeSchema = z.object({
   seconds: z.number().nonnegative(),
   /** The share of words heard, or null for a take not checked. */
   heard: z.number().min(0).max(1).nullable(),
+  /** How alike the take sounds to the cast voice; null or absent when not checked. */
+  alike: z.number().min(0).max(1).nullable().optional(),
+  /** The take's pace over the character's usual one (1 is usual); null or absent when not judged. */
+  pace: z.number().nonnegative().nullable().optional(),
   timed: z.array(z.object({ word: z.string(), start: z.number(), end: z.number() })),
   words: z.array(z.string()),
   missed: z.array(z.number().int().min(0)),
@@ -35,6 +39,10 @@ export interface LineTakeView {
   at: string
   seconds: number
   heard: number | null
+  /** How alike the take sounds to the cast voice; null when not checked. */
+  alike: number | null
+  /** The take's pace over the character's usual one (1 is usual); null when not judged. */
+  pace: number | null
   /** Made from the line's inputs as they are now; a stale take can be heard but not used. */
   current: boolean
   /** For a take that is not current: what changed since it was made; null when that is not known. */
@@ -63,12 +71,15 @@ export function takesView(takes: LineTake[], fp: string, now?: LineNow): LineTak
     .sort((a, b) => b.at.localeCompare(a.at))
     .map((take) => {
       const { id, at, seconds, heard, fp: made } = take
+      const { alike = null, pace = null } = take
       const current = made === fp
       return {
         id,
         at,
         seconds,
         heard,
+        alike,
+        pace,
         current,
         ...(current ? {} : { changes: takeChanges(take, now) }),
       }

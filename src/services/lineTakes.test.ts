@@ -119,6 +119,23 @@ describe('takeLine', () => {
     expect(existsSync(join(root, 'content-studio/narration/act1.lock.json'))).toBe(false)
   })
 
+  it('keeps how alike the take sounds to the cast voice, and its pace when it can be judged', async () => {
+    const root = tempRepo(files)
+    const voiceCheck = {
+      castTake: async () => null,
+      alike: async () => null,
+      alikeWav: async () => 0.8123,
+    }
+    const result = await takeLine(projectFileOf(root), 'act1', 'k1', async () => fakeFish().fish, {
+      limiter: createLimiter(),
+      voiceCheck,
+      budget: free,
+    })
+    if (!result?.ok) throw new Error(JSON.stringify(result))
+    // No usual pace to judge by in a part of a few lines.
+    expect(result.take).toMatchObject({ alike: 0.812, pace: null })
+  })
+
   it('records an unchecked take when the project does not check, and lists newest first', async () => {
     const root = tempRepo(files)
     const { fish } = fakeFish()

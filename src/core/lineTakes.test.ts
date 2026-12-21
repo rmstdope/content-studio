@@ -20,12 +20,22 @@ describe('takesView', () => {
     const older = take('a'.repeat(16), '2026-10-25T10:00:00Z', 'old')
     const newer = take('b'.repeat(16), '2026-10-25T11:00:00Z', 'now')
     expect(takesView([older, newer], 'now')).toEqual([
-      { id: 'b'.repeat(16), at: newer.at, seconds: 1.5, heard: 0.9, current: true },
+      {
+        id: 'b'.repeat(16),
+        at: newer.at,
+        seconds: 1.5,
+        heard: 0.9,
+        alike: null,
+        pace: null,
+        current: true,
+      },
       {
         id: 'a'.repeat(16),
         at: older.at,
         seconds: 1.5,
         heard: 0.9,
+        alike: null,
+        pace: null,
         current: false,
         changes: null,
       },

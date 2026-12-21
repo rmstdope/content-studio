@@ -7,6 +7,7 @@ import { type ImageGenerator } from '../services/images'
 import type { Upscaler } from '../services/upscaler'
 import type { TakeChecker } from '../services/takeChecker'
 import { type Transcriber } from '../services/transcriber'
+import type { VoicePrinter } from '../services/voicePrint'
 import { type SceneRender } from '../services/sceneAudio'
 import type { SceneAudio } from '../services/sceneLoudness'
 import type { Computer } from '../services/setup'
@@ -38,6 +39,8 @@ export interface ServerOptions {
   sceneAudio?: SceneAudio
   /** The take checker to use (tests: null for none); by default a Whisper worker, started on use. */
   transcriber?: Transcriber | null
+  /** The voice printer to use (tests: null for none, which a null `transcriber` also means); by default a worker, started on use. */
+  voicePrinter?: VoicePrinter | null
   /** The music generator to use (tests); by default an ACE-Step worker, started on use. */
   music?: MusicGenerator
   /** The ElevenLabs client to use (tests); by default one is made from the project's API key. */

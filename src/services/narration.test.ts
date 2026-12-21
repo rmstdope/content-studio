@@ -19,7 +19,8 @@ import type { ElevenLabsClient, SpeechRequest } from './elevenlabs'
 import type { FishClient, TtsRequest } from './fish'
 import { createLimiter, type Limiter } from './limit'
 import type { Transcriber } from './transcriber'
-import { acceptLine, measureLine, recordLine, removeOrphans } from './narration'
+import type { VoiceCheck } from './voiceCheck'
+import { acceptLine, measureLine, recordLine, removeOrphans, voiceLine } from './narration'
 import { inPartTurn } from './partFiles'
 import { adoptPart, loadPart } from './workspace'
 
@@ -606,6 +607,56 @@ describe('recordLine, checked with Whisper', () => {
       readFileSync(join(root, 'content-studio/narration/act1.lock.json'), 'utf8'),
     )
     expect(lock.k1).toMatchObject({ heard: 1, takes: 1 })
+  })
+
+  /** A voice check that finds each take, in turn, as alike to the cast voice as `alikes` say. */
+  function sounding(...alikes: (number | null)[]): VoiceCheck & { calls: number } {
+    const check = {
+      calls: 0,
+      async castTake() {
+        return null
+      },
+      async alike() {
+        return null
+      },
+      async alikeWav() {
+        return alikes[Math.min(check.calls++, alikes.length - 1)]!
+      },
+    }
+    return check
+  }
+
+  const recordVoiced = (root: string, voiceCheck: VoiceCheck, fish: FishClient) =>
+    recordLine(join(root, 'content-studio.json'), 'act1', 'k1', async () => fish, {
+      encode: keepWav,
+      limiter: createLimiter(),
+      transcriber: hearing(['El-ee-or', 'wakes', 'up.']),
+      voiceCheck,
+    })
+
+  it('takes another take while the voice is not like the cast voice, and keeps the one that is', async () => {
+    const root = tempRepo(files)
+    const { requests, fish } = fakeFish()
+    const voice = sounding(0.5, 0.9)
+    const result = await recordVoiced(root, voice, fish)
+    expect(result).toMatchObject({ ok: true, key: 'k1', takes: 2 })
+    expect(requests).toHaveLength(2)
+    const lock = JSON.parse(
+      readFileSync(join(root, 'content-studio/narration/act1.lock.json'), 'utf8'),
+    )
+    expect(lock.k1).toMatchObject({ heard: 1, alike: 0.9, takes: 2 })
+  })
+
+  it('keeps the best take when none passes, and never fails a line for a voice check that cannot be made', async () => {
+    const root = tempRepo(files)
+    const voice = sounding(0.2, 0.4, 0.3)
+    await recordVoiced(root, voice, fakeFish().fish)
+    const lock = () =>
+      JSON.parse(readFileSync(join(root, 'content-studio/narration/act1.lock.json'), 'utf8'))
+    expect(lock().k1).toMatchObject({ takes: 3, alike: 0.4 })
+    const none = tempRepo(files)
+    const result = await recordVoiced(none, sounding(null), fakeFish().fish)
+    expect(result).toMatchObject({ ok: true, takes: 1 })
   })
 
   it('hears a known name Whisper spells one letter off, at the start of the line', async () => {
@@ -1701,5 +1752,77 @@ describe('recordLine with an ElevenLabs voice', () => {
     })
     const fast = await recordEleven(elevenRoot(1.5), fakeEleven().client)
     expect(fast).toMatchObject({ ok: false, reason: 'speed' })
+  })
+})
+
+describe('the voice of a recorded line', () => {
+  /** A voice check that finds every clip `alike` to the cast voice, or has no cast take (null). */
+  const check = (alike: number | null): VoiceCheck => ({
+    async castTake() {
+      return null
+    },
+    async alike() {
+      return alike
+    },
+    async alikeWav() {
+      return alike
+    },
+  })
+  const heardAll: Transcriber = {
+    async transcribe() {
+      return [{ start: 0, end: 0.95, words: [{ word: 'Welcome.', start: 0.1, end: 0.6 }] }]
+    },
+    close() {},
+  }
+  const heardNone: Transcriber = {
+    async transcribe() {
+      return []
+    },
+    close() {},
+  }
+
+  async function recorded(transcriber: Transcriber | null = null) {
+    const root = tempRepo(files)
+    const projectFile = join(root, 'content-studio.json')
+    await recordLine(projectFile, 'act1', 'k4', async () => fakeFish().fish, {
+      encode: keepWav,
+      limiter: createLimiter(),
+      transcriber,
+    })
+    const lock = () =>
+      JSON.parse(readFileSync(join(root, 'content-studio/narration/act1.lock.json'), 'utf8')).k4
+    return { projectFile, lock }
+  }
+
+  it('is checked by itself without new audio, and counted when not like the cast voice', async () => {
+    const { projectFile, lock } = await recorded()
+    const result = await voiceLine(projectFile, 'act1', 'k4', { voiceCheck: check(0.4) })
+    expect(result).toEqual({ ok: true, key: 'k4', alike: 0.4, unlike: true })
+    expect(lock().alike).toBe(0.4)
+    // Checked once: a job finds nothing more to do for it.
+    expect(
+      await voiceLine(projectFile, 'act1', 'k4', { voiceCheck: check(0.9), onlyIfNeeded: true }),
+    ).toEqual({ ok: true, key: 'k4', skipped: true })
+    expect(lock().alike).toBe(0.4)
+  })
+
+  it('says when the cast voice has no take to compare with, and writes nothing', async () => {
+    const { projectFile, lock } = await recorded()
+    const result = await voiceLine(projectFile, 'act1', 'k4', { voiceCheck: check(null) })
+    expect(result).toMatchObject({ ok: false, reason: 'no-take' })
+    expect(lock().alike).toBeUndefined()
+  })
+
+  it('is checked again with the words when a weak line is checked again', async () => {
+    const { projectFile, lock } = await recorded(heardNone)
+    expect(lock().heard).toBe(0)
+    const result = await measureLine(projectFile, 'act1', 'k4', {
+      transcriber: heardAll,
+      again: true,
+      voiceCheck: check(0.88),
+      decode: async () => ({ wav: silence(1.25), seconds: 1.25 }),
+    })
+    expect(result).toEqual({ ok: true, key: 'k4', heard: 1, duration: 1.25 })
+    expect(lock()).toMatchObject({ heard: 1, alike: 0.88 })
   })
 })

@@ -32,6 +32,9 @@ function line(overrides: Partial<LineState>): LineState {
     reasons: [],
     changes: [],
     heard: null,
+    alike: null,
+    pace: null,
+    weakFor: [],
     accepted: false,
     duration: null,
     file: null,
@@ -64,17 +67,53 @@ describe('statusDetail', () => {
   })
 
   it('says a line heard below the bar was accepted as it is', () => {
-    expect(statusDetail(line({ status: 'ok', heard: 0.8, accepted: true }), 0.9)).toBe(
-      'heard 80%, accepted',
-    )
+    expect(
+      statusDetail(line({ status: 'ok', heard: 0.8, accepted: true, weakFor: ['words'] }), 0.9),
+    ).toBe('heard 80%, accepted')
     expect(statusDetail(line({ status: 'ok', heard: 0.8 }), 0.9)).toBe('')
     expect(statusDetail(line({ status: 'ok', heard: 0.8, accepted: true }), 0.75)).toBe('')
   })
 
   it('gives the heard share of a weak line against the project’s bar', () => {
-    expect(statusDetail(line({ status: 'weak', heard: 0.93 }), 0.95)).toBe(
+    expect(statusDetail(line({ status: 'weak', heard: 0.93, weakFor: ['words'] }), 0.95)).toBe(
       'best take heard 93%, below 95%',
     )
+  })
+
+  it('gives the reasons of a weak line in the order voice, pace, words, joined', () => {
+    const slow = {
+      state: 'slow' as const,
+      ratio: 1.8,
+      seconds: 4.9,
+      usualSeconds: 2.7,
+      recorded: 9,
+    }
+    expect(statusDetail(line({ status: 'weak', weakFor: ['voice'], alike: 0.6 }), 0.9)).toBe(
+      "doesn't sound like Mira's cast voice",
+    )
+    expect(statusDetail(line({ status: 'weak', weakFor: ['pace'], pace: slow }), 0.9)).toBe(
+      'slower than Mira usually speaks',
+    )
+    expect(
+      statusDetail(
+        line({ status: 'weak', weakFor: ['pace'], pace: { ...slow, state: 'fast' } }),
+        0.9,
+      ),
+    ).toBe('faster than Mira usually speaks')
+    expect(
+      statusDetail(
+        line({ status: 'weak', weakFor: ['voice', 'pace', 'words'], pace: slow, heard: 0.8 }),
+        0.9,
+      ),
+    ).toBe(
+      "doesn't sound like Mira's cast voice · slower than Mira usually speaks · heard 80%, below 90%",
+    )
+  })
+
+  it('says an accepted line was accepted, whatever the reason', () => {
+    expect(
+      statusDetail(line({ status: 'ok', accepted: true, weakFor: ['voice'], alike: 0.6 }), 0.9),
+    ).toBe("doesn't sound like Mira's cast voice, accepted")
   })
 
   it('names the speaker of an uncast line', () => {

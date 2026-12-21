@@ -18,6 +18,7 @@ const WORDS: Record<JobKind, { running: string; doing: string; done: string }> =
   record: { running: 'Generating', doing: 'Recording', done: 'recorded' },
   measure: { running: 'Measuring', doing: 'Measuring', done: 'measured' },
   check: { running: 'Checking again', doing: 'Checking', done: 'checked again' },
+  voice: { running: 'Checking voices', doing: 'Checking', done: 'checked' },
 }
 
 /**
@@ -79,7 +80,8 @@ export function GeneratePanel({
   if (current && (running || shownJob === current.id)) {
     const progress = current.total ? (current.done / current.total) * 100 : 100
     // Measuring and checking again hear clips with Whisper, without new audio.
-    const measuring = current.kind === 'measure' || current.kind === 'check'
+    const measuring =
+      current.kind === 'measure' || current.kind === 'check' || current.kind === 'voice'
     return (
       <section className="panel generate" aria-label="Generation">
         <div className="generate-head">
@@ -91,10 +93,15 @@ export function GeneratePanel({
                   : WORDS[current.kind].running
                 : current.status === 'cancelled'
                   ? 'Cancelled'
-                  : 'Done'}
+                  : current.kind === 'voice'
+                    ? 'Checked voices'
+                    : 'Done'}
             </span>
             <strong>
-              {current.done} of {plural(current.total, measuring ? 'clip' : 'line')}
+              {current.done} of{' '}
+              {current.kind === 'voice'
+                ? current.total
+                : plural(current.total, measuring ? 'clip' : 'line')}
               {current.speaker ? ` · ${displayName(current.speaker)}` : ''}
             </strong>
           </div>
@@ -131,9 +138,10 @@ export function GeneratePanel({
           <span className="muted">
             {plural(
               current.done - current.failed.length - current.skipped,
-              measuring ? 'clip' : 'line',
+              current.kind === 'voice' ? 'voice' : measuring ? 'clip' : 'line',
             )}{' '}
             {WORDS[current.kind].done}
+            {current.kind === 'voice' ? ` · ${current.unlike} not like their cast voice` : ''}
             {current.skipped
               ? ` · ${current.skipped} ${measuring ? 'no longer needed meanwhile' : 'already up to date'}`
               : ''}
@@ -299,7 +307,8 @@ export function GeneratePanel({
             checked={retakeWeak}
             onChange={(e) => setRetakeWeak(e.target.checked)}
           />
-          Also retake {plural(p.weak.length, 'weak line')} (Whisper heard too few of their words)
+          Also retake {plural(p.weak.length, 'weak line')} (too few words heard, or not like their
+          cast voice or pace)
         </label>
       )}
       {p.checked && p.unmeasured.length > 0 && (
@@ -323,12 +332,33 @@ export function GeneratePanel({
           </button>
         </div>
       )}
+      {p.unvoiced.length > 0 && (
+        <div className="measure">
+          <span className="muted">
+            {plural(p.unvoiced.length, 'line')} whose voice was never checked. Checking compares
+            each with its cast voice, without new audio.
+          </span>
+          <button
+            className="btn"
+            type="button"
+            {...off(generateWhy({ nothing: false, waiting, starting: start.isPending }))}
+            onClick={() =>
+              start.mutate(
+                { kind: 'voice', speaker, keys: p.unvoiced, orphans: [] },
+                { onSuccess: (started) => setShownJob(started.id) },
+              )
+            }
+          >
+            Check {plural(p.unvoiced.length, 'voice')}
+          </button>
+        </div>
+      )}
       {p.checked && p.recheck.length > 0 && (
         <div className="measure">
           <span className="muted">
-            {plural(p.recheck.length, 'weak line')}, final ones included. Checking again has Whisper
-            hear their clips with today's rules, without new audio; lines heard well enough are weak
-            no longer.
+            {plural(p.recheck.length, 'weak line')}, final ones included. Checking again checks
+            their voice, pace and words with today's rules, without new audio; lines that pass are
+            weak no longer.
           </span>
           <button
             className="btn"
@@ -374,7 +404,7 @@ export function GeneratePanel({
           </>
         )}
         {p.checked
-          ? `each take checked with Whisper${language ? ` in ${language.name}` : ''}, up to ${plural(p.takes, 'take')} a line${
+          ? `each take checked for its words with Whisper${language ? ` in ${language.name}` : ''}, its voice and its pace, up to ${plural(p.takes, 'take')} a line${
               p.cost ? ` (at most ${aboutDollars(p.cost * p.takes)})` : ''
             } · `
           : 'takes not checked · '}

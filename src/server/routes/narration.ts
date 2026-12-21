@@ -1,4 +1,4 @@
-import { dirname } from 'node:path'
+import { basename, dirname } from 'node:path'
 import { characterVoice, setPronunciations } from '../../services/auditions'
 import { providerOf, VOICE_ID } from '../../core/voices'
 import { type ElevenLabsClient } from '../../services/elevenlabs'
@@ -7,7 +7,13 @@ import { createBudget, spendProblem } from '../../core/spend'
 import { outcomeOf, summariseSpending } from '../../core/spending'
 import { moveCue, moveSceneCue, setCue, setInsideCue, setSceneCue } from '../../services/cues'
 import { isRefreshing, refreshDialog } from '../../services/refresh'
-import { acceptLine, measureLine, recordLine, removeOrphans } from '../../services/narration'
+import {
+  acceptLine,
+  measureLine,
+  recordLine,
+  removeOrphans,
+  voiceLine,
+} from '../../services/narration'
 import { setElevenSettings } from '../../services/models'
 import { setSoundAlike } from '../../services/soundAlike'
 import { recordTake, takeFile, tryLine } from '../../services/takes'
@@ -52,6 +58,7 @@ import {
 import { freeVoices, readAddedVoices, voiceToSpeak } from '../../services/elevenVoices'
 import { freeableVoices } from '../../core/elevenLibrary'
 import { heardFor } from '../../services/heard'
+import { castTakeFiles } from '../../services/voiceCheck'
 import { cleanedCopy, cleanedFile } from '../../services/cleanedCopy'
 import { cleanedLinesOf, originalClipFile } from '../../services/cleanLines'
 import { LEVEL_BUSY } from '../../services/levelJobs'
@@ -149,6 +156,7 @@ export function narrationRoutes(c: RouteContext) {
     sittings,
     spendLog,
     transcriberFor,
+    voiceCheckFor,
     unknownUse,
     whileGoing,
   } = c
@@ -160,8 +168,20 @@ export function narrationRoutes(c: RouteContext) {
     },
     '/api/parts/:part': {
       GET: guard(async (request) => {
-        const result = await loadPart(projectFile, request.params.part, languageOf(request))
-        return result ? Response.json(result) : notFound()
+        const language = languageOf(request)
+        const result = await loadPart(projectFile, request.params.part, language)
+        if (!result) return notFound()
+        if (!result.ok) return Response.json(result)
+        // The cast voices the lines can be compared with.
+        const files = await castTakeFiles(
+          projectFile,
+          [...new Set(result.part.lines.map((line) => line.speaker))],
+          language,
+        )
+        const castTakes = Object.fromEntries(
+          Object.entries(files).map(([who, file]) => [who, file ? basename(file, '.mp3') : null]),
+        )
+        return Response.json({ ...result, part: { ...result.part, castTakes } })
       }),
     },
     '/api/parts/:part/adopt': {
@@ -205,6 +225,7 @@ export function narrationRoutes(c: RouteContext) {
         const result = await measureLine(projectFile, part, key, {
           transcriber,
           again: true,
+          voiceCheck: voiceCheckFor(),
           language: languageOf(request),
         })
         if (!result) return notFound()
@@ -248,6 +269,7 @@ export function narrationRoutes(c: RouteContext) {
                 elevenLimiter: elevenWork,
                 elevenlabs: elevenFor,
                 transcriber: await transcriberFor(),
+                voiceCheck: voiceCheckFor(),
                 stage: body.data.stage,
                 budget: admitted.budget,
                 credits: admitted.credits,
@@ -310,7 +332,12 @@ export function narrationRoutes(c: RouteContext) {
         const { kind } = body.data
         // Measuring and checking again use Whisper alone: no new audio, nothing spent.
         const measuring = kind !== 'record'
-        const offered = { record: plan.keys, measure: plan.unmeasured, check: plan.recheck }[kind]
+        const offered = {
+          record: plan.keys,
+          measure: plan.unmeasured,
+          check: plan.recheck,
+          voice: plan.unvoiced,
+        }[kind]
         const keys = offered.filter((key) => shownKeys.has(key))
         const orphans = measuring ? [] : plan.orphans.filter((key) => shownOrphans.has(key))
         if (!keys.length && !orphans.length) {
@@ -352,6 +379,12 @@ export function narrationRoutes(c: RouteContext) {
               credits,
               progress,
             })
+        // One voice check for the whole job: the cast voice is printed once.
+        const voiceCheck = voiceCheckFor()
+        if (kind === 'voice' && !voiceCheck) {
+          release()
+          return Response.json({ error: 'There is nothing to do.' }, { status: 409 })
+        }
         const job = jobs.start({
           kind: body.data.kind,
           part,
@@ -361,26 +394,34 @@ export function narrationRoutes(c: RouteContext) {
           orphans,
           parallel,
           record: async (key) =>
-            measuring
-              ? measureLine(projectFile, part, key, {
-                  transcriber: await transcriberFor(),
-                  again: kind === 'check',
+            kind === 'voice'
+              ? voiceLine(projectFile, part, key, {
+                  voiceCheck: voiceCheck!,
                   onlyIfNeeded: true,
                   language,
                 })
-              : recordLine(projectFile, part, key, fishFor, {
-                  encode,
-                  limiter: fishWork,
-                  elevenLimiter: elevenWork,
-                  elevenlabs: elevenFor,
-                  onlyIfNeeded: true,
-                  retakeWeak,
-                  stage,
-                  budget,
-                  credits,
-                  transcriber: await transcriberFor(),
-                  language,
-                }),
+              : measuring
+                ? measureLine(projectFile, part, key, {
+                    transcriber: await transcriberFor(),
+                    again: kind === 'check',
+                    voiceCheck,
+                    onlyIfNeeded: true,
+                    language,
+                  })
+                : recordLine(projectFile, part, key, fishFor, {
+                    encode,
+                    limiter: fishWork,
+                    elevenLimiter: elevenWork,
+                    elevenlabs: elevenFor,
+                    onlyIfNeeded: true,
+                    retakeWeak,
+                    stage,
+                    budget,
+                    credits,
+                    transcriber: await transcriberFor(),
+                    voiceCheck: voiceCheckFor(),
+                    language,
+                  }),
           removeOrphans: (keys) => removeOrphans(projectFile, part, keys, language),
           onEnd: () => {
             release()
@@ -687,6 +728,7 @@ export function narrationRoutes(c: RouteContext) {
                 limiter: fishWork,
                 elevenLimiter: elevenWork,
                 transcriber: await transcriberFor(),
+                voiceCheck: voiceCheckFor(),
                 budget: admitted.budget,
                 credits: admitted.credits,
                 language: languageOf(request),

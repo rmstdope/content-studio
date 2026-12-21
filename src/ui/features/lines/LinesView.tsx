@@ -35,9 +35,8 @@ import { DialogGonePanel } from './DialogGonePanel'
 import { PageHeader } from '../../components/PageHeader'
 import { pagerFor } from '../../pager'
 import { PartLanguageSwitch } from './PartLanguageSwitch'
-import { HeardComparison } from './HeardComparison'
+import { LineChecks } from './LineChecks'
 import { LineTakes } from './LineTakes'
-import { canCompare } from '../../heard'
 import { useClipPlayer } from '../../components/useClipPlayer'
 import { displayName } from '../../../core/summary'
 import { longTitle, plural, shortTitle } from '../../format'
@@ -66,6 +65,10 @@ const LINE_COLUMNS = 6
 
 /** Lines that need something done: everything but up to date. */
 const needsAttention = (line: LineState) => line.status !== 'ok'
+
+/** Whether a line has a clip whose checks can be opened: any up to date or weak one. */
+const checkable = (line: LineState) =>
+  line.file !== null && (line.status === 'ok' || line.status === 'weak')
 
 /** Every line of a part with the state of its clip, filtered by status, speaker and words. */
 export function LinesView({
@@ -134,6 +137,12 @@ export function LinesView({
   const [search, setSearch] = useState('')
   // The line whose take is compared with what Whisper heard, if any.
   const [comparing, setComparing] = useState<string | null>(null)
+  // What opened the checks (the reason or the Heard number), where focus goes back to on closing.
+  const opener = useRef<HTMLElement | null>(null)
+  const toggleChecks = (key: string, from: HTMLElement) => {
+    opener.current = from
+    setComparing(comparing === key ? null : key)
+  }
   // The line whose extra takes are open, if any.
   const [takesOf, setTakesOf] = useState<string | null>(null)
 
@@ -176,6 +185,13 @@ export function LinesView({
     const target = event.target as HTMLElement
     const row = target.closest<HTMLTableRowElement>('tr[data-key]')
     if (!row) return
+    // Esc closes the checks of the row, and focus goes back to what opened them.
+    if (event.key === 'Escape' && comparing === row.dataset.key) {
+      setComparing(null)
+      ;(opener.current ?? row).focus()
+      event.preventDefault()
+      return
+    }
     const action = lineKeyAction({
       key: event.key,
       modifier: event.metaKey || event.ctrlKey || event.altKey,
@@ -208,6 +224,8 @@ export function LinesView({
         break
       case 'heard':
         click('.heard-btn')
+        // Closed again, focus returns to the row the key was pressed on.
+        opener.current = row
         break
       case 'cue':
         click('.cue-button')
@@ -518,11 +536,27 @@ export function LinesView({
                             >
                               {line.status === 'stale' ? (
                                 <Pieces pieces={rowPieces(line.changes)} />
+                              ) : line.status === 'weak' && line.file ? (
+                                <button
+                                  type="button"
+                                  className="reason-btn"
+                                  style={{ color: 'inherit' }}
+                                  aria-expanded={comparing === line.key}
+                                  title="Open the checks: voice, pace and words"
+                                  onClick={(e) => toggleChecks(line.key, e.currentTarget)}
+                                >
+                                  {statusDetail(line, loaded.minHeard, asked && active.name)}
+                                </button>
                               ) : (
                                 statusDetail(line, loaded.minHeard, asked && active.name)
                               )}
                             </span>
                           )}
+                        {line.accepted && statusDetail(line, loaded.minHeard) && (
+                          <span className="line-detail muted">
+                            {statusDetail(line, loaded.minHeard)}
+                          </span>
+                        )}
                         <NoteCell
                           partId={loaded.id}
                           lineKey={line.key}
@@ -546,13 +580,13 @@ export function LinesView({
                     </td>
                     <td className="mono num">{seconds(line.duration)}</td>
                     <td className="mono num">
-                      {canCompare(line.heard) ? (
+                      {checkable(line) ? (
                         <button
                           type="button"
                           className="heard-btn"
                           aria-expanded={comparing === line.key}
-                          title="Compare what Whisper heard with the text"
-                          onClick={() => setComparing(comparing === line.key ? null : line.key)}
+                          title="Open the checks: voice, pace and words"
+                          onClick={(e) => toggleChecks(line.key, e.currentTarget)}
                         >
                           {percent(line.heard)}
                         </button>
@@ -660,7 +694,7 @@ export function LinesView({
                               <button
                                 type="button"
                                 className="btn"
-                                title="Have Whisper hear this take again with today's rules, without recording anything"
+                                title="Check this take's voice, pace and words again with today's rules, without recording anything"
                                 {...off(checkingWhy(checking.has(line.key)))}
                                 onClick={() => void checkAgain(line.key)}
                               >
@@ -677,11 +711,30 @@ export function LinesView({
                       )}
                     </td>
                   </tr>
-                  {comparing === line.key && canCompare(line.heard) && (
-                    <tr className="heard-row">
+                  {comparing === line.key && checkable(line) && (
+                    <tr
+                      className="heard-row"
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Escape') return
+                        e.stopPropagation()
+                        setComparing(null)
+                        opener.current?.focus()
+                      }}
+                    >
                       <td />
                       <td colSpan={5}>
-                        <HeardComparison partId={loaded.id} lineKey={line.key} language={asked} />
+                        <LineChecks
+                          partId={loaded.id}
+                          line={line}
+                          language={asked}
+                          minHeard={loaded.minHeard}
+                          minAlike={loaded.minAlike}
+                          paceLimit={loaded.paceLimit}
+                          castTake={loaded.castTakes[line.speaker] ?? null}
+                          clip={line.file ? clip(line.file) : null}
+                          playing={playing}
+                          toggle={toggle}
+                        />
                       </td>
                     </tr>
                   )}
@@ -694,6 +747,8 @@ export function LinesView({
                           lineKey={line.key}
                           language={asked}
                           draftModel={loaded.draftModel}
+                          minAlike={loaded.minAlike}
+                          paceLimit={loaded.paceLimit}
                           playing={playing}
                           toggle={toggle}
                         />

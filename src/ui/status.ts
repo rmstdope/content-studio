@@ -57,7 +57,7 @@ export function statusDetail(line: LineState, minHeard: number, language?: strin
     case 'stale':
       return piecesText(rowPieces(line.changes))
     case 'weak':
-      return `best take heard ${percent(line.heard)}, below ${percent(minHeard)}`
+      return weakWords(line, minHeard)
     case 'missing':
       return 'not recorded yet'
     case 'untracked':
@@ -69,11 +69,34 @@ export function statusDetail(line: LineState, minHeard: number, language?: strin
     case 'untranslated':
       return ''
     case 'ok':
-      // Said while the clip is below the bar; above it (the bar lowered since) it is just ok.
-      return line.accepted && line.heard !== null && line.heard < minHeard
-        ? `heard ${percent(line.heard)}, accepted`
-        : ''
+      // Said while the clip fails a check; once none fails (the bar moved since) it is just ok.
+      return line.accepted && line.weakFor.length ? `${reasonsText(line, minHeard)}, accepted` : ''
   }
+}
+
+/**
+ * The reasons a line is weak, each as a phrase, joined with " · " in the order voice, pace, words.
+ * A words reason says "best take heard 80%, below 90%" alone and "heard 80%, below 90%" beside
+ * others; an accepted line says only what was heard.
+ */
+function reasonsText(line: LineState, minHeard: number, accepted = true): string {
+  const name = displayName(line.speaker)
+  const alone = line.weakFor.length === 1
+  return line.weakFor
+    .map((reason) => {
+      if (reason === 'voice') return `doesn't sound like ${name}'s cast voice`
+      if (reason === 'pace') {
+        return `${line.pace?.state === 'fast' ? 'faster' : 'slower'} than ${name} usually speaks`
+      }
+      if (accepted) return `heard ${percent(line.heard)}`
+      return `${alone ? 'best take heard' : 'heard'} ${percent(line.heard)}, below ${percent(minHeard)}`
+    })
+    .join(' · ')
+}
+
+/** A weak line's reasons, as the line under its text says them. */
+export function weakWords(line: LineState, minHeard: number): string {
+  return reasonsText(line, minHeard, false)
 }
 
 /** `0.93` → `93%`; `—` when unknown. */
