@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { join } from 'node:path'
 import { readWav, writeWav } from '../core/wav'
 import { projectJson, tempRepo } from '../../test/helpers'
+import { createFakeMeter } from '../services/musicMeterFake'
 import { startServer } from './index'
 import { encode, fish, startBase } from './test-support'
 
@@ -1013,5 +1014,68 @@ describe('server, a stinger take’s fades', () => {
     expect(samples[2000]).toBe(4000)
     expect((await fetch(at(`${url}?fadeIn=-1&fadeOut=1&shape=straight`))).status).toBe(400)
     expect((await fetch(at(`${url}?fadeIn=1&shape=wavy`))).status).toBe(400)
+  })
+})
+
+describe('server, measuring a track’s takes', () => {
+  const musicRoot = tempRepo({
+    'content-studio.json': projectJson({
+      music: {
+        from: { part: 'tts/{part}/music.json', shared: 'tts/stingers.json' },
+        clips: 'audio/music',
+        manifest: 'audio/music/manifest.json',
+      },
+    }),
+    'content-studio/narration/cast.json': { speakers: {} },
+    'tts/act1/music.json': [{ id: 'hall', title: 'Hall', text: 'warm lute', seconds: 5 }],
+  })
+  const studio = startServer({
+    projectFile: join(musicRoot, 'content-studio.json'),
+    port: 0,
+    fish,
+    encode,
+    transcriber: null,
+    meter: createFakeMeter(),
+    music: {
+      ready: () => ({ ok: true }),
+      installed: () => true,
+      async generate(request) {
+        const samples = new Int16Array(request.seconds * 1000).fill(4000)
+        const format = { channels: 1, sampleRate: 1000, bitsPerSample: 16 }
+        return {
+          wav: writeWav({ format, data: new Uint8Array(samples.buffer) }),
+          seed: request.seed,
+        }
+      },
+      close() {},
+    },
+  })
+  afterAll(() => studio.stop(true))
+  const at = (path: string) => new URL(`/api/music/tracks/hall/${path}`, studio.url)
+  const send = (method: string, path: string, origin = studio.url.origin) =>
+    fetch(at(path), { method, headers: { origin } })
+  const view = async () => await (await fetch(at('takes'))).json()
+
+  it('measures a take, waves its marks away and back and measures again, from the page only', async () => {
+    await fetch(at('takes'), {
+      method: 'POST',
+      headers: { origin: studio.url.origin, 'content-type': 'application/json' },
+      body: JSON.stringify({ count: 1 }),
+    })
+    let v = await view()
+    for (let i = 0; i < 300 && v.takes[0]?.measure?.state !== 'measured'; i++) {
+      await Bun.sleep(10)
+      v = await view()
+    }
+    const file = v.takes[0].file
+    expect(v.takes[0].measure).toMatchObject({ state: 'measured', waved: false })
+    expect((await send('POST', `takes/${file}/wave`, 'https://evil.example')).status).toBe(403)
+    expect((await send('POST', `takes/${file}/wave`)).status).toBe(200)
+    expect((await view()).takes[0].measure.waved).toBe(true)
+    expect((await send('DELETE', `takes/${file}/wave`)).status).toBe(200)
+    expect((await view()).takes[0].measure.waved).toBe(false)
+    expect((await send('POST', 'takes/hall.9.9.wav/wave')).status).toBe(409)
+    expect((await send('POST', `takes/${file}/measure`)).status).toBe(200)
+    expect((await send('POST', 'takes/hall.9.9.wav/measure')).status).toBe(409)
   })
 })

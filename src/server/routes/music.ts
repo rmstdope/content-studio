@@ -72,6 +72,28 @@ export function musicRoutes(c: RouteContext) {
         return Response.json(result, { status: result.ok ? 200 : 409 })
       }),
     },
+    '/api/music/tracks/:id/takes/:file/wave': {
+      POST: fromOwnPage(async (request) => {
+        const { id, file } = request.params
+        const result = await musicTakes.wave(projectFile, id, file, true)
+        if (!result) return notFound()
+        return Response.json(result, { status: result.ok ? 200 : 409 })
+      }),
+      DELETE: fromOwnPage(async (request) => {
+        const { id, file } = request.params
+        const result = await musicTakes.wave(projectFile, id, file, false)
+        if (!result) return notFound()
+        return Response.json(result, { status: result.ok ? 200 : 409 })
+      }),
+    },
+    '/api/music/tracks/:id/takes/:file/measure': {
+      POST: fromOwnPage(async (request) => {
+        const { id, file } = request.params
+        const result = await musicTakes.measureAgain(projectFile, id, file)
+        if (!result) return notFound()
+        return Response.json(result, { status: result.ok ? 200 : 409 })
+      }),
+    },
     '/api/music/tracks/:id/remove': {
       POST: fromOwnPage(async (request) => {
         const result = await removeOrphan(projectFile, request.params.id)

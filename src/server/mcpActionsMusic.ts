@@ -53,6 +53,24 @@ export const MUSIC_ACTIONS: readonly Action[] = [
   change('DELETE', '/api/music/tracks/:id/takes/:file', null, 'drops a take from the board', {
     confirm: "deletes this take's music from the studio",
   }),
+  change(
+    'POST',
+    '/api/music/tracks/:id/takes/:file/wave',
+    null,
+    'says the marks of the measuring are not a problem for a take',
+  ),
+  change(
+    'DELETE',
+    '/api/music/tracks/:id/takes/:file/wave',
+    null,
+    'takes back that the marks of the measuring are not a problem',
+  ),
+  change(
+    'POST',
+    '/api/music/tracks/:id/takes/:file/measure',
+    null,
+    'measures a take again after its measuring failed',
+  ),
   change('PUT', '/api/music/tracks/:id/takes/:file/fades', SetFadesBody, "saves a take's fades"),
   change('DELETE', '/api/music/tracks/:id/takes/:file/fades', null, "removes a take's fades"),
   change(
