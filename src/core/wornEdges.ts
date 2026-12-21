@@ -8,11 +8,23 @@ import type { ImageBoardTake } from './imageTakes'
 /** At least this share of a picture's area must stay after the cut, or it is left as made. */
 export const KEEP_AT_LEAST = 0.8
 
-/** Paper found no deeper than this from the edge, in pixels, is a speck, not a rim. */
+/** Paper that stays within this many pixels of the edge (depths 0 and 1) is a speck, not a rim. */
 const MIN_RIM = 3
 
-/** A worn rim is near white (its lightest channel at least this) and pale (channels this close). */
-const RIM = { light: 235, spread: 32 }
+/** How pale paper is: its lightest channel at least `light`, its channels within `spread`. */
+interface Pale {
+  light: number
+  spread: number
+}
+
+/**
+ * A worn rim, looked for twice: as light as much worn paper is, and, where that runs deep into a
+ * pale picture (a light sky joined to the rim), near white only.
+ */
+const RIMS: Pale[] = [
+  { light: 215, spread: 32 },
+  { light: 235, spread: 32 },
+]
 
 /** The paper a picture is painted on: darker than the rim can be, and still pale. */
 const PAGE = { light: 190, spread: 45 }
@@ -24,7 +36,7 @@ const PAINTED_ON_PAPER = 0.6
 const EDGE_DEPTH = 0.04
 
 /** Whether the pixel at byte `i` is at least this light and this pale. */
-function isPale(data: Uint8Array, i: number, { light, spread }: typeof RIM): boolean {
+function isPale(data: Uint8Array, i: number, { light, spread }: Pale): boolean {
   const r = data[i]!
   const g = data[i + 1]!
   const b = data[i + 2]!
@@ -44,14 +56,14 @@ function beside(at: number, width: number, height: number): number[] {
 }
 
 /**
- * The near-white pixels joined to the picture's edge, 1 each: the rim, and whatever pale runs into
- * it. A thread one pixel wide joins nothing: only near white with near white all round it is
- * followed, and the followed part is then given its own outline back.
+ * The paper-pale pixels joined to the picture's edge, 1 each: the rim, and whatever pale runs into
+ * it. A thread one pixel wide joins nothing: only paper with paper all round it is followed, and
+ * the followed part is then given its own outline back.
  */
-function paperFromEdges({ width, height, data }: Pixels): Uint8Array {
+function paperFromEdges({ width, height, data }: Pixels, rim: Pale): Uint8Array {
   const size = width * height
   const pale = new Uint8Array(size)
-  for (let at = 0; at < size; at++) pale[at] = isPale(data, at * 4, RIM) ? 1 : 0
+  for (let at = 0; at < size; at++) pale[at] = isPale(data, at * 4, rim) ? 1 : 0
   const solid = new Uint8Array(size)
   for (let at = 0; at < size; at++)
     solid[at] = pale[at] && beside(at, width, height).every((n) => pale[n]) ? 1 : 0
@@ -162,10 +174,13 @@ function pageShare({ width, data }: Pixels, window: Window): number {
  */
 export function findWornEdges(pixels: Pixels): Window | null {
   const { width, height } = pixels
-  const paper = paperFromEdges(pixels)
-  if (!reachesIn(paper, width, height)) return null
-  const window = largestClear(paper, width, height)
-  return window && pageShare(pixels, window) <= PAINTED_ON_PAPER ? window : null
+  for (const rim of RIMS) {
+    const paper = paperFromEdges(pixels, rim)
+    if (!reachesIn(paper, width, height)) return null
+    const window = largestClear(paper, width, height)
+    if (window) return pageShare(pixels, window) <= PAINTED_ON_PAPER ? window : null
+  }
+  return null
 }
 
 /** The window of a take's picture the game's version is cut from; null when it is not cut (no rim, or the person kept the edges). */

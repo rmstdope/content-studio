@@ -4,6 +4,8 @@ import { findWornEdges, KEEP_AT_LEAST, trimOf } from './wornEdges'
 
 const PAPER: [number, number, number] = [236, 226, 204]
 const PAINT: [number, number, number] = [60, 90, 50]
+/** A worn rim that is not near white, as much of a take's is. */
+const DIM: [number, number, number] = [222, 216, 204]
 /** The paper a thing is painted on: pale, but darker than a worn rim. */
 const CREAM: [number, number, number] = [222, 214, 196]
 
@@ -52,11 +54,26 @@ describe('findWornEdges', () => {
     expect(cut).not.toBeNull()
     expect((cut.width * cut.height) / (320 * 180)).toBeGreaterThanOrEqual(KEEP_AT_LEAST)
     expect(Math.abs(cut.width / cut.height - 320 / 180)).toBeLessThan(0.02)
-    for (const [x, y] of [
-      [cut.x, cut.y],
-      [cut.x + cut.width - 1, cut.y + cut.height - 1],
-    ])
-      expect(picture.data[(y! * 320 + x!) * 4]).toBe(PAINT[0])
+    for (let y = cut.y; y < cut.y + cut.height; y++)
+      for (let x = cut.x; x < cut.x + cut.width; x++)
+        expect(picture.data[(y * 320 + x) * 4]).toBe(PAINT[0])
+  })
+
+  it('cuts a worn rim that is darker than near white', () => {
+    const picture = framed(320, 180, 0)
+    paint(picture, DIM, (x, y) => Math.min(x, y, 319 - x, 179 - y) < 6)
+    const cut = findWornEdges(picture)!
+    expect(cut).not.toBeNull()
+    expect(cut.x).toBeGreaterThanOrEqual(6)
+    expect(cut.y).toBeGreaterThanOrEqual(6)
+  })
+
+  it('cuts only the near-white rim when a paler part of the picture runs into it', () => {
+    const picture = framed(320, 180, 6)
+    paint(picture, DIM, (x, y) => y >= 6 && y < 80 && x > 60 && x < 260)
+    const cut = findWornEdges(picture)!
+    expect(cut).not.toBeNull()
+    expect(cut.y).toBeLessThanOrEqual(8)
   })
 
   it('keeps as much as it can, off the middle when one side is worn more', () => {
@@ -65,6 +82,7 @@ describe('findWornEdges', () => {
     const cut = findWornEdges(picture)!
     expect(cut.x).toBe(12)
     expect(cut.width).toBeGreaterThanOrEqual(300)
+    expect(Math.abs(cut.y - (180 - cut.height) / 2)).toBeLessThanOrEqual(1)
   })
 
   it('leaves a picture whose pale sky joins the rim and reaches deep', () => {

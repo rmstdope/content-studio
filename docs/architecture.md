@@ -1827,7 +1827,9 @@ be downloaded; while any are, all the waiting images wait for that one download)
 
 **Worn edges** (as-5cth; `core/wornEdges.ts`, `services/wornTrim.ts`). Before a take is upscaled and
 brought to the listed size, a thin worn rim is cut off it (`findWornEdges`). The rim is ragged and
-mostly in the corners, so it is followed pixel by pixel: near-white pixels joined to the picture's edge
+mostly in the corners, so it is followed pixel by pixel: paper-pale pixels joined to the picture's edge,
+looked for first as light as much worn paper is and, when that runs so deep that no window is left (a
+pale sky joined to the rim), near white only
 (a thread one pixel wide joins nothing, and specks within 2 px of the edge are no rim). The game gets
 the largest window of the picture's shape that holds none of them, as near the middle as it fits, and
 only when at least `KEEP_AT_LEAST` (80 %) of the picture stays; a portrait fading into the paper, or a
