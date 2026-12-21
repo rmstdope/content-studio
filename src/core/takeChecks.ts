@@ -1,0 +1,126 @@
+import { z } from 'zod'
+
+/**
+ * What the check found on a take: lettering (its text when the model could read it, else `true`),
+ * a frame or border, a page fold, and the things the description names that are not in the picture.
+ * A kind with nothing found is left out.
+ */
+export const FindingSchema = z.object({
+  lettering: z.union([z.string().min(1), z.literal(true)]).optional(),
+  frame: z.literal(true).optional(),
+  fold: z.literal(true).optional(),
+  missing: z.array(z.string().min(1)).min(1).optional(),
+})
+
+/** What the check found on a take. */
+export type Finding = z.infer<typeof FindingSchema>
+
+/** One find, as a page lists it. */
+export type Find =
+  | { kind: 'lettering'; text: string | null }
+  | { kind: 'frame' }
+  | { kind: 'fold' }
+  | { kind: 'missing'; things: string[] }
+
+/** A take's check as its view says it. */
+export type CheckView =
+  | { state: 'waiting' }
+  | { state: 'checking' }
+  | { state: 'failed'; message: string }
+  | { state: 'found'; finds: Find[]; waved: boolean }
+
+/** The amber line in Make takes while the checking model is not on this computer. */
+export const CHECKER_MISSING_LINE =
+  'Takes aren’t checked for lettering, frames and missing things: the checking model isn’t on this computer. Setup says how to download it.'
+
+/** The question the checking model is asked about a take made from `words`. */
+export function checkPrompt(words: string): string {
+  return [
+    'Look at this picture. It was painted from this description:',
+    `"""${words.trim()}"""`,
+    'Answer with one JSON object and nothing else, with these keys:',
+    '"lettering": the text written anywhere in the picture (signs, labels, captions) as a string, true if there is writing you cannot read, otherwise false;',
+    '"frame": true if the picture has a frame or a border round it, otherwise false;',
+    '"fold": true if the picture looks like an open book or has a fold or seam down the middle, otherwise false;',
+    '"missing": a list of the things the description names that you cannot see in the picture, each as the description names it, or an empty list.',
+  ].join('\n')
+}
+
+/** The finding in the model's answer, or null when there is no readable JSON object in it. */
+export function parseFinding(answer: string): Finding | null {
+  const start = answer.indexOf('{')
+  const end = answer.lastIndexOf('}')
+  if (start < 0 || end < start) return null
+  let raw: unknown
+  try {
+    raw = JSON.parse(answer.slice(start, end + 1))
+  } catch {
+    return null
+  }
+  const read = z
+    .object({
+      lettering: z.union([z.string(), z.boolean(), z.null()]).optional(),
+      frame: z.boolean().nullable().optional(),
+      fold: z.boolean().nullable().optional(),
+      missing: z.array(z.string()).nullable().optional(),
+    })
+    .safeParse(raw)
+  if (!read.success) return null
+  const { lettering, frame, fold, missing } = read.data
+  const text = typeof lettering === 'string' ? lettering.trim() : lettering
+  const things = (missing ?? []).map((m) => m.trim()).filter(Boolean)
+  return {
+    ...(text ? { lettering: text } : {}),
+    ...(frame ? { frame: true as const } : {}),
+    ...(fold ? { fold: true as const } : {}),
+    ...(things.length ? { missing: things } : {}),
+  }
+}
+
+/** The finds of a finding, in the order a page lists them: lettering, frame, fold, missing. */
+export function findsOf(finding: Finding): Find[] {
+  return [
+    ...(finding.lettering
+      ? [
+          {
+            kind: 'lettering' as const,
+            text: finding.lettering === true ? null : finding.lettering,
+          },
+        ]
+      : []),
+    ...(finding.frame ? [{ kind: 'frame' as const }] : []),
+    ...(finding.fold ? [{ kind: 'fold' as const }] : []),
+    ...(finding.missing?.length ? [{ kind: 'missing' as const, things: finding.missing }] : []),
+  ]
+}
+
+/** The chip on the small take for a find. */
+export function chipOf(find: Find): string {
+  return find.kind === 'missing' ? `missing ${find.things.length}` : find.kind
+}
+
+/** Things joined with commas and "and": "the egg, the feather and the rafter". */
+export function joinThings(things: readonly string[]): string {
+  return things.length < 2
+    ? (things[0] ?? '')
+    : `${things.slice(0, -1).join(', ')} and ${things[things.length - 1]}`
+}
+
+/** The line of the note under the picture for a find. */
+export function findLine(find: Find): string {
+  switch (find.kind) {
+    case 'lettering':
+      return find.text === null ? 'Lettering on the picture.' : `Lettering: “${find.text}”.`
+    case 'frame':
+      return 'A frame or border round the picture.'
+    case 'fold':
+      return 'A fold down the middle, like an open book.'
+    case 'missing':
+      return `Missing from the description: ${joinThings(find.things)}.`
+  }
+}
+
+/** The red sentence for a check that failed for `reason`. */
+export function checkFailedLine(reason: string): string {
+  return `This take couldn’t be checked: ${reason.trim().replace(/\.+$/, '')}.`
+}
