@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, it, test } from 'bun:test'
 import {
   foldLabel,
   matchBar,
@@ -6,6 +6,7 @@ import {
   matchMakingLine,
   matchOf,
   matchWord,
+  makeSeconds,
   rankTakes,
   takesMade,
   MATCH_CLOSE,
@@ -47,6 +48,12 @@ describe('takesMade', () => {
     expect(takesMade('small-sfx', 4, true)).toBe(12)
     expect(takesMade('small-sfx', 4, false)).toBe(4)
     expect(takesMade('open-1', 4, true)).toBe(4)
+  })
+})
+
+describe('makeSeconds', () => {
+  it('words the menu entries as the take figure gives them', () => {
+    expect([3, 6, 12, 24].map((takes) => makeSeconds(takes, 2))).toEqual([6, 12, 25, 50])
   })
 })
 

@@ -403,6 +403,8 @@ export interface EffectModelsView {
   projectModel: EffectModelId
   /** Whether uv, which runs the models, is on the PATH. */
   uv: boolean
+  /** Whether the matching model is here, so Small SFX makes more takes than are shown and puts them in order. */
+  matching?: boolean
   /** Each model: how much of it is on this computer, and whether its last effect failed. */
   models: { id: EffectModelId; download: ImageDownload; failed: boolean }[]
 }

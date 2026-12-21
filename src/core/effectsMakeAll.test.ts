@@ -10,6 +10,7 @@ import {
   leftOutLines,
   planMakeAll,
   runningLine,
+  makeAllPerEffect,
 } from './effectsMakeAll'
 
 function row(id: string, over: Partial<EffectRow> = {}): EffectRow {
@@ -150,5 +151,17 @@ describe('the words', () => {
     expect(both.before).toBe('Made 4 of 16 takes. 2 could not be made — ')
     expect(both.failed).toEqual(['thunder', 'rain'])
     expect(both.after).toBe(' say why. 10 were stopped.')
+  })
+})
+
+describe('Make all with the matching model', () => {
+  it('the button says how many are made when more than shown', () => {
+    expect(makeAllButton()).toBe('Make 4 takes each')
+    expect(makeAllButton(12)).toBe('Make 4 takes each · the best of 12')
+  })
+  it('Small SFX makes three for each shown, Open 1.0 and no matcher only what is asked', () => {
+    expect(makeAllPerEffect('small-sfx', true)).toBe(12)
+    expect(makeAllPerEffect('small-sfx', false)).toBe(4)
+    expect(makeAllPerEffect('open-1', true)).toBe(4)
   })
 })

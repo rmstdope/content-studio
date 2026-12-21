@@ -525,6 +525,7 @@ export function createEffectTakes({
       canMake: runnable.some(Boolean),
       projectModel,
       uv: hasUv(),
+      matching: matcher?.ready().ok === true,
       models: EFFECT_MODEL_IDS.map((model) => ({ id: model, ...states[model] })),
     }
   }

@@ -68,6 +68,15 @@ export function takesMade(model: EffectModelId, asked: number, extras: boolean):
   return model === 'small-sfx' && extras ? asked * SMALL_SFX_TAKES_PER_SHOWN : asked
 }
 
+/**
+ * About how long `takes` takes take, in whole seconds as a menu says them: exact under 15 s, then
+ * to the nearest 5 s (12 takes of 2 s are "about 25 s").
+ */
+export function makeSeconds(takes: number, secondsPerTake: number): number {
+  const seconds = takes * secondsPerTake
+  return seconds < 15 ? Math.round(seconds) : Math.round(seconds / 5) * 5
+}
+
 /** An effect's takes put in order: the shown ones, then the rest in the fold. */
 export interface Ranked<T> {
   shown: T[]
