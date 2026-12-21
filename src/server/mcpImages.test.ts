@@ -94,7 +94,13 @@ describe('an agent doing the Images steps through the MCP', () => {
   const settled = async () => {
     for (let i = 0; i < 200; i++) {
       const v = await read('/api/images/inn/takes')
-      if (!v.making.length && !v.takes.some((t: { look: string }) => t.look === 'bringing'))
+      const checking = (t: { check?: { state: string } }) =>
+        t.check?.state === 'waiting' || t.check?.state === 'checking'
+      if (
+        !v.making.length &&
+        !v.takes.some((t: { look: string }) => t.look === 'bringing') &&
+        !v.takes.some(checking)
+      )
         return v
       await new Promise((r) => setTimeout(r, 5))
     }

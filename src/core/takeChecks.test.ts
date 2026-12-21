@@ -34,6 +34,12 @@ describe('parseFinding', () => {
     })
   })
 
+  it('reads the words none, no and null as no lettering', () => {
+    for (const w of ['none', 'No', 'null', 'None.']) {
+      expect(parseFinding(`{"lettering":"${w}"}`)).toEqual({})
+    }
+  })
+
   it('reads no lettering, an empty string and false alike as none', () => {
     expect(parseFinding('{"lettering":null,"frame":false,"fold":false,"missing":[]}')).toEqual({})
     expect(parseFinding('{"lettering":""}')).toEqual({})

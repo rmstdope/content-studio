@@ -3,6 +3,7 @@ import { readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { fakePng } from '../services/imagesFake'
+import { createFakeChecker } from '../services/takeCheckerFake'
 import { createContext } from './context'
 import { startServer, studioRoutes } from './index'
 import { NOT_READABLE, READABLE } from './mcpReadable'
@@ -244,6 +245,7 @@ describe('the MCP endpoint and images', () => {
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
+    checker: createFakeChecker(),
     images: {
       ready: () => ({ ok: true }),
       installed: () => true,

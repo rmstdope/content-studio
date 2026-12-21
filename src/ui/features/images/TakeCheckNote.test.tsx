@@ -98,6 +98,21 @@ describe('the marks of the check on a take', () => {
     expect(chips.slice(1)).toEqual(['lettering', 'frame', 'fold', 'missing 3'])
   })
 
+  it('puts the chips last in the heading line', () => {
+    const now = { ...take(found()), isNew: true }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    cleanups.push(() => {
+      act(() => root.unmount())
+      container.remove()
+    })
+    act(() => root.render(createElement(TakeMarks, { take: now, kind: 'heading' })))
+    const chips = [...container.querySelectorAll('.chip')].map((c) => c.textContent)
+    expect(chips).toEqual(['new', 'lettering', 'frame', 'fold', 'missing 3'])
+    expect(container.lastElementChild?.textContent).toBe('missing 3')
+  })
+
   it('writes the note with a line for each find, in order, and the button with its hint', () => {
     const s = show(take(found()))
     expect(s.container.querySelector('.take-check b')?.textContent).toBe('The check found')
