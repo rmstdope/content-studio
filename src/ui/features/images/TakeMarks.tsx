@@ -52,8 +52,8 @@ export function TakeMarks({
         )}
         {take.copiedFrom && <span className="faint">{copiedFromThumb(take.copiedFrom.title)}</span>}
         {oldLook}
-        {found}
         {isNew}
+        {found}
       </>
     )
   }
@@ -61,7 +61,6 @@ export function TakeMarks({
     <>
       {isNew}
       {oldLook}
-      {found}
       {take.model && <span className="faint small">{imageModel(take.model).short}</span>}
       {earlier}
       {take.fineTunedFrom && (
@@ -74,6 +73,7 @@ export function TakeMarks({
           {copiedFromCaption(take.copiedFrom.title, take.copiedFrom.take)}
         </span>
       )}
+      {found}
     </>
   )
 }

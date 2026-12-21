@@ -63,17 +63,26 @@ export function parseFinding(answer: string): Finding | null {
   } catch {
     return null
   }
+  // A model sometimes answers a yes or no as the word in quotes.
+  const wordToBool = (v: unknown) =>
+    typeof v === 'string' && /^(true|false)$/i.test(v.trim()) ? /^true$/i.test(v.trim()) : v
+  const yesNo = z.preprocess(wordToBool, z.boolean().nullable().optional())
   const read = z
     .object({
-      lettering: z.union([z.string(), z.boolean(), z.null()]).optional(),
-      frame: z.boolean().nullable().optional(),
-      fold: z.boolean().nullable().optional(),
+      lettering: z.preprocess(wordToBool, z.union([z.string(), z.boolean(), z.null()])).optional(),
+      frame: yesNo,
+      fold: yesNo,
       missing: z.array(z.string()).nullable().optional(),
     })
     .safeParse(raw)
   if (!read.success) return null
   const { lettering, frame, fold, missing } = read.data
-  const text = typeof lettering === 'string' ? lettering.trim() : lettering
+  const text =
+    typeof lettering === 'string' && !/^(none|no|null|n\/a)\.?$/i.test(lettering.trim())
+      ? lettering.trim()
+      : typeof lettering === 'string'
+        ? ''
+        : lettering
   const things = (missing ?? []).map((m) => m.trim()).filter(Boolean)
   return {
     ...(text ? { lettering: text } : {}),
