@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ImageRow } from '../../../core/images'
 import type { ImageTakeView } from '../../../core/imageTakes'
 import { modelCaption } from '../../imagesText'
+import { GameEdge, TakeCaption } from './TakeEdges'
 
 /** Which of a take's pictures the Takes section shows: what the model made, or what the game gets. */
 export type Showing = 'model' | 'game'
@@ -96,13 +97,24 @@ export function TakePicture({
   if (showing === 'model') {
     return (
       <div className="look-side">
-        <img
-          className="image-take-picture"
-          src={modelSource(id, take)}
-          alt={`Take ${take.n}, what the model made`}
-          style={{ maxWidth: take.width, aspectRatio: `${take.width} / ${take.height}` }}
+        <GameEdge take={take} game={row}>
+          <img
+            className="image-take-picture"
+            src={modelSource(id, take)}
+            alt={`Take ${take.n}, what the model made`}
+            style={{ maxWidth: take.width, aspectRatio: `${take.width} / ${take.height}` }}
+          />
+        </GameEdge>
+        <TakeCaption
+          id={id}
+          take={take}
+          showing="model"
+          text={
+            take.edges?.state === 'cut'
+              ? `${take.width} × ${take.height}`
+              : modelCaption(take.width, take.height, take.cropped)
+          }
         />
-        <span className="faint small">{modelCaption(take.width, take.height, take.cropped)}</span>
       </div>
     )
   }
@@ -132,7 +144,12 @@ export function TakePicture({
           {game.src === null && game.message}
         </div>
       )}
-      <span className="faint small">{src ? `${size.width} × ${size.height}` : ''}</span>
+      <TakeCaption
+        id={id}
+        take={take}
+        showing="game"
+        text={src ? `${size.width} × ${size.height}` : ''}
+      />
     </div>
   )
 }

@@ -229,7 +229,7 @@ export function PatchFullScreen({
     scrollWithin(list.current?.querySelector<HTMLElement>('[data-picked]'), list.current)
   }, [state.pick, folded])
 
-  const space = take && (game ? gameSpace(take, view.game) : modelSpace(take))
+  const space = take && (game ? gameSpace(take, view.game, take.trim) : modelSpace(take))
   const imageTake =
     takesView.data && 'takes' in takesView.data
       ? takesView.data.takes.find((t) => t.n === take?.n)

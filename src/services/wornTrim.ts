@@ -18,10 +18,15 @@ const found = new Map<string, Window | null>()
  * has none worth cutting or cannot be read (also remembered, so a broken picture is not decoded on
  * every poll).
  */
-async function rimOf(root: string, id: string, n: number): Promise<Window | null | undefined> {
+async function rimOf(
+  root: string,
+  id: string,
+  n: number,
+  there = false,
+): Promise<Window | null | undefined> {
   const path = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${n}.png`)
   const file = Bun.file(path)
-  if (!(await file.exists())) return undefined
+  if (!there && !(await file.exists())) return undefined
   const key = `${path}\0${file.size}\0${file.lastModified}`
   if (found.has(key)) return found.get(key)
   let rim: Window | null = null
@@ -72,9 +77,11 @@ export async function rimOfTake(
   root: string,
   id: string,
   take: Pick<ImageBoardTake, 'n' | 'trim'>,
+  /** The caller has already seen the picture is there. */
+  there = false,
 ): Promise<Window | null> {
   if (take.trim !== undefined) return take.trim
-  return (await rimOf(root, id, take.n)) ?? null
+  return (await rimOf(root, id, take.n, there)) ?? null
 }
 
 /** The window take `n` of an image is cut to for the game, as the board says: null when it is not cut. */

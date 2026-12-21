@@ -1040,7 +1040,7 @@ export function createImageTakes({
       for (const take of board.takes) {
         if (!(await Bun.file(resolveInRoot(found.root, pictureOf(id, take.n))).exists())) continue
         if (chosen === take.n) inGame = take.n
-        const rim = await rimOfTake(found.root, id, take)
+        const rim = await rimOfTake(found.root, id, take, true)
         takes.push({
           n: take.n,
           width: take.width,
