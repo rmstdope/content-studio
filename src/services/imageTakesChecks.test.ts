@@ -47,19 +47,15 @@ function setup(
   // The upscaler waits its turn on the same GPU queue as the checks, as the real one does.
   const queue = createSerial()
   const fake = createFakeUpscaler()
-  const upscaled: string[] = []
+  const upscaled: number[] = []
   const takes = createImageTakes({
     generator,
     upscaler: {
-      upscale: (...asked) =>
-        queue.run(
-          GPU,
-          async () => {
-            upscaled.push(`${asked[1]}x`)
-            return fake.upscale(...asked)
-          },
-          { ahead: true },
-        ),
+      upscale: (...asked) => {
+        // Noted when asked, before its turn on the GPU comes.
+        upscaled.push(asked[1])
+        return queue.run(GPU, () => fake.upscale(...asked), { ahead: true })
+      },
     },
     upscalerDir: join(root, 'upscaler'),
     queue,
@@ -278,7 +274,7 @@ describe('checking takes', () => {
       },
     }
     // Past twice the take's own size, so bringing it needs the upscaler.
-    const { root, file, takes, settled } = setup('a low inn', checker, {
+    const { root, file, takes, settled, upscaled } = setup('a low inn', checker, {
       width: 2080,
       height: 1300,
     })
@@ -296,10 +292,13 @@ describe('checking takes', () => {
       await takes.view(file, 'inn')
       await new Promise((resolve) => setTimeout(resolve, 5))
     }
+    const before = upscaled.length
     expect(await takes.bringAll(file)).toEqual({ ok: true })
-    // Let the run reach the upscaler, which waits for the check's turn on the GPU.
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(takes.lookRun(file)?.running).toBe(true)
+    // The run holds the board's turn and asks the upscaler, which waits for the check's turn.
+    for (let i = 0; i < 300 && upscaled.length === before; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(upscaled.slice(before)).toEqual([4])
     release()
     for (let i = 0; i < 300 && takes.lookRun(file)?.running; i++) {
       await new Promise((resolve) => setTimeout(resolve, 5))

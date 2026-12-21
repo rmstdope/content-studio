@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { Finding } from '../core/takeChecks'
+import { GPU } from './gpu'
 import { createSerial } from './serial'
 import { createTakeChecks } from './takeChecks'
 import type { TakeChecker } from './takeChecker'
@@ -107,5 +108,24 @@ describe('createTakeChecks', () => {
     expect(asked).toEqual([])
     expect(checks.standing('/p/h.json', 'a', 1)).toBeNull()
     expect(checks.unavailable()).toBe('gone')
+  })
+
+  it('saves after its turn is given back, so a save may wait for the queue', async () => {
+    const queue = createSerial()
+    let saved = false
+    const checks = createTakeChecks({
+      checker: { ready: () => ({ ok: true }) },
+      queue,
+      look: async () => 'seen',
+      load: async () => 'take',
+      async save() {
+        await queue.run(GPU, async () => {})
+        saved = true
+      },
+    })
+    checks.schedule('/p/s.json', 'a', 1, true)
+    await settle()
+    expect(saved).toBe(true)
+    expect(checks.standing('/p/s.json', 'a', 1)).toBeNull()
   })
 })

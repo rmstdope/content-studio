@@ -31,9 +31,10 @@ interface Job {
 
 /**
  * Runs the checks one at a time on the GPU `queue`, each when its turn comes, taking the first take
- * of the list then (so a take made later goes before older ones). `load` gives what there is to look
- * at, inside the turn; `save` stores what was found, after it. The list and the standings are this studio's own: a `--dev`
- * reload forgets them, and the next read of a board puts its unchecked takes on the list again.
+ * of the list then (so a take made later goes before older ones). `load` gives what there is to
+ * look at, inside the turn; `save` stores what was found, after it. The list and the standings are
+ * this studio's own: a `--dev` reload forgets them, and the next read of a board puts its unchecked
+ * takes on the list again.
  */
 export function createTakeChecks<Source, Result>({
   checker,
