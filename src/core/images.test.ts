@@ -592,6 +592,31 @@ describe('the game’s look in the rows', () => {
     expect(named(was({ palette: [], colourDepth: '8-bit' }))).toContain('its palette')
     expect(named(null)).toContain('its look')
   })
+  it('expects a cut take to be brought with its edges cut, and names the change (as-5cth)', () => {
+    const cut = lookKey(lookOf(style), size, true)
+    const upToDate = row({
+      chosen: chosenAs(cut),
+      chosenCut: { [inn.id]: 1 },
+      takeLooks: { [inn.id]: [{ look: cut, cut: true }] },
+    })
+    expect(upToDate.acts[0]!.rows[0]!.looksOld).toBe(false)
+    expect(upToDate.lookNotice).toBeNull()
+    const old = row({
+      chosen: chosenAs(nowKey),
+      chosenCut: { [inn.id]: 1 },
+      takeLooks: { [inn.id]: [{ look: nowKey, cut: true }, nowKey] },
+    })
+    expect(old.acts[0]!.rows[0]!.looksOld).toBe(true)
+    expect(old.lookNotice).toEqual({
+      count: 1,
+      takesOnly: 0,
+      changed: ['worn edges are cut off'],
+    })
+    // a take that is not cut is expected as before
+    expect(
+      row({ chosen: chosenAs(nowKey), takeLooks: { [inn.id]: [nowKey] } }).lookNotice,
+    ).toBeNull()
+  })
   it('keeps an image whose takes wait for the upscaler out of the look notice', () => {
     const images = row({ takeWaiting: { [inn.id]: [2] }, upscalerMissing: [4] })
     expect(images.acts[0]!.rows[0]).toMatchObject({ looksOld: false, awaitsUpscaler: true })

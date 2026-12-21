@@ -627,9 +627,7 @@ export function createImageTakes({
     const cut = await changeBoard(found, async (board) => {
       const take = board.takes.find((t) => t.n === n)
       if (!take) return null
-      if (await lookForRim(found.root, found.id, take)) {
-        await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
-      }
+      await lookForRim(found.root, found.id, take)
       return trimOf(take)
     })
     return cut && 'ok' in cut ? null : cut

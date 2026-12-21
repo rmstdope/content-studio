@@ -31,9 +31,8 @@ import {
   type Project,
 } from '../core/project'
 import { resolveInRoot } from '../core/paths'
-import { readJson, readResource, writeOrRefuse } from './files'
-import { lookForRim } from './wornTrim'
-import { trimOf } from '../core/wornEdges'
+import { readJson, readResource } from './files'
+import { trimOfTake } from './wornTrim'
 import type { CutTakeLook } from '../core/images'
 import { gameFilePath } from './musicLists'
 import type { LookSize } from '../core/imageLook'
@@ -116,18 +115,6 @@ async function readTakeLooks(
   for (const { id, width, height, patches } of images) {
     const { board: read, marked: bringing } = await readImageBoard(root, id)
     const takes = read === 'missing' || read === 'invalid' ? [] : read.takes
-    // A take not yet looked at for a worn rim is looked at once and the answer kept (as-5cth).
-    if (read !== 'missing' && read !== 'invalid') {
-      let looked = false
-      for (const take of takes) looked = (await lookForRim(root, id, take)) || looked
-      if (looked) {
-        await writeOrRefuse(
-          root,
-          `${IMAGE_BOARD_DIR}/${id}.json`,
-          `${JSON.stringify(read, null, 2)}\n`,
-        ).catch(() => undefined)
-      }
-    }
     /** Notes what one take was brought to; `size` is its own, or that of the take it is painted on. */
     const note = (
       look: string | null,
@@ -157,7 +144,12 @@ async function readTakeLooks(
         const look = (await Bun.file(game).exists()) ? (take.look ?? null) : null
         if (lost && lost !== 'image') (gone[id] ??= []).push({ patch: lost.patch, look })
         const base = takes.find((t) => t.n === take.base)
-        note(look, base, onTheirWay.has(take.n), base !== undefined && trimOf(base) !== null)
+        note(
+          look,
+          base,
+          onTheirWay.has(take.n),
+          base !== undefined && (await trimOfTake(root, id, base)) !== null,
+        )
       }
     }
     const entry = chosen.read ? chosen.entries[id] : undefined
@@ -173,7 +165,7 @@ async function readTakeLooks(
       }
       // A version that is gone counts as never brought, so Bring all makes it again.
       const game = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.n}.game.png`)
-      const cut = trimOf(take) !== null
+      const cut = (await trimOfTake(root, id, take)) !== null
       if (cut && take.n === entry?.take) chosenCut[id] = take.n
       note(
         (await Bun.file(game).exists()) ? (take.look ?? null) : null,

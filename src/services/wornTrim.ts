@@ -10,10 +10,34 @@ import { decodePng } from './png'
 const IMAGE_TAKES_DIR = `${CACHE_DIR}/image-takes`
 const IMAGE_BOARD_DIR = `${CACHE_DIR}/images`
 
+/** What was found for a picture, by its file, size and time, so a poll never decodes one twice. */
+const found = new Map<string, Window | null>()
+
+/**
+ * The rim of a take's own picture, found once per picture and remembered in memory; null when it
+ * has none worth cutting or cannot be read (also remembered, so a broken picture is not decoded on
+ * every poll).
+ */
+async function rimOf(root: string, id: string, n: number): Promise<Window | null | undefined> {
+  const path = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${n}.png`)
+  const file = Bun.file(path)
+  if (!(await file.exists())) return undefined
+  const key = `${path}\0${file.size}\0${file.lastModified}`
+  if (found.has(key)) return found.get(key)
+  let rim: Window | null = null
+  try {
+    rim = findWornEdges(decodePng(await file.bytes()))
+  } catch {
+    rim = null
+  }
+  found.set(key, rim)
+  return rim
+}
+
 /**
  * Looks at a take's own picture for a worn rim and notes the answer on the board take (`trim`),
- * once: a take already looked at is left as it is. A take whose picture cannot be read stays
- * unlooked-at. Returns whether it changed the take.
+ * once: a take already looked at is left as it is, and a take whose picture is missing stays
+ * unlooked-at. Returns whether it changed the take. The board is the caller's to write.
  */
 export async function lookForRim(
   root: string,
@@ -21,15 +45,24 @@ export async function lookForRim(
   take: Pick<ImageBoardTake, 'n' | 'trim'>,
 ): Promise<boolean> {
   if (!wornEdgesCut.on || take.trim !== undefined) return false
-  try {
-    const bytes = await Bun.file(
-      resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.n}.png`),
-    ).bytes()
-    take.trim = findWornEdges(decodePng(bytes))
-    return true
-  } catch {
-    return false
-  }
+  const rim = await rimOf(root, id, take.n)
+  if (rim === undefined) return false
+  take.trim = rim
+  return true
+}
+
+/**
+ * The window a take is cut to for the game, looking at its picture when the board has not (and
+ * writing nothing): for reading the list, which must not write a board.
+ */
+export async function trimOfTake(
+  root: string,
+  id: string,
+  take: Pick<ImageBoardTake, 'n' | 'trim' | 'edges'>,
+): Promise<Window | null> {
+  if (!wornEdgesCut.on) return null
+  if (take.trim !== undefined || take.edges === 'kept') return trimOf(take)
+  return (await rimOf(root, id, take.n)) ?? null
 }
 
 /** The window take `n` of an image is cut to for the game, as the board says: null when it is not cut. */

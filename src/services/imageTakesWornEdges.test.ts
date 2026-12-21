@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { wornEdgesCut } from '../core/wornEdges'
@@ -9,7 +9,11 @@ import type { ImageGenerator } from './images'
 import { readImages } from './imageLists'
 import { createImageTakes } from './imageTakes'
 import { openProject } from './workspace'
-import { decodePng, encodePng } from './png'
+import { decodePng, encodePng, encodeTransparentPng } from './png'
+import { lookOf } from '../core/imageLook'
+import { StyleSchema } from '../core/images'
+import { makePatchGame, patchPictureOf } from './imagePatchGame'
+import { keyOnBase } from './wornTrim'
 import { createSerial } from './serial'
 import { createFakeUpscaler } from './upscalerFake'
 
@@ -181,3 +185,56 @@ describe('a picture already in the game with a worn rim', () => {
     expect(JSON.parse(s.read(LOCK)).inn.inputs.look.edges).toBe('cut')
   })
 })
+
+describe('a patch painted on a cut take', () => {
+  beforeAll(() => {
+    wornEdgesCut.on = true
+  })
+  afterAll(() => {
+    wornEdgesCut.on = false
+  })
+
+  it('is expected with the cut look, like its take', async () => {
+    const s = setup(0.04)
+    await s.made()
+    const key = JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })
+    expect(await keyOnBase(s.root, 'inn', 1, key)).toBe(cutKey(key))
+    expect(await keyOnBase(s.root, 'inn', 2, key)).toBe(key)
+    expect(await keyOnBase(s.root, 'inn', null, key)).toBe(key)
+    const plain = setup(0)
+    await plain.made()
+    expect(await keyOnBase(plain.root, 'inn', 1, key)).toBe(key)
+  })
+
+  it('is made from the cut picture, the same twice', async () => {
+    const s = setup(0.04)
+    await s.made()
+    const picture = join(s.root, patchPictureOf('inn', 'p', 1))
+    mkdirSync(join(picture, '..'), { recursive: true })
+    const patch = picture_(256, 160)
+    writeFileSync(picture, encodeTransparentPng(patch))
+    const where = { root: s.root, image: 'inn', patch: 'p', base: 1, n: 1 }
+    const look = lookOf(StyleSchema.parse({ look: 'painted', palette: [] }))
+    const maker = { look, upscaler: createFakeUpscaler() }
+    const size = { width: 320, height: 200 }
+    const one = await makePatchGame(where, maker, size)
+    const two = await makePatchGame(where, maker, size)
+    if ('error' in one || 'error' in two) throw new Error('not made')
+    expect(Buffer.from(one).equals(Buffer.from(two))).toBe(true)
+    expect(decodePng(one)).toMatchObject(size)
+    wornEdgesCut.on = false
+    const uncut = await makePatchGame(where, maker, size)
+    wornEdgesCut.on = true
+    if ('error' in uncut) throw new Error('not made')
+    expect(Buffer.from(one).equals(Buffer.from(uncut))).toBe(false)
+  })
+})
+
+/** A patch picture: a red square near the middle of a transparent picture. */
+function picture_(width: number, height: number): Pixels {
+  const data = new Uint8Array(width * height * 4)
+  for (let y = 60; y < 100; y++) {
+    for (let x = 100; x < 160; x++) data.set([220, 20, 20, 255], (y * width + x) * 4)
+  }
+  return { width, height, data }
+}
