@@ -17,8 +17,9 @@ export function tag(text: string): string {
 /**
  * Where a take's game's version is, or null while it has none to show (being brought to the look,
  * never brought to it, or the style cannot be used). The look, whether its worn edges are cut or
- * kept and the count of saved choices are in the address: the picture at it changes with them, and a browser keeps what it loaded at an
- * address. `current` is the picture the game has now, for the chosen take.
+ * kept and the count of saved choices are in the address: the picture at it changes with them, and
+ * a browser keeps what it loaded at an address. `current` is the picture the game has now, for the
+ * chosen take.
  */
 export function gameSource(
   id: string,
