@@ -1,9 +1,8 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { describe, expect, it } from 'bun:test'
 import { existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { setImageAreaBox, setImageEffects } from './imageEdits'
-import { wornEdgesCut } from '../core/wornEdges'
 import { cutKey } from '../core/imageLook'
 import type { Pixels } from '../core/imagePixels'
 import type { ImageGenerator } from './images'
@@ -92,13 +91,6 @@ function setup(rim: number, extra: object = {}) {
 }
 
 describe('a take with a worn rim', () => {
-  beforeAll(() => {
-    wornEdgesCut.on = true
-  })
-  afterAll(() => {
-    wornEdgesCut.on = false
-  })
-
   it('has the rim cut off its game version, and its look says so', async () => {
     const s = setup(0.04)
     await s.made()
@@ -121,29 +113,9 @@ describe('a take with a worn rim', () => {
     const take = s.board().takes[0]
     expect(take.look).toBe(cutKey(JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })))
   })
-
-  it('is not cut when the switch is off', async () => {
-    wornEdgesCut.on = false
-    try {
-      const s = setup(0.04)
-      await s.made()
-      const take = s.board().takes[0]
-      expect(take.trim).toBeUndefined()
-      expect(JSON.parse(take.look).e).toBeUndefined()
-    } finally {
-      wornEdgesCut.on = true
-    }
-  })
 })
 
 describe('a take without a rim', () => {
-  beforeAll(() => {
-    wornEdgesCut.on = true
-  })
-  afterAll(() => {
-    wornEdgesCut.on = false
-  })
-
   it('is looked at once, found to have none, and brought as before', async () => {
     const s = setup(0)
     await s.made()
@@ -154,13 +126,6 @@ describe('a take without a rim', () => {
 })
 
 describe('a picture already in the game with a worn rim', () => {
-  beforeAll(() => {
-    wornEdgesCut.on = false
-  })
-  afterAll(() => {
-    wornEdgesCut.on = false
-  })
-
   it('has the old look until Bring all, which cuts it', async () => {
     const s = setup(0.04)
     await s.made()
@@ -170,8 +135,13 @@ describe('a picture already in the game with a worn rim', () => {
       if (!opened.ok) throw new Error('project')
       return (await readImages(s.root, opened.project, []))!
     }
-    expect((await summary()).lookNotice).toBeNull()
-    wornEdgesCut.on = true
+    // Put the game back as an earlier studio left it: made before the rim was cut.
+    const lock = JSON.parse(s.read(LOCK))
+    delete lock.inn.inputs.look.edges
+    writeFileSync(join(s.root, LOCK), JSON.stringify(lock, null, 2))
+    const board = s.board()
+    board.takes[0].look = JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })
+    writeFileSync(join(s.root, 'content-studio/cache/images/inn.json'), JSON.stringify(board))
     const before = await summary()
     expect(before.acts[0]!.rows[0]!.looksOld).toBe(true)
     expect(before.lookNotice?.changed).toEqual(['worn edges are cut off'])
@@ -188,13 +158,6 @@ describe('a picture already in the game with a worn rim', () => {
 })
 
 describe('a patch painted on a cut take', () => {
-  beforeAll(() => {
-    wornEdgesCut.on = true
-  })
-  afterAll(() => {
-    wornEdgesCut.on = false
-  })
-
   it('is expected with the cut look, like its take', async () => {
     const s = setup(0.04)
     await s.made()
@@ -223,9 +186,8 @@ describe('a patch painted on a cut take', () => {
     if ('error' in one || 'error' in two) throw new Error('not made')
     expect(Buffer.from(one).equals(Buffer.from(two))).toBe(true)
     expect(decodePng(one)).toMatchObject(size)
-    wornEdgesCut.on = false
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
     const uncut = await makePatchGame(where, maker, size)
-    wornEdgesCut.on = true
     if ('error' in uncut) throw new Error('not made')
     expect(Buffer.from(one).equals(Buffer.from(uncut))).toBe(false)
   })
@@ -241,12 +203,6 @@ function picture_(width: number, height: number): Pixels {
 }
 
 describe('keeping the edges of a take and cutting them off again (as-2pnx)', () => {
-  beforeAll(() => {
-    wornEdgesCut.on = true
-  })
-  afterAll(() => {
-    wornEdgesCut.on = false
-  })
   const uncut = JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })
   const gamePixel = (root: string) =>
     decodePng(
@@ -380,5 +336,24 @@ describe('keeping the edges of a take and cutting them off again (as-2pnx)', () 
     expect(
       readFileSync(join(s.root, 'content-studio/cache/image-takes/inn/1.game.png')).equals(game),
     ).toBe(true)
+  })
+})
+
+describe("what the Make tab is told of a take's edges (as-ytjr)", () => {
+  const edgesOf = async (s: ReturnType<typeof setup>) => {
+    const view = await s.takes.view(s.file, 'inn')
+    if (!view || !('ok' in view) || !view.ok) throw new Error('view')
+    return view.takes[0]!.edges
+  }
+
+  it('says cut with the window, kept after Keep the edges, and nothing without a rim', async () => {
+    const s = setup(0.04)
+    await s.made()
+    expect(await edgesOf(s)).toMatchObject({ state: 'cut', window: { x: expect.any(Number) } })
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await edgesOf(s)).toMatchObject({ state: 'kept', window: { width: expect.any(Number) } })
+    const plain = setup(0)
+    await plain.made()
+    expect(await edgesOf(plain)).toBeUndefined()
   })
 })

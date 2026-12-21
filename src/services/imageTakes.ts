@@ -15,7 +15,7 @@ import { planImagesMakeAll, TAKES_EACH } from '../core/imagesMakeAll'
 import { bringToLook, cropPixels, isCropped } from '../core/imagePixels'
 import { cutKey } from '../core/imageLook'
 import { trimOf } from '../core/wornEdges'
-import { keyOnBase, lookForRim } from './wornTrim'
+import { keyOnBase, lookForRim, rimOfTake } from './wornTrim'
 import {
   ImageBoardSchema,
   ImageManifestSchema,
@@ -1040,6 +1040,7 @@ export function createImageTakes({
       for (const take of board.takes) {
         if (!(await Bun.file(resolveInRoot(found.root, pictureOf(id, take.n))).exists())) continue
         if (chosen === take.n) inGame = take.n
+        const rim = await rimOfTake(found.root, id, take)
         takes.push({
           n: take.n,
           width: take.width,
@@ -1060,6 +1061,12 @@ export function createImageTakes({
             dir: upscalerDir,
           }),
           cropped: isCropped(take, found.row),
+          ...(rim && {
+            edges: {
+              state: take.edges === 'kept' ? ('kept' as const) : ('cut' as const),
+              window: rim,
+            },
+          }),
           ...checkField(checkOf(projectFile, id, take, checkerOff)),
           ...(take.fineTunedFrom ? { fineTunedFrom: take.fineTunedFrom } : {}),
           ...(take.copiedFrom

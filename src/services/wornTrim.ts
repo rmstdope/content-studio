@@ -2,7 +2,7 @@ import { CACHE_DIR } from '../core/project'
 import { ImageBoardSchema, type ImageBoardTake } from '../core/imageTakes'
 import type { Window } from '../core/imagePixels'
 import { resolveInRoot } from '../core/paths'
-import { findWornEdges, trimOf, wornEdgesCut } from '../core/wornEdges'
+import { findWornEdges, trimOf } from '../core/wornEdges'
 import { cutKey } from '../core/imageLook'
 import { decodePng } from './png'
 
@@ -44,7 +44,7 @@ export async function lookForRim(
   id: string,
   take: Pick<ImageBoardTake, 'n' | 'trim'>,
 ): Promise<boolean> {
-  if (!wornEdgesCut.on || take.trim !== undefined) return false
+  if (take.trim !== undefined) return false
   const rim = await rimOf(root, id, take.n)
   if (rim === undefined) return false
   take.trim = rim
@@ -60,14 +60,25 @@ export async function trimOfTake(
   id: string,
   take: Pick<ImageBoardTake, 'n' | 'trim' | 'edges'>,
 ): Promise<Window | null> {
-  if (!wornEdgesCut.on) return null
   if (take.trim !== undefined || take.edges === 'kept') return trimOf(take)
+  return (await rimOf(root, id, take.n)) ?? null
+}
+
+/**
+ * The worn rim of a take's picture whether or not the person kept it: for the Make tab, which
+ * shows the cut or the kept edges. Null when the take has no rim worth cutting.
+ */
+export async function rimOfTake(
+  root: string,
+  id: string,
+  take: Pick<ImageBoardTake, 'n' | 'trim'>,
+): Promise<Window | null> {
+  if (take.trim !== undefined) return take.trim
   return (await rimOf(root, id, take.n)) ?? null
 }
 
 /** The window take `n` of an image is cut to for the game, as the board says: null when it is not cut. */
 export async function trimOfBoardTake(root: string, id: string, n: number): Promise<Window | null> {
-  if (!wornEdgesCut.on) return null
   try {
     const text = await Bun.file(resolveInRoot(root, `${IMAGE_BOARD_DIR}/${id}.json`)).text()
     const board = ImageBoardSchema.parse(JSON.parse(text))
