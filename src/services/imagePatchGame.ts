@@ -10,7 +10,7 @@ import {
   type PatchTake,
   type Stackable,
 } from '../core/imagePatches'
-import type { Pixels } from '../core/imagePixels'
+import { cropPixels, type Pixels } from '../core/imagePixels'
 import type { ImageRow, ManifestPatch } from '../core/images'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, type Problem } from '../core/project'
@@ -19,6 +19,7 @@ import { IMAGE_TAKES_DIR } from './imageLists'
 import { boardQueue } from './musicTakes'
 import { decodePng, encodeTransparentPng, pngSize, readablePng } from './png'
 import { enlargeFor, type Upscaler } from './upscaler'
+import { trimOfBoardTake } from './wornTrim'
 import type { ProjectFailure } from './workspace'
 
 /** The folder of a patch's takes: the studio's cache, never committed and never read by the game. */
@@ -129,7 +130,13 @@ export async function makePatchGame(
     return { error: 'missing' }
   }
   try {
-    const patchPixels = decodePng(picture)
+    let patchPixels = decodePng(picture)
+    // The patch lies on a take whose worn edges are cut off: it is cut the same way.
+    const cut = await trimOfBoardTake(root, image, base)
+    if (cut) {
+      take = cropPixels(take, cut)
+      patchPixels = cropPixels(patchPixels, cut)
+    }
     const sources = {
       take: await enlargeFor(upscaler, take, size),
       painted: await enlargeFor(upscaler, layerPatch(take, patchPixels), size),

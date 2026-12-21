@@ -1,3 +1,4 @@
+import { keyOnBase } from './wornTrim'
 import { chosenOf } from '../core/lockRead'
 import { rm } from 'node:fs/promises'
 import { timeKeyOfEdit } from '../core/takeTimes'
@@ -326,9 +327,10 @@ export function createImagePatches({
         upscaler,
       ).catch(refusalAnswer('bringing the patch take to the look failed', (sentence) => sentence))
       if ('ok' in made || 'error' in made) return
+      const brought = await keyOnBase(found.root, found.id, base, key)
       await changeBoard(found, (board) => {
         const take = board.takes.find((t) => t.n === n)
-        if (take) take.look = key
+        if (take) take.look = brought
       })
     } finally {
       engine.unmark(found.projectFile, found.engineId, n)
@@ -598,6 +600,8 @@ export function createImagePatches({
       const chosen = choice?.valid ? choice.n : undefined
       const stack = stackOf(image.row.patches, patch.id)
       const key = image.row.look.key
+        ? await keyOnBase(image.root, image.id, image.base, image.row.look.key)
+        : null
       const takes: PatchWorkView['takes'] = []
       for (const t of board.takes.filter((t) => t.base === image.base)) {
         takes.push({
@@ -940,8 +944,9 @@ export function createImagePatches({
           return { ok: false, message: found.row.look.error ?? "The game's look cannot be used." }
         }
         // The game gets the take brought to the look: the stored version, or made now when its look is old.
+        const wanted = await keyOnBase(found.root, id, take.base, key)
         const stored =
-          take.look === key
+          take.look === wanted
             ? await readablePng(resolveInRoot(found.root, patchGameOf(id, patch, n)))
             : null
         const where = { root: found.root, image: id, patch, base: take.base, n, under: take.under }
@@ -1017,7 +1022,7 @@ export function createImagePatches({
         board.chosen[String(take.base)] = n
         board.inGame[String(take.base)] = n
         take.seen = true
-        take.look = key
+        take.look = wanted
         return { ok: true }
       })
     },

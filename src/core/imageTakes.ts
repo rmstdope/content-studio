@@ -52,6 +52,21 @@ export const BoardTakeSchema = z.object({
   accepted: z.object({ words: z.string(), style: z.string() }).optional(),
   /** What the game's version was brought to (`lookKey`); absent until it is. */
   look: z.string().optional(),
+  /**
+   * The part of the model's picture that is not worn rim (`findWornEdges`), in its pixels; null: it
+   * has none worth cutting; absent: not looked at yet.
+   */
+  trim: z
+    .object({
+      x: z.number().int().nonnegative(),
+      y: z.number().int().nonnegative(),
+      width: z.number().int().positive(),
+      height: z.number().int().positive(),
+    })
+    .nullable()
+    .optional(),
+  /** The person pressed Keep the edges: the game gets the take with its rim. */
+  edges: z.literal('kept').optional(),
   /** It has been shown on the right once; a take that has not shows "new". */
   seen: z.boolean().default(false),
   /** When it was last in the game, as a count per board (`noteInGame`): the higher, the later. */

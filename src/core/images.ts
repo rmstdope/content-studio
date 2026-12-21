@@ -2,7 +2,15 @@ import type { Change } from './whatChanged'
 import { z } from 'zod'
 import { areaSpace, boxNow, MIN_AREA_SIZE, spotNow } from './areaSpace'
 import type { LookSize } from './imageLook'
-import { describeLook, lookChanges, lookKey, lookKeySize, lookOf, type Look } from './imageLook'
+import {
+  cutKey,
+  describeLook,
+  lookChanges,
+  lookKey,
+  lookKeySize,
+  lookOf,
+  type Look,
+} from './imageLook'
 import { weightsCommand, type UpscaleFactor } from './upscale'
 import {
   stackOf,
@@ -540,6 +548,8 @@ const LockLookSchema = z.object({
   dithering: z.enum(['flat', 'patterned', 'scattered']).optional(),
   width: z.number().optional(),
   height: z.number().optional(),
+  /** The worn edges were cut off the take first. */
+  edges: z.literal('cut').optional(),
 })
 
 /** One entry of `content-studio/images/lock.json`: the chosen take, and what it was made from in the clear. */
@@ -579,7 +589,7 @@ export const ImageLockSchema = z.record(
       ...(take !== undefined && { take }),
       ...(seed !== undefined && { seed }),
       ...(model !== undefined && { model }),
-      ...(lookFields && { look: lookKey(lookOf(lookFields), lookSize) }),
+      ...(lookFields && { look: lookKey(lookOf(lookFields), lookSize, look?.edges === 'cut') }),
       ...(at !== undefined && { at }),
     }
   }),
@@ -597,7 +607,14 @@ function lookFields(
   size: { width: number; height: number },
 ): z.infer<typeof LockLookSchema> | null {
   try {
-    const { w, h, c, d } = JSON.parse(key) as { w: unknown; h: unknown; c: unknown; d: unknown }
+    const { w, h, c, d, e } = JSON.parse(key) as {
+      w: unknown
+      h: unknown
+      c: unknown
+      d: unknown
+      e?: unknown
+    }
+    const edges = e === 1 ? ({ edges: 'cut' } as const) : {}
     const dithering = LockLookSchema.shape.dithering.safeParse(d).data
     const other =
       typeof w === 'number' && typeof h === 'number' && (w !== size.width || h !== size.height)
@@ -609,12 +626,12 @@ function lookFields(
           .split(',')
           .map((n) => Number(n).toString(16).padStart(2, '0'))
           .join('')}`
-      return { palette: c.map(hex), ...(dithering && { dithering }), ...other }
+      return { palette: c.map(hex), ...(dithering && { dithering }), ...other, ...edges }
     }
     if (c === 8 || c === 16) {
-      return { colourDepth: `${c}-bit`, ...(dithering && { dithering }), ...other }
+      return { colourDepth: `${c}-bit`, ...(dithering && { dithering }), ...other, ...edges }
     }
-    if (c === 'full') return { colourDepth: 'full', ...other }
+    if (c === 'full') return { colourDepth: 'full', ...other, ...edges }
   } catch {
     // not a key of ours
   }
@@ -1204,7 +1221,14 @@ export function resolveCompare(
 /** What differs in the looks the pictures were brought to and the look now, each named once, in a fixed order. */
 function lookChangeNames(pairs: [string | null, string][]): string[] {
   const names = new Set(pairs.flatMap(([then, now]) => lookChanges(then, now)))
-  const order = ['its palette', 'its colour depth', 'its dithering', "an image's size", 'its look']
+  const order = [
+    'its palette',
+    'its colour depth',
+    'its dithering',
+    "an image's size",
+    'worn edges are cut off',
+    'its look',
+  ]
   return order.filter((name) => names.has(name))
 }
 
@@ -1546,6 +1570,12 @@ export interface ImagesSummary {
   upscaleNotice: { count: number; download: string[] } | null
 }
 
+/** A take brought to a look whose worn edges are cut off, so its look is expected with the cut. */
+export interface CutTakeLook {
+  look: string | null
+  cut: true
+}
+
 /** What `summarizeImages` is given. */
 export interface ImagesInput {
   parts: { id: string; title: string }[]
@@ -1569,7 +1599,9 @@ export interface ImagesInput {
    * What each image's takes (whose model picture is there) were brought to, by image id; null for
    * never. A take never brought that needs the upscaler is in `takeWaiting` instead.
    */
-  takeLooks?: Record<string, (string | null)[]>
+  takeLooks?: Record<string, (string | null | CutTakeLook)[]>
+  /** The chosen take of each image, by image id, when its worn edges are cut off (the take's number). */
+  chosenCut?: Record<string, number>
   /** The upscaler weights the takes never brought of each image need, by image id (`takeLooks`). */
   takeWaiting?: Record<string, UpscaleFactor[]>
   /** The upscaler weights that are not on this computer. */
@@ -1707,12 +1739,23 @@ export function summarizeImages(input: ImagesInput): {
         : input.look
     const key = look ? lookKey(look, image) : null
     const reasons = made ? outOfDateReasons(madeFrom, made) : []
-    const thens: (string | null)[] = [
-      ...(made ? [made.look ?? null] : []),
-      ...(input.takeLooks?.[image.id] ?? []),
-    ].filter((then, at, all) => all.indexOf(then) === at)
-    const stale = key === null ? [] : thens.filter((then) => then !== key)
-    for (const then of stale) lookPairs.push([then, key!])
+    const cutKeyNow = key === null ? null : cutKey(key)
+    const chosenCut = made?.take !== undefined && input.chosenCut?.[image.id] === made.take
+    const thens: { then: string | null; now: string }[] =
+      key === null || cutKeyNow === null
+        ? []
+        : [
+            ...(made ? [{ then: made.look ?? null, now: chosenCut ? cutKeyNow : key }] : []),
+            ...(input.takeLooks?.[image.id] ?? []).map((entry) =>
+              typeof entry === 'object' && entry !== null
+                ? { then: entry.look, now: cutKeyNow }
+                : { then: entry, now: key },
+            ),
+          ].filter(
+            (t, at, all) => all.findIndex((o) => o.then === t.then && o.now === t.now) === at,
+          )
+    const stale = thens.filter((t) => t.then !== t.now)
+    for (const { then, now } of stale) lookPairs.push([then, now])
     // Bringing such a take needs the picture; one already brought to this look needs nothing.
     const lost = (input.patchPicturesGone?.[image.id] ?? []).filter(
       (gone) => key !== null && gone.look !== key,
@@ -1720,7 +1763,8 @@ export function summarizeImages(input: ImagesInput): {
     if (lost.length) unbrought.set(image.id, new Set(lost.map((gone) => gone.patch)))
     if (stale.length) oldIds.add(image.id)
     // The game's picture is old only when the chosen take is; another take alone does not make it so.
-    const pictureOld = key !== null && made !== undefined && (made.look ?? null) !== key
+    const pictureOld =
+      key !== null && made !== undefined && (made.look ?? null) !== (chosenCut ? cutKeyNow : key)
     if (pictureOld) pictureIds.add(image.id)
     const chosenGone = input.chosenPicturesGone?.[image.id]
     if (stale.length && (chosenGone === 'gone' || (chosenGone === 'unlisted' && pictureOld))) {

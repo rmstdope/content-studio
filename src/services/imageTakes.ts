@@ -12,7 +12,10 @@ import {
   type ImageModelState,
 } from '../core/imageModels'
 import { planImagesMakeAll, TAKES_EACH } from '../core/imagesMakeAll'
-import { bringToLook, isCropped } from '../core/imagePixels'
+import { bringToLook, cropPixels, isCropped } from '../core/imagePixels'
+import { cutKey } from '../core/imageLook'
+import { trimOf } from '../core/wornEdges'
+import { keyOnBase, lookForRim } from './wornTrim'
 import {
   ImageBoardSchema,
   ImageManifestSchema,
@@ -612,12 +615,38 @@ export function createImageTakes({
   }
 
   /**
+   * The window take `n` is cut to, looking for a rim first when the take has not been looked at.
+   * `own` is the take on a board the caller holds and writes itself; without it the board is
+   * changed here.
+   */
+  async function trimFor(found: Found, n: number, own?: ImageBoardTake) {
+    if (own) {
+      await lookForRim(found.root, found.id, own)
+      return trimOf(own)
+    }
+    const cut = await changeBoard(found, async (board) => {
+      const take = board.takes.find((t) => t.n === n)
+      if (!take) return null
+      await lookForRim(found.root, found.id, take)
+      return trimOf(take)
+    })
+    return cut && 'ok' in cut ? null : cut
+  }
+
+  /** What the game's version of `take` is brought to: the look, and with the worn edges cut off when they are. */
+  const takeKey = (key: string, take: ImageBoardTake) => (trimOf(take) ? cutKey(key) : key)
+
+  /**
    * The game's version of take `n`: the model's stored picture brought to the look, written beside
    * it. Returns the PNG, or the sentence saying why it could not be made ('missing' when the model's
    * picture is gone). It changes no board. A write that is refused is a `WriteRefused`, which the
    * caller answers.
    */
-  async function renderGame(found: Found, n: number): Promise<Uint8Array | { error: string }> {
+  async function renderGame(
+    found: Found,
+    n: number,
+    own?: ImageBoardTake,
+  ): Promise<Uint8Array | { error: string }> {
     if (!found.look) return { error: found.row.look.error ?? "The game's look cannot be used." }
     let source: Uint8Array
     try {
@@ -629,7 +658,10 @@ export function createImageTakes({
     }
     let png: Uint8Array
     try {
-      const picture = await enlargeFor(upscaler, decodePng(source), found.row)
+      // The worn rim is cut off first, so the game's picture is edge to edge (as-5cth).
+      const cut = await trimFor(found, n, own)
+      const whole = decodePng(source)
+      const picture = await enlargeFor(upscaler, cut ? cropPixels(whole, cut) : whole, found.row)
       png = encodePng(bringToLook(picture, found.look, found.row))
     } catch (error) {
       return { error: describeFailure(error) }
@@ -649,7 +681,7 @@ export function createImageTakes({
       if ('ok' in made || 'error' in made) return
       await changeBoard(found, (board) => {
         const take = board.takes.find((t) => t.n === n)
-        if (take) take.look = key
+        if (take) take.look = takeKey(key, take)
       })
     } finally {
       engine.unmark(found.projectFile, found.id, n)
@@ -763,7 +795,8 @@ export function createImageTakes({
           const there = await Bun.file(
             resolveInRoot(found.root, patchGameOf(found.id, patch.id, take.n)),
           ).exists()
-          if (take.look === key && there) continue
+          const wanted = await keyOnBase(found.root, found.id, take.base, key)
+          if (take.look === wanted && there) continue
           const made = await renderPatchGame(
             {
               root: found.root,
@@ -797,7 +830,7 @@ export function createImageTakes({
                 : `its patch "${patch.title}" ${made.error}`
             continue
           }
-          take.look = key
+          take.look = wanted
         }
         return problem
       }
@@ -839,8 +872,9 @@ export function createImageTakes({
             const exists = await Bun.file(resolveInRoot(found.root, pictureOf(id, take.n))).exists()
             if (!exists && take.n !== chosen?.take) continue
             const there = await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists()
-            if (take.look === key && there && take.n !== chosen?.take) continue
-            const made = await renderGame(found, take.n).catch(
+            if (exists) await lookForRim(found.root, id, take)
+            if (take.look === takeKey(key, take) && there && take.n !== chosen?.take) continue
+            const made = await renderGame(found, take.n, take).catch(
               refusalAnswer('bringing the take to the look failed', (sentence) => `${sentence}.`),
             )
             if ('ok' in made) {
@@ -851,17 +885,19 @@ export function createImageTakes({
               failure ??= made.error
               continue
             }
-            take.look = key
+            take.look = takeKey(key, take)
             if (take.n === chosen?.take) chosenPng = made
           }
           await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
           if (failure) return failure
           const patchFailure = await bringPatches(found, key, chosen?.take)
-          if (chosen && chosen.look !== key) {
+          const chosenTake = board.takes.find((t) => t.n === chosen?.take)
+          const chosenKey = chosenTake ? takeKey(key, chosenTake) : key
+          if (chosen && chosen.look !== chosenKey) {
             if (!chosenPng) return 'missing'
             const answer = await publish(found, chosenPng, (previous) =>
               // The look holds the size the picture now has, so a changed size is settled with it.
-              previous && previous.look !== key ? { ...previous, look: key } : null,
+              previous && previous.look !== chosenKey ? { ...previous, look: chosenKey } : null,
             )
             if (!answer.ok) return answer.message
           } else if (chosen) {
@@ -1240,11 +1276,13 @@ export function createImageTakes({
         if (!key)
           return { ok: false, message: found.row.look.error ?? "The game's look cannot be used." }
         // The game gets the take brought to the look: the stored version, or made now when its look is old.
+        const rimNoted = await lookForRim(found.root, id, take)
+        const wanted = takeKey(key, take)
         const stored =
-          take.look === key ? await readablePng(resolveInRoot(found.root, gameOf(id, n))) : null
+          take.look === wanted ? await readablePng(resolveInRoot(found.root, gameOf(id, n))) : null
         const png =
           stored ??
-          (await renderGame(found, n).catch(
+          (await renderGame(found, n, take).catch(
             refusalAnswer(
               'bringing the take to the look failed',
               (sentence) => `Take ${n} could not be brought to the game's look: ${sentence}.`,
@@ -1268,7 +1306,7 @@ export function createImageTakes({
         const unsaved = await saveAccept(found, board, (await lockNow(found, []))?.[id])
         if (unsaved) return unsaved
         const answer = await publish(found, png, (previous) =>
-          previous?.take === n && previous.look === key
+          previous?.take === n && previous.look === wanted
             ? null
             : {
                 // A copy was not made from this image's words: it is as current as the image now.
@@ -1276,15 +1314,15 @@ export function createImageTakes({
                 take: take.n,
                 seed: take.seed,
                 model: take.model,
-                look: key,
+                look: wanted,
                 at: new Date(now()).toISOString(),
               },
         )
         if (!answer.ok) return answer
         const arrived = noteInGame(board.takes, n)
-        if (!take.seen || take.look !== key) {
+        if (!take.seen || take.look !== wanted || rimNoted) {
           take.seen = true
-          take.look = key
+          take.look = wanted
           await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
         } else if (arrived) await saveNote(found, board)
         return { ok: true }

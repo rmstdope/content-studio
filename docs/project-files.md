@@ -709,13 +709,14 @@ the inputs are compared as they are. `inputs` holds:
 - `look`: what the picture was brought to: `palette` when there is one, else `colourDepth`, and
   `dithering` unless full colour; `width` and `height` only when the picture was brought to another
   size than the entry's own, as when a take made before the game changed the image's size is chosen
-  after it. Absent for a picture never brought to a look.
+  after it; `edges: "cut"` when the take's worn edges were cut off before it was brought (as-5cth).
+  Absent for a picture never brought to a look.
 
 <!-- prettier-ignore -->
 ```json
 {
  "cellar-door": {"model":"klein","seed":7,"take":2,"inputs":{"text":"A heavy iron-banded door at the foot of a worn stair.","width":320,"height":200,"style":{"look":"Flat 16-colour pixel art","keepOut":"text, letters","part":null},"look":{"palette":["#0d0d1a","#1f1f3d"],"dithering":"patterned"}},"at":"2026-11-04T09:50:03.120Z"},
- "inn": {"model":"klein","seed":8,"take":1,"inputs":{"text":"A low timber inn at dusk.","width":320,"height":200,"look":{"colourDepth":"16-bit","dithering":"flat","width":640,"height":400}},"at":"2026-11-04T09:52:47.001Z"}
+ "inn": {"model":"klein","seed":8,"take":1,"inputs":{"text":"A low timber inn at dusk.","width":320,"height":200,"look":{"colourDepth":"16-bit","dithering":"flat","width":640,"height":400,"edges":"cut"}},"at":"2026-11-04T09:52:47.001Z"}
 }
 ```
 

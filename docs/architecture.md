@@ -1825,6 +1825,19 @@ needs are missing it says so with their download commands; once they are there i
 them to the game**, which is Bring all (that also takes these images, unless weights are still to
 be downloaded; while any are, all the waiting images wait for that one download). A take being upscaled now is not waiting unless its weights are missing.
 
+**Worn edges** (as-5cth; `core/wornEdges.ts`, `services/wornTrim.ts`). Before a take is upscaled and
+brought to the listed size, a thin paper-coloured rim is cut off it (`findWornEdges`): the same share
+of every side, so the shape is kept, and only when at least `KEEP_AT_LEAST` (80 %) of the picture stays
+(a portrait fading into the paper, an item painted on paper, is left as made). A take is looked at
+once, and the answer is kept on its board entry as `trim` (null: nothing to cut); `edges: "kept"` is
+the person's choice to keep the rim (`trimOf` is the window to cut, null for either). `renderGame` and
+`makePatchGame` crop by it, so a patch is cut as the take it lies on is. A cut take's look key carries
+`e: 1` (`lookKey`, `cutKey`), the lock's `inputs.look.edges` is `"cut"`, and a picture in the game with
+a rim is the old look (the notice names "worn edges are cut off") until Bring all, which cuts it.
+This is built in steps and the whole is switched on only with the last (`wornEdgesCut`, off): the
+route that keeps or cuts the edges, the moving of areas, spots and patches with the cut, and the Make
+tab's caption and button are as-2pnx and as-ytjr.
+
 **The notices' own reading** (as-op8g; `useImageNotices`, `LookNotice.tsx`, `GET /api/images/notices`,
 `ImageTakes.notices`; mockups `docs/ui/as-op8g-*.html`). The page does not take the two notices or
 the run from the project summary: `GET /api/images/notices` answers them as the disk is now
