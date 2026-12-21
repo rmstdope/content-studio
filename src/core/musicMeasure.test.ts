@@ -51,16 +51,53 @@ describe('judge', () => {
     expect(judge(fits)).toEqual([])
   })
 
-  it('marks a tempo more than 8% off the brief, half and double included', () => {
-    expect(judge({ ...fits, bpm: 112 })).toEqual(['tempo'])
-    expect(judge({ ...fits, bpm: 42 })).toEqual(['tempo'])
+  it('marks a tempo no folding of the measured one brings within 8% of the brief', () => {
     expect(judge({ ...fits, bpm: 90 })).toEqual([])
+    expect(judge({ ...fits, bpm: 100 })).toEqual(['tempo'])
+    expect(judge({ ...fits, bpm: 100 })).toEqual(['tempo'])
   })
 
-  it('marks a key that differs in tonic or mode, the relative key too', () => {
-    expect(judge({ ...fits, key: 'A minor' })).toEqual(['key'])
-    expect(judge({ ...fits, key: 'D minor' })).toEqual(['key'])
+  it('lets a measured tempo that is half, double, 3:2, 2:3, 4:3 or 3:4 of the brief pass', () => {
+    for (const bpm of [168, 42, 56, 126, 112.5, 63]) {
+      expect(judge({ ...fits, bpm })).toEqual([])
+    }
+    expect(judge({ ...fits, bpm: 168 * 1.1 })).toEqual(['tempo'])
+  })
+
+  it('marks a key outside the brief and its neighbours', () => {
     expect(judge({ ...fits, key: 'C# major' })).toEqual(['key'])
+    expect(judge({ ...fits, key: 'F major' })).toEqual(['key'])
+    expect(judge({ ...fits, key: 'E major' })).toEqual(['key'])
+  })
+
+  it('passes the seven neighbours of a major brief', () => {
+    for (const key of [
+      'D major',
+      'B minor',
+      'A major',
+      'F# minor',
+      'G major',
+      'E minor',
+      'D minor',
+    ]) {
+      expect(judge({ ...fits, key })).toEqual([])
+    }
+  })
+
+  it('passes the seven neighbours of a minor brief', () => {
+    const brief = { ...fits.brief, key: 'A minor' }
+    for (const key of [
+      'A minor',
+      'C major',
+      'E minor',
+      'G major',
+      'D minor',
+      'F major',
+      'A major',
+    ]) {
+      expect(judge({ ...fits, key, brief })).toEqual([])
+    }
+    expect(judge({ ...fits, key: 'B major', brief })).toEqual(['key'])
   })
 
   it('takes the same key spelled another way as the same', () => {
@@ -77,7 +114,7 @@ describe('judge', () => {
 
   it('marks a voice, an early end, clipping and a rough seam, in that order', () => {
     expect(
-      judge({ ...fits, voice: true, endsAt: 52, clipShare: 0.01, seamDb: 12, bpm: 112 }),
+      judge({ ...fits, voice: true, endsAt: 52, clipShare: 0.01, seamDb: 12, bpm: 100 }),
     ).toEqual(['tempo', 'voice', 'ends', 'clips', 'seam'])
   })
 
@@ -110,8 +147,8 @@ describe('factsLine', () => {
     expect(
       factsLine({
         ...fits,
-        bpm: 112,
-        key: 'A minor',
+        bpm: 100,
+        key: 'F major',
         voice: true,
         endsAt: 52,
         clipShare: 0.01,
@@ -119,7 +156,7 @@ describe('factsLine', () => {
         brief: { ...fits.brief, bpm: 84 },
       }),
     ).toBe(
-      '112 bpm, brief 84 · A minor, brief D major · a voice · ends at 0:52 of 1:30 · clips · rough seam',
+      '100 bpm, brief 84 · F major, brief D major · a voice · ends at 0:52 of 1:30 · clips · rough seam',
     )
   })
 
@@ -141,8 +178,8 @@ describe('measureView', () => {
   it('has a chip per miss, with the measured value, and none once waved', () => {
     const bad = {
       ...fits,
-      bpm: 112,
-      key: 'A minor',
+      bpm: 100,
+      key: 'F major',
       voice: true,
       endsAt: 52,
       clipShare: 0.01,
@@ -151,7 +188,7 @@ describe('measureView', () => {
     const view = measureView({ measure: bad, waved: false })
     expect(view).toMatchObject({
       state: 'measured',
-      chips: ['112 bpm', 'A minor', 'voice', 'ends 0:52', 'clips', 'rough seam'],
+      chips: ['100 bpm', 'F major', 'voice', 'ends 0:52', 'clips', 'rough seam'],
       fit: 6,
       waved: false,
     })
