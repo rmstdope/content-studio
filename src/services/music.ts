@@ -10,6 +10,7 @@ import {
   type MusicFamily,
   type MusicModelId,
 } from '../core/musicModels'
+import { musicPrompt } from '../core/requestWording'
 import { createLineWorker } from './lineWorker'
 import type { Machine } from './setup'
 import { withStartingSound, type StartingSound } from './startingSound'
@@ -24,7 +25,7 @@ export interface MusicRequest {
   seed: number
   /** The music model to make it with. */
   model: MusicModelId
-  /** A sound effect, not music: the brief is sent as it is, with no "instrumental", tempo or key. */
+  /** A sound effect, not music: the brief is already worded and is sent as it is. */
   plain?: boolean
   /** The take to start from; absent for a take made from the brief alone. */
   like?: StartingSound
@@ -182,6 +183,7 @@ export function createAceStepWorker({
         const answer = await withStartingSound(like, (told) =>
           worker.request({
             ...request,
+            brief: musicPrompt('acestep', request),
             ...told,
             dit: musicModel(model).folders[0],
             lm: musicModel(model).folders[1],

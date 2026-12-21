@@ -4,6 +4,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { musicModel, type MusicModelId } from '../core/musicModels'
+import { musicPrompt } from '../core/requestWording'
 import { createLineWorker } from './lineWorker'
 import { withHome, type MusicGenerator, type MusicReady } from './music'
 import type { Machine } from './setup'
@@ -83,7 +84,7 @@ export function createStableAudioWorker({
   return {
     ready,
     installed: (model) => missingStableAudio(dir, model).length === 0,
-    async generate({ model, like, ...request }, signal) {
+    async generate({ model, like, plain, ...request }, signal) {
       const out = join(tmpdir(), `content-studio-music-${randomUUID()}.wav`)
       const stop = () => worker.close()
       signal?.addEventListener('abort', stop, { once: true })
@@ -92,6 +93,7 @@ export function createStableAudioWorker({
         const answer = await withStartingSound(like, (told) =>
           worker.request({
             ...request,
+            brief: plain ? request.brief : musicPrompt('stable-audio', request),
             ...told,
             model_dir: join(dir, musicModel(model).folders[0]!),
             small: model === 'shortest',

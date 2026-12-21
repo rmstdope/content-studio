@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import type { ImageDownload } from '../core/imageModels'
 import { effectModel, type EffectModelId } from '../core/effectModels'
 import { readWav, trimTrailingSilence, writeWav } from '../core/wav'
+import { effectPrompt } from '../core/requestWording'
 import { createLineWorker } from './lineWorker'
 import { HUB_DIR, hubDownload } from './hubCache'
 import type { MusicGenerator } from './music'
@@ -87,8 +88,8 @@ export function createEffectGenerator(
 
 /**
  * Stable Audio Open 1.0 for effects, on the Stable Audio worker the music uses (`music`, model
- * Short): the description goes as it is, not as instrumental music, and the take ends where its
- * sound ends. The worker is the music's, so the GPU is shared in the music's way.
+ * Short): the description is worded as a sound effect (`effectPrompt`), not as instrumental music,
+ * and the take ends where its sound ends. The worker is the music's, so the GPU is shared in the music's way.
  */
 export function createOpenEffects(music: MusicGenerator): ModelEffects {
   return {
@@ -109,7 +110,7 @@ export function createOpenEffects(music: MusicGenerator): ModelEffects {
       const take = await music.generate(
         {
           model: 'short',
-          brief: request.prompt,
+          brief: effectPrompt('open-1', request.prompt),
           kind: 'stinger',
           seconds: request.seconds,
           bpm: null,
@@ -178,9 +179,9 @@ export function createEffectsWorker({
       signal?.addEventListener('abort', stop, { once: true })
       try {
         if (signal?.aborted) throw new Error('The effects generator was stopped.')
-        const { loops: _loops, like, ...asked } = request
+        const { loops: _loops, prompt, like, ...asked } = request
         const answer = await withStartingSound(like, (told) =>
-          worker.request({ ...asked, ...told, out }),
+          worker.request({ ...asked, prompt: effectPrompt('small-sfx', prompt), ...told, out }),
         )
         const wav = trimTrailingSilence(readWav(new Uint8Array(await readFile(out))))
         return { wav: writeWav(wav), seed: Number(answer.seed) }

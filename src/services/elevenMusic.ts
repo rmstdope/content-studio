@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { musicPrompt } from '../core/requestWording'
 import { decodeClip } from './audio'
 import { createElevenLabsClient, type ElevenLabsClient } from './elevenlabs'
 import type { MusicGenerator, MusicReady } from './music'
@@ -25,8 +26,8 @@ async function decodeMp3(mp3: Uint8Array): Promise<Uint8Array> {
 }
 
 /**
- * Eleven Music as a music generator: each take is made in the cloud from the brief, with its tempo
- * and key added, as long as asked, and decoded to WAV so it is shaped as every take is. It is
+ * Eleven Music as a music generator: each take is made in the cloud from the brief, worded for it
+ * with its tempo and key (`musicPrompt`), as long as asked, and decoded to WAV so it is shaped as every take is. It is
  * installed and ready when the project has an ElevenLabs key (`apiKey`, read on every use); the
  * account's state is Setup's, and a take that fails says why. ElevenLabs takes no seed with a
  * prompt, so a take has none. `client` and `decode` are replaced in tests.
@@ -43,10 +44,10 @@ export function createElevenMusic({
   return {
     installed: async () => (await apiKey()) !== null,
     ready: async () => ((await apiKey()) !== null ? { ok: true } : NO_KEY),
-    async generate({ brief, bpm, key, seconds }, signal) {
+    async generate({ seconds, ...track }, signal) {
       const found = await apiKey()
       if (!found) throw new Error(NO_KEY.message)
-      const prompt = [brief, ...(bpm ? [`${bpm} BPM`] : []), ...(key ? [key] : [])].join(', ')
+      const prompt = musicPrompt('elevenlabs', track)
       const mp3 = await client(found).music({ prompt, lengthMs: seconds * 1000 }, signal)
       return { wav: await decode(mp3) }
     },
