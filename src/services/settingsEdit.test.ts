@@ -150,6 +150,19 @@ describe('what a setting affects', () => {
     })
   })
 
+  it('counts the lines not like their cast voice before and after', async () => {
+    const project = await recorded()
+    const lock = join(project, '..', 'content-studio/narration/act1.lock.json')
+    const entries = await Bun.file(lock).json()
+    entries.a.alike = 0.8
+    entries.b.alike = 0.6
+    await Bun.write(lock, JSON.stringify(entries))
+    expect(await settingEffect(project, 'narration.generate.minAlike', 0.85)).toEqual({
+      ok: true,
+      effect: { kind: 'lines', why: 'voice', after: 2, now: 1 },
+    })
+  })
+
   it('counts the scenes off their loudness before and after', async () => {
     const root = tempRepo({
       'content-studio.json': projectJson({

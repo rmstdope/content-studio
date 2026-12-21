@@ -60,6 +60,13 @@ function which(wording: ClipWording, tally: ClipTally, partLabel: string): strin
 /** "3 scenes will show as off their loudness" and its singular. */
 const offScenes = (count: number) => `${count === 1 ? 'its' : 'their'} loudness`
 
+/** What lines are said to be, by the check that would turn them weak. */
+const LINES_WHY = {
+  words: 'not heard well',
+  voice: 'not like their cast voice',
+  pace: 'too slow or too fast',
+}
+
 /** What the effect box says of the clips a setting puts out of date and brings back. */
 function clipWords(
   { wording, back, ...out }: Extract<SettingEffect, { kind: 'clips' }>,
@@ -96,7 +103,7 @@ export function effectWords(effect: SettingEffect, key: string, partLabel: strin
   if (effect.kind === 'lines') {
     return {
       tone: 'warm',
-      strong: `${plural(effect.after, 'line')} will show as not heard well`,
+      strong: `${plural(effect.after, 'line')} will show as ${LINES_WHY[effect.why ?? 'words']}`,
       rest: `, instead of ${effect.now} now. Nothing is made again; you choose what to record again.`,
     }
   }
@@ -118,7 +125,7 @@ export function savedWords(effect: SettingEffect): string {
     return said.join(' · ')
   }
   if (effect.kind === 'lines' && effect.after) {
-    return `Saved · ${plural(effect.after, 'line')} now not heard well`
+    return `Saved · ${plural(effect.after, 'line')} now ${LINES_WHY[effect.why ?? 'words']}`
   }
   if (effect.kind === 'scenes' && effect.after) {
     return `Saved · ${plural(effect.after, 'scene')} now off ${offScenes(effect.after)}`
