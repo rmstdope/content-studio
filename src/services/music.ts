@@ -25,7 +25,7 @@ export interface MusicRequest {
   seed: number
   /** The music model to make it with. */
   model: MusicModelId
-  /** A sound effect, not music: the brief is already worded and is sent as it is. */
+  /** A sound effect on the Stable Audio worker, not music: the brief is already worded and is sent as it is. */
   plain?: boolean
   /** The take to start from; absent for a take made from the brief alone. */
   like?: StartingSound
