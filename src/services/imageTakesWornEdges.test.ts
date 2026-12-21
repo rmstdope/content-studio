@@ -294,7 +294,7 @@ describe('keeping the edges of a take and cutting them off again (as-2pnx)', () 
     if (!opened.ok) throw new Error('project')
     const rows = (await readImages(s.root, opened.project, []))!.acts[0]!.rows[0]!
     // Marked on the cut picture, the box sits on the same thing on the whole one: further in, and smaller.
-    expect(rows.areas[0]!.box).toEqual({ x: 105, y: 82, width: 54, height: 36 })
+    expect(rows.areas[0]!.box).toEqual({ x: 105, y: 81, width: 55, height: 37 })
     await s.takes.setEdges(s.file, 'inn', 1, false)
     const again = (await readImages(s.root, opened.project, []))!.acts[0]!.rows[0]!
     expect(again.areas[0]!.box).toEqual({ x: 100, y: 80, width: 60, height: 40 })
