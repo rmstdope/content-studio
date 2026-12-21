@@ -272,11 +272,13 @@ describe('takes put in order by the matching model', () => {
       // Fresh on arrival, so only the polling asks again.
       { enabled: true, staleTime: Infinity },
     )
-    const pause = () => act(async () => void (await new Promise((r) => setTimeout(r, 1300))))
-    await pause()
+    const pause = (ms: number) =>
+      act(async () => void (await new Promise((r) => setTimeout(r, ms))))
+    // Waits for the answer rather than a set time, which a loaded machine can overrun.
+    for (let i = 0; i < 100 && text().includes('comparing…'); i++) await pause(100)
     expect(text()).not.toContain('comparing…')
     expect(text()).toContain('close')
-    await pause()
+    await pause(1300)
     expect(asked).toBe(1)
   })
 })
