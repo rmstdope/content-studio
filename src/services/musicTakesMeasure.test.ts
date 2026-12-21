@@ -185,7 +185,7 @@ describe('measuring the takes of a track', () => {
   })
 
   it('waves the marks away and takes that back, kept with the take', async () => {
-    const { meter } = meterOf([{ bpm: 100, key: 'D major', voice: false }])
+    const { meter } = meterOf([{ bpm: 100, key: 'F major', voice: false }])
     const { file, takes, settled, view } = setup(meter)
     await takes.make(file, 'hall', { count: 1 })
     const name = (await settled('hall')).takes[0]!.file
@@ -198,10 +198,19 @@ describe('measuring the takes of a track', () => {
     })
     expect(await takes.wave(file, 'hall', name, false)).toEqual({ ok: true })
     expect((await view('hall')).takes[0]!.measure).toMatchObject({
-      chips: ['100 bpm'],
+      chips: ['100 bpm', 'F major'],
       waved: false,
     })
     expect(await takes.wave(file, 'hall', 'nope.1.wav', true)).toMatchObject({ ok: false })
+  })
+
+  it('leaves a take with only its tempo off unmarked, with the tempo against the brief', async () => {
+    const { meter } = meterOf([{ bpm: 100, key: 'D major', voice: false }])
+    const { file, takes, settled } = setup(meter)
+    await takes.make(file, 'hall', { count: 1 })
+    const measure = (await settled('hall')).takes[0]!.measure
+    expect(measure).toMatchObject({ chips: [], fit: 0, marked: false })
+    expect(measure && 'facts' in measure && measure.facts).toStartWith('100 bpm, brief 84 · ')
   })
 
   it('refuses to wave a take that is not measured', async () => {
@@ -222,7 +231,7 @@ describe('measuring the takes of a track', () => {
   })
 
   it('forgets a dropped take, and a moved take keeps its measure and its waving', async () => {
-    const { meter } = meterOf([{ bpm: 100, key: 'D major', voice: false }])
+    const { meter } = meterOf([{ bpm: 100, key: 'D major', voice: true }])
     const { file, takes, settled, view } = setup(meter)
     await takes.make(file, 'hall', { count: 2 })
     const done = await settled('hall')
