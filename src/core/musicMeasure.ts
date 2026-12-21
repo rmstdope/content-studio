@@ -1,6 +1,12 @@
 import { z } from 'zod'
 import { readWav, type Wav } from './wav'
 
+/** The classifier that hears a voice: the Audio Spectrogram Transformer on AudioSet (BSD-3-Clause). */
+export const METER_REPO = 'MIT/ast-finetuned-audioset-10-10-0.4593'
+
+/** The command that downloads the classifier, once. */
+export const METER_DOWNLOAD = `uvx --from huggingface_hub hf download ${METER_REPO}`
+
 /** A tempo further than this share from the brief's is a miss (half and double are far off). */
 export const TEMPO_TOLERANCE = 0.08
 
