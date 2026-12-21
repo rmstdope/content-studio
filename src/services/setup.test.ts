@@ -1,3 +1,4 @@
+import { MATCH_DOWNLOAD } from '../core/effectMatch'
 import { METER_DOWNLOAD } from '../core/musicMeasure'
 import { CHECKER_DOWNLOAD } from '../core/takeChecks'
 import { mkdirSync, readFileSync } from 'node:fs'
@@ -417,6 +418,34 @@ describe('checkSetup of the image models', () => {
     )
     expect(row.steps!.list.at(-1)!.commands).toEqual([METER_DOWNLOAD])
     expect((await run(true)).detail).not.toContain('measure takes')
+  })
+
+  it('tells the Sound-effect models row about the matching model without making it a problem', async () => {
+    const root = tempRepo({ 'content-studio.json': projectJson({}) })
+    const run = async (matcherReady: boolean) => {
+      const result = await checkSetup(
+        join(root, 'content-studio.json'),
+        credit,
+        mac,
+        {},
+        undefined,
+        noAccount,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        () => true,
+        () => true,
+        () => matcherReady,
+      )
+      if (!result.ok) throw new Error('expected checks')
+      return result.checks.find((c) => c.id === 'effectModels')!
+    }
+    const missing = await run(false)
+    expect(missing.notes?.join(' ')).toContain('The matching model is not on this computer.')
+    expect(missing.steps!.list.at(-1)!.commands).toEqual([MATCH_DOWNLOAD])
+    expect((await run(true)).notes).toBeUndefined()
   })
 
   it('finds which models are missing and whether mflux can run', async () => {

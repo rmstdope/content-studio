@@ -929,6 +929,23 @@ describe('the Sound-effect models row', () => {
     })
   })
 
+  it('stays ready without the matching model, and says what it is for and how to get it', () => {
+    const check = row({ ...effectFacts({}), matcherMissing: true })
+    expect(check.state).toBe('ok')
+    expect(check.notes).toEqual([
+      'Optional: puts takes in order, closest to the description first. The matching model is not on this computer.',
+    ])
+    expect(check.steps).toEqual({
+      list: [
+        {
+          parts: ['Download the matching model, once (about 0.8 GB):'],
+          commands: ['uvx --from huggingface_hub hf download laion/clap-htsat-unfused'],
+        },
+      ],
+      note: 'Then press Check again.',
+    })
+  })
+
   it('calls the other model missing optional, with its own three steps', () => {
     const check = row(effectFacts({ open: { download: 'absent' } }))
     expect(check).toMatchObject({
