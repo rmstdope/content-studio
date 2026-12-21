@@ -13,6 +13,7 @@ describe('server, retiring models', () => {
     'content-studio/narration/cast.json': { speakers: { narrator: { voice: 'v1' } } },
   })
   const server = startServer({
+    meter: null,
     projectFile: join(ownRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -63,6 +64,7 @@ describe('server, choosing the stages’ models', () => {
     },
   }
   const modelServer = startServer({
+    meter: null,
     projectFile: join(modelsRoot, 'content-studio.json'),
     port: 0,
     fish: slow,
@@ -221,6 +223,7 @@ describe('server, models while a line or an audition take is going on', () => {
     },
   }
   const lineServer = startServer({
+    meter: null,
     projectFile: join(lineRoot, 'content-studio.json'),
     port: 0,
     fish: slow,
@@ -284,6 +287,7 @@ describe('server, paid auditions in two languages', () => {
     'tts/act1/sv/script.json': [{ id: 'a', speaker: 'gran', text: 'Hej.' }],
   })
   const server = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish: {
@@ -330,6 +334,7 @@ describe('server, the Fish tier', () => {
     'content-studio/narration/cast.json': { speakers: { narrator: { voice: 'v1' } } },
   })
   const server = startServer({
+    meter: null,
     projectFile: join(ownRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -368,6 +373,7 @@ describe('server, the Fish tier', () => {
 describe('server, the take fade', () => {
   const ownRoot = tempRepo({ 'content-studio.json': projectJson() })
   const server = startServer({
+    meter: null,
     projectFile: join(ownRoot, 'content-studio.json'),
     port: 0,
     fish,

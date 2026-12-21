@@ -1,15 +1,10 @@
-import type { Finding } from '../core/takeChecks'
 import { GPU, gpuQueue, holdGpu } from './gpu'
 import type { Serial } from './serial'
-import type { TakeChecker } from './takeChecker'
 
 /** Where a take's check stands while it has no result stored. */
 export type CheckStanding = 'waiting' | 'checking' | { failed: string }
 
-/** A take to look at: its picture and the words it was made from, or null when it is gone or already checked. */
-export type CheckSource = { png: Uint8Array; words: string } | null
-
-/** The take checks of a studio: which wait, which run, which failed, and the order they run in. */
+/** The take checks of a studio (images', and music's measuring): which wait, which run, which failed, and the order they run in. */
 export interface TakeChecks {
   /** The standing of a take's check, or null when it has none (not scheduled, or done). */
   standing(projectFile: string, id: string, n: number): CheckStanding | null
@@ -36,20 +31,33 @@ interface Job {
 
 /**
  * Runs the checks one at a time on the GPU `queue`, each when its turn comes, taking the first take
- * of the list then (so a take made later goes before older ones). `load` gives a take's picture and
- * words, `save` stores what was found. The list and the standings are this studio's own: a `--dev`
+ * of the list then (so a take made later goes before older ones). `load` gives what there is to look at, `save` stores what was found. The list and the standings are this studio's own: a `--dev`
  * reload forgets them, and the next read of a board puts its unchecked takes on the list again.
  */
-export function createTakeChecks({
+export function createTakeChecks<Source, Result>({
   checker,
   queue = gpuQueue(),
+  hold = (job) => holdGpu('image', job),
+  look,
   load,
   save,
 }: {
-  checker: TakeChecker | undefined
+  /** What looks at takes, when there is one; takes are not scheduled while it is not ready. */
+  checker: { ready(): { ok: true } | { ok: false; message: string } } | undefined
   queue?: Serial
-  load: (projectFile: string, id: string, n: number) => Promise<CheckSource>
-  save: (projectFile: string, id: string, n: number, found: Finding, words: string) => Promise<void>
+  /** Wraps each look: the image check holds the GPU's memory; the music measuring holds nothing. */
+  hold?: <T>(job: () => Promise<T>) => Promise<T>
+  /** Looks at a loaded take. */
+  look: (source: Source) => Promise<Result>
+  /** What there is to look at for a take, or null when it is gone or already looked at. */
+  load: (projectFile: string, id: string, n: number) => Promise<Source | null>
+  save: (
+    projectFile: string,
+    id: string,
+    n: number,
+    result: Result,
+    source: Source,
+  ) => Promise<void>
 }): TakeChecks {
   const list: Job[] = []
   const standings = new Map<string, CheckStanding>()
@@ -63,8 +71,8 @@ export function createTakeChecks({
     try {
       const source = await load(job.projectFile, job.id, job.n)
       if (!source) return void standings.delete(key)
-      const found = await holdGpu('image', () => checker.check(source.png, source.words))
-      await save(job.projectFile, job.id, job.n, found, source.words)
+      const found = await hold(() => look(source))
+      await save(job.projectFile, job.id, job.n, found, source)
       standings.delete(key)
     } catch (error) {
       standings.set(key, { failed: error instanceof Error ? error.message : String(error) })

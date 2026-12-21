@@ -37,6 +37,7 @@ describe('an agent doing the Sound effects and Scenes steps through the MCP', ()
     'tts/act1/scenes.json': [{ id: 'store', title: 'Store', states: [], triggers: [] }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

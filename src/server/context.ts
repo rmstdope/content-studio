@@ -79,6 +79,8 @@ import { sharedUpscaler } from '../services/upscaler'
 import { createFakeUpscaler } from '../services/upscalerFake'
 import { sharedChecker } from '../services/takeChecker'
 import { createFakeChecker } from '../services/takeCheckerFake'
+import { sharedMeter } from '../services/musicMeter'
+import { createFakeMeter } from '../services/musicMeterFake'
 import { createWhisperWorker, type Transcriber } from '../services/transcriber'
 import { createVoiceWorker, type VoicePrinter } from '../services/voicePrint'
 import { castTakeFiles, createVoiceCheck, type VoiceCheck } from '../services/voiceCheck'
@@ -183,6 +185,7 @@ export function createContext({
   images,
   upscaler,
   checker,
+  meter,
   effects,
   sceneRender,
   sceneAudio,
@@ -226,8 +229,14 @@ export function createContext({
     health: effectHealth,
     ...(encode ? { encode } : {}),
   })
+  const musicMeter =
+    meter === null
+      ? undefined
+      : (meter ??
+        (process.env.CONTENT_STUDIO_FAKE_MUSIC === '1' ? createFakeMeter(1500) : sharedMeter()))
   const musicTakes = createMusicTakes({
     generator: musicGenerator,
+    meter: musicMeter,
     ...(encode ? { encode } : {}),
     // A paid take is a row of the spending record (its version 2).
     spent: async (file, take) => {
@@ -972,6 +981,7 @@ export function createContext({
     imageFineTunes,
     imageGenerator,
     takeChecker,
+    musicMeter,
     imageHealth,
     imagePatches,
     imageTakes,

@@ -227,6 +227,37 @@ export function useTrimTake(trackId: string) {
 }
 
 /**
+ * Says the marks of the measuring are not a problem for a take (`waved`), or takes that back, then
+ * reloads the track's takes.
+ */
+export function useWaveMusicTake(trackId: string) {
+  return useTakeAction<{ file: string; waved: boolean }, NonNullable<DropResult>>(
+    musicTakeMedium,
+    trackId,
+    () => ({
+      what: 'saving that the marks are not a problem',
+      request: ({ file, waved }) => ({
+        method: waved ? 'POST' : 'DELETE',
+        path: `/takes/${encodeURIComponent(file)}/wave`,
+      }),
+      tolerated: [409],
+    }),
+  )
+}
+
+/** Measures a take again after its measuring failed, then reloads the track's takes. */
+export function useMeasureMusicTakeAgain(trackId: string) {
+  return useTakeAction<string, NonNullable<DropResult>>(musicTakeMedium, trackId, () => ({
+    what: 'measuring the take again',
+    request: (file) => ({
+      method: 'POST',
+      path: `/takes/${encodeURIComponent(file)}/measure`,
+    }),
+    tolerated: [409],
+  }))
+}
+
+/**
  * Removes the music of a track the game no longer asks for, then reloads the project, whose
  * Music pages no longer show it.
  */

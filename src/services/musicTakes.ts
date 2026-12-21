@@ -3,6 +3,7 @@ import { rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   MUSIC_MODEL,
+  SEAM_SECONDS,
   generatedSeconds,
   peaks,
   shapeTake,
@@ -14,6 +15,7 @@ import {
   type MakingView,
   type MusicBoard,
   type MusicTakesView,
+  type TakeInputs,
   type TakeView,
 } from '../core/musicTake'
 import { chosenOf } from '../core/lockRead'
@@ -47,6 +49,9 @@ import {
   type Trim,
 } from '../core/musicTrim'
 import { readWav, writeWav } from '../core/wav'
+import { measureView, measureWav, type Measure, type MeasureView } from '../core/musicMeasure'
+import { createTakeChecks } from './takeChecks'
+import type { MusicMeter } from './musicMeter'
 import { ffmpegEncoder, type Encoder } from './audio'
 import {
   createTakeEngine,
@@ -279,6 +284,10 @@ export interface MusicTakes {
    * and nothing changes if that fails.
    */
   setFades(projectFile: string, id: string, name: string, fades: Fades | null): Promise<DropResult>
+  /** Says the marks of the measuring are not a problem for a take (`waved`), or takes that back. */
+  wave(projectFile: string, id: string, name: string, waved: boolean): Promise<DropResult>
+  /** Measures a take whose measuring failed again, before the takes waiting. */
+  measureAgain(projectFile: string, id: string, name: string): Promise<DropResult>
   /** Takes a take off the board and deletes its file; the chosen take stays. */
   drop(projectFile: string, id: string, name: string): Promise<DropResult>
   /**
@@ -353,7 +362,13 @@ export function createMusicTakes({
   newSeed = () => Math.floor(Math.random() * 2 ** 31),
   encode = ffmpegEncoder,
   spent = () => undefined,
+  meter,
+  measureQueue = createSerial(),
 }: {
+  /** Measures every take after it is made; none, and takes are not measured. */
+  meter?: MusicMeter
+  /** The queue the measuring runs on, its own: it never holds the GPU. */
+  measureQueue?: Serial
   generator: MusicGenerator
   queue?: Serial
   now?: () => number
@@ -400,6 +415,59 @@ export function createMusicTakes({
     } catch {
       return null
     }
+  }
+
+  /** The measuring of takes: what a take is measured against, and where the figures are kept. */
+  const measures = createTakeChecks<{ path: string; inputs: TakeInputs }, Measure>({
+    checker: meter,
+    queue: measureQueue,
+    hold: (job) => job(),
+    async look({ path, inputs }) {
+      const analysis = await meter!.analyse(path)
+      const wav = readWav(new Uint8Array(await Bun.file(path).arrayBuffer()))
+      return {
+        ...analysis,
+        ...measureWav(wav, { kind: inputs.kind, blendSeconds: SEAM_SECONDS }),
+        brief: { bpm: inputs.bpm, key: inputs.key, seconds: inputs.seconds, kind: inputs.kind },
+      }
+    },
+    async load(projectFile, id, n) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('inputs' in found)) return null
+      const board = await readBoard(found.root, found.board)
+      if ('ok' in board) return null
+      const take = board.takes.find((t) => t.n === n)
+      if (!take || take.measure) return null
+      const path = takePath(found.root, found.folder, fileOf(take)).file
+      if (!(await Bun.file(path).exists())) return null
+      return { path, inputs: take.inputs }
+    },
+    async save(projectFile, id, n, measure) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('inputs' in found)) return
+      const saved = await changeBoard(projectFile, found, (board) => {
+        const take = board.takes.find((t) => t.n === n)
+        if (take) take.measure = measure
+      })
+      // A board that cannot be written is a failed measuring, not one to start over on every read.
+      if (saved && typeof saved === 'object' && 'ok' in saved && saved.ok === false) {
+        throw new Error('the take’s board could not be written')
+      }
+    },
+  })
+
+  /**
+   * How a take measures, for its view; none while the measuring tools are missing. A take with no
+   * result and no place on the list yet (made before measuring existed) is put on it.
+   */
+  function measureOf(projectFile: string, id: string, take: BoardTake): MeasureView {
+    if (take.measure) return measureView({ measure: take.measure, waved: take.waved === true })
+    let standing = measures.standing(projectFile, id, take.n)
+    if (standing === null) {
+      measures.schedule(projectFile, id, take.n, false)
+      standing = 'waiting'
+    }
+    return measureView({ standing: standing === 'checking' ? 'measuring' : standing })
   }
 
   async function resolve(projectFile: string, id: string) {
@@ -559,6 +627,8 @@ export function createMusicTakes({
             )
           },
         })
+        // Once it is on the board, so the measuring finds it; before the older takes waiting.
+        measures.schedule(projectFile, found.id, made.n, true)
       },
     })
   }
@@ -721,6 +791,8 @@ export function createMusicTakes({
         listed,
         [...listed, ...entries].flatMap((t) => (t.like ? [t.like] : [])),
       )
+      const meterOff = meter?.ready()
+      const measuring = meter !== undefined && meterOff?.ok === true
       for (const take of listed) {
         const path = takePath(root, folder, fileOf(take)).file
         const trimmable = inputs.kind === 'stinger' && !take.trim ? await scan(path) : null
@@ -741,6 +813,7 @@ export function createMusicTakes({
           }),
           ...(trimmable && { trimmable }),
           ...(take.fades && { fades: take.fades }),
+          ...(measuring && { measure: measureOf(projectFile, id, take) }),
         })
       }
       const split = engine.split(entries, takes)
@@ -775,6 +848,8 @@ export function createMusicTakes({
         generator: await generator.ready(here?.id ?? found.model),
         defaultModel: found.model,
         models,
+        ...(meterOff &&
+          !meterOff.ok && { meter: { ok: false as const, message: meterOff.message } }),
         takes,
         making,
         failed,
@@ -1001,9 +1076,34 @@ export function createMusicTakes({
         ),
       )
       if (!outcome || !('dropped' in outcome)) return outcome
+      measures.forget(projectFile, id, outcome.dropped.n)
       await rm(takePath(found.root, found.folder, fileOf(outcome.dropped)).file, {
         force: true,
       })
+      return { ok: true }
+    },
+
+    async wave(projectFile, id, name, waved) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('inputs' in found)) return found
+      return changeBoard(projectFile, found, (board): DropResult => {
+        const take = board.takes.find((t) => fileOf(t) === name)
+        if (!take) return { ok: false, message: 'That take is not on the board.' }
+        if (!take.measure) return { ok: false, message: 'That take has not been measured.' }
+        if (waved) take.waved = true
+        else delete take.waved
+        return { ok: true }
+      })
+    },
+
+    async measureAgain(projectFile, id, name) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('inputs' in found)) return found
+      const board = await readBoard(found.root, found.board)
+      if ('ok' in board) return board
+      const take = board.takes.find((t) => fileOf(t) === name)
+      if (!take) return { ok: false, message: 'That take is not on the board.' }
+      measures.again(projectFile, id, take.n)
       return { ok: true }
     },
 
@@ -1330,6 +1430,7 @@ export function createMusicTakes({
           )
           if (!written.ok) return written
           await rm(takePath(from.root, from.folder, name).file, { force: true })
+          measures.schedule(projectFile, to.id, n, true)
           return { ok: true, n }
         }),
       )

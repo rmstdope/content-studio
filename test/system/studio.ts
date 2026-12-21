@@ -7,6 +7,7 @@ import { encode, fish } from '../../src/server/test-support'
 import { createFakeEffects } from '../../src/services/effectsFake'
 import { createFakeImages } from '../../src/services/imagesFake'
 import { createFakeChecker } from '../../src/services/takeCheckerFake'
+import { createFakeMeter } from '../../src/services/musicMeterFake'
 import { createFakeUpscaler } from '../../src/services/upscalerFake'
 import { createFakeMusic } from '../../src/services/musicFake'
 import { fakeEleven, tempRepo } from '../helpers'
@@ -113,6 +114,7 @@ export function startStudio(
     images: createFakeImages(0),
     upscaler: createFakeUpscaler(),
     checker: createFakeChecker(),
+    meter: createFakeMeter(),
     sceneRender: async () => silence,
     ...fakes,
   }

@@ -53,6 +53,7 @@ describe('an agent doing the Images steps through the MCP', () => {
     },
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

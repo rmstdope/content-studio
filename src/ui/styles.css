@@ -6854,6 +6854,33 @@ textarea[aria-disabled='true'][data-why] {
   line-height: 1.9;
 }
 
+/* What was measured of a music take, and the order of the takes (as-06a3). */
+.take-measure {
+  margin: 4px 0 0;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.take-measure p {
+  margin: 0;
+}
+.take-measure-actions,
+.take-measure-failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.take-measure-actions {
+  margin-top: 6px;
+}
+.takes-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
 /* ===== Sound effects ===== */
 
 /* Sound effects: a take's level slider, on its own row under the waveform */

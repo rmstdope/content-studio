@@ -34,6 +34,7 @@ describe.skipIf(!hasFfmpeg)('server, a scene’s mix as a sound', () => {
   // That ffmpeg renders the window asked is `sceneAudio.test.ts`'s to prove.
   const asked: number[] = []
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

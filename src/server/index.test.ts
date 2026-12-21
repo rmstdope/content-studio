@@ -568,6 +568,7 @@ describe('server, with problems', () => {
     'tts/act1/script.json': [{ id: 'a', speaker: 'narrator', text: 'Once.' }],
   })
   const other = startServer({
+    meter: null,
     projectFile: join(broken, 'content-studio.json'),
     port: 0,
     fish: null,

@@ -38,6 +38,7 @@ describe('an agent doing the Music and Stingers steps', () => {
     'tts/act1/script.json': [{ id: 'a', speaker: 'narrator', text: 'Once.' }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -246,6 +247,7 @@ describe('an agent making music on a paid project model', () => {
     'tts/act1/music.json': [{ id: 'hall', title: 'Hall', text: 'warm lute', seconds: 5 }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
@@ -318,6 +320,7 @@ describe.each([
     'tts/act1/music.json': [{ id: 'hall', title: 'Hall', text: 'warm lute', seconds: 5 }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
@@ -420,6 +423,7 @@ describe('an agent met by a refusal on a paid project model', () => {
     const root = tempRepo({ 'content-studio.json': project, ...lists, ...files })
     let generated = 0
     const studio = startServer({
+      meter: null,
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       fish,

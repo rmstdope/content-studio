@@ -37,6 +37,7 @@ describe('the images routes', () => {
     },
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(imagesRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -287,6 +288,7 @@ describe('the image takes routes', () => {
     },
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
@@ -453,6 +455,7 @@ describe('the image takes routes', () => {
 
   it('answers 409 when images cannot be made at all', async () => {
     const none = startServer({
+      meter: null,
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       transcriber: null,
@@ -543,6 +546,7 @@ describe('the image fine-tune routes', () => {
   mkdirSync(join(root, 'content-studio/cache/image-takes/inn'), { recursive: true })
   writeFileSync(join(root, 'content-studio/cache/image-takes/inn/3.png'), fakePng(256, 256, 1))
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
@@ -646,6 +650,7 @@ describe('the image patch routes', () => {
   mkdirSync(join(root, 'content-studio/cache/image-takes/inn'), { recursive: true })
   writeFileSync(join(root, 'content-studio/cache/image-takes/inn/3.png'), fakePng(256, 256, 1))
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
@@ -725,6 +730,7 @@ describe('the image model routes', () => {
   })
   const asked: string[] = []
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
@@ -808,6 +814,7 @@ describe('the motion renderer route', () => {
       'export const EFFECT_TYPES = []\nexport const createMotionScene = () => ({})\n',
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(motionRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -820,6 +827,7 @@ describe('the motion renderer route', () => {
   it('says the project names none when it does not', async () => {
     const plain = tempRepo({ 'content-studio.json': projectJson() })
     const bare = startServer({
+      meter: null,
       projectFile: join(plain, 'content-studio.json'),
       port: 0,
       fish,
@@ -866,6 +874,7 @@ describe('the image copy route', () => {
     },
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,
@@ -956,6 +965,7 @@ describe('the images routes while a fine-tune is put in the game (as-bypv)', () 
   let enlarging = false
   const upscaler = createFakeUpscaler()
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

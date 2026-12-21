@@ -65,6 +65,7 @@ export function startBase() {
     'audio/act1/a.mp3': 'ID3-not-really-audio',
   })
   const server = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

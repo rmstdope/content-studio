@@ -20,6 +20,7 @@ function make(options: { hold?: Promise<void>; fail?: string; ready?: boolean } 
   const checks = createTakeChecks({
     checker,
     queue: createSerial(),
+    look: (source: { png: Uint8Array; words: string }) => checker.check(source.png, source.words),
     load: async (_p, id, n) => (n === 99 ? null : { png: new Uint8Array(), words: `${id}${n}` }),
     save: async (_p, _id, n, found) => void saved.push({ n, found }),
   })

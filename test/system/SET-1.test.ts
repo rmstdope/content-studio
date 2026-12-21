@@ -8,6 +8,7 @@ import { createFakeEffects } from '../../src/services/effectsFake'
 import { mfluxReady } from '../../src/services/images'
 import { createFakeImages } from '../../src/services/imagesFake'
 import { createFakeChecker } from '../../src/services/takeCheckerFake'
+import { createFakeMeter } from '../../src/services/musicMeterFake'
 import type { SetupResult } from '../../src/services/setup'
 import { projectJson, tempRepo } from '../helpers'
 import { startStudio } from './studio'
@@ -67,6 +68,10 @@ describe('SET-1: Setup shows what is missing, how to install it, and what is the
       effects: { ...createFakeEffects(0), download },
       checker: {
         ...createFakeChecker(),
+        ready: () => (installed.models ? { ok: true } : { ok: false, message: 'missing' }),
+      },
+      meter: {
+        ...createFakeMeter(),
         ready: () => (installed.models ? { ok: true } : { ok: false, message: 'missing' }),
       },
     },
@@ -137,6 +142,10 @@ describe('SET-1: Setup shows what is missing, how to install it, and what is the
     expect(row('music').fix).toContain(
       `Put the models acestep-v15-xl-turbo and acestep-5Hz-lm-4B (about 28 GB) in ${aceStep}`,
     )
+    // The tools that measure takes come with the music row's steps.
+    expect(commands(row('music'))).toEqual([
+      `uvx --from huggingface_hub hf download MIT/ast-finetuned-audioset-10-10-0.4593`,
+    ])
     for (const model of ['stable-audio-open-1.0', 'stable-audio-open-small']) {
       expect(commands(row('stableAudio'))).toContain(
         `HF_TOKEN=… ${hf(`stabilityai/${model}`)} --local-dir ~/.cache/stable-audio/${model}`,

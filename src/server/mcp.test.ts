@@ -239,6 +239,7 @@ describe('the MCP endpoint and images', () => {
     },
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     transcriber: null,

@@ -17,7 +17,11 @@ const withSchema = ACTIONS.flatMap((action) =>
 
 describe('the body an agent is told, against the body the route takes', () => {
   const root = tempRepo({ 'content-studio.json': projectJson() })
-  const studio = startServer({ projectFile: join(root, 'content-studio.json'), port: 0 })
+  const studio = startServer({
+    meter: null,
+    projectFile: join(root, 'content-studio.json'),
+    port: 0,
+  })
 
   // A number fits no body, so each route answers what its own schema takes. An entry that names a
   // field the route's schema does not have says something else, and fails here.

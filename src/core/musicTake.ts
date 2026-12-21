@@ -9,6 +9,7 @@ import {
 } from './musicModels'
 import { FadesSchema, type Fades } from './fades'
 import { CLOSENESS, LikeSchema, type LikeView } from './moreLike'
+import { MeasureSchema, type MeasureView } from './musicMeasure'
 import { TrimSchema } from './musicTrim'
 import { readWav, writeWav, type Wav } from './wav'
 import type { Chosen } from './lockRead'
@@ -202,6 +203,8 @@ export interface TakeView {
    * (`nothing`) or has no sound (`silent`). Absent on a loop's take and on a trimmed one.
    */
   trimmable?: 'cut' | 'nothing' | 'silent'
+  /** How the take measures against its brief; absent while the measuring tools are not on this computer. */
+  measure?: MeasureView
 }
 
 /** A take being made or waiting its turn. */
@@ -240,6 +243,8 @@ export interface MusicTakesView {
   defaultModel: MusicModelId
   /** Every music model, and whether this computer has its files. */
   models: { id: MusicModelId; installed: boolean }[]
+  /** Set while the measuring tools are not on this computer: why takes are not measured. */
+  meter?: { ok: false; message: string }
   takes: TakeView[]
   making: MakingView[]
   failed: FailedView[]
@@ -285,6 +290,10 @@ export const BoardTakeSchema = z.object({
   uid: z.string().optional(),
   /** The take it was made from (More like this). */
   like: LikeSchema.optional(),
+  /** What was measured of it against the brief it was made from; absent until measured. */
+  measure: MeasureSchema.optional(),
+  /** Set once the person said the marks of the measuring are not a problem for this take. */
+  waved: z.literal(true).optional(),
 })
 
 /** A track's board: the takes kept, and the number the next take gets (numbers are never reused). */

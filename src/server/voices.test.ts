@@ -14,6 +14,7 @@ describe('cloning a voice', () => {
   })
   const made: { title: FormDataEntryValue | null; names: string[] }[] = []
   const cloning = startServer({
+    meter: null,
     projectFile: join(repo, 'content-studio.json'),
     port: 0,
     fish: {
@@ -114,6 +115,7 @@ describe('designing a voice', () => {
   const saved: string[] = []
   let credit: number | Error = 25
   const designing = startServer({
+    meter: null,
     projectFile: join(repo, 'content-studio.json'),
     port: 0,
     fish: {
