@@ -1,4 +1,4 @@
-import { keyOnBase } from './wornTrim'
+import { keyOnBase, trimOfBoardTake } from './wornTrim'
 import { chosenOf } from '../core/lockRead'
 import { rm } from 'node:fs/promises'
 import { timeKeyOfEdit } from '../core/takeTimes'
@@ -802,6 +802,8 @@ export function createImagePatches({
         })),
         image.row,
         picture,
+        // A named area is measured on the game's picture, cut when the take's worn edges are.
+        image.base === null ? null : await trimOfBoardTake(image.root, id, image.base),
       )
       if (plan.make.length === 0) {
         return { ok: false, message: 'None of the patches has an area to make it from.' }

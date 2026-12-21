@@ -181,6 +181,12 @@ export interface ImageTakes {
   ): Promise<{ ok: true; n: number } | { ok: false; message: string } | ProjectFailure | null>
   /** Makes a take the image the game uses: its picture, the manifest entry, then the lock. */
   choose(projectFile: string, id: string, n: number): Promise<ImageTakesAnswer>
+  /**
+   * Keeps (`kept`) or cuts off the worn edges of a take: the game's version is made again, the
+   * board says which, and the game gets it when the take is the chosen one. The take stays as it
+   * was when its picture is missing or the game cannot be changed.
+   */
+  setEdges(projectFile: string, id: string, n: number, kept: boolean): Promise<ImageTakesAnswer>
   /** Takes the chosen take back: the manifest entry, the picture, then the lock entry; the take stays. */
   unchoose(projectFile: string, id: string): Promise<ImageTakesAnswer>
   /**
@@ -525,7 +531,7 @@ export function createImageTakes({
     const size = take === undefined ? undefined : await takeSizeOf(root, row.id, take)
     if (!size) return row.effects
     const { edits } = await readImageEdits(root)
-    return effectsNow(edits.images[row.id]?.effects ?? {}, row, size, size.madeFor)
+    return effectsNow(edits.images[row.id]?.effects ?? {}, row, size, size.madeFor, size.trim)
   }
 
   /**
@@ -1325,6 +1331,63 @@ export function createImageTakes({
           take.look = wanted
           await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
         } else if (arrived) await saveNote(found, board)
+        return { ok: true }
+      })
+    },
+
+    async setEdges(projectFile, id, n, kept) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('row' in found)) return found
+      return engine.inTurn(found.projectFile, found.id, async (): Promise<ImageTakesAnswer> => {
+        const board = await readBoard(found)
+        if ('ok' in board) return board
+        const take = board.takes.find((t) => t.n === n)
+        if (!take) return { ok: false, message: 'That take is not on the board.' }
+        const key = found.row.look.key
+        if (!key)
+          return { ok: false, message: found.row.look.error ?? "The game's look cannot be used." }
+        const sentence = `The edges could not be ${kept ? 'put back' : 'cut off'}: the take's picture is missing.`
+        const gamePath = resolveInRoot(found.root, gameOf(id, n))
+        const before = await readablePng(gamePath)
+        const was = { ...take }
+        // Made on a copy: the take on the board changes only once its game version is made.
+        const next: ImageBoardTake = { ...take }
+        if (kept) next.edges = 'kept'
+        else delete next.edges
+        const png = await renderGame(found, n, next).catch(
+          refusalAnswer(
+            `${kept ? 'putting the edges back' : 'cutting the edges off'} failed`,
+            (answer) => answer,
+          ),
+        )
+        if ('ok' in png) return png
+        if ('error' in png) {
+          return { ok: false, message: png.error === 'missing' ? sentence : png.error }
+        }
+        const wanted = takeKey(key, next)
+        const restore = async () => {
+          Object.assign(take, was)
+          if (!('edges' in was)) delete take.edges
+          await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
+          if (before) await writeOrRefuse(found.root, gameOf(id, n), before)
+          else await rm(gamePath, { force: true })
+        }
+        take.trim = next.trim
+        if (kept) take.edges = 'kept'
+        else delete take.edges
+        take.look = wanted
+        await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
+        const inGame = found.row.chosen.known && found.row.chosen.take === n
+        if (inGame) {
+          // The boxes, spots and patches are read again through the take as it is cut now.
+          const answer = await publish(found, png, (previous) =>
+            previous ? { ...previous, look: wanted } : null,
+          )
+          if (!answer.ok) {
+            await restore()
+            return answer
+          }
+        }
         return { ok: true }
       })
     },

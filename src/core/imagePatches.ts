@@ -6,7 +6,7 @@ import { EDIT_MODEL_IDS, type EditModelId, type ImageDownload } from './imageMod
 import { marginScale } from './takeLongSide'
 import type { AreaBox, AreaRow, ImageRow, PatchRow } from './images'
 import type { Look, LookSize } from './imageLook'
-import { bringToLook, cropWindow, type Pixels } from './imagePixels'
+import { bringToLook, cropWindow, type Pixels, type Window } from './imagePixels'
 
 /**
  * How many pixels of a default take a mark computed from a named area reaches beyond the area on
@@ -835,15 +835,18 @@ export function markFromArea(
   box: AreaBox,
   image: { width: number; height: number },
   take: { width: number; height: number },
+  trim?: Window | null,
 ): PatchArea | null {
   const space = areaSpace(image)
-  const sx = take.width / space.width
-  const sy = take.height / space.height
+  // The game's picture is the take's cut (worn edges off) when it is cut: boxes are measured on that.
+  const on = trim ?? { x: 0, y: 0, width: take.width, height: take.height }
+  const sx = on.width / space.width
+  const sy = on.height / space.height
   const margin = Math.round(PATCH_FEATHER * marginScale(take))
-  const x1 = Math.max(0, Math.round(box.x * sx) - margin)
-  const y1 = Math.max(0, Math.round(box.y * sy) - margin)
-  const x2 = Math.min(take.width, Math.round((box.x + box.width) * sx) + margin)
-  const y2 = Math.min(take.height, Math.round((box.y + box.height) * sy) + margin)
+  const x1 = Math.max(0, on.x + Math.round(box.x * sx) - margin)
+  const y1 = Math.max(0, on.y + Math.round(box.y * sy) - margin)
+  const x2 = Math.min(take.width, on.x + Math.round((box.x + box.width) * sx) + margin)
+  const y2 = Math.min(take.height, on.y + Math.round((box.y + box.height) * sy) + margin)
   const mark = { x: x1, y: y1, width: x2 - x1, height: y2 - y1 }
   return checkPatchArea(mark, take) ? null : mark
 }
@@ -1125,12 +1128,15 @@ export function planRemake(
   candidates: readonly RemakeCandidate[],
   image: { width: number; height: number },
   take: { width: number; height: number },
+  trim?: Window | null,
 ): RemakePlan {
   const plan: RemakePlan = { make: [], leftOut: [] }
   const fits = (area: PatchArea | null) => (area && !checkPatchArea(area, take) ? area : null)
   for (const c of candidates) {
     const area =
-      fits(c.mark) ?? (c.tie?.box ? markFromArea(c.tie.box, image, take) : null) ?? fits(c.earlier)
+      fits(c.mark) ??
+      (c.tie?.box ? markFromArea(c.tie.box, image, take, trim) : null) ??
+      fits(c.earlier)
     if (area) plan.make.push({ id: c.id, title: c.title, area })
     else plan.leftOut.push({ id: c.id, title: c.title })
   }

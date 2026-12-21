@@ -38,3 +38,24 @@ describe('where a marked area falls', () => {
     expect(space.place({ x: 0, y: 0, width: 100, height: 100 }).x).toBeLessThan(0)
   })
 })
+
+describe('the game’s picture of a take whose worn edges are cut off (as-2pnx)', () => {
+  it('measures from the cut: its corner is the cut’s corner', () => {
+    const take = { width: 400, height: 250 }
+    const game = { width: 320, height: 200 }
+    const trim = { x: 20, y: 10, width: 360, height: 225 }
+    const space = gameSpace(take, game, trim)
+    expect(space.place({ x: 20, y: 10, width: 36, height: 22.5 })).toEqual({
+      x: 0,
+      y: 0,
+      width: 32,
+      height: 20,
+    })
+    expect(space.unplace({ x: 0, y: 0, width: 32, height: 20 })).toEqual({
+      x: 20,
+      y: 10,
+      width: 36,
+      height: 23,
+    })
+  })
+})

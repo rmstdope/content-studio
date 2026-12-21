@@ -23,8 +23,11 @@ export function modelSpace(take: { width: number; height: number }): PatchSpace 
 export function gameSpace(
   take: { width: number; height: number },
   game: { width: number; height: number },
+  trim?: { x: number; y: number; width: number; height: number } | null,
 ): PatchSpace {
-  const window = cropWindow(take, game)
+  // With the worn edges cut off, the game's picture is cut from what they leave (as-2pnx).
+  const inner = cropWindow(trim ?? take, game)
+  const window = trim ? { ...inner, x: trim.x + inner.x, y: trim.y + inner.y } : inner
   const sx = game.width / window.width
   const sy = game.height / window.height
   return {

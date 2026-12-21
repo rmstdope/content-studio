@@ -160,13 +160,19 @@ export function setImageAreaBox(
       if (!row?.areas.some((a) => a.id === area)) return null
       // A box is of the take in the game; of no take when none is chosen, or that is not known.
       const take = row.chosen.known ? row.chosen.take : null
-      return { width: row.width, height: row.height, take }
+      return { width: row.width, height: row.height, take, cut: row.cut ?? null }
     },
     (edits, size) => {
       const why = box && checkAreaBox(box, size)
       return why
         ? [{ file, path: `images.${id}.areas.${area}`, message: why }]
-        : applyAreaBox(edits, id, area, box && { ...box, of: areaSpace(size) }, size.take)
+        : applyAreaBox(
+            edits,
+            id,
+            area,
+            box && { ...box, of: areaSpace(size), ...(size.cut && { cut: size.cut }) },
+            size.take,
+          )
     },
     // The game gets the box in the same save; a clear never fails for want of an entry.
     (project) => passToGame(projectFile, project, id, { requireEntry: box !== null }),
@@ -189,7 +195,7 @@ export function setImageEffects(
       applyEffects(
         edits,
         id,
-        effectsToSave(effects, row.effects, edits.images[id]?.effects ?? {}, row),
+        effectsToSave(effects, row.effects, edits.images[id]?.effects ?? {}, row, row.cut),
       ),
     // An image with no manifest entry yet gets its effects when a take is chosen.
     (project) => passToGame(projectFile, project, id),

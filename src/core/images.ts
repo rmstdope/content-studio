@@ -1,6 +1,7 @@
 import type { Change } from './whatChanged'
 import { z } from 'zod'
-import { areaSpace, boxNow, MIN_AREA_SIZE, spotNow } from './areaSpace'
+import { areaSpace, boxNow, MIN_AREA_SIZE, sameWindow as sameCut, spotNow } from './areaSpace'
+import type { Window } from './imagePixels'
 import type { LookSize } from './imageLook'
 import {
   cutKey,
@@ -158,6 +159,16 @@ const AreaBoxSchema = z
   })
   .strict()
 
+/** A part of a picture, in its own pixels. */
+const WindowSchema = z
+  .object({
+    x: z.number().int().min(0),
+    y: z.number().int().min(0),
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+  })
+  .strict()
+
 /** A box marked for a named area. */
 export type AreaBox = z.infer<typeof AreaBoxSchema>
 
@@ -170,6 +181,12 @@ const StoredAreaBoxSchema = AreaBoxSchema.extend({
     .object({ width: z.number().int().positive(), height: z.number().int().positive() })
     .strict()
     .optional(),
+  /**
+   * The part of the take's own picture the box was marked on when the take's worn edges were cut
+   * off (as-2pnx); absent for a box marked on the whole picture. It lets Keep the edges bring a
+   * box that fell on the cut rim back.
+   */
+  cut: WindowSchema.optional(),
 })
 
 /** A box as the images edits keep it. */
@@ -246,6 +263,8 @@ export const EffectEditSchema = z.object({
     .object({ width: z.number().int().positive(), height: z.number().int().positive() })
     .strict()
     .optional(),
+  /** The part of the take's own picture the spot was drawn on when its worn edges were cut off (as-2pnx); absent for the whole picture. */
+  cut: WindowSchema.optional(),
   /**
    * The spot no longer fitted when the take it is measured on was replaced: it is not read through
    * another take's picture, so it stays asked for until the listed shape is its own again.
@@ -376,7 +395,7 @@ export function formatImageEdits(edits: ImageEdits): string {
             Object.keys(boxesOf)
               .sort()
               .map((area) => {
-                const { x, y, width, height, point, of } = boxesOf[area]!
+                const { x, y, width, height, point, of, cut } = boxesOf[area]!
                 return [
                   area,
                   {
@@ -386,6 +405,7 @@ export function formatImageEdits(edits: ImageEdits): string {
                     height,
                     ...(point && { point: { x: point.x, y: point.y } }),
                     ...(of && { of: { width: of.width, height: of.height } }),
+                    ...(cut && { cut }),
                   },
                 ]
               }),
@@ -427,13 +447,25 @@ export function effectsNow(
   image: LookSize,
   take?: LookSize,
   madeFor?: LookSize,
+  now?: Window | null,
 ): RowEffects {
   return Object.fromEntries(
     Object.entries(effects).map(([type, effect]) => {
-      const { spot, mark, of, anotherTake, ...rest } = effect
+      const { spot, mark, of, cut, anotherTake, ...rest } = effect
       if (!spot) return [type, effect]
-      const now = spotNow({ spot, mark, of }, image, anotherTake ? undefined : take, madeFor)
-      return [type, now ? { ...rest, ...now, of: areaSpace(image) } : { ...rest, lost: true }]
+      const moved = spotNow(
+        { spot, mark, of, cut },
+        image,
+        anotherTake ? undefined : take,
+        madeFor,
+        now,
+      )
+      return [
+        type,
+        moved
+          ? { ...rest, ...moved, of: areaSpace(image), ...(now && { cut: now }) }
+          : { ...rest, lost: true },
+      ]
     }),
   )
 }
@@ -449,17 +481,19 @@ export function effectsToSave(
   shown: RowEffects,
   stored: SavedEffects,
   size: LookSize,
+  cut?: Window | null,
 ): SavedEffects {
   return Object.fromEntries(
     Object.entries(sent).map(([type, effect]) => {
       // `anotherTake` is the studio's to keep (`rebaseSpots`): a spot drawn now is of this take.
-      const { spot, mark, of, anotherTake: _old, ...rest } = effect
+      const { spot, mark, of, cut: _cut, anotherTake: _old, ...rest } = effect
       const was = stored[type]
       const before = shown[type]
       const kept = was?.spot && {
         spot: was.spot,
         ...(was.mark && { mark: was.mark }),
         ...(was.of && { of: was.of }),
+        ...(was.cut && { cut: was.cut }),
         ...(was.anotherTake && { anotherTake: was.anotherTake }),
       }
       if (!spot) return [type, before?.lost ? { ...rest, ...kept } : rest]
@@ -469,7 +503,13 @@ export function effectsToSave(
         was?.of &&
         JSON.stringify([spot, mark, of]) === JSON.stringify([before.spot, before.mark, before.of])
       // The page says what size its fractions are of: it may not have heard of a new one yet.
-      return [type, { ...rest, ...(unchanged ? kept : { ...drawn, of: of ?? areaSpace(size) }) }]
+      return [
+        type,
+        {
+          ...rest,
+          ...(unchanged ? kept : { ...drawn, of: of ?? areaSpace(size), ...(cut && { cut }) }),
+        },
+      ]
     }),
   )
 }
@@ -490,6 +530,7 @@ function keyedEffects(effects: SavedEffects): SavedEffects {
           spot,
           mark,
           of,
+          cut,
           anotherTake,
           fixed,
         } = effects[type]!
@@ -510,6 +551,7 @@ function keyedEffects(effects: SavedEffects): SavedEffects {
             ...(spot && { spot }),
             ...(mark && { mark }),
             ...(of && { of: { width: of.width, height: of.height } }),
+            ...(cut && { cut }),
             ...(anotherTake && { anotherTake }),
             ...(fixed && { fixed }),
           },
@@ -939,19 +981,26 @@ export function rebaseSpots(
   const rebased = Object.fromEntries(
     Object.entries(effects).map(([type, effect]) => {
       const { spot, mark, of } = effect
+      const cutChanged = !sameCut(effect.cut, take.trim)
       if (
         !spot ||
         effect.anotherTake ||
-        (of && same(of)) ||
-        (!of && !same(areaSpace(take.madeFor)))
+        (of && same(of) && !cutChanged) ||
+        (!of && !same(areaSpace(take.madeFor)) && !cutChanged)
       ) {
         return [type, effect]
       }
-      const now = spotNow({ spot, mark, of }, size, take, take.madeFor)
+      const now = spotNow({ spot, mark, of, cut: effect.cut }, size, take, take.madeFor, take.trim)
       changed = true
+      const { cut: _was, ...bare } = effect
       return [
         type,
-        { ...effect, ...(now ? { ...now, of: space } : { anotherTake: true as const }) },
+        {
+          ...bare,
+          ...(now
+            ? { ...now, of: space, ...(take.trim && { cut: take.trim }) }
+            : { anotherTake: true as const }),
+        },
       ]
     }),
   )
@@ -1361,6 +1410,11 @@ export interface AreaRow {
   box: AreaBox | null
   /** The boxes it has on the takes still on the image's board, by take number (the take in the game's too). */
   boxes: Record<number, AreaBox>
+  /**
+   * Boxed on the worn edge of the take in the game that is cut off, so the box is not used now:
+   * it is to be placed again, or comes back when the take's edges are kept (as-2pnx).
+   */
+  onCutEdge?: true
   /** With no box on the take in the game: the other takes it has one on, ascending (it needs placing again). */
   elsewhere: number[]
   /** With no box on the take in the game: it has one on a take since dropped. */
@@ -1402,6 +1456,8 @@ export interface ImageRow {
   areas: AreaRow[]
   /** The effects the studio has saved for it (by effect type), in the game or not; none when nothing is saved. */
   effects: RowEffects
+  /** The part of the take in the game's own picture that its worn edges leave (as-2pnx); null when they are not cut. A box or spot saved now is marked on it. */
+  cut?: Window | null
   /** The slow zoom the studio has saved for it; none when nothing is saved (the game's own 16 s and 3%). */
   zoom?: SavedZoom | undefined
   /** The whole prompt. */
@@ -1642,6 +1698,8 @@ export interface TakeSize {
   width: number
   height: number
   madeFor: { width: number; height: number }
+  /** The part of its picture the game's version is cut from when its worn edges are cut off; absent or null when they are not. */
+  trim?: Window | null
 }
 
 /** The Images pages from what was read, and the problems found in it. */
@@ -1844,7 +1902,13 @@ export function summarizeImages(input: ImagesInput): {
         const onPicture = (saved: StoredAreaBox, n: number | null) => {
           const size = n === null ? undefined : input.takeSizes?.[image.id]?.[n]
           // With no board here, the lock still says what the take in the game was made for.
-          return boxNow(saved, image, size, size?.madeFor ?? (n === take ? made : undefined))
+          return boxNow(
+            saved,
+            image,
+            size,
+            size?.madeFor ?? (n === take ? made : undefined),
+            size?.trim,
+          )
         }
         let gone = false
         for (const [key, byArea] of Object.entries(own?.takeAreas ?? {})) {
@@ -1862,8 +1926,20 @@ export function summarizeImages(input: ImagesInput): {
         const loose = adopted ? onPicture(legacy, take) : null
         if (take !== null && loose) boxes[take] = loose
         const box = take !== null ? (boxes[take] ?? null) : loose
+        // Placed on the rim of the take in the game that is cut off now: it comes back with the edges.
+        const saved =
+          take === null
+            ? undefined
+            : (own?.takeAreas?.[String(take)]?.[area.id] ?? (adopted ? legacy : undefined))
+        const takeSize = take === null ? undefined : input.takeSizes?.[image.id]?.[take]
+        const onCutEdge =
+          !box &&
+          !!saved &&
+          !!takeSize?.trim &&
+          boxNow(saved, image, takeSize, takeSize.madeFor, saved.cut ?? null) !== null
         return {
           ...area,
+          ...(onCutEdge && { onCutEdge: true as const }),
           placed: box !== null,
           box,
           boxes,
@@ -1880,7 +1956,9 @@ export function summarizeImages(input: ImagesInput): {
         image,
         input.takeSizes?.[image.id]?.[made?.take ?? -1],
         input.takeSizes?.[image.id]?.[made?.take ?? -1]?.madeFor ?? made,
+        input.takeSizes?.[image.id]?.[made?.take ?? -1]?.trim,
       ),
+      cut: input.takeSizes?.[image.id]?.[made?.take ?? -1]?.trim ?? null,
       zoom: own?.zoom,
       prompt: assemblePrompt(words, eff),
       actStyle: shared

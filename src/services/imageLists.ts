@@ -179,8 +179,19 @@ async function readTakeLooks(
 }
 
 /** A take's own picture and the size it was made for, as spots and areas are read through. */
-function sizeOfTake({ width, height, madeFrom }: ImageBoard['takes'][number]): TakeSize {
-  return { width, height, madeFor: { width: madeFrom.width, height: madeFrom.height } }
+async function sizeOfTake(
+  root: string,
+  id: string,
+  take: ImageBoard['takes'][number],
+): Promise<TakeSize> {
+  const { width, height, madeFrom } = take
+  const trim = await trimOfTake(root, id, take)
+  return {
+    width,
+    height,
+    madeFor: { width: madeFrom.width, height: madeFrom.height },
+    ...(trim && { trim }),
+  }
 }
 
 /** The size of take `n` of an image, when its board is there to say. */
@@ -192,7 +203,7 @@ export async function takeSizeOf(
   const { board } = await readImageBoard(root, id)
   if (board === 'missing' || board === 'invalid') return undefined
   const take = board.takes.find((t) => t.n === n)
-  return take && sizeOfTake(take)
+  return take && (await sizeOfTake(root, id, take))
 }
 
 /**
@@ -206,6 +217,7 @@ export async function readPatchChoices(
   root: string,
   images: { id: string; patches: Stackable[] }[],
   withBoxes: ReadonlySet<string> = new Set(),
+  chosenTake: Readonly<Record<string, number | undefined>> = {},
 ): Promise<{
   patchChoices: Record<string, Record<string, number[]>>
   patchChoice: Record<string, Record<string, Record<number, Choice>>>
@@ -223,7 +235,18 @@ export async function readPatchChoices(
   const imageTakes: Record<string, number[]> = {}
   const takeSizes: Record<string, Record<number, TakeSize>> = {}
   for (const { id, patches } of images) {
-    if (patches.length === 0 && !withBoxes.has(id)) continue
+    if (patches.length === 0 && !withBoxes.has(id)) {
+      // Nothing is kept per take, but a box or spot saved now is marked on the chosen take's cut.
+      const take = chosenTake[id]
+      const { board } =
+        take === undefined ? { board: 'missing' as const } : await readImageBoard(root, id)
+      const own =
+        board === 'missing' || board === 'invalid'
+          ? undefined
+          : board.takes.find((t) => t.n === take)
+      if (own && take !== undefined) takeSizes[id] = { [take]: await sizeOfTake(root, id, own) }
+      continue
+    }
     const boards: Record<string, PatchBoard> = {}
     for (const patch of patches) {
       const { board } = await readPatchTakes(root, id, patch.id)
@@ -258,7 +281,11 @@ export async function readPatchChoices(
     const { board } = await readImageBoard(root, id)
     if (board !== 'missing' && board !== 'invalid') {
       imageTakes[id] = board.takes.map((t) => t.n)
-      takeSizes[id] = Object.fromEntries(board.takes.map((take) => [take.n, sizeOfTake(take)]))
+      takeSizes[id] = Object.fromEntries(
+        await Promise.all(
+          board.takes.map(async (take) => [take.n, await sizeOfTake(root, id, take)] as const),
+        ),
+      )
     }
   }
   return {
@@ -373,6 +400,9 @@ export async function readImages(
             ? [id]
             : [],
         ),
+      ),
+      Object.fromEntries(
+        Object.entries(chosen.read ? chosen.entries : {}).map(([id, entry]) => [id, entry.take]),
       ),
     )),
     patchLost,

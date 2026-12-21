@@ -1,4 +1,4 @@
-import { cropWindow, sameShape } from './imagePixels'
+import { cropWindow, sameShape, type Window } from './imagePixels'
 import type { AreaBox, SpotMark, SpotShape, StoredAreaBox } from './images'
 import type { LookSize } from './imageLook'
 import { clampUnit } from './spot'
@@ -37,21 +37,22 @@ export function areaSpace({ width, height }: { width: number; height: number }):
  * the two it was marked in cannot be told.
  */
 export function boxNow(
-  { of, ...box }: StoredAreaBox,
+  { of, cut, ...box }: StoredAreaBox,
   image: LookSize,
   take?: LookSize,
   madeFor?: LookSize,
+  now?: Window | null,
 ): AreaBox | null {
   const space = areaSpace(image)
   const from = of ?? (madeFor ? areaSpace(madeFor) : space)
-  if (from.width === space.width && from.height === space.height) {
-    return inside(box, space) ? box : null
-  }
-  if (!of) return null
-  const onNew = recut(of, space, take)
+  const sameSize = from.width === space.width && from.height === space.height
+  if (sameSize && sameWindow(cut, now)) return inside(box, space) ? box : null
+  if (!of && !sameSize) return null
+  const onNew = recut(of ?? space, space, take, cut, now)
   if (!onNew) return null
-  const across = (x: number) => Math.round(onNew.across(x / of.width) * space.width)
-  const down = (y: number) => Math.round(onNew.down(y / of.height) * space.height)
+  const was = of ?? space
+  const across = (x: number) => Math.round(onNew.across(x / was.width) * space.width)
+  const down = (y: number) => Math.round(onNew.down(y / was.height) * space.height)
   const x = across(box.x)
   const y = down(box.y)
   const moved = {
@@ -64,20 +65,40 @@ export function boxNow(
   return inside(moved, space) ? moved : null
 }
 
+/** Whether two cuts of a take's picture are the same one (none is none). */
+export function sameWindow(a?: Window | null, b?: Window | null): boolean {
+  if (!a || !b) return !a && !b
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+}
+
+/**
+ * The part of a take's own picture that a picture of size `size` is cut from: from the picture as
+ * it is cut for the game (`cut`, the worn edges off) or, with no cut, from the whole of it.
+ */
+function windowOn(take: LookSize, size: LookSize, cut?: Window | null): Window {
+  const base = cut ?? { x: 0, y: 0, width: take.width, height: take.height }
+  const inner = cropWindow(base, size)
+  return { x: base.x + inner.x, y: base.y + inner.y, width: inner.width, height: inner.height }
+}
+
 /**
  * How a fraction of a picture measuring `from` reads as a fraction of one measuring `to`, both cut
- * from the take's own picture `take`. Null when that cannot be told: without the take's picture,
- * only plain scaling can, since another shape may show more.
+ * from the take's own picture `take`, the first as it was cut (`wasCut`) and the second as it is
+ * now (`nowCut`). Null when that cannot be told: without the take's picture, only plain scaling
+ * of an uncut picture can, since another shape may show more.
  */
 function recut(
   from: LookSize,
   to: LookSize,
   take?: LookSize,
+  wasCut?: Window | null,
+  nowCut?: Window | null,
 ): { across: (x: number) => number; down: (y: number) => number } | null {
-  const source = take ?? (sameShape(from, to) ? from : null)
+  const cuts = !sameWindow(wasCut, nowCut)
+  const source = take ?? (!cuts && sameShape(from, to) ? from : null)
   if (!source) return null
-  const was = cropWindow(source, from)
-  const is = cropWindow(source, to)
+  const was = windowOn(source, from, wasCut)
+  const is = windowOn(source, to, nowCut)
   return {
     across: (x) => (was.x + x * was.width - is.x) / is.width,
     down: (y) => (was.y + y * was.height - is.y) / is.height,
@@ -91,16 +112,28 @@ function recut(
  * to be drawn again.
  */
 export function spotNow(
-  { spot, mark, of }: { spot: SpotShape[]; mark?: SpotMark | undefined; of?: LookSize | undefined },
+  {
+    spot,
+    mark,
+    of,
+    cut,
+  }: {
+    spot: SpotShape[]
+    mark?: SpotMark | undefined
+    of?: LookSize | undefined
+    cut?: Window | null | undefined
+  },
   image: LookSize,
   take?: LookSize,
   madeFor?: LookSize,
+  now?: Window | null,
 ): { spot: SpotShape[]; mark?: SpotMark } | null {
   const space = areaSpace(image)
   const from = of ?? (madeFor ? areaSpace(madeFor) : space)
   const kept = { spot, ...(mark && { mark }) }
-  if (from.width === space.width && from.height === space.height) return kept
-  const onNew = of ? recut(of, space, take) : null
+  const sameSize = from.width === space.width && from.height === space.height
+  if (sameSize && sameWindow(cut, now)) return kept
+  const onNew = of || sameSize ? recut(of ?? space, space, take, cut, now) : null
   if (!onNew) return null
   // Half a game pixel past the edge is rounding, not a corner off the picture.
   let off = false

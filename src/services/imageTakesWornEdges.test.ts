@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
+import { setImageAreaBox, setImageEffects } from './imageEdits'
 import { wornEdgesCut } from '../core/wornEdges'
 import { cutKey } from '../core/imageLook'
 import type { Pixels } from '../core/imagePixels'
@@ -39,7 +40,7 @@ function picture(width: number, height: number, rim: number): Pixels {
   return { width, height, data }
 }
 
-function setup(rim: number) {
+function setup(rim: number, extra: object = {}) {
   const root = tempRepo({
     'content-studio.json': projectJson({
       images: {
@@ -49,7 +50,7 @@ function setup(rim: number) {
         takeSize: { longSide: 256 },
       },
     }),
-    'tts/act1/images.json': [inn],
+    'tts/act1/images.json': [{ ...inn, ...extra }],
     [EDITS]: { style: { look: 'painted', keepOut: 'text', palette: [] }, images: {} },
   })
   const generator: ImageGenerator = {
@@ -238,3 +239,146 @@ function picture_(width: number, height: number): Pixels {
   }
   return { width, height, data }
 }
+
+describe('keeping the edges of a take and cutting them off again (as-2pnx)', () => {
+  beforeAll(() => {
+    wornEdgesCut.on = true
+  })
+  afterAll(() => {
+    wornEdgesCut.on = false
+  })
+  const uncut = JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })
+  const gamePixel = (root: string) =>
+    decodePng(
+      new Uint8Array(readFileSync(join(root, 'content-studio/cache/image-takes/inn/1.game.png'))),
+    ).data[0]!
+
+  it('puts the rim back in the game on the chosen take, and cuts it off again', async () => {
+    const s = setup(0.04)
+    await s.made()
+    await s.takes.choose(s.file, 'inn', 1)
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(s.board().takes[0].edges).toBe('kept')
+    expect(s.board().takes[0].look).toBe(uncut)
+    expect(JSON.parse(s.read(LOCK)).inn.inputs.look.edges).toBeUndefined()
+    expect(gamePixel(s.root)).toBeGreaterThan(200)
+    expect(await s.takes.setEdges(s.file, 'inn', 1, false)).toEqual({ ok: true })
+    expect(s.board().takes[0].edges).toBeUndefined()
+    expect(JSON.parse(s.read(LOCK)).inn.inputs.look.edges).toBe('cut')
+    expect(gamePixel(s.root)).toBeLessThan(100)
+  })
+
+  it('leaves the game alone for a take that is not the chosen one', async () => {
+    const s = setup(0.04)
+    await s.made()
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(existsSync(join(s.root, LOCK))).toBe(false)
+    expect(s.board().takes[0].edges).toBe('kept')
+  })
+
+  it('says so, and changes nothing, when the take’s picture is missing', async () => {
+    const s = setup(0.04)
+    await s.made()
+    const board = s.read('content-studio/cache/images/inn.json')
+    rmSync(join(s.root, 'content-studio/cache/image-takes/inn/1.png'))
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({
+      ok: false,
+      message: "The edges could not be put back: the take's picture is missing.",
+    })
+    expect(await s.takes.setEdges(s.file, 'inn', 1, false)).toEqual({
+      ok: false,
+      message: "The edges could not be cut off: the take's picture is missing.",
+    })
+    expect(s.read('content-studio/cache/images/inn.json')).toBe(board)
+  })
+
+  it('keeps an area on its thing when the edges are cut, and lists one on the cut rim', async () => {
+    const s = setup(0.04, {
+      areas: [
+        { id: 'door', title: 'Door' },
+        { id: 'edge', title: 'Edge' },
+      ],
+    })
+    await s.made()
+    await s.takes.setEdges(s.file, 'inn', 1, true)
+    await s.takes.choose(s.file, 'inn', 1)
+    // Marked with the edges kept: one on the painting, one wholly on the rim.
+    await setImageAreaBox(s.file, 'inn', 'door', { x: 100, y: 80, width: 60, height: 40 })
+    await setImageAreaBox(s.file, 'inn', 'edge', { x: 0, y: 0, width: 8, height: 60 })
+    const rows = async () => {
+      const opened = await openProject(s.file)
+      if (!opened.ok) throw new Error('project')
+      return (await readImages(s.root, opened.project, []))!.acts[0]!.rows[0]!.areas
+    }
+    const kept = await rows()
+    expect(kept.map((a) => a.box !== null)).toEqual([true, true])
+    await s.takes.setEdges(s.file, 'inn', 1, false)
+    const cut = await rows()
+    expect(cut[0]!.box).not.toBeNull()
+    expect(cut[0]!.box!.x).toBeLessThan(100)
+    expect(cut[1]!.box).toBeNull()
+    expect(cut[1]!.onCutEdge).toBe(true)
+    expect(JSON.parse(s.read('web/images/manifest.json')).inn.areas.edge).toBeUndefined()
+    await s.takes.setEdges(s.file, 'inn', 1, true)
+    const back = await rows()
+    expect(back[0]!.box).toEqual({ x: 100, y: 80, width: 60, height: 40 })
+    expect(back[1]!.box).toEqual({ x: 0, y: 0, width: 8, height: 60 })
+    expect(back[1]!.onCutEdge).toBeUndefined()
+  })
+
+  it('stamps a box marked on the cut picture with the part it was marked on', async () => {
+    const s = setup(0.04, { areas: [{ id: 'door', title: 'Door' }] })
+    await s.made()
+    await s.takes.choose(s.file, 'inn', 1)
+    await setImageAreaBox(s.file, 'inn', 'door', { x: 100, y: 80, width: 60, height: 40 })
+    const saved = JSON.parse(s.read(EDITS)).images.inn.takeAreas['1'].door
+    expect(saved.cut).toEqual(s.board().takes[0].trim)
+    await s.takes.setEdges(s.file, 'inn', 1, true)
+    const opened = await openProject(s.file)
+    if (!opened.ok) throw new Error('project')
+    const rows = (await readImages(s.root, opened.project, []))!.acts[0]!.rows[0]!
+    // Marked on the cut picture, the box sits on the same thing on the whole one: further in, and smaller.
+    expect(rows.areas[0]!.box).toEqual({ x: 105, y: 82, width: 54, height: 36 })
+    await s.takes.setEdges(s.file, 'inn', 1, false)
+    const again = (await readImages(s.root, opened.project, []))!.acts[0]!.rows[0]!
+    expect(again.areas[0]!.box).toEqual({ x: 100, y: 80, width: 60, height: 40 })
+  })
+
+  it('moves an effect’s spot in the game with the cut', async () => {
+    const s = setup(0.04)
+    await s.made()
+    await s.takes.setEdges(s.file, 'inn', 1, true)
+    await s.takes.choose(s.file, 'inn', 1)
+    const spot: [number, number][] = [
+      [0.4, 0.4],
+      [0.6, 0.4],
+      [0.5, 0.6],
+    ]
+    expect(
+      await setImageEffects(s.file, 'inn', {
+        dust: { on: true, settings: { amount: 1 }, spot: [spot] },
+      }),
+    ).toEqual({ ok: true })
+    const inGame = () => JSON.parse(s.read('web/images/manifest.json')).inn.effects[0].spot[0][0][0]
+    expect(inGame()).toBeCloseTo(0.4, 3)
+    await s.takes.setEdges(s.file, 'inn', 1, false)
+    // The thing is where it was on the painting, so a larger share of the cut picture's width from its side.
+    expect(inGame()).toBeLessThan(0.4)
+    await s.takes.setEdges(s.file, 'inn', 1, true)
+    expect(inGame()).toBeCloseTo(0.4, 3)
+  })
+
+  it('puts the take back as it was when the game cannot be changed', async () => {
+    const s = setup(0.04)
+    await s.made()
+    await s.takes.choose(s.file, 'inn', 1)
+    const board = s.read('content-studio/cache/images/inn.json')
+    const game = readFileSync(join(s.root, 'content-studio/cache/image-takes/inn/1.game.png'))
+    writeFileSync(join(s.root, 'web/images/manifest.json'), '{nope')
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toMatchObject({ ok: false })
+    expect(s.read('content-studio/cache/images/inn.json')).toBe(board)
+    expect(
+      readFileSync(join(s.root, 'content-studio/cache/image-takes/inn/1.game.png')).equals(game),
+    ).toBe(true)
+  })
+})
