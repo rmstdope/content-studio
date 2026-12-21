@@ -531,7 +531,7 @@ export function createImageTakes({
     const size = take === undefined ? undefined : await takeSizeOf(root, row.id, take)
     if (!size) return row.effects
     const { edits } = await readImageEdits(root)
-    return effectsNow(edits.images[row.id]?.effects ?? {}, row, size, size.madeFor)
+    return effectsNow(edits.images[row.id]?.effects ?? {}, row, size, size.madeFor, size.trim)
   }
 
   /**
@@ -1370,6 +1370,7 @@ export function createImageTakes({
           if (!('edges' in was)) delete take.edges
           await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
           if (before) await writeOrRefuse(found.root, gameOf(id, n), before)
+          else await rm(gamePath, { force: true })
         }
         take.trim = next.trim
         if (kept) take.edges = 'kept'

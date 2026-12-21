@@ -217,6 +217,7 @@ export async function readPatchChoices(
   root: string,
   images: { id: string; patches: Stackable[] }[],
   withBoxes: ReadonlySet<string> = new Set(),
+  chosenTake: Readonly<Record<string, number | undefined>> = {},
 ): Promise<{
   patchChoices: Record<string, Record<string, number[]>>
   patchChoice: Record<string, Record<string, Record<number, Choice>>>
@@ -234,7 +235,18 @@ export async function readPatchChoices(
   const imageTakes: Record<string, number[]> = {}
   const takeSizes: Record<string, Record<number, TakeSize>> = {}
   for (const { id, patches } of images) {
-    if (patches.length === 0 && !withBoxes.has(id)) continue
+    if (patches.length === 0 && !withBoxes.has(id)) {
+      // Nothing is kept per take, but a box or spot saved now is marked on the chosen take's cut.
+      const take = chosenTake[id]
+      const { board } =
+        take === undefined ? { board: 'missing' as const } : await readImageBoard(root, id)
+      const own =
+        board === 'missing' || board === 'invalid'
+          ? undefined
+          : board.takes.find((t) => t.n === take)
+      if (own && take !== undefined) takeSizes[id] = { [take]: await sizeOfTake(root, id, own) }
+      continue
+    }
     const boards: Record<string, PatchBoard> = {}
     for (const patch of patches) {
       const { board } = await readPatchTakes(root, id, patch.id)
@@ -382,8 +394,16 @@ export async function readImages(
     ...(await readPatchChoices(
       root,
       listed,
-      // Every image's takes are sized: a box or spot saved now is marked on the take's cut (as-2pnx).
-      new Set(listed.map((image) => image.id)),
+      new Set(
+        Object.entries(edits.edits.images).flatMap(([id, edit]) =>
+          edit.takeAreas || edit.areas || Object.values(edit.effects ?? {}).some((e) => e.spot)
+            ? [id]
+            : [],
+        ),
+      ),
+      Object.fromEntries(
+        Object.entries(chosen.read ? chosen.entries : {}).map(([id, entry]) => [id, entry.take]),
+      ),
     )),
     patchLost,
     gameFiles,

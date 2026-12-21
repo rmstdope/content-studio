@@ -1128,12 +1128,15 @@ export function planRemake(
   candidates: readonly RemakeCandidate[],
   image: { width: number; height: number },
   take: { width: number; height: number },
+  trim?: Window | null,
 ): RemakePlan {
   const plan: RemakePlan = { make: [], leftOut: [] }
   const fits = (area: PatchArea | null) => (area && !checkPatchArea(area, take) ? area : null)
   for (const c of candidates) {
     const area =
-      fits(c.mark) ?? (c.tie?.box ? markFromArea(c.tie.box, image, take) : null) ?? fits(c.earlier)
+      fits(c.mark) ??
+      (c.tie?.box ? markFromArea(c.tie.box, image, take, trim) : null) ??
+      fits(c.earlier)
     if (area) plan.make.push({ id: c.id, title: c.title, area })
     else plan.leftOut.push({ id: c.id, title: c.title })
   }

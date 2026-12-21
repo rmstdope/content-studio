@@ -1844,7 +1844,8 @@ a saved box or spot keeps the window of the take's picture it was marked on (`cu
 picture), and `boxNow` / `spotNow` read it through the take's window now (`TakeSize.trim`; `recut`
 maps between the two). One that lies on the rim that is cut is to be placed again (`AreaRow.onCutEdge`,
 with the line "Boxed on the worn edge that was cut off, …") and comes back, unmoved, when the edges are
-kept. `markFromArea` and the UI's `gameSpace` take the window too. This is built in steps and the whole
+kept. `markFromArea` (the server's Remake, `planRemake`) and the UI's `gameSpace` take the window too;
+the UI's own calls pass it with the Make tab's view of a take in as-ytjr. This is built in steps and the whole
 is switched on only with the last (`wornEdgesCut`, off): the Make tab's caption, button and dashed line
 and the Named areas line are as-ytjr.
 

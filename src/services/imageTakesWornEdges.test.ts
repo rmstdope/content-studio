@@ -1,9 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { rmSync } from 'node:fs'
 import { projectJson, tempRepo } from '../../test/helpers'
-import { setImageAreaBox } from './imageEdits'
+import { setImageAreaBox, setImageEffects } from './imageEdits'
 import { wornEdgesCut } from '../core/wornEdges'
 import { cutKey } from '../core/imageLook'
 import type { Pixels } from '../core/imagePixels'
@@ -343,5 +342,43 @@ describe('keeping the edges of a take and cutting them off again (as-2pnx)', () 
     await s.takes.setEdges(s.file, 'inn', 1, false)
     const again = (await readImages(s.root, opened.project, []))!.acts[0]!.rows[0]!
     expect(again.areas[0]!.box).toEqual({ x: 100, y: 80, width: 60, height: 40 })
+  })
+
+  it('moves an effect’s spot in the game with the cut', async () => {
+    const s = setup(0.04)
+    await s.made()
+    await s.takes.setEdges(s.file, 'inn', 1, true)
+    await s.takes.choose(s.file, 'inn', 1)
+    const spot: [number, number][] = [
+      [0.4, 0.4],
+      [0.6, 0.4],
+      [0.5, 0.6],
+    ]
+    expect(
+      await setImageEffects(s.file, 'inn', {
+        dust: { on: true, settings: { amount: 1 }, spot: [spot] },
+      }),
+    ).toEqual({ ok: true })
+    const inGame = () => JSON.parse(s.read('web/images/manifest.json')).inn.effects[0].spot[0][0][0]
+    expect(inGame()).toBeCloseTo(0.4, 3)
+    await s.takes.setEdges(s.file, 'inn', 1, false)
+    // The thing is where it was on the painting, so a larger share of the cut picture's width from its side.
+    expect(inGame()).toBeLessThan(0.4)
+    await s.takes.setEdges(s.file, 'inn', 1, true)
+    expect(inGame()).toBeCloseTo(0.4, 3)
+  })
+
+  it('puts the take back as it was when the game cannot be changed', async () => {
+    const s = setup(0.04)
+    await s.made()
+    await s.takes.choose(s.file, 'inn', 1)
+    const board = s.read('content-studio/cache/images/inn.json')
+    const game = readFileSync(join(s.root, 'content-studio/cache/image-takes/inn/1.game.png'))
+    writeFileSync(join(s.root, 'web/images/manifest.json'), '{nope')
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toMatchObject({ ok: false })
+    expect(s.read('content-studio/cache/images/inn.json')).toBe(board)
+    expect(
+      readFileSync(join(s.root, 'content-studio/cache/image-takes/inn/1.game.png')).equals(game),
+    ).toBe(true)
   })
 })

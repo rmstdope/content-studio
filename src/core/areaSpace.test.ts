@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { areaSpace, boxNow, spotNow } from './areaSpace'
-import { effectsToSave, rebaseSpots } from './images'
+import { effectsNow, effectsToSave, rebaseSpots } from './images'
 
 describe('the pixels named areas are measured in', () => {
   it('is the picture’s own size up to 1920 × 1080', () => {
@@ -293,5 +293,46 @@ describe('a saved box when the worn edges of its take are cut or kept (as-2pnx)'
     ] as [number, number][][]
     expect(spotNow({ spot: onRim, of: image }, image, take, undefined, cut)).toBeNull()
     expect(spotNow({ spot: onRim, of: image }, image, take, undefined, null)).not.toBeNull()
+  })
+})
+
+describe('effects and the cut of their take (as-2pnx)', () => {
+  const size = { width: 320, height: 200 }
+  const take = { width: 400, height: 250, madeFor: size }
+  const cut = { x: 10, y: 10, width: 380, height: 230 }
+  const spot: [number, number][][] = [
+    [
+      [0.4, 0.4],
+      [0.6, 0.4],
+      [0.5, 0.6],
+    ],
+  ]
+  const saved = {
+    images: { inn: { effects: { dust: { on: true, settings: {}, spot, of: size } } } },
+  }
+
+  it('stamps a spot drawn on the cut picture, and keeps the stamp of one left as it was', () => {
+    const drawn = { dust: { on: true, settings: {}, spot } }
+    expect(effectsToSave(drawn, {}, {}, size, cut).dust!.cut).toEqual(cut)
+    expect(effectsToSave(drawn, {}, {}, size).dust!.cut).toBeUndefined()
+    const stored = { dust: { on: true, settings: {}, spot, of: size, cut } }
+    const shown = { dust: { ...stored.dust } }
+    expect(effectsToSave(shown, shown, stored, size, cut)).toEqual(stored)
+  })
+
+  it('reads a spot saved on the whole picture through the cut, and stamps what it shows', () => {
+    const now = effectsNow(saved.images.inn.effects, size, take, size, cut).dust!
+    expect(now.cut).toEqual(cut)
+    expect(now.spot![0]![0]![0]).toBeCloseTo((0.4 * 400 - 10) / 380, 2)
+  })
+
+  it('writes a spot again when the take’s cut changed, and not when it did not', () => {
+    const next = rebaseSpots(saved, 'inn', { ...take, trim: cut }, size).images.inn!.effects!.dust!
+    expect(next.cut).toEqual(cut)
+    expect(next.spot![0]![0]![0]).toBeCloseTo((0.4 * 400 - 10) / 380, 2)
+    const same = {
+      images: { inn: { effects: { dust: { ...saved.images.inn.effects.dust, cut } } } },
+    }
+    expect(rebaseSpots(same, 'inn', { ...take, trim: cut }, size)).toBe(same)
   })
 })

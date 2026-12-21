@@ -196,7 +196,6 @@ export const MakeImageTakesBody = z.union([
   z.object({ retry: z.number().int().positive() }).strict(),
 ])
 
-/** The body of choosing a take. */
 /** The body of the request to keep a take's worn edges (`kept`) or cut them off (as-2pnx). */
 export const SetEdgesBody = z.object({ kept: z.boolean() }).strict()
 

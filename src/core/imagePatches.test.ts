@@ -1425,3 +1425,16 @@ describe('a named area’s mark on a take whose worn edges are cut off (as-2pnx)
     expect(cut.x).toBe(plain.x - 10)
   })
 })
+
+describe('remaking a patch from a named area on a cut take (as-2pnx)', () => {
+  it('measures the area on the cut picture', () => {
+    const image = { width: 320, height: 200 }
+    const take = { width: 400, height: 250 }
+    const trim = { x: 20, y: 10, width: 340, height: 230 }
+    const tie = { box: { x: 160, y: 100, width: 40, height: 20 } } as never
+    const candidate = { id: 'p', title: 'P', mark: null, tie, earlier: null }
+    const plain = planRemake([candidate], image, take).make[0]!.area
+    const cut = planRemake([candidate], image, take, trim).make[0]!.area
+    expect(cut.x).toBe(plain.x - 10)
+  })
+})

@@ -1936,7 +1936,7 @@ export function summarizeImages(input: ImagesInput): {
           !box &&
           !!saved &&
           !!takeSize?.trim &&
-          boxNow(saved, image, takeSize, takeSize.madeFor, null) !== null
+          boxNow(saved, image, takeSize, takeSize.madeFor, saved.cut ?? null) !== null
         return {
           ...area,
           ...(onCutEdge && { onCutEdge: true as const }),
