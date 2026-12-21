@@ -1,0 +1,399 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Prototype · Sound effect takes come out best-match first</title>
+    <style>
+      body {
+        margin: 0;
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      .wrap {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 14px;
+      }
+      .sw {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        font-size: 12.5px;
+        color: #a9b0bd;
+        border: 1px dashed #444;
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin-bottom: 12px;
+      }
+      .sw b {
+        color: #ffc24b;
+      }
+      .pn {
+        background: #10121a;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 12px;
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .hd {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .hd h2 {
+        margin: 0;
+        font-size: 17px;
+        flex: 1;
+      }
+      select,
+      button {
+        font: inherit;
+        font-size: 13px;
+        color: #eceef3;
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 8px;
+        padding: 5px 10px;
+      }
+      button:focus-visible,
+      select:focus-visible {
+        outline: 2px solid #7aa7ff;
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.45;
+      }
+      .pri {
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        border: 0;
+        color: #1a0a02;
+        font-weight: 600;
+      }
+      .gh {
+        background: transparent;
+      }
+      .sm {
+        font-size: 12.5px;
+      }
+      .mu {
+        color: #a9b0bd;
+      }
+      .fa {
+        color: #8a91a0;
+      }
+      .warn {
+        color: #ffc24b;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .tk {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/7%);
+        border-radius: 10px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .mk {
+        border-style: dashed;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .grow {
+        flex: 1;
+      }
+      .end {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+      }
+      .wave {
+        height: 30px;
+        border-radius: 6px;
+        background: repeating-linear-gradient(90deg, #5a6275 0 2px, transparent 2px 5px);
+        opacity: 0.8;
+        flex: 1;
+      }
+      .wave.on {
+        background: repeating-linear-gradient(90deg, #7aa7ff 0 2px, transparent 2px 5px);
+      }
+      .chip {
+        font-size: 11.5px;
+        padding: 1px 8px;
+        border-radius: 99px;
+        background: #10291f;
+        color: #3ddc97;
+      }
+      .mbar {
+        width: 70px;
+        height: 7px;
+        border-radius: 9px;
+        background: rgb(255 255 255/11%);
+        overflow: hidden;
+        display: inline-block;
+      }
+      .mbar i {
+        display: block;
+        height: 100%;
+        background: #7aa7ff;
+      }
+      .fold {
+        margin-top: 10px;
+        width: 100%;
+        text-align: left;
+        padding: 9px 12px;
+        border-radius: 10px;
+      }
+      .bar {
+        height: 5px;
+        border-radius: 9px;
+        background: rgb(255 255 255/11%);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: #7aa7ff;
+      }
+      .game {
+        border: 1px solid rgb(61 220 151/30%);
+        background: #0f1a16;
+      }
+      .empty {
+        border: 1px dashed rgb(255 255 255/15%);
+        border-radius: 10px;
+        padding: 14px;
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="sw">
+        <b>Prototype switches</b>
+        <label><input type="checkbox" id="nomodel" /> Matching model not on this computer</label>
+        <button id="reword" class="gh">Change the description</button>
+        <label><input type="checkbox" id="fail" /> Next take can't be compared</label>
+      </div>
+      <div class="pn">
+        <div class="hd"><h2>Description</h2></div>
+        <div id="desc" class="mu">A heavy wooden door creaks open slowly</div>
+      </div>
+      <div class="pn game" id="game"></div>
+      <section class="pn" aria-label="Takes">
+        <div class="hd">
+          <h2>Takes</h2>
+          <select id="model" aria-label="Model for new takes">
+            <option value="small">Small SFX</option>
+            <option value="open">Open 1.0</option>
+          </select>
+          <select id="count" aria-label="Number of new takes"></select>
+          <button class="pri" id="make">Make 4 takes</button>
+        </div>
+        <div id="line" class="sm mu"></div>
+        <div id="body"></div>
+      </section>
+    </div>
+    <script>
+      {
+        const $ = (i) => document.getElementById(i)
+        let takes = [],
+          next = 1,
+          asked = 0,
+          queue = [],
+          open = false,
+          chosen = null,
+          playing = null,
+          timer = null,
+          gen = 0
+        const word = (s) => (s >= 0.75 ? 'close' : s >= 0.5 ? 'fair' : 'far')
+        const noModel = () => $('nomodel').checked
+        const per = () => (!noModel() && $('model').value === 'small' ? 3 : 1)
+        function fillCount() {
+          const v = +$('count').value || 4,
+            sec = $('model').value === 'small' ? 2 : 100
+          $('count').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8]
+            .map((n) => {
+              const made = n * per(),
+                t = made * sec
+              const time =
+                t < 60
+                  ? `about ${Math.max(5, Math.round(t / 5) * 5)} s`
+                  : `about ${Math.round(t / 60)} min`
+              return `<option value="${n}"${n === v ? ' selected' : ''}>${n} take${n > 1 ? 's' : ''}${per() > 1 ? ` · makes ${made}, ${time}` : ` · ${time}`}</option>`
+            })
+            .join('')
+          $('make').textContent = `Make ${v} take${v > 1 ? 's' : ''}`
+        }
+        function rank(list) {
+          return noModel()
+            ? [...list].sort((a, b) => a.n - b.n)
+            : [...list].sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.n - b.n)
+        }
+        function card(t, best) {
+          const m = noModel()
+            ? ''
+            : t.score === undefined
+              ? '<span class="sm fa">comparing…</span>'
+              : t.score === null
+                ? '<span class="sm warn">couldn’t be compared</span>'
+                : `<span class="row" style="gap:6px"><span class="sm mu">${word(t.score)}</span><span class="mbar"><i style="width:${Math.round(t.score * 100)}%"></i></span></span>`
+          return `<div class="tk"><div class="row"><b class="grow">Take ${t.n}</b>${best ? '<span class="chip">best match</span>' : ''}${m}</div>
+  <span class="fa sm">${t.model}</span>
+  <div class="row"><button class="gh" data-play="${t.n}" aria-label="Play take ${t.n}">${playing === t.n ? '■' : '▶'}</button><span class="wave${playing === t.n ? ' on' : ''}"></span><span class="fa sm">1.4 s</span></div>
+  <div class="row"><button>Trim silence</button><button>Fades…</button><button>More like this…</button><span class="end"><button class="gh" data-drop="${t.n}">Drop</button><button data-choose="${t.n}">Choose</button></span></div></div>`
+        }
+        function making(q) {
+          return `<div class="tk mk"><div class="row"><b class="grow">Take ${q.n}</b><span class="sm">${q.p ? 'about 2 s' : 'waiting'}</span></div><span class="fa sm">${q.model}</span><div class="bar"><i style="width:${q.p}%"></i></div></div>`
+        }
+        function render() {
+          const focus =
+            document.activeElement &&
+            (document.activeElement.dataset.play ||
+              document.activeElement.dataset.drop ||
+              document.activeElement.dataset.choose ||
+              document.activeElement.id)
+          const fkey =
+            document.activeElement &&
+            ['play', 'drop', 'choose'].find((k) => document.activeElement.dataset[k])
+          $('game').innerHTML = chosen
+            ? `<div class="hd"><h2>In the game</h2></div><div class="row"><b class="grow">Take ${chosen.n}</b><span class="chip">chosen</span></div><div class="row" style="margin-top:6px"><span class="wave"></span><button class="gh" id="unchoose">Un-choose</button></div>`
+            : `<div class="hd"><h2>In the game</h2></div><div class="empty mu">Nothing plays here yet</div>`
+          const r = rank(takes),
+            shown = noModel() ? r : r.slice(0, asked),
+            rest = noModel() ? [] : r.slice(asked)
+          const made = takes.length + (chosen ? 1 : 0)
+          let line = ''
+          if (queue.length) {
+            const left = queue.length * ($('model').value === 'small' ? 2 : 100)
+            line =
+              `Making ${queue.length + takes.length} takes · ${takes.length} made, about ${left < 60 ? left + ' s' : Math.round(left / 60) + ' min'} left.` +
+              (noModel() ? '' : ' The best so far are first; the order changes as takes come in.')
+          } else if (takes.length && !noModel())
+            line =
+              takes.length <= asked
+                ? takes.length === 1
+                  ? 'Made 1.'
+                  : `Made ${takes.length}. The closest to the description is first.`
+                : asked > 4
+                  ? `${asked} takes asked for, ${takes.length} made. The ${asked} closest to the description are first.`
+                  : `Made ${takes.length}. The ${asked} closest to the description are first.`
+          $('line').innerHTML = noModel()
+            ? `<span class="warn">Takes aren’t put in order: the model that compares a sound with its description isn’t on this computer.</span> <button class="gh">Open Setup</button>`
+            : line
+          let h = ''
+          if (!takes.length && !queue.length)
+            h = `<div class="empty"><strong>${chosen ? 'No other takes yet' : 'No takes yet'}</strong><div class="mu sm">Each take is a new sound made from the description, about 2 seconds each.<br>${chosen ? 'Make a few more to compare with the chosen one.' : 'Make a few, listen, and choose the one the game plays.'}</div></div>`
+          else {
+            h += `<div class="grid">${shown.map((t, i) => card(t, i === 0 && !noModel() && t.score != null)).join('')}</div>`
+            if (rest.length) {
+              h += `<button class="fold" id="fold" aria-expanded="${open}">${open ? '▾' : '▸'} ${rest.length} more take${rest.length > 1 ? 's' : ''}, further from the description</button>`
+              if (open) h += `<div class="grid">${rest.map((t) => card(t, false)).join('')}</div>`
+            }
+            if (queue.length)
+              h += `<div class="grid">${queue.slice(0, 2).map(making).join('')}</div>${queue.length > 2 ? `<div class="sm fa" style="margin-top:6px">… and ${queue.length - 2} more waiting</div>` : ''}`
+          }
+          $('body').innerHTML = h
+          if (fkey) {
+            const el = document.querySelector(`[data-${fkey}="${focus}"]`)
+            if (el) el.focus()
+          } else if (focus) {
+            const el = $(focus)
+            if (el) el.focus()
+          }
+        }
+        function tick(g) {
+          if (g !== gen || !queue.length) return
+          const q = queue[0]
+          q.p = Math.min(100, q.p + 50)
+          render()
+          if (q.p >= 100) {
+            queue.shift()
+            const t = { n: q.n, model: q.model }
+            takes.push(t)
+            render()
+            setTimeout(() => {
+              t.score = $('fail').checked
+                ? null
+                : Math.round((0.25 + Math.random() * 0.7) * 100) / 100
+              if ($('fail').checked) $('fail').checked = false
+              render()
+            }, 500)
+          }
+          timer = setTimeout(() => tick(g), $('model').value === 'small' ? 500 : 900)
+        }
+        $('make').onclick = () => {
+          const n = +$('count').value,
+            m = $('model').value === 'small' ? 'Small SFX' : 'Open 1.0'
+          asked += n
+          for (let i = 0; i < n * per(); i++) queue.push({ n: next++, p: 0, model: m })
+          render()
+          clearTimeout(timer)
+          tick(gen)
+        }
+        $('count').onchange = fillCount
+        $('model').onchange = () => {
+          fillCount()
+          render()
+        }
+        $('nomodel').onchange = () => {
+          fillCount()
+          render()
+        }
+        $('reword').onclick = () => {
+          $('desc').textContent = 'A small iron gate squeaks shut'
+          takes.forEach((t) => (t.score = undefined))
+          render()
+          setTimeout(() => {
+            takes.forEach((t) => (t.score = Math.round((0.25 + Math.random() * 0.7) * 100) / 100))
+            render()
+          }, 700)
+        }
+        document.addEventListener('click', (e) => {
+          const d = e.target.dataset
+          if (e.target.id === 'fold') {
+            open = !open
+            render()
+          } else if (e.target.id === 'unchoose') {
+            takes.push(chosen)
+            chosen = null
+            render()
+          } else if (d.play) {
+            playing = playing === +d.play ? null : +d.play
+            render()
+          } else if (d.drop) {
+            takes = takes.filter((t) => t.n !== +d.drop)
+            render()
+            $('make').focus()
+          } else if (d.choose) {
+            if (chosen) takes.push(chosen)
+            chosen = takes.find((t) => t.n === +d.choose)
+            takes = takes.filter((t) => t !== chosen)
+            render()
+          }
+        })
+        fillCount()
+        render()
+      }
+    </script>
+  </body>
+</html>
