@@ -77,9 +77,10 @@ const row: EffectRow = {
 function render(
   data: EffectTakesView,
   answer: (url: string) => Response = () => Response.json({ ok: true }),
+  queries: { enabled: boolean; staleTime?: number } = { enabled: false },
 ) {
   globalThis.fetch = ((url: string) => Promise.resolve(answer(String(url)))) as typeof fetch
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, ...queries } } })
   client.setQueryData(['effect-takes', row.id], data)
   const container = document.createElement('div')
   document.body.append(container)
@@ -291,5 +292,28 @@ describe('takes put in order by the matching model', () => {
     expect(names()).toEqual(['11', '10', '9', '8'])
     expect(text()).toContain('▸ 7 more takes')
     expect(document.activeElement?.textContent).toBe('Make 4 more takes')
+  })
+
+  it('asks again while a take is compared though nothing is being made, then stops', async () => {
+    const done = view({ takes: [take(1, scored(0.4))], asked: 4, batches: 1 })
+    let asked = 0
+    const { text } = render(
+      view({ takes: [take(1, { state: 'comparing' })], asked: 4, batches: 1 }),
+      (url) => {
+        if (!url.endsWith('/takes')) return Response.json({ ok: false, problems: [] })
+        asked++
+        return Response.json(done)
+      },
+      // Fresh on arrival, so only the polling asks again.
+      { enabled: true, staleTime: Infinity },
+    )
+    const pause = (ms: number) =>
+      act(async () => void (await new Promise((r) => setTimeout(r, ms))))
+    // Waits for the answer rather than a set time, which a loaded machine can overrun.
+    for (let i = 0; i < 100 && text().includes('comparing…'); i++) await pause(100)
+    expect(text()).not.toContain('comparing…')
+    expect(text()).toContain('close')
+    await pause(1300)
+    expect(asked).toBe(1)
   })
 })

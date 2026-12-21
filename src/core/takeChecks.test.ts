@@ -66,6 +66,10 @@ describe('findsOf', () => {
     expect(findsOf({})).toEqual([])
     expect(findsOf({ missing: [] })).toEqual([])
   })
+
+  it('leaves the frame out of a take whose edges are cut off', () => {
+    expect(findsOf({ frame: true, fold: true }, true)).toEqual([{ kind: 'fold' }])
+  })
 })
 
 describe('the words', () => {

@@ -16,6 +16,7 @@ import { makePatchGame, patchPictureOf } from './imagePatchGame'
 import { keyOnBase } from './wornTrim'
 import { createSerial } from './serial'
 import { createFakeUpscaler } from './upscalerFake'
+import { createFakeChecker } from './takeCheckerFake'
 
 const PAPER = [236, 226, 204]
 const inn = { id: 'inn', title: 'Inn', text: 'a low inn', width: 320, height: 200 }
@@ -39,7 +40,7 @@ function picture(width: number, height: number, rim: number): Pixels {
   return { width, height, data }
 }
 
-function setup(rim: number, extra: object = {}) {
+function setup(rim: number, extra: object = {}, checked = false) {
   const root = tempRepo({
     'content-studio.json': projectJson({
       images: {
@@ -67,6 +68,7 @@ function setup(rim: number, extra: object = {}) {
     queue: createSerial(),
     free: () => {},
     newSeed: () => seed++,
+    ...(checked && { checker: createFakeChecker() }),
   })
   const file = join(root, 'content-studio.json')
   const read = (path: string) => readFileSync(join(root, path), 'utf8')
@@ -112,6 +114,76 @@ describe('a take with a worn rim', () => {
     expect(JSON.parse(s.read(LOCK)).inn.inputs.look.edges).toBe('cut')
     const take = s.board().takes[0]
     expect(take.look).toBe(cutKey(JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })))
+  })
+})
+
+/** The finds of take 1's check, once it has been checked. */
+async function findsOfFirst(s: ReturnType<typeof setup>) {
+  for (let i = 0; i < 200; i++) {
+    const view = await s.takes.view(s.file, 'inn')
+    const check = view && 'ok' in view && view.ok ? view.takes[0]?.check : undefined
+    if (check?.state === 'found') return check.finds
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+  throw new Error('the take was never checked')
+}
+
+describe('the check of a take with a frame', () => {
+  const words = { text: 'a low inn with a frame and a fold' }
+
+  it('marks no frame while the edges are cut off, and marks it again when they are kept', async () => {
+    const s = setup(0.04, words, true)
+    await s.made()
+    expect(await findsOfFirst(s)).toEqual([{ kind: 'fold' }])
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await findsOfFirst(s)).toEqual([{ kind: 'frame' }, { kind: 'fold' }])
+    expect(await s.takes.setEdges(s.file, 'inn', 1, false)).toEqual({ ok: true })
+    expect(await findsOfFirst(s)).toEqual([{ kind: 'fold' }])
+  })
+
+  it('does not count a wave given while the frame was cut off as a wave of the frame', async () => {
+    const s = setup(0.04, words, true)
+    await s.made()
+    await findsOfFirst(s)
+    const waved = async () => {
+      const view = await s.takes.view(s.file, 'inn')
+      const check = view && 'ok' in view && view.ok ? view.takes[0]?.check : undefined
+      return check?.state === 'found' && check.waved
+    }
+    expect(await s.takes.wave(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await waved()).toBe(true)
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await waved()).toBe(false)
+    expect(await s.takes.setEdges(s.file, 'inn', 1, false)).toEqual({ ok: true })
+    expect(await waved()).toBe(true)
+    // A wave given with the frame on screen covers it, cut or kept.
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await s.takes.wave(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await waved()).toBe(true)
+    expect(await s.takes.setEdges(s.file, 'inn', 1, false)).toEqual({ ok: true })
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await waved()).toBe(true)
+    // Waving again while the frame is cut off takes nothing back from that wave.
+    expect(await s.takes.setEdges(s.file, 'inn', 1, false)).toEqual({ ok: true })
+    expect(await s.takes.wave(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(await waved()).toBe(true)
+  })
+
+  it('marks the frame of a take that has no rim to cut', async () => {
+    const s = setup(0, words, true)
+    await s.made()
+    expect(await findsOfFirst(s)).toEqual([{ kind: 'frame' }, { kind: 'fold' }])
+  })
+
+  it('keeps the mark on a game version made before the rim was cut', async () => {
+    const s = setup(0.04, words, true)
+    await s.made()
+    await findsOfFirst(s)
+    const board = s.board()
+    board.takes[0].look = JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })
+    writeFileSync(join(s.root, 'content-studio/cache/images/inn.json'), JSON.stringify(board))
+    expect(await findsOfFirst(s)).toEqual([{ kind: 'frame' }, { kind: 'fold' }])
   })
 })
 
