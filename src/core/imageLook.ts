@@ -76,6 +76,17 @@ export function lookKey(look: Look, size: LookSize, cut = false): string {
   })
 }
 
+/** A look key (`lookKey`) as it reads for a take whose worn edges were cut off; a key that is not ours stays as it is. */
+export function cutKey(key: string): string {
+  try {
+    const parsed: unknown = JSON.parse(key)
+    if (typeof parsed !== 'object' || parsed === null) return key
+    return JSON.stringify({ ...parsed, e: 1 })
+  } catch {
+    return key
+  }
+}
+
 /** The size a look key says a picture was brought to; null for a key that is not one of ours. */
 export function lookKeySize(key: string): LookSize | null {
   try {

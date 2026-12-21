@@ -1,3 +1,4 @@
+import { keyOnBase } from './wornTrim'
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -767,9 +768,10 @@ export function createImageFineTunes({
       return made.error === 'missing' ? 'the model’s picture of it is missing' : made.error
     }
     const where = { projectFile: image.projectFile, root: image.root, image: image.id, patch }
+    const brought = await keyOnBase(image.root, image.id, to, key)
     await changePatchBoard(where, (b) => {
       const take = b.takes.find((t) => t.n === n)
-      if (take) take.look = key
+      if (take) take.look = brought
     })
     return null
   }

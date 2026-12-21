@@ -2,7 +2,15 @@ import type { Change } from './whatChanged'
 import { z } from 'zod'
 import { areaSpace, boxNow, MIN_AREA_SIZE, spotNow } from './areaSpace'
 import type { LookSize } from './imageLook'
-import { describeLook, lookChanges, lookKey, lookKeySize, lookOf, type Look } from './imageLook'
+import {
+  cutKey,
+  describeLook,
+  lookChanges,
+  lookKey,
+  lookKeySize,
+  lookOf,
+  type Look,
+} from './imageLook'
 import { weightsCommand, type UpscaleFactor } from './upscale'
 import {
   stackOf,
@@ -1562,6 +1570,12 @@ export interface ImagesSummary {
   upscaleNotice: { count: number; download: string[] } | null
 }
 
+/** A take brought to a look whose worn edges are cut off, so its look is expected with the cut. */
+export interface CutTakeLook {
+  look: string | null
+  cut: true
+}
+
 /** What `summarizeImages` is given. */
 export interface ImagesInput {
   parts: { id: string; title: string }[]
@@ -1585,7 +1599,9 @@ export interface ImagesInput {
    * What each image's takes (whose model picture is there) were brought to, by image id; null for
    * never. A take never brought that needs the upscaler is in `takeWaiting` instead.
    */
-  takeLooks?: Record<string, (string | null)[]>
+  takeLooks?: Record<string, (string | null | CutTakeLook)[]>
+  /** The chosen take of each image, by image id, when its worn edges are cut off (the take's number). */
+  chosenCut?: Record<string, number>
   /** The upscaler weights the takes never brought of each image need, by image id (`takeLooks`). */
   takeWaiting?: Record<string, UpscaleFactor[]>
   /** The upscaler weights that are not on this computer. */
@@ -1723,12 +1739,23 @@ export function summarizeImages(input: ImagesInput): {
         : input.look
     const key = look ? lookKey(look, image) : null
     const reasons = made ? outOfDateReasons(madeFrom, made) : []
-    const thens: (string | null)[] = [
-      ...(made ? [made.look ?? null] : []),
-      ...(input.takeLooks?.[image.id] ?? []),
-    ].filter((then, at, all) => all.indexOf(then) === at)
-    const stale = key === null ? [] : thens.filter((then) => then !== key)
-    for (const then of stale) lookPairs.push([then, key!])
+    const cutKeyNow = key === null ? null : cutKey(key)
+    const chosenCut = made?.take !== undefined && input.chosenCut?.[image.id] === made.take
+    const thens: { then: string | null; now: string }[] =
+      key === null || cutKeyNow === null
+        ? []
+        : [
+            ...(made ? [{ then: made.look ?? null, now: chosenCut ? cutKeyNow : key }] : []),
+            ...(input.takeLooks?.[image.id] ?? []).map((entry) =>
+              typeof entry === 'object' && entry !== null
+                ? { then: entry.look, now: cutKeyNow }
+                : { then: entry, now: key },
+            ),
+          ].filter(
+            (t, at, all) => all.findIndex((o) => o.then === t.then && o.now === t.now) === at,
+          )
+    const stale = thens.filter((t) => t.then !== t.now)
+    for (const { then, now } of stale) lookPairs.push([then, now])
     // Bringing such a take needs the picture; one already brought to this look needs nothing.
     const lost = (input.patchPicturesGone?.[image.id] ?? []).filter(
       (gone) => key !== null && gone.look !== key,
@@ -1736,7 +1763,8 @@ export function summarizeImages(input: ImagesInput): {
     if (lost.length) unbrought.set(image.id, new Set(lost.map((gone) => gone.patch)))
     if (stale.length) oldIds.add(image.id)
     // The game's picture is old only when the chosen take is; another take alone does not make it so.
-    const pictureOld = key !== null && made !== undefined && (made.look ?? null) !== key
+    const pictureOld =
+      key !== null && made !== undefined && (made.look ?? null) !== (chosenCut ? cutKeyNow : key)
     if (pictureOld) pictureIds.add(image.id)
     const chosenGone = input.chosenPicturesGone?.[image.id]
     if (stale.length && (chosenGone === 'gone' || (chosenGone === 'unlisted' && pictureOld))) {

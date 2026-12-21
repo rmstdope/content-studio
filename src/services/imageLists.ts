@@ -31,7 +31,10 @@ import {
   type Project,
 } from '../core/project'
 import { resolveInRoot } from '../core/paths'
-import { readJson, readResource } from './files'
+import { readJson, readResource, writeOrRefuse } from './files'
+import { lookForRim } from './wornTrim'
+import { trimOf } from '../core/wornEdges'
+import type { CutTakeLook } from '../core/images'
 import { gameFilePath } from './musicLists'
 import type { LookSize } from '../core/imageLook'
 import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
@@ -99,23 +102,42 @@ async function readTakeLooks(
   chosen: LockRead<ChosenEntry>,
   missing: UpscaleFactor[],
 ): Promise<{
-  looks: Record<string, (string | null)[]>
+  looks: Record<string, (string | null | CutTakeLook)[]>
+  chosenCut: Record<string, number>
   waiting: Record<string, UpscaleFactor[]>
   gone: Record<string, { patch: string; look: string | null }[]>
   chosenGone: Record<string, 'gone' | 'unlisted'>
 }> {
   const chosenGone: Record<string, 'gone' | 'unlisted'> = {}
   const gone: Record<string, { patch: string; look: string | null }[]> = {}
-  const looks: Record<string, (string | null)[]> = {}
+  const looks: Record<string, (string | null | CutTakeLook)[]> = {}
+  const chosenCut: Record<string, number> = {}
   const waiting: Record<string, UpscaleFactor[]> = {}
   for (const { id, width, height, patches } of images) {
     const { board: read, marked: bringing } = await readImageBoard(root, id)
     const takes = read === 'missing' || read === 'invalid' ? [] : read.takes
+    // A take not yet looked at for a worn rim is looked at once and the answer kept (as-5cth).
+    if (read !== 'missing' && read !== 'invalid') {
+      let looked = false
+      for (const take of takes) looked = (await lookForRim(root, id, take)) || looked
+      if (looked) {
+        await writeOrRefuse(
+          root,
+          `${IMAGE_BOARD_DIR}/${id}.json`,
+          `${JSON.stringify(read, null, 2)}\n`,
+        ).catch(() => undefined)
+      }
+    }
     /** Notes what one take was brought to; `size` is its own, or that of the take it is painted on. */
-    const note = (look: string | null, size: LookSize | undefined, onItsWay: boolean) => {
+    const note = (
+      look: string | null,
+      size: LookSize | undefined,
+      onItsWay: boolean,
+      cut = false,
+    ) => {
       const factor = look === null && size ? upscaleFactor(size, { width, height }) : null
       if (look === null && onItsWay && (factor === null || !missing.includes(factor))) return
-      if (factor === null) (looks[id] ??= []).push(look)
+      if (factor === null) (looks[id] ??= []).push(cut ? { look, cut: true } : look)
       else (waiting[id] ??= []).push(factor)
     }
     const reads = await Promise.all(
@@ -134,11 +156,8 @@ async function readTakeLooks(
         const game = resolveInRoot(root, `${folder}/${take.n}.game.png`)
         const look = (await Bun.file(game).exists()) ? (take.look ?? null) : null
         if (lost && lost !== 'image') (gone[id] ??= []).push({ patch: lost.patch, look })
-        note(
-          look,
-          takes.find((t) => t.n === take.base),
-          onTheirWay.has(take.n),
-        )
+        const base = takes.find((t) => t.n === take.base)
+        note(look, base, onTheirWay.has(take.n), base !== undefined && trimOf(base) !== null)
       }
     }
     const entry = chosen.read ? chosen.entries[id] : undefined
@@ -154,10 +173,17 @@ async function readTakeLooks(
       }
       // A version that is gone counts as never brought, so Bring all makes it again.
       const game = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.n}.game.png`)
-      note((await Bun.file(game).exists()) ? (take.look ?? null) : null, take, bringing.has(take.n))
+      const cut = trimOf(take) !== null
+      if (cut && take.n === entry?.take) chosenCut[id] = take.n
+      note(
+        (await Bun.file(game).exists()) ? (take.look ?? null) : null,
+        take,
+        bringing.has(take.n),
+        cut,
+      )
     }
   }
-  return { looks, waiting, gone, chosenGone }
+  return { looks, chosenCut, waiting, gone, chosenGone }
 }
 
 /** A take's own picture and the size it was made for, as spots and areas are read through. */
@@ -362,6 +388,7 @@ export async function readImages(
     look: styleLook.look,
     lookError: styleLook.error,
     takeLooks: takes.looks,
+    chosenCut: takes.chosenCut,
     takeWaiting: takes.waiting,
     patchPicturesGone: takes.gone,
     chosenPicturesGone: takes.chosenGone,

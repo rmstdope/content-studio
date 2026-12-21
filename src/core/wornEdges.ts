@@ -102,3 +102,9 @@ export function findWornEdges(pixels: Pixels): Window | null {
 export function trimOf(take: Pick<ImageBoardTake, 'trim' | 'edges'>): Window | null {
   return take.edges === 'kept' ? null : (take.trim ?? null)
 }
+
+/**
+ * Whether the studio cuts worn edges at all. Off until every step of as-5cth is in, so that a
+ * person never meets a cut they cannot undo; the last step removes it.
+ */
+export const wornEdgesCut = { on: false }

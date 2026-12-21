@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import type { Pixels } from './imagePixels'
-import { findWornEdges, KEEP_AT_LEAST } from './wornEdges'
+import { findWornEdges, KEEP_AT_LEAST, trimOf } from './wornEdges'
 
 const PAPER: [number, number, number] = [236, 226, 204]
 const PAINT: [number, number, number] = [60, 90, 50]
