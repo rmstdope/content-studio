@@ -52,7 +52,7 @@ function onsets(envelope: Float64Array): Float64Array {
   const smooth = new Float64Array(flux.length)
   for (let i = 0; i < flux.length; i++) {
     for (let k = -SMEAR; k <= SMEAR; k++) {
-      smooth[i] += flux[i + k] === undefined ? 0 : flux[i + k]! * (SMEAR + 1 - Math.abs(k))
+      smooth[i] = smooth[i]! + (flux[i + k] ?? 0) * (SMEAR + 1 - Math.abs(k))
     }
   }
   const mean = smooth.reduce((a, b) => a + b, 0) / Math.max(1, smooth.length)
