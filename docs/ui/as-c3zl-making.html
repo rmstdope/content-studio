@@ -1,0 +1,703 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      What shows while the takes are being made? · Sound effect takes come out best-match first
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .app {
+        --bg: #06070c;
+        --panel: #10121a;
+        --raised: #191c24;
+        --line: rgb(255 255 255/7%);
+        --line2: rgb(255 255 255/11%);
+        --text: #eceef3;
+        --muted: #a9b0bd;
+        --faint: #8a91a0;
+        --ok: #3ddc97;
+        --ok-bg: #10291f;
+        --info: #7aa7ff;
+        --warn: #ffc24b;
+        --warn-bg: #2d2412;
+        --danger: #ff94a8;
+        --accent: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        padding: 14px;
+        border-radius: 8px;
+      }
+      .app * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      .pn {
+        background: var(--panel);
+        border: 1px solid var(--line2);
+        border-radius: 12px;
+        padding: 14px;
+        margin-bottom: 12px;
+      }
+      .hd {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .hd h2 {
+        margin: 0;
+        font-size: 17px;
+        flex: 1;
+      }
+      .sel {
+        background: var(--raised);
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        padding: 6px 10px;
+        color: var(--text);
+      }
+      .btn {
+        background: var(--raised);
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        padding: 5px 11px;
+        color: var(--text);
+        font-size: 13px;
+      }
+      .pri {
+        background: var(--accent);
+        border: 0;
+        color: #1a0a02;
+        font-weight: 600;
+      }
+      .gh {
+        background: transparent;
+      }
+      .sm {
+        font-size: 12.5px;
+      }
+      .mu {
+        color: var(--muted);
+      }
+      .fa {
+        color: var(--faint);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .tk {
+        background: var(--raised);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .grow {
+        flex: 1;
+      }
+      .wave {
+        height: 30px;
+        border-radius: 6px;
+        background: repeating-linear-gradient(90deg, #5a6275 0 2px, transparent 2px 5px);
+        opacity: 0.8;
+        flex: 1;
+      }
+      .play {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--line2);
+        display: grid;
+        place-items: center;
+        font-size: 12px;
+      }
+      .chip {
+        font-size: 11.5px;
+        padding: 1px 8px;
+        border-radius: 99px;
+        background: var(--line2);
+        color: var(--muted);
+      }
+      .best {
+        background: var(--ok-bg);
+        color: var(--ok);
+      }
+      .mbar {
+        width: 70px;
+        height: 7px;
+        border-radius: 9px;
+        background: var(--line2);
+        overflow: hidden;
+        display: inline-block;
+        vertical-align: middle;
+      }
+      .mbar i {
+        display: block;
+        height: 100%;
+        background: var(--info);
+      }
+      .fold {
+        margin-top: 10px;
+        border: 1px solid var(--line2);
+        border-radius: 10px;
+        padding: 9px 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        color: var(--text);
+      }
+      .mk {
+        border-style: dashed;
+      }
+      .bar {
+        height: 5px;
+        border-radius: 9px;
+        background: var(--line2);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--info);
+      }
+      .end {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+      }
+      .warn {
+        color: var(--warn);
+      }
+      .red {
+        color: var(--danger);
+      }
+      .menu {
+        background: var(--raised);
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        padding: 4px;
+        width: 280px;
+        max-width: 100%;
+      }
+      .menu div {
+        padding: 6px 9px;
+        border-radius: 6px;
+      }
+      .menu .on {
+        background: rgb(122 167 255/16%);
+      }
+    </style>
+
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Sound effect takes come out best-match first</div>
+        <h1 class="ux-heading">What shows while the takes are being made?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Best so far, as they come<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — In the order made, sorted at the end
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="C"
+            id="ux-tab-C"
+            aria-controls="ux-panel-C"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            C — Nothing until all are made
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Best so far, as they come<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">a take can move while you are looking at it</p>
+          <p class="ux-why">
+            Recommended: you can start listening at once, and the top four are already the best made
+            so far
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="app">
+            <div class="pn">
+              <div class="hd">
+                <h2>Takes</h2>
+                <span class="sel">Small SFX ▾</span><span class="sel">4 takes ▾</span
+                ><button class="btn pri">Make 4 takes</button>
+              </div>
+              <div class="sm mu">
+                Making 12 takes · 5 made, about 15 s left. The best so far are first; the order
+                changes as takes come in.
+              </div>
+              <div class="grid">
+                <div class="tk">
+                  <div class="row">
+                    <b class="grow">Take 3</b><span class="chip best">best match</span
+                    ><span class="row" style="gap: 6px"
+                      ><span class="sm mu">close</span
+                      ><span class="mbar" title="How close it is to the description"
+                        ><i style="width: 81%"></i></span
+                    ></span>
+                  </div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="row">
+                    <span class="play">▶</span><span class="wave"></span
+                    ><span class="fa sm">1.4 s</span>
+                  </div>
+                  <div class="row">
+                    <button class="btn">Trim silence</button><button class="btn">Fades…</button
+                    ><span class="end"
+                      ><button class="btn gh">Drop</button><button class="btn">Choose</button></span
+                    >
+                  </div>
+                </div>
+                <div class="tk">
+                  <div class="row">
+                    <b class="grow">Take 1</b
+                    ><span class="row" style="gap: 6px"
+                      ><span class="sm mu">fair</span
+                      ><span class="mbar" title="How close it is to the description"
+                        ><i style="width: 58%"></i></span
+                    ></span>
+                  </div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="row">
+                    <span class="play">▶</span><span class="wave"></span
+                    ><span class="fa sm">1.4 s</span>
+                  </div>
+                  <div class="row">
+                    <button class="btn">Trim silence</button><button class="btn">Fades…</button
+                    ><span class="end"
+                      ><button class="btn gh">Drop</button><button class="btn">Choose</button></span
+                    >
+                  </div>
+                </div>
+                <div class="tk">
+                  <div class="row">
+                    <b class="grow">Take 5</b
+                    ><span class="row" style="gap: 6px"
+                      ><span class="sm mu">far</span
+                      ><span class="mbar" title="How close it is to the description"
+                        ><i style="width: 40%"></i></span
+                    ></span>
+                  </div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="row">
+                    <span class="play">▶</span><span class="wave"></span
+                    ><span class="fa sm">1.4 s</span>
+                  </div>
+                  <div class="row">
+                    <button class="btn">Trim silence</button><button class="btn">Fades…</button
+                    ><span class="end"
+                      ><button class="btn gh">Drop</button><button class="btn">Choose</button></span
+                    >
+                  </div>
+                </div>
+                <div class="tk">
+                  <div class="row">
+                    <b class="grow">Take 2</b
+                    ><span class="row" style="gap: 6px"
+                      ><span class="sm mu">far</span
+                      ><span class="mbar" title="How close it is to the description"
+                        ><i style="width: 35%"></i></span
+                    ></span>
+                  </div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="row">
+                    <span class="play">▶</span><span class="wave"></span
+                    ><span class="fa sm">1.4 s</span>
+                  </div>
+                  <div class="row">
+                    <button class="btn">Trim silence</button><button class="btn">Fades…</button
+                    ><span class="end"
+                      ><button class="btn gh">Drop</button><button class="btn">Choose</button></span
+                    >
+                  </div>
+                </div>
+              </div>
+              <div class="fold">▸ <span>1 more take, further from the description</span></div>
+              <div class="grid">
+                <div class="tk mk">
+                  <div class="row"><b class="grow">Take 6</b><span class="sm">about 2 s</span></div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="bar"><i style="width: 40%"></i></div>
+                </div>
+                <div class="tk mk">
+                  <div class="row"><b class="grow">Take 7</b><span class="sm">waiting</span></div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="bar"><i style="width: 0%"></i></div>
+                </div>
+              </div>
+              <div class="sm fa" style="margin-top: 6px">… and 5 more waiting</div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — In the order made, sorted at the end</h2>
+          <p class="ux-cost">the first takes you hear are not the best ones</p>
+        </div>
+        <div class="ux-draw">
+          <div class="app">
+            <div class="pn">
+              <div class="hd">
+                <h2>Takes</h2>
+                <span class="sel">Small SFX ▾</span><span class="sel">4 takes ▾</span
+                ><button class="btn pri">Make 4 takes</button>
+              </div>
+              <div class="sm mu">
+                Making 12 takes · 5 made, about 15 s left. The closest 4 are put first once all 12
+                are made.
+              </div>
+              <div class="grid">
+                <div class="tk">
+                  <div class="row"><b class="grow">Take 1</b></div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="row">
+                    <span class="play">▶</span><span class="wave"></span
+                    ><span class="fa sm">1.4 s</span>
+                  </div>
+                  <div class="row">
+                    <button class="btn">Trim silence</button><button class="btn">Fades…</button
+                    ><span class="end"
+                      ><button class="btn gh">Drop</button><button class="btn">Choose</button></span
+                    >
+                  </div>
+                </div>
+                <div class="tk">
+                  <div class="row"><b class="grow">Take 2</b></div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="row">
+                    <span class="play">▶</span><span class="wave"></span
+                    ><span class="fa sm">1.4 s</span>
+                  </div>
+                  <div class="row">
+                    <button class="btn">Trim silence</button><button class="btn">Fades…</button
+                    ><span class="end"
+                      ><button class="btn gh">Drop</button><button class="btn">Choose</button></span
+                    >
+                  </div>
+                </div>
+                <div class="tk">
+                  <div class="row"><b class="grow">Take 3</b></div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="row">
+                    <span class="play">▶</span><span class="wave"></span
+                    ><span class="fa sm">1.4 s</span>
+                  </div>
+                  <div class="row">
+                    <button class="btn">Trim silence</button><button class="btn">Fades…</button
+                    ><span class="end"
+                      ><button class="btn gh">Drop</button><button class="btn">Choose</button></span
+                    >
+                  </div>
+                </div>
+                <div class="tk">
+                  <div class="row"><b class="grow">Take 4</b></div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="row">
+                    <span class="play">▶</span><span class="wave"></span
+                    ><span class="fa sm">1.4 s</span>
+                  </div>
+                  <div class="row">
+                    <button class="btn">Trim silence</button><button class="btn">Fades…</button
+                    ><span class="end"
+                      ><button class="btn gh">Drop</button><button class="btn">Choose</button></span
+                    >
+                  </div>
+                </div>
+              </div>
+              <div class="fold">▸ <span>1 more take</span></div>
+              <div class="grid">
+                <div class="tk mk">
+                  <div class="row"><b class="grow">Take 6</b><span class="sm">about 2 s</span></div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="bar"><i style="width: 40%"></i></div>
+                </div>
+                <div class="tk mk">
+                  <div class="row"><b class="grow">Take 7</b><span class="sm">waiting</span></div>
+                  <span class="fa sm">Small SFX</span>
+                  <div class="bar"><i style="width: 0%"></i></div>
+                </div>
+              </div>
+              <div class="sm fa" style="margin-top: 6px">… and 5 more waiting</div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">C — Nothing until all are made</h2>
+          <p class="ux-cost">about half a minute with nothing to hear (longer on Open 1.0)</p>
+        </div>
+        <div class="ux-draw">
+          <div class="app">
+            <div class="pn">
+              <div class="hd">
+                <h2>Takes</h2>
+                <span class="sel">Small SFX ▾</span><span class="sel">4 takes ▾</span
+                ><button class="btn pri">Make 4 takes</button>
+              </div>
+              <div class="sm mu">
+                Making 12 takes · 5 made, about 15 s left. The closest 4 show here once all 12 are
+                made.
+              </div>
+              <div class="grid">
+                <div class="tk mk" style="grid-column: 1/-1">
+                  <div class="row">
+                    <b class="grow">Making and comparing 12 takes</b
+                    ><span class="sm">about 15 s left</span>
+                  </div>
+                  <div class="bar"><i style="width: 42%"></i></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
