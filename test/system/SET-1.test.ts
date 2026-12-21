@@ -9,6 +9,7 @@ import { mfluxReady } from '../../src/services/images'
 import { createFakeImages } from '../../src/services/imagesFake'
 import { createFakeChecker } from '../../src/services/takeCheckerFake'
 import { createFakeMeter } from '../../src/services/musicMeterFake'
+import { createFakeMatcher } from '../../src/services/effectMatcherFake'
 import type { SetupResult } from '../../src/services/setup'
 import { projectJson, tempRepo } from '../helpers'
 import { startStudio } from './studio'
@@ -68,6 +69,11 @@ describe('SET-1: Setup shows what is missing, how to install it, and what is the
       effects: { ...createFakeEffects(0), download },
       checker: {
         ...createFakeChecker(),
+        ready: () => (installed.models ? { ok: true } : { ok: false, message: 'missing' }),
+      },
+      matcher: {
+        ...createFakeMatcher(),
+        downloaded: () => installed.models,
         ready: () => (installed.models ? { ok: true } : { ok: false, message: 'missing' }),
       },
       meter: {

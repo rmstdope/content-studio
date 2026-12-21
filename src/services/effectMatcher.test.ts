@@ -38,8 +38,9 @@ describe('createWorkerMatcher', () => {
     rmSync(empty, { recursive: true, force: true })
   })
 
-  it('says uv is missing', () => {
+  it('says uv is missing, though the model is downloaded', () => {
     download(hub)
+    expect(make(hub, false).downloaded()).toBe(true)
     const ready = make(hub, false).ready()
     expect(!ready.ok && ready.message).toContain('uv')
   })

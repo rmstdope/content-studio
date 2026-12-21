@@ -115,6 +115,8 @@ export function startStudio(
     upscaler: createFakeUpscaler(),
     checker: createFakeChecker(),
     meter: createFakeMeter(),
+    // No matching model: effect takes are made as asked, and no test depends on this computer's downloads.
+    matcher: null,
     sceneRender: async () => silence,
     ...fakes,
   }

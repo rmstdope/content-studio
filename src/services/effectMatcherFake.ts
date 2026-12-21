@@ -9,6 +9,7 @@ import type { EffectMatcher } from './effectMatcher'
 export function createFakeMatcher(delayMs = 0): EffectMatcher {
   return {
     ready: () => ({ ok: true }),
+    downloaded: () => true,
     async score(path) {
       if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs))
       if (/fail/.test(path)) throw new Error('the matching model stopped with exit code 1')

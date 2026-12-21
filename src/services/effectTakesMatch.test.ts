@@ -32,6 +32,7 @@ function fakeMatcher(scores: Record<number, number> = {}, ready = true) {
   const calls: { n: number; text: string }[] = []
   const matcher: EffectMatcher = {
     ready: () => (ready ? { ok: true } : { ok: false, message: 'not here' }),
+    downloaded: () => ready,
     async score(path, text) {
       const n = Number(/\.(\d+)\.wav$/.exec(path)![1])
       calls.push({ n, text })

@@ -186,7 +186,7 @@ export function EffectTakesPanel({
   const chosen = view.takes.find((take) => take.n === inGame)
   const others = view.takes.filter((take) => take.n !== inGame)
   // With the matching model every take has a match: they are put in order, the best asked-for shown.
-  const ranked = view.takes.some((take) => take.match !== undefined)
+  const ranked = view.matching === true || view.takes.some((take) => take.match !== undefined)
   const asked = view.asked ?? others.length
   const { shown, rest } = rankTakes(others, asked, ranked)
   const bestN = ranked && shown[0]?.match?.state === 'scored' ? shown[0].n : null

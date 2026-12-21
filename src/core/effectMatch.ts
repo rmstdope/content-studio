@@ -86,7 +86,8 @@ export interface Ranked<T> {
 /**
  * The takes that are not chosen, best first: scored ones by score (made order on a tie), those
  * being compared after them, those that could not be compared last. The first `asked` scored takes
- * are shown, with the ones being compared at their end; every other take is in the fold. Fewer
+ * are shown, with the ones being compared at their end (takes that could not be compared fill
+ * what is short of the number asked); every other take is in the fold. Fewer
  * takes than asked are all shown. Without a matching model (`ranked` false) nothing is put in
  * order or folded: the takes stay as made.
  */
@@ -106,9 +107,12 @@ export function rankTakes<T extends { n: number; match?: MatchView }>(
   const comparing = byN.filter((t) => t.match?.state !== 'scored' && t.match?.state !== 'failed')
   const failed = byN.filter((t) => t.match?.state === 'failed')
   if (takes.length <= asked) return { shown: [...scored, ...comparing, ...failed], rest: [] }
+  const shown = [...scored.slice(0, asked), ...comparing]
+  // Takes that could not be compared fill the shown up to the number asked, so a model that fails shows takes.
+  const fill = Math.max(0, asked - shown.length)
   return {
-    shown: [...scored.slice(0, asked), ...comparing],
-    rest: [...scored.slice(asked), ...failed],
+    shown: [...shown, ...failed.slice(0, fill)],
+    rest: [...scored.slice(asked), ...failed.slice(fill)],
   }
 }
 

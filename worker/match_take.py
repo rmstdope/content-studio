@@ -39,7 +39,10 @@ def score(request: dict) -> float:
         loaded[repo] = (ClapProcessor.from_pretrained(repo), ClapModel.from_pretrained(repo).eval())
     processor, model = loaded[repo]
     samples, _ = librosa.load(request["path"], sr=48000, mono=True)
-    inputs = processor(text=[request["text"]], audio=[samples], sampling_rate=48000, return_tensors="pt", padding=True)
+    try:
+        inputs = processor(text=[request["text"]], audio=[samples], sampling_rate=48000, return_tensors="pt", padding=True)
+    except TypeError:  # older transformers name the keyword `audios`
+        inputs = processor(text=[request["text"]], audios=[samples], sampling_rate=48000, return_tensors="pt", padding=True)
     with torch.no_grad():
         text = model.get_text_features(input_ids=inputs["input_ids"], attention_mask=inputs["attention_mask"])
         sound = model.get_audio_features(input_features=inputs["input_features"])

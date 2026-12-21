@@ -7,6 +7,8 @@ import { createLineWorker } from './lineWorker'
 export interface EffectMatcher {
   /** Whether the matching model is on this computer: `ok`, or the sentence saying it is not. */
   ready(): { ok: true } | { ok: false; message: string }
+  /** Whether the model's files are on this computer, uv aside (what Setup says is missing). */
+  downloaded(): boolean
   /** The score of the WAV at `path` against `text`: higher is closer. Rejects with the sentence saying why it cannot. */
   score(path: string, text: string): Promise<number>
 }
@@ -41,9 +43,11 @@ export function createWorkerMatcher({
     killed:
       'The matching model was stopped by the computer, most likely because it ran out of memory.',
   })
+  const downloaded = () => hubDownload(hubDir, MATCH_REPO, MATCH_NEEDS) === 'whole'
   return {
+    downloaded,
     ready() {
-      if (hubDownload(hubDir, MATCH_REPO, MATCH_NEEDS) !== 'whole') {
+      if (!downloaded()) {
         return {
           ok: false,
           message: `The matching model is not on this computer. Download it with ${MATCH_DOWNLOAD}.`,

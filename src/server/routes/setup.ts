@@ -78,7 +78,7 @@ export function setupRoutes(c: RouteContext) {
             undefined,
             () => takeChecker.ready().ok,
             () => musicMeter?.ready().ok ?? true,
-            () => effectMatcher?.ready().ok ?? true,
+            () => effectMatcher?.downloaded() ?? true,
           ),
         ),
       ),

@@ -94,8 +94,8 @@ export async function checkSetup(
   checkerReady: () => boolean = () => sharedChecker().ready().ok,
   /** Whether the tools that measure music takes are on this computer. */
   meterReady: () => boolean = () => sharedMeter().ready().ok,
-  /** Whether the model that compares effect takes with their description is on this computer. */
-  matcherReady: () => boolean = () => sharedMatcher().ready().ok,
+  /** Whether the model that compares effect takes with their description is downloaded (uv is the row's own step). */
+  matcherReady: () => boolean = () => sharedMatcher().downloaded(),
 ): Promise<SetupResult> {
   const opened = await openProject(projectFile)
   if (!opened.ok) return opened

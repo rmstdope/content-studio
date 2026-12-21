@@ -81,6 +81,14 @@ describe('rankTakes', () => {
     expect(shown.map((t) => t.n)).toEqual([4, 5, 3])
     expect(rest.map((t) => t.n)).toEqual([2, 1])
   })
+  test('takes that could not be compared fill the shown up to the number asked', () => {
+    const failed = Array.from({ length: 12 }, (_, i) => take(i + 1, { state: 'failed' }))
+    const all = rankTakes(failed, 4, true)
+    expect(all.shown.map((t) => t.n)).toEqual([1, 2, 3, 4])
+    expect(all.rest).toHaveLength(8)
+    const some = rankTakes([take(1, scored(0.2)), ...failed.slice(1)], 4, true)
+    expect(some.shown.map((t) => t.n)).toEqual([1, 2, 3, 4])
+  })
   test('fewer takes than asked are all shown with no fold', () => {
     const { shown, rest } = rankTakes([take(1, scored(0.1)), take(2, scored(0.3))], 4, true)
     expect(shown.map((t) => t.n)).toEqual([2, 1])
