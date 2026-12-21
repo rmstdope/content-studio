@@ -199,6 +199,26 @@ describe('measureView', () => {
     })
   })
 
+  it('marks the tempo only when the key misses too', () => {
+    const slow = { ...fits, bpm: 100, brief: { ...fits.brief, bpm: 84 } }
+    const view = (change: Partial<typeof slow>, waved = false) =>
+      measureView({ measure: { ...slow, ...change }, waved })
+    expect(view({})).toMatchObject({ chips: [], fit: 0, marked: false })
+    expect(view({ key: null })).toMatchObject({ chips: [], fit: 0, marked: false })
+    expect(view({ brief: { ...slow.brief, key: null } })).toMatchObject({ chips: [], fit: 0 })
+    expect(view({ voice: true })).toMatchObject({ chips: ['voice'], fit: 1, marked: true })
+    expect(view({ key: 'F major' })).toMatchObject({ chips: ['100 bpm', 'F major'], fit: 2 })
+    expect(view({})).toHaveProperty('facts', expect.stringContaining('100 bpm, brief 84 · '))
+  })
+
+  it('reads a waved take with nothing marked as not waved', () => {
+    const slow = { ...fits, bpm: 100, brief: { ...fits.brief, bpm: 84 } }
+    expect(measureView({ measure: slow, waved: true })).toMatchObject({
+      waved: false,
+      marked: false,
+    })
+  })
+
   it('shows the standing of a take with no result', () => {
     expect(measureView({ standing: 'waiting' })).toEqual({ state: 'waiting' })
     expect(measureView({ standing: 'measuring' })).toEqual({ state: 'measuring' })

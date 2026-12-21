@@ -117,7 +117,10 @@ function keyFits(
   return [0, 7, 5].includes((major(heard) - major(asked) + 12) % 12)
 }
 
-/** The kinds of miss a measure has against its own brief, in the order tempo, key, voice, ends, clips, seam. */
+/**
+ * What differs from its own brief in a measure, in the order tempo, key, voice, ends, clips, seam:
+ * what the facts line writes against the brief. `marksOf` says which of them mark the take.
+ */
 export function judge(measure: Measure): Miss[] {
   const { brief } = measure
   const misses: Miss[] = []
@@ -144,6 +147,15 @@ export function judge(measure: Measure): Miss[] {
   return misses
 }
 
+/**
+ * The misses that mark a take: those of `judge`, but the tempo only when the key misses too. A
+ * tempo miss on its own did not tell a bad take from a good one (as-lr5r).
+ */
+function marksOf(measure: Measure): Miss[] {
+  const misses = judge(measure)
+  return misses.includes('key') ? misses : misses.filter((miss) => miss !== 'tempo')
+}
+
 /** The measured tempo as a page writes it. */
 const bpmWords = (measure: Measure) => `${Math.round(measure.bpm!)} bpm`
 
@@ -153,7 +165,7 @@ function keyWords(measure: Measure): string {
   return key ? keyName(key.tonic, key.mode) : measure.key!
 }
 
-/** The faint line saying everything measured, every miss written against the brief. */
+/** The faint line saying everything measured, every miss of `judge` written against the brief. */
 export function factsLine(measure: Measure): string {
   const misses = new Set(judge(measure))
   const { brief } = measure
@@ -205,12 +217,13 @@ export type MeasureView =
   | { state: 'failed'; message: string }
   | {
       state: 'measured'
-      /** One per miss, none once waved away. */
+      /** One per mark, none once waved away. */
       chips: string[]
       /** The facts line. */
       facts: string
-      /** The misses that count for ordering: none once waved away. */
+      /** The marks that count for ordering: none once waved away. */
       fit: number
+      /** Whether marks were waved away: false when there is none left to bring back. */
       waved: boolean
       /** Whether there is anything to wave away. */
       marked: boolean
@@ -221,15 +234,15 @@ export function measureView(
   take: { measure: Measure; waved: boolean } | { measure?: undefined; standing: MeasureStanding },
 ): MeasureView {
   if (take.measure) {
-    const misses = judge(take.measure)
-    const chips = take.waved ? [] : misses.map((miss) => chipOf(miss, take.measure))
+    const marks = marksOf(take.measure)
+    const chips = take.waved ? [] : marks.map((miss) => chipOf(miss, take.measure))
     return {
       state: 'measured',
       chips,
       facts: factsLine(take.measure),
       fit: chips.length,
-      waved: take.waved,
-      marked: misses.length > 0,
+      waved: take.waved && marks.length > 0,
+      marked: marks.length > 0,
     }
   }
   const { standing } = take
@@ -248,7 +261,7 @@ export const MEASURE_TOOLS_MISSING_LINE =
   'Takes aren’t measured against the brief: the measuring tools aren’t on this computer. Setup says how to get them.'
 
 /**
- * Takes with the fewest misses first, ties by number; takes not yet measured or that could not be
+ * Takes with the fewest marks first, ties by number; takes not yet measured or that could not be
  * come after the measured ones, by number.
  */
 export function bestFitOrder<T extends { n: number; measure?: MeasureView }>(takes: T[]): T[] {

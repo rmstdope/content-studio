@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { join } from 'node:path'
 import { readWav, writeWav } from '../core/wav'
 import { projectJson, tempRepo } from '../../test/helpers'
-import { createFakeMeter } from '../services/musicMeterFake'
 import { startServer } from './index'
 import { encode, fish, startBase } from './test-support'
 
@@ -1059,7 +1058,11 @@ describe('server, measuring a track’s takes', () => {
     fish,
     encode,
     transcriber: null,
-    meter: createFakeMeter(),
+    // A voice, so there is a mark to wave away.
+    meter: {
+      ready: () => ({ ok: true }),
+      analyse: async () => ({ bpm: 85, key: 'D major', voice: true }),
+    },
     music: {
       ready: () => ({ ok: true }),
       installed: () => true,
