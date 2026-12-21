@@ -1848,9 +1848,9 @@ missing.` (or `… cut off …`) and leaves the take as it was, and a publish th
 the game version back. Boxes and spots are fractions of the game's picture, so they move with the cut:
 a saved box or spot keeps the window of the take's picture it was marked on (`cut`, absent: the whole
 picture), and `boxNow` / `spotNow` read it through the take's window now (`TakeSize.trim`; `recut`
-maps between the two). One that lies on the rim that is cut is to be placed again (`AreaRow.onCutEdge`,
-on Named areas it reads `Place again`, and the line "Boxed on the worn edge that was cut off, …" stands above the list) and comes back, unmoved, when the edges are
-kept. `markFromArea` (the server's Remake, `planRemake`) and the UI's `gameSpace` take the window too;
+maps between the two). One that lies on the rim that is cut is to be placed again
+(`AreaRow.onCutEdge`) and comes back, unmoved, when the edges are kept. On Named areas such an area
+reads `Place again`, and the line "Boxed on the worn edge that was cut off, …" stands above the list. `markFromArea` (the server's Remake, `planRemake`) and the UI's `gameSpace` take the window too;
 the UI's `gameSpace` takes it from the patches view's `PatchedTake.trim`. Nothing is switched: a take with a rim
 is cut as soon as it is looked at. The take as the page reads it (`ImageTakeView.edges`, from
 `rimOfTake`: the board's `trim` or the picture's own rim, whether or not it is kept) says `cut` or

@@ -1752,6 +1752,7 @@ describe('an area boxed on the worn edge that was cut off', () => {
 
   it('takes the line away as soon as the area is placed', async () => {
     const { host, stage } = await render([area('a', { onCutEdge: true })])
+    expect(lines(host)).toEqual([words])
     await drag(stage!, [20, 30], [120, 90])
     expect(lines(host)).toEqual([])
     expect(chips(host)).toEqual(['Placed'])
