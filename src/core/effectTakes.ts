@@ -103,6 +103,8 @@ export const EffectBoardSchema = z.object({
   asked: z.number().int().nonnegative().optional(),
   /** How many presses of Make asked for takes (a Try again is none). */
   batches: z.number().int().nonnegative().optional(),
+  /** How many takes have been made in all, which a drop keeps; absent on a board from before. */
+  made: z.number().int().nonnegative().optional(),
 })
 
 /** An effect's saved board. */
@@ -416,6 +418,8 @@ export interface EffectTakesView extends EffectModelsView {
   asked?: number
   /** How many presses of Make asked for takes. */
   batches?: number
+  /** How many takes have been made in all, the dropped ones included. */
+  made?: number
   /** Set when takes are not put in order, and why: the matching model is not on this computer. */
   matcher?: { ok: false; message: string }
   making: EffectMakingView[]

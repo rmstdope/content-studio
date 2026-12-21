@@ -107,18 +107,36 @@ describe('the words', () => {
     expect(foldLabel(1, true)).toBe('▾ 1 more take, further from the description')
   })
   test('head lines', () => {
-    const base = { batches: 1, reworded: false }
+    const base = { listed: 12, batches: 1, reworded: false }
     expect(matchHeadLine({ ...base, made: 12, asked: 4 })).toBe(
       'Made 12. The 4 closest to the description are first.',
     )
     expect(matchHeadLine({ ...base, made: 24, asked: 8, batches: 2 })).toBe(
       '8 takes asked for, 24 made. The 8 closest to the description are first.',
     )
-    expect(matchHeadLine({ ...base, made: 2, asked: 4 })).toBe(
+    expect(matchHeadLine({ ...base, made: 2, listed: 2, asked: 4 })).toBe(
       'Made 2. The closest to the description is first.',
     )
     expect(matchHeadLine({ ...base, made: 12, asked: 4, reworded: true })).toBe(
       'Made 12. The 4 closest to the description are first. Put in order again for the new description.',
+    )
+  })
+  test('with one take asked for, the one closest is named without a number', () => {
+    const base = { listed: 3, batches: 1, reworded: false }
+    expect(matchHeadLine({ ...base, made: 3, asked: 1 })).toBe(
+      'Made 3. The closest to the description is first.',
+    )
+  })
+  test('counts what was made, however many takes are left in the list', () => {
+    const base = { batches: 1, asked: 4, reworded: false }
+    expect(matchHeadLine({ ...base, made: 12, listed: 10 })).toBe(
+      'Made 12. The 4 closest to the description are first.',
+    )
+    expect(matchHeadLine({ ...base, made: 12, listed: 3 })).toBe(
+      'Made 12. The closest to the description is first.',
+    )
+    expect(matchHeadLine({ ...base, made: 24, listed: 3, batches: 2 })).toBe(
+      '4 takes asked for, 24 made. The closest to the description is first.',
     )
   })
   test('while making', () => {
