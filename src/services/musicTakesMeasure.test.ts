@@ -1,0 +1,237 @@
+import { describe, expect, it } from 'bun:test'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { writeWav } from '../core/wav'
+import { projectJson, tempRepo } from '../../test/helpers'
+import { setTrackBrief } from './briefs'
+import type { Encoder } from './audio'
+import type { MusicGenerator } from './music'
+import { createMusicTakes } from './musicTakes'
+import type { Analysis, MusicMeter } from './musicMeter'
+import { createSerial } from './serial'
+import type { MusicTakesView } from '../core/musicTake'
+
+const music = {
+  from: { part: 'tts/{part}/music.json', shared: 'tts/stingers.json' },
+  clips: 'audio/music',
+  manifest: 'audio/music/manifest.json',
+}
+
+/** A generator whose takes are a steady tone of the length asked (1000 samples a second). */
+const generator: MusicGenerator = {
+  ready: () => ({ ok: true }),
+  installed: () => true,
+  async generate(request) {
+    const samples = new Int16Array(request.seconds * 1000)
+    samples.forEach((_, i) => (samples[i] = Math.round(8000 * Math.sin(i / 20))))
+    const format = { channels: 1, sampleRate: 1000, bitsPerSample: 16 }
+    return { wav: writeWav({ format, data: new Uint8Array(samples.buffer) }), seed: request.seed }
+  },
+  close() {},
+}
+
+const encode: Encoder = async (_wav, out) => {
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(out, 'mp3')
+}
+
+/** A meter answering `answers` in turn (the last one again), recording the paths it is given. */
+function meterOf(answers: (Analysis | Error)[], ready = true) {
+  const paths: string[] = []
+  const meter: MusicMeter = {
+    ready: () => (ready ? { ok: true } : { ok: false, message: 'The measuring tools are gone.' }),
+    async analyse(path) {
+      paths.push(path)
+      const answer = answers[Math.min(paths.length - 1, answers.length - 1)]!
+      if (answer instanceof Error) throw answer
+      return answer
+    },
+  }
+  return { meter, paths }
+}
+
+function setup(meter?: MusicMeter, existing?: string) {
+  const root =
+    existing ??
+    tempRepo({
+      'content-studio.json': projectJson({ music }),
+      'tts/act1/music.json': [
+        { id: 'hall', title: 'Hall', text: 'warm lute', seconds: 30, bpm: 84, key: 'D major' },
+        { id: 'inn', title: 'Inn', text: 'tavern', seconds: 20 },
+      ],
+      'tts/stingers.json': [{ id: 'victory', title: 'Victory', text: 'fanfare', seconds: 6 }],
+    })
+  const file = join(root, 'content-studio.json')
+  let seed = 1
+  const takes = createMusicTakes({
+    generator,
+    encode,
+    queue: createSerial(),
+    meter,
+    measureQueue: createSerial(),
+    now: () => 0,
+    newSeed: () => seed++,
+  })
+  async function view(id: string): Promise<MusicTakesView> {
+    const v = await takes.view(file, id)
+    if (!v || !('ok' in v) || !v.ok) throw new Error('no view')
+    return v
+  }
+  /** The view once nothing is being made and every measuring is done. */
+  async function settled(id: string): Promise<MusicTakesView> {
+    for (let i = 0; i < 300; i++) {
+      const v = await view(id)
+      const open = v.takes.some(
+        (t) => t.measure && (t.measure.state === 'waiting' || t.measure.state === 'measuring'),
+      )
+      if (!v.making.length && !open) return v
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    throw new Error('never settled')
+  }
+  return { root, file, takes, view, settled }
+}
+
+const D_MAJOR: Analysis = { bpm: 85, key: 'D major', voice: false }
+
+describe('measuring the takes of a track', () => {
+  it('measures a take once it is made, against the brief it was made from', async () => {
+    const { meter, paths } = meterOf([D_MAJOR])
+    const { file, takes, settled } = setup(meter)
+    await takes.make(file, 'hall', { count: 1 })
+    const view = await settled('hall')
+    expect(paths).toHaveLength(1)
+    expect(view.takes[0]!.measure).toEqual({
+      state: 'measured',
+      chips: [],
+      facts: '85 bpm · D major · no voice · full length · no clipping · smooth seam',
+      fit: 0,
+      waved: false,
+      marked: false,
+    })
+  })
+
+  it('marks what misses: tempo, key and a voice', async () => {
+    const { meter } = meterOf([{ bpm: 112, key: 'A minor', voice: true }])
+    const { file, takes, settled } = setup(meter)
+    await takes.make(file, 'hall', { count: 1 })
+    const measure = (await settled('hall')).takes[0]!.measure
+    expect(measure).toMatchObject({
+      state: 'measured',
+      chips: ['112 bpm', 'A minor', 'voice'],
+      fit: 3,
+    })
+    expect(measure && 'facts' in measure && measure.facts).toBe(
+      '112 bpm, brief 84 · A minor, brief D major · a voice · full length · no clipping · smooth seam',
+    )
+  })
+
+  it('measures a stinger with no seam', async () => {
+    const { meter } = meterOf([D_MAJOR])
+    const { file, takes, settled } = setup(meter)
+    await takes.make(file, 'victory', { count: 1 })
+    const measure = (await settled('victory')).takes[0]!.measure
+    expect(measure && 'facts' in measure && measure.facts).toBe(
+      '85 bpm · D major · no voice · full length · no clipping',
+    )
+  })
+
+  it('says waiting for a take made before measuring existed, then measures it, the newest first', async () => {
+    const first = setup()
+    await first.takes.make(first.file, 'hall', { count: 3 })
+    await first.settled('hall')
+    expect((await first.view('hall')).takes.every((t) => t.measure === undefined)).toBe(true)
+    const { meter, paths } = meterOf([D_MAJOR])
+    const later = setup(meter, first.root)
+    const view = await later.view('hall')
+    expect(view.takes.map((t) => t.measure?.state)).toEqual(['waiting', 'waiting', 'waiting'])
+    const done = await later.settled('hall')
+    expect(done.takes.map((t) => t.measure?.state)).toEqual(['measured', 'measured', 'measured'])
+    expect(paths).toHaveLength(3)
+  })
+
+  it('keeps the measure against the brief the take was made from when the brief changes', async () => {
+    const { meter, paths } = meterOf([D_MAJOR])
+    const { file, takes, settled } = setup(meter)
+    await takes.make(file, 'hall', { count: 1 })
+    await settled('hall')
+    await setTrackBrief(file, 'hall', { bpm: 120 })
+    const view = await settled('hall')
+    expect(paths).toHaveLength(1)
+    expect(view.takes[0]!.earlier).toBe(true)
+    const measure = view.takes[0]!.measure
+    expect(measure && 'facts' in measure && measure.facts).toStartWith('85 bpm · D major')
+  })
+
+  it('fails with a sentence, and measures again on request', async () => {
+    const { meter } = meterOf([new Error('the measuring tool stopped with exit code 1'), D_MAJOR])
+    const { file, takes, view } = setup(meter)
+    await takes.make(file, 'hall', { count: 1 })
+    let v = await view('hall')
+    for (let i = 0; i < 300 && !(v.takes[0]?.measure?.state === 'failed'); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      v = await view('hall')
+    }
+    expect(v.takes[0]!.measure).toEqual({
+      state: 'failed',
+      message: 'the measuring tool stopped with exit code 1',
+    })
+    expect(await takes.measureAgain(file, 'hall', v.takes[0]!.file)).toEqual({ ok: true })
+    for (let i = 0; i < 300 && v.takes[0]?.measure?.state !== 'measured'; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      v = await view('hall')
+    }
+    expect(v.takes[0]!.measure?.state).toBe('measured')
+  })
+
+  it('waves the marks away and takes that back, kept with the take', async () => {
+    const { meter } = meterOf([{ bpm: 112, key: 'D major', voice: false }])
+    const { file, takes, settled, view } = setup(meter)
+    await takes.make(file, 'hall', { count: 1 })
+    const name = (await settled('hall')).takes[0]!.file
+    expect(await takes.wave(file, 'hall', name, true)).toEqual({ ok: true })
+    expect((await view('hall')).takes[0]!.measure).toMatchObject({
+      chips: [],
+      fit: 0,
+      waved: true,
+      marked: true,
+    })
+    expect(await takes.wave(file, 'hall', name, false)).toEqual({ ok: true })
+    expect((await view('hall')).takes[0]!.measure).toMatchObject({
+      chips: ['112 bpm'],
+      waved: false,
+    })
+    expect(await takes.wave(file, 'hall', 'nope.1.wav', true)).toMatchObject({ ok: false })
+  })
+
+  it('refuses to wave a take that is not measured', async () => {
+    const { file, takes, settled } = setup(meterOf([D_MAJOR], false).meter)
+    await takes.make(file, 'hall', { count: 1 })
+    const name = (await settled('hall')).takes[0]!.file
+    expect(await takes.wave(file, 'hall', name, true)).toMatchObject({ ok: false })
+  })
+
+  it('measures nothing and says so while the tools are not on this computer', async () => {
+    const { meter, paths } = meterOf([D_MAJOR], false)
+    const { file, takes, settled } = setup(meter)
+    await takes.make(file, 'hall', { count: 1 })
+    const view = await settled('hall')
+    expect(view.meter).toEqual({ ok: false, message: 'The measuring tools are gone.' })
+    expect(view.takes[0]!.measure).toBeUndefined()
+    expect(paths).toEqual([])
+  })
+
+  it('forgets a dropped take, and a moved take keeps its measure and its waving', async () => {
+    const { meter } = meterOf([{ bpm: 112, key: 'D major', voice: false }])
+    const { file, takes, settled, view } = setup(meter)
+    await takes.make(file, 'hall', { count: 2 })
+    const done = await settled('hall')
+    const [one, two] = done.takes.map((t) => t.file) as [string, string]
+    await takes.wave(file, 'hall', one, true)
+    expect(await takes.move(file, 'hall', one, 'inn')).toMatchObject({ ok: true })
+    const moved = (await view('inn')).takes[0]!
+    expect(moved.measure).toMatchObject({ state: 'measured', waved: true })
+    expect(await takes.drop(file, 'hall', two)).toEqual({ ok: true })
+    expect((await view('hall')).takes).toEqual([])
+  })
+})
