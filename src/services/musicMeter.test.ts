@@ -61,8 +61,8 @@ describe('createWorkerMeter', () => {
     expect(meter.ready()).toEqual({ ok: true })
     expect(await meter.analyse('/x/take.wav')).toEqual({ bpm: 85, key: 'D major', voice: false })
     expect(await meter.analyse('/x/slow-voice.wav')).toEqual({
-      bpm: 112,
-      key: 'A minor',
+      bpm: 100,
+      key: 'F major',
       voice: true,
     })
     await meter.close()
@@ -83,7 +83,7 @@ describe('createWorkerMeter', () => {
 describe('createFakeMeter', () => {
   it('reads the take’s path like the stand-in worker', async () => {
     const meter = createFakeMeter()
-    expect(await meter.analyse('/x/slow.wav')).toEqual({ bpm: 112, key: 'A minor', voice: false })
+    expect(await meter.analyse('/x/slow.wav')).toEqual({ bpm: 100, key: 'F major', voice: false })
     await expect(meter.analyse('/x/fail.wav')).rejects.toThrow('exit code 1')
   })
 })

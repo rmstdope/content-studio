@@ -7,8 +7,14 @@ export const METER_REPO = 'MIT/ast-finetuned-audioset-10-10-0.4593'
 /** The command that downloads the classifier, once. */
 export const METER_DOWNLOAD = `uvx --from huggingface_hub hf download ${METER_REPO}`
 
-/** A tempo further than this share from the brief's is a miss (half and double are far off). */
+/** A tempo further than this share from the brief's, after folding, is a miss. */
 export const TEMPO_TOLERANCE = 0.08
+
+/**
+ * The tempo finder lands on twice the tempo, or on 3:2 or 4:3 of it, far more often than on the
+ * brief's (as-06a3.1): a measured tempo times any of these within the tolerance of the brief's fits.
+ */
+export const TEMPO_FOLDS = [1, 1 / 2, 2, 3 / 2, 2 / 3, 4 / 3, 3 / 4]
 
 /** A loop that ends before this share of its asked length is a miss. */
 export const LOOP_FULL_SHARE = 0.9
@@ -90,6 +96,27 @@ export function clock(seconds: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 
+/** Whether a measured tempo, folded by any of `TEMPO_FOLDS`, is within the tolerance of the brief's. */
+function tempoFits(measured: number, asked: number): boolean {
+  return TEMPO_FOLDS.some((fold) => Math.abs(measured * fold - asked) / asked <= TEMPO_TOLERANCE)
+}
+
+/**
+ * Whether a heard key is the asked one or a neighbour of it: the same tonic in the other mode, and
+ * the key a fifth up and a fifth down, each with its relative key (7 of 24 keys). The finder's
+ * guess from a whole mix is often off in mode or by a fifth (as-06a3.1).
+ */
+function keyFits(
+  heard: { tonic: number; mode: 'major' | 'minor' },
+  asked: { tonic: number; mode: 'major' | 'minor' },
+): boolean {
+  // In major terms: a minor key counts as its relative major (three semitones up).
+  const major = (k: { tonic: number; mode: 'major' | 'minor' }) =>
+    k.mode === 'major' ? k.tonic : (k.tonic + 3) % 12
+  if (heard.mode !== asked.mode && heard.tonic === asked.tonic) return true
+  return [0, 7, 5].includes((major(heard) - major(asked) + 12) % 12)
+}
+
 /** The kinds of miss a measure has against its own brief, in the order tempo, key, voice, ends, clips, seam. */
 export function judge(measure: Measure): Miss[] {
   const { brief } = measure
@@ -98,13 +125,13 @@ export function judge(measure: Measure): Miss[] {
     measure.bpm !== null &&
     brief.bpm !== null &&
     brief.bpm > 0 &&
-    Math.abs(measure.bpm - brief.bpm) / brief.bpm > TEMPO_TOLERANCE
+    !tempoFits(measure.bpm, brief.bpm)
   ) {
     misses.push('tempo')
   }
   const heard = measure.key === null ? null : parseKey(measure.key)
   const asked = brief.key === null ? null : parseKey(brief.key)
-  if (heard && asked && (heard.tonic !== asked.tonic || heard.mode !== asked.mode)) {
+  if (heard && asked && !keyFits(heard, asked)) {
     misses.push('key')
   }
   if (measure.voice) misses.push('voice')
