@@ -40,6 +40,8 @@ describe('LineTakes', () => {
             partId: 'act1',
             lineKey: 'a',
             draftModel: 's2.1-pro',
+            minAlike: 0.75,
+            paceLimit: 1.5,
             playing: null,
             toggle: () => {},
           }),
@@ -55,6 +57,51 @@ describe('LineTakes', () => {
     await act(() => pressBlankThenEscape(actions()))
     expect(actions().textContent).not.toContain('Cancel')
     await until(() => document.activeElement === another())
+    await act(() => root.unmount())
+  })
+
+  it('lists each take with its voice and pace beside its length and what was heard, the failing ones weak', async () => {
+    globalThis.fetch = (async () =>
+      Response.json({
+        ok: true,
+        takes: [
+          {
+            id: 'a'.repeat(16),
+            at: '2026-12-21T10:00:00Z',
+            seconds: 2.5,
+            heard: 1,
+            alike: 0.88,
+            pace: 2.4,
+            current: true,
+          },
+        ],
+      })) as unknown as typeof fetch
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(() =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+          createElement(LineTakes, {
+            partId: 'act1',
+            lineKey: 'a',
+            draftModel: 's2.1-pro',
+            minAlike: 0.9,
+            paceLimit: 1.5,
+            playing: null,
+            toggle: () => {},
+          }),
+        ),
+      ),
+    )
+    await until(() => container.querySelector('.take-list li:not(.take-head)') !== null)
+    const heads = [...container.querySelectorAll('.take-head span')].map((s) => s.textContent)
+    expect(heads).toEqual(['', 'Length', 'Heard', 'Voice', 'Pace'])
+    const cells = [...container.querySelectorAll('.take-list li:not(.take-head) .num')]
+    expect(cells.map((c) => c.textContent)).toEqual(['2.5s', '100%', '88%', '2.4×'])
+    expect(cells.map((c) => c.className.includes('take-weak'))).toEqual([false, false, true, true])
     await act(() => root.unmount())
   })
 })

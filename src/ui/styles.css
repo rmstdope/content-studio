@@ -8084,3 +8084,15 @@ textarea[aria-disabled='true'][data-why] {
 .reason-btn[aria-expanded='true'] {
   text-decoration-style: solid;
 }
+.take-weak {
+  color: var(--status-weak);
+}
+.take-head {
+  background: none !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  font-size: 12px;
+}
+.take-list li .num {
+  min-width: 48px;
+}

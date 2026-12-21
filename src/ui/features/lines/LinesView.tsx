@@ -738,6 +738,8 @@ export function LinesView({
                           lineKey={line.key}
                           language={asked}
                           draftModel={loaded.draftModel}
+                          minAlike={loaded.minAlike}
+                          paceLimit={loaded.paceLimit}
                           playing={playing}
                           toggle={toggle}
                         />
