@@ -162,6 +162,28 @@ describe('movedBoardTake', () => {
     peaks: [0.5],
     inputs: { brief: 'old', kind: 'loop', seconds: 40, bpm: null, key: null },
   }
+  it('is measured against the destination’s brief from then on, from the same figures', () => {
+    const measure = {
+      bpm: 85,
+      key: 'D major',
+      voice: false,
+      endsAt: 40,
+      clipShare: 0,
+      seamDb: 1,
+      brief: { bpm: 84, key: 'D major', seconds: 40, kind: 'loop' as const },
+    }
+    const inputs = { brief: 'new', kind: 'loop' as const, seconds: 60, bpm: 120, key: 'A minor' }
+    const moved = movedBoardTake(
+      { ...take, measure, waved: true },
+      { n: 5, hash: 'bbbbbbbbbbbbbbbb', inputs, from: 'Hall' },
+    )
+    expect(moved.measure).toEqual({
+      ...measure,
+      brief: { bpm: 120, key: 'A minor', seconds: 60, kind: 'loop' },
+    })
+    expect(moved.waved).toBe(true)
+  })
+
   it('is the take made for the destination: its numbers and inputs, its own sound', () => {
     const inputs = { brief: 'new', kind: 'loop' as const, seconds: 60, bpm: 90, key: 'C' }
     expect(

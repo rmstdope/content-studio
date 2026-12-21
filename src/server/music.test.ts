@@ -23,6 +23,7 @@ describe('server, the music pages', () => {
     'content-studio/narration/cast.json': { speakers: {} },
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -124,6 +125,7 @@ describe('server, the music pages', () => {
 
   it('refuses with a reason when the project has no shared command', async () => {
     const plain = startServer({
+      meter: null,
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       fish,
@@ -156,6 +158,7 @@ describe('server, what music takes cost', () => {
     'tts/act1/music.json': [{ id: 'hall', title: 'Hall', text: 'warm lute', seconds: 5 }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -218,6 +221,7 @@ describe('server, a track’s takes', () => {
   let ready: { ok: true } | { ok: false; message: string; fix: string } = { ok: true }
   const made: string[] = []
   const studio = startServer({
+    meter: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -416,6 +420,7 @@ describe('server, choosing a take', () => {
     'tts/act1/music.json': [{ id: 'hall', title: 'Hall', text: 'warm lute', seconds: 5 }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -564,6 +569,7 @@ describe('server, playing what a track plays now', () => {
   })
   mkdirSync(join(musicRoot, 'game/dir.mp3'))
   const studio = startServer({
+    meter: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -627,6 +633,7 @@ describe('server, removing music the game no longer asks for', () => {
     'audio/music/castle-gates.mp3': 'mp3',
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -678,6 +685,7 @@ describe('server, the music model', () => {
   })
   const asked: string[] = []
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
@@ -758,6 +766,7 @@ describe('server, no music model without music', () => {
   it('has no music on the models view', async () => {
     const root = tempRepo({ 'content-studio.json': projectJson() })
     const studio = startServer({
+      meter: null,
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       fish,
@@ -787,6 +796,7 @@ describe('server, moving a take', () => {
     'tts/act2/music.json': [{ id: 'hut', title: 'Hut', text: 'eerie', seconds: 5 }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -851,6 +861,7 @@ describe('server, trimming a stinger take', () => {
     'tts/stingers.json': [{ id: 'victory', title: 'Victory', text: 'fanfare', seconds: 6 }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
@@ -942,6 +953,7 @@ describe('server, a stinger take’s fades', () => {
     'tts/stingers.json': [{ id: 'victory', title: 'Victory', text: 'fanfare', seconds: 4 }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

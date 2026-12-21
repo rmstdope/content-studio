@@ -21,6 +21,7 @@ describe('server, the sound effects', () => {
     'tts/effects.json': [{ id: 'coins', text: 'Coins spill', seconds: 0.5 }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(effectsRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -100,6 +101,7 @@ describe('server, sound effect takes', () => {
     ],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(effectsRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -335,6 +337,7 @@ describe('server, trimming a sound effect take', () => {
     'tts/effects.json': [{ id: 'coins', text: 'Coins spill on stone', seconds: 2 }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

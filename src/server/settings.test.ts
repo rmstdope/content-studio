@@ -8,7 +8,14 @@ import { encode, fish } from './test-support'
 describe('server, the settings of the project file', () => {
   const root = tempRepo({ 'content-studio.json': projectJson({ author: 'me' }) })
   const file = join(root, 'content-studio.json')
-  const server = startServer({ projectFile: file, port: 0, fish, encode, transcriber: null })
+  const server = startServer({
+    meter: null,
+    projectFile: file,
+    port: 0,
+    fish,
+    encode,
+    transcriber: null,
+  })
   afterAll(() => server.stop(true))
   const read = async () => (await fetch(new URL('/api/settings', server.url))).json()
 
@@ -46,7 +53,14 @@ describe('server, changing one setting', () => {
   // Four spaces, CRLF and a compact sound-alike group: the save keeps the first two.
   const text = JSON.stringify(projectJson({ author: 'me' }), null, 4).replace(/\n/g, '\r\n')
   writeFileSync(file, `${text}\r\n`)
-  const server = startServer({ projectFile: file, port: 0, fish, encode, transcriber: null })
+  const server = startServer({
+    meter: null,
+    projectFile: file,
+    port: 0,
+    fish,
+    encode,
+    transcriber: null,
+  })
   afterAll(() => server.stop(true))
   const KEY = 'narration.generate.fish.temperature'
   const put = (body: unknown, origin = server.url.origin) =>

@@ -445,10 +445,14 @@ export function createMusicTakes({
     async save(projectFile, id, n, measure) {
       const found = await resolve(projectFile, id)
       if (!found || !('inputs' in found)) return
-      await changeBoard(projectFile, found, (board) => {
+      const saved = await changeBoard(projectFile, found, (board) => {
         const take = board.takes.find((t) => t.n === n)
         if (take) take.measure = measure
       })
+      // A board that cannot be written is a failed measuring, not one to start over on every read.
+      if (saved && typeof saved === 'object' && 'ok' in saved && saved.ok === false) {
+        throw new Error('the take’s board could not be written')
+      }
     },
   })
 
@@ -1426,6 +1430,7 @@ export function createMusicTakes({
           )
           if (!written.ok) return written
           await rm(takePath(from.root, from.folder, name).file, { force: true })
+          measures.schedule(projectFile, to.id, n, true)
           return { ok: true, n }
         }),
       )

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { writeWav } from '../core/wav'
-import { projectJson, tempRepo } from '../../test/helpers'
+import { canRefuseWrites, projectJson, refusingWrites, tempRepo } from '../../test/helpers'
 import { setTrackBrief } from './briefs'
 import type { Encoder } from './audio'
 import type { MusicGenerator } from './music'
@@ -136,7 +136,7 @@ describe('measuring the takes of a track', () => {
     )
   })
 
-  it('says waiting for a take made before measuring existed, then measures it, the newest first', async () => {
+  it('says waiting for a take made before measuring existed, then measures them all', async () => {
     const first = setup()
     await first.takes.make(first.file, 'hall', { count: 3 })
     await first.settled('hall')
@@ -230,8 +230,43 @@ describe('measuring the takes of a track', () => {
     await takes.wave(file, 'hall', one, true)
     expect(await takes.move(file, 'hall', one, 'inn')).toMatchObject({ ok: true })
     const moved = (await view('inn')).takes[0]!
+    // Judged against the track it is on now: 112 bpm against the Inn's brief, which has no tempo.
     expect(moved.measure).toMatchObject({ state: 'measured', waved: true })
+    expect(moved.measure && 'facts' in moved.measure && moved.measure.facts).toStartWith(
+      '112 bpm ·',
+    )
     expect(await takes.drop(file, 'hall', two)).toEqual({ ok: true })
     expect((await view('hall')).takes).toEqual([])
   })
+
+  it.skipIf(!canRefuseWrites)(
+    'fails the measuring, rather than starting over on every read, when the board cannot be written',
+    async () => {
+      let release = () => {}
+      const held = new Promise<void>((resolve) => (release = resolve))
+      const meter: MusicMeter = {
+        ready: () => ({ ok: true }),
+        analyse: async () => {
+          await held
+          return D_MAJOR
+        },
+      }
+      const { root, file, takes, view } = setup(meter)
+      await takes.make(file, 'hall', { count: 1 })
+      for (let i = 0; i < 300 && (await view('hall')).takes.length === 0; i++) await Bun.sleep(5)
+      const { answer } = await refusingWrites(
+        join(root, 'content-studio/cache/music'),
+        async () => {
+          release()
+          let v = await view('hall')
+          for (let i = 0; i < 300 && v.takes[0]?.measure?.state !== 'failed'; i++) {
+            await Bun.sleep(5)
+            v = await view('hall')
+          }
+          return v.takes[0]!.measure
+        },
+      )
+      expect(answer).toMatchObject({ state: 'failed' })
+    },
+  )
 })

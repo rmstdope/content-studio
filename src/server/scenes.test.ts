@@ -23,6 +23,7 @@ describe('server, saving a scene', () => {
     'tts/act1/scenes.json': [{ id: 'store', title: 'Store', states: [], triggers: [] }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(sceneRoot, 'content-studio.json'),
     port: 0,
     fish,
@@ -113,6 +114,7 @@ describe('server, measuring the loudness of scenes', () => {
     'tts/act1/scenes.json': [{ id: 'store', title: 'Store', states: [], triggers: [] }],
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
@@ -172,6 +174,7 @@ describe('server, the audio the loudness is measured with', () => {
     },
   })
   const studio = startServer({
+    meter: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,

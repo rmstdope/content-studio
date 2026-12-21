@@ -139,6 +139,18 @@ export function movedBoardTake(
     n: to.n,
     hash: to.hash,
     inputs: to.inputs,
+    // What was measured is kept, and judged against the track it is on now.
+    ...(take.measure && {
+      measure: {
+        ...take.measure,
+        brief: {
+          bpm: to.inputs.bpm,
+          key: to.inputs.key,
+          seconds: to.inputs.seconds,
+          kind: to.inputs.kind,
+        },
+      },
+    }),
     movedFrom: { title: to.from, n: take.n },
   }
 }
