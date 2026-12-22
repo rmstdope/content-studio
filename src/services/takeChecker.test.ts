@@ -51,9 +51,23 @@ describe('createMlxChecker', () => {
     })
     expect(checker.ready()).toEqual({ ok: true })
     expect(await checker.check(new Uint8Array([1, 2]), 'An inn with an egg')).toEqual({
-      lettering: 'INN',
+      lettering: 'THE INN',
       missing: ['the egg'],
     })
+    await checker.close()
+  })
+
+  it('marks lettering only when the second question, about the writing alone, finds it', async () => {
+    download(hub)
+    const checker = createMlxChecker({
+      command: [process.execPath, fake],
+      hubDir: hub,
+      hasUv: () => true,
+    })
+    expect(await checker.check(new Uint8Array([1]), 'A blank wall')).toEqual({})
+    await expect(checker.check(new Uint8Array([1]), 'A smudge')).rejects.toThrow(
+      'answer could not be read',
+    )
     await checker.close()
   })
 

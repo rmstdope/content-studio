@@ -52,6 +52,25 @@ export function checkPrompt(words: string): string {
   ].join('\n')
 }
 
+/**
+ * The second question, about writing alone: asked beside `checkPrompt`'s lettering, the model
+ * passes over writing that spells nothing (as-krnn, measured in docs/architecture.md §8.13).
+ */
+export function letteringPrompt(words: string): string {
+  return [
+    'Look at this picture. It was painted from this description:',
+    `"""${words.trim()}"""`,
+    'Answer with one JSON object and nothing else, with this key:',
+    '"lettering": the text written anywhere in the picture (signs, labels, carvings, book spines) as a string; if it spells no real words, or is only marks that look like writing, answer true; false only if there is no writing of any kind.',
+  ].join('\n')
+}
+
+/** `finding` with its lettering replaced by what the look at the writing alone found. */
+export function withLettering(finding: Finding, writing: Finding): Finding {
+  const { lettering: _, ...rest } = finding
+  return writing.lettering ? { ...rest, lettering: writing.lettering } : rest
+}
+
 /** The finding in the model's answer, or null when there is no readable JSON object in it. */
 export function parseFinding(answer: string): Finding | null {
   const start = answer.indexOf('{')

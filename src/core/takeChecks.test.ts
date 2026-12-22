@@ -6,7 +6,9 @@ import {
   findLine,
   findsOf,
   joinThings,
+  letteringPrompt,
   parseFinding,
+  withLettering,
 } from './takeChecks'
 
 describe('parseFinding', () => {
@@ -145,5 +147,32 @@ describe('checkPrompt', () => {
     const prompt = checkPrompt('An inn with an egg on the table')
     expect(prompt).toContain('An inn with an egg on the table')
     expect(prompt).toContain('"missing"')
+  })
+})
+
+describe('letteringPrompt', () => {
+  it('asks about writing alone, garbled writing included', () => {
+    const prompt = letteringPrompt('  An inn with a stag on the sign  ')
+    expect(prompt).toContain('"""An inn with a stag on the sign"""')
+    expect(prompt).toContain('marks that look like writing')
+    expect(prompt).not.toContain('"missing"')
+  })
+})
+
+describe('withLettering', () => {
+  it('takes the lettering from the look at the writing and the rest from the first', () => {
+    expect(withLettering({ frame: true, missing: ['the egg'] }, { lettering: true })).toEqual({
+      frame: true,
+      missing: ['the egg'],
+      lettering: true,
+    })
+    expect(withLettering({ lettering: 'INN', fold: true }, { lettering: 'THE INN' })).toEqual({
+      fold: true,
+      lettering: 'THE INN',
+    })
+  })
+
+  it('marks no lettering when the second look sees none', () => {
+    expect(withLettering({ lettering: 'INN', frame: true }, {})).toEqual({ frame: true })
   })
 })
