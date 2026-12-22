@@ -69,10 +69,15 @@ export function letteringPrompt(words: string): string {
   ].join('\n')
 }
 
-/** `finding` with its lettering replaced by what the look at the writing alone found. */
-export function withLettering(finding: Finding, writing: Finding): Finding {
-  const { lettering: _, ...rest } = finding
-  return writing.lettering ? { ...rest, lettering: writing.lettering } : rest
+/**
+ * `finding` with its lettering replaced by what the look at the writing alone found. When the first
+ * answer was cut off (`cut`), the lettering read before the cut stays if the second look sees none:
+ * it is all that answer said.
+ */
+export function withLettering(finding: Finding, writing: Finding, cut = false): Finding {
+  const { lettering: first, ...rest } = finding
+  const lettering = writing.lettering ?? (cut ? first : undefined)
+  return lettering ? { ...rest, lettering } : rest
 }
 
 /**
@@ -92,7 +97,7 @@ export function seesThing(answer: string): boolean {
 const STRING_BODY = String.raw`(?:[^"\\]|\\.)*`
 
 /** Whether the answer stops before its object closed; a brace inside a string closes nothing. */
-function isCutOff(answer: string): boolean {
+export function isCutOff(answer: string): boolean {
   const bare = answer.replace(new RegExp(`"${STRING_BODY}("|\\\\?$)`, 'g'), '')
   return bare.split('{').length > bare.split('}').length
 }

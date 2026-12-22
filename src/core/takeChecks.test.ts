@@ -230,6 +230,16 @@ describe('withLettering', () => {
   })
 })
 
+describe('withLettering after a first answer that was cut off', () => {
+  it('keeps its lettering when the second look sees none, and not otherwise', () => {
+    expect(withLettering({ lettering: 'INN' }, {}, true)).toEqual({ lettering: 'INN' })
+    expect(withLettering({ lettering: 'INN' }, { lettering: 'THE INN' }, true)).toEqual({
+      lettering: 'THE INN',
+    })
+    expect(withLettering({}, {}, true)).toEqual({})
+  })
+})
+
 describe('asking about one missing thing', () => {
   it('asks whether the thing can be seen', () => {
     expect(thingPrompt('lanterns')).toBe(
