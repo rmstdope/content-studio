@@ -252,6 +252,7 @@ describe('a picture already in the game with a worn rim', () => {
       areas: [
         { id: 'door', title: 'Door' },
         { id: 'edge', title: 'Edge' },
+        { id: 'late', title: 'Late' },
       ],
     })
     await s.made()
@@ -270,25 +271,81 @@ describe('a picture already in the game with a worn rim', () => {
     await setImageEffects(s.file, 'inn', {
       dust: { on: true, settings: { amount: 1 }, spot: [spot] },
     })
+    const inGame = () => JSON.parse(s.read('web/images/manifest.json')).inn
     const row = async () => {
       const opened = await openProject(s.file)
       if (!opened.ok) throw new Error('project')
       return (await readImages(s.root, opened.project, []))!.acts[0]!.rows[0]!
     }
+    // As an earlier studio saved them: with no word of any cut.
+    const edits = JSON.parse(s.read(EDITS))
+    delete edits.images.inn.takeAreas['1'].door.cut
+    delete edits.images.inn.takeAreas['1'].edge.cut
+    delete edits.images.inn.effects.dust.cut
+    writeFileSync(join(s.root, EDITS), JSON.stringify(edits, null, 2))
     const shown = await row()
-    expect(shown.areas.map((a) => a.box)).toEqual([door, edge])
-    expect(shown.areas.map((a) => a.onCutEdge)).toEqual([undefined, undefined])
+    expect(shown.areas.map((a) => a.box)).toEqual([door, edge, null])
+    expect(shown.areas.map((a) => a.onCutEdge)).toEqual([undefined, undefined, undefined])
     expect(shown.cut).toBeNull()
-    const manifest = JSON.parse(s.read('web/images/manifest.json')).inn
+    // Placing another area writes them all, still where they are on the uncut picture.
+    await setImageAreaBox(s.file, 'inn', 'late', door)
+    const manifest = inGame()
     expect(manifest.areas.door.x).toBeCloseTo(100 / 320)
     expect(manifest.areas.edge.width).toBeCloseTo(8 / 320)
     expect(manifest.effects[0].spot[0][0][0]).toBeCloseTo(0.4, 3)
     const saved = JSON.parse(s.read(EDITS)).images.inn
     expect(saved.takeAreas['1'].door.cut).toBeUndefined()
     expect(saved.effects.dust.cut).toBeUndefined()
+    expect(await s.takes.bringAll(s.file)).toMatchObject({ ok: true })
+    for (let i = 0; i < 200 && inGame().effects[0].spot[0][0][0] > 0.399; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(inGame().effects[0].spot[0][0][0]).toBeLessThan(0.399)
   })
 
-  it('goes by the lock for the take in the game, when its own version was made but not published', async () => {
+  /** Waits for a Bring all to end, whether or not it could bring everything. */
+  async function broughtAll(s: ReturnType<typeof setup>) {
+    expect(await s.takes.bringAll(s.file)).toMatchObject({ ok: true })
+    for (let i = 0; i < 400 && s.takes.lookRun(s.file)?.running; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+  }
+
+  it('publishes the take in the game once it is made, though another take cannot be brought', async () => {
+    const s = setup(0.04, { areas: [{ id: 'door', title: 'Door' }] })
+    await s.made()
+    await s.made()
+    await s.takes.choose(s.file, 'inn', 1)
+    madeBeforeTheCut(s)
+    const board = s.board()
+    delete board.takes[1].look
+    delete board.takes[1].trim
+    writeFileSync(join(s.root, 'content-studio/cache/images/inn.json'), JSON.stringify(board))
+    writeFileSync(join(s.root, 'content-studio/cache/image-takes/inn/2.png'), 'not a picture')
+    await setImageAreaBox(s.file, 'inn', 'door', { x: 100, y: 80, width: 60, height: 40 })
+    await broughtAll(s)
+    expect(s.takes.lookRun(s.file)?.failed.map((f) => f.id)).toEqual(['inn'])
+    // What the page draws (the stored version) and what the game has are the same picture again.
+    expect(JSON.parse(s.read(LOCK)).inn.inputs.look.edges).toBe('cut')
+    expect(JSON.parse(s.read('web/images/manifest.json')).inn.areas.door.x).toBeLessThan(100 / 320)
+  })
+
+  it('puts the version of the take in the game back when Bring all cannot publish it', async () => {
+    const s = setup(0.04)
+    await s.made()
+    await s.takes.choose(s.file, 'inn', 1)
+    madeBeforeTheCut(s)
+    const game = join(s.root, 'content-studio/cache/image-takes/inn/1.game.png')
+    writeFileSync(game, encodePng(picture(320, 200, 0.04)))
+    const before = readFileSync(game)
+    writeFileSync(join(s.root, 'web/images/manifest.json'), '{nope')
+    await broughtAll(s)
+    expect(s.takes.lookRun(s.file)?.failed).toHaveLength(1)
+    expect(readFileSync(game).equals(before)).toBe(true)
+    expect(s.board().takes[0].look).toBe(JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' }))
+  })
+
+  it('goes by the lock for what the game gets, should the cache say the take was cut', async () => {
     const s = setup(0.04, { areas: [{ id: 'door', title: 'Door' }] })
     await s.made()
     await s.takes.choose(s.file, 'inn', 1)

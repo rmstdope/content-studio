@@ -1860,14 +1860,18 @@ picture), and `boxNow` / `spotNow` read it through the take's window now (`TakeS
 maps between the two). That window is how the take's game version was really made, never merely the
 rim found on its picture: a look key with `e: 1`, the lock's for the take in the game, else the
 take's own (`sizeOfTake`; a publish reads the entry it is about to write). So a picture from before
-the cut keeps its boxes and spots where they are, in the page and the manifest, until Bring all. A box that reaches into the rim that is cut stays while more than half of its
-surface is on what is left (as-y1xu; `boxNow`): it is read trimmed to the new edge, its point at the
-nearest place on the new box, on Named areas and in the manifest alike. The edits keep the whole
-box, so Keep the edges brings it back, until the person changes the trimmed one. A box another
-listed size or shape cuts into is still placed again, and a spot is not trimmed. An area with half
-or less left, or less than the smallest box, is to be placed again (`AreaRow.onCutEdge`) and comes
-back, unmoved, when the edges are kept. On Named areas such an area reads `Place again`, and the
-line "Boxed mostly on the worn edge that was cut off, …" stands above the list.
+the cut keeps its boxes and spots where they are, in the page and the manifest, until Bring all.
+Bring all publishes the take in the game once its version is made, even when another take of the
+image cannot be brought, and puts that version back when the publish is refused, so the version the
+pages draw and the game's picture do not part.
+A box that reaches into the rim that is cut stays while more than half of its surface is on what is
+left (as-y1xu; `boxNow`): it is read trimmed to the new edge, its point at the nearest place on the
+new box, on Named areas and in the manifest alike. The edits keep the whole box, so Keep the edges
+brings it back, until the person changes the trimmed one. A box another listed size or shape cuts
+into is still placed again, and a spot is not trimmed. An area with half or less left, or less than
+the smallest box, is to be placed again (`AreaRow.onCutEdge`) and comes back, unmoved, when the
+edges are kept. On Named areas such an area reads `Place again`, and the line "Boxed mostly on the
+worn edge that was cut off, …" stands above the list.
 `markFromArea` (the server's Remake, `planRemake`) and the UI's `gameSpace` take the window too;
 the UI's `gameSpace` takes it from the patches view's `PatchedTake.trim`. Nothing is switched: a take with a rim
 is cut as soon as it is looked at. The take as the page reads it (`ImageTakeView.edges`, from

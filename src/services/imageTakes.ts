@@ -942,28 +942,39 @@ export function createImageTakes({
           // stays old (so is tried again) through its chosen picture or its unbrought take.
           let failure: string | null = null
           let chosenPng: Uint8Array | null = null
+          let chosenFailed = false
+          // The take in the game as it was, put back if its new version cannot be published.
+          let chosenWas: {
+            take: ImageBoardTake
+            look: string | undefined
+            png: Uint8Array | null
+          } | null = null
           for (const take of board.takes) {
             const exists = await Bun.file(resolveInRoot(found.root, pictureOf(id, take.n))).exists()
             if (!exists && take.n !== chosen?.take) continue
             const there = await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists()
             if (exists) await lookForRim(found.root, id, take)
             if (take.look === takeKey(key, take) && there && take.n !== chosen?.take) continue
+            if (take.n === chosen?.take) {
+              const png = await readablePng(resolveInRoot(found.root, gameOf(id, take.n)))
+              chosenWas = { take, look: take.look, png }
+            }
             const made = await renderGame(found, take.n, take).catch(
               refusalAnswer('bringing the take to the look failed', (sentence) => `${sentence}.`),
             )
-            if ('ok' in made) {
-              failure ??= made.message
-              continue
-            }
-            if ('error' in made) {
-              failure ??= made.error
+            if ('ok' in made || 'error' in made) {
+              failure ??= 'ok' in made ? made.message : made.error
+              chosenFailed ||= take.n === chosen?.take
               continue
             }
             take.look = takeKey(key, take)
             if (take.n === chosen?.take) chosenPng = made
           }
           await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
-          if (failure) return failure
+          // Another take's failure does not hold back the one in the game: its stored version is
+          // what the pages draw, so it is published as soon as it is made.
+          if (chosenFailed || (failure && !chosenPng)) return failure
+          const restorePatches = chosen?.take && (await patchVersionsOn(found, chosen.take))
           const patchFailure = await bringPatches(found, key, chosen?.take)
           const chosenTake = board.takes.find((t) => t.n === chosen?.take)
           const chosenKey = chosenTake ? takeKey(key, chosenTake) : key
@@ -973,13 +984,25 @@ export function createImageTakes({
               // The look holds the size the picture now has, so a changed size is settled with it.
               previous && previous.look !== chosenKey ? { ...previous, look: chosenKey } : null,
             )
-            if (!answer.ok) return answer.message
+            if (!answer.ok) {
+              if (chosenWas) {
+                const { take, look, png } = chosenWas
+                if (look === undefined) delete take.look
+                else take.look = look
+                await attempt(() =>
+                  writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`),
+                )
+                if (png) await attempt(() => writeOrRefuse(found.root, gameOf(id, take.n), png))
+                if (restorePatches) await restorePatches()
+              }
+              return answer.message
+            }
           } else if (chosen) {
             // The patches in the game are written again from their new versions.
             const answer = await publish(found, null, () => null)
             if (!answer.ok) return answer.message
           }
-          return patchFailure
+          return failure ?? patchFailure
         },
       ),
     )
