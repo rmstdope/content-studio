@@ -343,6 +343,39 @@ describe('a picture already in the game with a worn rim', () => {
     expect(s.takes.lookRun(s.file)?.failed).toHaveLength(1)
     expect(readFileSync(game).equals(before)).toBe(true)
     expect(s.board().takes[0].look).toBe(JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' }))
+    // Nor is the take noted as looked at: a patch made now is painted over the uncut picture.
+    expect(s.board().takes[0].trim).toBeUndefined()
+  })
+
+  it('leaves no new version of the take in the game where there was none and publishing fails', async () => {
+    const s = setup(0.04)
+    await s.made()
+    await s.takes.choose(s.file, 'inn', 1)
+    madeBeforeTheCut(s)
+    const game = join(s.root, 'content-studio/cache/image-takes/inn/1.game.png')
+    rmSync(game)
+    writeFileSync(join(s.root, 'web/images/manifest.json'), '{nope')
+    await broughtAll(s)
+    expect(existsSync(game)).toBe(false)
+  })
+
+  it('puts the version of the take in the game back when the board cannot be written', async () => {
+    const s = setup(0.04)
+    await s.made()
+    await s.takes.choose(s.file, 'inn', 1)
+    madeBeforeTheCut(s)
+    const game = join(s.root, 'content-studio/cache/image-takes/inn/1.game.png')
+    writeFileSync(game, encodePng(picture(320, 200, 0.04)))
+    const before = readFileSync(game)
+    const boards = join(s.root, 'content-studio/cache/images')
+    chmodSync(boards, 0o555)
+    try {
+      await broughtAll(s)
+    } finally {
+      chmodSync(boards, 0o755)
+    }
+    expect(s.takes.lookRun(s.file)?.failed).toHaveLength(1)
+    expect(readFileSync(game).equals(before)).toBe(true)
   })
 
   it('goes by the lock for what the game gets, should the cache say the take was cut', async () => {
