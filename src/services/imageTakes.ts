@@ -79,6 +79,8 @@ import {
   changePatchBoard,
   patchEngineId,
   patchGameOf,
+  removePatchClips,
+  removeUnlistedClips,
   renderPatchGame,
   boardsOf,
   lostPicture,
@@ -576,7 +578,7 @@ export function createImageTakes({
       const next = entry(lock[id])
       if (!next && !manifest[id]) return { ok: true as const }
       // The patches the game gets are those chosen on the take the game shows: choosing another
-      // take takes the others out of the list in this same save (their pictures stay in the folder).
+      // take takes the others out of the list in this same save, and then out of the folder.
       const take = (next ?? lock[id])?.take
       const inGame =
         take === undefined
@@ -622,9 +624,18 @@ export function createImageTakes({
       )
       // The patches' pictures are written again even when the entry stays (a look change).
       const writes: [string, string | Uint8Array][] = [...inGame.pictures]
-      if (!next && JSON.stringify(manifest[id]) === JSON.stringify(listed)) {
-        return writeTogether(found.root, writes)
+      // Only once everything is written: a failed change leaves every picture where it was.
+      const write = async () => {
+        const written = await writeTogether(found.root, writes)
+        if (written.ok) {
+          await removeUnlistedClips(
+            { root: found.root, clips: found.config.clips, row: found.row },
+            patches,
+          )
+        }
+        return written
       }
+      if (!next && JSON.stringify(manifest[id]) === JSON.stringify(listed)) return write()
       manifest[id] = listed
       const chosen = next && png ? { next, png } : null
       if (chosen) writes.push([join(found.config.clips, file), chosen.png])
@@ -633,7 +644,7 @@ export function createImageTakes({
         lock[id] = chosen.next
         writes.push([IMAGES_LOCK_FILE, formatImageLock(lock)])
       }
-      return writeTogether(found.root, writes)
+      return write()
     })
   }
 
@@ -1658,9 +1669,14 @@ export function createImageTakes({
             const unsaved = 'ok' in board ? null : await saveAccept(found, board, lock[id])
             if (unsaved) return unsaved
             const had = id in manifest
+            // Every patch's picture goes with the image, also of one the game stopped asking for.
+            const patches = new Set([
+              ...found.row.patches.map((patch) => patch.id),
+              ...Object.keys((manifest[id]?.patches ?? {}) as Record<string, ManifestPatch>),
+            ])
             delete manifest[id]
             delete lock[id]
-            return takeOut({
+            const taken = await takeOut({
               root: found.root,
               clips: found.config.clips,
               file: `${id}.png`,
@@ -1669,6 +1685,8 @@ export function createImageTakes({
               last: IMAGES_LOCK_FILE,
               lastNow: formatImageLock(lock),
             })
+            if (taken.ok) await removePatchClips(found.root, found.config.clips, id, patches)
+            return taken
           },
         )
       })

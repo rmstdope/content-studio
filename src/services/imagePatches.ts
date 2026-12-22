@@ -40,6 +40,7 @@ import {
   patchBoardKey,
   patchEngineId,
   patchClipName,
+  removeUnlistedClips,
   patchEntry,
   patchFolder,
   patchGameOf,
@@ -1034,6 +1035,7 @@ export function createImagePatches({
             Object.assign(listed, on.add)
             manifest[id] = { ...entry, patches: sorted(listed) }
             await writeManifest(found, manifest)
+            await removeUnlistedClips({ ...found, clips: found.config.clips }, listed)
             return { ok: true }
           },
         )
@@ -1120,7 +1122,7 @@ export function createImagePatches({
             }
             const { [base]: _chosen, ...chosen } = board.chosen
             const { [base]: _inGame, ...inGame } = board.inGame
-            return takeOut({
+            const taken = await takeOut({
               root: found.root,
               clips: found.config.clips,
               file: patchClipName(id, patch),
@@ -1129,6 +1131,10 @@ export function createImagePatches({
               last: found.board,
               lastNow: boardText({ ...board, chosen, inGame }),
             })
+            // Those that lay on top of it left the manifest with it.
+            const left = (manifest[id]?.patches ?? {}) as Record<string, unknown>
+            if (taken.ok) await removeUnlistedClips({ ...found, clips: found.config.clips }, left)
+            return taken
           },
         )
         if (!answer || !answer.ok) return answer

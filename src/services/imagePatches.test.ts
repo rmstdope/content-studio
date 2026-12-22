@@ -1951,6 +1951,7 @@ describe('a patch the game asks for on top of another', () => {
     ],
   }
   const SIGN = 'content-studio/cache/image-patches/inn/sign'
+  const SIGN_CLIP = 'web/images/inn.sign.png'
   /** White paint over the area of the take, black elsewhere in the sent window. */
   const paints = (request: ImageRequest) => {
     const sent = decodePng(new Uint8Array(readFileSync(request.editing!)))
@@ -2049,8 +2050,17 @@ describe('a patch the game asks for on top of another', () => {
       expect(listed(root)).toEqual(['door', 'sign'])
       await patches.choose(file, 'inn', 'door', 2)
       expect(listed(root)).toEqual(['door'])
+      expect(existsSync(join(root, SIGN_CLIP))).toBe(false)
       await patches.choose(file, 'inn', 'door', 1)
       expect(listed(root)).toEqual(['door', 'sign'])
+      expect(existsSync(join(root, SIGN_CLIP))).toBe(true)
+    })
+
+    it('leaves no picture of the patch on top when the patch underneath is un-chosen', async () => {
+      const { root, file, patches } = await stackedAndChosen()
+      expect(await patches.unchoose(file, 'inn', 'door')).toEqual({ ok: true })
+      expect(listed(root)).toEqual([])
+      expect(existsSync(join(root, SIGN_CLIP))).toBe(false)
     })
 
     it('takes a patch out when the game newly asks for it on top, and brings it back when the ask goes', async () => {
@@ -2072,6 +2082,7 @@ describe('a patch the game asks for on top of another', () => {
       writeFileSync(list, JSON.stringify([stacked]))
       expect(await sync()).toEqual({ ok: true })
       expect(listed(root)).toEqual(['door'])
+      expect(existsSync(join(root, SIGN_CLIP))).toBe(false)
       writeFileSync(list, JSON.stringify([inn]))
       expect(await sync()).toEqual({ ok: true })
       expect(listed(root)).toEqual(['door', 'sign'])
