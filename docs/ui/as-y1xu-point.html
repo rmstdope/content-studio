@@ -1,0 +1,546 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Where does the point go when its spot was cut off? · A named area that only touches a cut-off
+      worn edge stays in the game
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .na {
+        background: #10121a;
+        color: #eceef3;
+        border: 1px solid rgb(255 255 255/8%);
+        border-radius: 14px;
+        padding: 16px;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .na * {
+        box-sizing: border-box;
+      }
+      .na h2 {
+        margin: 0;
+        font-size: 17px;
+        display: inline;
+        color: #eceef3;
+      }
+      .na .mu {
+        color: #a9b0bd;
+      }
+      .na .line {
+        margin: 0;
+        background: #191c24;
+        border-radius: 9px;
+        padding: 8px 10px;
+        color: #c7ccd6;
+        font-size: 12px;
+      }
+      .na .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 8px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid rgb(255 255 255/7%);
+      }
+      .na .ar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #191c24;
+        border-radius: 9px;
+        padding: 5px 10px;
+      }
+      .na .ar.sel {
+        background: #2f1f1c;
+        box-shadow: inset 0 0 0 1px #ff6b2c;
+      }
+      .na .chip {
+        font-size: 11.5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        white-space: nowrap;
+      }
+      .na .ok {
+        background: #10291f;
+        color: #5be3ae;
+      }
+      .na .at {
+        background: rgb(255 122 61/10%);
+        color: #ffb38f;
+        box-shadow: inset 0 0 0 1px rgb(255 122 61/25%);
+      }
+      .na .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      @media (max-width: 700px) {
+        .na .two {
+          grid-template-columns: 1fr;
+        }
+      }
+      .na figure {
+        margin: 0;
+        min-width: 0;
+      }
+      .na svg {
+        display: block;
+        width: 100%;
+        border-radius: 10px;
+      }
+      .na figcaption {
+        color: #a9b0bd;
+        font-size: 12.5px;
+        margin-top: 6px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">
+          A named area that only touches a cut-off worn edge stays in the game
+        </div>
+        <h1 class="ux-heading">Where does the point go when its spot was cut off?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — The nearest place on the new edge<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — The centre of what is left
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — The nearest place on the new edge<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">the point sits right at the picture’s edge</p>
+          <p class="ux-why">Recommended: it stays as close as it can to where you put it</p>
+        </div>
+        <div class="ux-draw">
+          <div class="na">
+            <div>
+              <h2>Named areas</h2>
+              <span class="mu">· 1 of 1 placed</span>
+            </div>
+            <div class="bar">
+              <span class="ar sel"><b>Table</b><span class="chip ok">Placed</span></span>
+            </div>
+            <div class="two">
+              <figure>
+                <svg viewBox="0 0 1000 562" role="img" aria-label="The lantern hall">
+                  <rect width="1000" height="562" fill="#d8c9a6" />
+                  <path
+                    d="M0 0H1000V562H0Z M50 28V534H950V28Z"
+                    fill="#cbb88d"
+                    fill-rule="evenodd"
+                  />
+                  <path
+                    d="M8 60l30 14M20 300l22 9M962 120l28-12M300 6l18 14M600 545l30 9M960 420l30 14M100 548l30-7"
+                    stroke="#a48f62"
+                    stroke-width="3"
+                  />
+                  <rect x="50" y="28" width="900" height="506" fill="#2b2438" />
+                  <path d="M50 400H950V534H50Z" fill="#4a3528" />
+                  <path d="M50 440H950M50 490H950" stroke="#38271d" stroke-width="3" />
+                  <path d="M485 28V120" stroke="#8b7a55" stroke-width="4" />
+                  <circle cx="485" cy="170" r="90" fill="#ffc56b" opacity=".18" />
+                  <rect x="455" y="120" width="60" height="90" rx="12" fill="#ffc56b" />
+                  <path
+                    d="M350 420H610V446H350Z M370 446H392V534H370Z M568 446H590V534H568Z"
+                    fill="#9a6a3c"
+                  />
+                  <path d="M815 260H950V534H815Z" fill="#6b6472" />
+                  <path d="M850 370H950V500H850Z" fill="#17121c" />
+                  <path d="M880 500Q890 420 915 455Q930 410 945 500Z" fill="#ff7a3d" />
+                  <path d="M75 520H285V534H75Z" fill="#8c3b4a" />
+                  <rect
+                    x="331.5"
+                    y="401.5"
+                    width="297"
+                    height="141"
+                    fill="#ff6b2c"
+                    fill-opacity=".12"
+                    stroke="#ff6b2c"
+                    stroke-width="3"
+                  />
+                  <rect x="330" y="376" width="71" height="24" fill="#ff6b2c" />
+                  <text x="338" y="393" font-family="system-ui" font-size="17" fill="#1a0a02">
+                    Table
+                  </text>
+                  <circle cx="560" cy="541" r="10" fill="#fff" stroke="#ff6b2c" stroke-width="5" />
+                </svg>
+                <figcaption>
+                  Before: the point stands at the foot of the table, on the worn edge.
+                </figcaption>
+              </figure>
+              <figure>
+                <svg viewBox="50 28 900 506" role="img" aria-label="The lantern hall">
+                  <rect width="1000" height="562" fill="#d8c9a6" />
+                  <rect x="50" y="28" width="900" height="506" fill="#2b2438" />
+                  <path d="M50 400H950V534H50Z" fill="#4a3528" />
+                  <path d="M50 440H950M50 490H950" stroke="#38271d" stroke-width="3" />
+                  <path d="M485 28V120" stroke="#8b7a55" stroke-width="4" />
+                  <circle cx="485" cy="170" r="90" fill="#ffc56b" opacity=".18" />
+                  <rect x="455" y="120" width="60" height="90" rx="12" fill="#ffc56b" />
+                  <path
+                    d="M350 420H610V446H350Z M370 446H392V534H370Z M568 446H590V534H568Z"
+                    fill="#9a6a3c"
+                  />
+                  <path d="M815 260H950V534H815Z" fill="#6b6472" />
+                  <path d="M850 370H950V500H850Z" fill="#17121c" />
+                  <path d="M880 500Q890 420 915 455Q930 410 945 500Z" fill="#ff7a3d" />
+                  <path d="M75 520H285V534H75Z" fill="#8c3b4a" />
+                  <rect
+                    x="331.5"
+                    y="401.5"
+                    width="297"
+                    height="131"
+                    fill="#ff6b2c"
+                    fill-opacity=".12"
+                    stroke="#ff6b2c"
+                    stroke-width="3"
+                  />
+                  <rect x="330" y="376" width="71" height="24" fill="#ff6b2c" />
+                  <text x="338" y="393" font-family="system-ui" font-size="17" fill="#1a0a02">
+                    Table
+                  </text>
+                  <circle cx="560" cy="534" r="10" fill="#fff" stroke="#ff6b2c" stroke-width="5" />
+                </svg>
+                <figcaption>
+                  After: the same place along the table, moved up to the new edge.
+                </figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — The centre of what is left</h2>
+          <p class="ux-cost">the point leaves the spot you chose</p>
+        </div>
+        <div class="ux-draw">
+          <div class="na">
+            <div>
+              <h2>Named areas</h2>
+              <span class="mu">· 1 of 1 placed</span>
+            </div>
+            <div class="bar">
+              <span class="ar sel"><b>Table</b><span class="chip ok">Placed</span></span>
+            </div>
+            <div class="two">
+              <figure>
+                <svg viewBox="0 0 1000 562" role="img" aria-label="The lantern hall">
+                  <rect width="1000" height="562" fill="#d8c9a6" />
+                  <path
+                    d="M0 0H1000V562H0Z M50 28V534H950V28Z"
+                    fill="#cbb88d"
+                    fill-rule="evenodd"
+                  />
+                  <path
+                    d="M8 60l30 14M20 300l22 9M962 120l28-12M300 6l18 14M600 545l30 9M960 420l30 14M100 548l30-7"
+                    stroke="#a48f62"
+                    stroke-width="3"
+                  />
+                  <rect x="50" y="28" width="900" height="506" fill="#2b2438" />
+                  <path d="M50 400H950V534H50Z" fill="#4a3528" />
+                  <path d="M50 440H950M50 490H950" stroke="#38271d" stroke-width="3" />
+                  <path d="M485 28V120" stroke="#8b7a55" stroke-width="4" />
+                  <circle cx="485" cy="170" r="90" fill="#ffc56b" opacity=".18" />
+                  <rect x="455" y="120" width="60" height="90" rx="12" fill="#ffc56b" />
+                  <path
+                    d="M350 420H610V446H350Z M370 446H392V534H370Z M568 446H590V534H568Z"
+                    fill="#9a6a3c"
+                  />
+                  <path d="M815 260H950V534H815Z" fill="#6b6472" />
+                  <path d="M850 370H950V500H850Z" fill="#17121c" />
+                  <path d="M880 500Q890 420 915 455Q930 410 945 500Z" fill="#ff7a3d" />
+                  <path d="M75 520H285V534H75Z" fill="#8c3b4a" />
+                  <rect
+                    x="331.5"
+                    y="401.5"
+                    width="297"
+                    height="141"
+                    fill="#ff6b2c"
+                    fill-opacity=".12"
+                    stroke="#ff6b2c"
+                    stroke-width="3"
+                  />
+                  <rect x="330" y="376" width="71" height="24" fill="#ff6b2c" />
+                  <text x="338" y="393" font-family="system-ui" font-size="17" fill="#1a0a02">
+                    Table
+                  </text>
+                  <circle cx="560" cy="541" r="10" fill="#fff" stroke="#ff6b2c" stroke-width="5" />
+                </svg>
+                <figcaption>
+                  Before: the point stands at the foot of the table, on the worn edge.
+                </figcaption>
+              </figure>
+              <figure>
+                <svg viewBox="50 28 900 506" role="img" aria-label="The lantern hall">
+                  <rect width="1000" height="562" fill="#d8c9a6" />
+                  <rect x="50" y="28" width="900" height="506" fill="#2b2438" />
+                  <path d="M50 400H950V534H50Z" fill="#4a3528" />
+                  <path d="M50 440H950M50 490H950" stroke="#38271d" stroke-width="3" />
+                  <path d="M485 28V120" stroke="#8b7a55" stroke-width="4" />
+                  <circle cx="485" cy="170" r="90" fill="#ffc56b" opacity=".18" />
+                  <rect x="455" y="120" width="60" height="90" rx="12" fill="#ffc56b" />
+                  <path
+                    d="M350 420H610V446H350Z M370 446H392V534H370Z M568 446H590V534H568Z"
+                    fill="#9a6a3c"
+                  />
+                  <path d="M815 260H950V534H815Z" fill="#6b6472" />
+                  <path d="M850 370H950V500H850Z" fill="#17121c" />
+                  <path d="M880 500Q890 420 915 455Q930 410 945 500Z" fill="#ff7a3d" />
+                  <path d="M75 520H285V534H75Z" fill="#8c3b4a" />
+                  <rect
+                    x="331.5"
+                    y="401.5"
+                    width="297"
+                    height="131"
+                    fill="#ff6b2c"
+                    fill-opacity=".12"
+                    stroke="#ff6b2c"
+                    stroke-width="3"
+                  />
+                  <rect x="330" y="376" width="71" height="24" fill="#ff6b2c" />
+                  <text x="338" y="393" font-family="system-ui" font-size="17" fill="#1a0a02">
+                    Table
+                  </text>
+                  <circle cx="480" cy="467" r="10" fill="#fff" stroke="#ff6b2c" stroke-width="5" />
+                </svg>
+                <figcaption>After: the middle of the trimmed box, as if never moved.</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
