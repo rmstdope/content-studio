@@ -87,6 +87,17 @@ export function cutKey(key: string): string {
   }
 }
 
+/**
+ * A look key read as for a take whose worn edges are cut off (`cut`) or not, so that two keys can
+ * be compared apart from that; a key that is not ours stays as it is.
+ */
+export function withCut(key: string, cut: boolean): string {
+  if (cut) return cutKey(key)
+  if (!isCutKey(key)) return key
+  const { e: _, ...rest } = JSON.parse(key) as Record<string, unknown>
+  return JSON.stringify(rest)
+}
+
 /** Whether a look key says the worn edges were cut off the picture brought to it. */
 export function isCutKey(key: string): boolean {
   try {

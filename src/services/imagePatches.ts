@@ -60,7 +60,9 @@ import { boardQueue, isSafeId } from './musicTakes'
 import { pngSize, readablePng } from './png'
 import type { Serial } from './serial'
 import { createTakeEngine, type TakeRead, type BoardAccess, type TakeEntry } from './takeEngine'
+import { isCutKey, withCut } from '../core/imageLook'
 import { queuedForLook } from './lookQueue'
+import { readThroughRecuts } from './recuts'
 import { openProject, type ProjectFailure } from './workspace'
 
 /** The model that made every take before there was a choice, so a board take without `model` reads as this. */
@@ -545,6 +547,11 @@ export function createImagePatches({
 
   /** Each patch's takes on the chosen take, and the area of its earlier choice; a failure when a board cannot be read. */
   async function workOf(image: Image) {
+    return readThroughRecuts(image.root, (recuts) => readWork(image, recuts))
+  }
+
+  /** `workOf`, told which takes are being cut or kept while it reads. */
+  async function readWork(image: Image, recuts: ReadonlyMap<string, number>) {
     const figures = await takeFigures(image.projectFile)
     const patches: PatchWorkView[] = []
     const earlier: Record<string, PatchArea> = {}
@@ -603,6 +610,11 @@ export function createImagePatches({
         ? await keyOnBase(image.root, image.id, image.base, image.row.look.key)
         : null
       const takes: PatchWorkView['takes'] = []
+      /** A patch take's look, read as for the image take a press is cutting or keeping under it. */
+      const broughtTo = (look: string | undefined) =>
+        look && key && image.base !== null && recuts.get(image.id) === image.base
+          ? withCut(look, isCutKey(key))
+          : look
       for (const t of board.takes.filter((t) => t.base === image.base)) {
         takes.push({
           n: t.n,
@@ -619,7 +631,7 @@ export function createImagePatches({
             there: await Bun.file(
               resolveInRoot(image.root, patchGameOf(image.id, patch.id, t.n)),
             ).exists(),
-            brought: t.look,
+            brought: broughtTo(t.look),
             key,
             size: here ?? undefined,
             game: image.row,
@@ -638,7 +650,7 @@ export function createImagePatches({
         oldLook:
           key !== null &&
           inGame !== undefined &&
-          board.takes.find((t) => t.n === inGame)?.look !== key,
+          broughtTo(board.takes.find((t) => t.n === inGame)?.look) !== key,
         making: split.pending.map((e) => ({
           n: e.n,
           state: e.state as 'waiting' | 'making',

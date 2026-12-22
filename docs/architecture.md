@@ -1850,7 +1850,11 @@ the game version back. The patch takes painted on the take (`bringPatches`, thos
 things; one that cannot be made (`…: the model's picture of its patch "<title>" is missing.`) puts the
 take and every patch back, as a failed publish does (`patchVersionsOn`). A patch take with a missing
 picture that the game does not show now is skipped instead, and its stored game version removed when
-the take's cut changed, so no version with the old cut is left to reach the game. Boxes and spots are fractions of the game's picture, so they move with the cut:
+the take's cut changed, so no version with the old cut is left to reach the game. While the press is at work its take's board is ahead of its patch takes and of the lock, so it says
+which take it is (`startRecut`), and the reads that tell an old look (`readImages`, and the patches
+view) compare that take's looks, its patches' among them, apart from how they are cut
+(`readThroughRecuts`, `withCut`): the press brings no Old look and no notice with it, while any other
+difference in look still shows (as-bm36). Boxes and spots are fractions of the game's picture, so they move with the cut:
 a saved box or spot keeps the window of the take's picture it was marked on (`cut`, absent: the whole
 picture), and `boxNow` / `spotNow` read it through the take's window now (`TakeSize.trim`; `recut`
 maps between the two). A box that reaches into the rim that is cut stays while more than half of its
