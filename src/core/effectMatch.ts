@@ -12,15 +12,16 @@ export const MATCH_SIZE = 'about 0.6 GB'
 
 /**
  * Where the lines between close, fair and far fall, as the cosine of the sound's and the words'
- * embeddings. Provisional: to be set from the spike on RetroQuest's effects (as-c3zl); the scores
- * are kept raw, so moving these re-words every take without comparing again.
+ * embeddings. Set by ear on 56 takes of RetroQuest's effects (as-ilrs), where the score agreed
+ * with the ear only loosely; the scores are kept raw, so moving these re-words every take without
+ * comparing again.
  */
-export const MATCH_CLOSE = 0.3
+export const MATCH_CLOSE = 0.4
 /** A score below this is far; from here to `MATCH_CLOSE` is fair. */
-export const MATCH_FAR = 0.15
+export const MATCH_FAR = 0.3
 /** The score a bar of full length stands for, and the one an empty bar stands for. */
-const BAR_FULL = 0.5
-const BAR_EMPTY = 0
+const BAR_FULL = 0.7
+const BAR_EMPTY = 0.1
 
 /** How many takes Small SFX makes for each one shown (it is cheap); Open 1.0 makes only what is asked. */
 export const SMALL_SFX_TAKES_PER_SHOWN = 3
