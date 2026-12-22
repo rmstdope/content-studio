@@ -793,6 +793,8 @@ export function createImageTakes({
     if (!found.look) return null
     const look = found.look
     let failure: string | null = null
+    // Bring all lists the reason after the image's name; one take's press ends a sentence with it.
+    const joint = base === undefined ? ' ' : ' could not be made: '
     // Each patch's own board is taken fresh in its turn below.
     const others = await boardsOf(found.root, found.row)
     for (const patch of found.row.patches) {
@@ -811,9 +813,10 @@ export function createImageTakes({
           // A choice made on another take of the image cannot be seen or dropped: not reported.
           if (lost && !shownNow(found.row.patches, boards, patch.id, take, chosen)) {
             // With the take cut another way, what was stored no longer fits it.
-            if (base !== undefined) {
+            const wanted = await keyOnBase(found.root, found.id, take.base, key)
+            if (base !== undefined && take.look && isCutKey(take.look) !== isCutKey(wanted)) {
               const stored = patchGameOf(found.id, patch.id, take.n)
-              await rm(resolveInRoot(found.root, stored), { force: true }).catch(() => {})
+              await attempt(() => rm(resolveInRoot(found.root, stored), { force: true }))
             }
             continue
           }
@@ -837,7 +840,7 @@ export function createImageTakes({
           ).catch(
             refusalAnswer(
               'bringing the patch take to the look failed',
-              (sentence) => `its patch "${patch.title}" ${sentence}`,
+              (sentence) => `its patch "${patch.title}"${joint}${sentence}`,
             ),
           )
           if ('ok' in made) {
@@ -852,7 +855,7 @@ export function createImageTakes({
                 ? lost === 'image'
                   ? 'missing'
                   : `the model's picture of its patch "${(gone ?? patch).title}" is missing`
-                : `its patch "${patch.title}" could not be made: ${made.error}`
+                : `its patch "${patch.title}"${joint}${made.error}`
             continue
           }
           take.look = wanted

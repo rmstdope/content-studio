@@ -580,6 +580,14 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     expect(existsSync(join(s.root, IN_GAME))).toBe(false)
   })
 
+  it('keep the version of a lost one when the take is cut as it already was', async () => {
+    const s = await patched(false)
+    const stored = s.bytes(STORED)
+    rmSync(join(s.root, patchPictureOf('inn', 'bread', 1)))
+    expect(await s.takes.setEdges(s.file, 'inn', 1, false)).toEqual({ ok: true })
+    expect(s.bytes(STORED).equals(stored)).toBe(true)
+  })
+
   it('are put back with the take when the game cannot be changed', async () => {
     const s = await patched()
     const patchBoard = s.read(PATCH_BOARD)
