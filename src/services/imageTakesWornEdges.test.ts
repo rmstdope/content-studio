@@ -199,7 +199,7 @@ describe('a take without a rim', () => {
 
 describe('a picture already in the game with a worn rim', () => {
   it('has the old look until Bring all, which cuts it', async () => {
-    const s = setup(0.04)
+    const s = setup(0.04, { areas: [{ id: 'table', title: 'Table' }] })
     await s.made()
     expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
     const summary = async () => {
@@ -214,6 +214,8 @@ describe('a picture already in the game with a worn rim', () => {
     const board = s.board()
     board.takes[0].look = JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })
     writeFileSync(join(s.root, 'content-studio/cache/images/inn.json'), JSON.stringify(board))
+    // Placed on the picture with its rim, and reaching into it.
+    await setImageAreaBox(s.file, 'inn', 'table', { x: 100, y: 150, width: 60, height: 50 })
     const before = await summary()
     expect(before.acts[0]!.rows[0]!.looksOld).toBe(true)
     expect(before.lookNotice?.changed).toEqual(['worn edges are cut off'])
@@ -226,6 +228,10 @@ describe('a picture already in the game with a worn rim', () => {
     }
     expect(after.lookNotice).toBeNull()
     expect(JSON.parse(s.read(LOCK)).inn.inputs.look.edges).toBe('cut')
+    // The area is still in the game, trimmed to the new edge (as-y1xu).
+    const table = JSON.parse(s.read('web/images/manifest.json')).inn.areas.table
+    expect(table.y + table.height).toBeCloseTo(1)
+    expect(after.acts[0]!.rows[0]!.areas[0]!.placed).toBe(true)
   })
 })
 
@@ -352,6 +358,41 @@ describe('keeping the edges of a take and cutting them off again (as-2pnx)', () 
     expect(back[0]!.box).toEqual({ x: 100, y: 80, width: 60, height: 40 })
     expect(back[1]!.box).toEqual({ x: 0, y: 0, width: 8, height: 60 })
     expect(back[1]!.onCutEdge).toBeUndefined()
+  })
+
+  it('trims an area that reaches into the cut rim, and keeps the whole of it for later (as-y1xu)', async () => {
+    const s = setup(0.04, {
+      areas: [
+        { id: 'table', title: 'Table' },
+        { id: 'door', title: 'Door' },
+      ],
+    })
+    await s.made()
+    await s.takes.setEdges(s.file, 'inn', 1, true)
+    await s.takes.choose(s.file, 'inn', 1)
+    const table = { x: 100, y: 150, width: 60, height: 50, point: { x: 130, y: 199 } }
+    await setImageAreaBox(s.file, 'inn', 'table', table)
+    const area = async () => {
+      const opened = await openProject(s.file)
+      if (!opened.ok) throw new Error('project')
+      return (await readImages(s.root, opened.project, []))!.acts[0]!.rows[0]!.areas[0]!
+    }
+    const inGame = () => JSON.parse(s.read('web/images/manifest.json')).inn.areas.table
+    const whole = inGame()
+    await s.takes.setEdges(s.file, 'inn', 1, false)
+    const cut = await area()
+    expect(cut.placed).toBe(true)
+    expect(cut.onCutEdge).toBeUndefined()
+    expect(cut.box!.y + cut.box!.height).toBe(200)
+    expect(cut.box!.point!.y).toBe(200)
+    expect(inGame().y + inGame().height).toBeCloseTo(1)
+    expect(inGame().mark.y).toBeCloseTo(1)
+    // Placing another area leaves this one's whole box in the edits.
+    await setImageAreaBox(s.file, 'inn', 'door', { x: 100, y: 80, width: 60, height: 40 })
+    expect(JSON.parse(s.read(EDITS)).images.inn.takeAreas['1'].table).toMatchObject(table)
+    await s.takes.setEdges(s.file, 'inn', 1, true)
+    expect((await area()).box).toEqual(table)
+    expect(inGame()).toEqual(whole)
   })
 
   it('stamps a box marked on the cut picture with the part it was marked on', async () => {

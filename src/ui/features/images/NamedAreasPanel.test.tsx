@@ -1718,7 +1718,7 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
 
 describe('an area boxed on the worn edge that was cut off', () => {
   const words =
-    'Boxed on the worn edge that was cut off, so the game does not use it now. Place it here, or press Keep the edges on Make to bring it back.'
+    'Boxed mostly on the worn edge that was cut off, so the game does not use it now. Place it here, or press Keep the edges on Make to bring it back.'
   const lines = (host: HTMLElement) =>
     [...host.querySelectorAll('.place-again-line')].map((l) => l.textContent)
   const chips = (host: HTMLElement) => rows(host).map((r) => r.querySelector('.chip')?.textContent)
