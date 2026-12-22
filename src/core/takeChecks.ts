@@ -75,6 +75,19 @@ export function withLettering(finding: Finding, writing: Finding): Finding {
   return writing.lettering ? { ...rest, lettering: writing.lettering } : rest
 }
 
+/**
+ * The question asked about one thing the first answer called missing. Asked for everything at once,
+ * the model names things that are plainly in the picture; asked about one, it sees them.
+ */
+export function thingPrompt(thing: string): string {
+  return `Can you see ${thing} in this picture? Answer with one word, yes or no.`
+}
+
+/** Whether the answer to `thingPrompt` is a yes; anything else leaves the thing missing. */
+export function seesThing(answer: string): boolean {
+  return /^\W*yes\b/i.test(answer)
+}
+
 /** The finding in the model's answer, or null when there is no readable JSON object in it. */
 export function parseFinding(answer: string): Finding | null {
   const start = answer.indexOf('{')
