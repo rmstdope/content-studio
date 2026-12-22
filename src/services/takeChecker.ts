@@ -7,7 +7,9 @@ import {
   CHECKER_DOWNLOAD,
   CHECKER_REPO,
   checkPrompt,
+  letteringPrompt,
   parseFinding,
+  withLettering,
   type Finding,
 } from '../core/takeChecks'
 import { onGpuFree } from './gpu'
@@ -67,14 +69,14 @@ export function createMlxChecker({
       const image = join(tmpdir(), `content-studio-check-${randomUUID()}.png`)
       try {
         await writeFile(image, png)
-        const answer = await worker.request({
-          model: CHECKER_REPO,
-          image,
-          prompt: checkPrompt(words),
-        })
-        const finding = parseFinding(String(answer.text ?? ''))
-        if (!finding) throw new Error('the checking model’s answer could not be read')
-        return finding
+        const ask = async (prompt: string) => {
+          const answer = await worker.request({ model: CHECKER_REPO, image, prompt })
+          const finding = parseFinding(String(answer.text ?? ''))
+          if (!finding) throw new Error('the checking model’s answer could not be read')
+          return finding
+        }
+        const finding = await ask(checkPrompt(words))
+        return withLettering(finding, await ask(letteringPrompt(words)))
       } finally {
         await rm(image, { force: true })
       }

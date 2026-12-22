@@ -39,7 +39,11 @@ export const CHECKER_DOWNLOAD = `uvx --from huggingface_hub hf download ${CHECKE
 export const CHECKER_MISSING_LINE =
   'Takes aren’t checked for lettering, frames and missing things: the checking model isn’t on this computer. Setup says how to download it.'
 
-/** The question the checking model is asked about a take made from `words`. */
+/**
+ * The first question the checking model is asked about a take made from `words`. Its lettering
+ * answer is not used (`withLettering`), but the key stays: rewording this question moves what the
+ * model answers for the other three (docs/architecture.md §8.13).
+ */
 export function checkPrompt(words: string): string {
   return [
     'Look at this picture. It was painted from this description:',
@@ -50,6 +54,25 @@ export function checkPrompt(words: string): string {
     '"fold": true if the picture looks like an open book or has a fold or seam down the middle, otherwise false;',
     '"missing": a list of the things the description names that you cannot see in the picture, each as the description names it, or an empty list.',
   ].join('\n')
+}
+
+/**
+ * The second question, about writing alone: asked beside `checkPrompt`'s lettering, the model
+ * passes over writing that spells nothing (as-krnn, measured in docs/architecture.md §8.13).
+ */
+export function letteringPrompt(words: string): string {
+  return [
+    'Look at this picture. It was painted from this description:',
+    `"""${words.trim()}"""`,
+    'Answer with one JSON object and nothing else, with this key:',
+    '"lettering": the text written anywhere in the picture (signs, labels, carvings, book spines) as a string; if it spells no real words, or is only marks that look like writing, answer true; false only if there is no writing of any kind.',
+  ].join('\n')
+}
+
+/** `finding` with its lettering replaced by what the look at the writing alone found. */
+export function withLettering(finding: Finding, writing: Finding): Finding {
+  const { lettering: _, ...rest } = finding
+  return writing.lettering ? { ...rest, lettering: writing.lettering } : rest
 }
 
 /** The finding in the model's answer, or null when there is no readable JSON object in it. */
