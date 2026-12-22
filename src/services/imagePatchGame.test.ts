@@ -186,6 +186,15 @@ describe('a chosen patch across the image’s own choices', () => {
     expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(true)
   })
 
+  it('keeps that picture also once a new patch take is made here and not chosen', async () => {
+    const s = chosenPatch()
+    rmSync(join(s.root, 'content-studio/cache/image-patches'), { recursive: true })
+    expect(await s.patches.make(s.file, 'inn', 'door', { count: 1, area })).toEqual({ ok: true })
+    await s.wait()
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(true)
+  })
+
   it('keeps the picture of a patch whose stored game version is gone, the only copy', async () => {
     const s = chosenPatch()
     rmSync(join(s.root, `${FOLDER}/1.png`))

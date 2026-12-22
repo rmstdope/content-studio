@@ -62,8 +62,8 @@ export async function removePatchClips(
 /**
  * `removePatchClips` for the image's patches that its manifest entry (`listed`, its `patches`) no
  * longer names, those the studio can bring back: a patch keeps its picture, which may be the only
- * copy, when it has no takes on a board it can read (the cache is not on this computer), or a
- * take it has in the game on some take of the image has no readable game version.
+ * copy, when no board it can read (the cache may not be on this computer) has a take of it in
+ * the game, or a take it has in the game on some take of the image has no readable game version.
  */
 export async function removeUnlistedClips(
   image: { root: string; clips: string; row: Pick<ImageRow, 'id' | 'patches'> },
@@ -79,7 +79,7 @@ export async function removeUnlistedClips(
         readablePng(resolveInRoot(image.root, patchGameOf(image.row.id, id, n))),
       ),
     )
-    if (versions.every(Boolean)) unlisted.push(id)
+    if (versions.length && versions.every(Boolean)) unlisted.push(id)
   }
   await removePatchClips(image.root, image.clips, image.row.id, unlisted)
 }
