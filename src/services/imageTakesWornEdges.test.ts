@@ -199,7 +199,7 @@ describe('a take without a rim', () => {
 
 describe('a picture already in the game with a worn rim', () => {
   it('has the old look until Bring all, which cuts it', async () => {
-    const s = setup(0.04)
+    const s = setup(0.04, { areas: [{ id: 'table', title: 'Table' }] })
     await s.made()
     expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
     const summary = async () => {
@@ -214,6 +214,8 @@ describe('a picture already in the game with a worn rim', () => {
     const board = s.board()
     board.takes[0].look = JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })
     writeFileSync(join(s.root, 'content-studio/cache/images/inn.json'), JSON.stringify(board))
+    // Placed on the picture with its rim, and reaching into it.
+    await setImageAreaBox(s.file, 'inn', 'table', { x: 100, y: 150, width: 60, height: 50 })
     const before = await summary()
     expect(before.acts[0]!.rows[0]!.looksOld).toBe(true)
     expect(before.lookNotice?.changed).toEqual(['worn edges are cut off'])
@@ -226,6 +228,10 @@ describe('a picture already in the game with a worn rim', () => {
     }
     expect(after.lookNotice).toBeNull()
     expect(JSON.parse(s.read(LOCK)).inn.inputs.look.edges).toBe('cut')
+    // The area is still in the game, trimmed to the new edge (as-y1xu).
+    const table = JSON.parse(s.read('web/images/manifest.json')).inn.areas.table
+    expect(table.y + table.height).toBeCloseTo(1)
+    expect(after.acts[0]!.rows[0]!.areas[0]!.placed).toBe(true)
   })
 })
 

@@ -136,7 +136,22 @@ describe('a saved box that reaches into a worn edge that is cut off', () => {
   })
 
   it('is placed again when what is left is too small to be a box', () => {
-    expect(at({ x: 13, y: 100, width: 5, height: 45 })).toBeNull()
+    // 3 of its 4 px are left, under the smallest box.
+    expect(at({ x: 15, y: 100, width: 4, height: 45 })).toBeNull()
+  })
+
+  it('takes half of the box as it lies, not as its edges round to pixels', () => {
+    const full = { width: 1920, height: 1080 }
+    const rim = { x: 64, y: 36, width: 1792, height: 1008 }
+    // Exactly 63 of its 126 px are left, though the edges round to more than half.
+    const half = { x: 1, y: 400, width: 126, height: 100, of: full }
+    expect(boxNow(half, full, full, undefined, rim)).toBeNull()
+    // 52% is left, though the edges round to under half.
+    const small = { width: 320, height: 200 }
+    const large = { width: 1024, height: 640 }
+    const twenty = { x: 20, y: 20, width: 984, height: 600 }
+    const low = { x: 100, y: 0, width: 40, height: 13, of: small }
+    expect(boxNow(low, small, large, undefined, twenty)).not.toBeNull()
   })
 
   it('brings its point to the nearest place on the new edge, or leaves it where it is', () => {
