@@ -358,7 +358,6 @@ export function PatchWorkbench({
   }
 
   const space = game ? gameSpace(take, view.game, take.trim) : modelSpace(take)
-  const version = tag(`${view.lookKey ?? ''}${take.n}`)
   // An old game picture of another shape is not shown, on the stage or in a close-up: a mark would
   // lie beside what it is drawn on.
   const imageTake =
@@ -385,7 +384,13 @@ export function PatchWorkbench({
         : takeSource(imageId, take.n, game, view.lookKey, baseOld),
     lower:
       stack?.kind === 'on'
-        ? stack.under.map((u) => patchTakeSource(imageId, u.id, u.n, game, version))
+        ? stack.under.map((u) => {
+            const look = view.patches
+              .find((p) => p.id === u.id)
+              ?.takes.find((t) => t.n === u.n)?.look
+            const at = tag(`${view.lookKey ?? ''}${look ?? ''}${take.n}`)
+            return patchTakeSource(imageId, u.id, u.n, game, at)
+          })
         : [],
     patch: (n, look) =>
       game &&

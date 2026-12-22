@@ -1858,7 +1858,7 @@ is cut as soon as it is looked at. The take as the page reads it (`ImageTakeView
 `kept` with the window once its game version is made so (a picture still in the game from before the cut shows no caption and no button until Bring all, and reads the old look). The Make tab shows it under the picture, both In the game and Comparing
 (`TakeEdges.tsx`): `<size> · Worn edges cut off` with **Keep the edges**, `· Worn edges kept` with
 **Cut them off** (a `PUT …/edges`, the button disabled while the game's version is made again, focus
-kept on it, a refusal in red under it); on the model's picture a cut take has a dashed line at the
+kept on it, a refusal in red under it, and `Bringing to the game's look…` in the game picture's place until it is answered); every address of a game picture says whether the edges are cut or kept (`gameSource`, `gameState`, and the patches view's `lookKey`, which is the key its take is brought to), so a browser asks for it again; on the model's picture a cut take has a dashed line at the
 game's edge (`gameWindow`) with the outside dimmed, and `· The dashed line is the game's edge`.
 
 **The notices' own reading** (as-op8g; `useImageNotices`, `LookNotice.tsx`, `GET /api/images/notices`,

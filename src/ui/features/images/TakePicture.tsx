@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ImageRow } from '../../../core/images'
 import type { ImageTakeView } from '../../../core/imageTakes'
 import { modelCaption } from '../../imagesText'
-import { GameEdge, TakeCaption } from './TakeEdges'
+import { GameEdge, TakeCaption, useEdgesPress } from './TakeEdges'
 
 /** Which of a take's pictures the Takes section shows: what the model made, or what the game gets. */
 export type Showing = 'model' | 'game'
@@ -16,9 +16,10 @@ export function tag(text: string): string {
 
 /**
  * Where a take's game's version is, or null while it has none to show (being brought to the look,
- * never brought to it, or the style cannot be used). The look and the count of saved choices
- * are in the address: the picture at it changes with them, and a browser keeps what it loaded at an
- * address. `current` is the picture the game has now, for the chosen take.
+ * never brought to it, or the style cannot be used). The look, whether its worn edges are cut or
+ * kept and the count of saved choices are in the address: the picture at it changes with them, and
+ * a browser keeps what it loaded at an address. `current` is the picture the game has now, for the
+ * chosen take.
  */
 export function gameSource(
   id: string,
@@ -29,7 +30,8 @@ export function gameSource(
   saved = 0,
 ): string | null {
   const base = `/api/images/${encodeURIComponent(id)}`
-  const version = tag(`${row.look.key ?? ''}${take.look}${row.looksOld}${take.n}/${saved}`)
+  const edges = take.edges?.state ?? ''
+  const version = tag(`${row.look.key ?? ''}${take.look}${edges}${row.looksOld}${take.n}/${saved}`)
   if (current) return `${base}/current?v=${version}`
   if (lookError || take.look === 'bringing' || take.look === 'missing') return null
   return `${base}/takes/${take.n}/game?v=${version}`
@@ -73,6 +75,7 @@ export function gameShown(
  * `current` is still being saved the game has no such picture yet, so none is asked for. The game's
  * version is captioned and shaped by its own size once it loads, which is the old one for a picture
  * brought to the look before the image's size changed; it is limited to that size, not the image's.
+ * While a press keeps or cuts the take's worn edges, the picture's place says it is being brought.
  */
 export function TakePicture({
   id,
@@ -94,6 +97,7 @@ export function TakePicture({
   saved?: number
 }) {
   const [loaded, setLoaded] = useState<{ src: string; width: number; height: number } | null>(null)
+  const edges = useEdgesPress(id, take)
   if (showing === 'model') {
     return (
       <div className="look-side">
@@ -106,8 +110,8 @@ export function TakePicture({
           />
         </GameEdge>
         <TakeCaption
-          id={id}
           take={take}
+          edges={edges}
           showing="model"
           text={
             take.edges?.state === 'cut'
@@ -118,7 +122,10 @@ export function TakePicture({
       </div>
     )
   }
-  const game = gameShown(id, take, row, lookError, current, saving, saved)
+  // While a press on the edges is on its way the game's version is being made again.
+  const game = edges.pending
+    ? { src: null, error: false, message: gameWaitText('bringing') }
+    : gameShown(id, take, row, lookError, current, saving, saved)
   const src = game.src
   const size = loaded && loaded.src === src ? loaded : row
   return (
@@ -145,8 +152,8 @@ export function TakePicture({
         </div>
       )}
       <TakeCaption
-        id={id}
         take={take}
+        edges={edges}
         showing="game"
         text={src ? `${size.width} × ${size.height}` : ''}
       />

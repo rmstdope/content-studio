@@ -241,6 +241,23 @@ function dropFocusWhenDisabled(container: Element) {
   cleanups.push(() => observer.disconnect())
 }
 
+describe('full screen while a take’s worn edges are changed (as-ytjr)', () => {
+  it('says it is bringing it to the look, not showing the picture from before', async () => {
+    const window = { x: 40, y: 30, width: 944, height: 580 }
+    const s = await show(view({ takes: [take(2, { edges: { state: 'cut', window } })] }))
+    // The press is never answered.
+    globalThis.fetch = (() => new Promise<Response>(() => {})) as unknown as typeof fetch
+    await s.click(s.button('Keep the edges'))
+    const screen = fakeFullScreen()
+    cleanups.push(screen.restore)
+    await s.key('f', document.body)
+    expect(document.querySelector('.look-full')?.textContent).toContain(
+      "Bringing to the game's look…",
+    )
+    expect(document.querySelector('.look-full img')).toBeNull()
+  })
+})
+
 describe('the Takes section’s empty states', () => {
   it('nothing chosen and no takes: two empty frames and the first make button beneath', async () => {
     const s = await show(view())
@@ -1656,13 +1673,17 @@ describe('a take’s picture', () => {
     const big = { ...row, width: 1920, height: 1080 }
     act(() =>
       root.render(
-        createElement(TakePicture, {
-          id: 'inn',
-          take: take(2, { look: 'old' }),
-          row: big,
-          lookError: null,
-          showing: 'game',
-        }),
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient() },
+          createElement(TakePicture, {
+            id: 'inn',
+            take: take(2, { look: 'old' }),
+            row: big,
+            lookError: null,
+            showing: 'game',
+          }),
+        ),
       ),
     )
     const picture = container.querySelector<HTMLImageElement>('img')!

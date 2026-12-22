@@ -1422,6 +1422,19 @@ describe('the chosen take as the patches page reads it (as-ytjr)', () => {
     writeFileSync(join(root, IMAGE_BOARD), JSON.stringify(board))
     expect((await chosen()).take.trim).toBeUndefined()
   })
+
+  it('names the look its take is brought to, so that the pictures are asked for again', async () => {
+    const { root, file, patches } = setup()
+    chosenEarlier(root, [])
+    const board = JSON.parse(readFileSync(join(root, IMAGE_BOARD), 'utf8'))
+    board.takes[1].trim = { x: 8, y: 6, width: TAKE_SIDE - 16, height: TAKE_SIDE - 12 }
+    writeFileSync(join(root, IMAGE_BOARD), JSON.stringify(board))
+    const key = async () => ((await patches.view(file, 'inn')) as ImagePatchesView).lookKey
+    const cut = await key()
+    board.takes[1].edges = 'kept'
+    writeFileSync(join(root, IMAGE_BOARD), JSON.stringify(board))
+    expect(await key()).not.toBe(cut)
+  })
 })
 
 describe('remaking patches with a model', () => {

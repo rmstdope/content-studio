@@ -50,6 +50,7 @@ import {
   useFigures,
   useImageTakes,
   useMakeImageTakes,
+  useImageEdgesPresses,
   useMarkImageTakeSeen,
   useStopImageTakes,
   useUnchooseImageTake,
@@ -86,7 +87,14 @@ import { CopyImageDialog } from './CopyImageDialog'
 import { useImageBusy } from './ImageBusy'
 import { PendingThumb } from './PendingThumb'
 import { useFailedTakeNews } from './useFailedTakeNews'
-import { TakePicture, gameSource, modelSource, type Showing, gameShown } from './TakePicture'
+import {
+  TakePicture,
+  gameSource,
+  gameWaitText,
+  modelSource,
+  type Showing,
+  gameShown,
+} from './TakePicture'
 import { scrollWithin } from '../../scrollWithin'
 
 /** How many takes the count menu starts on. */
@@ -224,6 +232,7 @@ export function TakesSection({
   const drop = useDropImageTake(id)
   const unchoose = useUnchooseImageTake(id)
   const seen = useMarkImageTakeSeen(id)
+  const edgesPresses = useImageEdgesPresses(id)
   const client = useQueryClient()
   const view = query.data
   const fullScreen = useFullScreenLook(active)
@@ -607,7 +616,9 @@ export function TakesSection({
     looked &&
     (showing === 'model'
       ? { src: modelSource(id, looked) }
-      : gameShown(id, looked, row, lookError, !rightTake, choose.isPending, saved))
+      : edgesPresses(looked.n)?.pending
+        ? { src: null, error: false, message: gameWaitText('bringing') }
+        : gameShown(id, looked, row, lookError, !rightTake, choose.isPending, saved))
   const look =
     looked && lookedGame
       ? {

@@ -14,6 +14,13 @@ const state = (
 const srcOf = (s: GameState) => (s.kind === 'shown' ? s.src : null)
 
 describe('where a take’s game picture stands', () => {
+  it('has another address when the worn edges are kept (as-ytjr)', () => {
+    const window = { x: 1, y: 1, width: 10, height: 10 }
+    expect(srcOf(state({ look: 'ready', edges: { state: 'cut', window } }))).not.toBe(
+      srcOf(state({ look: 'ready', edges: { state: 'kept', window } })),
+    )
+  })
+
   it('shows a picture that is there, and says an old look', () => {
     expect(state({ look: 'ready' })).toMatchObject({ kind: 'shown', old: false })
     expect(state({ look: 'old' })).toMatchObject({ kind: 'shown', old: true })

@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import type { ImageTakeView } from '../../../core/imageTakes'
-import { useSetImageEdges } from '../../api'
+import { useImageEdgesPresses, useSetImageEdges } from '../../api'
 import { edgesButton, edgesCaption, refusal } from '../../imagesText'
 import { off } from '../../off'
 import { gameWindow } from '../../patchGameSpace'
@@ -9,6 +9,31 @@ import type { Showing } from './TakePicture'
 /** What the button does while the game's version is made again. */
 const WAIT = 'Wait for the change that is on its way.'
 
+/** A press on the button that keeps a take's worn edges or cuts them off, as it stands. */
+export interface EdgesPress {
+  /** The game's version is being made again. */
+  pending: boolean
+  /** Why the last press could not be carried out, or null. */
+  failure: string | null
+  /** Keeps the edges of a cut take, or cuts kept ones off; `done` runs once it is answered. */
+  press: (done: () => void) => void
+}
+
+/**
+ * The press for the take shown, for whoever shows both its picture and its caption. What is on the
+ * way or failed belongs to the take pressed, not to another one compared or pressed meanwhile.
+ */
+export function useEdgesPress(id: string, take: ImageTakeView): EdgesPress {
+  const set = useSetImageEdges(id)
+  const last = useImageEdgesPresses(id)(take.n)
+  return {
+    pending: last?.pending ?? false,
+    failure: last?.answer ? refusal(last.answer) : null,
+    press: (done) =>
+      set.mutate({ n: take.n, kept: take.edges?.state === 'cut' }, { onSettled: done }),
+  }
+}
+
 /**
  * The line under a take's picture: `text` (its size, already worded), then, for a take with a
  * worn rim, what became of the rim and the button that keeps it or cuts it off again. The button
@@ -16,10 +41,10 @@ const WAIT = 'Wait for the change that is on its way.'
  * the take as it was and says why in red.
  */
 export function TakeCaption(props: {
-  id: string
   take: ImageTakeView
   text: string
   showing: Showing
+  edges: EdgesPress
 }) {
   // The model's picture of a take whose edges were kept shows its size alone: there is no cut to show.
   const shown =
@@ -27,32 +52,20 @@ export function TakeCaption(props: {
   return shown ? <EdgesCaption {...props} /> : <span className="faint small">{props.text}</span>
 }
 
-/** The caption of a take with a worn rim; apart so that a take without one needs no query client. */
+/** The caption of a take with a worn rim. */
 function EdgesCaption({
-  id,
   take,
   text,
   showing,
+  edges: { pending, failure, press },
 }: {
-  id: string
   take: ImageTakeView
   text: string
   showing: Showing
+  edges: EdgesPress
 }) {
-  const set = useSetImageEdges(id)
-  const [failure, setFailure] = useState<string | null>(null)
   const button = useRef<HTMLButtonElement>(null)
   const edges = take.edges!
-  const press = () => {
-    setFailure(null)
-    set.mutate(
-      { n: take.n, kept: edges.state === 'cut' },
-      {
-        onSuccess: (answer) => setFailure(refusal(answer)),
-        onSettled: () => button.current?.focus(),
-      },
-    )
-  }
   return (
     <div className="image-take-caption">
       <span className="faint small">
@@ -63,8 +76,8 @@ function EdgesCaption({
         type="button"
         ref={button}
         className="btn btn-small"
-        {...off(set.isPending && WAIT)}
-        onClick={press}
+        {...off(pending && WAIT)}
+        onClick={() => press(() => button.current?.focus())}
       >
         {edgesButton(edges.state)}
       </button>

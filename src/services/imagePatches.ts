@@ -757,7 +757,9 @@ export function createImagePatches({
         ),
         game: { width: image.row.width, height: image.row.height },
         lookError: image.row.look.error,
-        lookKey: image.row.look.key,
+        // What the pictures on this take are brought to, so their addresses change with the cut.
+        lookKey:
+          image.row.look.key && (await keyOnBase(image.root, id, image.base, image.row.look.key)),
         pictureGone: image.base !== null && picture === null,
         maker: problem === null ? { ok: true } : { ok: false, message: problem },
         models: downloads,
