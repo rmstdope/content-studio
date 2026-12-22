@@ -38,3 +38,19 @@ not for the stored patch versions.
 for each thing the acceptance lists ("areas, patches and effect spots" is three tests).
 
 **Seen before.** The section above, in this file.
+
+## Boxes moved before the picture was cut (fourth pass: Wolverine, 2026-12-22, PR #931)
+
+**What happened.** #909 read a take's cut from the rim found on its picture, so a picture from before
+the cut had its named areas moved over the uncut picture, and the next save wrote them to the game.
+Verification failed the bead a third time.
+
+**Why.** The design said the switch stayed off, so no picture from before the cut was in its test
+plan; once the switch was turned on (as-ytjr) every picture already in a game was in that state.
+
+**Cost.** A third failed verification at P0 and a fourth build pass.
+
+**Prevent by.** In `.claude/skills/produce-bead`, _The plan_, heading 4: a change to how a picture
+already in the game is read names a test starting from the files an earlier studio wrote.
+
+**Seen before.** The two sections above, in this file, share the shape: a state no test started from.
