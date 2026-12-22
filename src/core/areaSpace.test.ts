@@ -99,6 +99,75 @@ describe('a saved box when the game lists another size', () => {
   })
 })
 
+describe('a saved box that reaches into a worn edge that is cut off', () => {
+  const image = { width: 320, height: 200 }
+  const take = { width: 320, height: 200 }
+  // A rim of 16 px on every side: what is left is scaled up to the picture.
+  const cut = { x: 16, y: 10, width: 288, height: 180 }
+  const at = (box: { x: number; y: number; width: number; height: number }) =>
+    boxNow({ ...box, of: image }, image, take, undefined, cut)
+
+  it('is trimmed to the new edge while more than half of it is left', () => {
+    // 25 of 40 px wide lie on the kept picture.
+    expect(at({ x: 1, y: 100, width: 40, height: 45 })).toEqual({
+      x: 0,
+      y: 100,
+      width: 28,
+      height: 50,
+    })
+    expect(at({ x: 270, y: 160, width: 40, height: 40 })).toEqual({
+      x: 282,
+      y: 167,
+      width: 38,
+      height: 33,
+    })
+  })
+
+  it('is placed again with half or less left', () => {
+    // Exactly half of its 32 px lie on the rim.
+    expect(at({ x: 0, y: 100, width: 32, height: 45 })).toBeNull()
+    expect(at({ x: 0, y: 100, width: 20, height: 45 })).toBeNull()
+  })
+
+  it('counts half by surface, both sides together', () => {
+    // Three quarters wide and three quarters high is 56%; two thirds by two thirds is 44%.
+    expect(at({ x: 0, y: 0, width: 64, height: 40 })).not.toBeNull()
+    expect(at({ x: 0, y: 0, width: 48, height: 30 })).toBeNull()
+  })
+
+  it('is placed again when what is left is too small to be a box', () => {
+    expect(at({ x: 13, y: 100, width: 5, height: 45 })).toBeNull()
+  })
+
+  it('brings its point to the nearest place on the new edge, or leaves it where it is', () => {
+    const box = { x: 1, y: 100, width: 40, height: 45 }
+    const off = boxNow({ ...box, point: { x: 4, y: 136 }, of: image }, image, take, undefined, cut)
+    expect(off!.point).toEqual({ x: 0, y: 140 })
+    const on = boxNow({ ...box, point: { x: 30, y: 136 }, of: image }, image, take, undefined, cut)
+    expect(on!.point).toEqual({ x: 16, y: 140 })
+    expect(at(box)).not.toHaveProperty('point')
+  })
+
+  it('stays lost when another listed shape is what cuts into it', () => {
+    const wide = { width: 320, height: 120 }
+    const low = { x: 40, y: 130, width: 60, height: 40, of: image }
+    expect(boxNow(low, wide, take, undefined, cut)).toBeNull()
+  })
+
+  it('is trimmed too when it was marked on the cut picture and the kept one shows less there', () => {
+    // A 4:3 take with a rim at the bottom only: cut, the picture reaches higher than kept.
+    const tall = { width: 320, height: 240 }
+    const bottom = { x: 0, y: 0, width: 320, height: 200 }
+    const marked = { x: 100, y: 0, width: 40, height: 60, of: image, cut: bottom }
+    expect(boxNow(marked, image, tall, undefined, null)).toEqual({
+      x: 100,
+      y: 0,
+      width: 40,
+      height: 40,
+    })
+  })
+})
+
 describe('a saved spot when the game lists another size', () => {
   const take = { width: 1024, height: 640 }
   const spot: [number, number][][] = [

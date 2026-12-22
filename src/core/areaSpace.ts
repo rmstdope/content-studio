@@ -30,7 +30,9 @@ export function areaSpace({ width, height }: { width: number; height: number }):
  * the listed size and `take` the size of the take's own picture, which every listed size is cut
  * from (absent: not known, and then only a picture of the shape the box was marked on can be told).
  * Null when the thing it framed is no longer wholly on the picture, or cannot be told: the area is
- * to be placed again.
+ * to be placed again. Cutting or keeping the take's worn edges is the exception (as-y1xu): a box
+ * that reaches into the edge is trimmed to it while more than half of it is left. The saved box
+ * stays as it was, so the whole of it comes back.
  *
  * A box saved with no size of its own (before as-1nhe) is kept as it is while its take was made
  * for this shape of measure (`madeFor`), and placed again when it was made for another: which of
@@ -48,21 +50,58 @@ export function boxNow(
   const sameSize = from.width === space.width && from.height === space.height
   if (sameSize && sameWindow(cut, now)) return inside(box, space) ? box : null
   if (!of && !sameSize) return null
-  const onNew = recut(of ?? space, space, take, cut, now)
-  if (!onNew) return null
   const was = of ?? space
-  const across = (x: number) => Math.round(onNew.across(x / was.width) * space.width)
-  const down = (y: number) => Math.round(onNew.down(y / was.height) * space.height)
-  const x = across(box.x)
-  const y = down(box.y)
-  const moved = {
+  /** The box on the listed picture as it is cut at `window`; null when that cannot be told. */
+  const movedTo = (window?: Window | null): AreaBox | null => {
+    const onNew = recut(was, space, take, cut, window)
+    if (!onNew) return null
+    const across = (x: number) => Math.round(onNew.across(x / was.width) * space.width)
+    const down = (y: number) => Math.round(onNew.down(y / was.height) * space.height)
+    const x = across(box.x)
+    const y = down(box.y)
+    return {
+      x,
+      y,
+      width: across(box.x + box.width) - x,
+      height: down(box.y + box.height) - y,
+      ...(box.point && { point: { x: across(box.point.x), y: down(box.point.y) } }),
+    }
+  }
+  const moved = movedTo(now)
+  if (!moved) return null
+  if (inside(moved, space)) return moved
+  if (sameWindow(cut, now)) return null
+  // Cutting or keeping the worn edges trims it, but only a box another size or shape did not lose.
+  const asMarked = movedTo(cut)
+  return asMarked && inside(asMarked, space) ? trimmed(moved, space) : null
+}
+
+/**
+ * A box that reaches past a picture measuring `space`, cut to its edge while more than half of its
+ * surface is on it and that is still large enough to be a box; its point goes to the nearest place
+ * on the new box. Null otherwise.
+ */
+function trimmed({ point, ...box }: AreaBox, space: LookSize): AreaBox | null {
+  const x = Math.max(box.x, 0)
+  const y = Math.max(box.y, 0)
+  const right = Math.min(box.x + box.width, space.width)
+  const bottom = Math.min(box.y + box.height, space.height)
+  const width = right - x
+  const height = bottom - y
+  if (width < MIN_AREA_SIZE || height < MIN_AREA_SIZE) return null
+  if (width * height * 2 <= box.width * box.height) return null
+  return {
     x,
     y,
-    width: across(box.x + box.width) - x,
-    height: down(box.y + box.height) - y,
-    ...(box.point && { point: { x: across(box.point.x), y: down(box.point.y) } }),
+    width,
+    height,
+    ...(point && {
+      point: {
+        x: Math.min(Math.max(point.x, x), right),
+        y: Math.min(Math.max(point.y, y), bottom),
+      },
+    }),
   }
-  return inside(moved, space) ? moved : null
 }
 
 /** Whether two cuts of a take's picture are the same one (none is none). */

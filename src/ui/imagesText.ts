@@ -324,11 +324,11 @@ export function setAsideDim(q: SetAsideQuestion): string {
 }
 
 /**
- * The line above the list while an area was boxed on the worn edge that is now cut off the take in
+ * The line above the list while an area was boxed mostly on the worn edge that is now cut off the take in
  * the game (as-2pnx); said once, however many areas it covers.
  */
 export const CUT_EDGE_LINE =
-  'Boxed on the worn edge that was cut off, so the game does not use it now. Place it here, or press Keep the edges on Make to bring it back.'
+  'Boxed mostly on the worn edge that was cut off, so the game does not use it now. Place it here, or press Keep the edges on Make to bring it back.'
 
 /**
  * The line above the list of areas to place again (`count` of them): the takes they were placed on
