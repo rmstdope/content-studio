@@ -1,4 +1,4 @@
-import { explainStyleProblem, lookOf, type Look } from '../core/imageLook'
+import { explainStyleProblem, lookOf, withCut, type Look } from '../core/imageLook'
 import {
   carriesOf,
   choiceOn,
@@ -35,6 +35,7 @@ import { readJson, readResource } from './files'
 import { trimOfTake } from './wornTrim'
 import type { CutTakeLook } from '../core/images'
 import { gameFilePath } from './musicLists'
+import { readThroughRecuts } from './recuts'
 import type { LookSize } from '../core/imageLook'
 import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
 import { missingUpscaler, UPSCALER_DIR } from './upscaler'
@@ -100,6 +101,7 @@ async function readTakeLooks(
   images: { id: string; width: number; height: number; patches: Stackable[] }[],
   chosen: LockRead<ChosenEntry>,
   missing: UpscaleFactor[],
+  recuts: ReadonlyMap<string, number>,
 ): Promise<{
   looks: Record<string, (string | null | CutTakeLook)[]>
   chosenCut: Record<string, number>
@@ -141,15 +143,13 @@ async function readTakeLooks(
         const lost = await lostPicture(root, id, boards, patch.id, take)
         if (lost && !shownNow(patches, boards, patch.id, take, inTheGame)) continue
         const game = resolveInRoot(root, `${folder}/${take.n}.game.png`)
-        const look = (await Bun.file(game).exists()) ? (take.look ?? null) : null
-        if (lost && lost !== 'image') (gone[id] ??= []).push({ patch: lost.patch, look })
+        const brought = (await Bun.file(game).exists()) ? (take.look ?? null) : null
         const base = takes.find((t) => t.n === take.base)
-        note(
-          look,
-          base,
-          onTheirWay.has(take.n),
-          base !== undefined && (await trimOfTake(root, id, base)) !== null,
-        )
+        const cut = base !== undefined && (await trimOfTake(root, id, base)) !== null
+        // A press that is cutting or keeping the take under it brings it along: not an old look.
+        const look = brought && recuts.get(id) === take.base ? withCut(brought, cut) : brought
+        if (lost && lost !== 'image') (gone[id] ??= []).push({ patch: lost.patch, look })
+        note(look, base, onTheirWay.has(take.n), cut)
       }
     }
     const entry = chosen.read ? chosen.entries[id] : undefined
@@ -176,6 +176,25 @@ async function readTakeLooks(
     }
   }
   return { looks, chosenCut, waiting, gone, chosenGone }
+}
+
+/**
+ * The lock with the look of a chosen take that is being cut or kept read as for the take as it is
+ * cut now: the press has written its board and not yet the lock, which is no old look.
+ */
+function asRecut(
+  chosen: LockRead<ChosenEntry>,
+  chosenCut: Record<string, number>,
+  recuts: ReadonlyMap<string, number>,
+): LockRead<ChosenEntry> {
+  if (!chosen.read || !recuts.size) return chosen
+  const entries = { ...chosen.entries }
+  for (const [id, take] of recuts) {
+    const entry = entries[id]
+    if (entry?.take !== take || !entry.look) continue
+    entries[id] = { ...entry, look: withCut(entry.look, chosenCut[id] === take) }
+  }
+  return { read: true, entries }
 }
 
 /** A take's own picture and the size it was made for, as spots and areas are read through. */
@@ -355,6 +374,19 @@ export async function readImages(
   problems: Problem[],
   upscalerDir: string = UPSCALER_DIR,
 ): Promise<ImagesSummary | null> {
+  return readThroughRecuts(root, (recuts) =>
+    summaryNow(root, project, problems, upscalerDir, recuts),
+  )
+}
+
+/** `readImages`, told which takes are being cut or kept while it reads. */
+async function summaryNow(
+  root: string,
+  project: Project,
+  problems: Problem[],
+  upscalerDir: string,
+  recuts: ReadonlyMap<string, number>,
+): Promise<ImagesSummary | null> {
   const { images } = project
   if (!images) return null
   const lists = []
@@ -389,7 +421,7 @@ export async function readImages(
     ? await readPatchLost(root, images.manifest, listed, chosen.entries)
     : {}
   const upscalerMissing = ([2, 4] as const).filter((f) => missingUpscaler(upscalerDir, f) !== null)
-  const takes = await readTakeLooks(root, listed, chosen, upscalerMissing)
+  const takes = await readTakeLooks(root, listed, chosen, upscalerMissing, recuts)
   const summary = summarizeImages({
     ...(await readPatchChoices(
       root,
@@ -421,7 +453,7 @@ export async function readImages(
     editsFile: IMAGES_EDITS_FILE,
     style: edits.edits.style ?? null,
     edits: edits.edits.images,
-    chosen,
+    chosen: asRecut(chosen, takes.chosenCut, recuts),
   })
   problems.push(...summary.problems)
   return summary.images

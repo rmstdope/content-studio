@@ -102,6 +102,7 @@ import {
   type TakeEntry,
 } from './takeEngine'
 import { leaveLookQueue, queuedForLook, queueForLook } from './lookQueue'
+import { startRecut } from './recuts'
 import { openProject, type ProjectFailure } from './workspace'
 
 export { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, describeFailure }
@@ -1439,52 +1440,58 @@ export function createImageTakes({
           return { ok: false, message: png.error === 'missing' ? sentence : png.error }
         }
         const wanted = takeKey(key, next)
-        const restorePatches = await patchVersionsOn(found, n)
-        // The take first: a patch that cannot be written back must not keep it from being put back.
-        const restore = async () => {
-          Object.assign(take, was)
-          if (!('edges' in was)) delete take.edges
-          await attempt(() =>
-            writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`),
-          )
-          await attempt(async () => {
-            if (before) await writeOrRefuse(found.root, gameOf(id, n), before)
-            else await rm(gamePath, { force: true })
-          })
-          await restorePatches()
-        }
-        take.trim = next.trim
-        if (kept) take.edges = 'kept'
-        else delete take.edges
-        take.look = wanted
-        await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
-        const chosen = found.row.chosen.known ? found.row.chosen.take : null
-        // The patches painted on the take are cut as it is, so they stay on their things. Their
-        // boards are read after the take's is written: it says how they are cut.
-        const couldNot = `The edges could not be ${kept ? 'put back' : 'cut off'}`
-        const failure = await bringPatches(found, key, chosen ?? undefined, n).catch(
-          // A patch's board that cannot be written.
-          refusalAnswer(
-            `${kept ? 'putting the edges back' : 'cutting the edges off'} failed`,
-            (sentence) => sentence,
-          ),
-        )
-        if (failure !== null) {
-          await restore()
-          const why = typeof failure === 'string' ? failure : failure.message
-          return { ok: false, message: `${couldNot}: ${why.replace(/\.$/, '')}.` }
-        }
-        if (chosen === n) {
-          // The boxes, spots and patches are read again through the take as it is cut now.
-          const answer = await publish(found, png, (previous) =>
-            previous ? { ...previous, look: wanted } : null,
-          )
-          if (!answer.ok) {
-            await restore()
-            return answer
+        // Said before anything of the take is written, so no page tells what is half done as old.
+        const recutDone = startRecut(found.root, found.id, n)
+        try {
+          const restorePatches = await patchVersionsOn(found, n)
+          // The take first: a patch that cannot be written back must not keep it from being put back.
+          const restore = async () => {
+            Object.assign(take, was)
+            if (!('edges' in was)) delete take.edges
+            await attempt(() =>
+              writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`),
+            )
+            await attempt(async () => {
+              if (before) await writeOrRefuse(found.root, gameOf(id, n), before)
+              else await rm(gamePath, { force: true })
+            })
+            await restorePatches()
           }
+          take.trim = next.trim
+          if (kept) take.edges = 'kept'
+          else delete take.edges
+          take.look = wanted
+          await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
+          const chosen = found.row.chosen.known ? found.row.chosen.take : null
+          // The patches painted on the take are cut as it is, so they stay on their things. Their
+          // boards are read after the take's is written: it says how they are cut.
+          const couldNot = `The edges could not be ${kept ? 'put back' : 'cut off'}`
+          const failure = await bringPatches(found, key, chosen ?? undefined, n).catch(
+            // A patch's board that cannot be written.
+            refusalAnswer(
+              `${kept ? 'putting the edges back' : 'cutting the edges off'} failed`,
+              (sentence) => sentence,
+            ),
+          )
+          if (failure !== null) {
+            await restore()
+            const why = typeof failure === 'string' ? failure : failure.message
+            return { ok: false, message: `${couldNot}: ${why.replace(/\.$/, '')}.` }
+          }
+          if (chosen === n) {
+            // The boxes, spots and patches are read again through the take as it is cut now.
+            const answer = await publish(found, png, (previous) =>
+              previous ? { ...previous, look: wanted } : null,
+            )
+            if (!answer.ok) {
+              await restore()
+              return answer
+            }
+          }
+          return { ok: true }
+        } finally {
+          recutDone()
         }
-        return { ok: true }
       })
     },
 

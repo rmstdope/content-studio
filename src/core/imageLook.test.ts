@@ -7,6 +7,7 @@ import {
   lookChanges,
   lookKey,
   lookOf,
+  withCut,
 } from './imageLook'
 
 const base = { look: 'pixel art', palette: [] as string[] }
@@ -102,6 +103,19 @@ describe('a look with the worn edges cut off', () => {
     expect(lookChanges(lookKey(look, size), lookKey(look, size, true))).toEqual([
       'worn edges are cut off',
     ])
+  })
+})
+
+describe('withCut', () => {
+  const look = lookOf(StyleSchema.parse(base))
+  it('reads a key as cut or not, and leaves every other difference in it', () => {
+    const uncut = lookKey(look, size)
+    const cut = lookKey(look, size, true)
+    expect(withCut(uncut, true)).toBe(cut)
+    expect(withCut(cut, false)).toBe(uncut)
+    expect(withCut(uncut, false)).toBe(uncut)
+    expect(withCut(cut, false)).not.toBe(lookKey(look, { width: 640, height: 360 }))
+    expect(withCut('not a key', false)).toBe('not a key')
   })
 })
 

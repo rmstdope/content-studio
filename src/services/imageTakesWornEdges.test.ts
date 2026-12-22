@@ -8,6 +8,9 @@ import type { Pixels } from '../core/imagePixels'
 import type { ImageGenerator } from './images'
 import { readImages } from './imageLists'
 import { createImageTakes } from './imageTakes'
+import { createImagePatches } from './imagePatches'
+import { createFakeImages } from './imagesFake'
+import type { Upscaler } from './upscaler'
 import { openProject } from './workspace'
 import { decodePng, encodePng, encodeTransparentPng } from './png'
 import { lookOf } from '../core/imageLook'
@@ -40,7 +43,12 @@ function picture(width: number, height: number, rim: number): Pixels {
   return { width, height, data }
 }
 
-function setup(rim: number, extra: object = {}, checked = false) {
+function setup(
+  rim: number,
+  extra: object = {},
+  checked = false,
+  upscaler: Upscaler = createFakeUpscaler(),
+) {
   const root = tempRepo({
     'content-studio.json': projectJson({
       images: {
@@ -62,7 +70,7 @@ function setup(rim: number, extra: object = {}, checked = false) {
   }
   let seed = 1
   const takes = createImageTakes({
-    upscaler: createFakeUpscaler(),
+    upscaler,
     upscalerDir: join(root, 'upscaler'),
     generator,
     queue: createSerial(),
@@ -505,8 +513,8 @@ describe('the patches of a take whose edges are kept or cut off', () => {
   })
 
   /** A take with a rim, a patch painted on it and chosen, and both in the game unless told not to. */
-  async function patched(chosen = true) {
-    const s = setup(0.04, words)
+  async function patched(chosen = true, upscaler?: Upscaler) {
+    const s = setup(0.04, words, false, upscaler)
     await s.made()
     const picture = join(s.root, patchPictureOf('inn', 'bread', 1))
     mkdirSync(join(picture, '..'), { recursive: true })
@@ -558,6 +566,56 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     expect(s.bytes(IN_GAME).equals(cut)).toBe(true)
     expect(s.patchTake().look).toBe(cutKey(uncut))
   })
+
+  it.each([
+    ['the chosen take', true],
+    ['a take not chosen', false],
+  ])(
+    'are never told as an old look while the edges of %s are kept or cut off (as-bm36)',
+    async (_, chosen) => {
+      const fake = createFakeUpscaler()
+      /** What the pages say, asked at every step of a press that renders a picture. */
+      let ask: (() => Promise<void>) | null = null
+      const s = await patched(chosen, {
+        async upscale(...args) {
+          await ask?.()
+          return fake.upscale(...args)
+        },
+      })
+      const patches = createImagePatches({
+        upscaler: fake,
+        upscalerDir: join(s.root, 'upscaler'),
+        generator: createFakeImages(0),
+      })
+      const told: unknown[] = []
+      const read = async () => {
+        const opened = await openProject(s.file)
+        if (!opened.ok) throw new Error('not opened')
+        const row = (await readImages(s.root, opened.project, []))!.acts[0]!.rows[0]!
+        const view = await patches.view(s.file, 'inn')
+        if (!view || !('patches' in view)) throw new Error('no patches view')
+        const [work] = view.patches
+        told.push({
+          looksOld: row.looksOld,
+          takesOld: row.takesOld,
+          oldLook: work!.oldLook,
+          old: work!.takes.filter((t) => t.look === 'old' || t.held === 'old').length,
+        })
+      }
+      for (const kept of [true, false]) {
+        told.length = 0
+        ask = read
+        expect(await s.takes.setEdges(s.file, 'inn', 1, kept)).toEqual({ ok: true })
+        ask = null
+        await read()
+        // The take, then its patch, then the state the press leaves.
+        expect(told.length).toBeGreaterThan(2)
+        for (const said of told) {
+          expect(said).toEqual({ looksOld: false, takesOld: false, oldLook: false, old: 0 })
+        }
+      }
+    },
+  )
 
   it('are made again for a take that is not the chosen one, so choosing it brings them along', async () => {
     const s = await patched(false)
