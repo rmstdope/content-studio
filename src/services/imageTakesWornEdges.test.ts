@@ -205,6 +205,17 @@ describe('a take without a rim', () => {
   })
 })
 
+/** Puts the game back as an earlier studio left it: take 1 made before the rim was ever cut. */
+function madeBeforeTheCut(s: ReturnType<typeof setup>) {
+  const lock = JSON.parse(s.read(LOCK))
+  delete lock.inn.inputs.look.edges
+  writeFileSync(join(s.root, LOCK), JSON.stringify(lock, null, 2))
+  const board = s.board()
+  board.takes[0].look = JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })
+  delete board.takes[0].trim
+  writeFileSync(join(s.root, 'content-studio/cache/images/inn.json'), JSON.stringify(board))
+}
+
 describe('a picture already in the game with a worn rim', () => {
   it('has the old look until Bring all, which cuts it', async () => {
     const s = setup(0.04, { areas: [{ id: 'table', title: 'Table' }] })
@@ -215,13 +226,7 @@ describe('a picture already in the game with a worn rim', () => {
       if (!opened.ok) throw new Error('project')
       return (await readImages(s.root, opened.project, []))!
     }
-    // Put the game back as an earlier studio left it: made before the rim was cut.
-    const lock = JSON.parse(s.read(LOCK))
-    delete lock.inn.inputs.look.edges
-    writeFileSync(join(s.root, LOCK), JSON.stringify(lock, null, 2))
-    const board = s.board()
-    board.takes[0].look = JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })
-    writeFileSync(join(s.root, 'content-studio/cache/images/inn.json'), JSON.stringify(board))
+    madeBeforeTheCut(s)
     // Placed on the picture with its rim, and reaching into it.
     await setImageAreaBox(s.file, 'inn', 'table', { x: 100, y: 150, width: 60, height: 50 })
     const before = await summary()
@@ -240,6 +245,59 @@ describe('a picture already in the game with a worn rim', () => {
     const table = JSON.parse(s.read('web/images/manifest.json')).inn.areas.table
     expect(table.y + table.height).toBeCloseTo(1)
     expect(after.acts[0]!.rows[0]!.areas[0]!.placed).toBe(true)
+  })
+
+  it('keeps areas and spots as they are on the uncut picture until Bring all', async () => {
+    const s = setup(0.04, {
+      areas: [
+        { id: 'door', title: 'Door' },
+        { id: 'edge', title: 'Edge' },
+      ],
+    })
+    await s.made()
+    await s.takes.choose(s.file, 'inn', 1)
+    madeBeforeTheCut(s)
+    // One on the painting, one wholly on the rim the game's picture still has.
+    const door = { x: 100, y: 80, width: 60, height: 40 }
+    const edge = { x: 0, y: 0, width: 8, height: 60 }
+    await setImageAreaBox(s.file, 'inn', 'door', door)
+    await setImageAreaBox(s.file, 'inn', 'edge', edge)
+    const spot: [number, number][] = [
+      [0.4, 0.4],
+      [0.6, 0.4],
+      [0.5, 0.6],
+    ]
+    await setImageEffects(s.file, 'inn', {
+      dust: { on: true, settings: { amount: 1 }, spot: [spot] },
+    })
+    const row = async () => {
+      const opened = await openProject(s.file)
+      if (!opened.ok) throw new Error('project')
+      return (await readImages(s.root, opened.project, []))!.acts[0]!.rows[0]!
+    }
+    const shown = await row()
+    expect(shown.areas.map((a) => a.box)).toEqual([door, edge])
+    expect(shown.areas.map((a) => a.onCutEdge)).toEqual([undefined, undefined])
+    expect(shown.cut).toBeNull()
+    const manifest = JSON.parse(s.read('web/images/manifest.json')).inn
+    expect(manifest.areas.door.x).toBeCloseTo(100 / 320)
+    expect(manifest.areas.edge.width).toBeCloseTo(8 / 320)
+    expect(manifest.effects[0].spot[0][0][0]).toBeCloseTo(0.4, 3)
+    const saved = JSON.parse(s.read(EDITS)).images.inn
+    expect(saved.takeAreas['1'].door.cut).toBeUndefined()
+    expect(saved.effects.dust.cut).toBeUndefined()
+  })
+
+  it('goes by the lock for the take in the game, when its own version was made but not published', async () => {
+    const s = setup(0.04, { areas: [{ id: 'door', title: 'Door' }] })
+    await s.made()
+    await s.takes.choose(s.file, 'inn', 1)
+    const lock = JSON.parse(s.read(LOCK))
+    delete lock.inn.inputs.look.edges
+    writeFileSync(join(s.root, LOCK), JSON.stringify(lock, null, 2))
+    const door = { x: 100, y: 80, width: 60, height: 40 }
+    await setImageAreaBox(s.file, 'inn', 'door', door)
+    expect(JSON.parse(s.read(EDITS)).images.inn.takeAreas['1'].door.cut).toBeUndefined()
   })
 })
 

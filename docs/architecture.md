@@ -1857,7 +1857,10 @@ view) compare that take's looks, its patches' among them, apart from how they ar
 difference in look still shows (as-bm36). Boxes and spots are fractions of the game's picture, so they move with the cut:
 a saved box or spot keeps the window of the take's picture it was marked on (`cut`, absent: the whole
 picture), and `boxNow` / `spotNow` read it through the take's window now (`TakeSize.trim`; `recut`
-maps between the two). A box that reaches into the rim that is cut stays while more than half of its
+maps between the two). That window is how the take's game version was really made, never merely the
+rim found on its picture: a look key with `e: 1`, the lock's for the take in the game, else the
+take's own (`sizeOfTake`; a publish reads the entry it is about to write). So a picture from before
+the cut keeps its boxes and spots where they are, in the page and the manifest, until Bring all. A box that reaches into the rim that is cut stays while more than half of its
 surface is on what is left (as-y1xu; `boxNow`): it is read trimmed to the new edge, its point at the
 nearest place on the new box, on Named areas and in the manifest alike. The edits keep the whole
 box, so Keep the edges brings it back, until the person changes the trimmed one. A box another

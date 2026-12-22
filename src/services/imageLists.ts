@@ -33,6 +33,7 @@ import {
 import { resolveInRoot } from '../core/paths'
 import { readJson, readResource } from './files'
 import { trimOfTake } from './wornTrim'
+import { isCutKey } from '../core/imageLook'
 import type { CutTakeLook } from '../core/images'
 import { gameFilePath } from './musicLists'
 import { readThroughRecuts } from './recuts'
@@ -197,14 +198,24 @@ function asRecut(
   return { read: true, entries }
 }
 
-/** A take's own picture and the size it was made for, as spots and areas are read through. */
+/** What the lock says of the take in the game: which it is and the look it was brought to. */
+type InGame = Pick<ChosenEntry, 'take' | 'look'>
+
+/**
+ * A take's own picture and the size it was made for, as spots and areas are read through. Its
+ * worn edges count as cut off only when the game's version of it was made so: what the lock says
+ * for the take in the game (`inGame`), else the take's own look. A rim merely found on the picture
+ * cuts nothing until then (a picture from before the cut waits for Bring all).
+ */
 async function sizeOfTake(
   root: string,
   id: string,
   take: ImageBoard['takes'][number],
+  inGame: InGame | undefined,
 ): Promise<TakeSize> {
   const { width, height, madeFrom } = take
-  const trim = await trimOfTake(root, id, take)
+  const look = inGame?.take === take.n ? inGame.look : take.look
+  const trim = look !== undefined && isCutKey(look) ? await trimOfTake(root, id, take) : null
   return {
     width,
     height,
@@ -213,16 +224,25 @@ async function sizeOfTake(
   }
 }
 
-/** The size of take `n` of an image, when its board is there to say. */
+/**
+ * The size of take `n` of an image, when its board is there to say. `inGame` is the entry of the
+ * take in the game, for one about to be written; without it the lock is read.
+ */
 export async function takeSizeOf(
   root: string,
   id: string,
   n: number,
+  inGame?: InGame,
 ): Promise<TakeSize | undefined> {
   const { board } = await readImageBoard(root, id)
   if (board === 'missing' || board === 'invalid') return undefined
   const take = board.takes.find((t) => t.n === n)
-  return take && (await sizeOfTake(root, id, take))
+  if (!take) return undefined
+  if (!inGame) {
+    const lock = await readResource(root, IMAGES_LOCK_FILE, ImageLockSchema, [])
+    if (lock !== 'missing' && lock !== 'invalid') inGame = lock[id]
+  }
+  return sizeOfTake(root, id, take, inGame)
 }
 
 /**
@@ -236,7 +256,7 @@ export async function readPatchChoices(
   root: string,
   images: { id: string; patches: Stackable[] }[],
   withBoxes: ReadonlySet<string> = new Set(),
-  chosenTake: Readonly<Record<string, number | undefined>> = {},
+  chosen: Readonly<Record<string, InGame | undefined>> = {},
 ): Promise<{
   patchChoices: Record<string, Record<string, number[]>>
   patchChoice: Record<string, Record<string, Record<number, Choice>>>
@@ -256,14 +276,15 @@ export async function readPatchChoices(
   for (const { id, patches } of images) {
     if (patches.length === 0 && !withBoxes.has(id)) {
       // Nothing is kept per take, but a box or spot saved now is marked on the chosen take's cut.
-      const take = chosenTake[id]
+      const take = chosen[id]?.take
       const { board } =
         take === undefined ? { board: 'missing' as const } : await readImageBoard(root, id)
       const own =
         board === 'missing' || board === 'invalid'
           ? undefined
           : board.takes.find((t) => t.n === take)
-      if (own && take !== undefined) takeSizes[id] = { [take]: await sizeOfTake(root, id, own) }
+      if (own && take !== undefined)
+        takeSizes[id] = { [take]: await sizeOfTake(root, id, own, chosen[id]) }
       continue
     }
     const boards: Record<string, PatchBoard> = {}
@@ -302,7 +323,9 @@ export async function readPatchChoices(
       imageTakes[id] = board.takes.map((t) => t.n)
       takeSizes[id] = Object.fromEntries(
         await Promise.all(
-          board.takes.map(async (take) => [take.n, await sizeOfTake(root, id, take)] as const),
+          board.takes.map(
+            async (take) => [take.n, await sizeOfTake(root, id, take, chosen[id])] as const,
+          ),
         ),
       )
     }
@@ -373,6 +396,8 @@ export async function readImages(
   project: Project,
   problems: Problem[],
   upscalerDir: string = UPSCALER_DIR,
+  /** An entry about to be written to the lock: the images read as they will once it is there. */
+  publishing?: { id: string; entry: ChosenEntry },
 ): Promise<ImagesSummary | null> {
   return readThroughRecuts(root, (recuts) =>
     summaryNow(root, project, problems, upscalerDir, recuts),
@@ -408,6 +433,9 @@ async function summaryNow(
   const lock = await readResource(root, IMAGES_LOCK_FILE, ImageLockSchema, problems)
   const chosen: LockRead<ChosenEntry> =
     lock === 'invalid' ? LOCK_UNREAD : { read: true, entries: lock === 'missing' ? {} : lock }
+  if (publishing && chosen.read) {
+    chosen.entries = { ...chosen.entries, [publishing.id]: publishing.entry }
+  }
   const gameFiles: Record<string, boolean> = {}
   for (const list of lists) {
     if (list.state.status !== 'ok') continue
@@ -422,6 +450,7 @@ async function summaryNow(
     : {}
   const upscalerMissing = ([2, 4] as const).filter((f) => missingUpscaler(upscalerDir, f) !== null)
   const takes = await readTakeLooks(root, listed, chosen, upscalerMissing, recuts)
+  const now = asRecut(chosen, takes.chosenCut, recuts)
   const summary = summarizeImages({
     ...(await readPatchChoices(
       root,
@@ -433,9 +462,7 @@ async function summaryNow(
             : [],
         ),
       ),
-      Object.fromEntries(
-        Object.entries(chosen.read ? chosen.entries : {}).map(([id, entry]) => [id, entry.take]),
-      ),
+      now.read ? now.entries : {},
     )),
     patchLost,
     gameFiles,
@@ -453,7 +480,7 @@ async function summaryNow(
     editsFile: IMAGES_EDITS_FILE,
     style: edits.edits.style ?? null,
     edits: edits.edits.images,
-    chosen: asRecut(chosen, takes.chosenCut, recuts),
+    chosen: now,
   })
   problems.push(...summary.problems)
   return summary.images

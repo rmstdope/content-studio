@@ -414,14 +414,14 @@ export function createImageTakes({
   const pressRunning = (projectFile: string, press: StoredBatch) =>
     press.images.some((id) => entriesOf(projectFile, id).some((entry) => entry.state !== 'failed'))
 
-  async function resolve(projectFile: string, id: string) {
+  async function resolve(projectFile: string, id: string, entry?: ChosenEntry) {
     if (!isSafeId(id)) return null
     const opened = await openProject(projectFile)
     if (!opened.ok) return opened
     const { project } = opened
     const root = dirname(projectFile)
     if (!project.images) return null
-    const summary = await readImages(root, project, [])
+    const summary = await readImages(root, project, [], undefined, entry && { id, entry })
     const row = summary?.acts.flatMap((act) => act.rows).find((r) => r.id === id)
     if (!row) return null
     const style = await readStyleLook(root)
@@ -538,8 +538,13 @@ export function createImageTakes({
   }
 
   /** An image's effects as they read through `take`, the one the game is about to show. */
-  async function effectsThrough(root: string, row: Found['row'], take: number | undefined) {
-    const size = take === undefined ? undefined : await takeSizeOf(root, row.id, take)
+  async function effectsThrough(
+    root: string,
+    row: Found['row'],
+    take: number | undefined,
+    inGame: ChosenEntry | undefined,
+  ) {
+    const size = take === undefined ? undefined : await takeSizeOf(root, row.id, take, inGame)
     if (!size) return row.effects
     const { edits } = await readImageEdits(root)
     return effectsNow(edits.images[row.id]?.effects ?? {}, row, size, size.madeFor, size.trim)
@@ -595,7 +600,8 @@ export function createImageTakes({
       }
       const file = `${id}.png`
       // The boxes read again in the turn: one placed since `found` was read is what the game gets.
-      const fresh = await resolve(found.projectFile, id)
+      // Read as they will be with `next` in the lock: it says how the picture going in was cut.
+      const fresh = await resolve(found.projectFile, id, next ?? undefined)
       const row = fresh && 'row' in fresh ? fresh.row : found.row
       const listed = withZoom(
         withEffects(
@@ -610,7 +616,7 @@ export function createImageTakes({
               ? areaFractions(row.areas, row)
               : areaFractionsOn(row.areas, take, row),
           ),
-          effectsForGame(await effectsThrough(found.root, row, take)),
+          effectsForGame(await effectsThrough(found.root, row, take, next ?? lock[id])),
         ),
         zoomForGame(row.zoom),
       )
