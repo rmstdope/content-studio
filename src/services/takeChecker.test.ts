@@ -88,6 +88,33 @@ describe('createMlxChecker', () => {
     await checker.close()
   })
 
+  it('asks about a thing named twice once, and lists it once', async () => {
+    download(hub)
+    const checker = createMlxChecker({
+      command: [process.execPath, fake],
+      hubDir: hub,
+      hasUv: () => true,
+    })
+    expect(await checker.check(new Uint8Array([1]), 'Named twice')).toEqual({
+      lettering: 'THE INN',
+      missing: ['the egg'],
+    })
+    await checker.close()
+  })
+
+  it('fails the whole check when a follow-up question cannot be answered', async () => {
+    download(hub)
+    const checker = createMlxChecker({
+      command: [process.execPath, fake],
+      hubDir: hub,
+      hasUv: () => true,
+    })
+    await expect(checker.check(new Uint8Array([1]), 'A hall with a ghost')).rejects.toThrow(
+      'no memory',
+    )
+    await checker.close()
+  })
+
   it('rejects with the worker’s error, and with a sentence for an answer it cannot read', async () => {
     download(hub)
     const checker = createMlxChecker({

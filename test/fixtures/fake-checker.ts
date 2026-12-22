@@ -6,11 +6,12 @@
 for await (const line of console) {
   if (!line.trim()) continue
   const r = JSON.parse(line)
-  if (r.prompt.includes('fail')) {
+  const followUp = r.prompt.startsWith('Can you see')
+  if (r.prompt.includes('fail') || (followUp && r.prompt.includes('ghost'))) {
     console.log(JSON.stringify({ id: r.id, error: 'RuntimeError: no memory' }))
   } else if (r.prompt.includes('garbage')) {
     console.log(JSON.stringify({ id: r.id, text: 'I cannot tell.' }))
-  } else if (r.prompt.startsWith('Can you see')) {
+  } else if (followUp) {
     const text = r.prompt.includes('lanterns') ? 'Yes.' : 'No.'
     console.log(JSON.stringify({ id: r.id, text }))
   } else if (!r.prompt.includes('"missing"')) {
@@ -26,6 +27,8 @@ for await (const line of console) {
       missing: [
         ...(r.prompt.includes('lanterns') ? ['lanterns'] : []),
         ...(r.prompt.includes('egg') ? ['the egg'] : []),
+        ...(r.prompt.includes('twice') ? ['the egg', 'the egg'] : []),
+        ...(r.prompt.includes('ghost') ? ['the ghost'] : []),
       ],
     })
     console.log(JSON.stringify({ id: r.id, text: `${text} (${r.image}, ${r.model})` }))

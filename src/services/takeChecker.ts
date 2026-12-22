@@ -81,7 +81,7 @@ export function createMlxChecker({
         const first = await look(checkPrompt(words))
         const { missing, ...found } = withLettering(first, await look(letteringPrompt(words)))
         const unseen: string[] = []
-        for (const thing of missing ?? []) {
+        for (const thing of new Set(missing)) {
           if (!seesThing(await ask(thingPrompt(thing)))) unseen.push(thing)
         }
         return unseen.length ? { ...found, missing: unseen } : found
