@@ -790,12 +790,15 @@ export function createImageTakes({
    * take made from a picture that is gone is skipped unless the game shows it now, on the image's
    * chosen take). The reason the first one could not be brought, naming the patch whose picture
    * is missing; null when all were. With `base`, only the takes painted on that take of the image.
+   * With `gets`, the take of the image about to go to the game, one the game would not get with it
+   * is no failure: it keeps its old look, or loses a stored version the take's new cut does not fit.
    */
   async function bringPatches(
     found: Found,
     key: string,
     chosen: number | undefined,
     base?: number,
+    gets?: number,
   ): Promise<string | null> {
     if (!found.look) return null
     const look = found.look
@@ -814,17 +817,19 @@ export function createImageTakes({
       const bring = async (board: PatchBoard) => {
         const boards = { ...others, [patch.id]: board }
         let problem: string | null = null
+        // With the take cut another way, what was stored of a patch take no longer fits it.
+        const dropOtherCut = async (take: PatchBoard['takes'][number]) => {
+          const wanted = await keyOnBase(found.root, found.id, take.base, key)
+          if (base === undefined || !take.look || isCutKey(take.look) === isCutKey(wanted)) return
+          const stored = patchGameOf(found.id, patch.id, take.n)
+          await attempt(() => rm(resolveInRoot(found.root, stored), { force: true }))
+        }
         for (const take of board.takes) {
           if (base !== undefined && take.base !== base) continue
           const lost = await lostPicture(found.root, found.id, boards, patch.id, take)
           // A choice made on another take of the image cannot be seen or dropped: not reported.
           if (lost && !shownNow(found.row.patches, boards, patch.id, take, chosen)) {
-            // With the take cut another way, what was stored no longer fits it.
-            const wanted = await keyOnBase(found.root, found.id, take.base, key)
-            if (base !== undefined && take.look && isCutKey(take.look) !== isCutKey(wanted)) {
-              const stored = patchGameOf(found.id, patch.id, take.n)
-              await attempt(() => rm(resolveInRoot(found.root, stored), { force: true }))
-            }
+            await dropOtherCut(take)
             continue
           }
           const there = await Bun.file(
@@ -850,6 +855,12 @@ export function createImageTakes({
               (sentence) => `its patch "${patch.title}"${joint}${sentence}`,
             ),
           )
+          const unwanted =
+            gets !== undefined && !shownNow(found.row.patches, boards, patch.id, take, gets)
+          if (unwanted && ('ok' in made || 'error' in made)) {
+            await dropOtherCut(take)
+            continue
+          }
           if ('ok' in made) {
             problem ??= made.message
             continue
@@ -1430,48 +1441,54 @@ export function createImageTakes({
                 : `Take ${n} could not be brought to the game's look: ${png.error}`,
           }
         }
-        // The boxes of no take yet belong to the take in the game, else to the one chosen now.
-        const was = found.row.chosen.known ? found.row.chosen.take : null
-        const size = was === null || was === n ? undefined : found.row
-        const adopted = await adoptImageAreas(projectFile, id, was ?? n, size)
-        if (adopted && !adopted.ok) return notAdopted(adopted)
-        const unsaved = await saveAccept(found, board, (await lockNow(found, []))?.[id])
-        if (unsaved) return unsaved
-        const remade = take.look !== wanted || rimNoted
-        // Written before the patches are made: they read how the take is cut from the board.
-        if (remade) {
-          take.look = wanted
-          await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
-        }
-        // The patches painted on the take come to the look with it, so they stay on their things.
-        // None is shown yet: one that has lost a picture is left out of the game, not reported.
-        const failure = await bringPatches(found, key, undefined, n).catch(
-          refusalAnswer('bringing the patches to the look failed', (sentence) => sentence),
-        )
-        if (failure !== null) {
-          await restore()
-          const why = typeof failure === 'string' ? failure : failure.message
-          return {
-            ok: false,
-            message: `Take ${n} could not be brought to the game's look: ${why.replace(/\.$/, '')}.`,
-          }
-        }
-        const answer = await publish(found, png, (previous) =>
-          previous?.take === n && previous.look === wanted
-            ? null
-            : {
-                // A copy was not made from this image's words: it is as current as the image now.
-                ...(take.copiedFrom ? found.row.madeFrom : countedFrom(take, previous)),
-                take: take.n,
-                seed: take.seed,
-                model: take.model,
-                look: wanted,
-                at: new Date(now()).toISOString(),
-              },
-        )
-        if (!answer.ok) {
+        // Whatever stops the take before it is published, it and its patches are put back.
+        const putBack = async <T>(answer: T) => {
           await restore()
           return answer
+        }
+        const remade = take.look !== wanted || rimNoted
+        try {
+          // The boxes of no take yet belong to the take in the game, else to the one chosen now.
+          const was = found.row.chosen.known ? found.row.chosen.take : null
+          const size = was === null || was === n ? undefined : found.row
+          const adopted = await adoptImageAreas(projectFile, id, was ?? n, size)
+          if (adopted && !adopted.ok) return await putBack(notAdopted(adopted))
+          const unsaved = await saveAccept(found, board, (await lockNow(found, []))?.[id])
+          if (unsaved) return await putBack(unsaved)
+          // Written before the patches are made: they read how the take is cut from the board.
+          if (remade) {
+            take.look = wanted
+            await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
+          }
+          // The patches painted on the take come to the look with it, so they stay on their things.
+          const failure = await bringPatches(found, key, was ?? undefined, n, n).catch(
+            refusalAnswer('bringing the patches to the look failed', (sentence) => sentence),
+          )
+          if (failure !== null) {
+            const said = typeof failure === 'string' ? failure : failure.message
+            const why = said === 'missing' ? "the take's picture is missing" : said
+            return await putBack({
+              ok: false as const,
+              message: `Take ${n} could not be brought to the game's look: ${why.replace(/\.$/, '')}.`,
+            })
+          }
+          const answer = await publish(found, png, (previous) =>
+            previous?.take === n && previous.look === wanted
+              ? null
+              : {
+                  // A copy was not made from this image's words: it is as current as the image now.
+                  ...(take.copiedFrom ? found.row.madeFrom : countedFrom(take, previous)),
+                  take: take.n,
+                  seed: take.seed,
+                  model: take.model,
+                  look: wanted,
+                  at: new Date(now()).toISOString(),
+                },
+          )
+          if (!answer.ok) return await putBack(answer)
+        } catch (error) {
+          await restore()
+          throw error
         }
         const arrived = noteInGame(board.takes, n)
         if (!take.seen || remade) {

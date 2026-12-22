@@ -653,6 +653,7 @@ describe('the patches of a take whose edges are kept or cut off', () => {
   const PATCH_BOARD = 'content-studio/cache/image-patches/inn/bread/board.json'
   const STORED = 'content-studio/cache/image-patches/inn/bread/1.game.png'
   const IN_GAME = 'web/images/inn.bread.png'
+  const TAKE_GAME = 'content-studio/cache/image-takes/inn/1.game.png'
   const words = { patches: [{ id: 'bread', title: 'Bread taken', text: 'the bread is gone' }] }
   const uncut = JSON.stringify({ w: 320, h: 200, c: 'full', d: 'none' })
   const maker = () => ({
@@ -709,6 +710,8 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     const board = JSON.parse(s.read(PATCH_BOARD))
     board.takes[0].look = uncut
     writeFileSync(join(s.root, PATCH_BOARD), JSON.stringify(board))
+    // The take's own game version still has its rim.
+    writeFileSync(join(s.root, TAKE_GAME), encodePng(picture(320, 200, 0.04)))
     return old
   }
 
@@ -742,6 +745,7 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     const board = s.board()
     const patchBoard = JSON.parse(s.read(PATCH_BOARD))
     const stored = s.bytes(STORED)
+    const takeGame = s.bytes(TAKE_GAME)
     const manifest = s.read('web/images/manifest.json')
     expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({
       ok: false,
@@ -753,6 +757,7 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     expect(JSON.parse(s.read(PATCH_BOARD))).toEqual(patchBoard)
     expect(s.bytes(STORED).equals(stored)).toBe(true)
     expect(s.read('web/images/manifest.json')).toBe(manifest)
+    expect(s.bytes(TAKE_GAME).equals(takeGame)).toBe(true)
   })
 
   it('are put back with an old-look take when the game cannot be changed', async () => {
@@ -762,11 +767,55 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     const board = s.board()
     const patchBoard = JSON.parse(s.read(PATCH_BOARD))
     const stored = s.bytes(STORED)
+    const takeGame = s.bytes(TAKE_GAME)
     writeFileSync(join(s.root, 'web/images/manifest.json'), '{nope')
     expect(await s.takes.choose(s.file, 'inn', 1)).toMatchObject({ ok: false })
+    expect(s.bytes(TAKE_GAME).equals(takeGame)).toBe(true)
     expect(s.board().takes[0].look).toBe(board.takes[0].look)
     expect(JSON.parse(s.read(PATCH_BOARD))).toEqual(patchBoard)
     expect(s.bytes(STORED).equals(stored)).toBe(true)
+  })
+
+  it('do not stop the choice when one the game would not get cannot be made', async () => {
+    const s = await patched()
+    expect(await s.takes.unchoose(s.file, 'inn')).toEqual({ ok: true })
+    const board = JSON.parse(s.read(PATCH_BOARD))
+    const { look: _, ...first } = board.takes[0]
+    board.takes.push({ ...first, n: 2 })
+    board.next = 3
+    writeFileSync(join(s.root, PATCH_BOARD), JSON.stringify(board))
+    writeFileSync(join(s.root, patchPictureOf('inn', 'bread', 2)), 'not a picture')
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(s.bytes(IN_GAME).equals(await s.fresh())).toBe(true)
+  })
+
+  it('are not dropped from the game when its own old-look take is chosen again', async () => {
+    const s = await patched()
+    const old = await beforeTheCut(s)
+    rmSync(join(s.root, patchPictureOf('inn', 'bread', 1)))
+    const manifest = s.read('web/images/manifest.json')
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({
+      ok: false,
+      message:
+        'Take 1 could not be brought to the game\'s look: the model\'s picture of its patch "Bread taken" is missing.',
+    })
+    expect(s.read('web/images/manifest.json')).toBe(manifest)
+    expect(s.bytes(STORED).equals(old)).toBe(true)
+  })
+
+  it('leave the take’s own version as it was when its board cannot be written', async () => {
+    const s = await patched()
+    await beforeTheCut(s)
+    expect(await s.takes.unchoose(s.file, 'inn')).toEqual({ ok: true })
+    const takeGame = s.bytes(TAKE_GAME)
+    const folder = join(s.root, 'content-studio/cache/images')
+    chmodSync(folder, 0o555)
+    try {
+      await s.takes.choose(s.file, 'inn', 1).catch(() => {})
+    } finally {
+      chmodSync(folder, 0o755)
+    }
+    expect(s.bytes(TAKE_GAME).equals(takeGame)).toBe(true)
   })
 
   it('are made again for the game with the chosen take, kept and cut off', async () => {
