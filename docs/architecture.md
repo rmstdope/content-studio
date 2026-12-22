@@ -1850,7 +1850,12 @@ the game version back. The patch takes painted on the take (`bringPatches`, thos
 things; one that cannot be made (`…: the model's picture of its patch "<title>" is missing.`) puts the
 take and every patch back, as a failed publish does (`patchVersionsOn`). A patch take with a missing
 picture that the game does not show now is skipped instead, and its stored game version removed when
-the take's cut changed, so no version with the old cut is left to reach the game. While the press is at work its take's board is ahead of its patch takes and of the lock, so it says
+the take's cut changed, so no version with the old cut is left to reach the game. Choosing a take does
+the same before it publishes: the take is written on the board brought to the look, then its patches
+are brought to it, so an old-look take never reaches the game under its old patches (a lost one is
+left out). A patch that cannot be made refuses the choice (`Take <n> could not be brought to the game's
+look: its patch "<title>" could not be made: …`), and that or a failed publish puts the take, its
+patches and their boards back (`takeAsItIs`, which `setEdges` and Bring all use too). While the press is at work its take's board is ahead of its patch takes and of the lock, so it says
 which take it is (`startRecut`), and the reads that tell an old look (`readImages`, and the patches
 view) compare that take's looks, its patches' among them, apart from how they are cut
 (`readThroughRecuts`, `withCut`): the press brings no Old look and no notice with it, while any other

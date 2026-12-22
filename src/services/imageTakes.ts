@@ -916,6 +916,37 @@ export function createImageTakes({
     }
   }
 
+  /**
+   * Take `take` of `board` as the game could get it now: how it is brought (its look and cut), its
+   * stored game version and those of the patches painted on it. The returned step puts them all
+   * back, the take first: a patch that cannot be written must not keep it from being put back.
+   */
+  async function takeAsItIs(
+    found: Found,
+    board: ImageBoard,
+    take: ImageBoardTake,
+  ): Promise<() => Promise<void>> {
+    const { look, trim, edges } = take
+    const gamePath = resolveInRoot(found.root, gameOf(found.id, take.n))
+    const png = await readablePng(gamePath)
+    const restorePatches = await patchVersionsOn(found, take.n)
+    return async () => {
+      Object.assign(take, { look, trim, edges })
+      // Not there before is not there after, rather than there and empty.
+      if (look === undefined) delete take.look
+      if (trim === undefined) delete take.trim
+      if (edges === undefined) delete take.edges
+      await attempt(() =>
+        writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`),
+      )
+      await attempt(async () => {
+        if (png) await writeOrRefuse(found.root, gameOf(found.id, take.n), png)
+        else await rm(gamePath, { force: true })
+      })
+      await restorePatches()
+    }
+  }
+
   /** Does one step of putting something back, going on when it cannot be done. */
   async function attempt(step: () => Promise<unknown>): Promise<void> {
     await step().catch((error: unknown) => console.error(describeFailure(error)))
@@ -949,25 +980,7 @@ export function createImageTakes({
             const exists = await Bun.file(resolveInRoot(found.root, pictureOf(id, take.n))).exists()
             if (!exists && take.n !== chosen?.take) continue
             const there = await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists()
-            if (take.n === chosen?.take) {
-              const gamePath = resolveInRoot(found.root, gameOf(id, take.n))
-              const was = { look: take.look, trim: take.trim }
-              const png = await readablePng(gamePath)
-              const restorePatches = await patchVersionsOn(found, take.n)
-              restore = async () => {
-                Object.assign(take, was)
-                if (was.look === undefined) delete take.look
-                if (was.trim === undefined) delete take.trim
-                await attempt(() =>
-                  writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`),
-                )
-                await attempt(async () => {
-                  if (png) await writeOrRefuse(found.root, gameOf(id, take.n), png)
-                  else await rm(gamePath, { force: true })
-                })
-                await restorePatches()
-              }
-            }
+            if (take.n === chosen?.take) restore = await takeAsItIs(found, board, take)
             if (exists) await lookForRim(found.root, id, take)
             if (take.look === takeKey(key, take) && there && take.n !== chosen?.take) continue
             const made = await renderGame(found, take.n, take).catch(
@@ -1393,6 +1406,7 @@ export function createImageTakes({
         const key = found.row.look.key
         if (!key)
           return { ok: false, message: found.row.look.error ?? "The game's look cannot be used." }
+        const restore = await takeAsItIs(found, board, take)
         // The game gets the take brought to the look: the stored version, or made now when its look is old.
         const rimNoted = await lookForRim(found.root, id, take)
         const wanted = takeKey(key, take)
@@ -1423,6 +1437,25 @@ export function createImageTakes({
         if (adopted && !adopted.ok) return notAdopted(adopted)
         const unsaved = await saveAccept(found, board, (await lockNow(found, []))?.[id])
         if (unsaved) return unsaved
+        const remade = take.look !== wanted || rimNoted
+        // Written before the patches are made: they read how the take is cut from the board.
+        if (remade) {
+          take.look = wanted
+          await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
+        }
+        // The patches painted on the take come to the look with it, so they stay on their things.
+        // None is shown yet: one that has lost a picture is left out of the game, not reported.
+        const failure = await bringPatches(found, key, undefined, n).catch(
+          refusalAnswer('bringing the patches to the look failed', (sentence) => sentence),
+        )
+        if (failure !== null) {
+          await restore()
+          const why = typeof failure === 'string' ? failure : failure.message
+          return {
+            ok: false,
+            message: `Take ${n} could not be brought to the game's look: ${why.replace(/\.$/, '')}.`,
+          }
+        }
         const answer = await publish(found, png, (previous) =>
           previous?.take === n && previous.look === wanted
             ? null
@@ -1436,11 +1469,13 @@ export function createImageTakes({
                 at: new Date(now()).toISOString(),
               },
         )
-        if (!answer.ok) return answer
+        if (!answer.ok) {
+          await restore()
+          return answer
+        }
         const arrived = noteInGame(board.takes, n)
-        if (!take.seen || take.look !== wanted || rimNoted) {
+        if (!take.seen || remade) {
           take.seen = true
-          take.look = wanted
           await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
         } else if (arrived) await saveNote(found, board)
         return { ok: true }
@@ -1459,9 +1494,7 @@ export function createImageTakes({
         if (!key)
           return { ok: false, message: found.row.look.error ?? "The game's look cannot be used." }
         const sentence = `The edges could not be ${kept ? 'put back' : 'cut off'}: the take's picture is missing.`
-        const gamePath = resolveInRoot(found.root, gameOf(id, n))
-        const before = await readablePng(gamePath)
-        const was = { ...take }
+        const restore = await takeAsItIs(found, board, take)
         // Made on a copy: the take on the board changes only once its game version is made.
         const next: ImageBoardTake = { ...take }
         if (kept) next.edges = 'kept'
@@ -1480,20 +1513,6 @@ export function createImageTakes({
         // Said before anything of the take is written, so no page tells what is half done as old.
         const recutDone = startRecut(found.root, found.id, n)
         try {
-          const restorePatches = await patchVersionsOn(found, n)
-          // The take first: a patch that cannot be written back must not keep it from being put back.
-          const restore = async () => {
-            Object.assign(take, was)
-            if (!('edges' in was)) delete take.edges
-            await attempt(() =>
-              writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`),
-            )
-            await attempt(async () => {
-              if (before) await writeOrRefuse(found.root, gameOf(id, n), before)
-              else await rm(gamePath, { force: true })
-            })
-            await restorePatches()
-          }
           take.trim = next.trim
           if (kept) take.edges = 'kept'
           else delete take.edges
