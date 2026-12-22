@@ -69,10 +69,15 @@ export function letteringPrompt(words: string): string {
   ].join('\n')
 }
 
-/** `finding` with its lettering replaced by what the look at the writing alone found. */
-export function withLettering(finding: Finding, writing: Finding): Finding {
-  const { lettering: _, ...rest } = finding
-  return writing.lettering ? { ...rest, lettering: writing.lettering } : rest
+/**
+ * `finding` with its lettering replaced by what the look at the writing alone found. When the first
+ * answer was cut off (`cut`), the lettering read before the cut stays if the second look sees none:
+ * it is all that answer said.
+ */
+export function withLettering(finding: Finding, writing: Finding, cut = false): Finding {
+  const { lettering: first, ...rest } = finding
+  const lettering = writing.lettering ?? (cut ? first : undefined)
+  return lettering ? { ...rest, lettering } : rest
 }
 
 /**
@@ -88,17 +93,72 @@ export function seesThing(answer: string): boolean {
   return /^\W*yes\b/i.test(answer)
 }
 
-/** The finding in the model's answer, or null when there is no readable JSON object in it. */
-export function parseFinding(answer: string): Finding | null {
+/** A JSON string's body, the closing quote left out: it may be where the answer was cut off. */
+const STRING_BODY = String.raw`(?:[^"\\]|\\.)*`
+
+/** Whether the answer stops before its object closed; a brace inside a string closes nothing. */
+export function isCutOff(answer: string): boolean {
+  const bare = answer.replace(new RegExp(`"${STRING_BODY}("|\\\\?$)`, 'g'), '')
+  return bare.split('{').length > bare.split('}').length
+}
+
+/** The text of a string's body, its line breaks and runs of space as one space. */
+function textOf(body: string): string {
+  // A \u escape the answer was cut off inside of is not one.
+  const flat = body.replace(/\\u[0-9a-fA-F]{0,3}$/, '').replace(/[\x00-\x1f]+/g, ' ')
+  let text = flat
+  try {
+    text = String(JSON.parse(`"${flat}"`))
+  } catch {
+    // An escape JSON does not have: the words are kept as the model wrote them.
+  }
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * The lettering of an answer cut off before its object closed (the model reads a sign, then fills
+ * the rest of its answer with line breaks), as the object it would have been; null when the answer
+ * is not cut off or no lettering was read before the cut.
+ */
+function cutOffLettering(answer: string): { lettering: unknown } | null {
+  if (!isCutOff(answer)) return null
+  const value = /\{\s*"lettering"\s*:\s*/.exec(answer)
+  if (!value) return null
+  const rest = answer.slice(value.index + value[0].length)
+  if (rest.startsWith('true')) return { lettering: true }
+  const string = new RegExp(`^"(${STRING_BODY})`).exec(rest)
+  if (string) return { lettering: textOf(string[1]!) }
+  const list = new RegExp(String.raw`^\[(?:\s*(?:"${STRING_BODY}"?|true|false|null)\s*,?)*`).exec(
+    rest,
+  )
+  if (!list) return null
+  const entries = [...list[0].matchAll(new RegExp(`"(${STRING_BODY})"?|true`, 'g'))]
+  return { lettering: entries.map((e) => (e[1] === undefined ? true : textOf(e[1]))) }
+}
+
+/** The answer's JSON object or, for one cut off, what was read of its lettering (`cut`). */
+function objectOf(answer: string): { raw: unknown; cut: boolean } | null {
   const start = answer.indexOf('{')
   const end = answer.lastIndexOf('}')
-  if (start < 0 || end < start) return null
-  let raw: unknown
-  try {
-    raw = JSON.parse(answer.slice(start, end + 1))
-  } catch {
-    return null
+  if (start >= 0 && end > start) {
+    try {
+      return { raw: JSON.parse(answer.slice(start, end + 1)), cut: false }
+    } catch {
+      // Cut off after a brace in the lettering, or no JSON at all.
+    }
   }
+  const raw = cutOffLettering(answer)
+  return raw && { raw, cut: true }
+}
+
+/**
+ * The finding in the model's answer, or null when there is no readable JSON object in it. An answer
+ * cut off before its object closed still gives the lettering read before the cut.
+ */
+export function parseFinding(answer: string): Finding | null {
+  const object = objectOf(answer)
+  if (!object) return null
+  const { raw, cut } = object
   // A model sometimes answers a yes or no as the word in quotes.
   const wordToBool = (v: unknown) =>
     typeof v === 'string' && /^(true|false)$/i.test(v.trim()) ? /^true$/i.test(v.trim()) : v
@@ -135,6 +195,8 @@ export function parseFinding(answer: string): Finding | null {
   const { lettering, frame, fold, missing } = read.data
   const text = typeof lettering !== 'string' ? lettering : isNone(lettering) ? '' : lettering.trim()
   const things = (missing ?? []).map((m) => m.trim()).filter(Boolean)
+  // Cut off before any lettering was read, the answer says nothing.
+  if (cut && !text) return null
   return {
     ...(text ? { lettering: text } : {}),
     ...(frame ? { frame: true as const } : {}),

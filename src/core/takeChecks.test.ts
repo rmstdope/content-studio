@@ -83,6 +83,57 @@ describe('parseFinding', () => {
   })
 })
 
+describe('parseFinding on an answer cut off before its object closed', () => {
+  const breaks = '\n'.repeat(40)
+
+  it('reads the lettering the model had written', () => {
+    for (const answer of [
+      `{"lettering": "APOTHECHIURIS"${breaks}`,
+      `{"lettering": "APOTHECHIURIS",${breaks}`,
+      `{"lettering": "APOTHECHIURIS${breaks}`,
+      `{"lettering": "APOTHECHIURIS${'\\n'.repeat(40)}`,
+      `\`\`\`json\n{\n  "lettering": "APOTHECHIURIS",${breaks}`,
+    ]) {
+      expect(parseFinding(answer)).toEqual({ lettering: 'APOTHECHIURIS' })
+    }
+  })
+
+  it('reads lettering cut off inside a list, or after a quote or a brace of its own', () => {
+    expect(parseFinding(`{"lettering": ["APOTHECA", "HERBS"${breaks}`)).toEqual({
+      lettering: 'APOTHECA, HERBS',
+    })
+    expect(parseFinding(`{"lettering": ["APOTHECA", "HER`)).toEqual({ lettering: 'APOTHECA, HER' })
+    expect(parseFinding(`{"lettering": "THE \\"OLD\\" {INN}${breaks}`)).toEqual({
+      lettering: 'THE "OLD" {INN}',
+    })
+    expect(parseFinding(`{"lettering": "INN\\`)).toEqual({ lettering: 'INN' })
+    expect(parseFinding(`{"lettering": "INN \\u00`)).toEqual({ lettering: 'INN' })
+  })
+
+  it('reads that there is writing from a cut-off true', () => {
+    expect(parseFinding(`{"lettering": true,${breaks}`)).toEqual({ lettering: true })
+  })
+
+  it('gives null when no lettering was read before the cut', () => {
+    for (const answer of [
+      '{',
+      `{"lettering":${breaks}`,
+      `{"lettering": "${breaks}`,
+      `{"lettering": [${breaks}`,
+      `{"lettering": false,${breaks}`,
+      `{"lettering": "none",${breaks}`,
+      `{"frame": true,${breaks}`,
+    ]) {
+      expect(parseFinding(answer)).toBeNull()
+    }
+  })
+
+  it('does not read a closed object that is not JSON', () => {
+    expect(parseFinding('{"lettering": "INN",}')).toBeNull()
+    expect(parseFinding('```json\n{"lettering": "INN",}\n```')).toBeNull()
+  })
+})
+
 describe('findsOf', () => {
   it('lists the finds in the order lettering, frame, fold, missing', () => {
     expect(
@@ -176,6 +227,16 @@ describe('withLettering', () => {
 
   it('marks no lettering when the second look sees none', () => {
     expect(withLettering({ lettering: 'INN', frame: true }, {})).toEqual({ frame: true })
+  })
+})
+
+describe('withLettering after a first answer that was cut off', () => {
+  it('keeps its lettering when the second look sees none, and not otherwise', () => {
+    expect(withLettering({ lettering: 'INN' }, {}, true)).toEqual({ lettering: 'INN' })
+    expect(withLettering({ lettering: 'INN' }, { lettering: 'THE INN' }, true)).toEqual({
+      lettering: 'THE INN',
+    })
+    expect(withLettering({}, {}, true)).toEqual({})
   })
 })
 

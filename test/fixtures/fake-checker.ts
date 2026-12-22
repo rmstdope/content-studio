@@ -3,6 +3,8 @@
 // the answer finds lettering, and calls an "egg" and "lanterns" missing if the prompt names them.
 // Asked whether it can see a thing, it sees lanterns and nothing else.
 // The question about the writing alone is answered with its own words.
+// A prompt that mentions "dense" gets both questions cut off after the lettering; "crowded" only the
+// first, the look at the writing seeing none.
 for await (const line of console) {
   if (!line.trim()) continue
   const r = JSON.parse(line)
@@ -14,6 +16,15 @@ for await (const line of console) {
   } else if (followUp) {
     const text = r.prompt.includes('lanterns') ? 'Yes.' : 'No.'
     console.log(JSON.stringify({ id: r.id, text }))
+  } else if (r.prompt.includes('crowded') && r.prompt.includes('"missing"')) {
+    console.log(JSON.stringify({ id: r.id, text: `{"lettering": "APOTHECA",${'\n'.repeat(40)}` }))
+  } else if (r.prompt.includes('crowded')) {
+    console.log(JSON.stringify({ id: r.id, text: '{"lettering": false}' }))
+  } else if (r.prompt.includes('dense')) {
+    // Both questions: the sign is read, then line breaks until the answer is cut off.
+    console.log(
+      JSON.stringify({ id: r.id, text: `{"lettering": "APOTHECHIURIS${'\n'.repeat(40)}` }),
+    )
   } else if (!r.prompt.includes('"missing"')) {
     const text = r.prompt.includes('smudge')
       ? 'I cannot tell.'

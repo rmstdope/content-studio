@@ -7,6 +7,7 @@ import {
   CHECKER_DOWNLOAD,
   CHECKER_REPO,
   checkPrompt,
+  isCutOff,
   letteringPrompt,
   parseFinding,
   seesThing,
@@ -74,12 +75,14 @@ export function createMlxChecker({
         const ask = async (prompt: string) =>
           String((await worker.request({ model: CHECKER_REPO, image, prompt })).text ?? '')
         const look = async (prompt: string) => {
-          const finding = parseFinding(await ask(prompt))
+          const answer = await ask(prompt)
+          const finding = parseFinding(answer)
           if (!finding) throw new Error('the checking model’s answer could not be read')
-          return finding
+          return { finding, cut: isCutOff(answer) }
         }
         const first = await look(checkPrompt(words))
-        const { missing, ...found } = withLettering(first, await look(letteringPrompt(words)))
+        const second = await look(letteringPrompt(words))
+        const { missing, ...found } = withLettering(first.finding, second.finding, first.cut)
         const unseen: string[] = []
         for (const thing of new Set(missing)) {
           if (!seesThing(await ask(thingPrompt(thing)))) unseen.push(thing)

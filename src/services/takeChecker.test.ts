@@ -129,6 +129,32 @@ describe('createMlxChecker', () => {
     await checker.close()
   })
 
+  it('marks the lettering of an answer cut off after it was read', async () => {
+    download(hub)
+    const checker = createMlxChecker({
+      command: [process.execPath, fake],
+      hubDir: hub,
+      hasUv: () => true,
+    })
+    expect(await checker.check(new Uint8Array([1]), 'A dense shop front')).toEqual({
+      lettering: 'APOTHECHIURIS',
+    })
+    await checker.close()
+  })
+
+  it('keeps the lettering of a cut-off first answer when the second look sees none', async () => {
+    download(hub)
+    const checker = createMlxChecker({
+      command: [process.execPath, fake],
+      hubDir: hub,
+      hasUv: () => true,
+    })
+    expect(await checker.check(new Uint8Array([1]), 'A crowded shop front')).toEqual({
+      lettering: 'APOTHECA',
+    })
+    await checker.close()
+  })
+
   it('needs uv', async () => {
     download(hub)
     const checker = createMlxChecker({
