@@ -8,6 +8,8 @@ import {
   joinThings,
   letteringPrompt,
   parseFinding,
+  seesThing,
+  thingPrompt,
   withLettering,
 } from './takeChecks'
 
@@ -174,5 +176,19 @@ describe('withLettering', () => {
 
   it('marks no lettering when the second look sees none', () => {
     expect(withLettering({ lettering: 'INN', frame: true }, {})).toEqual({ frame: true })
+  })
+})
+
+describe('asking about one missing thing', () => {
+  it('asks whether the thing can be seen', () => {
+    expect(thingPrompt('lanterns')).toBe(
+      'Can you see lanterns in this picture? Answer with one word, yes or no.',
+    )
+  })
+
+  it('takes only a yes as seeing it, so an unclear answer keeps the mark', () => {
+    for (const yes of ['Yes', 'yes.', ' **Yes**, there are.']) expect(seesThing(yes)).toBe(true)
+    for (const no of ['No.', '', 'Yesterday', 'I cannot tell.', 'no, yes'])
+      expect(seesThing(no)).toBe(false)
   })
 })

@@ -9,6 +9,8 @@ import {
   checkPrompt,
   letteringPrompt,
   parseFinding,
+  seesThing,
+  thingPrompt,
   withLettering,
   type Finding,
 } from '../core/takeChecks'
@@ -69,14 +71,20 @@ export function createMlxChecker({
       const image = join(tmpdir(), `content-studio-check-${randomUUID()}.png`)
       try {
         await writeFile(image, png)
-        const ask = async (prompt: string) => {
-          const answer = await worker.request({ model: CHECKER_REPO, image, prompt })
-          const finding = parseFinding(String(answer.text ?? ''))
+        const ask = async (prompt: string) =>
+          String((await worker.request({ model: CHECKER_REPO, image, prompt })).text ?? '')
+        const look = async (prompt: string) => {
+          const finding = parseFinding(await ask(prompt))
           if (!finding) throw new Error('the checking model’s answer could not be read')
           return finding
         }
-        const finding = await ask(checkPrompt(words))
-        return withLettering(finding, await ask(letteringPrompt(words)))
+        const first = await look(checkPrompt(words))
+        const { missing, ...found } = withLettering(first, await look(letteringPrompt(words)))
+        const unseen: string[] = []
+        for (const thing of missing ?? []) {
+          if (!seesThing(await ask(thingPrompt(thing)))) unseen.push(thing)
+        }
+        return unseen.length ? { ...found, missing: unseen } : found
       } finally {
         await rm(image, { force: true })
       }

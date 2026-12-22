@@ -71,6 +71,23 @@ describe('createMlxChecker', () => {
     await checker.close()
   })
 
+  it('leaves out a thing the model sees when asked about it on its own', async () => {
+    download(hub)
+    const checker = createMlxChecker({
+      command: [process.execPath, fake],
+      hubDir: hub,
+      hasUv: () => true,
+    })
+    expect(await checker.check(new Uint8Array([1]), 'A hall with lanterns and an egg')).toEqual({
+      lettering: 'THE INN',
+      missing: ['the egg'],
+    })
+    expect(await checker.check(new Uint8Array([1]), 'A hall with lanterns')).toEqual({
+      lettering: 'THE INN',
+    })
+    await checker.close()
+  })
+
   it('rejects with the worker’s error, and with a sentence for an answer it cannot read', async () => {
     download(hub)
     const checker = createMlxChecker({
