@@ -1,5 +1,13 @@
 import { beforeAll, describe, expect, it, spyOn } from 'bun:test'
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, refusedSentence, tempRepo } from '../../test/helpers'
 import { makeAgainOf, type ImagePatchesView } from '../core/imagePatches'
@@ -141,8 +149,8 @@ describe('a chosen patch across the image’s own choices', () => {
     })
     expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
     expect(s.manifest().inn).toEqual({ file: 'inn.png', width: 320, height: 200 })
-    // nothing was removed from the folder, and the patch still says it is chosen
-    expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(true)
+    // the folder holds only what the game shows, and the patch still says it is chosen
+    expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(false)
     expect(JSON.parse(s.read(`${FOLDER}/board.json`).toString())).toMatchObject({
       chosen: { '2': 1 },
       inGame: { '2': 1 },
@@ -152,15 +160,80 @@ describe('a chosen patch across the image’s own choices', () => {
     expect(s.read('web/images/inn.door.png')).toEqual(picture)
   })
 
-  it('takes the patches out of the list with the image, leaving their pictures, and puts them back', async () => {
+  it('takes the patches and their pictures out with the image, and puts them back', async () => {
+    const picture = chosenPatch().read('web/images/inn.door.png')
     const s = chosenPatch()
     expect(await s.takes.unchoose(s.file, 'inn')).toEqual({ ok: true })
     expect(s.manifest()).toEqual({})
     expect(existsSync(join(s.root, 'web/images/inn.png'))).toBe(false)
-    expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(true)
+    expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(false)
     expect(await s.takes.choose(s.file, 'inn', 2)).toEqual({ ok: true })
     expect(s.manifest().inn.patches.door.file).toBe('inn.door.png')
+    expect(s.read('web/images/inn.door.png')).toEqual(picture)
   })
+
+  it('takes out the picture of a patch the game stopped asking for when the image is un-chosen', async () => {
+    const s = chosenPatch()
+    writeFileSync(join(s.root, 'tts/act1/images.json'), JSON.stringify([{ ...inn, patches: [] }]))
+    expect(await s.takes.unchoose(s.file, 'inn')).toEqual({ ok: true })
+    expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(false)
+  })
+
+  it('keeps the picture of a patch this computer cannot make again when another take is chosen', async () => {
+    const s = chosenPatch()
+    rmSync(join(s.root, 'content-studio/cache/image-patches'), { recursive: true })
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(true)
+  })
+
+  it('keeps that picture also once a new patch take is made here and not chosen', async () => {
+    const s = chosenPatch()
+    rmSync(join(s.root, 'content-studio/cache/image-patches'), { recursive: true })
+    expect(await s.patches.make(s.file, 'inn', 'door', { count: 1, area })).toEqual({ ok: true })
+    await s.wait()
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(true)
+  })
+
+  it('keeps the picture of a patch whose stored game version is gone, the only copy', async () => {
+    const s = chosenPatch()
+    rmSync(join(s.root, `${FOLDER}/1.png`))
+    rmSync(join(s.root, `${FOLDER}/1.game.png`))
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(true)
+  })
+
+  it('removes nothing outside the clips folder for a patch id in the manifest that is no name', async () => {
+    const s = chosenPatch()
+    const manifest = s.manifest()
+    manifest.inn.patches['/../../keep'] = manifest.inn.patches.door
+    writeFileSync(join(s.root, MANIFEST), JSON.stringify(manifest))
+    writeFileSync(join(s.root, 'web/keep.png'), 'kept')
+    expect(await s.takes.unchoose(s.file, 'inn')).toEqual({ ok: true })
+    expect(existsSync(join(s.root, 'web/keep.png'))).toBe(true)
+  })
+
+  it.skipIf(process.getuid?.() === 0)(
+    'leaves the game’s files as they were when the choice or the un-choice fails',
+    async () => {
+      const s = chosenPatch()
+      const files = [MANIFEST, 'web/images/inn.png', 'web/images/inn.door.png']
+      const before = files.map((path) => s.read(path))
+      // The lock is written last: a folder it cannot be written in fails both, after the manifest.
+      const folder = join(s.root, 'content-studio/images')
+      const logged = spyOn(console, 'error').mockImplementation(() => {})
+      chmodSync(folder, 0o555)
+      try {
+        expect(await s.takes.choose(s.file, 'inn', 1)).toMatchObject({ ok: false })
+        expect(files.map((path) => s.read(path))).toEqual(before)
+        expect(await s.takes.unchoose(s.file, 'inn')).toMatchObject({ ok: false })
+        expect(files.map((path) => s.read(path))).toEqual(before)
+      } finally {
+        chmodSync(folder, 0o755)
+        logged.mockRestore()
+      }
+    },
+  )
 
   it('restores the picture of the take that was in the game on the take chosen again', async () => {
     const s = chosenPatch()

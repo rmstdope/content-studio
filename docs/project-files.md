@@ -236,8 +236,8 @@ in the game's look, and holds only the dots that differ from the image's own pic
 solid or fully transparent. A patch's `width` and `height` are always those of its picture: when the
 game lists another size, the entry keeps them until the picture is made again. An image with no patch
 in the game has no `patches` key, so a game that ignores patches reads the manifest as before.
-Choosing another take of the image takes its patches out of the list (their pictures stay in the
-folder), and choosing the original take brings them back.
+Choosing another take of the image takes its patches out of the list and their pictures out of the
+folder, and choosing the original take brings both back.
 
 ### `effects`
 

@@ -1,3 +1,4 @@
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Look, LookSize } from '../core/imageLook'
 import {
@@ -16,7 +17,7 @@ import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, type Problem } from '../core/project'
 import { readResource, writeOrRefuse } from './files'
 import { IMAGE_TAKES_DIR } from './imageLists'
-import { boardQueue } from './musicTakes'
+import { boardQueue, isSafeId } from './musicTakes'
 import { decodePng, encodeTransparentPng, pngSize, readablePng } from './png'
 import { enlargeFor, type Upscaler } from './upscaler'
 import { trimOfBoardTake } from './wornTrim'
@@ -36,6 +37,52 @@ export const patchGameOf = (image: string, patch: string, n: number) =>
 
 /** The patch picture the game reads, in the clips folder beside the image's own: `<image>.<patch>.png`. */
 export const patchClipName = (image: string, patch: string) => `${image}.${patch}.png`
+
+/**
+ * Takes the pictures of these patches of an image out of the clips folder. Called once the game's
+ * manifest no longer names them, in the same choice turn; a file that is not there, or cannot be
+ * removed, fails nothing.
+ */
+export async function removePatchClips(
+  root: string,
+  clips: string,
+  image: string,
+  patches: Iterable<string>,
+): Promise<void> {
+  for (const patch of patches) {
+    // Ids read back from the manifest are not trusted to be file names.
+    if (!isSafeId(patch)) continue
+    const path = resolveInRoot(root, join(clips, patchClipName(image, patch)))
+    await rm(path, { force: true }).catch((error: unknown) => {
+      console.error('removing a patch picture failed', error)
+    })
+  }
+}
+
+/**
+ * `removePatchClips` for the image's patches that its manifest entry (`listed`, its `patches`) no
+ * longer names, those the studio can bring back: a patch keeps its picture, which may be the only
+ * copy, when no board it can read (the cache may not be on this computer) has a take of it in
+ * the game, or a take it has in the game on some take of the image has no readable game version.
+ */
+export async function removeUnlistedClips(
+  image: { root: string; clips: string; row: Pick<ImageRow, 'id' | 'patches'> },
+  listed: Readonly<Record<string, unknown>>,
+): Promise<void> {
+  const boards = await boardsOf(image.root, image.row)
+  const unlisted: string[] = []
+  for (const { id } of image.row.patches) {
+    const board = boards[id]
+    if (id in listed || !board?.takes.length) continue
+    const versions = await Promise.all(
+      Object.values(board.inGame).map((n) =>
+        readablePng(resolveInRoot(image.root, patchGameOf(image.row.id, id, n))),
+      ),
+    )
+    if (versions.length && versions.every(Boolean)) unlisted.push(id)
+  }
+  await removePatchClips(image.root, image.clips, image.row.id, unlisted)
+}
 
 /**
  * The manifest's entry for a patch whose picture is `png`: the size is the picture's own, not the

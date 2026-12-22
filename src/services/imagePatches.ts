@@ -40,6 +40,7 @@ import {
   patchBoardKey,
   patchEngineId,
   patchClipName,
+  removeUnlistedClips,
   patchEntry,
   patchFolder,
   patchGameOf,
@@ -936,7 +937,7 @@ export function createImagePatches({
     async choose(projectFile, id, patch, n) {
       const found = await resolvePatch(projectFile, id, patch)
       if (!found || 'ok' in found) return found
-      return changeBoard(found, async (board): Promise<ImagePatchAnswer> => {
+      const answer = await changeBoard(found, async (board): Promise<ImagePatchAnswer> => {
         const take = board.takes.find((t) => t.n === n)
         if (!take) return { ok: false, message: 'That take is not on the board.' }
         if (take.base !== found.base) {
@@ -1044,6 +1045,16 @@ export function createImagePatches({
         take.look = wanted
         return { ok: true }
       })
+      if (!answer || !answer.ok) return answer
+      // Only now that the board is saved too: a choice that fails removes no picture. The
+      // manifest is read again in the turn, so a choice made meanwhile keeps its own.
+      await choices().run(`image-choice\0${projectFile}`, async () => {
+        const manifest = await manifestNow(found)
+        if (!manifest) return
+        const listed = (manifest[id]?.patches ?? {}) as Record<string, unknown>
+        await removeUnlistedClips({ ...found, clips: found.config.clips }, listed)
+      })
+      return answer
     },
 
     async keep(projectFile, id, ids) {
@@ -1120,7 +1131,7 @@ export function createImagePatches({
             }
             const { [base]: _chosen, ...chosen } = board.chosen
             const { [base]: _inGame, ...inGame } = board.inGame
-            return takeOut({
+            const taken = await takeOut({
               root: found.root,
               clips: found.config.clips,
               file: patchClipName(id, patch),
@@ -1129,6 +1140,10 @@ export function createImagePatches({
               last: found.board,
               lastNow: boardText({ ...board, chosen, inGame }),
             })
+            // Those that lay on top of it left the manifest with it.
+            const left = (manifest[id]?.patches ?? {}) as Record<string, unknown>
+            if (taken.ok) await removeUnlistedClips({ ...found, clips: found.config.clips }, left)
+            return taken
           },
         )
         if (!answer || !answer.ok) return answer

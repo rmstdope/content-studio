@@ -16,7 +16,7 @@ import { ImageManifestSchema } from '../core/imageTakes'
 import type { Problem, Project } from '../core/project'
 import { readResource, writeOrRefuse, refusalFailed } from './files'
 import { readImages } from './imageLists'
-import { patchesInGame, setAsideOn } from './imagePatchGame'
+import { patchesInGame, removeUnlistedClips, setAsideOn } from './imagePatchGame'
 import { choices, sorted } from './musicClips'
 
 /**
@@ -74,6 +74,8 @@ async function syncNow(
   const summary = await readImages(root, project, [])
   const rows = summary?.acts.flatMap((act) => act.rows) ?? []
   let changed = false
+  // The images whose entry's patches follow the chosen take, with those each names now.
+  const followed: { row: (typeof rows)[number]; patches: Record<string, unknown> }[] = []
   for (const id of ids) {
     const row = rows.find((r) => r.id === id)
     if (!row) continue
@@ -94,6 +96,9 @@ async function syncNow(
       refusalFailed('saving a patch picture failed'),
     )
     if (!patched.ok) return notWritten(patched)
+    if (row.chosen.known && row.chosen.take !== null) {
+      followed.push({ row, patches: (patched.entry.patches ?? {}) as Record<string, unknown> })
+    }
     // An entry of another size still has the picture its areas and spots were written for (Bring
     // all brings both): ones measured on the new one would not be on the same things.
     const measured = areaSpace(row)
@@ -113,13 +118,19 @@ async function syncNow(
       changed = true
     }
   }
-  if (!changed) return { ok: true }
-  const refused = await writeOrRefuse(
-    root,
-    config.manifest,
-    `${JSON.stringify(sorted(manifest), null, 2)}\n`,
-  ).then(() => null, refusalFailed('saving the images manifest failed'))
-  return refused ? notWritten(refused) : { ok: true }
+  if (changed) {
+    const refused = await writeOrRefuse(
+      root,
+      config.manifest,
+      `${JSON.stringify(sorted(manifest), null, 2)}\n`,
+    ).then(() => null, refusalFailed('saving the images manifest failed'))
+    if (refused) return notWritten(refused)
+  }
+  // Only now that the manifest no longer names them.
+  for (const { row, patches } of followed) {
+    await removeUnlistedClips({ root, clips: config.clips, row }, patches)
+  }
+  return { ok: true }
 }
 
 /**
