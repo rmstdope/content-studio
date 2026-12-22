@@ -21,3 +21,20 @@ acceptance to another bead appends that string, verbatim, to that bead's accepta
 (`bd update <other> --append-notes`) before its own pull request is opened.
 
 **Seen before.** Not found in `docs/retrospectives/`.
+
+## Patches lay off their things after Cut them off (third pass: Cyclops, 2026-12-22, PR #925)
+
+**What happened.** The acceptance named patches, but `setEdges` (#909) made only the take's own game
+version again; the publish reused the stored patch versions. Verification failed the bead a second
+time.
+
+**Why.** The design's test plan for `setEdges` listed areas and failure sentences, not patches. The
+review's patch finding was answered for the patch paths that compute marks (Remake, `gameSpace`),
+not for the stored patch versions.
+
+**Cost.** A second failed verification at P0 and a third build pass.
+
+**Prevent by.** In `.claude/skills/produce-bead`, _The plan_, heading 4: the test plan names one test
+for each thing the acceptance lists ("areas, patches and effect spots" is three tests).
+
+**Seen before.** The section above, in this file.
