@@ -9,8 +9,6 @@ import {
   makeSeconds,
   rankTakes,
   takesMade,
-  MATCH_CLOSE,
-  MATCH_FAR,
   type MatchView,
 } from './effectMatch'
 
@@ -18,16 +16,19 @@ const scored = (score: number): MatchView => ({ state: 'scored', score })
 const take = (n: number, match?: MatchView) => ({ n, match })
 
 describe('words and bar', () => {
-  test('close, fair and far fall on the lines', () => {
-    expect(matchWord(MATCH_CLOSE)).toBe('close')
-    expect(matchWord(MATCH_CLOSE - 0.01)).toBe('fair')
-    expect(matchWord(MATCH_FAR)).toBe('fair')
-    expect(matchWord(MATCH_FAR - 0.01)).toBe('far')
+  test('close, fair and far fall where RetroQuest’s effects put them (as-ilrs)', () => {
+    expect(matchWord(0.4)).toBe('close')
+    expect(matchWord(0.39)).toBe('fair')
+    expect(matchWord(0.3)).toBe('fair')
+    expect(matchWord(0.29)).toBe('far')
   })
-  test('the bar stays between 0 and 1', () => {
+  test('the bar runs from 0.1 to 0.7, half of it at the close line', () => {
     expect(matchBar(-1)).toBe(0)
+    expect(matchBar(0.1)).toBe(0)
+    expect(matchBar(0.4)).toBeCloseTo(0.5)
+    expect(matchBar(0.7)).toBe(1)
     expect(matchBar(9)).toBe(1)
-    expect(matchBar(0.25)).toBeCloseTo(0.5)
+    expect(matchBar(0.64) - matchBar(0.51)).toBeGreaterThan(0.2)
   })
 })
 

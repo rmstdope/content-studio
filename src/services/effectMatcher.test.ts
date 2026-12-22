@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from 'bun:test'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MATCH_REPO } from '../core/effectMatch'
+import { MATCH_REPO, matchWord } from '../core/effectMatch'
 import { createWorkerMatcher } from './effectMatcher'
 import { createFakeMatcher } from './effectMatcherFake'
 
@@ -89,5 +89,11 @@ describe('createFakeMatcher', () => {
     expect(await matcher.score('/x/close.1.wav', 'a door')).toBe(0.45)
     expect(await matcher.score('/x/far.1.wav', 'a door')).toBe(0.05)
     await expect(matcher.score('/x/fail.1.wav', 'a door')).rejects.toThrow('exit code 1')
+  })
+  it('calls an ordinary take fair', async () => {
+    const matcher = createFakeMatcher()
+    for (const n of [0, 13]) {
+      expect(matchWord(await matcher.score(`/x/take.${n}.wav`, 'a door'))).toBe('fair')
+    }
   })
 })

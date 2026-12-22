@@ -119,7 +119,7 @@ describe('takes put in order by the matching model', () => {
   })
 
   it('says close, fair or far with a bar on each take', () => {
-    const takes = [take(1, scored(0.4)), take(2, scored(0.2)), take(3, scored(0.05))]
+    const takes = [take(1, scored(0.4)), take(2, scored(0.35)), take(3, scored(0.05))]
     const { container } = render(view({ takes, asked: 4, batches: 1 }))
     const words = [...container.querySelectorAll('.match-word')].map((w) => w.textContent)
     expect(words).toEqual(['close', 'fair', 'far'])
