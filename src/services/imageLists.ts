@@ -400,7 +400,7 @@ export async function readImages(
   publishing?: { id: string; entry: ChosenEntry },
 ): Promise<ImagesSummary | null> {
   return readThroughRecuts(root, (recuts) =>
-    summaryNow(root, project, problems, upscalerDir, recuts),
+    summaryNow(root, project, problems, upscalerDir, recuts, publishing),
   )
 }
 
@@ -411,6 +411,7 @@ async function summaryNow(
   problems: Problem[],
   upscalerDir: string,
   recuts: ReadonlyMap<string, number>,
+  publishing: { id: string; entry: ChosenEntry } | undefined,
 ): Promise<ImagesSummary | null> {
   const { images } = project
   if (!images) return null
