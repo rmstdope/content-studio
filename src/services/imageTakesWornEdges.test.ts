@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { setImageAreaBox, setImageEffects } from './imageEdits'
@@ -540,6 +540,44 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     expect(s.read('content-studio/cache/images/inn.json')).toBe(board)
     expect(JSON.parse(s.read(PATCH_BOARD))).toEqual(JSON.parse(patchBoard))
     expect(s.bytes(IN_GAME).equals(inGame)).toBe(true)
+  })
+
+  it('leave the take as it was, and say so, when a patch cannot be written', async () => {
+    const s = await patched()
+    const board = s.read('content-studio/cache/images/inn.json')
+    const game = s.bytes('content-studio/cache/image-takes/inn/1.game.png')
+    const folder = join(s.root, 'content-studio/cache/image-patches/inn/bread')
+    chmodSync(folder, 0o555)
+    try {
+      expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({
+        ok: false,
+        message: expect.stringMatching(
+          /^The edges could not be put back: its patch "Bread taken".*[^.]\.$/,
+        ),
+      })
+    } finally {
+      chmodSync(folder, 0o755)
+    }
+    expect(s.read('content-studio/cache/images/inn.json')).toBe(board)
+    expect(s.bytes('content-studio/cache/image-takes/inn/1.game.png').equals(game)).toBe(true)
+  })
+
+  it('end their sentence with one full stop when a patch picture cannot be read', async () => {
+    const s = await patched()
+    writeFileSync(join(s.root, patchPictureOf('inn', 'bread', 1)), 'not a picture')
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({
+      ok: false,
+      message: expect.stringMatching(/its patch "Bread taken" could not be made: .*[^.]\.$/),
+    })
+  })
+
+  it('drop the old version of one that cannot be made on a take not chosen', async () => {
+    const s = await patched(false)
+    rmSync(join(s.root, patchPictureOf('inn', 'bread', 1)))
+    expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toEqual({ ok: true })
+    expect(existsSync(join(s.root, STORED))).toBe(false)
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(existsSync(join(s.root, IN_GAME))).toBe(false)
   })
 
   it('are put back with the take when the game cannot be changed', async () => {

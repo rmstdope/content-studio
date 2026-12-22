@@ -809,7 +809,14 @@ export function createImageTakes({
           if (base !== undefined && take.base !== base) continue
           const lost = await lostPicture(found.root, found.id, boards, patch.id, take)
           // A choice made on another take of the image cannot be seen or dropped: not reported.
-          if (lost && !shownNow(found.row.patches, boards, patch.id, take, chosen)) continue
+          if (lost && !shownNow(found.row.patches, boards, patch.id, take, chosen)) {
+            // With the take cut another way, what was stored no longer fits it.
+            if (base !== undefined) {
+              const stored = patchGameOf(found.id, patch.id, take.n)
+              await rm(resolveInRoot(found.root, stored), { force: true }).catch(() => {})
+            }
+            continue
+          }
           const there = await Bun.file(
             resolveInRoot(found.root, patchGameOf(found.id, patch.id, take.n)),
           ).exists()
@@ -845,7 +852,7 @@ export function createImageTakes({
                 ? lost === 'image'
                   ? 'missing'
                   : `the model's picture of its patch "${(gone ?? patch).title}" is missing`
-                : `its patch "${patch.title}" ${made.error}`
+                : `its patch "${patch.title}" could not be made: ${made.error}`
             continue
           }
           take.look = wanted
@@ -881,17 +888,27 @@ export function createImageTakes({
     return async () => {
       for (const { patch, n, look, png } of was) {
         const path = patchGameOf(found.id, patch, n)
-        if (png) await writeOrRefuse(found.root, path, png)
-        else await rm(resolveInRoot(found.root, path), { force: true })
         const where = { projectFile: found.projectFile, root: found.root, image: found.id, patch }
-        await changePatchBoard(where, (board) => {
-          const take = board.takes.find((t) => t.n === n)
-          if (!take) return
-          if (look === undefined) delete take.look
-          else take.look = look
+        // What cannot be written now could not be changed either: the rest is still put back.
+        await attempt(async () => {
+          if (png) await writeOrRefuse(found.root, path, png)
+          else await rm(resolveInRoot(found.root, path), { force: true })
         })
+        await attempt(() =>
+          changePatchBoard(where, (board) => {
+            const take = board.takes.find((t) => t.n === n)
+            if (!take) return
+            if (look === undefined) delete take.look
+            else take.look = look
+          }),
+        )
       }
     }
+  }
+
+  /** Does one step of putting something back, going on when it cannot be done. */
+  async function attempt(step: () => Promise<unknown>): Promise<void> {
+    await step().catch((error: unknown) => console.error(describeFailure(error)))
   }
 
   /** Brings one image's takes and its chosen picture to the look now; null when done, else why not. */
@@ -1420,13 +1437,18 @@ export function createImageTakes({
         }
         const wanted = takeKey(key, next)
         const restorePatches = await patchVersionsOn(found, n)
+        // The take first: a patch that cannot be written back must not keep it from being put back.
         const restore = async () => {
-          await restorePatches()
           Object.assign(take, was)
           if (!('edges' in was)) delete take.edges
-          await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
-          if (before) await writeOrRefuse(found.root, gameOf(id, n), before)
-          else await rm(gamePath, { force: true })
+          await attempt(() =>
+            writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`),
+          )
+          await attempt(async () => {
+            if (before) await writeOrRefuse(found.root, gameOf(id, n), before)
+            else await rm(gamePath, { force: true })
+          })
+          await restorePatches()
         }
         take.trim = next.trim
         if (kept) take.edges = 'kept'
@@ -1436,13 +1458,18 @@ export function createImageTakes({
         const chosen = found.row.chosen.known ? found.row.chosen.take : null
         // The patches painted on the take are cut as it is, so they stay on their things. Their
         // boards are read after the take's is written: it says how they are cut.
-        const failure = await bringPatches(found, key, chosen ?? undefined, n)
-        if (failure) {
+        const couldNot = `The edges could not be ${kept ? 'put back' : 'cut off'}`
+        const failure = await bringPatches(found, key, chosen ?? undefined, n).catch(
+          // A patch's board that cannot be written.
+          refusalAnswer(
+            `${kept ? 'putting the edges back' : 'cutting the edges off'} failed`,
+            (sentence) => sentence,
+          ),
+        )
+        if (failure !== null) {
           await restore()
-          return {
-            ok: false,
-            message: `The edges could not be ${kept ? 'put back' : 'cut off'}: ${failure}.`,
-          }
+          const why = typeof failure === 'string' ? failure : failure.message
+          return { ok: false, message: `${couldNot}: ${why.replace(/\.$/, '')}.` }
         }
         if (chosen === n) {
           // The boxes, spots and patches are read again through the take as it is cut now.

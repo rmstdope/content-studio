@@ -1848,7 +1848,9 @@ missing.` (or `… cut off …`) and leaves the take as it was, and a publish th
 the game version back. The patch takes painted on the take (`bringPatches`, those with its number as
 `base`) are made again after the board is written and before the publish, so patches stay on their
 things; one that cannot be made (`…: the model's picture of its patch "<title>" is missing.`) puts the
-take and every patch back, as a failed publish does (`patchVersionsOn`). Boxes and spots are fractions of the game's picture, so they move with the cut:
+take and every patch back, as a failed publish does (`patchVersionsOn`). A patch take with a missing
+picture that the game does not show now is skipped instead, and its stored game version removed, so no
+version with the old cut is left to reach the game. Boxes and spots are fractions of the game's picture, so they move with the cut:
 a saved box or spot keeps the window of the take's picture it was marked on (`cut`, absent: the whole
 picture), and `boxNow` / `spotNow` read it through the take's window now (`TakeSize.trim`; `recut`
 maps between the two). One that lies on the rim that is cut is to be placed again
