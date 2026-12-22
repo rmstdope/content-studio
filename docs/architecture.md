@@ -1845,7 +1845,10 @@ registry) makes the game's version of the take again on a copy of its board entr
 is made writes the board (`edges`, `look`) and, for the chosen take, publishes manifest and lock
 (`publish`); a missing picture answers `The edges could not be put back: the take's picture is
 missing.` (or `… cut off …`) and leaves the take as it was, and a publish that fails puts the board and
-the game version back. Boxes and spots are fractions of the game's picture, so they move with the cut:
+the game version back. The patch takes painted on the take (`bringPatches`, those with its number as
+`base`) are made again after the board is written and before the publish, so patches stay on their
+things; one that cannot be made (`…: the model's picture of its patch "<title>" is missing.`) puts the
+take and every patch back, as a failed publish does (`patchVersionsOn`). Boxes and spots are fractions of the game's picture, so they move with the cut:
 a saved box or spot keeps the window of the take's picture it was marked on (`cut`, absent: the whole
 picture), and `boxNow` / `spotNow` read it through the take's window now (`TakeSize.trim`; `recut`
 maps between the two). One that lies on the rim that is cut is to be placed again
