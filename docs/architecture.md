@@ -1855,8 +1855,8 @@ the same before it publishes: the take is written on the board brought to the lo
 are brought to it, so an old-look take never reaches the game under its old patches. A patch the game
 would get with the take that cannot be made refuses the choice (`Take <n> could not be brought to the
 game's look: its patch "<title>" could not be made: …`); any other one is left old, or loses its
-stored version when the cut changed. One with a lost picture is likewise left out, unless the take is
-already the one in the game, which refuses. A refusal or a failed publish puts the take, its patches
+stored version when the cut changed. One with a lost picture likewise loses its stored version when
+the cut changed, unless the take is already the one in the game, which refuses. A refusal or a failed publish puts the take, its patches
 and their boards back (`takeAsItIs`, which `setEdges` and Bring all use too).
 While the press is at work its take's board is ahead of its patch takes and of the lock, so it says
 which take it is (`startRecut`), and the reads that tell an old look (`readImages`, and the patches

@@ -54,3 +54,20 @@ plan; once the switch was turned on (as-ytjr) every picture already in a game wa
 already in the game is read names a test starting from the files an earlier studio wrote.
 
 **Seen before.** The two sections above, in this file, share the shape: a state no test started from.
+
+## Choosing an old-look take left its patches uncut (fifth pass: Cyclops, 2026-12-22, PR #933)
+
+**What happened.** `choose`, `setEdges` and Bring all each put a take in the game, and only the last
+two made its patches again. #925 fixed `setEdges` alone, so verification failed the bead a fourth
+time.
+
+**Why.** Each rework fixed the path the report walked. Nobody listed every caller of `publish` that
+sends a picture brought anew, and the patches step lives in the callers, not in `publish`.
+
+**Cost.** A fourth failed verification at P0 and a fifth build pass.
+
+**Prevent by.** In `.claude/skills/fix-bug` and `.claude/skills/produce-bead` (rework after a failed
+verification): list every caller of the function that carries the faulty effect (here `publish` in
+`services/imageTakes.ts`) and test each one that changes the picture, not only the reported one.
+
+**Seen before.** The three sections above, in this file.

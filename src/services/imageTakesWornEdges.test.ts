@@ -789,6 +789,31 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     expect(s.bytes(IN_GAME).equals(await s.fresh())).toBe(true)
   })
 
+  it('lose the old version of one the game would not get that cannot be made', async () => {
+    const s = await patched()
+    await beforeTheCut(s)
+    expect(await s.takes.unchoose(s.file, 'inn')).toEqual({ ok: true })
+    const board = JSON.parse(s.read(PATCH_BOARD))
+    board.takes.push({ ...board.takes[0], n: 2 })
+    board.next = 3
+    writeFileSync(join(s.root, PATCH_BOARD), JSON.stringify(board))
+    const stored = join(s.root, 'content-studio/cache/image-patches/inn/bread/2.game.png')
+    writeFileSync(stored, s.bytes(STORED))
+    writeFileSync(join(s.root, patchPictureOf('inn', 'bread', 2)), 'not a picture')
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(existsSync(stored)).toBe(false)
+  })
+
+  it('leave the take’s own version as it was when its boxes cannot be taken on', async () => {
+    const s = await patched()
+    await beforeTheCut(s)
+    expect(await s.takes.unchoose(s.file, 'inn')).toEqual({ ok: true })
+    const takeGame = s.bytes(TAKE_GAME)
+    writeFileSync(join(s.root, EDITS), '{nope')
+    expect(await s.takes.choose(s.file, 'inn', 1)).toMatchObject({ ok: false })
+    expect(s.bytes(TAKE_GAME).equals(takeGame)).toBe(true)
+  })
+
   it('are not dropped from the game when its own old-look take is chosen again', async () => {
     const s = await patched()
     const old = await beforeTheCut(s)
