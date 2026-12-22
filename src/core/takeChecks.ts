@@ -39,7 +39,11 @@ export const CHECKER_DOWNLOAD = `uvx --from huggingface_hub hf download ${CHECKE
 export const CHECKER_MISSING_LINE =
   'Takes aren’t checked for lettering, frames and missing things: the checking model isn’t on this computer. Setup says how to download it.'
 
-/** The question the checking model is asked about a take made from `words`. */
+/**
+ * The first question the checking model is asked about a take made from `words`. Its lettering
+ * answer is not used (`withLettering`), but the key stays: rewording this question moves what the
+ * model answers for the other three (docs/architecture.md §8.13).
+ */
 export function checkPrompt(words: string): string {
   return [
     'Look at this picture. It was painted from this description:',
