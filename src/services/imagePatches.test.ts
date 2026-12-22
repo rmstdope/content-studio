@@ -2056,6 +2056,21 @@ describe('a patch the game asks for on top of another', () => {
       expect(existsSync(join(root, SIGN_CLIP))).toBe(true)
     })
 
+    it.skipIf(process.getuid?.() === 0)(
+      'keeps the picture of the patch on top when the choice underneath cannot be saved',
+      async () => {
+        const { root, file, patches } = await stackedAndChosen()
+        const folder = join(root, FOLDER)
+        chmodSync(folder, 0o555)
+        try {
+          await expect(patches.choose(file, 'inn', 'door', 2)).rejects.toThrow('board.json')
+        } finally {
+          chmodSync(folder, 0o755)
+        }
+        expect(existsSync(join(root, SIGN_CLIP))).toBe(true)
+      },
+    )
+
     it('leaves no picture of the patch on top when the patch underneath is un-chosen', async () => {
       const { root, file, patches } = await stackedAndChosen()
       expect(await patches.unchoose(file, 'inn', 'door')).toEqual({ ok: true })

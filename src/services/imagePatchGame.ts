@@ -61,17 +61,26 @@ export async function removePatchClips(
 
 /**
  * `removePatchClips` for the image's patches that its manifest entry (`listed`, its `patches`) no
- * longer names, those the studio can make again: one with no takes on a board it can read (the
- * cache is not on this computer) keeps its picture, which may be the only copy.
+ * longer names, those the studio can bring back: a patch keeps its picture, which may be the only
+ * copy, when it has no takes on a board it can read (the cache is not on this computer), or a
+ * take it has in the game on some take of the image has no readable game version.
  */
 export async function removeUnlistedClips(
   image: { root: string; clips: string; row: Pick<ImageRow, 'id' | 'patches'> },
   listed: Readonly<Record<string, unknown>>,
 ): Promise<void> {
   const boards = await boardsOf(image.root, image.row)
-  const unlisted = image.row.patches
-    .map(({ id }) => id)
-    .filter((id) => boards[id]?.takes.length && !(id in listed))
+  const unlisted: string[] = []
+  for (const { id } of image.row.patches) {
+    const board = boards[id]
+    if (id in listed || !board?.takes.length) continue
+    const versions = await Promise.all(
+      Object.values(board.inGame).map((n) =>
+        readablePng(resolveInRoot(image.root, patchGameOf(image.row.id, id, n))),
+      ),
+    )
+    if (versions.every(Boolean)) unlisted.push(id)
+  }
   await removePatchClips(image.root, image.clips, image.row.id, unlisted)
 }
 

@@ -186,6 +186,24 @@ describe('a chosen patch across the image’s own choices', () => {
     expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(true)
   })
 
+  it('keeps the picture of a patch whose stored game version is gone, the only copy', async () => {
+    const s = chosenPatch()
+    rmSync(join(s.root, `${FOLDER}/1.png`))
+    rmSync(join(s.root, `${FOLDER}/1.game.png`))
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(true)
+  })
+
+  it('removes nothing outside the clips folder for a patch id in the manifest that is no name', async () => {
+    const s = chosenPatch()
+    const manifest = s.manifest()
+    manifest.inn.patches['/../../keep'] = manifest.inn.patches.door
+    writeFileSync(join(s.root, MANIFEST), JSON.stringify(manifest))
+    writeFileSync(join(s.root, 'web/keep.png'), 'kept')
+    expect(await s.takes.unchoose(s.file, 'inn')).toEqual({ ok: true })
+    expect(existsSync(join(s.root, 'web/keep.png'))).toBe(true)
+  })
+
   it.skipIf(process.getuid?.() === 0)(
     'leaves the game’s files as they were when the choice or the un-choice fails',
     async () => {
@@ -679,7 +697,7 @@ describe('a chosen patch after the game lists another size, before Bring all', (
     expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
     expect(await s.takes.choose(s.file, 'inn', 2)).toEqual({ ok: true })
     expect(s.manifest().inn.patches).toBeUndefined()
-    expect(existsSync(join(s.root, 'web/images/inn.door.png'))).toBe(false)
+    expect(s.read('web/images/inn.door.png').toString()).not.toBe('not a picture')
   })
 
   it('holds when a take of the image is chosen again', async () => {
