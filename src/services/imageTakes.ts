@@ -414,14 +414,14 @@ export function createImageTakes({
   const pressRunning = (projectFile: string, press: StoredBatch) =>
     press.images.some((id) => entriesOf(projectFile, id).some((entry) => entry.state !== 'failed'))
 
-  async function resolve(projectFile: string, id: string) {
+  async function resolve(projectFile: string, id: string, entry?: ChosenEntry) {
     if (!isSafeId(id)) return null
     const opened = await openProject(projectFile)
     if (!opened.ok) return opened
     const { project } = opened
     const root = dirname(projectFile)
     if (!project.images) return null
-    const summary = await readImages(root, project, [])
+    const summary = await readImages(root, project, [], undefined, entry && { id, entry })
     const row = summary?.acts.flatMap((act) => act.rows).find((r) => r.id === id)
     if (!row) return null
     const style = await readStyleLook(root)
@@ -538,8 +538,13 @@ export function createImageTakes({
   }
 
   /** An image's effects as they read through `take`, the one the game is about to show. */
-  async function effectsThrough(root: string, row: Found['row'], take: number | undefined) {
-    const size = take === undefined ? undefined : await takeSizeOf(root, row.id, take)
+  async function effectsThrough(
+    root: string,
+    row: Found['row'],
+    take: number | undefined,
+    inGame: ChosenEntry | undefined,
+  ) {
+    const size = take === undefined ? undefined : await takeSizeOf(root, row.id, take, inGame)
     if (!size) return row.effects
     const { edits } = await readImageEdits(root)
     return effectsNow(edits.images[row.id]?.effects ?? {}, row, size, size.madeFor, size.trim)
@@ -595,7 +600,8 @@ export function createImageTakes({
       }
       const file = `${id}.png`
       // The boxes read again in the turn: one placed since `found` was read is what the game gets.
-      const fresh = await resolve(found.projectFile, id)
+      // Read as they will be with `next` in the lock: it says how the picture going in was cut.
+      const fresh = await resolve(found.projectFile, id, next ?? undefined)
       const row = fresh && 'row' in fresh ? fresh.row : found.row
       const listed = withZoom(
         withEffects(
@@ -610,7 +616,7 @@ export function createImageTakes({
               ? areaFractions(row.areas, row)
               : areaFractionsOn(row.areas, take, row),
           ),
-          effectsForGame(await effectsThrough(found.root, row, take)),
+          effectsForGame(await effectsThrough(found.root, row, take, next ?? lock[id])),
         ),
         zoomForGame(row.zoom),
       )
@@ -936,44 +942,75 @@ export function createImageTakes({
           // stays old (so is tried again) through its chosen picture or its unbrought take.
           let failure: string | null = null
           let chosenPng: Uint8Array | null = null
+          let chosenFailed = false
+          // The take in the game as it was, put back if its new version cannot be published.
+          let restore: (() => Promise<void>) | null = null
           for (const take of board.takes) {
             const exists = await Bun.file(resolveInRoot(found.root, pictureOf(id, take.n))).exists()
             if (!exists && take.n !== chosen?.take) continue
             const there = await Bun.file(resolveInRoot(found.root, gameOf(id, take.n))).exists()
+            if (take.n === chosen?.take) {
+              const gamePath = resolveInRoot(found.root, gameOf(id, take.n))
+              const was = { look: take.look, trim: take.trim }
+              const png = await readablePng(gamePath)
+              const restorePatches = await patchVersionsOn(found, take.n)
+              restore = async () => {
+                Object.assign(take, was)
+                if (was.look === undefined) delete take.look
+                if (was.trim === undefined) delete take.trim
+                await attempt(() =>
+                  writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`),
+                )
+                await attempt(async () => {
+                  if (png) await writeOrRefuse(found.root, gameOf(id, take.n), png)
+                  else await rm(gamePath, { force: true })
+                })
+                await restorePatches()
+              }
+            }
             if (exists) await lookForRim(found.root, id, take)
             if (take.look === takeKey(key, take) && there && take.n !== chosen?.take) continue
             const made = await renderGame(found, take.n, take).catch(
               refusalAnswer('bringing the take to the look failed', (sentence) => `${sentence}.`),
             )
-            if ('ok' in made) {
-              failure ??= made.message
-              continue
-            }
-            if ('error' in made) {
-              failure ??= made.error
+            if ('ok' in made || 'error' in made) {
+              failure ??= 'ok' in made ? made.message : made.error
+              chosenFailed ||= take.n === chosen?.take
               continue
             }
             take.look = takeKey(key, take)
             if (take.n === chosen?.take) chosenPng = made
           }
-          await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
-          if (failure) return failure
-          const patchFailure = await bringPatches(found, key, chosen?.take)
-          const chosenTake = board.takes.find((t) => t.n === chosen?.take)
-          const chosenKey = chosenTake ? takeKey(key, chosenTake) : key
-          if (chosen && chosen.look !== chosenKey) {
-            if (!chosenPng) return 'missing'
-            const answer = await publish(found, chosenPng, (previous) =>
-              // The look holds the size the picture now has, so a changed size is settled with it.
-              previous && previous.look !== chosenKey ? { ...previous, look: chosenKey } : null,
-            )
-            if (!answer.ok) return answer.message
-          } else if (chosen) {
-            // The patches in the game are written again from their new versions.
-            const answer = await publish(found, null, () => null)
-            if (!answer.ok) return answer.message
+          // Whatever stops it before it is published, the take in the game is put back.
+          try {
+            await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
+            // Another take's failure does not hold back the one in the game: its stored version is
+            // what the pages draw, so it is published as soon as it is made.
+            if (chosenFailed || (failure && !chosenPng)) return failure
+            const patchFailure = await bringPatches(found, key, chosen?.take)
+            const chosenTake = board.takes.find((t) => t.n === chosen?.take)
+            const chosenKey = chosenTake ? takeKey(key, chosenTake) : key
+            if (chosen && chosen.look !== chosenKey) {
+              if (!chosenPng) return 'missing'
+              const answer = await publish(found, chosenPng, (previous) =>
+                // The look holds the size the picture now has, so a changed size is settled with it.
+                previous && previous.look !== chosenKey ? { ...previous, look: chosenKey } : null,
+              )
+              if (!answer.ok) {
+                await restore?.()
+                return answer.message
+              }
+            } else if (chosen) {
+              // The patches in the game are written again from their new versions.
+              const answer = await publish(found, null, () => null)
+              if (!answer.ok) return answer.message
+            }
+            return failure ?? patchFailure
+          } catch (error) {
+            const published = (await lockNow(found, []))?.[id]?.look
+            if (published === chosen?.look) await restore?.()
+            throw error
           }
-          return patchFailure
         },
       ),
     )
