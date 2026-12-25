@@ -7,6 +7,7 @@ import {
   ChangesIcon,
   ChevronsRightIcon,
   CheckIcon,
+  HeadphonesIcon,
   ImageIcon,
   LayersIcon,
   MicIcon,
@@ -122,6 +123,13 @@ export function SidebarRail({
             tip: 'Scenes',
             href: routeHref({ view: 'scenes', page: null }),
             icon: <LayersIcon />,
+          },
+          {
+            key: 'walk',
+            name: 'Walk',
+            tip: 'Walk through',
+            href: routeHref({ view: 'walk', page: null }),
+            icon: <HeadphonesIcon />,
           },
         ]
       : []),

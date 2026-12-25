@@ -8,7 +8,7 @@ import {
 import type { SceneAct, SceneRow, ScenesSummary, TrackProblem } from '../core/scenes'
 export { howItPlays }
 import { fileName } from './musicPlays'
-import type { ScenesRoute } from './route'
+import type { ScenesRoute, WalkRoute } from './route'
 
 /** A level (1 is the clip as made) as a whole percent: `0.6` is "60%". */
 export function levelText(level: number): string {
@@ -47,6 +47,11 @@ export function statesLine(scene: Pick<SceneRow, 'states' | 'triggers'>): string
 
 /** The act a Scenes route shows: the one it names, else the first. Undefined without acts. */
 export function currentSceneAct(scenes: ScenesSummary, route: ScenesRoute): SceneAct | undefined {
+  return (route.page === 'act' && scenes.acts.find((a) => a.id === route.part)) || scenes.acts[0]
+}
+
+/** The act a Walk through route opens: the one it names, else the first. */
+export function currentWalkAct(scenes: ScenesSummary, route: WalkRoute): SceneAct | undefined {
   return (route.page === 'act' && scenes.acts.find((a) => a.id === route.part)) || scenes.acts[0]
 }
 
