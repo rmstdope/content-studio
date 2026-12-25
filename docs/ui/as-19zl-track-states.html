@@ -1,0 +1,1197 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The states of a track&#39;s page · One shared style for the music</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 Geist,
+          system-ui,
+          sans-serif;
+        padding: 22px 20px;
+        box-sizing: border-box;
+      }
+      .cs * {
+        box-sizing: border-box;
+      }
+      .cs h3 {
+        font-size: 28px;
+        line-height: 1.15;
+        margin: 4px 0 8px;
+        font-weight: 600;
+      }
+      .cs h4 {
+        font-size: 19px;
+        margin: 0;
+        font-weight: 600;
+      }
+      .cs .mu {
+        color: #a9b0bd;
+      }
+      .cs .fa {
+        color: #8a91a0;
+      }
+      .cs .sm {
+        font-size: 12.5px;
+      }
+      .cs .pn {
+        background: #10121a;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 18px;
+        padding: 20px;
+        margin-top: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .cs .hd {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .cs .lb {
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #8a91a0;
+      }
+      .cs .in {
+        border: 1px solid rgb(255 255 255/14%);
+        background: #0d0f14;
+        border-radius: 10px;
+        padding: 9px 11px;
+        font-size: 13.5px;
+        min-height: 38px;
+        width: 100%;
+      }
+      .cs .in.t {
+        min-height: 64px;
+      }
+      .cs .in.ph {
+        color: #737a89;
+      }
+      .cs .f {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .cs .rw {
+        display: grid;
+        grid-template-columns: 190px 1fr;
+        gap: 6px 16px;
+        align-items: center;
+        padding: 10px 0;
+        border-top: 1px solid #181b22;
+      }
+      .cs .rw.c3 {
+        grid-template-columns: 150px 1fr 190px;
+      }
+      .cs .bt {
+        display: inline-block;
+        border: 1px solid rgb(255 255 255/14%);
+        background: #191c24;
+        border-radius: 10px;
+        padding: 6px 13px;
+        font-weight: 600;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .cs .wb {
+        background: #2d2412;
+        border: 1px solid #ffc24b;
+        color: #ffc24b;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-top: 18px;
+      }
+      .cs .wb mark {
+        background: rgb(255 194 75/28%);
+        color: #ffe2a6;
+        border-radius: 3px;
+        padding: 0 2px;
+      }
+      .cs .wb .mu {
+        color: #c9b88f;
+      }
+      .cs .ln {
+        color: #ff9a6b;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .cs .chw {
+        background: #2d2412;
+        color: #ffc24b;
+        border-radius: 99px;
+        padding: 2px 9px;
+        font-size: 12px;
+        display: inline-block;
+      }
+      .cs .cho {
+        background: #10291f;
+        color: #5be3ae;
+        border-radius: 99px;
+        padding: 2px 9px;
+        font-size: 12px;
+        display: inline-block;
+      }
+      .cs .chn {
+        background: #1a1d26;
+        color: #a9b0bd;
+        border-radius: 99px;
+        padding: 2px 9px;
+        font-size: 12px;
+        display: inline-block;
+      }
+      .cs .err {
+        color: #ff94a8;
+      }
+      .cs .ok {
+        color: #3ddc97;
+        font-size: 13px;
+      }
+      .cs .cb {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .cs .bx {
+        flex: none;
+        width: 17px;
+        height: 17px;
+        border-radius: 4px;
+        background: #ff6b2c;
+        color: #1a0a02;
+        font-weight: 800;
+        font-size: 13px;
+        line-height: 17px;
+        text-align: center;
+        margin-top: 2px;
+      }
+      .cs .bx.o {
+        background: #0d0f14;
+        border: 1px solid #737a89;
+      }
+      .cs .add {
+        border-left: 2px solid rgb(255 255 255/14%);
+        padding-left: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .cs .g4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+      }
+      @media (max-width: 600px) {
+        .cs {
+          padding: 16px 12px;
+        }
+        .cs .rw,
+        .cs .rw.c3 {
+          grid-template-columns: 1fr;
+        }
+        .cs .g4 {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cs .pn {
+          padding: 15px;
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">One shared style for the music</div>
+        <h1 class="ux-heading">The states of a track&#39;s page</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="1"
+            id="ux-tab-1"
+            aria-controls="ux-panel-1"
+            aria-selected="true"
+            tabindex="0"
+          >
+            Style changed
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="2"
+            id="ux-tab-2"
+            aria-controls="ux-panel-2"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Made before any style
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="3"
+            id="ux-tab-3"
+            aria-controls="ux-panel-3"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Act&#39;s words left out
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="4"
+            id="ux-tab-4"
+            aria-controls="ux-panel-4"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Older takes
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="5"
+            id="ux-tab-5"
+            aria-controls="ux-panel-5"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Older in both
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="6"
+            id="ux-tab-6"
+            aria-controls="ux-panel-6"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            A stinger
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="7"
+            id="ux-tab-7"
+            aria-controls="ux-panel-7"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Only the act has words
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="8"
+            id="ux-tab-8"
+            aria-controls="ux-panel-8"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            No style
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="9"
+            id="ux-tab-9"
+            aria-controls="ux-panel-9"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Can&#39;t read
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+        <div class="ux-intro">
+          <h2 class="ux-name">Style changed</h2>
+          <p class="ux-cost">only the words that differ are marked, as for a changed brief</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music › Act I</div>
+            <h3>Village lane</h3>
+            <div class="pn">
+              <h4>Brief</h4>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">What it should sound like</span
+                  ><span class="sm fa">from the game</span>
+                </div>
+                <div class="in t">
+                  gentle recorder and fiddle, a walk in the morning, unhurried and bright
+                </div>
+              </div>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">Added from the style</span
+                  ><span class="sm ln">Change on the Style page</span>
+                </div>
+                <div class="add">
+                  <div class="sm">
+                    <span class="fa">The whole game</span><br />Small medieval folk group: lute,
+                    wooden recorder, fiddle, soft hand drum. Warm, close and acoustic, with a simple
+                    five-note tune coming back.
+                  </div>
+                </div>
+              </div>
+              <div class="cb">
+                <span class="bx">✓</span>
+                <div>
+                  Add Act I's style to this track<br /><span class="sm mu" style=""
+                    >homely and unhurried, late-day warmth</span
+                  >
+                </div>
+              </div>
+              <div class="g4">
+                <div class="f">
+                  <span class="lb">Kind</span>
+                  <div><span class="chn">Loop · set by the game</span></div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Length (m:ss)</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">1:30</div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Tempo in bpm</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">84</div>
+                </div>
+                <div class="f">
+                  <div class="hd"><span class="lb">Key</span><span class="sm fa"></span></div>
+                  <div class="in">D major</div>
+                </div>
+              </div>
+            </div>
+            <div class="wb">
+              <strong
+                >Changed since its take was chosen: the music style, “…recorder, fiddle, soft
+                <mark>tambourine</mark>. Warm, close and…” → “…recorder, fiddle, soft
+                <mark>hand drum</mark>. Warm, close and…”.</strong
+              >
+              <span class="mu sm"
+                >The game plays the chosen take until you choose another. Make more takes to hear
+                the new music style, or Accept to count the chosen take as up to date.</span
+              >
+              <div style="margin-top: 9px; color: #eceef3">
+                <span class="bt" style="">Accept</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Made before any style</h2>
+          <p class="ux-cost">
+            a finished track from before there was a style; both parts are named
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music › Act I</div>
+            <h3>Village lane</h3>
+            <div class="pn">
+              <h4>Brief</h4>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">What it should sound like</span
+                  ><span class="sm fa">from the game</span>
+                </div>
+                <div class="in t">
+                  gentle recorder and fiddle, a walk in the morning, unhurried and bright
+                </div>
+              </div>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">Added from the style</span
+                  ><span class="sm ln">Change on the Style page</span>
+                </div>
+                <div class="add">
+                  <div class="sm">
+                    <span class="fa">The whole game</span><br />Small medieval folk group: lute,
+                    wooden recorder, fiddle, soft hand drum. Warm, close and acoustic, with a simple
+                    five-note tune coming back.
+                  </div>
+                </div>
+              </div>
+              <div class="cb">
+                <span class="bx">✓</span>
+                <div>
+                  Add Act I's style to this track<br /><span class="sm mu" style=""
+                    >homely and unhurried, late-day warmth</span
+                  >
+                </div>
+              </div>
+              <div class="g4">
+                <div class="f">
+                  <span class="lb">Kind</span>
+                  <div><span class="chn">Loop · set by the game</span></div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Length (m:ss)</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">1:30</div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Tempo in bpm</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">84</div>
+                </div>
+                <div class="f">
+                  <div class="hd"><span class="lb">Key</span><span class="sm fa"></span></div>
+                  <div class="in">D major</div>
+                </div>
+              </div>
+            </div>
+            <div class="wb">
+              <strong
+                >Changed since its take was chosen: the music style, none → “<mark
+                  >Small medieval folk group: lute, wooden recorder, fiddle, soft hand drum. Warm,
+                  close…</mark
+                >”, and Act I's style, none → “<mark>homely and unhurried, late-day warmth</mark
+                >”.</strong
+              >
+              <span class="mu sm"
+                >The game plays the chosen take until you choose another. Make more takes to hear
+                the new music style and Act I's style, or Accept to count the chosen take as up to
+                date.</span
+              >
+              <div style="margin-top: 9px; color: #eceef3">
+                <span class="bt" style="">Accept</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Act&#39;s words left out</h2>
+          <p class="ux-cost">
+            saved at the click; a finished track then says the act&#39;s style changed, since its
+            take had it
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music › Act I</div>
+            <h3>Village lane</h3>
+            <div class="pn">
+              <h4>Brief</h4>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">What it should sound like</span
+                  ><span class="sm fa">from the game</span>
+                </div>
+                <div class="in t">
+                  gentle recorder and fiddle, a walk in the morning, unhurried and bright
+                </div>
+              </div>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">Added from the style</span
+                  ><span class="sm ln">Change on the Style page</span>
+                </div>
+                <div class="add">
+                  <div class="sm">
+                    <span class="fa">The whole game</span><br />Small medieval folk group: lute,
+                    wooden recorder, fiddle, soft hand drum. Warm, close and acoustic, with a simple
+                    five-note tune coming back.
+                  </div>
+                </div>
+              </div>
+              <div class="cb">
+                <span class="bx o">&nbsp;</span>
+                <div>
+                  Add Act I's style to this track<br /><span
+                    class="sm fa"
+                    style="text-decoration: line-through"
+                    >homely and unhurried, late-day warmth</span
+                  >
+                </div>
+              </div>
+              <div class="g4">
+                <div class="f">
+                  <span class="lb">Kind</span>
+                  <div><span class="chn">Loop · set by the game</span></div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Length (m:ss)</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">1:30</div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Tempo in bpm</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">84</div>
+                </div>
+                <div class="f">
+                  <div class="hd"><span class="lb">Key</span><span class="sm fa"></span></div>
+                  <div class="in">D major</div>
+                </div>
+              </div>
+            </div>
+            <div class="wb">
+              <strong
+                >Changed since its take was chosen: Act I's style, “<mark
+                  >homely and unhurried, late-day warmth</mark
+                >” → none.</strong
+              >
+              <span class="mu sm"
+                >The game plays the chosen take until you choose another. Make more takes to hear it
+                without, or Accept to count the chosen take as up to date.</span
+              >
+              <div style="margin-top: 9px; color: #eceef3">
+                <span class="bt" style="">Accept</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Older takes</h2>
+          <p class="ux-cost">
+            a take not in the game says it is from an earlier style, beside today&#39;s “earlier
+            brief”; takes still being made when the style changes get it too
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music › Act I</div>
+            <h3>Village lane</h3>
+            <div class="pn">
+              <h4>Brief</h4>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">What it should sound like</span
+                  ><span class="sm fa">from the game</span>
+                </div>
+                <div class="in t">
+                  gentle recorder and fiddle, a walk in the morning, unhurried and bright
+                </div>
+              </div>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">Added from the style</span
+                  ><span class="sm ln">Change on the Style page</span>
+                </div>
+                <div class="add">
+                  <div class="sm">
+                    <span class="fa">The whole game</span><br />Small medieval folk group: lute,
+                    wooden recorder, fiddle, soft hand drum. Warm, close and acoustic, with a simple
+                    five-note tune coming back.
+                  </div>
+                </div>
+              </div>
+              <div class="cb">
+                <span class="bx">✓</span>
+                <div>
+                  Add Act I's style to this track<br /><span class="sm mu" style=""
+                    >homely and unhurried, late-day warmth</span
+                  >
+                </div>
+              </div>
+              <div class="g4">
+                <div class="f">
+                  <span class="lb">Kind</span>
+                  <div><span class="chn">Loop · set by the game</span></div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Length (m:ss)</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">1:30</div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Tempo in bpm</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">84</div>
+                </div>
+                <div class="f">
+                  <div class="hd"><span class="lb">Key</span><span class="sm fa"></span></div>
+                  <div class="in">D major</div>
+                </div>
+              </div>
+            </div>
+            <div class="pn">
+              <h4>Takes</h4>
+              <div style="display: flex; gap: 12px; flex-wrap: wrap">
+                <div class="in" style="flex: 1 1 200px">
+                  <div class="hd"><b>Take 4</b><span class="sm fa"></span></div>
+                  <div class="sm fa">Balanced</div>
+                  <div
+                    style="
+                      height: 26px;
+                      margin: 8px 0;
+                      border-radius: 6px;
+                      background: repeating-linear-gradient(
+                        90deg,
+                        #3a4152 0 3px,
+                        transparent 3px 6px
+                      );
+                    "
+                  ></div>
+                  <span class="bt" style="">Choose</span>
+                </div>
+                <div class="in" style="flex: 1 1 200px">
+                  <div class="hd"><b>Take 3</b><span class="sm fa">earlier style</span></div>
+                  <div class="sm fa">Balanced</div>
+                  <div
+                    style="
+                      height: 26px;
+                      margin: 8px 0;
+                      border-radius: 6px;
+                      background: repeating-linear-gradient(
+                        90deg,
+                        #3a4152 0 3px,
+                        transparent 3px 6px
+                      );
+                    "
+                  ></div>
+                  <span class="bt" style="">Choose</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Older in both</h2>
+          <p class="ux-cost">brief and style both changed since the take was made</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music › Act I</div>
+            <h3>Village lane</h3>
+            <div class="pn">
+              <h4>Brief</h4>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">What it should sound like</span
+                  ><span class="sm fa">from the game</span>
+                </div>
+                <div class="in t">
+                  gentle recorder and fiddle, a walk in the morning, unhurried and bright
+                </div>
+              </div>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">Added from the style</span
+                  ><span class="sm ln">Change on the Style page</span>
+                </div>
+                <div class="add">
+                  <div class="sm">
+                    <span class="fa">The whole game</span><br />Small medieval folk group: lute,
+                    wooden recorder, fiddle, soft hand drum. Warm, close and acoustic, with a simple
+                    five-note tune coming back.
+                  </div>
+                </div>
+              </div>
+              <div class="cb">
+                <span class="bx">✓</span>
+                <div>
+                  Add Act I's style to this track<br /><span class="sm mu" style=""
+                    >homely and unhurried, late-day warmth</span
+                  >
+                </div>
+              </div>
+              <div class="g4">
+                <div class="f">
+                  <span class="lb">Kind</span>
+                  <div><span class="chn">Loop · set by the game</span></div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Length (m:ss)</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">1:30</div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Tempo in bpm</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">84</div>
+                </div>
+                <div class="f">
+                  <div class="hd"><span class="lb">Key</span><span class="sm fa"></span></div>
+                  <div class="in">D major</div>
+                </div>
+              </div>
+            </div>
+            <div class="pn">
+              <h4>Takes</h4>
+              <div style="display: flex; gap: 12px; flex-wrap: wrap">
+                <div class="in" style="flex: 1 1 200px">
+                  <div class="hd"><b>Take 4</b><span class="sm fa"></span></div>
+                  <div class="sm fa">Balanced</div>
+                  <div
+                    style="
+                      height: 26px;
+                      margin: 8px 0;
+                      border-radius: 6px;
+                      background: repeating-linear-gradient(
+                        90deg,
+                        #3a4152 0 3px,
+                        transparent 3px 6px
+                      );
+                    "
+                  ></div>
+                  <span class="bt" style="">Choose</span>
+                </div>
+                <div class="in" style="flex: 1 1 200px">
+                  <div class="hd">
+                    <b>Take 3</b><span class="sm fa">earlier brief and style</span>
+                  </div>
+                  <div class="sm fa">Balanced</div>
+                  <div
+                    style="
+                      height: 26px;
+                      margin: 8px 0;
+                      border-radius: 6px;
+                      background: repeating-linear-gradient(
+                        90deg,
+                        #3a4152 0 3px,
+                        transparent 3px 6px
+                      );
+                    "
+                  ></div>
+                  <span class="bt" style="">Choose</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">A stinger</h2>
+          <p class="ux-cost">
+            the words for the whole game, and no tick box; an act with no words of its own looks the
+            same
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music › Stingers</div>
+            <h3>Victory</h3>
+            <div class="pn">
+              <h4>Brief</h4>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">What it should sound like</span
+                  ><span class="sm fa">from the game</span>
+                </div>
+                <div class="in t">short triumphant brass fanfare</div>
+              </div>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">Added from the style</span
+                  ><span class="sm ln">Change on the Style page</span>
+                </div>
+                <div class="add">
+                  <div class="sm">
+                    <span class="fa">The whole game</span><br />Small medieval folk group: lute,
+                    wooden recorder, fiddle, soft hand drum. Warm, close and acoustic, with a simple
+                    five-note tune coming back.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-7" aria-labelledby="ux-tab-7" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Only the act has words</h2>
+          <p class="ux-cost">nothing written for the whole game</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music › Act I</div>
+            <h3>Village lane</h3>
+            <div class="pn">
+              <h4>Brief</h4>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">What it should sound like</span
+                  ><span class="sm fa">from the game</span>
+                </div>
+                <div class="in t">
+                  gentle recorder and fiddle, a walk in the morning, unhurried and bright
+                </div>
+              </div>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">Added from the style</span
+                  ><span class="sm ln">Change on the Style page</span>
+                </div>
+              </div>
+              <div class="cb">
+                <span class="bx">✓</span>
+                <div>
+                  Add Act I's style to this track<br /><span class="sm mu" style=""
+                    >homely and unhurried, late-day warmth</span
+                  >
+                </div>
+              </div>
+              <div class="g4">
+                <div class="f">
+                  <span class="lb">Kind</span>
+                  <div><span class="chn">Loop · set by the game</span></div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Length (m:ss)</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">1:30</div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Tempo in bpm</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">84</div>
+                </div>
+                <div class="f">
+                  <div class="hd"><span class="lb">Key</span><span class="sm fa"></span></div>
+                  <div class="in">D major</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-8" aria-labelledby="ux-tab-8" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">No style</h2>
+          <p class="ux-cost">nothing is written for the game or this act</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music › Act I</div>
+            <h3>Village lane</h3>
+            <div class="pn">
+              <h4>Brief</h4>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">What it should sound like</span
+                  ><span class="sm fa">from the game</span>
+                </div>
+                <div class="in t">
+                  gentle recorder and fiddle, a walk in the morning, unhurried and bright
+                </div>
+              </div>
+              <div class="f">
+                <div class="hd"><span class="lb">Added from the style</span></div>
+                <span class="sm mu"
+                  >Nothing: there is no style yet.
+                  <span class="ln">Write one on the Style page</span></span
+                >
+              </div>
+              <div class="g4">
+                <div class="f">
+                  <span class="lb">Kind</span>
+                  <div><span class="chn">Loop · set by the game</span></div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Length (m:ss)</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">1:30</div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Tempo in bpm</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">84</div>
+                </div>
+                <div class="f">
+                  <div class="hd"><span class="lb">Key</span><span class="sm fa"></span></div>
+                  <div class="in">D major</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-9" aria-labelledby="ux-tab-9" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Can&#39;t read</h2>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music › Act I</div>
+            <h3>Village lane</h3>
+            <div class="pn">
+              <h4>Brief</h4>
+              <div class="f">
+                <div class="hd">
+                  <span class="lb">What it should sound like</span
+                  ><span class="sm fa">from the game</span>
+                </div>
+                <div class="in t">
+                  gentle recorder and fiddle, a walk in the morning, unhurried and bright
+                </div>
+              </div>
+              <div class="f">
+                <div class="hd"><span class="lb">Added from the style</span></div>
+                <span class="sm err"
+                  >The style cannot be read, so takes are made from the brief alone.
+                  <span class="ln">See the Style page</span></span
+                >
+              </div>
+              <div class="g4">
+                <div class="f">
+                  <span class="lb">Kind</span>
+                  <div><span class="chn">Loop · set by the game</span></div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Length (m:ss)</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">1:30</div>
+                </div>
+                <div class="f">
+                  <div class="hd">
+                    <span class="lb">Tempo in bpm</span><span class="sm fa"></span>
+                  </div>
+                  <div class="in">84</div>
+                </div>
+                <div class="f">
+                  <div class="hd"><span class="lb">Key</span><span class="sm fa"></span></div>
+                  <div class="in">D major</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>

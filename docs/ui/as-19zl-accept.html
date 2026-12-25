@@ -1,0 +1,574 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Does “Accept all 38” ask first? · One shared style for the music</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 Geist,
+          system-ui,
+          sans-serif;
+        padding: 22px 20px;
+        box-sizing: border-box;
+      }
+      .cs * {
+        box-sizing: border-box;
+      }
+      .cs h3 {
+        font-size: 28px;
+        line-height: 1.15;
+        margin: 4px 0 8px;
+        font-weight: 600;
+      }
+      .cs h4 {
+        font-size: 19px;
+        margin: 0;
+        font-weight: 600;
+      }
+      .cs .mu {
+        color: #a9b0bd;
+      }
+      .cs .fa {
+        color: #8a91a0;
+      }
+      .cs .sm {
+        font-size: 12.5px;
+      }
+      .cs .pn {
+        background: #10121a;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 18px;
+        padding: 20px;
+        margin-top: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .cs .hd {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .cs .lb {
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #8a91a0;
+      }
+      .cs .in {
+        border: 1px solid rgb(255 255 255/14%);
+        background: #0d0f14;
+        border-radius: 10px;
+        padding: 9px 11px;
+        font-size: 13.5px;
+        min-height: 38px;
+        width: 100%;
+      }
+      .cs .in.t {
+        min-height: 64px;
+      }
+      .cs .in.ph {
+        color: #737a89;
+      }
+      .cs .f {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .cs .rw {
+        display: grid;
+        grid-template-columns: 190px 1fr;
+        gap: 6px 16px;
+        align-items: center;
+        padding: 10px 0;
+        border-top: 1px solid #181b22;
+      }
+      .cs .rw.c3 {
+        grid-template-columns: 150px 1fr 190px;
+      }
+      .cs .bt {
+        display: inline-block;
+        border: 1px solid rgb(255 255 255/14%);
+        background: #191c24;
+        border-radius: 10px;
+        padding: 6px 13px;
+        font-weight: 600;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .cs .wb {
+        background: #2d2412;
+        border: 1px solid #ffc24b;
+        color: #ffc24b;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-top: 18px;
+      }
+      .cs .wb mark {
+        background: rgb(255 194 75/28%);
+        color: #ffe2a6;
+        border-radius: 3px;
+        padding: 0 2px;
+      }
+      .cs .wb .mu {
+        color: #c9b88f;
+      }
+      .cs .ln {
+        color: #ff9a6b;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .cs .chw {
+        background: #2d2412;
+        color: #ffc24b;
+        border-radius: 99px;
+        padding: 2px 9px;
+        font-size: 12px;
+        display: inline-block;
+      }
+      .cs .cho {
+        background: #10291f;
+        color: #5be3ae;
+        border-radius: 99px;
+        padding: 2px 9px;
+        font-size: 12px;
+        display: inline-block;
+      }
+      .cs .chn {
+        background: #1a1d26;
+        color: #a9b0bd;
+        border-radius: 99px;
+        padding: 2px 9px;
+        font-size: 12px;
+        display: inline-block;
+      }
+      .cs .err {
+        color: #ff94a8;
+      }
+      .cs .ok {
+        color: #3ddc97;
+        font-size: 13px;
+      }
+      .cs .cb {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .cs .bx {
+        flex: none;
+        width: 17px;
+        height: 17px;
+        border-radius: 4px;
+        background: #ff6b2c;
+        color: #1a0a02;
+        font-weight: 800;
+        font-size: 13px;
+        line-height: 17px;
+        text-align: center;
+        margin-top: 2px;
+      }
+      .cs .bx.o {
+        background: #0d0f14;
+        border: 1px solid #737a89;
+      }
+      .cs .add {
+        border-left: 2px solid rgb(255 255 255/14%);
+        padding-left: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .cs .g4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+      }
+      @media (max-width: 600px) {
+        .cs {
+          padding: 16px 12px;
+        }
+        .cs .rw,
+        .cs .rw.c3 {
+          grid-template-columns: 1fr;
+        }
+        .cs .g4 {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cs .pn {
+          padding: 15px;
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">One shared style for the music</div>
+        <h1 class="ux-heading">Does “Accept all 38” ask first?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Asks in place<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Straight away
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Asks in place<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">one more press</p>
+          <p class="ux-why">
+            Recommended: 38 marks go at once and cannot be brought back, so a slip should not do it
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music</div>
+            <h3>Style</h3>
+            <div class="mu">
+              Added to the brief of every track, stingers too, when its takes are made.
+            </div>
+            <div class="wb">
+              <strong>Accept all 38?</strong>
+              <span class="mu sm"
+                >They will count as made in this style, and nothing will mark them as older. The
+                music itself does not change. This cannot be undone.</span
+              >
+              <div class="sm mu" style="margin-top: 7px">
+                <span class="ln">Act I 16</span> · <span class="ln">Act II 19</span> ·
+                <span class="ln">Act III 2</span> · <span class="ln">Stingers 1</span>
+              </div>
+              <div
+                style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; color: #eceef3"
+              >
+                <span class="bt" style="">Accept 38 tracks</span
+                ><span class="bt" style="">Cancel</span>
+              </div>
+            </div>
+            <div class="pn">
+              <h4>The whole game</h4>
+              <div class="f">
+                <span class="lb">What it should sound like</span>
+                <div class="in t">
+                  Small medieval folk group: lute, wooden recorder, fiddle, soft hand drum. Warm,
+                  close and acoustic, with a simple five-note tune coming back.
+                </div>
+              </div>
+            </div>
+            <div class="pn" style="gap: 8px">
+              <h4>Added per act</h4>
+              <div class="mu sm">
+                Stingers belong to no act: they get the words for the whole game and nothing more.
+              </div>
+              <div>
+                <div class="rw">
+                  <div>Act I: The Lantern</div>
+                  <div class="in">homely and unhurried, late-day warmth</div>
+                </div>
+                <div class="rw">
+                  <div>Act II: The Road</div>
+                  <div class="in">grander, with brass and low strings</div>
+                </div>
+                <div class="rw">
+                  <div>Act III: The Crown</div>
+                  <div class="in">colder and sparser, a low drone under the lute</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Straight away</h2>
+          <p class="ux-cost">a slip of the hand clears every mark, for good</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music</div>
+            <h3>Style</h3>
+            <div class="mu">
+              Added to the brief of every track, stingers too, when its takes are made.
+            </div>
+            <div class="wb">
+              <strong>38 tracks play a take made before this style.</strong>
+              <span class="mu sm"
+                >The game keeps playing them. Make new takes to hear the style, or Accept to count
+                them as up to date.</span
+              >
+              <div class="sm mu" style="margin-top: 7px">
+                <span class="ln">Act I 16</span> · <span class="ln">Act II 19</span> ·
+                <span class="ln">Act III 2</span> · <span class="ln">Stingers 1</span>
+              </div>
+              <div
+                style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; color: #eceef3"
+              >
+                <span class="bt" style="">Accept all 38</span>
+              </div>
+            </div>
+            <div class="sm mu" style="margin: 14px 0 0">One press later:</div>
+            <div class="pn" style="margin-top: 6px">
+              <span class="ok">38 tracks now count as up to date with this style.</span>
+            </div>
+            <div class="pn">
+              <h4>The whole game</h4>
+              <div class="f">
+                <span class="lb">What it should sound like</span>
+                <div class="in t">
+                  Small medieval folk group: lute, wooden recorder, fiddle, soft hand drum. Warm,
+                  close and acoustic, with a simple five-note tune coming back.
+                </div>
+              </div>
+            </div>
+            <div class="pn" style="gap: 8px">
+              <h4>Added per act</h4>
+              <div class="mu sm">
+                Stingers belong to no act: they get the words for the whole game and nothing more.
+              </div>
+              <div>
+                <div class="rw">
+                  <div>Act I: The Lantern</div>
+                  <div class="in">homely and unhurried, late-day warmth</div>
+                </div>
+                <div class="rw">
+                  <div>Act II: The Road</div>
+                  <div class="in">grander, with brass and low strings</div>
+                </div>
+                <div class="rw">
+                  <div>Act III: The Crown</div>
+                  <div class="in">colder and sparser, a low drone under the lute</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
