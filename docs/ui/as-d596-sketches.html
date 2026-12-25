@@ -1,0 +1,310 @@
+<!doctype html>
+<!--
+  A starter sheet for one round of concept sketches (skills/agree-experience, "Sketching the idea
+  first"; the agreed look is docs/ui/cb-icwi-concept-sketches.html). Copy it to the scratchpad as
+  <id>-sketches-<round>.html, set TITLE and IDEAS, and replace each idea's draw function. Two to
+  four ideas, never one and never more. Set AGREED to the agreed idea's letter only for the copy
+  kept in docs/ui/: it circles that idea in red and writes "agreed" beside it.
+
+  The look is marker on a whiteboard: wobbly doubled strokes, a handwriting typeface, real words on
+  the screen, one blue accent plus hatched fill for what the idea is about, red notes and arrows in
+  the margin. Rectangles and words only; no styling, no exact sizes.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sketches, round 1 · Walk through an act place by place</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        margin: 0;
+        background: #fdfcf8;
+        font-family: system-ui, sans-serif;
+        color: #222;
+      }
+      header {
+        padding: 14px 20px;
+        border-bottom: 1px solid #ddd;
+        background: #fff;
+      }
+      h1 {
+        margin: 0;
+        font-size: 18px;
+      }
+      p {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: #555;
+      }
+      /* One idea above the other, each at full width, so a sheet reads on a narrow screen (cb-395b). */
+      main {
+        padding: 20px;
+        max-width: 900px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: #fffef9;
+        border: 1px solid #e6e2d6;
+        border-radius: 4px;
+      }
+    </style>
+    <script>
+      // The hand-drawn helper. Every stroke is drawn twice with a little jitter; the seed is fixed so a
+      // sheet looks the same each time it is opened.
+      const BLUE = '#1971c2',
+        RED = '#c92a2a',
+        INK = '#1e1e1e'
+      function Sketch(svg, o) {
+        this.svg = svg
+        this.o = Object.assign(
+          { stroke: INK, w: 2.4, jit: 1.4, double: true, font: "'Caveat', cursive" },
+          o || {},
+        )
+        this.seed = 7
+      }
+      Sketch.prototype.r = function () {
+        this.seed = (this.seed * 9301 + 49297) % 233280
+        return this.seed / 233280 - 0.5
+      }
+      Sketch.prototype.add = function (tag, attrs, text) {
+        const e = document.createElementNS('http://www.w3.org/2000/svg', tag)
+        for (const k in attrs) e.setAttribute(k, attrs[k])
+        if (text) e.textContent = text
+        this.svg.appendChild(e)
+        return e
+      }
+      Sketch.prototype.line = function (x1, y1, x2, y2, o) {
+        o = Object.assign({}, this.o, o || {})
+        for (let p = 0; p < (o.double ? 2 : 1); p++) {
+          const j = o.jit,
+            mx = (x1 + x2) / 2 + this.r() * j * 2,
+            my = (y1 + y2) / 2 + this.r() * j * 2
+          this.add('path', {
+            d: `M${x1 + this.r() * j},${y1 + this.r() * j} Q${mx},${my} ${x2 + this.r() * j},${y2 + this.r() * j}`,
+            fill: 'none',
+            stroke: o.stroke,
+            'stroke-width': o.w * (p ? 0.7 : 1),
+            'stroke-linecap': 'round',
+            opacity: p ? 0.6 : 1,
+          })
+        }
+      }
+      Sketch.prototype.rect = function (x, y, w, h, o) {
+        this.line(x, y, x + w, y, o)
+        this.line(x + w, y, x + w, y + h, o)
+        this.line(x + w, y + h, x, y + h, o)
+        this.line(x, y + h, x, y, o)
+      }
+      Sketch.prototype.hachure = function (x, y, w, h, color, gap) {
+        gap = gap || 8
+        for (let i = -h; i < w; i += gap) {
+          const ax = Math.max(x, x + i),
+            ay = y + Math.max(0, -i),
+            bx = Math.min(x + w, x + i + h),
+            by = y + Math.min(h, w - i)
+          this.line(ax, ay, bx, by, { stroke: color || BLUE, w: 1.3, double: false, jit: 0.8 })
+        }
+      }
+      Sketch.prototype.text = function (x, y, s, o) {
+        o = Object.assign({ size: 22, fill: this.o.stroke, anchor: 'start' }, o || {})
+        this.add(
+          'text',
+          {
+            x,
+            y,
+            'font-family': this.o.font,
+            'font-size': o.size,
+            fill: o.fill,
+            'text-anchor': o.anchor,
+          },
+          s,
+        )
+      }
+      Sketch.prototype.arrow = function (x1, y1, x2, y2, o) {
+        this.line(x1, y1, x2, y2, o)
+        const a = Math.atan2(y2 - y1, x2 - x1)
+        this.line(x2, y2, x2 - 12 * Math.cos(a - 0.5), y2 - 12 * Math.sin(a - 0.5), o)
+        this.line(x2, y2, x2 - 12 * Math.cos(a + 0.5), y2 - 12 * Math.sin(a + 0.5), o)
+      }
+      Sketch.prototype.note = function (x, y, s) {
+        this.text(x, y, s, { fill: RED })
+      }
+      // A loose hand-drawn loop, squarish so it takes in a box's corners: the kept sheet's mark on the agreed idea.
+      Sketch.prototype.ring = function (cx, cy, rx, ry) {
+        const f = (t) => Math.sign(t) * Math.pow(Math.abs(t), 0.3)
+        let d = ''
+        for (let a = 0; a <= 6.75; a += 0.12) {
+          const k = 1 + this.r() * 0.025 + (a > 6.3 ? 0.04 : 0)
+          d +=
+            (a ? ' L' : 'M') + (cx + rx * k * f(Math.cos(a))) + ',' + (cy + ry * k * f(Math.sin(a)))
+        }
+        this.add('path', {
+          d,
+          fill: 'none',
+          stroke: RED,
+          'stroke-width': 3,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        })
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1 id="title"></h1>
+      <p>Rough sketches of the idea. Which idea do we build on?</p>
+    </header>
+    <main id="sheet"></main>
+    <script>
+      // ---- Edit from here --------------------------------------------------------------------------
+      const TITLE = 'Walk through an act place by place'
+      const AGREED = 'A'
+      const IDEAS = [
+        {
+          letter: 'A',
+          name: 'one big picture, neighbours in a strip',
+          cost: 'the links and lines sit in a bar, not a roomy panel',
+          draw(s) {
+            s.rect(10, 10, 520, 340)
+            s.line(100, 10, 100, 350)
+            s.text(20, 36, 'Narration', { size: 17 })
+            s.text(20, 60, 'Music', { size: 17 })
+            s.text(20, 84, 'Images', { size: 17 })
+            s.text(20, 108, 'Scenes', { size: 17 })
+            s.text(20, 140, 'Walk', { size: 21, fill: BLUE })
+            s.text(30, 162, 'Act I', { size: 17, fill: BLUE })
+            s.text(30, 182, 'Act II', { size: 17 })
+            s.text(114, 34, 'Forest Path', { size: 24 })
+            s.text(516, 34, '5 of 16', { size: 18, anchor: 'end' })
+            s.rect(114, 44, 402, 178)
+            s.hachure(114, 44, 402, 178, BLUE, 16)
+            s.text(315, 140, 'the picture, as in the game', { size: 24, anchor: 'middle' })
+            s.text(116, 246, '■ playing: music + effects', { size: 18 })
+            s.text(330, 246, '▶ hear a line', { size: 18 })
+            s.text(116, 268, 'fix:  Image   Music   Scene', { size: 18, fill: BLUE })
+            const n = ['Coop', 'Cottage', 'Forest', 'Store', 'Glade']
+            n.forEach((t, i) => {
+              const o = i === 2 ? { stroke: BLUE, w: 4 } : {}
+              s.rect(114 + i * 82, 280, 74, 44, o)
+              s.text(151 + i * 82, 341, t, {
+                size: 16,
+                anchor: 'middle',
+                fill: i === 2 ? BLUE : INK,
+              })
+            })
+            s.note(548, 120, '← → steps,')
+            s.note(548, 144, 'sound follows')
+            s.note(548, 300, 'neighbours')
+            s.note(548, 324, 'side by side')
+          },
+        },
+        {
+          letter: 'B',
+          name: 'list of places, one open beside it',
+          cost: 'the picture is about half the size; neighbours are only names',
+          draw(s) {
+            s.rect(10, 10, 520, 340)
+            s.line(100, 10, 100, 350)
+            s.text(20, 36, 'Narration', { size: 17 })
+            s.text(20, 60, 'Music', { size: 17 })
+            s.text(20, 84, 'Images', { size: 17 })
+            s.text(20, 108, 'Scenes', { size: 17 })
+            s.text(20, 140, 'Walk', { size: 21, fill: BLUE })
+            s.line(218, 10, 218, 350)
+            ;[
+              'Chicken Coop',
+              'Cottage',
+              'Forest Path',
+              'Store',
+              'Glade',
+              'Mira’s Hut',
+              'Old Mill',
+            ].forEach((t, i) => {
+              if (i === 2) s.hachure(106, 104, 106, 28, BLUE)
+              s.text(112, 48 + i * 38, t, { size: 18 })
+            })
+            s.text(232, 38, 'Forest Path', { size: 24 })
+            s.rect(232, 50, 284, 140)
+            s.hachure(232, 50, 284, 140, BLUE, 16)
+            s.text(374, 126, 'the picture', { size: 22, anchor: 'middle' })
+            ;['Picture', 'Music   ■', 'Scene mix   ■', 'A line   ▶'].forEach((t, i) => {
+              s.line(232, 204 + i * 35, 516, 204 + i * 35)
+              s.text(236, 228 + i * 35, t, { size: 19 })
+              s.text(512, 228 + i * 35, 'open its page →', { size: 17, fill: BLUE, anchor: 'end' })
+            })
+            s.note(548, 110, 'like today’s')
+            s.note(548, 134, 'Scenes page')
+          },
+        },
+        {
+          letter: 'C',
+          name: 'every place down one long page',
+          cost: 'no picture is big, and it is easy to skim without listening',
+          draw(s) {
+            s.rect(10, 10, 520, 340)
+            s.line(100, 10, 100, 350)
+            s.text(20, 36, 'Narration', { size: 17 })
+            s.text(20, 60, 'Music', { size: 17 })
+            s.text(20, 84, 'Images', { size: 17 })
+            s.text(20, 108, 'Scenes', { size: 17 })
+            s.text(20, 140, 'Walk', { size: 21, fill: BLUE })
+            s.rect(116, 18, 190, 84)
+            s.text(211, 66, 'Cottage', { anchor: 'middle' })
+            s.text(322, 50, '▶ sound', { size: 18 })
+            s.text(322, 76, '▶ a line', { size: 18 })
+            s.rect(110, 116, 410, 118, { stroke: BLUE, w: 4 })
+            s.rect(120, 124, 196, 100)
+            s.hachure(120, 124, 196, 100, BLUE, 16)
+            s.text(218, 180, 'Forest Path', { anchor: 'middle' })
+            s.text(330, 152, '■ playing', { size: 20, fill: BLUE })
+            s.text(330, 178, '▶ a line', { size: 18 })
+            s.text(330, 206, 'Image · Music · Scene', { size: 18, fill: BLUE })
+            s.rect(116, 250, 190, 84)
+            s.text(211, 298, 'Store', { anchor: 'middle' })
+            s.text(322, 282, '▶ sound', { size: 18 })
+            s.text(322, 308, '▶ a line', { size: 18 })
+            s.note(548, 170, 'the middle')
+            s.note(548, 194, 'one plays')
+          },
+        },
+      ]
+      // ---- to here ---------------------------------------------------------------------------------
+
+      document.getElementById('title').textContent = TITLE
+      ;(function () {
+        // Each idea gets its own SVG, stacked down the page.
+        const sheet = document.getElementById('sheet'),
+          x = 30,
+          scale = 0.7,
+          w = 520,
+          h = 390
+        IDEAS.forEach((idea) => {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+          svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
+          sheet.appendChild(svg)
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+          g.setAttribute('transform', `translate(${x},28) scale(${scale})`)
+          svg.appendChild(g)
+          idea.draw(new Sketch(g))
+          const s = new Sketch(svg)
+          s.text(x + 5, 308, `${idea.letter} — ${idea.name}`, { size: 24 })
+          s.text(x + 5, 333, idea.cost, { size: 20, fill: '#666' })
+          if (AGREED === idea.letter) {
+            s.ring(x + 190, 184, 214, 176)
+            s.text(x + 330, 378, 'agreed', { size: 26, fill: RED })
+          }
+        })
+      })()
+    </script>
+  </body>
+</html>
