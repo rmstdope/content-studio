@@ -81,7 +81,8 @@ export function WalkPage({
   summary: ProjectSummary
 }) {
   const name = shortTitle(act.title)
-  const places = act.state === 'invalid' ? [] : walkPlaces(act)
+  // A list the game has not written (or cannot be read) is no list: music stands in only for an empty one.
+  const places = act.state === 'ok' ? walkPlaces(act) : []
   if (places.length === 0) {
     const state =
       act.state === 'invalid' ? 'invalid' : act.state === 'missing' ? 'missing' : 'empty'
@@ -196,7 +197,7 @@ function Walk({
   })
   const pager = pagerFor(places, place.id, step)
   const music = sound.music
-  const track = act.tracks.find((t) => t.id === music.track)
+  const track = shown.act.tracks.find((t) => t.id === music.track)
   const effectCount = sound.effects.length
   const failedEffects = sound.effects.filter((_, i) => {
     const url = heard.rows[i]?.url
@@ -205,8 +206,8 @@ function Walk({
   const musicFailed = heard.music.url !== null && play.failed.has(heard.music.url)
   const shownLine = clip.playing !== null ? lastLine : nextLine(offered.lines.length, lastLine)
   const line = shownLine === null ? null : offered.lines[shownLine]
-  const imageHref = imageRow
-    ? routeHref({ view: 'images', page: 'image', image: imageRow.id, from: act.id })
+  const imageHref = shown.imageRow
+    ? routeHref({ view: 'images', page: 'image', image: shown.imageRow.id, from: act.id })
     : null
 
   return (
@@ -261,11 +262,11 @@ function Walk({
             {imageHref ? <a href={imageHref}>Picture</a> : 'Picture'}
           </span>
           <span className="walk-value">
-            {!imageRow
+            {!shown.imageRow
               ? WALK.notInList
-              : imageRow.chosen.known && imageRow.chosen.take === null
+              : shown.imageRow.chosen.known && shown.imageRow.chosen.take === null
                 ? WALK.noneChosen
-                : imageRow.title}
+                : shown.imageRow.title}
           </span>
         </div>
         <div className="walk-item">

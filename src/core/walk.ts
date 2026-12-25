@@ -63,6 +63,12 @@ export function effectsText(count: number, silent: number): string {
   return `${effects}, ${count === 1 ? 'silent' : count === 2 ? 'both silent' : 'all silent'}`
 }
 
+/** Whether `text` holds `words` as whole words (both squashed). */
+function hasWords(text: string, words: string): boolean {
+  const escaped = words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}($|[^\\p{L}\\p{N}])`, 'u').test(text)
+}
+
 const squash = (text: string) => text.toLowerCase().replace(/\s+/g, ' ')
 
 /**
@@ -75,7 +81,7 @@ export function linesNaming(
 ): { named: boolean; lines: WalkLine[] } {
   const recorded = lines.filter((line) => line.file !== null)
   const wanted = squash(name).trim()
-  const named = recorded.filter((line) => wanted !== '' && squash(line.text).includes(wanted))
+  const named = recorded.filter((line) => wanted !== '' && hasWords(squash(line.text), wanted))
   return named.length > 0 ? { named: true, lines: named } : { named: false, lines: recorded }
 }
 

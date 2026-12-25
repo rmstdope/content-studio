@@ -2694,7 +2694,7 @@ writes nothing: no route, no file, no setting of its own. The route's place and 
 of its saved state, so a reload or Back returns to the same place, silent.
 
 - **Places** (`walkPlaces` in `core/walk.ts`): the act's scenes in the order the game's list gives;
-  when the game names none, the act's music list (a place made from a track has a scene of just that
+  when the game's list is read and empty, the act's music list (a list not yet written, or unreadable, is the page's "no places" state, not a music walk) (a place made from a track has a scene of just that
   music, `WalkPlace.sound`, and no Scene link). Portraits, items, spells, the title screen and the
   opening music are not places. A place with something missing stays.
 - **Picture**: the place's image is the act's image with the scene's id. `WalkStage` shows the chosen
@@ -2708,7 +2708,8 @@ of its saved state, so a reload or Back returns to the same place, silent.
   place stepped to is handed to the running playback (`update`), which fades its music in over the
   last and swaps the effects. What the page shows and plays is held at the place's first render
   (`useHeldAt`), so a change in the studio meanwhile appears at the next step and never cuts a sound.
-  Leaving the page stops all sound.
+  Leaving the page stops all sound. A step is an edit of the running scene, so an effect row
+  identical in two neighbouring places goes on rather than starting again.
 - **Lines**: the game does not say where a line is spoken, so a place offers the act's recorded lines
   whose text contains the place's name (`linesNaming`); with none, the act's other recorded lines,
   said so. Each press plays the next, after the last the first (`nextLine`), through `useClipPlayer`,

@@ -79,6 +79,11 @@ describe('linesNaming', () => {
     })
   })
 
+  it('matches whole words only', () => {
+    const lines = [line('1', 'A long hallway.'), line('2', 'The hall, at last.')]
+    expect(linesNaming('Hall', lines)).toEqual({ named: true, lines: [lines[1]!] })
+  })
+
   it('falls back to the other recorded lines and says so', () => {
     const lines = [line('1', 'Hello.'), line('2', 'Bye.', null)]
     expect(linesNaming('Cellar', lines)).toEqual({ named: false, lines: [lines[0]!] })

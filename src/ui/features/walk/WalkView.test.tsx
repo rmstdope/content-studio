@@ -125,7 +125,7 @@ const chapel = { id: 'act1-chapel', title: 'Village chapel', states: [], trigger
 
 function summary(
   state: 'ok' | 'missing' | 'invalid' | 'empty' = 'ok',
-  tracks = state === 'ok' || state === 'empty',
+  tracks = state !== 'invalid',
 ): ProjectSummary {
   const scenes = summarizeScenes({
     acts: [
@@ -337,6 +337,20 @@ describe('the sound', () => {
   })
 })
 
+describe('stepping while playing', () => {
+  it('loads and plays the next place’s sound', async () => {
+    const { show } = render(at('act1-store'))
+    press(' ')
+    await flush()
+    await flush()
+    const before = starts.length
+    show(at('act1-forest'))
+    await flush()
+    await flush()
+    expect(starts.length).toBeGreaterThan(before)
+  })
+})
+
 describe('the lines', () => {
   const rec = (key: string, text: string, file: string | null = `${key}.mp3`) => ({
     key,
@@ -385,6 +399,7 @@ describe('the lines', () => {
 
 describe('an act with no places', () => {
   it('says the game has not listed them, and links to the Scenes page', () => {
+    // The act has music, but a scene list not yet written is not an empty one: no music stands in.
     const { page } = render({ view: 'walk', page: 'act', part: 'act1' }, summary('missing'))
     expect(text(page.querySelector('.scene-notice strong'))).toBe(
       'The game hasn’t listed its places in Act I yet.',
