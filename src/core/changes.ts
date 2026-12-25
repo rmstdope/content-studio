@@ -4,6 +4,7 @@ import {
   IMAGES_EDITS_FILE,
   IMAGES_LOCK_FILE,
   MUSIC_EDITS_FILE,
+  MUSIC_STYLE_FILE,
   MUSIC_LOCK_FILE,
   narrationFile,
   partPathFor,
@@ -25,7 +26,7 @@ export interface Change {
 export type FileRole = 'dialog' | 'cues' | 'lock' | 'manifest'
 
 /** What a music file is for: the game's list of tracks, the studio's briefs, the lock or the manifest. */
-export type MusicFileRole = 'list' | 'briefs' | 'lock' | 'manifest'
+export type MusicFileRole = 'list' | 'briefs' | 'style' | 'lock' | 'manifest'
 
 /** The music files' changes: its files one by one, its clips counted. */
 export interface MusicChanges {
@@ -121,6 +122,7 @@ export function projectPaths(project: Project, projectPath: string): ProjectPath
               ? []
               : [[normal(music.from.shared), 'list'] as [string, MusicFileRole]]),
             [MUSIC_EDITS_FILE, 'briefs'],
+            [MUSIC_STYLE_FILE, 'style'],
             [MUSIC_LOCK_FILE, 'lock'],
             [normal(music.manifest), 'manifest'],
           ]),

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { TakeInputs } from './musicTake'
+import { StyleWordsSchema } from './musicStyle'
 import type { TrackRow } from './music'
 import { changedAdviceText, lengthsText, type Change } from './whatChanged'
 
@@ -14,6 +15,7 @@ const LockInputsSchema = z
     seconds: z.number(),
     bpm: z.number().nullable(),
     key: z.string().nullable(),
+    style: StyleWordsSchema.optional(),
   })
   .transform(({ text, ...rest }): TakeInputs => ({ brief: text, ...rest }))
 
@@ -22,7 +24,7 @@ const SHARED_LIST = 'shared'
 
 /** One track in the music lock: the take the game plays, and what it was made from. */
 export const LockEntrySchema = z.object({
-  /** A hash of what went into the take (brief, kind, seconds, bpm, key). */
+  /** A hash of what went into the take (brief, kind, seconds, bpm, key, style). */
   fp: z.string(),
   model: z.string(),
   /** The seed the take was made from; absent when its model takes none. */
@@ -83,16 +85,27 @@ export type MusicManifest = z.infer<typeof MusicManifestSchema>
 export type TrackStatus = 'not-chosen' | 'chosen' | 'changed' | 'missing' | 'unknown'
 
 /** What can have changed since a take was chosen. */
-export type ChangedField = 'brief' | 'length' | 'tempo' | 'key'
+export type ChangedField = 'brief' | 'length' | 'tempo' | 'key' | 'style' | 'act style'
 
-/** What differs between the chosen take's own inputs and the track's now, in a fixed order. */
-export function changedFields(lock: LockEntry, now: TakeInputs): ChangedField[] {
+/**
+ * What differs between the chosen take's own inputs and the track's now, in a fixed order. The
+ * style words are left out with `compareStyle` false, while the style cannot be read.
+ */
+export function changedFields(
+  lock: LockEntry,
+  now: TakeInputs,
+  compareStyle = true,
+): ChangedField[] {
   const then = lock.inputs
   const changed: ChangedField[] = []
   if (then.brief !== now.brief) changed.push('brief')
   if (then.seconds !== now.seconds) changed.push('length')
   if (then.bpm !== now.bpm) changed.push('tempo')
   if (then.key !== now.key) changed.push('key')
+  if (compareStyle) {
+    if ((then.style?.game ?? '') !== (now.style?.game ?? '')) changed.push('style')
+    if ((then.style?.act ?? '') !== (now.style?.act ?? '')) changed.push('act style')
+  }
   return changed
 }
 
@@ -101,15 +114,17 @@ export function trackStatus({
   lock,
   current,
   fileExists,
+  compareStyle = true,
 }: {
   lock: LockEntry | undefined
   current: TakeInputs
   fileExists: boolean
+  compareStyle?: boolean
 }): TrackStatus {
   if (!lock) return 'not-chosen'
   // The file is the more urgent fact: the game has nothing to play.
   if (!fileExists) return 'missing'
-  return changedFields(lock, current).length ? 'changed' : 'chosen'
+  return changedFields(lock, current, compareStyle).length ? 'changed' : 'chosen'
 }
 
 const NAMES: Record<ChangedField, string> = {
@@ -117,6 +132,8 @@ const NAMES: Record<ChangedField, string> = {
   length: 'the length',
   tempo: 'the tempo',
   key: 'the key',
+  style: 'the music style',
+  'act style': 'the act’s style',
 }
 
 /**
@@ -146,11 +163,19 @@ export function lengthText(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
-/** What `changedFields` names, each with its old and new value, in the same order. */
-export function trackChanges(lock: LockEntry, now: TakeInputs): Change[] {
+/**
+ * What `changedFields` names, each with its old and new value, in the same order. `act` is the
+ * short name of the track's act ("Act I"), for a change of its style.
+ */
+export function trackChanges(
+  lock: LockEntry,
+  now: TakeInputs,
+  act = 'the act',
+  compareStyle = true,
+): Change[] {
   const then = lock.inputs
-  return changedFields(lock, now).map((field): Change => {
-    const name = NAMES[field]
+  return changedFields(lock, now, compareStyle).map((field): Change => {
+    const name = field === 'act style' ? `${act}'s style` : NAMES[field]
     switch (field) {
       case 'brief':
         return { name, was: then.brief, now: now.brief, wording: true }
@@ -164,13 +189,28 @@ export function trackChanges(lock: LockEntry, now: TakeInputs): Change[] {
         }
       case 'key':
         return { name, was: then.key ?? 'none', now: now.key ?? 'none' }
+      case 'style':
+        return { name, was: then.style?.game ?? '', now: now.style?.game ?? '', wording: true }
+      case 'act style':
+        return { name, was: then.style?.act ?? '', now: now.style?.act ?? '', wording: true }
     }
   })
 }
 
-/** The rest of that box: what the game plays meanwhile, and what to do. */
-export function changedAdvice(fields: ChangedField[]): string {
-  const names: string[] = fields.map((field) => NAMES[field].replace('the ', ''))
+/**
+ * The rest of that box: what the game plays meanwhile, and what to do. With `changes` (the box's
+ * own) an act is named, and style words only taken away are heard "without".
+ */
+export function changedAdvice(fields: ChangedField[], changes: Change[] = []): string {
+  const without =
+    changes.length > 0 &&
+    fields.every((field) => field === 'style' || field === 'act style') &&
+    changes.every((change) => 'now' in change && change.now === '')
+  if (without) return changedAdviceText(null, true)
+  const named = changes.flatMap((change) => ('name' in change ? [change.name] : []))
+  const names = (named.length ? named : fields.map((field) => NAMES[field])).map((name) =>
+    name.replace(/^the /, ''),
+  )
   const heard =
     names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : (names[0] ?? '')
   return changedAdviceText(heard, acceptable(fields))

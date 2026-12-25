@@ -8,10 +8,17 @@ import {
   type MusicListState,
   type MusicSummary,
 } from '../core/music'
+import { MusicStyleSchema, type MusicStyle } from '../core/musicStyle'
 import { lstat, realpath } from 'node:fs/promises'
 import { relative, isAbsolute } from 'node:path'
 import { resolveInRoot } from '../core/paths'
-import { MUSIC_EDITS_FILE, partPathFor, type Problem, type Project } from '../core/project'
+import {
+  MUSIC_EDITS_FILE,
+  MUSIC_STYLE_FILE,
+  partPathFor,
+  type Problem,
+  type Project,
+} from '../core/project'
 import { readResource } from './files'
 import { readChosen } from './musicClips'
 
@@ -62,9 +69,21 @@ export async function readMusic(
   const briefs = await readResource(root, MUSIC_EDITS_FILE, BriefsSchema, problems)
   const shown: Briefs = briefs === 'missing' || briefs === 'invalid' ? {} : briefs
   const gameFiles = await presentGameFiles(root, lists)
-  const summary = summarizeMusic(lists, shown, await readChosen(root, music, problems), gameFiles)
+  const summary = summarizeMusic(
+    lists,
+    shown,
+    await readChosen(root, music, problems),
+    gameFiles,
+    await readStyle(root, problems),
+  )
   problems.push(...summary.problems)
   return summary.music
+}
+
+/** The music style: empty when there is none yet, null when its file cannot be read. */
+export async function readStyle(root: string, problems: Problem[]): Promise<MusicStyle | null> {
+  const read = await readResource(root, MUSIC_STYLE_FILE, MusicStyleSchema, problems)
+  return read === 'invalid' ? null : read === 'missing' ? { acts: {} } : read
 }
 
 /** One track list as `MusicListState`. */

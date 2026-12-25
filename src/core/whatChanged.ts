@@ -226,13 +226,14 @@ export function changedPieces(changes: Change[]): Piece[] {
 
 /**
  * The advice of that box: what the game plays meanwhile, and what to do. `heard` is what the new
- * takes will have changed ("brief and tempo"), `acceptable` whether Accept is offered.
+ * takes will have changed ("brief and tempo"), null when something was only taken away;
+ * `acceptable` whether Accept is offered.
  */
-export function changedAdviceText(heard: string, acceptable: boolean): string {
+export function changedAdviceText(heard: string | null, acceptable: boolean): string {
   const then = acceptable
     ? ', or Accept to count the chosen take as up to date.'
     : '. A changed length needs a new take.'
-  return `The game plays the chosen take until you choose another. Make more takes to hear the new ${heard}${then}`
+  return `The game plays the chosen take until you choose another. Make more takes to hear ${heard === null ? 'it without' : `the new ${heard}`}${then}`
 }
 
 /**

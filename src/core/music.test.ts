@@ -3,6 +3,7 @@ import {
   BriefChangeBody,
   BriefsSchema,
   LoopListSchema,
+  applyActStyle,
   applyBriefChange,
   fieldSource,
   formatBriefs,
@@ -589,5 +590,92 @@ describe('orphans', () => {
       {},
     ).music
     expect(staleIds(repeated, ['old'], [])).toEqual([])
+  })
+})
+
+describe('the music style on the rows', () => {
+  const style = { game: 'folk', acts: { act1: 'homely' } }
+  const lists = [list('act1', [track('walk')], { title: 'Act I: The Lantern' })]
+  const chosenAs = (words?: { game: string; act: string }): Record<string, ChosenState> => ({
+    walk: {
+      lock: {
+        fp: '0123456789abcdef',
+        model: MUSIC_MODEL,
+        list: 'act1',
+        take: 1,
+        inputs: {
+          brief: 'walk brief',
+          kind: 'loop',
+          seconds: 80,
+          bpm: null,
+          key: null,
+          ...(words && { style: words }),
+        },
+        at: '2026-11-02T10:00:00.000Z',
+      },
+      fileExists: true,
+    },
+  })
+  const rowFor = (
+    words: Parameters<typeof chosenAs>[0],
+    over: Parameters<typeof summarizeMusic>[1] = {},
+    read: Parameters<typeof summarizeMusic>[4] = style,
+  ) =>
+    summarizeMusic(lists, over, { read: true, entries: chosenAs(words) }, {}, read).music.lists[0]!
+      .tracks[0]!
+
+  it('gives each row the words it would be made from', () => {
+    expect(rowFor(undefined).style).toEqual({
+      game: 'folk',
+      act: 'homely',
+      actWords: 'homely',
+      actOn: true,
+      readable: true,
+    })
+  })
+
+  it('marks a take made from other words, naming the act', () => {
+    const row = rowFor({ game: 'folk', act: 'old' })
+    expect(row.status).toBe('changed')
+    expect(row.changed).toEqual(['act style'])
+    expect(row.changes).toEqual([
+      { name: "Act I's style", was: 'old', now: 'homely', wording: true },
+    ])
+  })
+
+  it('leaves the act’s words out of a track that says so', () => {
+    const row = rowFor({ game: 'folk', act: '' }, { walk: { actStyle: false } })
+    expect(row.status).toBe('chosen')
+    expect(row.style).toMatchObject({ act: '', actWords: 'homely', actOn: false })
+  })
+
+  it('marks nothing for the style while it cannot be read', () => {
+    const row = rowFor({ game: 'x', act: 'y' }, {}, null)
+    expect(row.status).toBe('chosen')
+    expect(row.style).toMatchObject({ readable: false, game: '', act: '' })
+  })
+
+  it('says what the Style page shows', () => {
+    const { music } = summarizeMusic(lists, {}, LOCK_UNREAD, {}, style)
+    expect(music.style).toEqual({
+      game: 'folk',
+      acts: [{ id: 'act1', title: 'Act I: The Lantern', words: 'homely' }],
+      readable: true,
+      lockRead: false,
+    })
+  })
+
+  it('keeps the act’s tick through another change of the track, and only the unticked one', () => {
+    const next = applyBriefChange({ walk: { actStyle: false } }, 'walk', 'seconds', 90, {
+      brief: 'walk brief',
+      seconds: 80,
+      bpm: null,
+      key: null,
+    })
+    expect(next.walk).toEqual({ seconds: 90, actStyle: false })
+    expect(applyActStyle(next, 'walk', true).walk).toEqual({ seconds: 90 })
+    expect(applyActStyle({}, 'walk', false)).toEqual({ walk: { actStyle: false } })
+    expect(applyActStyle({ walk: { actStyle: false } }, 'walk', true)).toEqual({})
+    expect(BriefsSchema.safeParse({ walk: { actStyle: true } }).success).toBe(false)
   })
 })

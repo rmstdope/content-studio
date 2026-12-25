@@ -8,6 +8,7 @@ import {
   type MusicModelId,
 } from './musicModels'
 import { FadesSchema, type Fades } from './fades'
+import { StyleWordsSchema } from './musicStyle'
 import { CLOSENESS, LikeSchema, type LikeView } from './moreLike'
 import { alignedLoopCut } from './musicBeat'
 import { MeasureSchema, type MeasureView } from './musicMeasure'
@@ -276,6 +277,8 @@ export const TakeInputsSchema = z.object({
   seconds: z.number(),
   bpm: z.number().nullable(),
   key: z.string().nullable(),
+  /** The style words it was made from; absent for a take made without a style. */
+  style: StyleWordsSchema.optional(),
 })
 
 /** What a take was made from. */

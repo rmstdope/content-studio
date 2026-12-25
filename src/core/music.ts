@@ -8,6 +8,8 @@ import {
   type LockEntry,
   type TrackStatus,
 } from './musicChoose'
+import { styleWordsFor, type MusicStyle } from './musicStyle'
+import { shortTitle } from './title'
 import { lockEntry, type LockRead } from './lockRead'
 import type { Problem } from './project'
 
@@ -75,6 +77,8 @@ const BriefChange = z
     seconds: z.number().int().positive().optional(),
     bpm: z.number().int().min(30).max(300).nullable().optional(),
     key: z.string().min(1).nullable().optional(),
+    /** Present only when the act's style is left out of this track. */
+    actStyle: z.literal(false).optional(),
   })
   .superRefine((change, context) => {
     if (change.text !== undefined && change.gameWas === undefined) {
@@ -105,6 +109,8 @@ export interface BriefEdit {
   seconds?: number
   bpm?: number | null
   key?: string | null
+  /** False when the act's style is left out of this track. */
+  actStyle?: false
 }
 
 /** `content-studio/music/edits.json`: the studio's changes to the game's tracks, by track id. */
@@ -186,10 +192,36 @@ export interface TrackRow {
   changes: Change[]
   /** When the take was chosen (ISO time); null when none is. */
   chosenAt: string | null
+  /** The music style as this track is made with it; absent when the summary was not given one. */
+  style?: TrackStyle
   /** What the play button plays now. */
   current: CurrentMusic
   /** The music file the game itself plays for the track, whatever is chosen; null when it names none. */
   gameFile: { file: string; exists: boolean } | null
+}
+
+/** The words of the music style one track is made with. */
+export interface TrackStyle {
+  /** The words for the whole game it gets; empty for none. */
+  game: string
+  /** The act's words it gets; empty for none, for a stinger and when left out. */
+  act: string
+  /** The act's words, whether or not this loop takes them; empty for a stinger. */
+  actWords: string
+  /** Whether the act's words are added to this loop. */
+  actOn: boolean
+  /** False while the style file cannot be read: takes are made from the brief alone. */
+  readable: boolean
+}
+
+/** The music style as the Style page shows it. */
+export interface MusicStyleSummary {
+  game: string
+  /** Every act with loops, in order, with its words; empty for none. */
+  acts: { id: string; title: string; words: string }[]
+  readable: boolean
+  /** False while the lock cannot be read: which tracks were made in this style is not known. */
+  lockRead: boolean
 }
 
 /** What the lock says of a track and whether its music file is on disk. */
@@ -228,6 +260,7 @@ export interface MusicListSummary {
 /** The Music workspace as the UI shows it. */
 export interface MusicSummary {
   lists: MusicListSummary[]
+  style?: MusicStyleSummary
 }
 
 /**
@@ -241,6 +274,7 @@ export function summarizeMusic(
   briefs: Briefs,
   chosen: LockRead<ChosenState> = { read: true, entries: {} },
   gameFiles: Record<string, boolean> = {},
+  style: MusicStyle | null = { acts: {} },
 ): { music: MusicSummary; problems: Problem[] } {
   const uses = new Map<string, { file: string; path: string }[]>()
   for (const list of lists) {
@@ -276,12 +310,20 @@ export function summarizeMusic(
         title: list.title,
         state: list.state.status,
         tracks: shown(list, uses).map((track) =>
-          rowOf(track, briefs[track.id], list.kind, chosen, gameFiles[track.id] ?? false),
+          rowOf(track, briefs[track.id], list, chosen, gameFiles[track.id] ?? false, style),
         ),
         orphans: orphansOf(list, named, chosen.read ? chosen.entries : {}),
         dropped: listed(list).length - shown(list, uses).length,
         canRefresh: list.canRefresh,
       })),
+      style: {
+        game: style?.game ?? '',
+        acts: lists
+          .filter((list) => list.kind === 'act')
+          .map(({ id, title }) => ({ id, title, words: style?.acts[id] ?? '' })),
+        readable: style !== null,
+        lockRead: chosen.read,
+      },
     },
     problems,
   }
@@ -348,10 +390,12 @@ function shown(list: MusicListInput, uses: Map<string, unknown[]>): Track[] {
 function rowOf(
   track: Track,
   change: Briefs[string] | undefined,
-  kind: MusicListInput['kind'],
+  list: MusicListInput,
   lock: LockRead<ChosenState>,
   gameFileExists: boolean,
+  style: MusicStyle | null,
 ): TrackRow {
+  const { kind } = list
   const standing = lockEntry(lock, track.id)
   const chosen = standing.standing === 'chosen' ? standing.entry : undefined
   const row = {
@@ -372,22 +416,42 @@ function rowOf(
     gameChanged: change?.brief !== undefined && change.gameWas !== track.brief,
     gameWas: change?.brief !== undefined ? (change.gameWas ?? null) : null,
   }
+  const trackKind = kind === 'stingers' ? ('stinger' as const) : ('loop' as const)
+  const actOn = change?.actStyle !== false
+  const words = styleWordsFor(style ?? { acts: {} }, list.id, trackKind, actOn)
   const current = {
     brief: row.brief,
-    kind: kind === 'stingers' ? ('stinger' as const) : ('loop' as const),
+    kind: trackKind,
     seconds: row.seconds,
     bpm: row.bpm,
     key: row.key,
+    ...(words && { style: words }),
   }
+  const compareStyle = style !== null
   const status: TrackStatus =
     standing.standing === 'unknown'
       ? 'unknown'
-      : trackStatus({ lock: chosen?.lock, current, fileExists: chosen?.fileExists ?? false })
+      : trackStatus({
+          lock: chosen?.lock,
+          current,
+          fileExists: chosen?.fileExists ?? false,
+          compareStyle,
+        })
   return {
     ...row,
+    style: {
+      game: words?.game ?? '',
+      act: words?.act ?? '',
+      actWords: trackKind === 'loop' ? (style?.acts[list.id] ?? '') : '',
+      actOn,
+      readable: compareStyle,
+    },
     status,
-    changed: status === 'changed' ? changedFields(chosen!.lock, current) : [],
-    changes: status === 'changed' ? trackChanges(chosen!.lock, current) : [],
+    changed: status === 'changed' ? changedFields(chosen!.lock, current, compareStyle) : [],
+    changes:
+      status === 'changed'
+        ? trackChanges(chosen!.lock, current, shortTitle(list.title), compareStyle)
+        : [],
     chosenAt: chosen?.lock.at ?? null,
     current:
       standing.standing === 'unknown'
@@ -437,7 +501,7 @@ export function fieldSource(row: TrackRow, field: BriefField): 'game' | 'changed
 }
 
 /** The fields of an entry in the order they are written. */
-const FIELD_ORDER: (keyof BriefEdit)[] = ['brief', 'gameWas', 'seconds', 'bpm', 'key']
+const FIELD_ORDER: (keyof BriefEdit)[] = ['brief', 'gameWas', 'seconds', 'bpm', 'key', 'actStyle']
 
 /**
  * The briefs with one field of a track set to `value`. A value the game already has removes the
@@ -452,7 +516,7 @@ export function applyBriefChange(
   game: GameBrief,
 ): Briefs {
   const { [id]: before, ...others } = briefs
-  const changed: Record<string, BriefValue | undefined> = { ...before }
+  const changed: Record<string, unknown> = { ...before }
   if (value === game[field]) delete changed[field]
   else changed[field] = value
   // A rewording keeps the game's words it is written over, as the game says them now.
@@ -466,6 +530,15 @@ export function applyBriefChange(
   )
   const next: Briefs = { ...others }
   if (Object.keys(entry).length) next[id] = entry
+  return Object.fromEntries(Object.entries(next).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+}
+
+/** The briefs with a loop's act style taken (`on`) or left out; only leaving it out is kept. */
+export function applyActStyle(briefs: Briefs, id: string, on: boolean): Briefs {
+  const { [id]: before, ...others } = briefs
+  const { actStyle: _was, ...rest } = before ?? {}
+  const entry: BriefEdit = on ? rest : { ...rest, actStyle: false }
+  const next = Object.keys(entry).length ? { ...others, [id]: entry } : others
   return Object.fromEntries(Object.entries(next).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
 }
 
