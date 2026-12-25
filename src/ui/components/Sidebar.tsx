@@ -1,10 +1,11 @@
 import type { ProjectSummary } from '../../core/summary'
 import { useChanges, useCredit, useNarrationProgress, useSetup, useSpending } from '../api'
 import { currentAct } from '../imagesText'
-import { currentSceneAct } from '../scenesText'
+import { currentSceneAct, currentWalkAct } from '../scenesText'
 import { listFor } from '../musicText'
 import { routeHref, type Route } from '../route'
 import {
+  HeadphonesIcon,
   ImageIcon,
   MicIcon,
   MusicIcon,
@@ -265,6 +266,25 @@ export function Sidebar({
               )}
             </a>
           ))}
+        {summary.scenes && (
+          <a className="nav-item nav-workspace" href={routeHref({ view: 'walk', page: null })}>
+            <HeadphonesIcon /> <span className="grow">Walk through</span>
+          </a>
+        )}
+        {open === 'walk' &&
+          route.view === 'walk' &&
+          summary.scenes?.acts.map((act) => (
+            <a
+              key={act.id}
+              className="nav-item music-subnav"
+              href={routeHref({ view: 'walk', page: 'act', part: act.id })}
+              aria-current={
+                currentWalkAct(summary.scenes!, route)?.id === act.id ? 'page' : undefined
+              }
+            >
+              <span className="grow">{shortTitle(act.title)}</span>
+            </a>
+          ))}
       </nav>
 
       <nav className="nav sidebar-foot" aria-label="Project">
@@ -420,6 +440,16 @@ function railActs(
       tip: pillTip(act.title, act.state === 'ok' ? plural(act.scenes.length, 'scene') : undefined),
       href: routeHref({ view: 'scenes', page: 'act', part: act.id }),
       current: currentSceneAct(scenes, route)?.id === act.id,
+    }))
+  }
+  if (open === 'walk' && route.view === 'walk' && summary.scenes) {
+    const scenes = summary.scenes
+    return scenes.acts.map((act, i) => ({
+      key: act.id,
+      label: actPillLabel(i),
+      tip: pillTip(act.title),
+      href: routeHref({ view: 'walk', page: 'act', part: act.id }),
+      current: currentWalkAct(scenes, route)?.id === act.id,
     }))
   }
   return []

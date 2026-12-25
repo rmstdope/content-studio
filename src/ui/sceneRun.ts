@@ -84,6 +84,8 @@ export interface ScenePlay {
   clear: () => void
   /** The effect row at `index` was removed. */
   dropRow: (index: number) => void
+  /** A voice speaks over the scene (or has finished): the scene dips under it, or comes back. */
+  duck: (on: boolean) => void
   /** Plays one clip over the scene. */
   once: (url: string, level: number) => void
   /** Stops playing, resets State and clears Mute and Solo (another scene opened). */
@@ -190,6 +192,7 @@ export function useScenePlay(
       setMuted((set) => dropKey(set, index))
       setSoloed((set) => dropKey(set, index))
     },
+    duck: run.duck,
     once: (url, level) => void run.once(url, level),
     reset,
   }

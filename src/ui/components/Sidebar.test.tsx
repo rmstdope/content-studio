@@ -334,6 +334,25 @@ describe('the sidebar’s Scenes', () => {
   })
 })
 
+describe('the sidebar’s Walk through', () => {
+  it('comes after Scenes and folds its acts on another page', () => {
+    const { links } = render({ view: 'setup' })
+    const texts = links.map((l) => l.text)
+    expect(texts.indexOf('Walk through')).toBe(texts.indexOf('Scenes') + 1)
+    expect(texts).not.toContain('Act II')
+  })
+
+  it('lists the acts on a Walk through page, the open one marked', () => {
+    const { links } = render({ view: 'walk', page: 'act', part: 'act2' })
+    const i = links.findIndex((l) => l.text === 'Walk through')
+    expect(links.slice(i, i + 3).map((l) => [l.text, l.href, l.current])).toEqual([
+      ['Walk through', '#/walk', false],
+      ['Act I', '#/walk/parts/act1', false],
+      ['Act II', '#/walk/parts/act2', true],
+    ])
+  })
+})
+
 /** Presses a key at `target` (the page when left out). */
 function press(key: string, target: EventTarget = document, init: KeyboardEventInit = {}) {
   act(() => {
@@ -405,6 +424,7 @@ describe('folding the sidebar', () => {
       'Images',
       'Effects',
       'Scenes',
+      'Walk',
       'Cast',
       'Changes',
       'Spending',
@@ -427,6 +447,7 @@ describe('folding the sidebar', () => {
       'Images · 2/5 images finished',
       'Sound effects · 0/8 sound effects done',
       'Scenes',
+      'Walk through',
       'All characters',
       'Changes',
       'Spending',
@@ -489,6 +510,11 @@ describe('folding the sidebar', () => {
       ['Act 2', null, 'Act II: The Long Name That Goes On · no script'],
       ['Act 3', null, 'Prologue · dialog gone'],
       ['Act 4', null, 'Act IV: Broken · invalid'],
+    ])
+    const walk = render({ view: 'walk', page: 'act', part: 'act2' })
+    expect(pills(walk.container).map((p) => [p.text, p.current])).toEqual([
+      ['Act 1', false],
+      ['Act 2', true],
     ])
     const scenes = render({ view: 'scenes', page: 'act', part: 'act2' })
     expect(pills(scenes.container).map((p) => [p.text, p.current])).toEqual([

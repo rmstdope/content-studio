@@ -29,6 +29,11 @@ export type EffectsRoute =
 export type ScenesRoute =
   { view: 'scenes'; page: null } | { view: 'scenes'; page: 'act'; part: string; scene?: string }
 
+/** The Walk through pages: none chosen (the first act), or an act with the open place and the language of its lines. */
+export type WalkRoute =
+  | { view: 'walk'; page: null }
+  | { view: 'walk'; page: 'act'; part: string; place?: string; language?: string }
+
 /**
  * Where the UI is: a part's overview or its lines, every character, one character's page or its
  * audition, or the project's uncommitted changes.
@@ -45,12 +50,13 @@ export type Route =
   | ImagesRoute
   | EffectsRoute
   | ScenesRoute
+  | WalkRoute
   | { view: 'character'; character: string; language?: string }
   | { view: 'audition'; character: string; language?: string }
 
 /**
  * The route in a location hash: `#/parts/act1`, `#/parts/act1/lines` (either with `?language=sv`), `#/characters`,
- * `#/characters/mira`, `#/characters/mira/audition` (these two too with `?language=sv`), `#/changes`, `#/spending`, `#/setup`, `#/settings` (with `?section=music`, the card to go to; `#/setup` and `#/characters` take a `?section=` too, the panel to go to), `#/music`, `#/music/parts/act1`, `#/music/stingers` (these two with `?show=attention`), `#/music/tracks/victory`, `#/images`, `#/images/parts/act1` (with `?show=attention`), `#/images/style`, `#/images/items/silver-stag-inn` (with `?from=act1`, the act it was opened from), `#/effects` (with `?show=attention`), `#/effects/items/door-creak`, `#/scenes`, `#/scenes/parts/act1` (with `?scene=act1-general-store`, the open scene); anything else is the
+ * `#/characters/mira`, `#/characters/mira/audition` (these two too with `?language=sv`), `#/changes`, `#/spending`, `#/setup`, `#/settings` (with `?section=music`, the card to go to; `#/setup` and `#/characters` take a `?section=` too, the panel to go to), `#/music`, `#/music/parts/act1`, `#/music/stingers` (these two with `?show=attention`), `#/music/tracks/victory`, `#/images`, `#/images/parts/act1` (with `?show=attention`), `#/images/style`, `#/images/items/silver-stag-inn` (with `?from=act1`, the act it was opened from), `#/effects` (with `?show=attention`), `#/effects/items/door-creak`, `#/scenes`, `#/scenes/parts/act1` (with `?scene=act1-general-store`, the open scene), `#/walk`, `#/walk/parts/act1` (with `?place=` the open place and `&language=`); anything else is the
  * default part.
  */
 export function parseRoute(hash: string): Route {
@@ -96,6 +102,17 @@ export function parseRoute(hash: string): Route {
     return scene
       ? { view: 'scenes', page: 'act', part, scene }
       : { view: 'scenes', page: 'act', part }
+  }
+  if (first === 'walk') {
+    if (second !== 'parts' || !third) return { view: 'walk', page: null }
+    const place = new URLSearchParams(query).get('place') ?? undefined
+    return {
+      view: 'walk',
+      page: 'act',
+      part: decodeURIComponent(third),
+      ...(place && { place }),
+      ...(language && { language }),
+    }
   }
   if (first === 'images') {
     if (second === 'parts' && third) {
@@ -156,6 +173,14 @@ export function routeHref(route: Route): string {
     if (route.page === null) return '#/scenes'
     const scene = route.scene ? `?scene=${encodeURIComponent(route.scene)}` : ''
     return `#/scenes/parts/${encodeURIComponent(route.part)}${scene}`
+  }
+  if (route.view === 'walk') {
+    if (route.page === null) return '#/walk'
+    const asked = new URLSearchParams()
+    if (route.place) asked.set('place', route.place)
+    if (route.language) asked.set('language', route.language)
+    const query = asked.toString()
+    return `#/walk/parts/${encodeURIComponent(route.part)}${query ? `?${query}` : ''}`
   }
   if (route.view === 'images') {
     if (route.page === 'image') {

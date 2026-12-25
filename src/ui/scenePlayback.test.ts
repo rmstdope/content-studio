@@ -375,3 +375,19 @@ describe('playing a scene', () => {
     expect(r.log.filter((l) => l.startsWith('stop'))).toHaveLength(0)
   })
 })
+
+describe('ducking under a voice', () => {
+  test('takes the music and the effects down while ducked and back when not', async () => {
+    const r = rig()
+    await r.playback.start(scene())
+    await settle()
+    // gains: music fade, music level, then each row's fade and level.
+    const levels = () => r.gains.filter((g) => g.name !== '').map((g) => g.effective)
+    const before = levels()
+    r.playback.duck(true)
+    const during = levels()
+    expect(during.some((v, i) => v < before[i]!)).toBe(true)
+    r.playback.duck(false)
+    expect(levels()).toEqual(before)
+  })
+})

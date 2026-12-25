@@ -16,6 +16,7 @@ import { EffectsView } from './features/effects/EffectsView'
 import { ImagesView } from './features/images/ImagesView'
 import { MusicView } from './features/music/MusicView'
 import { ScenesView } from './features/scenes/ScenesView'
+import { WalkView } from './features/walk/WalkView'
 import { PartOverview } from './features/overview/PartOverview'
 import { SpendingView } from './features/spending/SpendingView'
 import { SettingsView } from './features/settings/SettingsView'
@@ -116,6 +117,8 @@ export function App() {
             <EffectsView summary={summary} route={route} />
           ) : route.view === 'scenes' ? (
             <ScenesView summary={summary} route={route} />
+          ) : route.view === 'walk' ? (
+            <WalkView summary={summary} route={route} />
           ) : route.view === 'images' ? (
             <ImagesView summary={summary} route={route} />
           ) : route.view === 'setup' ? (

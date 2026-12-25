@@ -202,6 +202,24 @@ describe('the Scenes routes', () => {
   })
 })
 
+describe('the Walk through routes', () => {
+  it('round-trip the first act, an act, its open place and a language', () => {
+    const routes = [
+      { view: 'walk', page: null },
+      { view: 'walk', page: 'act', part: 'act1' },
+      { view: 'walk', page: 'act', part: 'act1', place: 'lantern-hall' },
+      { view: 'walk', page: 'act', part: 'act1', place: 'lantern-hall', language: 'sv' },
+    ] as const
+    expect(routes.map((r) => routeHref(r))).toEqual([
+      '#/walk',
+      '#/walk/parts/act1',
+      '#/walk/parts/act1?place=lantern-hall',
+      '#/walk/parts/act1?place=lantern-hall&language=sv',
+    ])
+    for (const route of routes) expect(parseRoute(routeHref(route))).toEqual(route)
+  })
+})
+
 describe('arriving at a panel another page links to', () => {
   it('keeps the panel of Setup in the address', () => {
     expect(parseRoute('#/setup?section=voice')).toEqual({ view: 'setup', section: 'voice' })
