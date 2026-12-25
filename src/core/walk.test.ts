@@ -36,6 +36,10 @@ describe('walkPlaces', () => {
       ['x', 'X song', null],
       ['y', 'Y song', null],
     ])
+    expect(places?.map((p) => [p.sound.music.track, p.sound.music.playable])).toEqual([
+      ['x', true],
+      ['y', false],
+    ])
   })
 
   it('are none when the act lists neither', () => {
@@ -71,13 +75,13 @@ describe('linesNaming', () => {
     ]
     expect(linesNaming('Lantern hall', lines)).toEqual({
       named: true,
-      lines: [lines[0], lines[3]],
+      lines: [lines[0]!, lines[3]!],
     })
   })
 
   it('falls back to the other recorded lines and says so', () => {
     const lines = [line('1', 'Hello.'), line('2', 'Bye.', null)]
-    expect(linesNaming('Cellar', lines)).toEqual({ named: false, lines: [lines[0]] })
+    expect(linesNaming('Cellar', lines)).toEqual({ named: false, lines: [lines[0]!] })
   })
 
   it('is empty when nothing is recorded', () => {

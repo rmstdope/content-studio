@@ -12,6 +12,9 @@ import { StudioStopped } from './studioStopped'
 /** How long choosing another music track crossfades, in seconds. */
 export const MUSIC_CROSSFADE_SECONDS = 1
 
+/** How much of its level the scene keeps while a voice speaks over it (the Walk through page). */
+export const DUCK_SHARE = 0.4
+
 /** What a scene plays: the music, the effect rows, and the state. */
 export interface PlayScene {
   /** The music's clip, or null for none (or one that cannot sound). */
@@ -118,6 +121,10 @@ export function createScenePlayback(web: PlaybackWeb, onChange: (view: PlaybackV
   let music: { url: string; voice: Voice } | null = null
   // Edits being applied: Mute and Solo wait for them, their keys are about the new rows.
   let updating = 0
+
+  // Whether a voice speaks over the scene, which then keeps a share of its level.
+  let ducked = false
+  const share = () => (ducked ? DUCK_SHARE : 1)
 
   const now = () => (ctx ? ctx.currentTime - t0 : 0)
   const view = (): PlaybackView => ({
@@ -226,9 +233,9 @@ export function createScenePlayback(web: PlaybackWeb, onChange: (view: PlaybackV
 
   /** The level a row's gain should have: its level, silent when it is not heard. */
   const rowLevel = (index: number) =>
-    audible(rowKey(index), mix.muted, mix.soloed) ? (live?.rows[index]?.level ?? 0) : 0
+    audible(rowKey(index), mix.muted, mix.soloed) ? (live?.rows[index]?.level ?? 0) * share() : 0
   const musicLevel = () =>
-    audible(MUSIC_KEY, mix.muted, mix.soloed) ? (live?.music.level ?? 0) : 0
+    audible(MUSIC_KEY, mix.muted, mix.soloed) ? (live?.music.level ?? 0) * share() : 0
 
   const act = (cues: Cue[]) => {
     for (const cue of cues) {
@@ -361,6 +368,17 @@ export function createScenePlayback(web: PlaybackWeb, onChange: (view: PlaybackV
     setMix(next: MixSets): void {
       mix = next
       if (phase !== 'playing' || updating > 0) return
+      slots.forEach((slot, index) => {
+        for (const voice of voices.get(slot) ?? [])
+          ramp(voice.level, rowLevel(index), STATE_FADE_SECONDS)
+      })
+      if (music) ramp(music.voice.level, musicLevel(), STATE_FADE_SECONDS)
+    },
+
+    /** A voice speaks over the scene (or has finished): the scene dips under it, or comes back. */
+    duck(on: boolean): void {
+      ducked = on
+      if (phase !== 'playing' || !live) return
       slots.forEach((slot, index) => {
         for (const voice of voices.get(slot) ?? [])
           ramp(voice.level, rowLevel(index), STATE_FADE_SECONDS)

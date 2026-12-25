@@ -6,6 +6,8 @@ export interface WalkPlace {
   name: string
   /** The scene; null for a place made from the music list. */
   scene: SceneRow | null
+  /** What plays on entering the place: the scene, or for a track a scene of just that music. */
+  sound: SceneRow
 }
 
 /**
@@ -14,9 +16,33 @@ export interface WalkPlace {
  */
 export function walkPlaces(act: SceneAct): WalkPlace[] {
   if (act.scenes.length > 0) {
-    return act.scenes.map((scene) => ({ id: scene.id, name: scene.name, scene }))
+    return act.scenes.map((scene) => ({ id: scene.id, name: scene.name, scene, sound: scene }))
   }
-  return act.tracks.map((track) => ({ id: track.id, name: track.title, scene: null }))
+  return act.tracks.map((track) => ({
+    id: track.id,
+    name: track.title,
+    scene: null,
+    sound: {
+      id: track.id,
+      name: track.title,
+      states: [],
+      triggers: [],
+      music: {
+        track: track.id,
+        name: track.title,
+        level: 1,
+        playable: track.playable,
+        gone: false,
+      },
+      effects: [],
+      entry: null,
+      unreadable: false,
+      gone: 0,
+      silent: 0,
+      clips: {},
+      loudness: {} as SceneRow['loudness'],
+    },
+  }))
 }
 
 /** A line of the act's narration as the walk offers it. */

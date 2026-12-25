@@ -2686,6 +2686,39 @@ The seam take is also counted under tempo; ends early and clips marked nothing. 
 
 **The page** (`ui/features/music/TakeMeasure.tsx`). One amber chip per mark in the heading of a take card and of the take in the game, in the order tempo, key, voice, ends early, clips, seam (`measureView`); under the model name the facts line (`factsLine`) for every measured take (each miss written against the brief, a tempo that marks nothing included), **Not a problem** under it for a marked one (chips go, the line stays, "You said this take is fine." with **Undo**, focus to Undo and back), faint lines for a take waiting or being measured, and the red sentence with **Measure again** for a failure. At the right of the Takes heading the **Order** switch (By number | Best fit first, `bestFitOrder`: fewest marks first, ties by number, waved takes as fitting, unmeasured after, takes being made at the end) is remembered for every track in the browser's local storage (`ui/takeOrder.ts`). Routes: `POST|DELETE /api/music/tracks/:id/takes/:file/wave` and `POST …/takes/:file/measure`, from the studio's own page and registered for an agent without a question.
 
+### 8.13 Walk through: an act looked and listened through place by place (as-d596)
+
+A read-only page per act (`#/walk`, `#/walk/parts/<act>?place=<id>&language=<code>`, sidebar entry
+**Walk through** under Scenes) that shows what the player meets in each place, one after another. It
+writes nothing: no route, no file, no setting of its own. The route's place and language are the whole
+of its saved state, so a reload or Back returns to the same place, silent.
+
+- **Places** (`walkPlaces` in `core/walk.ts`): the act's scenes in the order the game's list gives;
+  when the game names none, the act's music list (a place made from a track has a scene of just that
+  music, `WalkPlace.sound`, and no Scene link). Portraits, items, spells, the title screen and the
+  opening music are not places. A place with something missing stays.
+- **Picture**: the place's image is the act's image with the scene's id. `WalkStage` shows the chosen
+  take in the game's version (`useGameLook`, `gameState`), with no patches on, moving as the image's
+  Movement tab moves it (`MotionStage` with the saved effects that play with no patch laid, spots and
+  the slow zoom). A renderer that cannot be loaded leaves it still with an amber note; a game with no
+  renderer, still with none.
+- **Sound** (`useScenePlay`, the Scenes page's player): what the game plays on entering the place,
+  the scene's saved mix in its first state (`playSceneOf(draftOf(scene))`), the scene's own loop when
+  the mix has none. Starting is the person's (browsers refuse sound at load); after that every
+  place stepped to is handed to the running playback (`update`), which fades its music in over the
+  last and swaps the effects. What the page shows and plays is held at the place's first render
+  (`useHeldAt`), so a change in the studio meanwhile appears at the next step and never cuts a sound.
+  Leaving the page stops all sound.
+- **Lines**: the game does not say where a line is spoken, so a place offers the act's recorded lines
+  whose text contains the place's name (`linesNaming`); with none, the act's other recorded lines,
+  said so. Each press plays the next, after the last the first (`nextLine`), through `useClipPlayer`,
+  and the scene dips under the voice (`createScenePlayback().duck`, `DUCK_SHARE`). A line can play
+  with the place's sound stopped; stepping away stops it.
+- **Keys** (`ui/walkKeys.ts`): Space plays and stops, L plays the next line or stops the one playing;
+  neither acts in a field, a dialog or menu, and Space on a button or link is that control's. ← →
+  are the pager's, with its focus rules and greyed ends; the walk does not go round or on into the
+  next act.
+
 ## 9. Server API
 
 Every route is in `src/server/routes/`, one file per medium (`narration`, `music`, `images`, `effects`, `scenes`, `setup`), composed in `startServer`; what they share is built once in `context.ts`. The take actions of music and of sound effects (list, make, serve, drop, fades, choose, trim, un-choose, accept, stop) are declared once, in `src/server/takeRoutes.ts` (`takeRoutes(c, { base, service, bodies })`), and their client hooks once, in `src/ui/api/takeHooks.ts` (`takeActions`, `useTakeAction`); each medium's file instantiates them and keeps its own extras (music's move and remove). Make all, its batch, Close and Stop all, which music, sound effects and images all have, are declared once in `src/server/makeAllRoutes.ts` (`makeAllRoutes(c, { base, stop, service, body?, stopRefuses? })`) and `src/ui/api/batchHooks.ts` (`useBatch`, `useMakeAllRequest`, `useStopAllRequest`, over a `MakeAllMedium`; the server's is `MakeAllRoutesMedium`). A file served as it is goes through `fileResponse` in `shared.ts`. Images share the part that goes by the image id alone (`takeListRoutes`: list, make, un-choose, accept, stop, and the same four client hooks on `useTakeAction`, with `alsoStale` naming the patches and fine-tunes queries); their numbered takes (choose, drop, serve, game, seen), patches and fine-tunes differ in shape and keep their own routes and hooks beside them. Tests follow the same split (`src/server/<medium>.test.ts`, with `test-support.ts`), and the client's hooks are in `src/ui/api/<medium>.ts`, so a change to one medium touches that medium's files; a new rule of the stylesheet goes at the end of its feature's section, nothing follows the line that ends the sections, and above the sections stands no rule carrying one feature's class prefix (`.image-`, `.scene-`, …) but the few classes several features share (`styles.test.ts`). Changes (POST, PUT, PATCH, DELETE) are taken only from
