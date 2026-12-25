@@ -7740,6 +7740,9 @@ textarea[aria-disabled='true'][data-why] {
   text-align: center;
   overflow: auto;
 }
+.walk-words .btn {
+  align-self: center;
+}
 .walk-words-err strong {
   color: var(--danger-ink);
 }
