@@ -191,14 +191,8 @@ export async function deleteBoard(root: string, id: string): Promise<void> {
   await rm(resolveInRoot(root, takes), { recursive: true, force: true }).catch(refuseWrite(takes))
 }
 
-/** What a track's inputs are for the takes: the brief in force, with the kind. */
-interface Inputs {
-  brief: string
-  kind: 'loop' | 'stinger'
-  seconds: number
-  bpm: number | null
-  key: string | null
-}
+/** What a track's inputs are for the takes: the brief in force, the kind and the style words. */
+type Inputs = TakeInputs
 
 /** A take being made or waiting, or one that failed, until it is made. */
 interface Entry extends TakeEntry {
@@ -216,9 +210,11 @@ interface Entry extends TakeEntry {
  * changes and choosing another model never makes a take "earlier".
  */
 export function musicTakeHash(inputs: Inputs): string {
-  const { brief, kind, seconds, bpm, key } = inputs
+  const { brief, kind, seconds, bpm, key, style } = inputs
+  // The style words only when there are any, so no fingerprint kept without one changes.
+  const words = style ? [style.game, style.act] : []
   return createHash('sha256')
-    .update(JSON.stringify([MUSIC_MODEL, brief, kind, seconds, bpm, key]))
+    .update(JSON.stringify([MUSIC_MODEL, brief, kind, seconds, bpm, key, ...words]))
     .digest('hex')
     .slice(0, 16)
 }
@@ -326,6 +322,23 @@ export interface MusicBatch {
 /** A press as the studio keeps it: `members` are all the list's tracks, whose hand starts end it. */
 interface StoredBatch extends Omit<MusicBatch, 'running'> {
   members: string[]
+}
+
+/** What of a take's inputs the track no longer has, as its card says it. */
+function earlierThan(
+  then: TakeInputs,
+  now: TakeInputs,
+  styleReadable: boolean,
+): Pick<TakeView, 'earlier' | 'earlierOf'> {
+  const brief = (['brief', 'kind', 'seconds', 'bpm', 'key'] as const).some(
+    (field) => then[field] !== now[field],
+  )
+  const style =
+    styleReadable &&
+    ((then.style?.game ?? '') !== (now.style?.game ?? '') ||
+      (then.style?.act ?? '') !== (now.style?.act ?? ''))
+  if (!style) return { earlier: brief }
+  return { earlier: true, earlierOf: brief ? 'both' : 'style' }
 }
 
 /** A take's file name on the board. */
@@ -489,8 +502,12 @@ export function createMusicTakes({
       bpm: row.bpm,
       key: row.key,
     }
+    const { game = '', act = '' } = row.style ?? {}
+    if (game || act) inputs.style = { game, act }
     return {
       root,
+      /** False while the style file cannot be read, when no take is marked for it. */
+      styleReadable: row.style?.readable !== false,
       id,
       music: project.music,
       model: project.music.model ?? DEFAULT_MUSIC_MODEL,
@@ -583,6 +600,7 @@ export function createMusicTakes({
               key: inputs.key,
               seed,
               model: entry.model,
+              ...(inputs.style && { style: inputs.style }),
               ...(entry.like &&
                 source && {
                   like: {
@@ -774,7 +792,7 @@ export function createMusicTakes({
     async view(projectFile, id) {
       const found = await resolve(projectFile, id)
       if (!found || !('inputs' in found)) return found
-      const { root, inputs, hash, folder } = found
+      const { root, inputs, folder } = found
       const read = await engine.read(projectFile, id, accessOf(found))
       if ('ok' in read) return read
       const { board, entries } = read
@@ -805,7 +823,7 @@ export function createMusicTakes({
           seconds: take.seconds,
           ...(take.seed !== undefined && { seed: take.seed }),
           peaks: take.peaks,
-          earlier: take.hash !== hash,
+          ...earlierThan(take.inputs, inputs, found.styleReadable),
           model: modelLine(take.model),
           ...(modelOfRecipe(take.model) && { modelId: modelOfRecipe(take.model)!.id }),
           ...(take.movedFrom && { movedFrom: take.movedFrom }),
@@ -1353,7 +1371,13 @@ export function createMusicTakes({
       const found = await resolve(projectFile, id)
       if (!found || !('inputs' in found)) return found
       return engine.inTurn(projectFile, id, () =>
-        acceptChange({ root: found.root, projectFile, id, now: found.inputs }),
+        acceptChange({
+          root: found.root,
+          projectFile,
+          id,
+          now: found.inputs,
+          compareStyle: found.styleReadable,
+        }),
       )
     },
 

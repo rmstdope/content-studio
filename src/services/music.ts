@@ -10,6 +10,7 @@ import {
   type MusicFamily,
   type MusicModelId,
 } from '../core/musicModels'
+import type { StyleWords } from '../core/musicStyle'
 import { musicPrompt } from '../core/requestWording'
 import { createLineWorker } from './lineWorker'
 import type { Machine } from './setup'
@@ -29,6 +30,8 @@ export interface MusicRequest {
   plain?: boolean
   /** The take to start from; absent for a take made from the brief alone. */
   like?: StartingSound
+  /** The music style's words, worded into the prompt after the brief. */
+  style?: StyleWords
 }
 
 /** One take as generated: a WAV, and the seed it was made from (absent from one that takes none). */
@@ -172,7 +175,7 @@ export function createAceStepWorker({
   return {
     ready,
     installed: (model) => missingFolders(checkpoints, model).length === 0,
-    async generate({ model, like, ...request }, signal) {
+    async generate({ model, like, style, ...request }, signal) {
       const out = join(tmpdir(), `content-studio-music-${randomUUID()}.wav`)
       // The worker makes one take at a time, so ending this one means stopping the worker; the
       // next take starts it again.
@@ -183,7 +186,7 @@ export function createAceStepWorker({
         const answer = await withStartingSound(like, (told) =>
           worker.request({
             ...request,
-            brief: musicPrompt('acestep', request),
+            brief: musicPrompt('acestep', { ...request, style }),
             ...told,
             dit: musicModel(model).folders[0],
             lm: musicModel(model).folders[1],

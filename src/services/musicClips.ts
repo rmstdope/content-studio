@@ -252,13 +252,14 @@ export async function uncommitChoice({
  * Accepts a track's changed brief, tempo or key: in the project's choice turn, its lock entry comes
  * to count the chosen take as made from what `now` has, so the track is up to date again with the
  * same music. A changed length needs a new take and is refused, as is a track with nothing changed
- * or none chosen.
+ * or none chosen. With `compareStyle` false (the style cannot be read) the lock's style words stay.
  */
 export async function acceptChange({
   root,
   projectFile = root,
   id,
   now,
+  compareStyle = true,
 }: {
   root: string
   /** What names the project in the queue; the root by default. */
@@ -266,6 +267,7 @@ export async function acceptChange({
   id: string
   /** The track's inputs now. */
   now: TakeInputs
+  compareStyle?: boolean
 }): Promise<CommitResult> {
   try {
     return await choices().run(`music-choice\0${projectFile}`, async (): Promise<CommitResult> => {
@@ -273,7 +275,7 @@ export async function acceptChange({
       if (!lock) return { ok: false, message: 'The music lock could not be read.' }
       const entry = lock[id]
       if (!entry) return { ok: false, message: 'No take is chosen for this track.' }
-      const changed = changedFields(entry, now)
+      const changed = changedFields(entry, now, compareStyle)
       if (!changed.length)
         return { ok: false, message: 'Nothing has changed since the take was chosen.' }
       if (!acceptable(changed)) {
@@ -282,9 +284,17 @@ export async function acceptChange({
           message: lengthRefusal('track', entry.inputs.seconds, now.seconds, lengthText),
         }
       }
+      const { style, ...kept } = entry.inputs
+      const words = compareStyle ? now.style : style
       lock[id] = {
         ...entry,
-        inputs: { ...entry.inputs, brief: now.brief, bpm: now.bpm, key: now.key },
+        inputs: {
+          ...kept,
+          brief: now.brief,
+          bpm: now.bpm,
+          key: now.key,
+          ...(words && { style: words }),
+        },
       }
       await writeOrRefuse(root, MUSIC_LOCK_FILE, formatMusicLock(lock))
       return { ok: true }
