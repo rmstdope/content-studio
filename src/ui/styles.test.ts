@@ -104,6 +104,7 @@ const sectionNames = [
   'Images',
   'Sound effects',
   'Scenes',
+  'Walk through',
   'Setup',
   'Settings',
   'End of the sections',
@@ -138,6 +139,7 @@ const featurePrefixes: Record<string, string[]> = {
   ],
   'Sound effects': ['effect', 'effects'],
   Scenes: ['scene', 'scenes'],
+  'Walk through': ['walk'],
   Setup: ['setup'],
   Settings: ['setting', 'settings'],
 }

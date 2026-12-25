@@ -7706,6 +7706,149 @@ textarea[aria-disabled='true'][data-why] {
   font-size: 12.5px;
 }
 
+/* ===== Walk through ===== */
+/* Walk through (§8.13): the picture, what sounds under it, and the strip of places. */
+.walk-frame {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--inset);
+}
+.walk-wrap {
+  position: relative;
+  width: min(100%, calc(60dvh * 1.78));
+  max-height: 60dvh;
+  overflow: hidden;
+}
+.walk-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.walk-words,
+.walk-over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  overflow: auto;
+}
+.walk-words-err strong {
+  color: var(--danger-ink);
+}
+.walk-note {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 13px;
+}
+.walk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 24px;
+  margin-top: 12px;
+}
+.walk-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.walk-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.walk-line {
+  flex: 1 1 16rem;
+}
+.walk-label {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--faint);
+}
+.walk-label a {
+  color: inherit;
+}
+.walk-value {
+  overflow-wrap: anywhere;
+}
+.walk-fail {
+  color: var(--danger-ink);
+  font-size: 13px;
+}
+.walk-hint {
+  margin: 10px 0;
+}
+.walk-strip {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 0 8px;
+}
+.walk-thumb {
+  flex: 0 0 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.walk-thumb[aria-current='location'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.walk-thumb img,
+.walk-hatch {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 5px;
+  background: var(--inset);
+}
+.walk-hatch {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--inset),
+    var(--inset) 6px,
+    var(--raised) 6px,
+    var(--raised) 12px
+  );
+}
+.walk-thumb-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+@container panel (max-width: 700px) {
+  .walk-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .walk-thumb {
+    flex-basis: 96px;
+  }
+}
+
 /* ===== Setup ===== */
 
 .setup-list {
@@ -8240,145 +8383,3 @@ textarea[aria-disabled='true'][data-why] {
 }
 
 /* ===== End of the sections ===== */
-
-/* Walk through (§8.13): the picture, what sounds under it, and the strip of places. */
-.walk-frame {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  border-radius: 10px;
-  overflow: hidden;
-  background: var(--inset);
-}
-.walk-wrap {
-  position: relative;
-  width: min(100%, calc(60dvh * 1.78));
-  max-height: 60dvh;
-  overflow: hidden;
-}
-.walk-stage {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-.walk-words,
-.walk-over {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 16px;
-  text-align: center;
-  overflow: auto;
-}
-.walk-words-err strong {
-  color: var(--danger-ink);
-}
-.walk-note {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: var(--warn-bg);
-  color: var(--warn);
-  font-size: 13px;
-}
-.walk-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px 24px;
-  margin-top: 12px;
-}
-.walk-play {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.walk-item {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.walk-line {
-  flex: 1 1 16rem;
-}
-.walk-label {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--faint);
-}
-.walk-label a {
-  color: inherit;
-}
-.walk-value {
-  overflow-wrap: anywhere;
-}
-.walk-fail {
-  color: var(--danger-ink);
-  font-size: 13px;
-}
-.walk-hint {
-  margin: 10px 0;
-}
-.walk-strip {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 4px 0 8px;
-}
-.walk-thumb {
-  flex: 0 0 120px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 3px;
-  border: 2px solid transparent;
-  border-radius: 8px;
-  color: var(--muted);
-  text-decoration: none;
-}
-.walk-thumb[aria-current='location'] {
-  border-color: var(--accent);
-  color: var(--text);
-}
-.walk-thumb img,
-.walk-hatch {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  border-radius: 5px;
-  background: var(--inset);
-}
-.walk-hatch {
-  background: repeating-linear-gradient(
-    45deg,
-    var(--inset),
-    var(--inset) 6px,
-    var(--raised) 6px,
-    var(--raised) 12px
-  );
-}
-.walk-thumb-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-}
-@container panel (max-width: 700px) {
-  .walk-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .walk-thumb {
-    flex-basis: 96px;
-  }
-}
