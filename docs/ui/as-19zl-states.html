@@ -1,0 +1,921 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>The states of the Style page · One shared style for the music</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 Geist,
+          system-ui,
+          sans-serif;
+        padding: 22px 20px;
+        box-sizing: border-box;
+      }
+      .cs * {
+        box-sizing: border-box;
+      }
+      .cs h3 {
+        font-size: 28px;
+        line-height: 1.15;
+        margin: 4px 0 8px;
+        font-weight: 600;
+      }
+      .cs h4 {
+        font-size: 19px;
+        margin: 0;
+        font-weight: 600;
+      }
+      .cs .mu {
+        color: #a9b0bd;
+      }
+      .cs .fa {
+        color: #8a91a0;
+      }
+      .cs .sm {
+        font-size: 12.5px;
+      }
+      .cs .pn {
+        background: #10121a;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 18px;
+        padding: 20px;
+        margin-top: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .cs .hd {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .cs .lb {
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #8a91a0;
+      }
+      .cs .in {
+        border: 1px solid rgb(255 255 255/14%);
+        background: #0d0f14;
+        border-radius: 10px;
+        padding: 9px 11px;
+        font-size: 13.5px;
+        min-height: 38px;
+        width: 100%;
+      }
+      .cs .in.t {
+        min-height: 64px;
+      }
+      .cs .in.ph {
+        color: #737a89;
+      }
+      .cs .f {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .cs .rw {
+        display: grid;
+        grid-template-columns: 190px 1fr;
+        gap: 6px 16px;
+        align-items: center;
+        padding: 10px 0;
+        border-top: 1px solid #181b22;
+      }
+      .cs .rw.c3 {
+        grid-template-columns: 150px 1fr 190px;
+      }
+      .cs .bt {
+        display: inline-block;
+        border: 1px solid rgb(255 255 255/14%);
+        background: #191c24;
+        border-radius: 10px;
+        padding: 6px 13px;
+        font-weight: 600;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .cs .wb {
+        background: #2d2412;
+        border: 1px solid #ffc24b;
+        color: #ffc24b;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-top: 18px;
+      }
+      .cs .wb mark {
+        background: rgb(255 194 75/28%);
+        color: #ffe2a6;
+        border-radius: 3px;
+        padding: 0 2px;
+      }
+      .cs .wb .mu {
+        color: #c9b88f;
+      }
+      .cs .ln {
+        color: #ff9a6b;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+      .cs .chw {
+        background: #2d2412;
+        color: #ffc24b;
+        border-radius: 99px;
+        padding: 2px 9px;
+        font-size: 12px;
+        display: inline-block;
+      }
+      .cs .cho {
+        background: #10291f;
+        color: #5be3ae;
+        border-radius: 99px;
+        padding: 2px 9px;
+        font-size: 12px;
+        display: inline-block;
+      }
+      .cs .chn {
+        background: #1a1d26;
+        color: #a9b0bd;
+        border-radius: 99px;
+        padding: 2px 9px;
+        font-size: 12px;
+        display: inline-block;
+      }
+      .cs .err {
+        color: #ff94a8;
+      }
+      .cs .ok {
+        color: #3ddc97;
+        font-size: 13px;
+      }
+      .cs .cb {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .cs .bx {
+        flex: none;
+        width: 17px;
+        height: 17px;
+        border-radius: 4px;
+        background: #ff6b2c;
+        color: #1a0a02;
+        font-weight: 800;
+        font-size: 13px;
+        line-height: 17px;
+        text-align: center;
+        margin-top: 2px;
+      }
+      .cs .bx.o {
+        background: #0d0f14;
+        border: 1px solid #737a89;
+      }
+      .cs .add {
+        border-left: 2px solid rgb(255 255 255/14%);
+        padding-left: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .cs .g4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+      }
+      @media (max-width: 600px) {
+        .cs {
+          padding: 16px 12px;
+        }
+        .cs .rw,
+        .cs .rw.c3 {
+          grid-template-columns: 1fr;
+        }
+        .cs .g4 {
+          grid-template-columns: 1fr 1fr;
+        }
+        .cs .pn {
+          padding: 15px;
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">One shared style for the music</div>
+        <h1 class="ux-heading">The states of the Style page</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="1"
+            id="ux-tab-1"
+            aria-controls="ux-panel-1"
+            aria-selected="true"
+            tabindex="0"
+          >
+            Nothing to settle
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="2"
+            id="ux-tab-2"
+            aria-controls="ux-panel-2"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            No style yet
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="3"
+            id="ux-tab-3"
+            aria-controls="ux-panel-3"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Just changed
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="4"
+            id="ux-tab-4"
+            aria-controls="ux-panel-4"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Accepted
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="5"
+            id="ux-tab-5"
+            aria-controls="ux-panel-5"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            One track
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="6"
+            id="ux-tab-6"
+            aria-controls="ux-panel-6"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Could not save
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="7"
+            id="ux-tab-7"
+            aria-controls="ux-panel-7"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Can&#39;t read
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="8"
+            id="ux-tab-8"
+            aria-controls="ux-panel-8"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Finished tracks not known
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+        <div class="ux-intro">
+          <h2 class="ux-name">Nothing to settle</h2>
+          <p class="ux-cost">
+            every finished track was made in this style, so there is no amber box
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music</div>
+            <h3>Style</h3>
+            <div class="mu">
+              Added to the brief of every track, stingers too, when its takes are made.
+            </div>
+            <div class="pn">
+              <h4>The whole game</h4>
+              <div class="f">
+                <span class="lb">What it should sound like</span>
+                <div class="in t">
+                  Small medieval folk group: lute, wooden recorder, fiddle, soft hand drum. Warm,
+                  close and acoustic, with a simple five-note tune coming back.
+                </div>
+              </div>
+            </div>
+            <div class="pn" style="gap: 8px">
+              <h4>Added per act</h4>
+              <div class="mu sm">
+                Stingers belong to no act: they get the words for the whole game and nothing more.
+              </div>
+              <div>
+                <div class="rw">
+                  <div>Act I: The Lantern</div>
+                  <div class="in">homely and unhurried, late-day warmth</div>
+                </div>
+                <div class="rw">
+                  <div>Act II: The Road</div>
+                  <div class="in">grander, with brass and low strings</div>
+                </div>
+                <div class="rw">
+                  <div>Act III: The Crown</div>
+                  <div class="in">colder and sparser, a low drone under the lute</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">No style yet</h2>
+          <p class="ux-cost">
+            the boxes are there from the start, with an example that goes as you type
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music</div>
+            <h3>Style</h3>
+            <div class="mu">
+              Added to the brief of every track, stingers too, when its takes are made.
+            </div>
+            <div class="pn">
+              <div class="hd"><h4>The whole game</h4></div>
+              <div class="f">
+                <span class="lb">What it should sound like</span>
+                <div class="in t ph">
+                  e.g. small folk group: lute, recorder, hand drum, warm and close
+                </div>
+                <span class="sm mu"
+                  >Until there are words here or for an act, each track is made from its own brief
+                  alone.</span
+                >
+              </div>
+            </div>
+            <div class="pn" style="gap: 8px">
+              <h4>Added per act</h4>
+              <div class="mu sm">
+                Stingers belong to no act: they get the words for the whole game and nothing more.
+              </div>
+              <div>
+                <div class="rw">
+                  <div>Act I: The Lantern</div>
+                  <div class="in ph">nothing added</div>
+                </div>
+                <div class="rw">
+                  <div>Act II: The Road</div>
+                  <div class="in ph">nothing added</div>
+                </div>
+                <div class="rw">
+                  <div>Act III: The Crown</div>
+                  <div class="in ph">nothing added</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Just changed</h2>
+          <p class="ux-cost">
+            saved when you leave the box; the amber box comes at once, and goes again if you put the
+            old words back
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music</div>
+            <h3>Style</h3>
+            <div class="mu">
+              Added to the brief of every track, stingers too, when its takes are made.
+            </div>
+            <div class="wb">
+              <strong>38 tracks play a take made before this style.</strong>
+              <span class="mu sm"
+                >The game keeps playing them. Make new takes to hear the style, or Accept to count
+                them as up to date.</span
+              >
+              <div class="sm mu" style="margin-top: 7px">
+                <span class="ln">Act I 16</span> · <span class="ln">Act II 19</span> ·
+                <span class="ln">Act III 2</span> · <span class="ln">Stingers 1</span>
+              </div>
+              <div
+                style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; color: #eceef3"
+              >
+                <span class="bt" style="">Accept all 38</span>
+              </div>
+            </div>
+            <div class="pn">
+              <div class="hd">
+                <h4>The whole game</h4>
+                <span class="ok">Saved</span>
+              </div>
+              <div class="f">
+                <span class="lb">What it should sound like</span>
+                <div class="in t">
+                  Small medieval folk group: lute, wooden recorder, fiddle, soft hand drum. Warm,
+                  close and acoustic, with a simple five-note tune coming back.
+                </div>
+              </div>
+            </div>
+            <div class="pn" style="gap: 8px">
+              <h4>Added per act</h4>
+              <div class="mu sm">
+                Stingers belong to no act: they get the words for the whole game and nothing more.
+              </div>
+              <div>
+                <div class="rw">
+                  <div>Act I: The Lantern</div>
+                  <div class="in">homely and unhurried, late-day warmth</div>
+                </div>
+                <div class="rw">
+                  <div>Act II: The Road</div>
+                  <div class="in">grander, with brass and low strings</div>
+                </div>
+                <div class="rw">
+                  <div>Act III: The Crown</div>
+                  <div class="in">colder and sparser, a low drone under the lute</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Accepted</h2>
+          <p class="ux-cost">
+            a track whose brief, length, tempo or key changed too keeps its mark for that
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music</div>
+            <h3>Style</h3>
+            <div class="mu">
+              Added to the brief of every track, stingers too, when its takes are made.
+            </div>
+            <div
+              class="pn"
+              style="
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
+                padding: 12px 16px;
+              "
+            >
+              <div>
+                <span class="ok">36 tracks now count as up to date with this style.</span
+                ><br /><span class="mu sm"
+                  >2 are still marked: something else about them changed too.
+                  <span class="ln">Act I 1</span> · <span class="ln">Act III 1</span></span
+                >
+              </div>
+              <span class="bt" style="">Close</span>
+            </div>
+            <div class="pn">
+              <h4>The whole game</h4>
+              <div class="f">
+                <span class="lb">What it should sound like</span>
+                <div class="in t">
+                  Small medieval folk group: lute, wooden recorder, fiddle, soft hand drum. Warm,
+                  close and acoustic, with a simple five-note tune coming back.
+                </div>
+              </div>
+            </div>
+            <div class="pn" style="gap: 8px">
+              <h4>Added per act</h4>
+              <div class="mu sm">
+                Stingers belong to no act: they get the words for the whole game and nothing more.
+              </div>
+              <div>
+                <div class="rw">
+                  <div>Act I: The Lantern</div>
+                  <div class="in">homely and unhurried, late-day warmth</div>
+                </div>
+                <div class="rw">
+                  <div>Act II: The Road</div>
+                  <div class="in">grander, with brass and low strings</div>
+                </div>
+                <div class="rw">
+                  <div>Act III: The Crown</div>
+                  <div class="in">colder and sparser, a low drone under the lute</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">One track</h2>
+          <p class="ux-cost">the same box when only one track is older</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music</div>
+            <h3>Style</h3>
+            <div class="mu">
+              Added to the brief of every track, stingers too, when its takes are made.
+            </div>
+            <div class="wb">
+              <strong>1 track plays a take made before this style.</strong>
+              <span class="mu sm"
+                >The game keeps playing it. Make new takes to hear the style, or Accept to count it
+                as up to date.</span
+              >
+              <div class="sm mu" style="margin-top: 7px"><span class="ln">Village lane</span></div>
+              <div
+                style="margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; color: #eceef3"
+              >
+                <span class="bt" style="">Accept it</span>
+              </div>
+            </div>
+            <div class="pn">
+              <h4>The whole game</h4>
+              <div class="f">
+                <span class="lb">What it should sound like</span>
+                <div class="in t">
+                  Small medieval folk group: lute, wooden recorder, fiddle, soft hand drum. Warm,
+                  close and acoustic, with a simple five-note tune coming back.
+                </div>
+              </div>
+            </div>
+            <div class="pn" style="gap: 8px">
+              <h4>Added per act</h4>
+              <div class="mu sm">
+                Stingers belong to no act: they get the words for the whole game and nothing more.
+              </div>
+              <div>
+                <div class="rw">
+                  <div>Act I: The Lantern</div>
+                  <div class="in">homely and unhurried, late-day warmth</div>
+                </div>
+                <div class="rw">
+                  <div>Act II: The Road</div>
+                  <div class="in">grander, with brass and low strings</div>
+                </div>
+                <div class="rw">
+                  <div>Act III: The Crown</div>
+                  <div class="in">colder and sparser, a low drone under the lute</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Could not save</h2>
+          <p class="ux-cost">your words stay in the box; leaving it again tries again</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music</div>
+            <h3>Style</h3>
+            <div class="mu">
+              Added to the brief of every track, stingers too, when its takes are made.
+            </div>
+            <div class="pn">
+              <div class="hd"><h4>The whole game</h4></div>
+              <div class="f">
+                <span class="lb">What it should sound like</span>
+                <div class="in t">
+                  Small medieval folk group: lute, wooden recorder, fiddle, soft hand drum. Warm,
+                  close and acoustic, with a simple five-note tune coming back.
+                </div>
+                <span class="err sm"><b>Could not be saved.</b> The studio is not running.</span>
+              </div>
+            </div>
+            <div class="pn" style="gap: 8px">
+              <h4>Added per act</h4>
+              <div class="mu sm">
+                Stingers belong to no act: they get the words for the whole game and nothing more.
+              </div>
+              <div>
+                <div class="rw">
+                  <div>Act I: The Lantern</div>
+                  <div class="in">homely and unhurried, late-day warmth</div>
+                </div>
+                <div class="rw">
+                  <div>Act II: The Road</div>
+                  <div class="in">grander, with brass and low strings</div>
+                </div>
+                <div class="rw">
+                  <div>Act III: The Crown</div>
+                  <div class="in">colder and sparser, a low drone under the lute</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-7" aria-labelledby="ux-tab-7" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Can&#39;t read</h2>
+          <p class="ux-cost">
+            the problems at the top of the page say where the mistake is, as for images; nothing is
+            saved over the file
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music</div>
+            <h3>Style</h3>
+            <div class="mu">
+              Added to the brief of every track, stingers too, when its takes are made.
+            </div>
+            <div class="pn" style="gap: 6px">
+              <strong>The style cannot be read</strong
+              ><span class="mu"
+                >See the problems above. Until it can be, takes are made from each track's own brief
+                alone.</span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-8" aria-labelledby="ux-tab-8" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Finished tracks not known</h2>
+          <p class="ux-cost">
+            when the record of the chosen takes cannot be read; the style can still be changed
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="sm mu">Music</div>
+            <h3>Style</h3>
+            <div class="mu">
+              Added to the brief of every track, stingers too, when its takes are made.
+            </div>
+            <div class="wb">
+              <strong>Which tracks were made in this style is not known:</strong>
+              <span class="mu sm">the music lock could not be read.</span>
+            </div>
+            <div class="pn">
+              <h4>The whole game</h4>
+              <div class="f">
+                <span class="lb">What it should sound like</span>
+                <div class="in t">
+                  Small medieval folk group: lute, wooden recorder, fiddle, soft hand drum. Warm,
+                  close and acoustic, with a simple five-note tune coming back.
+                </div>
+              </div>
+            </div>
+            <div class="pn" style="gap: 8px">
+              <h4>Added per act</h4>
+              <div class="mu sm">
+                Stingers belong to no act: they get the words for the whole game and nothing more.
+              </div>
+              <div>
+                <div class="rw">
+                  <div>Act I: The Lantern</div>
+                  <div class="in">homely and unhurried, late-day warmth</div>
+                </div>
+                <div class="rw">
+                  <div>Act II: The Road</div>
+                  <div class="in">grander, with brass and low strings</div>
+                </div>
+                <div class="rw">
+                  <div>Act III: The Crown</div>
+                  <div class="in">colder and sparser, a low drone under the lute</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
