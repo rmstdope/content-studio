@@ -863,3 +863,49 @@ export const layNewText = (count: number) => `Lay the new lettering on ${picture
 
 /** What is said once it is done. */
 export const laidNewText = (count: number) => `Laid the new lettering on ${pictures(count)}.`
+/** The line under a chosen picture saved in a place of its own. */
+export const SAVED_TO = 'Saved to'
+
+/** The empty frame's line: where a chosen take will go; the file is set apart by the page. */
+export const CHOOSE_SAVES_TO = 'Choose a take and it is saved to'
+
+/** The question's lead before a file the studio did not save is replaced by take `n`. */
+export function replaceLead(file: string, n: number): string {
+  return `${file} was not saved by the studio. Choosing take ${n} replaces it, and the studio keeps no copy.`
+}
+
+/** What un-choosing take `n` does to a picture with a saved file. */
+export function unchooseDeletesNote(file: string, n: number): string {
+  return `${file} is deleted. Take ${n} stays among the takes.`
+}
+
+/** The list page's line naming the folder all its pictures share. */
+export const FOLDER_LINE = 'Chosen pictures are saved in'
+
+/** The list page's notice about `n` chosen pictures still in their old places. */
+export function movedPlacesText(n: number): string {
+  return n === 1
+    ? 'The game changed where 1 chosen picture is saved. It is still in the old place.'
+    : `The game changed where ${n} chosen pictures are saved. They are still in the old place.`
+}
+
+/** The button moving `n` pictures. */
+export const moveButtonText = (n: number) => `Move ${takenCount(n)}`
+
+const takenCount = (n: number) => (n === 1 ? '1 picture' : `${n} pictures`)
+
+/** What "Move N pictures" answers: how many moved, and those something in the way kept. */
+export function movedText(
+  moved: number,
+  blocked: { title: string; file: string; holder?: string }[],
+): string {
+  const done = `Moved ${takenCount(moved)}.`
+  const left = blocked.map(({ title, file, holder }) =>
+    holder
+      ? `${title} was not moved: ${holder}’s picture is still in ${file}. Move it first.`
+      : `${title} was not moved: another file is already in ${file}.`,
+  )
+  const files = blocked.filter((b) => !b.holder).length
+  const open = files === 1 ? 'Open it to replace that file.' : 'Open them to replace those files.'
+  return [done, ...left, ...(files ? [open] : [])].join(' ')
+}

@@ -47,8 +47,11 @@ export async function takeOut({
 }: {
   root: string
   clips: string
-  /** The clip's file name in `clips`: the game's own (`hall.mp3`, `inn.png`, `inn.door.png`). */
-  file: string
+  /**
+   * The clip's file name in `clips`: the game's own (`hall.mp3`, `inn.png`, `inn.door.png`); null
+   * to take out only the entries, leaving every file.
+   */
+  file: string | null
   /** The manifest's path when it holds the entry; null to leave it alone. */
   manifest: string | null
   /** The manifest's text without the entry. */
@@ -58,8 +61,8 @@ export async function takeOut({
   /** Its text without the entry. */
   lastNow: string
 }): Promise<CommitResult> {
-  const clip = join(clips, file)
-  const aside = resolveInRoot(root, join(clips, `.${randomUUID()}.${file}`))
+  const clip = file === null ? null : join(clips, file)
+  const aside = file === null ? null : resolveInRoot(root, join(clips, `.${randomUUID()}.${file}`))
   const putBack: (() => Promise<unknown>)[] = []
   try {
     if (manifest) {
@@ -67,14 +70,16 @@ export async function takeOut({
       await writeOrRefuse(root, manifest, manifestNow)
       putBack.push(() => writeOrRefuse(root, manifest, was))
     }
-    const moved = await rename(resolveInRoot(root, clip), aside).then(
-      () => true,
-      (error: unknown) => {
-        if ((error as { code?: unknown }).code === 'ENOENT') return false
-        return refuseWrite(clip)(error)
-      },
-    )
-    if (moved) putBack.push(() => rename(aside, resolveInRoot(root, clip)))
+    if (clip !== null && aside !== null) {
+      const moved = await rename(resolveInRoot(root, clip), aside).then(
+        () => true,
+        (error: unknown) => {
+          if ((error as { code?: unknown }).code === 'ENOENT') return false
+          return refuseWrite(clip)(error)
+        },
+      )
+      if (moved) putBack.push(() => rename(aside, resolveInRoot(root, clip)))
+    }
     await writeOrRefuse(root, last, lastNow)
   } catch (error) {
     try {
@@ -91,6 +96,6 @@ export async function takeOut({
     }
     return commitFailure(error)
   }
-  await rm(aside, { force: true }).catch(() => {})
+  if (aside !== null) await rm(aside, { force: true }).catch(() => {})
   return { ok: true }
 }

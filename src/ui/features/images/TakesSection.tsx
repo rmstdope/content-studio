@@ -54,8 +54,10 @@ import {
   useMarkImageTakeSeen,
   useStopImageTakes,
   useUnchooseImageTake,
+  usePlaceImage,
 } from '../../api'
 import { LetteringWarning } from './LaidOn'
+import { Path, PlaceLines } from './PlaceLines'
 import { TakeMarks } from './TakeMarks'
 import { TakeCheckNote } from './TakeCheckNote'
 import { CHECKER_MISSING_LINE } from '../../../core/takeChecks'
@@ -69,7 +71,10 @@ import {
   IMAGES_LOCK_WHY,
   IMAGE_TAKE_UNKNOWN,
   WAITING_CAPTION,
+  CHOOSE_SAVES_TO,
   imageMakeWhy,
+  replaceLead,
+  unchooseDeletesNote,
   imageMenuWhy,
   makeTakesText,
   QUESTION_OPEN_WHY,
@@ -137,7 +142,7 @@ function EmptyFrame({
   height,
 }: {
   title?: string
-  hint?: string
+  hint?: ReactNode
   width: number
   height: number
 }) {
@@ -247,7 +252,12 @@ export function TakesSection({
   const [picked, setPicked] = useState<ImageModelId | null>(null)
   // The question open: choosing, un-choosing or dropping a take with chosen patches asks first.
   const [asking, setAsking] = useState<SetAsideAsk | null>(null)
-  const open = asking !== null
+  // The take about to replace a file the studio did not save, asked for by Choose or by Move it.
+  const [replacing, setReplacing] = useState<{ n: number; by: 'choose' | 'place' } | null>(null)
+  const open = asking !== null || replacing !== null
+  const place = usePlaceImage(id)
+  const placeButton = useRef<HTMLButtonElement>(null)
+  const saving = row.place?.problem ?? null
   // What the question said when it opened: it stays as it was while the save and the reload land.
   const [frozen, setFrozen] = useState<{ question: SetAsideQuestion | null; take: number }>({
     question: null,
@@ -290,6 +300,7 @@ export function TakesSection({
   const changing = useRef(false)
   const refocusUnchoose = useFocusWhenClosed(open, unchooseButton)
   const refocusChoose = useFocusWhenClosed(open, chooseButton)
+  const refocusPlace = useFocusWhenClosed(open, placeButton)
   const refocusDrop = useFocusWhenClosed(open, dropButton)
   const focusLeft = useFocusWhenClosed(open, leftHeading)
 
@@ -372,7 +383,7 @@ export function TakesSection({
     savingWords: waitingForWords,
   }
   const menuWhy = put ?? imageMenuWhy(why)
-  const makeWhy = put ?? imageMakeWhy(why)
+  const makeWhy = saving ?? put ?? imageMakeWhy(why)
   const size = { width: row.width, height: row.height }
   const set = (update: (v: ImageTakesView) => ImageTakesView) =>
     client.setQueryData<ImageTakesView>(['image-takes', id], (v) =>
@@ -458,18 +469,21 @@ export function TakesSection({
       },
     })
   }
-  const copyWhy = put
-    ? put
-    : unread
-      ? COPY_LOCK_WHY
-      : lookError !== null
-        ? COPY_STYLE_WHY
-        : copy.isPending
-          ? COPYING_WHY
-          : copyGroups.length === 0
-            ? NO_OTHER_PICTURE
-            : null
+  const copyWhy = saving
+    ? saving
+    : put
+      ? put
+      : unread
+        ? COPY_LOCK_WHY
+        : lookError !== null
+          ? COPY_STYLE_WHY
+          : copy.isPending
+            ? COPYING_WHY
+            : copyGroups.length === 0
+              ? NO_OTHER_PICTURE
+              : null
   const canChoose = (t: ImageTakeView) =>
+    !saving &&
     !put &&
     !unread &&
     !choose.isPending &&
@@ -479,15 +493,17 @@ export function TakesSection({
   const canDrop = !put && !unread && !drop.isPending && !choose.isPending
   const dropWhy = put ?? (unread ? IMAGES_LOCK_WHY : WAIT_FOR_CHANGE)
   const chooseWhy = (t: ImageTakeView) =>
-    !canDrop
-      ? dropWhy
-      : lookError !== null
-        ? STYLE_BROKEN_WHY
-        : t.look === 'bringing'
-          ? BRINGING_WHY
-          : WAIT_FOR_CHANGE
+    saving !== null
+      ? saving
+      : !canDrop
+        ? dropWhy
+        : lookError !== null
+          ? STYLE_BROKEN_WHY
+          : t.look === 'bringing'
+            ? BRINGING_WHY
+            : WAIT_FOR_CHANGE
   /** Chooses take `n`; `confirmed` is after the question, which waits for the save before it closes. */
-  const onChoose = (n: number, confirmed = false) => {
+  const onChoose = (n: number, confirmed = false, replace = false) => {
     const before = chosen?.n ?? null
     const next = changedOver(takes, before, n)
     const nextStrip = takesOnMake(next, n).shown.filter((m) => m !== n)
@@ -511,12 +527,14 @@ export function TakesSection({
     // just before the button is switched off, and the browser drops it from a disabled button.
     const focus = nextStrip.length > 0 ? 'choose' : 'right'
     changing.current = true
-    choose.mutate(n, {
+    place.reset()
+    choose.mutate(replace ? { n, replace } : n, {
       onSuccess: (answer) => {
         setSaved((count) => count + 1)
         if (confirmed && answer.ok) {
           show()
           setAsking(null)
+          setReplacing(null)
         }
       },
       onSettled: (answer) => {
@@ -561,6 +579,11 @@ export function TakesSection({
   }
   /** Asks first when chosen patches would be set aside or lost, else does it at once. */
   const request = (ask: SetAsideAsk) => {
+    if (ask.kind === 'choose' && row.place?.occupied && !row.place.problem) {
+      beforeChange()
+      setReplacing({ n: ask.n, by: 'choose' })
+      return
+    }
     if (!setAsideQuestion(row, ask)) {
       if (ask.kind === 'choose') onChoose(ask.n)
       else if (ask.kind === 'drop') onDrop(ask.n)
@@ -577,6 +600,43 @@ export function TakesSection({
     else refocusUnchoose()
     for (const mutation of [choose, drop, unchoose]) mutation.reset()
     setAsking(null)
+  }
+  /** Move it or Save it again; a file in the way of Move it is asked about first. */
+  const onPlace = () => {
+    choose.reset()
+    place.reset()
+    if (row.place?.occupied && chosen) {
+      beforeChange()
+      setReplacing({ n: chosen.n, by: 'place' })
+    } else {
+      // The button goes with the note: focus moves to the chosen picture's heading.
+      place.mutate({}, { onSuccess: (answer) => answer.ok && leftHeading.current?.focus() })
+    }
+  }
+  const onReplace = () => {
+    if (!replacing) return
+    if (replacing.by === 'choose') {
+      onChoose(replacing.n, true, true)
+      return
+    }
+    place.reset()
+    place.mutate(
+      { replace: true },
+      {
+        onSuccess: (answer) => {
+          if (!answer.ok) return
+          setReplacing(null)
+          focusLeft()
+        },
+      },
+    )
+  }
+  const cancelReplacing = () => {
+    if (replacing?.by === 'choose') refocusChoose()
+    else refocusPlace()
+    choose.reset()
+    place.reset()
+    setReplacing(null)
   }
   /**
    * Puts take `n` on the right at the person's own step or click. A Choose's error (a refusal or a
@@ -720,9 +780,19 @@ export function TakesSection({
       </span>
     </div>
   )
+  // A picture with a place of its own says above the pictures why it could not be saved there.
+  const placeError = row.place
+    ? (refusal(choose.data) ?? refusal(place.data) ?? place.error?.message ?? null)
+    : null
   const problem =
-    refusal(make.data) ?? refusal(choose.data) ?? refusal(drop.data) ?? refusal(unchoose.data)
+    refusal(make.data) ??
+    (row.place ? null : refusal(choose.data)) ??
+    refusal(drop.data) ??
+    refusal(unchoose.data)
   const error = make.error ?? choose.error ?? drop.error ?? unchoose.error ?? stop.error
+  /** What un-choosing take `n` does: a saved file of its own is deleted. */
+  const unchooseWords = (n: number) =>
+    row.place ? unchooseDeletesNote(row.place.saved ?? row.place.file, n) : unchooseNote(n, ownList)
   // The red line under an open question's buttons: the studio's own message for the last try.
   const question = frozen.question
   const answering = asking?.kind === 'choose' ? choose : asking?.kind === 'drop' ? drop : unchoose
@@ -834,16 +904,59 @@ export function TakesSection({
           aria-label="The chosen take and one to compare"
         >
           <LetteringWarning row={row} />
+          {!open && placeError && (
+            <p className="adopt-error images-place-error" role="alert">
+              {placeError}
+            </p>
+          )}
           <div className="image-stage">
             <div className="image-side" data-side="left">
-              {asking && asking.kind !== 'drop' ? (
+              {replacing && row.place ? (
+                <Confirm
+                  title="Replace the picture that is already there?"
+                  lead={
+                    <>
+                      <span className="muted images-path">
+                        {replaceLead(row.place.file, replacing.n)}
+                      </span>
+                      {row.place.occupied?.picture && (
+                        <Picture
+                          src={`/api/images/${encodeURIComponent(id)}/in-the-way?v=${row.place.occupied.version}`}
+                          alt="The picture that would be replaced"
+                          {...size}
+                          limit
+                        />
+                      )}
+                    </>
+                  }
+                  effects={[]}
+                  error={
+                    replacing.by === 'choose'
+                      ? askError
+                      : (refusal(place.data) ?? place.error?.message)
+                  }
+                  back="Cancel"
+                  backDisabled={choose.isPending || place.isPending}
+                  onBack={cancelReplacing}
+                >
+                  <button
+                    className="btn btn-primary"
+                    type="button"
+                    autoFocus
+                    {...off(put, (choose.isPending || place.isPending) && WAIT_FOR_CHANGE)}
+                    onClick={onReplace}
+                  >
+                    Replace it with take {replacing.n}
+                  </button>
+                </Confirm>
+              ) : asking && asking.kind !== 'drop' ? (
                 <Confirm
                   title={setAsideTitle(asking, frozen.take)}
                   lead={
                     question && (
                       <>
                         {asking.kind === 'unchoose' && (
-                          <span className="muted">{unchooseNote(question.from, ownList)}</span>
+                          <span className="muted">{unchooseWords(question.from)}</span>
                         )}
                         <SetAsideLists ask={asking} question={question} />
                       </>
@@ -854,7 +967,7 @@ export function TakesSection({
                     question
                       ? setAsideDim(question)
                       : asking.kind === 'unchoose'
-                        ? unchooseNote(frozen.take, ownList)
+                        ? unchooseWords(frozen.take)
                         : undefined
                   }
                   error={askError}
@@ -898,6 +1011,16 @@ export function TakesSection({
                   chosen={chosenOf(!unread, chosen ?? null)}
                   inGameWithoutTake={ready.inGameWithoutTake}
                   ownList={ownList}
+                  placeLines={
+                    row.place && (
+                      <PlaceLines
+                        place={row.place}
+                        busy={put ?? (place.isPending && WAIT_FOR_CHANGE)}
+                        onPlace={onPlace}
+                        button={placeButton}
+                      />
+                    )
+                  }
                   heading={leftHeading}
                   opener={unchooseButton}
                   unchoosing={unchoose.isPending || open}
@@ -1135,8 +1258,11 @@ function LeftSide({
   lookError,
   showing,
   ownList,
+  placeLines,
 }: {
   ownList?: true
+  /** What is said of where the chosen picture is saved. */
+  placeLines?: ReactNode
   row: ImageRow
   chosen: Chosen<ImageTakeView>
   /** The take in the game whose picture the studio has lost, the game still having its copy. */
@@ -1204,6 +1330,7 @@ function LeftSide({
           saved={saved}
           ownList={ownList}
         />
+        {placeLines}
         <TakeCheckNote id={id} take={chosen} />
       </>
     )
@@ -1227,9 +1354,17 @@ function LeftSide({
           The studio has lost the picture of take {inGameWithoutTake}. This is the{' '}
           {ownList ? 'written' : 'game’s'} copy.
         </span>
+        {placeLines}
       </>
     )
   }
+  // Where a chosen take will go, for a picture with a place of its own that can be saved.
+  const goesTo =
+    row.place && !row.place.problem ? (
+      <>
+        {CHOOSE_SAVES_TO} <Path file={row.place.file} />
+      </>
+    ) : null
   if (row.gameFile) {
     return (
       <>
@@ -1250,9 +1385,10 @@ function LeftSide({
         <div className="image-notes">
           <span className="mono muted small">{row.gameFile.file}</span>
           <span className="faint small">
-            {ownList
-              ? 'Choose a take to replace it.'
-              : 'Choose a take and the game shows it instead.'}
+            {goesTo ??
+              (ownList
+                ? 'Choose a take to replace it.'
+                : 'Choose a take and the game shows it instead.')}
           </span>
         </div>
       </>
@@ -1263,7 +1399,10 @@ function LeftSide({
       <div className="take-row">{label}</div>
       <EmptyFrame
         title="No picture yet"
-        hint={ownList ? 'Choose a take to finish it.' : 'Choose a take and the game shows it.'}
+        hint={
+          goesTo ??
+          (ownList ? 'Choose a take to finish it.' : 'Choose a take and the game shows it.')
+        }
         {...size}
       />
     </>

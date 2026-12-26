@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ImagesRoute } from '../../route'
 import type { GameArea, GamePatch, ImageEdits, ImageStyle, MadeFrom } from '../../../core/images'
-import type { ImageTakesView } from '../../../core/imageTakes'
+import type { ImageTakesView, ImageTakeView } from '../../../core/imageTakes'
 import type { ProjectSummary } from '../../../core/summary'
 import { minWidthsInEveryWindow } from '../../../../test/stylesheet'
 import { projectJson } from '../../../../test/helpers'
@@ -17,7 +17,7 @@ const { WhyTip } = await import('../../components/WhyTip')
 const act_ = act
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
-const { summarizeImages } = await import('../../../core/images')
+const { summarizeImages, madeFromNow, effectiveStyle } = await import('../../../core/images')
 const { lookKey, lookOf } = await import('../../../core/imageLook')
 const { ImagesView } = await import('./ImagesView')
 const { weightsCommand } = await import('../../../core/upscale')
@@ -97,6 +97,10 @@ interface Options {
   /** By patch then take of the image: the take its chosen one was painted on, unanswered. */
   painted?: Record<string, Record<number, number>>
   imageTakes?: number[]
+  /** Where the lists of no act save their pictures, and what is there (as-rr9a). */
+  places?: { listed?: string[]; disk?: Record<string, { sha: string; picture: boolean }> }
+  /** The files the lock records as saved, by image id. */
+  saved?: Record<string, string>
   /** The area each patch's chosen take was made with, by patch id then take of the image. */
   patchAreas?: Record<
     string,
@@ -163,12 +167,21 @@ function summary(options: Options = {}): ProjectSummary {
                 ...(id === 'inn' && options.gameTake !== undefined
                   ? { take: options.gameTake }
                   : {}),
+                ...(options.saved?.[id] && { saved: { file: options.saved[id], sha: 'mine' } }),
                 look: options.lookWas ?? lookKey(lookOf(style), id === 'inn' ? inn : barn),
               },
             ]),
           ),
         },
     look: lookOf(style),
+    ...(options.places && {
+      places: {
+        clips: 'web/images',
+        manifest: 'web/images/manifest.json',
+        listed: options.places.listed ?? [],
+        disk: options.places.disk ?? {},
+      },
+    }),
     ...(options.waiting && {
       takeWaiting: { inn: [4 as const] },
       upscalerMissing: options.waiting === 'missing' ? [4 as const] : [],
@@ -2181,5 +2194,230 @@ describe('a list of no act (as-pann)', () => {
     expect(page.textContent).toContain('Chosen')
     expect(page.textContent).toContain('No picture yet')
     expect(page.textContent).toContain('Choose a take to finish it.')
+  })
+})
+
+describe('where a list’s pictures are saved (as-rr9a)', () => {
+  const HEADER = 'steam/store/header.png'
+  const header = {
+    ...inn,
+    id: 'steam-header',
+    title: 'Store header',
+    width: 920,
+    height: 430,
+    saveTo: HEADER,
+  }
+  const small = {
+    ...header,
+    id: 'steam-small',
+    title: 'Search picture',
+    saveTo: 'steam/art/small.png',
+  }
+  // A take of the words and style as they are: up to date.
+  const made = {
+    ...madeFromNow(header.description, header, effectiveStyle(style, 'steam', true)),
+    take: 3,
+  }
+  const mine = { sha: 'mine', picture: true }
+  const lookWas = lookKey(lookOf(style), header)
+  const list: ImagesRoute = { view: 'images', page: 'act', part: 'steam' }
+  const picture: ImagesRoute = { view: 'images', page: 'image', image: 'steam-header' }
+  const takeOf = (n: number): ImageTakeView => ({
+    n,
+    width: 920,
+    height: 430,
+    model: 'klein',
+    earlier: false,
+    isNew: false,
+    look: 'ready',
+    cropped: false,
+  })
+  /** The options of a picture chosen on take 3 and saved in `file`, with `disk` there. */
+  const chosen = (file: string, disk: Record<string, typeof mine> = { [file]: mine }): Options => ({
+    steam: [header, small],
+    lookWas,
+    chosen: { 'steam-header': made },
+    saved: { 'steam-header': file },
+    places: { disk },
+  })
+  const openPicture = (options: Options, chosenTake: number | null = null) =>
+    render(picture, summary(options), {}, null, false, undefined, (client) =>
+      client.setQueryData(['image-takes', 'steam-header'], {
+        ...noTakes,
+        takes: [takeOf(3), takeOf(5)],
+        chosen: { known: true, take: chosenTake },
+      }),
+    )
+  const openList = (options: Options) => render(list, summary(options))
+  const dialog = (page: HTMLElement) => page.querySelector('[role="alertdialog"]')
+  const chips = (page: HTMLElement) =>
+    [...page.querySelectorAll('tbody tr')].map((row) =>
+      [...row.querySelectorAll('.images-status .chip')].map((chip) => text(chip)),
+    )
+  /** Until a stubbed answer has reached the page. */
+  const answered = () => act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  const posts = () => sent.filter((c) => c.method === 'POST').map((c) => [c.path, c.body])
+  const answer = (body: unknown) => {
+    globalThis.fetch = (async (path: string, init?: RequestInit) => {
+      sent.push({
+        method: init?.method ?? 'GET',
+        path,
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      })
+      return Response.json(body)
+    }) as unknown as typeof fetch
+  }
+
+  it('says in the empty frame where a chosen take will go', () => {
+    const page = openPicture({ steam: [header], places: {} })
+    expect(page.textContent).toContain('No picture yet')
+    expect(page.textContent).toContain(`Choose a take and it is saved to ${HEADER}`)
+    expect(page.textContent).not.toContain('Choose a take to finish it.')
+  })
+
+  it('says where the chosen take is saved, and the folder on the list’s page', () => {
+    expect(text(openPicture(chosen(HEADER), 3).querySelector('.images-saved-to'))).toBe(
+      `Saved to ${HEADER}`,
+    )
+    const page = openList(chosen(HEADER))
+    expect(text(page.querySelector('.images-folder-line'))).toBe(
+      'Chosen pictures are saved in steam/',
+    )
+    expect(chips(page)[0]).toEqual(['chosen'])
+  })
+
+  it('says the file is deleted when un-choosing', () => {
+    const page = openPicture(chosen(HEADER), 3)
+    act(() => button(page, 'Un-choose').click())
+    expect(text(dialog(page)!.querySelector('h2'))).toBe('Un-choose take 3?')
+    expect(dialog(page)!.textContent).toContain(
+      `${HEADER} is deleted. Take 3 stays among the takes.`,
+    )
+  })
+
+  it('asks before replacing a file the studio did not save, showing it', async () => {
+    const options = { steam: [header], places: { disk: { [HEADER]: { sha: '9', picture: true } } } }
+    const page = openPicture(options)
+    act(() => button(page, 'Choose C').click())
+    expect(text(dialog(page)!.querySelector('h2'))).toBe(
+      'Replace the picture that is already there?',
+    )
+    expect(dialog(page)!.textContent).toContain(
+      `${HEADER} was not saved by the studio. Choosing take 5 replaces it, and the studio keeps no copy.`,
+    )
+    expect(dialog(page)!.querySelector('img')!.getAttribute('src')).toBe(
+      '/api/images/steam-header/in-the-way?v=9',
+    )
+    act(() => button(page, 'Cancel').click())
+    expect(dialog(page)).toBeNull()
+    expect(posts()).toEqual([])
+    act(() => button(page, 'Choose C').click())
+    act(() => button(page, 'Replace it with take 5').click())
+    await flush()
+    expect(posts()).toContainEqual(['/api/images/steam-header/choose', { n: 5, replace: true }])
+  })
+
+  it('leaves the frame out when what is there is not a picture', () => {
+    const page = openPicture({
+      steam: [header],
+      places: { disk: { [HEADER]: { sha: '9', picture: false } } },
+    })
+    act(() => button(page, 'Choose C').click())
+    expect(dialog(page)!.querySelector('img')).toBeNull()
+  })
+
+  it('shows the old place with Move it', async () => {
+    const page = openPicture(chosen('steam/header.png'), 3)
+    expect(text(page.querySelector('.images-saved-to'))).toBe('Saved to steam/header.png')
+    expect(text(page.querySelector('.images-place-note'))).toContain(
+      `The game wants it in ${HEADER} now.`,
+    )
+    act(() => button(page, 'Move it').click())
+    await answered()
+    expect(posts()).toContainEqual(['/api/images/steam-header/place', {}])
+    // The button goes with the note: focus is on the chosen picture's heading.
+    expect(document.activeElement?.textContent).toBe('Chosen')
+  })
+
+  it('asks before Move it replaces a file that is there', () => {
+    const page = openPicture(
+      chosen('steam/header.png', {
+        'steam/header.png': mine,
+        [HEADER]: { sha: '9', picture: true },
+      }),
+      3,
+    )
+    act(() => button(page, 'Move it').click())
+    expect(dialog(page)!.textContent).toContain('Choosing take 3 replaces it')
+    expect(button(page, 'Replace it with take 3')).toBeTruthy()
+  })
+
+  it('offers to move them all, and says what happened', async () => {
+    const two: Options = {
+      steam: [header, small],
+      lookWas,
+      chosen: { 'steam-header': made, 'steam-small': made },
+      saved: { 'steam-header': 'steam/a.png', 'steam-small': 'steam/b.png' },
+      places: { disk: { 'steam/a.png': mine, 'steam/b.png': mine } },
+    }
+    const page = openList(two)
+    expect(text(page.querySelector('.images-places-notice .notice-text'))).toBe(
+      'The game changed where 2 chosen pictures are saved. They are still in the old place.',
+    )
+    expect(chips(page)).toEqual([
+      ['chosen', 'old place'],
+      ['chosen', 'old place'],
+    ])
+    answer({ ok: true, moved: 2, blocked: [] })
+    act(() => button(page, 'Move 2 pictures').click())
+    await answered()
+    expect(posts()).toContainEqual(['/api/images/lists/steam/move', null])
+    expect(text(page.querySelector('.images-moved-line'))).toBe('Moved 2 pictures.')
+    expect(page.querySelector('.images-places-notice')).toBeNull()
+  })
+
+  it('counts one, and names the picture that could not be moved', async () => {
+    const page = openList(chosen('steam/a.png'))
+    expect(page.textContent).toContain(
+      'The game changed where 1 chosen picture is saved. It is still in the old place.',
+    )
+    answer({
+      ok: true,
+      moved: 1,
+      blocked: [{ title: 'Search picture', file: 'steam/art/small.png' }],
+    })
+    act(() => button(page, 'Move 1 picture').click())
+    await answered()
+    expect(text(page.querySelector('.images-moved-line'))).toBe(
+      'Moved 1 picture. Search picture was not moved: another file is already in steam/art/small.png. Open it to replace that file.',
+    )
+  })
+
+  it('says a saved file is gone, with Save it again', async () => {
+    const page = openPicture(chosen(HEADER, {}), 3)
+    expect(page.querySelector('.images-saved-to')).toBeNull()
+    expect(text(page.querySelector('.images-place-note'))).toContain(
+      `${HEADER} is not there any more.`,
+    )
+    act(() => button(page, 'Save it again').click())
+    await flush()
+    expect(posts()).toContainEqual(['/api/images/steam-header/place', {}])
+    expect(chips(openList(chosen(HEADER, {})))[0]).toEqual(['chosen', 'file gone'])
+  })
+
+  it('says why a picture cannot be saved, and lets nothing be made or chosen', () => {
+    const options: Options = {
+      steam: [header, { ...small, saveTo: HEADER }],
+      places: {},
+    }
+    const line = `Store header and Search picture are both to be saved in ${HEADER}. Each needs a file of its own. Fix it in the game, then Refresh from the game.`
+    const page = openList(options)
+    expect([...page.querySelectorAll('.images-place-problem')].map((n) => text(n))).toEqual([line])
+    expect(chips(page)).toEqual([["can't be saved"], ["can't be saved"]])
+    const own = openPicture(options)
+    expect(text(own.querySelector('.images-place-problem'))).toBe(line)
+    for (const name of ['Choose C', 'Make 4 takes']) {
+      expect(button(own, name).getAttribute('aria-disabled')).toBe('true')
+    }
   })
 })

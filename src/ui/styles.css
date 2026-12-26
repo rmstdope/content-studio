@@ -7057,6 +7057,20 @@ textarea[aria-disabled='true'][data-why] {
   vertical-align: -1px;
 }
 
+/* Where a list of no act's pictures are saved (as-rr9a). */
+.images-path {
+  overflow-wrap: anywhere;
+}
+.images-place-note {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.images-folder-line,
+.images-saved-to,
+.images-place-problem {
+  overflow-wrap: anywhere;
+}
+
 /* ===== Sound effects ===== */
 
 /* Sound effects: a take's level slider, on its own row under the waveform */

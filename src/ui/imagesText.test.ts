@@ -7,6 +7,7 @@ import {
   undoAcceptFailedText,
   areaRowWhy,
   imageMakeWhy,
+  movedText,
   imageMenuWhy,
   modelMissingWhy,
   patchMakeWhy,
@@ -832,5 +833,13 @@ describe('the line about takes not shown', () => {
 
   it('is nothing with nothing hidden', () => {
     expect(line([], [], 1)).toBeNull()
+  })
+})
+
+describe('what moving says of a place another picture holds (as-rr9a)', () => {
+  it('names the picture to move first', () => {
+    expect(movedText(0, [{ title: 'B', file: 'x.png', holder: 'A' }])).toBe(
+      'Moved 0 pictures. B was not moved: A’s picture is still in x.png. Move it first.',
+    )
   })
 })

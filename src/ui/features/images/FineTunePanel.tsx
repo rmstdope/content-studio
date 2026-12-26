@@ -474,17 +474,19 @@ export function FineTunePanel({
   const busy = view.making.length > 0
   const modelHere = view.models[model] === 'whole'
   const words1 = words.trim()
-  const makeWhy = put
-    ? put
-    : !view.maker.ok
-      ? view.maker.message
-      : !modelHere
-        ? modelMissingWhy(editModel(model).name)
-        : words1 === ''
-          ? 'Say what to change first.'
-          : busy || make.isPending
-            ? 'Fine-tunes are being made for this picture. Make more when they are done, or Stop.'
-            : null
+  const makeWhy = row.place?.problem
+    ? row.place.problem
+    : put
+      ? put
+      : !view.maker.ok
+        ? view.maker.message
+        : !modelHere
+          ? modelMissingWhy(editModel(model).name)
+          : words1 === ''
+            ? 'Say what to change first.'
+            : busy || make.isPending
+              ? 'Fine-tunes are being made for this picture. Make more when they are done, or Stop.'
+              : null
   const menuWhy = put
     ? put
     : !view.maker.ok
