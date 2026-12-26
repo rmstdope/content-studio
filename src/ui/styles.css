@@ -6413,12 +6413,17 @@ textarea[aria-disabled='true'][data-why] {
 }
 
 /* Wide enough for "Changed very little" on one line over a close-up (as-zcoi), and for "Fine-tune 5"
-   and its chip on one line. */
+   and its chip on one line. The strip scrolls, so it clips what reaches outside its box: the padding
+   keeps the ring round a selected or focused card inside it, and the margin takes that room back
+   (as-8jfz). */
 .patch-thumbs {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(176px, 100%), 1fr));
   gap: 8px;
-  max-height: 360px;
+  max-height: 368px;
+  margin: -4px;
+  padding: 4px;
+  scroll-padding: 4px;
   overflow-y: auto;
 }
 .patch-thumb {
@@ -6598,6 +6603,8 @@ textarea[aria-disabled='true'][data-why] {
   flex-direction: column;
   gap: 4px;
   cursor: pointer;
+  /* The card's padding and border, so a focused one is scrolled to with its ring (as-8jfz). */
+  scroll-margin: 6px;
 }
 .fine-card[data-looking='true'] {
   outline: 2px solid var(--accent);
