@@ -873,6 +873,11 @@ article.card:hover {
   overflow-wrap: anywhere;
 }
 
+.opening-why code {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
 .opening-spinner {
   display: inline-block;
   width: 13px;
