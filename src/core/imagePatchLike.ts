@@ -32,8 +32,10 @@ export const PatchLikeBody = z.object({ image: z.string().min(1).nullable() }).s
  */
 export interface PatchLike extends PatchLikeRef {
   state: 'ready' | 'none' | 'missing' | 'gone' | 'unknown'
-  /** The take of it in the game; null when it has none or that is not known. */
+  /** The take of it in the game (chosen, for a list of no act); null when it has none or that is not known. */
   take: number | null
+  /** It is of a list of no act, so its take is chosen, not in the game. */
+  ownList?: true
 }
 
 /** What the model is told: the patch's words as written, then that the second picture is the look. */
@@ -84,16 +86,17 @@ export const likeFooter = (title: string, take: number) =>
 
 /** The line under the image's title. */
 export function likeSubline(like: PatchLike): string {
-  if (like.state === 'ready') return `Take ${like.take}, in the game`
+  if (like.state === 'ready') return `Take ${like.take}, ${like.ownList ? 'chosen' : 'in the game'}`
   if (like.state === 'missing') return `Take ${like.take}, picture missing`
-  if (like.state === 'none') return 'no take in the game'
+  if (like.state === 'none') return like.ownList ? 'no take chosen' : 'no take in the game'
   return like.state === 'gone' ? 'no longer in the game' : ''
 }
 
 /** The amber line under the picked image; null while there is nothing wrong with it. */
-export function likeNotice({ state, title, take }: PatchLike): string | null {
+export function likeNotice({ state, title, take, ownList }: PatchLike): string | null {
   if (state === 'none') {
-    return `${title} has no take in the game now. Choose one there, change the image, or remove it.`
+    const has = ownList ? 'no chosen take' : 'no take in the game'
+    return `${title} has ${has} now. Choose one there, change the image, or remove it.`
   }
   if (state === 'missing') {
     return `The picture of ${title}, Take ${take}, is missing or cannot be read. Choose another take there, change the image, or remove it.`
@@ -103,9 +106,11 @@ export function likeNotice({ state, title, take }: PatchLike): string | null {
 }
 
 /** Why no takes can be made to look like the picked image; null when they can. */
-export function likeMakeOff({ state, title }: PatchLike): string | null {
+export function likeMakeOff({ state, title, ownList }: PatchLike): string | null {
   const tail = 'so there is nothing to look like. Change the image, or remove it.'
-  if (state === 'none') return `${title} has no take in the game, ${tail}`
+  if (state === 'none') {
+    return `${title} has ${ownList ? 'no chosen take' : 'no take in the game'}, ${tail}`
+  }
   if (state === 'missing') return `The picture of ${title} is missing, ${tail}`
   if (state === 'gone') return `The game no longer lists ${title}, ${tail}`
   return null

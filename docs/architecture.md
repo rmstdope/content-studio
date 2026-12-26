@@ -1878,6 +1878,8 @@ With no take in the game, its picture unreadable or the image gone from the game
 never from the words alone. Qwen Image Edit is not used with a picture (§12, item 12): its entry is
 greyed and the menu stands on klein, and the server refuses it. Remaking goes by each patch's own
 image: klein for those with one, none for those whose image has no picture.
+The window and the "Looks like" line never say a picture of a list of no act is in the game: its take
+is called chosen (`ownList` on `CopySource` and `PatchLike`, as-bux4).
 A press with both says so in its progress line ("with Qwen Image Edit and FLUX.2 klein"), Make waits while a pick is being saved, and a take counts
 as a picture only when it decodes whole (cached by the file's time and size).
 

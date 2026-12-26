@@ -55,6 +55,25 @@ describe('copySources', () => {
     )
     expect(all.filter((id) => id === 'lantern')).toHaveLength(1)
   })
+  it('marks the images of a list of no act', () => {
+    const row = (id: string) => ({
+      id,
+      title: id,
+      chosen: { known: true as const, take: 1 },
+      width: 64,
+      height: 64,
+    })
+    const groups = copySources(
+      [
+        { id: 'a', title: 'Act I', rows: [row('hut')] },
+        { id: 'steam', title: 'Steam', ownList: true, rows: [row('capsule')] },
+      ],
+      'inn',
+      { width: 64, height: 64 },
+    )
+    expect(groups.map((g) => g.images.map((i) => i.ownList))).toEqual([[undefined], [true]])
+  })
+
   it('says which take is in the game and marks another shape as cropped', () => {
     const wide = copySources(acts, 'lantern-lit', { width: 320, height: 200 })[1]!.images[0]!
     expect(wide).toMatchObject({ id: 'wide', take: 2, cropped: true, size: '640 × 200' })

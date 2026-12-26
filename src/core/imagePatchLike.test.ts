@@ -68,6 +68,20 @@ describe('what a picked image says', () => {
     expect(likeSubline(like('gone', null))).toBe('no longer in the game')
     expect(likeSubline(like('unknown', null))).toBe('')
   })
+  it('never says a picture of a list of no act is in the game', () => {
+    const own = (state: PatchLike['state'], take: number | null = 5) => ({
+      ...like(state, take),
+      ownList: true as const,
+    })
+    expect(likeSubline(own('ready'))).toBe('Take 5, chosen')
+    expect(likeSubline(own('none', null))).toBe('no take chosen')
+    expect(likeNotice(own('none', null))).toBe(
+      'Patches has no chosen take now. Choose one there, change the image, or remove it.',
+    )
+    expect(likeMakeOff(own('none', null))).toBe(
+      'Patches has no chosen take, so there is nothing to look like. Change the image, or remove it.',
+    )
+  })
   it('warns, and keeps Make off, only when there is no picture', () => {
     for (const state of ['ready', 'unknown'] as const) {
       expect(likeNotice(like(state))).toBeNull()
