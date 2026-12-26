@@ -2107,6 +2107,20 @@ describe('a list of no act (as-pann)', () => {
     expect(text(own.querySelector('.crumbs'))).toBe('Images › Steam')
   })
 
+  it('says nothing of the game about a chosen picture that is out of date', () => {
+    const made = {
+      words: header.description,
+      style: JSON.stringify([style.look, style.keepOut, 'dim light']),
+      width: header.width,
+      height: header.height,
+    }
+    const page = render(picture, summary({ steam: [header], chosen: { 'steam-header': made } }))
+    const notice = text(page.querySelector('.notice-warn'))
+    expect(notice).toContain('an act’s style'.replace('’', "'"))
+    expect(notice).toContain('The chosen image stays until you choose another.')
+    expect(notice).not.toContain('The game shows')
+  })
+
   it('has a picture page with Make and Fine-tune only, no act style, and a Chosen panel', () => {
     const page = render(
       picture,

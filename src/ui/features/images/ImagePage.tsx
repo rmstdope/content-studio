@@ -19,6 +19,7 @@ import {
 } from '../../api'
 import { imageJobTabs, type ImageJob } from '../../imageJobs'
 import { shortTitle } from '../../format'
+import { actStyleName } from '../../../core/title'
 import { off } from '../../off'
 import { listName, outOfDatePieces, WAIT_FOR_CHANGE, type ActStyleNames } from '../../imagesText'
 import { Pieces } from '../../components/Pieces'
@@ -55,8 +56,11 @@ function OutOfDateNotice({
   row,
   actName,
   change,
+  ownList,
 }: {
   row: ImageRow
+  /** The image is of a list of no act. */
+  ownList?: true
   /** The act's short name, for its style among the reasons. */
   actName: string
   /** A shared image's change of act style, by the acts' names. */
@@ -72,7 +76,9 @@ function OutOfDateNotice({
           <Pieces pieces={outOfDatePieces(row.changes, actName, change)} />
         </strong>{' '}
         <span>
-          The game shows the chosen image until you choose another.{' '}
+          {ownList
+            ? 'The chosen image stays until you choose another.'
+            : 'The game shows the chosen image until you choose another.'}{' '}
           {canAccept
             ? 'Accept counts it as up to date as it is.'
             : 'Bring it to the game’s look to settle a changed size.'}
@@ -216,7 +222,8 @@ export function ImagePage({
       {row.status === 'out of date' && (
         <OutOfDateNotice
           row={row}
-          actName={shortTitle(act.title)}
+          ownList={act.ownList}
+          actName={actStyleName(act)}
           change={
             row.actStyleChange && {
               now: actName(row.actStyleChange.now),
@@ -337,7 +344,7 @@ export function ImagePage({
           key={`fine-tune-${row.id}`}
           ownList={act.ownList}
           row={row}
-          actName={shortTitle(act.title)}
+          actName={actStyleName(act)}
           actNameOf={actName}
           historyAsked={historyAsked === row.id}
           onHistoryAsked={() => setHistoryAsked(null)}

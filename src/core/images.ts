@@ -1764,7 +1764,9 @@ export function summarizeImages(input: ImagesInput): {
     if (places.some((place) => place.list.ownList)) {
       apart.add(id)
       for (const place of places) {
-        const other = places.find((o) => o !== place)!
+        // Two acts may share an image: an act's problem names the list that makes it a clash.
+        const other =
+          places.find((o) => o !== place && o.list.ownList) ?? places.find((o) => o !== place)!
         problems.push({
           file: place.list.file,
           path: `[${place.index}].id`,

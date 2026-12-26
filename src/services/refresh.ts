@@ -125,11 +125,22 @@ export function refreshDialog(
 }
 
 /**
- * The key of the shared command's runs, for the stingers and the effects alike: it writes both, so
- * one runs at a time. No part id holds a NUL, so it cannot be a part's.
+ * The key of the shared command's runs, for the stingers, the effects and the image lists alike:
+ * it writes them all, so one runs at a time. No part id holds a NUL, so it cannot be a part's.
  */
 function sharedKey(projectFile: string): string {
   return `${projectFile}\0shared`
+}
+
+/** One run of the shared command in its turn, counted as refreshing from the click until done. */
+function runShared<T>(projectFile: string, run: () => Promise<T>): Promise<T> {
+  const key = sharedKey(projectFile)
+  active.set(key, (active.get(key) ?? 0) + 1)
+  return refreshes.run(key, run).finally(() => {
+    const left = (active.get(key) ?? 1) - 1
+    if (left) active.set(key, left)
+    else active.delete(key)
+  })
 }
 
 /**
@@ -141,15 +152,7 @@ export function refreshShared(
   projectFile: string,
   { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<RefreshSharedResult> {
-  const key = sharedKey(projectFile)
-  active.set(key, (active.get(key) ?? 0) + 1)
-  return refreshes
-    .run(key, () => refreshStingers(projectFile, timeoutMs))
-    .finally(() => {
-      const left = (active.get(key) ?? 1) - 1
-      if (left) active.set(key, left)
-      else active.delete(key)
-    })
+  return runShared(projectFile, () => refreshStingers(projectFile, timeoutMs))
 }
 
 /**
@@ -161,15 +164,7 @@ export function refreshEffects(
   projectFile: string,
   { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<RefreshEffectsResult> {
-  const key = sharedKey(projectFile)
-  active.set(key, (active.get(key) ?? 0) + 1)
-  return refreshes
-    .run(key, () => refreshEffectsList(projectFile, timeoutMs))
-    .finally(() => {
-      const left = (active.get(key) ?? 1) - 1
-      if (left) active.set(key, left)
-      else active.delete(key)
-    })
+  return runShared(projectFile, () => refreshEffectsList(projectFile, timeoutMs))
 }
 
 /**
@@ -181,15 +176,7 @@ export function refreshImageList(
   listId: string,
   { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<RefreshImagesResult> {
-  const key = sharedKey(projectFile)
-  active.set(key, (active.get(key) ?? 0) + 1)
-  return refreshes
-    .run(key, () => refreshList(projectFile, listId, timeoutMs))
-    .finally(() => {
-      const left = (active.get(key) ?? 1) - 1
-      if (left) active.set(key, left)
-      else active.delete(key)
-    })
+  return runShared(projectFile, () => refreshList(projectFile, listId, timeoutMs))
 }
 
 /** Refreshes asked for and not finished, per part: a generation waits for none of them. */
@@ -204,7 +191,7 @@ export function isRefreshing(projectFile: string, partId: string): boolean {
   return active.has(partKey(projectFile, partId))
 }
 
-/** Whether the shared command, which writes the stingers' list, is running or waiting to run. */
+/** Whether the shared command, which writes every list of no part, is running or waiting to run. */
 export function isRefreshingShared(projectFile: string): boolean {
   return active.has(sharedKey(projectFile))
 }

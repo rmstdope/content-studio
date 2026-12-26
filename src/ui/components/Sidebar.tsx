@@ -420,7 +420,7 @@ function railActs(
       ...images.acts.map((act, i): RailAct => {
         const done = act.state === 'ok' ? imagesDone(act) : null
         return {
-          key: act.id,
+          key: `images:${act.id}`,
           label: act.ownList ? act.title : actPillLabel(i),
           tip: pillTip(act.title, done ? `${done.done}/${done.total} finished` : undefined),
           href: routeHref({ view: 'images', page: 'act', part: act.id }),

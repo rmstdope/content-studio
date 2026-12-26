@@ -106,10 +106,10 @@ const view = ({
 })
 
 /** What a test says of the image's row: its fields, and its take in the game as a number. */
-type RowOver = Partial<ImageRow> & { chosenTake?: number | null }
+type RowOver = Partial<ImageRow> & { chosenTake?: number | null; ownList?: true }
 
 /** The row's fields a test's words stand for. */
-const rowFields = ({ chosenTake, ...fields }: RowOver): Partial<ImageRow> => ({
+const rowFields = ({ chosenTake, ownList: _, ...fields }: RowOver): Partial<ImageRow> => ({
   ...(chosenTake !== undefined && { chosen: chosenOf(true, chosenTake) }),
   ...fields,
 })
@@ -155,6 +155,7 @@ async function show(
               prompt,
               active,
               copyGroups,
+              ownList: over.ownList,
             }),
           ),
         ),
@@ -324,6 +325,15 @@ describe('the Takes section’s empty states', () => {
     expect(side.textContent).toContain(
       'The studio has lost the picture of take 1. This is the game’s copy.',
     )
+  })
+
+  it('says nothing of the game of a lost picture in a list of no act (as-pann)', async () => {
+    const s = await show(view({ inGameWithoutTake: 1 }), { chosenTake: 1, ownList: true })
+    const side = s.container.querySelector('[data-side="left"]')!
+    expect(side.textContent).toContain(
+      'The studio has lost the picture of take 1. This is the written copy.',
+    )
+    expect(side.querySelector('img')?.getAttribute('alt')).toBe('Take 1, what is written')
   })
 
   it('the same of an image with no file of its own in the game', async () => {

@@ -2364,6 +2364,17 @@ describe('a list of no part (as-pann)', () => {
     )
   })
 
+  it('names the list, not another act, in the problem of each act that holds it', () => {
+    const acts = [act(), { ...act(), id: 'act2', file: 'tts/act2/images.json' }]
+    const two = [...acts, list([inn])]
+    const { problems } = summarizeImages(input({ lists: two }))
+    expect(problems.map((p) => [p.file, /also in (\S+):/.exec(p.message)![1]])).toEqual([
+      ['tts/act1/images.json', 'tts/steam/images.json'],
+      ['tts/act2/images.json', 'tts/steam/images.json'],
+      ['tts/steam/images.json', 'tts/act1/images.json'],
+    ])
+  })
+
   it('calls an image two such lists hold a clash too', () => {
     const lists = [list([art]), list([art], 'itch', 'itch.io')]
     const { images } = summarizeImages(input({ lists }))

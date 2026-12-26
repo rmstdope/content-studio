@@ -832,7 +832,7 @@ export function TakesSection({
                     question && (
                       <>
                         {asking.kind === 'unchoose' && (
-                          <span className="muted">{unchooseNote(question.from)}</span>
+                          <span className="muted">{unchooseNote(question.from, ownList)}</span>
                         )}
                         <SetAsideLists ask={asking} question={question} />
                       </>
@@ -843,7 +843,7 @@ export function TakesSection({
                     question
                       ? setAsideDim(question)
                       : asking.kind === 'unchoose'
-                        ? unchooseNote(frozen.take)
+                        ? unchooseNote(frozen.take, ownList)
                         : undefined
                   }
                   error={askError}
@@ -1196,12 +1196,13 @@ function LeftSide({
         <Picture
           // The take is in the address: a browser keeps what it loaded at an address.
           src={`/api/images/${encodeURIComponent(id)}/current?take=${inGameWithoutTake}`}
-          alt={`Take ${inGameWithoutTake}, what the game has`}
+          alt={`Take ${inGameWithoutTake}, what ${ownList ? 'is written' : 'the game has'}`}
           {...size}
           limit
         />
         <span className="faint small">
-          The studio has lost the picture of take {inGameWithoutTake}. This is the game’s copy.
+          The studio has lost the picture of take {inGameWithoutTake}. This is the{' '}
+          {ownList ? 'written' : 'game’s'} copy.
         </span>
       </>
     )

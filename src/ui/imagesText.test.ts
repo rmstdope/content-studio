@@ -131,6 +131,9 @@ describe('the image takes words', () => {
     expect(makeTakesText(1, true)).toBe('Make 1 more take')
   })
   it('asks what un-choosing does', () => {
+    expect(unchooseNote(2, true)).toBe(
+      'No picture here until you choose another. Take 2 stays among the takes.',
+    )
     expect(unchooseNote(2)).toBe(
       'The game shows no image here until you choose another. Take 2 stays among the takes.',
     )

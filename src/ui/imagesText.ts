@@ -262,8 +262,9 @@ export function makeTakesText(count: number, hasTakes: boolean): string {
 }
 
 /** What the Un-choose question says will happen. */
-export function unchooseNote(take: number): string {
-  return `The game shows no image here until you choose another. Take ${take} stays among the takes.`
+export function unchooseNote(take: number, ownList = false): string {
+  const gone = ownList ? 'No picture here' : 'The game shows no image here'
+  return `${gone} until you choose another. Take ${take} stays among the takes.`
 }
 
 /** The title of the question asked before choosing, un-choosing or dropping a take. */

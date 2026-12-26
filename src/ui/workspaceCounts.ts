@@ -111,7 +111,7 @@ export function musicCount(music: ProjectSummary['music']): WorkspaceCount | nul
   )
 }
 
-/** Images finished out of all, over every act; nothing without an images section. */
+/** Images finished out of all, over every act and list of no act; nothing without an images section. */
 export function imagesCount(images: ProjectSummary['images']): WorkspaceCount | null {
   if (!images) return null
   let done = 0
@@ -133,7 +133,9 @@ export function imagesCount(images: ProjectSummary['images']): WorkspaceCount | 
     all,
     readable,
     leftOut,
-    'Images finished, out of all, in every act',
+    images.acts.some((act) => act.ownList)
+      ? 'Images finished, out of all, in every act and list'
+      : 'Images finished, out of all, in every act',
     (text) => `Images · ${text} images finished`,
   )
 }

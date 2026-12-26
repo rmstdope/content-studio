@@ -23,7 +23,7 @@ const { act, createElement } = await import('react')
 const { WhyTip } = await import('../../components/WhyTip')
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
-const { FineTunePanel } = await import('./FineTunePanel')
+const { FineTunePanel, pictureCaption } = await import('./FineTunePanel')
 const { JobOpenProvider } = await import('./ImageJobTabs')
 const { IMAGES_LOCK_WHY } = await import('../../imagesText')
 const { ImageBusyProvider } = await import('./ImageBusy')
@@ -1800,5 +1800,13 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     await read(using)
     await read(done)
     expect(button(host, 'Undo accept')).toBeUndefined()
+  })
+})
+
+describe('the big picture’s caption (as-pann)', () => {
+  it('speaks of the game for an act’s picture, and not for one of a list of no act', () => {
+    const take = { kind: 'take', n: 2 } as Parameters<typeof pictureCaption>[0]
+    expect(pictureCaption(take)).toBe('Take 2 — the picture in the game now')
+    expect(pictureCaption(take, true)).toBe('Take 2 — the chosen picture now')
   })
 })
