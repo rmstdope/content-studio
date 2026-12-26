@@ -7720,12 +7720,11 @@ textarea[aria-disabled='true'][data-why] {
   overflow: hidden;
   background: var(--inset);
 }
-/* The picture leaves room for the row, the hint and the strip under it. */
+/* Short enough that the row, the hint and the strip stay in view under it. */
 .walk-wrap {
-  --walk-tall: max(240px, min(60dvh, 100dvh - 420px));
   position: relative;
-  width: min(100%, calc(var(--walk-tall) * 1.78));
-  max-height: var(--walk-tall);
+  width: min(100%, calc(52dvh * 1.78));
+  max-height: 52dvh;
   overflow: hidden;
 }
 .walk-stage {
