@@ -259,7 +259,11 @@ export interface ImageTakes {
     projectFile: string,
     actId: string,
   ): Promise<{ ok: true; stopped: number } | ProjectFailure | null>
-  /** The path of a take's game version, or null for an image not listed, a bad number or a take not brought. */
+  /**
+   * A take's game version: its path, or the bytes the game would get when something is laid on it
+   * (as-325c) or the picture is a JPEG (as-lnbi). Null for an image not listed, a bad number or a
+   * take not brought.
+   */
   gameFile(projectFile: string, id: string, name: string): Promise<string | Uint8Array | Blob | null>
   /** The path of a take's picture, or null for an image not listed or a name that is not a take's number. */
   takeFile(projectFile: string, id: string, name: string): Promise<string | null>
@@ -463,7 +467,8 @@ export function createImageTakes({
   type Found = Exclude<Awaited<ReturnType<typeof resolve>>, ProjectFailure | null>
 
   /** Where the game’s own copy of an image’s chosen take is, or null when it is gone. */
-  const clipOf = (found: Found) => clipOnDisk(found.root, found.config.clips, found.row)
+  const clipOf = (found: Found) =>
+    clipOnDisk(found.root, found.config.clips, found.config.manifest, found.row)
 
   /** Every image model, and whether this computer has its weights. */
   async function installedModels() {
@@ -602,7 +607,14 @@ export function createImageTakes({
       // (as-325c). Without a usable lettering the choice is kept and nothing is written into the
       // game: a picture waiting for it keeps whatever it has there.
       const ask = found.row.laidOn?.ask ?? null
-      const laid = entered && png ? await layOnPicture(found.root, ask, png) : null
+      // The take already in the game is written again when the game has renamed its file since.
+      const renamed =
+        !entered &&
+        png !== null &&
+        listedClipName(manifest[id], found.row) !== gameClipName(found.row)
+      const laying = (entered || renamed) && png ? await layOnPicture(found.root, ask, png) : null
+      // Nothing new to choose and nothing to lay it with: the picture in the game stays.
+      const laid = laying === 'waiting' && !entered ? null : laying
       if (laid === 'waiting') {
         // The game has this take already (Bring all, with the lettering gone): it keeps the
         // picture it has, and the lock goes on saying what that is.
@@ -628,11 +640,16 @@ export function createImageTakes({
         take === undefined
           ? { entries: {}, pictures: [] }
           : await patchesInGame(
-              { root: found.root, clips: found.config.clips, row: found.row },
+              {
+                root: found.root,
+                clips: found.config.clips,
+                manifest: found.config.manifest,
+                row: found.row,
+              },
               take,
               {
                 // The picture written with this change, if one is: the patches take its size.
-                picture: next ? png : null,
+                picture: laid ? png : null,
                 maker: found.look && { look: found.look, upscaler },
               },
             )
@@ -645,7 +662,7 @@ export function createImageTakes({
         if (!declared.has(patch)) patches[patch] = listedPatch
       }
       // A listing written again with no picture keeps naming the one that is there.
-      const file = next && png ? gameClipName(found.row) : listedClipName(manifest[id], found.row)
+      const file = laid ? gameClipName(found.row) : listedClipName(manifest[id], found.row)
       // The boxes read again in the turn: one placed since `found` was read is what the game gets.
       // Read as they will be with `next` in the lock: it says how the picture going in was cut.
       const fresh = await resolve(found.projectFile, id, next ?? undefined)
@@ -682,14 +699,14 @@ export function createImageTakes({
       }
       if (!next && JSON.stringify(manifest[id]) === JSON.stringify(listed)) return write()
       manifest[id] = listed
-      const chosen = next && laid ? { next, png: laid.png } : null
+      const chosen = laid ? laid.png : null
       if (chosen) {
-        const picture = isJpegPicture(found.row) ? await gameJpeg(chosen.png) : chosen.png
-        writes.push([join(found.config.clips, file), picture])
+        const clip = isJpegPicture(found.row) ? await gameJpeg(chosen) : chosen
+        writes.push([join(found.config.clips, file), clip])
       }
       writes.push([found.config.manifest, `${JSON.stringify(sorted(manifest), null, 2)}\n`])
-      if (chosen) {
-        lock[id] = chosen.next
+      if (next && chosen) {
+        lock[id] = next
         writes.push([IMAGES_LOCK_FILE, formatImageLock(lock)])
       }
       return write()

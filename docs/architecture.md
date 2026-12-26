@@ -2000,17 +2000,19 @@ so Named areas and Movement say it is on its way (as-4he6). The run holds an ima
 as long as it renders its pictures; it says so (`whileRendering` in `services/takeEngine.ts`), and a
 page's view then reads that board without waiting for the turn.
 
+**The name and format of that picture** (as-lnbi; `isJpegPicture`, `gameClipName`). When the game
+names the image's picture with a `.jpg` or `.jpeg` name in any case, the clip is `<clips>/<id>.jpg`,
+a JPEG of fixed quality 92 (`services/jpeg.ts`, `Bun.Image`), and the manifest names that file.
+The cache keeps the lossless `<n>.game.png`, which patches, marks and fine-tunes work from; the JPEG
+is made only when the clip is written and when `/takes/:n/game` is served, and the same PNG gives
+the same bytes, so the page shows what the game gets. A picture chosen before the game renamed it
+stays in its old format until a picture is written again, choosing the same take included; the old
+file is left on disk. The picture in the game is the one the manifest names (`clipOnDisk`), else the
+one of either name that is there. Patch pictures stay PNG.
+
 **Choosing.** **Choose** (in the image's board turn and the project's choice turn, with both the
 manifest and the lock readable, or nothing is changed) writes the take's game's version (brought to
-the look first if its look is old) to `<clips>/<id>.png`, or, when the game names the image's
-picture with a `.jpg` or `.jpeg` name in any case (as-lnbi; `isJpegPicture`, `gameClipName`), to
-`<clips>/<id>.jpg` as a JPEG of fixed quality 92 (`services/jpeg.ts`, `Bun.Image`), the manifest
-naming that file. The cache keeps the lossless `<n>.game.png`, which patches, marks and fine-tunes
-work from; the JPEG is made only when the clip is written and when `/takes/:n/game` is served, and the
-same PNG gives the same bytes, so the page shows what the game gets. A picture chosen before the game
-renamed it stays in its old format until it is chosen or brought again (the old file is left on disk).
-Chosen pictures already there are read by the name the manifest or the clips folder has
-(`clipOnDisk`, `listedClipName`). Patch pictures stay PNG. Then the manifest entry `{ file, width, height }`
+the look first if its look is old) to `<clips>/<id>.png`, the manifest entry `{ file, width, height }`
 (the listed size) and last the lock entry
 `{ model, seed, take, inputs: { text, width, height, style, look }, at }`, keyed by image id, one
 per line in id order (`formatImageLock`). The chosen patches' pictures, the picture, the manifest and the lock are written

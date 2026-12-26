@@ -2894,4 +2894,23 @@ describe('choosing for a picture the game names with a JPEG name (as-lnbi)', () 
     expect(await s.takes.unchoose(s.file, 'inn')).toEqual({ ok: true })
     expect(existsSync(s.at('web/images/inn.png'))).toBe(false)
   })
+
+  it('writes the JPEG when the take already chosen is chosen again after the rename', async () => {
+    const s = await made([inn])
+    await s.takes.choose(s.file, 'inn', 1)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify(listed))
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(s.manifest().inn.file).toBe('inn.jpg')
+    expect(await s.takes.currentFile(s.file, 'inn')).toBe(s.at('web/images/inn.jpg'))
+    expect((await s.row()).status).toBe('chosen')
+  })
+
+  it('shows the picture the manifest names when the old format is still beside it', async () => {
+    const s = await made([inn])
+    await s.takes.choose(s.file, 'inn', 1)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify(listed))
+    await s.takes.choose(s.file, 'inn', 2)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify([inn]))
+    expect(await s.takes.currentFile(s.file, 'inn')).toBe(s.at('web/images/inn.jpg'))
+  })
 })

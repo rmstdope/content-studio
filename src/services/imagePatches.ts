@@ -1144,7 +1144,12 @@ export function createImagePatches({
               }
             }
             // Before Bring all the picture the game has may not be of the listed size.
-            const size = await gamePictureSize(found.root, found.config.clips, found.row)
+            const size = await gamePictureSize(
+              found.root,
+              found.config.clips,
+              found.config.manifest,
+              found.row,
+            )
             const png = sameSize(size, found.row)
               ? full
               : await makePatchGame(where, { look, upscaler }, size)
@@ -1160,7 +1165,7 @@ export function createImagePatches({
             listed[patch] = patchEntry(file, png)
             // What lies on top of it leaves, or comes back with the take it was painted on.
             const on = await restack(
-              { ...found, clips: found.config.clips },
+              { ...found, clips: found.config.clips, manifest: found.config.manifest },
               take.base,
               patch,
               {
@@ -1253,7 +1258,7 @@ export function createImagePatches({
             const entry = manifest[id]
             const listed = entry?.patches as Record<string, unknown> | undefined
             const { gone: above } = await restack(
-              { ...found, clips: found.config.clips },
+              { ...found, clips: found.config.clips, manifest: found.config.manifest },
               found.base!,
               patch,
               {
