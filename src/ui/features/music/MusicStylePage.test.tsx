@@ -65,22 +65,24 @@ function render(summary: MusicSummary, answer: unknown = { ok: true }) {
     container.remove()
   })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
-  act(() =>
-    root.render(
-      createElement(
-        QueryClientProvider,
-        { client },
-        createElement(MusicStylePage, { music: summary }),
+  const show = (next: MusicSummary) =>
+    act(() =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(MusicStylePage, { music: next }),
+        ),
       ),
-    ),
-  )
+    )
+  show(summary)
   const button = (name: string) =>
     [...container.querySelectorAll('button')].find((b) => b.textContent === name)!
   const press = async (name: string) => {
     await act(async () => button(name).click())
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
   }
-  return { container, calls, button, press }
+  return { container, calls, button, press, show }
 }
 
 const older = () => music([row('a', ['style']), row('b', ['act style', 'brief']), row('c')])
@@ -142,6 +144,26 @@ describe('the music Style page', () => {
     )
   })
 
+  it('shows the problems when accepting fails on a file', async () => {
+    const { container, press } = render(older(), {
+      ok: false,
+      file: 'content-studio.json',
+      problems: [{ file: 'content-studio.json', path: '', message: 'not valid JSON' }],
+    })
+    await press('Accept all 2')
+    await press('Accept 2 tracks')
+    expect(container.querySelector('[role="alertdialog"]')!.textContent).toContain('not valid JSON')
+  })
+
+  it('forgets the question once nothing is older', async () => {
+    const { container, press, show } = render(older())
+    await press('Accept all 2')
+    show(music([row('a')]))
+    show(older())
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull()
+    expect(container.textContent).toContain('Accept all 2')
+  })
+
   it('cannot say which tracks were made in the style while the lock cannot be read', () => {
     const { container } = render(music([row('a', ['style'])], { lockRead: false }))
     expect(container.textContent).toContain(
@@ -154,6 +176,13 @@ describe('the music Style page', () => {
     const { container } = render(music([], { readable: false }))
     expect(container.textContent).toContain('The style cannot be read')
     expect(container.querySelector('textarea')).toBeNull()
+  })
+
+  it('holds a box to what can be saved', () => {
+    const { container } = render(music([]))
+    expect([...container.querySelectorAll('textarea')].map((box) => box.maxLength)).toEqual([
+      2000, 2000,
+    ])
   })
 
   it('saves a box as it is left, and says so', async () => {

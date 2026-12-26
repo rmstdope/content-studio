@@ -2518,3 +2518,18 @@ describe('takes made with the music style', () => {
     expect((await view(made, 'hall')).takes[0]).toMatchObject({ earlierOf: 'style' })
   })
 })
+
+describe('accepting while the music style cannot be read', () => {
+  it('keeps the style words the chosen take was made with', async () => {
+    const made = setup(undefined, { 'content-studio/music/style.json': { game: 'folk' } })
+    await made.takes.make(made.file, 'hall', { count: 1 })
+    const view = await made.settled('hall')
+    if (!view || !('ok' in view) || !view.ok) throw new Error('no view')
+    await made.takes.choose(made.file, 'hall', view.takes[0]!.file)
+    writeFileSync(join(made.root, 'content-studio/music/style.json'), '{')
+    await setTrackBrief(made.file, 'hall', { brief: 'a drum' })
+    expect(await made.takes.accept(made.file, 'hall')).toEqual({ ok: true })
+    const lock = JSON.parse(readFileSync(join(made.root, 'content-studio/music/lock.json'), 'utf8'))
+    expect(lock.hall.inputs).toMatchObject({ text: 'a drum', style: { game: 'folk', act: '' } })
+  })
+})

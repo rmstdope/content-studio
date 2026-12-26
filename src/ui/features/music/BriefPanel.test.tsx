@@ -127,6 +127,21 @@ describe('the style added to a track', () => {
     })
   })
 
+  it('takes “Saved” away when the tick is changed again', async () => {
+    const { container } = render(styled)
+    const tick = () => container.querySelector<HTMLInputElement>('[type="checkbox"]')!
+    await act(async () => tick().click())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(container.querySelector('.saved')).not.toBeNull()
+    globalThis.fetch = (async () => {
+      throw new TypeError('gone')
+    }) as unknown as typeof fetch
+    await act(async () => tick().click())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(container.textContent).toContain('Could not be saved.')
+    expect(container.querySelector('.saved')).toBeNull()
+  })
+
   it('says there is no style, or that it cannot be read', () => {
     const none = { game: '', act: '', actWords: '', actOn: true, readable: true }
     expect(render({ ...styled, style: none }).container.textContent).toContain(

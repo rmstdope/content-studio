@@ -102,11 +102,21 @@ export function changedFields(
   if (then.seconds !== now.seconds) changed.push('length')
   if (then.bpm !== now.bpm) changed.push('tempo')
   if (then.key !== now.key) changed.push('key')
-  if (compareStyle) {
-    if ((then.style?.game ?? '') !== (now.style?.game ?? '')) changed.push('style')
-    if ((then.style?.act ?? '') !== (now.style?.act ?? '')) changed.push('act style')
-  }
+  if (compareStyle) changed.push(...changedStyle(then, now))
   return changed
+}
+
+/** Which style words differ between two takes' inputs; none at all is the same as empty words. */
+export function changedStyle(then: TakeInputs, now: TakeInputs): ChangedField[] {
+  const changed: ChangedField[] = []
+  if ((then.style?.game ?? '') !== (now.style?.game ?? '')) changed.push('style')
+  if ((then.style?.act ?? '') !== (now.style?.act ?? '')) changed.push('act style')
+  return changed
+}
+
+/** Whether a change is of the style's words. */
+export function isStyleField(field: ChangedField): boolean {
+  return field === 'style' || field === 'act style'
 }
 
 /** The status of a track from its lock entry, its inputs now and whether its music file is there. */
@@ -204,7 +214,7 @@ export function trackChanges(
 export function changedAdvice(fields: ChangedField[], changes: Change[] = []): string {
   const without =
     changes.length > 0 &&
-    fields.every((field) => field === 'style' || field === 'act style') &&
+    fields.every(isStyleField) &&
     changes.every((change) => 'now' in change && change.now === '')
   if (without) return changedAdviceText(null, true)
   const named = changes.flatMap((change) => ('name' in change ? [change.name] : []))

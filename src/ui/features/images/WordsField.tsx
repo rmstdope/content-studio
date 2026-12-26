@@ -32,6 +32,7 @@ export function WordsField({
   errorLead = '',
   placeholder,
   minRows = 3,
+  maxLength,
 }: {
   label: string
   words: string
@@ -52,6 +53,7 @@ export function WordsField({
   placeholder?: string
   /** The rows of an empty box; it grows with its text. */
   minRows?: number
+  maxLength?: number
 }) {
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
@@ -112,6 +114,7 @@ export function WordsField({
         className="brief-input"
         rows={Math.max(minRows, Math.ceil(text.length / 70))}
         placeholder={placeholder}
+        maxLength={maxLength}
         value={text}
         onChange={(e) => {
           onEdit()

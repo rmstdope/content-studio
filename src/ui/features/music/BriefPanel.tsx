@@ -77,6 +77,7 @@ export function BriefPanel({
         track={track}
         actName={actName}
         onSaved={() => setSaved(true)}
+        onEdit={() => setSaved(false)}
         saveNow={tickSave}
       />
       <div className="music-brief-grid">

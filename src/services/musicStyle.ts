@@ -5,7 +5,7 @@ import {
   formatMusicStyle,
   type StyleWords,
 } from '../core/musicStyle'
-import { formatMusicLock } from '../core/musicChoose'
+import { formatMusicLock, isStyleField } from '../core/musicChoose'
 import { MUSIC_LOCK_FILE, MUSIC_STYLE_FILE, type Problem } from '../core/project'
 import { readResource, writeOrRefuse, refusalProblems } from './files'
 import { choices, lockNow } from './musicClips'
@@ -81,11 +81,7 @@ export async function acceptMusicStyle(
       const asked = new Set(ids)
       const older = music.lists
         .flatMap((list) => list.tracks)
-        .filter(
-          (track) =>
-            asked.has(track.id) &&
-            track.changed.some((field) => field === 'style' || field === 'act style'),
-        )
+        .filter((track) => asked.has(track.id) && track.changed.some(isStyleField))
       for (const track of older) {
         const entry = lock[track.id]!
         const { style: _was, ...inputs } = entry.inputs
@@ -98,9 +94,7 @@ export async function acceptMusicStyle(
         ok: true as const,
         accepted: older.map((track) => track.id),
         stillMarked: older
-          .filter((track) =>
-            track.changed.some((field) => field !== 'style' && field !== 'act style'),
-          )
+          .filter((track) => !track.changed.every(isStyleField))
           .map((track) => track.id),
       }
     })

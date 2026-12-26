@@ -19,12 +19,15 @@ export function StyleAdded({
   track,
   actName,
   onSaved,
+  onEdit,
   saveNow,
 }: {
   track: TrackRow
   /** The act's short name, "Act I". */
   actName: string
   onSaved: () => void
+  /** The person began changing the tick. */
+  onEdit: () => void
   /** Filled with the way to see the tick saved. */
   saveNow: Ref<SaveWordsNow>
 }) {
@@ -70,6 +73,7 @@ export function StyleAdded({
                 type="checkbox"
                 checked={on}
                 onChange={(event) => {
+                  onEdit()
                   void saving.track(
                     save
                       .mutateAsync(event.target.checked, {

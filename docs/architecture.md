@@ -1000,12 +1000,13 @@ the game's text are never changed, and neither is any file or lock: only the req
 model is worded for it. ACE-Step is asked for `instrumental video game soundtrack, <brief>` (a
 stinger: `stinger`), with tempo and key in their own fields; Stable Audio Open for `Soundtrack,
 instrumental video game music, <brief>, <key>, <bpm> BPM`; each without a closing full stop or a
-", no vocals" clause (every model is told it is instrumental another way). Eleven Music and
-Small SFX are asked as before: the brief with `, 84 BPM, D major` added, and the description as
+", no vocals" clause (every model is told it is instrumental another way). A track's style words (the act's, then the game's) follow the brief in all three music prompts.
+Eleven Music and
+Small SFX are otherwise asked as before: the brief with `, 84 BPM, D major` added, and the description as
 written.
 
 **Edits** (`content-studio/music/edits.json`, read and written by the studio): what the studio
-changed of a track's brief, length, tempo and key, `{ id: { text?, gameWas?, seconds?, bpm?, key? } }`,
+changed of a track's brief, length, tempo and key, `{ id: { text?, gameWas?, seconds?, bpm?, key?, actStyle? } }`,
 like a line's cue over a character's style; `null` for `bpm` or `key` means none, over the game's. A
 field changed on the track's page is saved as the field is left and marked "changed here"; "use the
 game's", or a value typed back to the game's, removes it again. A reworded brief is saved as `text`
@@ -1039,6 +1040,10 @@ the style by list, and **Accept all** asks in place, then `POST /api/music/style
 counts them as made in the style: only `inputs.style` changes, so a brief, length, tempo or key that
 changed too stays marked. A track's page shows the words added, with the act's tick
 (`PUT /api/music/tracks/:id/act-style`), and its Accept settles the style with the rest.
+
+A box holds at most 2000 characters. ACE-Step documents its caption as under 512 characters and
+cuts its text input at 256 tokens, so a long brief with long style words can lose the end of the
+request (tempo and key first, then the game's words). Not heard in the studio; keep the style short.
 
 **Pages.** The sidebar lists a workspace's acts only while one of its pages is open (Narration's
 acts the same way); on Setup and the project pages both are folded. Each act shows how far it is,

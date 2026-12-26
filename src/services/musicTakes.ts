@@ -19,6 +19,7 @@ import {
   type TakeView,
 } from '../core/musicTake'
 import { chosenOf } from '../core/lockRead'
+import { changedStyle } from '../core/musicChoose'
 import {
   DEFAULT_MUSIC_MODEL,
   MUSIC_MODELS,
@@ -333,10 +334,7 @@ function earlierThan(
   const brief = (['brief', 'kind', 'seconds', 'bpm', 'key'] as const).some(
     (field) => then[field] !== now[field],
   )
-  const style =
-    styleReadable &&
-    ((then.style?.game ?? '') !== (now.style?.game ?? '') ||
-      (then.style?.act ?? '') !== (now.style?.act ?? ''))
+  const style = styleReadable && changedStyle(then, now).length > 0
   if (!style) return { earlier: brief }
   return { earlier: true, earlierOf: brief ? 'both' : 'style' }
 }

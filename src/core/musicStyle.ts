@@ -55,9 +55,12 @@ export function styleWordsFor(
   return game || act ? { game, act } : undefined
 }
 
+/** The most words a box of the style holds, in characters. */
+export const MAX_STYLE_CHARS = 2000
+
 /** The body of a save of the style's words: an act's, or (`part` null) the whole game's. */
 export const StyleWordsBody = z
-  .object({ part: z.string().min(1).nullable(), text: z.string().max(2000) })
+  .object({ part: z.string().min(1).nullable(), text: z.string().max(MAX_STYLE_CHARS) })
   .strict()
 
 /** The body of "Accept all": the tracks the question counted. */

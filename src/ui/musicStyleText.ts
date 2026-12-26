@@ -1,6 +1,7 @@
 /** The words of the music style's pages, and what they count. */
 import type { MusicListSummary, TrackRow } from '../core/music'
 import type { TakeView } from '../core/musicTake'
+import { isStyleField } from '../core/musicChoose'
 import { shortTitle } from '../core/title'
 
 /** A list's tracks that a count names. */
@@ -13,8 +14,7 @@ export interface ListTracks {
 }
 
 /** Whether a track's chosen take was made from other style words. */
-export const olderStyle = (track: TrackRow) =>
-  track.changed.includes('style') || track.changed.includes('act style')
+export const olderStyle = (track: TrackRow) => track.changed.some(isStyleField)
 
 /** The tracks `picked` takes, by list and in the game's order; lists with none are left out. */
 export function olderByList(

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MusicListSummary, MusicStyleSummary, MusicSummary } from '../../../core/music'
+import { MAX_STYLE_CHARS } from '../../../core/musicStyle'
+import { Problems } from '../../components/Problems'
 import { useAcceptStyle, useSetStyleWords } from '../../api'
 import { off } from '../../off'
 import {
@@ -84,6 +86,7 @@ function GamePanel({ style }: { style: MusicStyleSummary }) {
         onEdit={() => setSaved(false)}
         errorLead="Could not be saved. "
         placeholder={EXAMPLE}
+        maxLength={MAX_STYLE_CHARS}
       />
       {none && (
         <span className="muted small">
@@ -136,6 +139,7 @@ function ActRow({
         onEdit={() => onSaved(false)}
         errorLead="Could not be saved. "
         placeholder="nothing added"
+        maxLength={MAX_STYLE_CHARS}
         minRows={1}
       />
     </div>
@@ -197,6 +201,8 @@ function OlderTracks({
   const older = olderByList(lists, olderStyle)
   const tracks = older.flatMap((list) => list.tracks)
   const n = tracks.length
+  // Nothing left to ask about: the question is not kept for the next time something is older.
+  if (asking && n === 0) setAsking(false)
   const cancel = () => {
     accept.reset()
     closedQuestion()
@@ -273,6 +279,9 @@ function OlderTracks({
               </button>
             </div>
             {failure && <span className="adopt-error">{failure}</span>}
+            {accept.data && !accept.data.ok && 'problems' in accept.data && (
+              <Problems title="The tracks could not be accepted" problems={accept.data.problems} />
+            )}
           </div>
         ) : (
           <div className="warnbox" role="status">
