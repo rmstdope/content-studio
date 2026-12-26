@@ -23,7 +23,7 @@ describe('the ring round a take is whole inside the scrolling strip of takes', (
   const rings = [
     ".patch-thumb[aria-pressed='true']",
     ".fine-card[data-looking='true']",
-    '.fine-card-pick:focus-visible',
+    '.fine-card:has(.fine-card-pick:focus-visible)',
     ':focus-visible',
   ]
 
@@ -45,5 +45,17 @@ describe('the ring round a take is whole inside the scrolling strip of takes', (
 
   it('keeps the same room when the browser scrolls a focused card into view', () => {
     expect(px('.patch-thumbs', 'scroll-padding')).toBe(px('.patch-thumbs', 'padding'))
+  })
+})
+
+// A Fine-tune card is a button inside a card: the selected ring is round the card, so a focus ring
+// round the button was a second one inside it (as-pwrf).
+describe('a focused Fine-tune card has one ring', () => {
+  it('draws the focus ring round the card, where the selected ring is, not round its button', () => {
+    expect(rule('.fine-card-pick')).toContain('all: unset;')
+    expect(rule('.fine-card-pick:focus-visible')).toBe('')
+    const focused = rule('.fine-card:has(.fine-card-pick:focus-visible)')
+    expect(focused).toContain('outline: 2px solid var(--accent);')
+    expect(focused).toContain('outline-offset: 2px;')
   })
 })
