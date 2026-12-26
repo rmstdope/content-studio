@@ -1,0 +1,410 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Where does “JPEG” show besides the Takes tab? · Save a chosen picture as a JPEG when the game
+      asks for one
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .pg {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px system-ui,
+          sans-serif;
+        padding: 16px;
+        border-radius: 10px;
+      }
+      .pg .tabs {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .pg .tabs span {
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgb(255 255 255/6%);
+        color: #a9b0bd;
+        font-size: 12px;
+      }
+      .pg .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 12px;
+      }
+      .pg .panel {
+        background: #10121a;
+        border: 1px solid rgb(255 255 255/8%);
+        border-radius: 10px;
+        padding: 12px;
+      }
+      .pg .panel b {
+        display: block;
+        font-size: 13px;
+        margin-bottom: 8px;
+        color: #c7ccd6;
+      }
+      .pg .pic {
+        width: 120px;
+        height: 120px;
+        margin: 0 auto;
+        border-radius: 6px;
+        background: radial-gradient(circle, #e9e1c8 0 52%, #f5edd3 52% 56%, #2f5488 56%);
+        position: relative;
+      }
+      .pg .pic::after {
+        content: '✦';
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 42px;
+        color: #a8690f;
+      }
+      .pg .pic.patch::before {
+        content: '';
+        position: absolute;
+        right: 14px;
+        top: 14px;
+        width: 26px;
+        height: 26px;
+        border: 2px dashed #ff6b2c;
+        border-radius: 4px;
+        z-index: 1;
+      }
+      .pg .cap {
+        text-align: center;
+        color: #8a91a0;
+        font-size: 12px;
+        margin-top: 6px;
+      }
+      .pg .cap em {
+        font-style: normal;
+        color: #ff9a6b;
+      }
+      .pg .faint {
+        color: #8a91a0;
+        font-size: 12px;
+        margin-top: 10px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Save a chosen picture as a JPEG when the game asks for one</div>
+        <h1 class="ux-heading">Where does “JPEG” show besides the Takes tab?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Wherever the game&#39;s size shows<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Takes tab only
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Wherever the game&#39;s size shows<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">The word shows on four tabs, though only one picture is a JPEG.</p>
+          <p class="ux-why">
+            Recommended: The word goes with the size, so whatever tab you&#39;re on, “what the game
+            gets” reads the same.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="pg">
+            <div class="grid">
+              <div class="panel">
+                <b>Takes</b>
+                <div class="pic"></div>
+                <div class="cap">184 × 184 · <em>JPEG</em></div>
+              </div>
+              <div class="panel">
+                <b>Full screen</b>
+                <div class="pic"></div>
+                <div class="cap">184 × 184 · <em>JPEG</em></div>
+              </div>
+              <div class="panel">
+                <b>Patches</b>
+                <div class="pic patch"></div>
+                <div class="cap">184 × 184 · <em>JPEG</em></div>
+              </div>
+              <div class="panel">
+                <b>Fine-tune</b>
+                <div class="pic"></div>
+                <div class="cap">184 × 184 · <em>JPEG</em></div>
+              </div>
+            </div>
+            <p class="faint">
+              Ticked “What the game gets”: the size and “JPEG”, and the picture is the JPEG itself.
+              Unticked, every tab shows the model's size as today, with no “JPEG”. A PNG picture's
+              captions don't change.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Takes tab only</h2>
+          <p class="ux-cost">
+            On Patches and Fine-tune the game&#39;s version is the JPEG, but nothing there says so.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="pg">
+            <div class="grid">
+              <div class="panel">
+                <b>Takes</b>
+                <div class="pic"></div>
+                <div class="cap">184 × 184 · <em>JPEG</em></div>
+              </div>
+              <div class="panel">
+                <b>Full screen</b>
+                <div class="pic"></div>
+                <div class="cap">184 × 184 · <em>JPEG</em></div>
+              </div>
+              <div class="panel">
+                <b>Patches</b>
+                <div class="pic patch"></div>
+                <div class="cap">184 × 184</div>
+              </div>
+              <div class="panel">
+                <b>Fine-tune</b>
+                <div class="pic"></div>
+                <div class="cap">184 × 184</div>
+              </div>
+            </div>
+            <p class="faint">
+              Ticked “What the game gets”: “JPEG” only on the Takes tab and its full screen.
+              Unticked, the model's size as today.
+            </p>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
