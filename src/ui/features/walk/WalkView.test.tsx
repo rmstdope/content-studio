@@ -35,6 +35,7 @@ class FakeAudio {
     FakeAudio.made.push(this)
   }
   play() {
+    if (failing.includes(this.src)) return Promise.reject(new Error('unreadable'))
     this.paused = false
     return Promise.resolve()
   }
@@ -265,17 +266,8 @@ describe('an act’s places', () => {
 })
 
 describe('what the player meets', () => {
-  it('names the picture, music, scene and line, each a link to where it is made again', () => {
+  it('names the picture, music and scene', () => {
     const { page } = render(at('act1-store'))
-    const links = [...page.querySelectorAll('.walk-label a')].map((a) => [
-      a.textContent,
-      a.getAttribute('href'),
-    ])
-    expect(links).toEqual([
-      ['Music', '#/music/tracks/act1-store'],
-      ['Scene', '#/scenes/parts/act1?scene=act1-store'],
-      ['Line', '#/parts/act1/lines'],
-    ])
     expect(items(page).slice(0, 3)).toEqual([
       ['Picture', 'Not in the game’s list'],
       ['Music', 'General Store'],
@@ -397,6 +389,107 @@ describe('the lines', () => {
   })
 })
 
+describe('as agreed', () => {
+  const rec = (key: string, text: string) => ({
+    key,
+    speaker: 'narrator',
+    text,
+    file: `${key}.mp3`,
+  })
+  const line = (page: HTMLElement) => page.querySelector<HTMLElement>('.walk-line')!
+
+  it('says a line that cannot be played, and clears it at the next press', async () => {
+    lines = [rec('1', 'The general store.'), rec('2', 'The general store again.')]
+    failing = ['/api/parts/act1/clips/1.mp3']
+    const { page } = render(at('act1-store'))
+    await flush()
+    await flush()
+    press('l')
+    await flush()
+    await flush()
+    expect(text(line(page).querySelector('.walk-fail'))).toBe('Couldn’t be played')
+    expect(text(line(page))).toContain('“The general store.”')
+    press('l')
+    await flush()
+    expect(line(page).querySelector('.walk-fail')).toBeNull()
+    expect(text(line(page))).toContain('Line 2 of 2 · Narrator')
+  })
+
+  it.each([
+    ['another language is chosen', { ...at('act1-store'), language: 'sv' }],
+    ['the place is stepped away from', at('act1-forest')],
+  ])('drops a line’s failure when %s', async (_, next) => {
+    lines = [rec('1', 'The general store.')]
+    failing = ['/api/parts/act1/clips/1.mp3']
+    const { page, show } = render(at('act1-store'))
+    await flush()
+    await flush()
+    press('l')
+    await flush()
+    await flush()
+    expect(line(page).querySelector('.walk-fail')).not.toBeNull()
+    show(next as WalkRoute)
+    await flush()
+    expect(line(page).querySelector('.walk-fail')).toBeNull()
+  })
+
+  it('offers lines from elsewhere without counting them', async () => {
+    lines = [rec('1', 'Hello there.'), rec('2', 'Goodbye.')]
+    const { page } = render(at('act1-forest'))
+    await flush()
+    await flush()
+    expect(text(line(page))).not.toContain('Line 1 of')
+    expect(text(line(page))).toContain('No recorded line names this place')
+    expect(text(line(page))).toContain('From elsewhere in Act I · Narrator')
+    expect(text(line(page))).toContain('“Hello there.”')
+  })
+
+  it('draws each thing’s own words as the link, with the line’s ▶ before its words', async () => {
+    lines = [rec('1', 'The general store.')]
+    const { page } = render(at('act1-store'))
+    await flush()
+    await flush()
+    const links = [...page.querySelectorAll('.walk-value a')].map((a) => [
+      text(a),
+      a.getAttribute('href'),
+    ])
+    expect(links).toEqual([
+      ['General Store', '#/music/tracks/act1-store'],
+      ['2 effects, 1 silent', '#/scenes/parts/act1?scene=act1-store'],
+      ['“The general store.”', '#/parts/act1/lines'],
+    ])
+    expect(page.querySelector('.walk-label a')).toBeNull()
+    expect(line(page).firstElementChild?.tagName).toBe('BUTTON')
+  })
+
+  it('links “No music” to the scene, where the music is chosen', () => {
+    const { page } = render(at('act1-chapel'))
+    expect(page.querySelectorAll('.walk-value a')[0]!.getAttribute('href')).toBe(
+      '#/scenes/parts/act1?scene=act1-chapel',
+    )
+  })
+
+  it('greys the line’s ▶ when no line is recorded', async () => {
+    const { page } = render(at('act1-forest'))
+    await flush()
+    const button = line(page).querySelector('button')!
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.getAttribute('data-why')).toBe('No lines recorded in Act I yet')
+  })
+
+  it('has ▶ in the accent colour until the place’s sound is first played', async () => {
+    const { page } = render(at('act1-store'))
+    expect(playButton(page).classList.contains('walk-go')).toBe(true)
+    press(' ')
+    await flush()
+    press(' ')
+    await flush()
+    expect(playButton(page).classList.contains('walk-go')).toBe(false)
+    const silent = render(at('act1-chapel'))
+    expect(playButton(silent.page).classList.contains('walk-go')).toBe(false)
+  })
+})
+
 describe('an act with no places', () => {
   it('says the game has not listed them, and links to the Scenes page', () => {
     // The act has music, but a scene list not yet written is not an empty one: no music stands in.
@@ -441,7 +534,7 @@ describe('the picture', () => {
     expect(picture.getAttribute('src')).toStartWith('/api/images/act1-store/takes/1/game?v=')
     expect(page.querySelector('.walk-note')).toBeNull()
     expect(items(page)[0]).toEqual(['Picture', 'The store'])
-    expect(page.querySelector('.walk-label a')?.getAttribute('href')).toBe(
+    expect(page.querySelector('.walk-picture a')?.getAttribute('href')).toBe(
       '#/images/items/act1-store?from=act1',
     )
   })

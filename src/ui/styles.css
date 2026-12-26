@@ -1536,8 +1536,12 @@ button.cue-chip[aria-expanded='true'] {
   justify-content: center;
 }
 
-.icon-btn:hover {
+.icon-btn:hover:not([aria-disabled='true']) {
   background: var(--raised-hover);
+}
+
+.icon-btn[aria-disabled='true'] {
+  opacity: 0.45;
 }
 
 .sr-only {
@@ -3935,7 +3939,7 @@ button.cue-chip[aria-expanded='true'] {
   overflow-wrap: break-word;
 }
 
-/* A greyed control keeps its place and look, takes focus, and does nothing when pressed. */
+/* A greyed control keeps its place, takes focus, and does nothing when pressed. */
 [aria-disabled='true'][data-why] {
   cursor: default;
 }
@@ -7716,10 +7720,11 @@ textarea[aria-disabled='true'][data-why] {
   overflow: hidden;
   background: var(--inset);
 }
+/* Short enough that the row, the hint and the strip stay in view under it. */
 .walk-wrap {
   position: relative;
-  width: min(100%, calc(60dvh * 1.78));
-  max-height: 60dvh;
+  width: min(100%, calc(52dvh * 1.78));
+  max-height: 52dvh;
   overflow: hidden;
 }
 .walk-stage {
@@ -7757,37 +7762,61 @@ textarea[aria-disabled='true'][data-why] {
   font-size: 13px;
 }
 .walk-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 8px 24px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.7fr);
   margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass);
+}
+.walk-play,
+.walk-item {
+  min-width: 0;
+  padding: 10px 12px;
 }
 .walk-play {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
+}
+.walk-play .icon-btn.walk-go {
+  border: 0;
+  background: var(--accent-grad);
+  color: var(--accent-ink);
 }
 .walk-item {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
+  border-left: 1px solid var(--line);
 }
 .walk-line {
-  flex: 1 1 16rem;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.walk-line .icon-btn {
+  flex: none;
+}
+.walk-words-of {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 .walk-label {
+  display: flex;
+  flex-direction: column;
   font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--faint);
-}
-.walk-label a {
-  color: inherit;
 }
 .walk-value {
   overflow-wrap: anywhere;
+}
+.walk-value a {
+  color: var(--accent-soft-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .walk-fail {
   color: var(--danger-ink);
@@ -7844,8 +7873,16 @@ textarea[aria-disabled='true'][data-why] {
 }
 @container panel (max-width: 700px) {
   .walk-row {
-    flex-direction: column;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .walk-item {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+  }
+  .walk-play,
+  .walk-scene,
+  .walk-line {
+    grid-column: 1 / -1;
   }
   .walk-thumb {
     flex-basis: 96px;

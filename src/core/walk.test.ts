@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'bun:test'
 import type { SceneAct, SceneRow } from './scenes'
-import { effectsText, linesNaming, nextLine, walkPlaces, type WalkLine } from './walk'
+import {
+  effectsText,
+  linesNaming,
+  nextLine,
+  silentCount,
+  somethingSounds,
+  walkPlaces,
+  type WalkLine,
+} from './walk'
 
 const scene = (id: string, name = id): SceneRow =>
   ({ id, name, states: [], triggers: [], effects: [] }) as unknown as SceneRow
@@ -56,6 +64,54 @@ describe('effectsText', () => {
     expect(effectsText(2, 2)).toBe('2 effects, both silent')
     expect(effectsText(3, 3)).toBe('3 effects, all silent')
     expect(effectsText(3, 1)).toBe('3 effects, 1 silent')
+  })
+})
+
+describe('silentCount', () => {
+  it('counts every effect that can never sound: no take, or gone effect, state or trigger', () => {
+    const row = (over: Record<string, boolean> = {}) => ({
+      silent: false,
+      goneEffect: false,
+      goneState: false,
+      goneTrigger: false,
+      ...over,
+    })
+    const rows = [
+      row(),
+      row({ silent: true }),
+      row({ goneEffect: true }),
+      row({ goneState: true }),
+      row({ goneTrigger: true }),
+    ]
+    expect(silentCount(rows)).toBe(4)
+  })
+})
+
+describe('somethingSounds', () => {
+  const row = (
+    state: string | null,
+    mode: 'loop' | 'trigger' = 'loop',
+    url: string | null = 'u',
+  ) => ({
+    url,
+    state,
+    play: { mode },
+  })
+  const heard = (rows: ReturnType<typeof row>[], music: string | null = null) => ({
+    music: { url: music },
+    rows,
+  })
+
+  it('counts the music, and effects of the starting state or of every state', () => {
+    expect(somethingSounds(heard([], 'm'), null)).toBe(true)
+    expect(somethingSounds(heard([row(null)]), 'day')).toBe(true)
+    expect(somethingSounds(heard([row('day')]), 'day')).toBe(true)
+  })
+
+  it('does not count another state’s effect, one waiting for a trigger, or one with no clip', () => {
+    expect(somethingSounds(heard([row('night')]), 'day')).toBe(false)
+    expect(somethingSounds(heard([row(null, 'trigger')]), null)).toBe(false)
+    expect(somethingSounds(heard([row(null, 'loop', null)]), null)).toBe(false)
   })
 })
 

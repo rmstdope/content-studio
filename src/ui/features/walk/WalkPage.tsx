@@ -7,6 +7,8 @@ import {
   effectsText,
   linesNaming,
   nextLine,
+  silentCount,
+  somethingSounds,
   walkPlaces,
   type WalkLine,
   type WalkPlace,
@@ -122,7 +124,9 @@ function Walk({
   const play = useScenePlay(sound, shown.act, draft, shown.effects, () => {})
   const [started, setStarted] = useState(false)
   const [lastLine, setLastLine] = useState<number | null>(null)
-  const clip = useClipPlayer()
+  // The offered line that could not be played, said under it until the next press.
+  const [lineFailed, setLineFailed] = useState(false)
+  const clip = useClipPlayer(() => setLineFailed(true))
 
   // The recorded lines of the act that name the place.
   const part = usePart(act.id, true, language).data
@@ -140,19 +144,21 @@ function Walk({
   )
   const offered = useMemo(() => linesNaming(place.name, lines), [place.name, lines])
 
-  // Stepping away stops the line; leaving the page stops it too (the player's own cleanup).
+  // Stepping away, or choosing another language, stops the line and forgets it; leaving the page
+  // stops it too (the player's own cleanup).
   const { stop } = clip
   useEffect(() => {
     stop()
     setLastLine(null)
-  }, [place.id, stop])
+    setLineFailed(false)
+  }, [place.id, language, stop])
   // A voice dips the place's sound under it.
   const { duck } = play
   const speaking = clip.playing !== null
   useEffect(() => duck(speaking), [speaking, duck])
 
   const heard = playSceneOf(shown.act, draft, shown.effects, null)
-  const nothing = heard.music.url === null && heard.rows.every((r) => r.url === null)
+  const nothing = !somethingSounds(heard, shown.place.sound.states[0] ?? null)
   const running = play.phase !== 'stopped'
 
   const toggleSound = () => {
@@ -165,6 +171,7 @@ function Walk({
     const next = nextLine(offered.lines.length, lastLine)
     if (next === null) return
     setLastLine(next)
+    setLineFailed(false)
     clip.toggle(offered.lines[next]!.key, clipUrl(act.id, offered.lines[next]!.file!, language))
   }
   const handlers = useRef({ toggleSound, playLine })
@@ -204,11 +211,19 @@ function Walk({
     return url != null && play.failed.has(url)
   }).length
   const musicFailed = heard.music.url !== null && play.failed.has(heard.music.url)
-  const shownLine = clip.playing !== null ? lastLine : nextLine(offered.lines.length, lastLine)
+  const shownLine =
+    clip.playing !== null || lineFailed ? lastLine : nextLine(offered.lines.length, lastLine)
   const line = shownLine === null ? null : offered.lines[shownLine]
   const imageHref = shown.imageRow
     ? routeHref({ view: 'images', page: 'image', image: shown.imageRow.id, from: act.id })
     : null
+  const sceneHref = place.scene
+    ? routeHref({ view: 'scenes', page: 'act', part: act.id, scene: place.scene.id })
+    : null
+  // Where the music is chosen when there is none: the scene's own row.
+  const musicHref = music.track
+    ? routeHref({ view: 'music', page: 'track', track: music.track })
+    : sceneHref
 
   return (
     <>
@@ -247,7 +262,9 @@ function Walk({
       <div className="walk-row" role="group" aria-label="What the player meets here">
         <span className="walk-play">
           <button
-            className={running ? 'icon-btn music-stop' : 'icon-btn'}
+            className={
+              running ? 'icon-btn music-stop' : started || nothing ? 'icon-btn' : 'icon-btn walk-go'
+            }
             type="button"
             aria-label={running ? 'Stop the place’s sound' : 'Play the place’s sound'}
             {...off(nothing && !running && WALK.nothing)}
@@ -257,89 +274,71 @@ function Walk({
           </button>
           {play.phase === 'loading' && <span className="muted">{WALK.loading}</span>}
         </span>
-        <div className="walk-item">
-          <span className="walk-label">
-            {imageHref ? <a href={imageHref}>Picture</a> : 'Picture'}
-          </span>
-          <span className="walk-value">
+        <div className="walk-item walk-picture">
+          <span className="walk-label">Picture</span>
+          <Value href={imageHref}>
             {!shown.imageRow
               ? WALK.notInList
               : shown.imageRow.chosen.known && shown.imageRow.chosen.take === null
                 ? WALK.noneChosen
                 : shown.imageRow.title}
-          </span>
+          </Value>
         </div>
-        <div className="walk-item">
-          <span className="walk-label">
-            {music.track ? (
-              <a href={routeHref({ view: 'music', page: 'track', track: music.track })}>Music</a>
-            ) : (
-              'Music'
-            )}
-          </span>
-          <span className="walk-value">
+        <div className="walk-item walk-music">
+          <span className="walk-label">Music</span>
+          <Value href={musicHref}>
             {music.track === null
               ? WALK.noMusic
               : !(track?.playable ?? music.playable)
                 ? WALK.noTake
                 : (music.name ?? music.track)}
-          </span>
+          </Value>
           {musicFailed && <span className="walk-fail">{WALK.failed}</span>}
         </div>
-        <div className="walk-item">
-          <span className="walk-label">
-            {place.scene ? (
-              <a
-                href={routeHref({
-                  view: 'scenes',
-                  page: 'act',
-                  part: act.id,
-                  scene: place.scene.id,
-                })}
-              >
-                Scene
-              </a>
-            ) : (
-              'Scene'
-            )}
-          </span>
-          <span className="walk-value">
-            {place.scene
-              ? effectsText(effectCount, sound.effects.filter((e) => e.silent).length)
-              : WALK.noEffects}
-          </span>
+        <div className="walk-item walk-scene">
+          <span className="walk-label">Scene</span>
+          <Value href={sceneHref}>
+            {place.scene ? effectsText(effectCount, silentCount(sound.effects)) : WALK.noEffects}
+          </Value>
           {failedEffects > 0 && <span className="walk-fail">{failedCount(failedEffects)}</span>}
         </div>
         <div className="walk-item walk-line">
-          <span className="walk-label">
-            <a href={routeHref({ view: 'lines', part: act.id, language })}>Line</a>
-          </span>
-          {line && shownLine !== null ? (
-            <>
-              <span className="walk-value">“{line.text}”</span>
-              <span className="muted">
-                {lineLabel(shownLine, offered.lines.length, line.speaker)}
-              </span>
-              {!offered.named && (
-                <>
-                  <span className="muted">{WALK.noLineNames}</span>
-                  <span className="muted">{elsewhere(name, line.speaker)}</span>
-                </>
-              )}
-            </>
-          ) : (
-            <span className="walk-value">{noLines(name)}</span>
-          )}
-          {line && (
-            <button
-              className={clip.playing !== null ? 'icon-btn music-stop' : 'icon-btn'}
-              type="button"
-              aria-label={clip.playing !== null ? 'Stop the line' : 'Play the line'}
-              onClick={playLine}
-            >
-              {clip.playing !== null ? <StopIcon /> : <PlayIcon />}
-            </button>
-          )}
+          <button
+            className={clip.playing !== null ? 'icon-btn music-stop' : 'icon-btn'}
+            type="button"
+            aria-label={clip.playing !== null ? 'Stop the line' : 'Play the line'}
+            {...off(!line && noLines(name))}
+            onClick={playLine}
+          >
+            {clip.playing !== null ? <StopIcon /> : <PlayIcon />}
+          </button>
+          <div className="walk-words-of">
+            {line && shownLine !== null ? (
+              <>
+                {offered.named ? (
+                  <span className="walk-label">
+                    {lineLabel(shownLine, offered.lines.length, line.speaker)}
+                  </span>
+                ) : (
+                  <span className="walk-label">
+                    <span>{WALK.noLineNames}</span>
+                    <span>{elsewhere(name, line.speaker)}</span>
+                  </span>
+                )}
+                <Value href={routeHref({ view: 'lines', part: act.id, language })}>
+                  “{line.text}”
+                </Value>
+              </>
+            ) : (
+              <>
+                <span className="walk-label">Line</span>
+                <Value href={routeHref({ view: 'lines', part: act.id, language })}>
+                  {noLines(name)}
+                </Value>
+              </>
+            )}
+            {lineFailed && <span className="walk-fail">{WALK.failed}</span>}
+          </div>
         </div>
       </div>
       <p className="muted walk-hint">
@@ -361,6 +360,11 @@ function Walk({
       </nav>
     </>
   )
+}
+
+/** A thing's own words: the link to where it is made again, or plain words with nowhere to go. */
+function Value({ href, children }: { href: string | null; children: React.ReactNode }) {
+  return <span className="walk-value">{href ? <a href={href}>{children}</a> : children}</span>
 }
 
 /** One small still picture of a place in the strip; the open one is outlined and kept in view. */
