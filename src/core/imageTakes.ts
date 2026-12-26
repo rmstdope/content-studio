@@ -203,7 +203,16 @@ export const MakeImageTakesBody = z.union([
 export const SetEdgesBody = z.object({ kept: z.boolean() }).strict()
 
 /** The body of the request to choose a take. */
-export const ChooseImageTakeBody = z.object({ n: z.number().int().positive() }).strict()
+export const ChooseImageTakeBody = z
+  .object({
+    n: z.number().int().positive(),
+    /** The yes to replacing a file, in the picture's own place, that the studio did not save. */
+    replace: z.boolean().optional(),
+  })
+  .strict()
+
+/** The body of Move it and Save it again. */
+export const PlaceImageBody = z.object({ replace: z.boolean().optional() }).strict()
 
 /** A take as the page shows it. */
 export interface ImageTakeView {

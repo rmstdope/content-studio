@@ -1359,3 +1359,35 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     expect(await pressed).toEqual({ ok: false, message: PICTURE_CHANGED })
   })
 })
+
+describe('using a fine-tune where a file is in the way (as-rr9a)', () => {
+  it('refuses before anything is made or stopped', async () => {
+    const { file, tunes, settled, read } = setup({
+      extra: {
+        'content-studio.json': projectJson({
+          images: {
+            ...images,
+            from: {
+              ...images.from,
+              lists: [{ id: 'steam', title: 'Steam', file: 'tts/steam.json' }],
+            },
+          },
+        }),
+        'tts/act1/images.json': [],
+        'tts/steam.json': [{ ...inn, patches: [], areas: [], saveTo: 'steam/inn.png' }],
+        'steam/inn.png': 'by hand',
+      },
+    })
+    await tunes.make(file, 'inn', { count: 2, words: 'Add a cat', area: null })
+    await settled()
+    const before = [read(LOCK), read('content-studio/cache/images/inn.json')]
+    expect(await tunes.use(file, 'inn', 1)).toEqual({
+      ok: false,
+      message:
+        'steam/inn.png was not saved by the studio. Choose a take on Make to replace it first. Nothing was changed.',
+    })
+    expect([read(LOCK), read('content-studio/cache/images/inn.json')]).toEqual(before)
+    const view = await tunes.view(file, 'inn')
+    expect(view && 'tunes' in view && view.tunes).toHaveLength(2)
+  })
+})

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient, useMutationState, useIsMutating } from '@tanstack/react-query'
+import type { MoveAllAnswer } from '../../services/imageTakes'
 import type { FineTunesView, UseFineTuneAnswer } from '../../core/imageFineTunes'
 import type { ImagePatchesView, PatchArea } from '../../core/imagePatches'
 import type { ImageMakingSummary, ImageNotices, ImageTakesView } from '../../core/imageTakes'
@@ -788,11 +789,41 @@ export function useMakeImageTakes(imageId: string) {
 
 /** Makes a take the image the game uses. */
 export function useChooseImageTake(imageId: string) {
-  return useImageTakesChange<number>(
+  return useImageTakesChange<number | { n: number; replace: true }>(
     imageId,
-    (n) => ({ path: '/choose', method: 'POST', body: { n } }),
+    (take) => ({
+      path: '/choose',
+      method: 'POST',
+      body: typeof take === 'number' ? { n: take } : take,
+    }),
     true,
   )
+}
+
+/** Move it and Save it again: puts a chosen picture where the game wants it. */
+export function usePlaceImage(imageId: string) {
+  return useImageTakesChange<{ replace?: true }>(
+    imageId,
+    (body) => ({ path: '/place', method: 'POST', body }),
+    true,
+  )
+}
+
+/** Moves every chosen picture of a list of no act from its old place. */
+export function useMoveImages(listId: string) {
+  const client = useQueryClient()
+  return useStudioMutation({
+    mutationFn: async () => {
+      const response = await fetchStudio(`/api/images/lists/${encodeURIComponent(listId)}/move`, {
+        method: 'POST',
+      })
+      if (!response.ok && response.status !== 409) {
+        throw new Error(`moving the pictures answered ${response.status}`)
+      }
+      return (await response.json()) as NonNullable<MoveAllAnswer>
+    },
+    onSettled: () => client.invalidateQueries({ queryKey: ['project'] }),
+  })
 }
 
 /** Copies another image's chosen picture into this image as its next take (the answer says which). */

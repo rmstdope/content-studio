@@ -97,6 +97,11 @@ export const READABLE: readonly Readable[] = [
   file('Images', '/api/images/:id/takes/:n', 'an image take'),
   file('Images', '/api/images/:id/takes/:n/game', 'an image take as the game shows it'),
   file('Images', '/api/images/:id/current', 'the chosen image'),
+  file(
+    'Images',
+    '/api/images/:id/in-the-way',
+    'the file, where a picture is to be saved, that the studio did not save',
+  ),
   file('Images', '/api/images/:id/patches/:patch/takes/:n', 'a patch take'),
   file('Images', '/api/images/:id/patches/:patch/takes/:n/game', 'a patch take in the game'),
   file('Images', '/api/images/:id/fine-tunes/:n', 'a fine-tune take'),

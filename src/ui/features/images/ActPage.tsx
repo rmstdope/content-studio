@@ -1,7 +1,7 @@
 import { makeAgainOf, overlappingPatches, paintedEarlierOf } from '../../../core/imagePatches'
 import { actEarlierLine } from '../../remakeText'
 import { imagesDone, type ImagesAct, type ImageRow, type ImagesSummary } from '../../../core/images'
-import { useImageMaking, useRefreshDialog, useRefreshImageList } from '../../api'
+import { useImageMaking, useMoveImages, useRefreshDialog, useRefreshImageList } from '../../api'
 import { changeSummary } from '../../musicText'
 import {
   finishedLine,
@@ -13,8 +13,13 @@ import {
   onTopActLine,
   overlapActLine,
   IMAGE_STATUS_LABEL,
+  FOLDER_LINE,
+  moveButtonText,
+  movedPlacesText,
+  movedText,
 } from '../../imagesText'
 import { ActLinks } from './ActLinks'
+import { Path } from './PlaceLines'
 import { imageMakingStatusText } from '../../imageTakesText'
 import { routeHref } from '../../route'
 import { showingAttentionText } from '../../status'
@@ -64,6 +69,11 @@ export function ActPage({
   const list = useRefreshImageList(act.id)
   const run = act.ownList ? list : part
   const making = useImageMaking().data ?? {}
+  const move = useMoveImages(act.id)
+  // Chosen pictures still where the game no longer wants them; a gone one is said on its own row.
+  const old = act.rows.filter((row) => row.place?.old).length
+  const moved = move.data
+  const moveError = (moved && !moved.ok && 'message' in moved && moved.message) || null
   let panel: React.ReactNode = null
   if (run.outcome) {
     const result = run.outcome.result
@@ -121,7 +131,46 @@ export function ActPage({
           . <a href={routeHref({ view: 'images', page: 'style' })}>Style ›</a>
         </p>
       )}
+      {act.folder && (
+        <p className="muted images-folder-line">
+          {FOLDER_LINE} <Path file={`${act.folder}/`} />
+        </p>
+      )}
+      {act.placeLines?.map((line) => (
+        <p key={line} className="adopt-error images-place-problem">
+          {line}
+        </p>
+      ))}
       {panel}
+      {moved?.ok ? (
+        <p
+          className={`images-moved-line ${moved.blocked.length ? 'notice notice-warn' : 'saved'}`}
+          role="status"
+        >
+          {movedText(moved.moved, moved.blocked)}
+        </p>
+      ) : (
+        old > 0 && (
+          <section className="notice notice-warn images-places-notice">
+            <div className="notice-text">{movedPlacesText(old)}</div>
+            <div className="notice-actions">
+              <button
+                className="btn"
+                type="button"
+                {...off(move.isPending && 'Wait for the pictures to be moved.')}
+                onClick={() => move.mutate()}
+              >
+                {moveButtonText(old)}
+              </button>
+            </div>
+          </section>
+        )
+      )}
+      {(moveError ?? move.error?.message) && (
+        <p className="adopt-error" role="alert">
+          {moveError ?? move.error?.message}
+        </p>
+      )}
       {act.state === 'ok' && act.order.length > 0 && (
         <section className="panel status-panel" aria-label="Images finished">
           <MakeAllPanel act={act}>
@@ -268,9 +317,16 @@ export function ActPage({
                             {imageMakingStatusText(making[row.id]!)}
                           </span>
                         ) : (
-                          <span className={STATUS_CHIP[row.status]}>
-                            {IMAGE_STATUS_LABEL[row.status]}
-                          </span>
+                          !(row.place?.problem && row.status === 'none yet') && (
+                            <span className={STATUS_CHIP[row.status]}>
+                              {IMAGE_STATUS_LABEL[row.status]}
+                            </span>
+                          )
+                        )}
+                        {row.place?.old && <span className="chip chip-warn">old place</span>}
+                        {row.place?.gone && <span className="chip chip-warn">file gone</span>}
+                        {row.place?.problem && (
+                          <span className="chip chip-danger">can&apos;t be saved</span>
                         )}
                         {row.looksOld && <span className="chip chip-warn">Old look</span>}
                         {row.laidOn?.oldLettering && (

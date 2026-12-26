@@ -578,6 +578,7 @@ export function createImageFineTunes({
       const pressed = uses.presses.get(key)?.count ?? 0
       const image = await resolve(projectFile, id)
       if (!image || 'ok' in image) return image
+      if (image.row.place?.problem) return { ok: false, message: image.row.place.problem }
       // Taken before the first wait, so that of two requests at once only one goes on.
       const guard = 'count' in request ? image.key : `${image.key}\0${request.retry}`
       const busy = engine
@@ -829,6 +830,13 @@ export function createImageFineTunes({
     if (!tune) return { ok: false, message: 'That fine-tune is not on the board.' }
     if (tune.base !== image.base) {
       return { ok: false, message: 'That fine-tune was made from another picture.' }
+    }
+    // Using it chooses it, which asks before replacing a file: that question is on Make.
+    if (image.row.place?.occupied) {
+      return {
+        ok: false,
+        message: `${image.row.place.file} was not saved by the studio. Choose a take on Make to replace it first. Nothing was changed.`,
+      }
     }
     const source = await pictureOf(image)
     const part = await Bun.file(resolveInRoot(image.root, `${image.folder}/${n}.png`))

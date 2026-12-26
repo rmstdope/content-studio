@@ -31,6 +31,8 @@ const names = [
   'useCheckAgain',
   'useChooseEffectTake',
   'useChooseImageTake',
+  'useMoveImages',
+  'usePlaceImage',
   'useChoosePatchTake',
   'useChooseTake',
   'useCloneVoice',

@@ -34,6 +34,7 @@ import {
   effectsForGame,
   withEffects,
   formatImageLock,
+  madeFromNow,
   readImageEditsValue,
   acceptableReasons,
   imagesDone,
@@ -2521,5 +2522,100 @@ describe('the name of the picture the game gets (as-lnbi)', () => {
       expect(isJpegPicture(row(file))).toBe(false)
       expect(gameClipName(row(file))).toBe('icon.png')
     }
+  })
+})
+
+describe('where a list’s pictures are saved (as-rr9a)', () => {
+  const art = {
+    ...inn,
+    id: 'steam-header',
+    title: 'Store header',
+    saveTo: 'steam/store/header.png',
+  }
+  const small = {
+    ...art,
+    id: 'steam-small',
+    title: 'Search picture',
+    saveTo: 'steam/art/small.png',
+  }
+  const lists = (images: GameImage[]) => [
+    input().lists[0]!,
+    {
+      id: 'steam',
+      title: 'Steam',
+      file: 'tts/steam/images.json',
+      state: { status: 'ok' as const, images },
+      canRefresh: true,
+      ownList: true,
+    },
+  ]
+  const places = { clips: 'web/images', manifest: 'web/images/manifest.json', listed: [], disk: {} }
+  const chosen = {
+    'steam-header': {
+      ...madeFromNow(art.description, art, null),
+      take: 1,
+      saved: { file: 'steam/header.png', sha: 'a' },
+    },
+  }
+
+  it('says where each goes and what folder they share, and nothing for an act’s', () => {
+    const { images } = summarizeImages(input({ lists: lists([art, small]), places }))
+    const [act, steam] = images.acts
+    expect(steam!.rows[0]!.place).toMatchObject({ file: 'steam/store/header.png', saved: null })
+    expect(steam!.folder).toBe('steam')
+    expect(steam!.placeLines).toEqual([])
+    expect(act!.rows[0]!.place).toBeUndefined()
+    expect(act!.folder).toBeUndefined()
+  })
+
+  it('keeps the old place of a chosen picture the game has moved', () => {
+    const { images } = summarizeImages(
+      input({
+        lists: lists([art]),
+        chosen,
+        places: { ...places, disk: { 'steam/header.png': { sha: 'a', picture: true } } },
+      }),
+    )
+    expect(images.acts[1]!.rows[0]!.place).toMatchObject({
+      saved: 'steam/header.png',
+      old: true,
+      gone: false,
+    })
+  })
+
+  it('places a picture chosen with no record with the game’s pictures, if the manifest has it', () => {
+    const { saved: _, ...plain } = chosen['steam-header']
+    const view = (listed: string[]) =>
+      summarizeImages(
+        input({
+          lists: lists([art]),
+          chosen: { 'steam-header': plain },
+          places: { ...places, listed },
+        }),
+      ).images.acts[1]!.rows[0]!.place
+    expect(view(['steam-header'])!.saved).toBe('web/images/steam-header.png')
+    expect(view([])!.saved).toBeNull()
+  })
+
+  it('gives each problem its line on the list’s page and on the picture', () => {
+    const { images } = summarizeImages(
+      input({ lists: lists([art, { ...small, saveTo: art.saveTo }]), places }),
+    )
+    const steam = images.acts[1]!
+    expect(steam.placeLines).toHaveLength(1)
+    expect(steam.rows[0]!.place!.problem).toBe(steam.placeLines![0]!)
+    expect(steam.folder).toBeUndefined()
+  })
+})
+
+describe('the lock’s record of a saved file (as-rr9a)', () => {
+  it('is written and read back', () => {
+    const entry = {
+      ...madeFromNow('a low inn', inn, null),
+      take: 2,
+      saved: { file: 'steam/inn.png', sha: 'abc' },
+    }
+    const read = ImageLockSchema.parse(JSON.parse(formatImageLock({ inn: entry })))
+    expect(read.inn!.saved).toEqual(entry.saved)
   })
 })

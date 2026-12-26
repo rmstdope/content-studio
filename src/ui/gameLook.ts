@@ -36,11 +36,14 @@ export function gameState(
     lookError,
     unreadable,
     epoch,
+    jpeg = false,
   }: {
     lookKey: string | null
     lookError: string | null
     unreadable: ReadonlySet<string>
     epoch: number
+    /** The picture is served as a JPEG (as-lnbi): a patch never is. */
+    jpeg?: boolean
   },
 ): GameState {
   if (lookError !== null) return { kind: 'style', text: lookError }
@@ -52,7 +55,9 @@ export function gameState(
   if (gone) return gone
   const old = take?.look === 'old' || take?.held === 'old'
   const edges = take?.edges?.state ?? ''
-  const version = tag(`${lookKey ?? ''}/${n}/${old ? 'old' : 'now'}/${edges}/${epoch}`)
+  const version = tag(
+    `${lookKey ?? ''}/${n}/${old ? 'old' : 'now'}/${edges}/${epoch}${jpeg ? '/jpg' : ''}`,
+  )
   const src = `${base}/game?v=${version}`
   return unreadable.has(src) ? { kind: 'lost' } : { kind: 'shown', src, old }
 }

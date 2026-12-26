@@ -221,6 +221,9 @@ export function ImagePage({
         }
         pager={pager && { ...pager, keys: false }}
       />
+      {row.place?.problem && (
+        <p className="adopt-error images-place-problem">{row.place.problem}</p>
+      )}
       {(row.status === 'out of date' || (row.status === 'waiting' && row.reasons.length > 0)) && (
         <OutOfDateNotice
           row={row}

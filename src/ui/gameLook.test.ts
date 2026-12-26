@@ -21,6 +21,12 @@ describe('where a take’s game picture stands', () => {
     )
   })
 
+  it('has another address for a JPEG picture, so the browser asks again (as-lnbi)', () => {
+    expect(srcOf(state({ look: 'ready' }, { jpeg: true }))).not.toBe(
+      srcOf(state({ look: 'ready' })),
+    )
+  })
+
   it('shows a picture that is there, and says an old look', () => {
     expect(state({ look: 'ready' })).toMatchObject({ kind: 'shown', old: false })
     expect(state({ look: 'old' })).toMatchObject({ kind: 'shown', old: true })

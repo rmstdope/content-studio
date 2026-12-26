@@ -219,14 +219,19 @@ export const sameSize = (a: LookSize, b: LookSize) => a.width === b.width && a.h
  * Where the game's picture of an image is in the clips folder: the one the manifest names, which
  * may be in the format from before the game renamed it (as-lnbi), and no other, since a file of
  * the other format left beside it is stale. A manifest naming neither leaves the one of either
- * name that is there. Null when there is none.
+ * name that is there. A picture saved elsewhere (as-rr9a) is that file alone. Null when there is
+ * none.
  */
 export async function clipOnDisk(
   root: string,
   clips: string,
   manifest: string,
-  row: Pick<ImageRow, 'id' | 'gameFile'>,
+  row: Pick<ImageRow, 'id' | 'gameFile' | 'place'>,
 ): Promise<string | null> {
+  if (row.place?.saved) {
+    const path = resolveInRoot(root, row.place.saved)
+    return (await Bun.file(path).exists()) ? path : null
+  }
   const read = await readResource(root, manifest, ImageManifestSchema, [])
   const listed = typeof read === 'string' ? undefined : read[row.id]
   const either = [`${row.id}.jpg`, `${row.id}.png`]

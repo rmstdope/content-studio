@@ -7,13 +7,20 @@ import {
   MakePatchTakesBody,
   RemakePatchesBody,
 } from '../core/imagePatches'
-import { ChooseImageTakeBody, MakeImageTakesBody, SetEdgesBody } from '../core/imageTakes'
+import {
+  ChooseImageTakeBody,
+  MakeImageTakesBody,
+  PlaceImageBody,
+  SetEdgesBody,
+} from '../core/imageTakes'
 import { ActStyleBody, CompareBody, LayOnBody, StyleFieldBody, WordsBody } from '../core/images'
 import type { Action } from './mcpActions'
 import { AreaBoxBody, EffectsBody, ZoomBody } from './shared'
 
 const SET_ASIDE = 'may set aside the patches and named areas chosen for the image'
 const DELETES = 'deletes this take from the studio'
+const REPLACES = 'replaces a file the studio did not save, keeping no copy'
+const replaces = (body: unknown) => (body as { replace?: unknown } | null)?.replace === true
 
 const images = (
   about: string,
@@ -133,14 +140,32 @@ export const IMAGE_ACTIONS: readonly Action[] = [
     '/api/images/:id/takes/:n/wave',
   ),
   images('check a take again after its check failed', 'POST', '/api/images/:id/takes/:n/check'),
-  asking(
-    images(
-      'choose a take for the game; behind in the answer is what it is out of date for',
+  {
+    ...images(
+      'choose a take for the game; behind in the answer is what it is out of date for; replace also replaces a file, where a list of no act saves the picture, that the studio did not save',
       'POST',
       '/api/images/:id/choose',
       ChooseImageTakeBody,
     ),
-    `chooses this take for the game and ${SET_ASIDE}`,
+    confirm: {
+      when: 'always',
+      line: (body) =>
+        `chooses this take for the game and ${SET_ASIDE}${replaces(body) ? `, and ${REPLACES}` : ''}`,
+    },
+  },
+  {
+    ...images(
+      'put a chosen picture of a list of no act where the game wants it: move it, or save it again when the file is gone',
+      'POST',
+      '/api/images/:id/place',
+      PlaceImageBody,
+    ),
+    confirm: { when: 'with replace', line: (body) => (replaces(body) ? REPLACES : null) },
+  },
+  images(
+    'move every chosen picture of a list of no act from its old place to where the game wants it',
+    'POST',
+    '/api/images/lists/:id/move',
   ),
   asking(
     images('un-choose the chosen take', 'POST', '/api/images/:id/unchoose'),

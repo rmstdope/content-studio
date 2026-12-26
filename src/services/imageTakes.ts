@@ -1,7 +1,17 @@
 import { chosenOf } from '../core/lockRead'
 import { rm } from 'node:fs/promises'
+import { defaultPlace, samePlace } from '../core/imagePlaces'
+import {
+  forgetWrittenOver,
+  movePictures,
+  reasonAt,
+  removeSaved,
+  writeAt,
+  type Move,
+} from './imageRelocate'
+import { mayTouch, shaAt, shaOf } from './placeDisk'
 import { recordTakeTime, takeFigures } from './takeTimes'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import {
   DEFAULT_IMAGE_MODEL,
   IMAGE_MODEL_IDS,
@@ -96,7 +106,7 @@ import { decodePng, readablePng, encodePng, pngSize } from './png'
 import { choices, sorted } from './musicClips'
 import { takeOut } from './takeOut'
 import { gameFilePath } from './musicLists'
-import { gameJpeg } from './jpeg'
+import { asNamed, gameJpeg } from './jpeg'
 import { isSafeId } from './musicTakes'
 import { createSerial, type Serial } from './serial'
 import { createTakeChecks } from './takeChecks'
@@ -156,6 +166,13 @@ export interface AddedTake {
   from: number | null
 }
 
+/** What "Move N pictures" answered: how many moved, and those kept by a file in their new place. */
+export type MoveAllAnswer =
+  | { ok: true; moved: number; blocked: { title: string; file: string; holder?: string }[] }
+  | { ok: false; message: string }
+  | ProjectFailure
+  | null
+
 /** What the takes of an image are made of. */
 export interface ImageTakes {
   /** The image's board and the takes being made. */
@@ -192,8 +209,22 @@ export interface ImageTakes {
     id: string,
     sourceId: string,
   ): Promise<{ ok: true; n: number } | { ok: false; message: string } | ProjectFailure | null>
-  /** Makes a take the image the game uses: its picture, the manifest entry, then the lock. */
-  choose(projectFile: string, id: string, n: number): Promise<ImageTakesAnswer>
+  /**
+   * Makes a take the image the game uses: its picture, the manifest entry, then the lock. A list of
+   * no act's picture goes to its own place; `replace` is the user's yes to replacing a file there
+   * that the studio did not save.
+   */
+  choose(projectFile: string, id: string, n: number, replace?: boolean): Promise<ImageTakesAnswer>
+  /**
+   * Puts a chosen picture of a list of no act where the game wants it: moves it from its old place,
+   * or saves the same take again when the file is gone. `replace` as for `choose`.
+   */
+  place(projectFile: string, id: string, replace?: boolean): Promise<ImageTakesAnswer>
+  /**
+   * Moves every chosen picture of a list of no act that is in an old place; those whose new place
+   * holds a file the studio did not save stay, and are named. Null for no such list.
+   */
+  moveAll(projectFile: string, listId: string): Promise<MoveAllAnswer>
   /**
    * Keeps (`kept`) or cuts off the worn edges of a take: the game's version is made again, the
    * board says which, and the game gets it when the take is the chosen one. The take stays as it
@@ -273,6 +304,8 @@ export interface ImageTakes {
   takeFile(projectFile: string, id: string, name: string): Promise<string | null>
   /** The picture the game shows now: the chosen one, else the game's own file, else null. */
   currentFile(projectFile: string, id: string): Promise<string | null>
+  /** The file the studio did not save that is where a picture is to be saved; null when none is. */
+  inTheWayFile(projectFile: string, id: string): Promise<string | null>
 }
 
 /**
@@ -324,6 +357,10 @@ const notHere = (model: ImageModelId): { ok: false; message: string } => ({
 
 /** A take's game version, relative to the project root: the model's picture brought to the look. */
 const gameOf = (id: string, n: number) => `${IMAGE_TAKES_DIR}/${id}/${n}.game.png`
+
+/** A picture's file among the game's others as the manifest lists it (as-lnbi). */
+const listedPlace = (clips: string, id: string, entry: { file?: unknown } | undefined) =>
+  defaultPlace(clips, id, entry?.file === `${id}.jpg`)
 
 /**
  * The takes of the game's images: made by `generator` on the GPU `queue` (shared with music and
@@ -464,6 +501,11 @@ export function createImageTakes({
       row,
       /** The image is of a list of no act: nothing said of choosing it names the game. */
       ownList: act.ownList,
+      /** The ids the game's lists hold now. */
+      listed: new Set(summary!.acts.flatMap((act) => act.rows.map((r) => r.id))),
+      /** What the game calls an image, by its id. */
+      titleOf: (other: string) =>
+        summary!.acts.flatMap((act) => act.rows).find((r) => r.id === other)?.title ?? other,
       key: `${projectFile}\0${id}`,
       board: `${IMAGE_BOARD_DIR}/${id}.json`,
     }
@@ -548,12 +590,18 @@ export function createImageTakes({
   }
 
   /** The lock as it is: empty if there is none; null (with the problems added) if broken. */
-  async function lockNow(found: Found, problems: Problem[]): Promise<ImageLock | null> {
+  async function lockNow(
+    found: Pick<Found, 'root'>,
+    problems: Problem[],
+  ): Promise<ImageLock | null> {
     const read = await readResource(found.root, IMAGES_LOCK_FILE, ImageLockSchema, problems)
     return read === 'invalid' ? null : read === 'missing' ? {} : read
   }
 
-  async function manifestNow(found: Found, problems: Problem[]): Promise<ImageManifest | null> {
+  async function manifestNow(
+    found: Pick<Found, 'root' | 'config'>,
+    problems: Problem[],
+  ): Promise<ImageManifest | null> {
     const read = await readResource(
       found.root,
       found.config.manifest,
@@ -582,6 +630,48 @@ export function createImageTakes({
     return effectsNow(edits.images[row.id]?.effects ?? {}, row, size, size.madeFor, size.trim)
   }
 
+  /** The image whose chosen picture is saved as `file`, when it is not `id`'s own. */
+  const holderOf = (lock: ImageLock, id: string, file: string, listed: ReadonlySet<string>) =>
+    Object.entries(lock).find(
+      ([other, entry]) =>
+        other !== id && listed.has(other) && entry.saved && samePlace(entry.saved.file, file),
+    )?.[0]
+
+  const moveOf = (clips: string, row: ImageRow, from: string, to: string): Move => ({
+    id: row.id,
+    title: row.title,
+    width: row.width,
+    height: row.height,
+    from,
+    to,
+    home: defaultPlace(clips, row.id, isJpegPicture(row)),
+  })
+
+  /**
+   * Why a list of no act's picture cannot be written to its place now: the game's list is wrong,
+   * another chosen picture is still there (`failing` words it), or a file the studio did not save
+   * is there and the user has not said to replace it. Null when it can.
+   */
+  async function placeRefusal(found: Found, replace: boolean, failing: string) {
+    const { file, problem, occupied } = found.row.place!
+    if (problem) return { ok: false as const, message: problem }
+    const lock = await lockNow(found, [])
+    const holder = lock && holderOf(lock, found.id, file, found.listed)
+    if (holder) {
+      return {
+        ok: false as const,
+        message: `${failing} ${file}: ${found.titleOf(holder)}’s picture is still there. Move it first. Nothing was changed.`,
+      }
+    }
+    if (occupied && !replace) {
+      return {
+        ok: false as const,
+        message: `${file} was not saved by the studio. Nothing was changed.`,
+      }
+    }
+    return null
+  }
+
   /**
    * Makes the game show `png` for the image: the picture in the clips folder, the manifest entry
    * (the listed size) and last the lock entry. `entry` makes the lock's chosen entry from the
@@ -592,6 +682,16 @@ export function createImageTakes({
     found: Found,
     png: Uint8Array | null,
     entry: (previous: ChosenEntry | undefined) => ChosenEntry | null,
+    /**
+     * For a list of no act's picture: `moving` writes it where the game wants it, not where it is
+     * now; `said` words a refused write.
+     */
+    place: {
+      moving?: boolean
+      /** The user has agreed that the file there is replaced. */
+      replacing?: boolean
+      said?: (target: string, reason: string) => string
+    } = {},
   ): Promise<{ ok: true } | { ok: false; message: string }> {
     const { id } = found
     return choices().run(`image-choice\0${found.projectFile}`, async () => {
@@ -607,12 +707,28 @@ export function createImageTakes({
       }
       const entered = entry(lock[id])
       if (!entered && !manifest[id]) return { ok: true as const }
+      // Where the picture is now, from the files read in this turn, and where it goes.
+      const saved =
+        lock[id]?.saved?.file ??
+        (manifest[id] ? listedPlace(found.config.clips, id, manifest[id]) : null)
+      const own = found.row.place
+      const target = !own
+        ? defaultPlace(found.config.clips, id, isJpegPicture(found.row))
+        : place.moving || saved === null
+          ? own.file
+          : saved
+      const atHome =
+        samePlace(target, defaultPlace(found.config.clips, id)) ||
+        samePlace(target, defaultPlace(found.config.clips, id, true))
+      const recorded = lock[id]?.saved
       // What the game asks to be laid on the take is laid on the picture as it is written
       // (as-325c). Without a usable lettering the choice is kept and nothing is written into the
       // game: a picture waiting for it keeps whatever it has there.
       const ask = found.row.laidOn?.ask ?? null
       // The take already in the game is written again when the game has renamed its file since.
+      // One with a place of its own is moved there instead, on the person's press.
       const renamed =
+        !own &&
         !entered &&
         png !== null &&
         listedClipName(manifest[id], found.row) !== gameClipName(found.row)
@@ -623,10 +739,49 @@ export function createImageTakes({
         // The game has this take already (Bring all, with the lettering gone): it keeps the
         // picture it has, and the lock goes on saying what that is.
         const has = lock[id]
-        if (has && has.take === entered!.take && !has.unwritten) return { ok: true as const }
+        if (has && has.take === entered!.take && !has.unwritten && !place.replacing) {
+          return { ok: true as const }
+        }
+        const there = own && place.replacing ? await shaAt(found.root, target) : null
         const { laid: _, ...waits } = entered!
-        lock[id] = { ...waits, unwritten: true }
+        // What the studio saved before is still its file, and still recorded.
+        lock[id] = {
+          ...waits,
+          unwritten: true,
+          ...(has?.saved && { saved: has.saved }),
+          ...(there !== null && { replaces: { file: target, sha: there } }),
+        }
         return writeTogether(found.root, [[IMAGES_LOCK_FILE, formatImageLock(lock)]])
+      }
+      // A write nobody asked for (the look, the edges, the lettering) replaces only a file the
+      // studio saved: anything else there is asked about, and that is a choice's.
+      if (own && !place.moving && png) {
+        if (own.problem && samePlace(target, own.file)) {
+          return { ok: false as const, message: own.problem }
+        }
+        const holder = holderOf(lock, id, target, found.listed)
+        if (holder) {
+          return {
+            ok: false as const,
+            message: `${target} holds ${found.titleOf(holder)}’s picture, so it is not written over. Move it first. Nothing was changed.`,
+          }
+        }
+      }
+      // In the pictures folder a file edited by hand is written over, as an act's is.
+      if (own && !place.moving && png && !atHome) {
+        const sha = await shaAt(found.root, target)
+        const ours = recorded && samePlace(recorded.file, target) ? recorded.sha : null
+        // The yes given while the take waited holds for the file that was there then.
+        const yes = lock[id]?.replaces
+        const agreed = yes && samePlace(yes.file, target) ? yes.sha : null
+        if (sha !== null && sha !== ours && sha !== agreed) {
+          const why =
+            ours === null ? 'was not saved by the studio' : 'was changed outside the studio'
+          return {
+            ok: false as const,
+            message: `${target} ${why}, so it is not written over. Choose a take to replace it. Nothing was changed.`,
+          }
+        }
       }
       const kept = lock[id]
       if (!entered && kept?.unwritten) {
@@ -634,7 +789,7 @@ export function createImageTakes({
       }
       let next = entered
       if (entered && laid) {
-        const { laid: _, unwritten: _never, ...rest } = entered
+        const { laid: _, unwritten: _never, replaces: _agreed, ...rest } = entered
         next = { ...rest, ...(laid.laid && { laid: laid.laid }) }
       }
       // The patches the game gets are those chosen on the take the game shows: choosing another
@@ -666,7 +821,7 @@ export function createImageTakes({
         if (!declared.has(patch)) patches[patch] = listedPatch
       }
       // A listing written again with no picture keeps naming the one that is there.
-      const file = laid ? gameClipName(found.row) : listedClipName(manifest[id], found.row)
+      const file = laid ? basename(target) : listedClipName(manifest[id], found.row)
       // The boxes read again in the turn: one placed since `found` was read is what the game gets.
       // Read as they will be with `next` in the lock: it says how the picture going in was cut.
       const fresh = await resolve(found.projectFile, id, next ?? undefined)
@@ -690,34 +845,51 @@ export function createImageTakes({
       )
       // The patches' pictures are written again even when the entry stays (a look change).
       const writes: [string, string | Uint8Array][] = [...inGame.pictures]
+      const chosen = laid ? { png: laid.png } : null
       // Only once everything is written: a failed change leaves every picture where it was.
       const write = async () => {
-        const written = await writeTogether(found.root, writes)
-        if (written.ok) {
-          await removeUnlistedClips(
-            { root: found.root, clips: found.config.clips, row: found.row },
-            patches,
-          )
+        const written = own
+          ? await writeAt(found.root, writes, atHome ? [] : [target])
+          : await writeTogether(found.root, writes)
+        if (!written.ok) {
+          if ('message' in written) return written
+          const say = place.said ?? ((file, reason) => `${file} could not be written: ${reason}.`)
+          return { ok: false as const, message: say(target, reasonAt(target, written)) }
         }
-        return written
+        await removeUnlistedClips(
+          { root: found.root, clips: found.config.clips, row: found.row },
+          patches,
+        )
+        // The old file goes only once the new one is written.
+        if (own && chosen && saved !== null && !samePlace(saved, target)) {
+          await removeSaved(found.root, saved, recorded?.sha)
+        }
+        return { ok: true as const }
       }
       if (!next && JSON.stringify(manifest[id]) === JSON.stringify(listed)) return write()
-      manifest[id] = listed
-      const chosen = laid ? laid.png : null
-      if (chosen) {
-        const clip = isJpegPicture(found.row) ? await gameJpeg(chosen) : chosen
-        writes.push([join(found.config.clips, file), clip])
+      const before = JSON.stringify(manifest[id])
+      const allBefore = JSON.stringify(manifest)
+      // The manifest lists what the game shows: a picture saved elsewhere is not among it.
+      if (atHome) manifest[id] = listed
+      else delete manifest[id]
+      // Encoded as the file it goes to is named (as-lnbi).
+      const bytes = chosen && (await asNamed(chosen.png, target))
+      if (bytes) {
+        writes.push([atHome ? join(found.config.clips, file) : target, bytes])
+        forgetWrittenOver({ lock, manifest, clips: found.config.clips }, [target], new Set([id]))
       }
-      writes.push([found.config.manifest, `${JSON.stringify(sorted(manifest), null, 2)}\n`])
+      if (atHome || before !== undefined || JSON.stringify(manifest) !== allBefore) {
+        writes.push([found.config.manifest, `${JSON.stringify(sorted(manifest), null, 2)}\n`])
+      }
       // A picture written again for its new name carries what was laid on it now: record that.
-      const previous = renamed && chosen ? lock[id] : undefined
+      const previous = renamed && bytes ? lock[id] : undefined
       let record = next
       if (previous && laid) {
         const { laid: _, unwritten: _never, ...rest } = previous
         record = { ...rest, ...(laid.laid && { laid: laid.laid }) }
       }
-      if (record && chosen) {
-        lock[id] = record
+      if (record && bytes) {
+        lock[id] = own ? { ...record, saved: { file: target, sha: shaOf(bytes) } } : record
         writes.push([IMAGES_LOCK_FILE, formatImageLock(lock)])
       }
       return write()
@@ -1367,6 +1539,7 @@ export function createImageTakes({
     async make(projectFile, id, request) {
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return found
+      if (found.row.place?.problem) return { ok: false, message: found.row.place.problem }
       const ready = await generator.ready()
       if (!ready.ok) return { ok: false, message: ready.message }
       // Takes started by hand end the summary of a finished press (read before they are added);
@@ -1483,6 +1656,7 @@ export function createImageTakes({
     async copyFrom(projectFile, id, sourceId) {
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return found
+      if (found.row.place?.problem) return { ok: false, message: found.row.place.problem }
       if (sourceId === id) return { ok: false, message: 'An image cannot be copied into itself.' }
       const source = await resolve(projectFile, sourceId)
       if (!source) return { ok: false, message: `${sourceId} is not an image of the game.` }
@@ -1528,12 +1702,17 @@ export function createImageTakes({
       return added
     },
 
-    async choose(projectFile, id, n) {
+    async choose(projectFile, id, n, replace = false) {
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return found
       const notChosen = (why: string) =>
         `Take ${n} could not be ${found.ownList ? 'finished' : "brought to the game's look"}: ${why}`
       return engine.inTurn(found.projectFile, found.id, async (): Promise<ImageTakesAnswer> => {
+        const place = found.row.place
+        if (place) {
+          const cannot = await placeRefusal(found, replace, `Take ${n} could not be saved to`)
+          if (cannot) return cannot
+        }
         const board = await readBoard(found)
         if ('ok' in board) return board
         const take = board.takes.find((t) => t.n === n)
@@ -1595,18 +1774,27 @@ export function createImageTakes({
               message: notChosen(`${why.replace(/\.$/, '')}.`),
             })
           }
-          const answer = await publish(found, png, (previous) =>
-            previous?.take === n && previous.look === wanted
-              ? null
-              : {
-                  // A copy was not made from this image's words: it is as current as the image now.
-                  ...(take.copiedFrom ? found.row.madeFrom : countedFrom(take, previous)),
-                  take: take.n,
-                  seed: take.seed,
-                  model: take.model,
-                  look: wanted,
-                  at: new Date(now()).toISOString(),
-                },
+          const answer = await publish(
+            found,
+            png,
+            (previous) =>
+              !found.row.place && previous?.take === n && previous.look === wanted
+                ? null
+                : {
+                    // A copy was not made from this image's words: it is as current as the image now.
+                    ...(take.copiedFrom ? found.row.madeFrom : countedFrom(take, previous)),
+                    take: take.n,
+                    seed: take.seed,
+                    model: take.model,
+                    look: wanted,
+                    at: new Date(now()).toISOString(),
+                  },
+            {
+              moving: true,
+              replacing: replace,
+              said: (target, reason) =>
+                `Take ${n} could not be saved to ${target}: ${reason}. Nothing was changed.`,
+            },
           )
           if (!answer.ok) return await putBack(answer)
         } catch (error) {
@@ -1619,6 +1807,125 @@ export function createImageTakes({
           await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
         } else if (arrived) await saveNote(found, board)
         return { ok: true }
+      })
+    },
+
+    async place(projectFile, id, replace = false) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('row' in found)) return found
+      const title = found.row.title
+      return engine.inTurn(found.projectFile, found.id, async (): Promise<ImageTakesAnswer> => {
+        const place = found.row.place
+        const none = { ok: false, message: 'No take is chosen for this image.' } as const
+        if (!place || place.saved === null) return none
+        const { saved, file: target, gone, old } = place
+        if (!gone && !old) return { ok: true }
+        const verb = gone ? 'saved' : 'moved'
+        const cannot = await placeRefusal(found, replace, `${title} could not be ${verb} to`)
+        if (cannot) return cannot
+        if (!gone) {
+          return choices().run(`image-choice\0${projectFile}`, async () => {
+            const problems: Problem[] = []
+            const manifest = await manifestNow(found, problems)
+            const lock = await lockNow(found, problems)
+            if (!manifest) return { ok: false, message: 'The images manifest could not be read.' }
+            if (!lock?.[id]) return { ok: false, message: 'The images lock could not be read.' }
+            return movePictures(found.root, found.config, manifest, lock, [
+              moveOf(found.config.clips, found.row, saved, target),
+            ])
+          })
+        }
+        const board = await readBoard(found)
+        if ('ok' in board) return board
+        const n = found.row.chosen.known ? found.row.chosen.take : null
+        const take = board.takes.find((t) => t.n === n)
+        const key = found.row.look.key
+        if (!take) return { ok: false, message: 'That take’s picture is gone.' }
+        if (!key)
+          return { ok: false, message: found.row.look.error ?? "The game's look cannot be used." }
+        const wanted = takeKey(key, take)
+        const png =
+          (take.look === wanted
+            ? await readablePng(resolveInRoot(found.root, gameOf(id, take.n)))
+            : null) ?? (await renderGame(found, take.n, take))
+        if ('error' in png) {
+          return {
+            ok: false,
+            message: png.error === 'missing' ? 'That take’s picture is gone.' : `${png.error}`,
+          }
+        }
+        if ((await layOnPicture(found.root, found.row.laidOn?.ask ?? null, png)) === 'waiting') {
+          return {
+            ok: false,
+            message: `${title} could not be saved to ${target}: it waits for its lettering. Nothing was changed.`,
+          }
+        }
+        return publish(
+          found,
+          png,
+          (previous) => (previous ? { ...previous, look: wanted } : null),
+          {
+            moving: true,
+            said: (to, reason) =>
+              `${title} could not be saved to ${to}: ${reason}. Nothing was changed.`,
+          },
+        )
+      })
+    },
+
+    async moveAll(projectFile, listId) {
+      const found = await actOf(projectFile, listId)
+      if (!found || !('act' in found)) return found
+      if (!found.act.ownList) return null
+      const root = dirname(projectFile)
+      return choices().run(`image-choice\0${projectFile}`, async (): Promise<MoveAllAnswer> => {
+        const opened = await openProject(projectFile)
+        if (!opened.ok) return opened
+        const config = opened.project.images!
+        // Read in the turn: what is moved is what is there now.
+        const summary = await readImages(root, opened.project, [])
+        const rows = summary!.acts.find((act) => act.id === listId)?.rows ?? []
+        const problems: Problem[] = []
+        const paths = { root, config }
+        const manifest = await manifestNow(paths, problems)
+        const lock = await lockNow(paths, problems)
+        if (!manifest) return { ok: false, message: 'The images manifest could not be read.' }
+        if (!lock) return { ok: false, message: 'The images lock could not be read.' }
+        const all = summary!.acts.flatMap((act) => act.rows)
+        const listed = new Set(all.map((row) => row.id))
+        const old = rows.filter((row) => row.place?.old)
+        let moving = old.filter((row) => !row.place!.occupied)
+        // A place another chosen picture holds is free only if that one is moving away from it.
+        for (;;) {
+          const free = moving.filter((row) => {
+            const holder = holderOf(lock, row.id, row.place!.file, listed)
+            return !holder || moving.some((other) => other.id === holder)
+          })
+          if (free.length === moving.length) break
+          moving = free
+        }
+        if (moving.length) {
+          const written = await movePictures(
+            root,
+            config,
+            manifest,
+            lock,
+            moving.map((row) => moveOf(config.clips, row, row.place!.saved!, row.place!.file)),
+          )
+          if (!written.ok) return written
+        }
+        return {
+          ok: true,
+          moved: moving.length,
+          blocked: old
+            .filter((row) => !moving.includes(row))
+            .map((row) => {
+              const file = row.place!.file
+              const holder = holderOf(lock, row.id, file, listed)
+              const title = holder && all.find((other) => other.id === holder)?.title
+              return { title: row.title, file, ...(title && { holder: title }) }
+            }),
+        }
       })
     },
 
@@ -1781,7 +2088,17 @@ export function createImageTakes({
             const unsaved = 'ok' in board ? null : await saveAccept(found, board, lock[id])
             if (unsaved) return unsaved
             const had = id in manifest
-            const file = listedClipName(manifest[id], found.row)
+            const home = listedPlace(found.config.clips, id, manifest[id])
+            const recorded = lock[id].saved?.file
+            // The lock is a file of the game's repository: only a picture is ever deleted on its word.
+            // A recorded file that may not be touched is left, and so is every other.
+            const saved = !recorded
+              ? found.row.place && !had
+                ? null
+                : home
+              : (await mayTouch(found.root, recorded))
+                ? recorded
+                : null
             // Every patch's picture goes with the image, also of one the game stopped asking for.
             const patches = new Set([
               ...found.row.patches.map((patch) => patch.id),
@@ -1791,8 +2108,8 @@ export function createImageTakes({
             delete lock[id]
             const taken = await takeOut({
               root: found.root,
-              clips: found.config.clips,
-              file,
+              clips: dirname(saved ?? home),
+              file: saved === null ? null : basename(saved),
               manifest: had ? found.config.manifest : null,
               manifestNow: `${JSON.stringify(sorted(manifest), null, 2)}\n`,
               last: IMAGES_LOCK_FILE,
@@ -2050,6 +2367,12 @@ export function createImageTakes({
       if (!found || !('row' in found)) return null
       const file = resolveInRoot(found.root, pictureOf(id, Number(name)))
       return (await Bun.file(file).exists()) ? file : null
+    },
+
+    async inTheWayFile(projectFile, id) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('row' in found) || !found.row.place?.occupied) return null
+      return gameFilePath(found.root, found.row.place.file)
     },
 
     async currentFile(projectFile, id) {

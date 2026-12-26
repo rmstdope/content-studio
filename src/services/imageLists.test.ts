@@ -105,4 +105,20 @@ describe('a list of no part (as-pann)', () => {
       ['tts/steam/images.json', '[0].width'],
     ])
   })
+
+  it('reads what is where a picture is to be saved (as-rr9a)', async () => {
+    const { list } = await read({
+      'tts/steam/images.json': [
+        { ...art, saveTo: 'steam/store/header.png' },
+        { ...art, id: 'steam-small', saveTo: 'steam/small.png' },
+      ],
+      'steam/store/header.png': 'not a picture',
+    })
+    expect(list.folder).toBe('steam')
+    expect(list.rows[0]!.place).toMatchObject({
+      file: 'steam/store/header.png',
+      occupied: { picture: false },
+    })
+    expect(list.rows[1]!.place!.occupied).toBeNull()
+  })
 })

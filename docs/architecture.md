@@ -1637,6 +1637,38 @@ chosen. A chosen take is written to `clips` and the manifest like any other. Ref
 runs `refresh.shared` (`POST /api/images/lists/:id/refresh`) and reports the images added to and
 removed from that list.
 
+**Where a list's pictures are saved** (as-rr9a; `docs/ui/as-rr9a-*.html`). An image of a list of no
+part may name `saveTo`, a `.png` or JPEG file in the game's folder (`core/imagePlaces.ts`), whose
+name decides the kind it is written as (as-lnbi); without it the picture goes to `clips` and the
+manifest as above, and an act's image ignores it. A picture moved to a name of the other kind is
+encoded again. A picture saved
+elsewhere has no manifest entry. Two images given one file (compared without case), a place outside
+the root, one that is neither, or one in `content-studio/`, `.git/` or on the manifest, is that
+image's fault alone: it cannot be made, fine-tuned, copied to or chosen, and the list's page and its
+own say why. The lock records what was saved (`saved: { file, sha }`), which is where the picture
+is; with no record it is in `clips` when the manifest lists it. Reading the disk each time
+(`services/placeDisk.ts`) gives the states: **old** (the game wants another file; nothing moves by
+itself), **gone** (the recorded file is not there) and **occupied** (a file at the wanted place that
+is not the recorded bytes, asked about before it is replaced). `POST /api/images/:id/choose` takes
+`replace`; `POST /api/images/:id/place` moves one picture or saves a gone one again;
+`POST /api/images/lists/:id/move` moves all the old ones at once, swaps included, leaving those whose
+new place is occupied; `GET /api/images/:id/in-the-way` serves the file that would be replaced. A
+place another chosen picture still holds is refused until that one is moved. Choosing writes the
+wanted place and removes the old file; other rewrites of a chosen picture (the look, worn edges)
+write where it is now. Un-choose deletes the saved file. A file whose bytes are not the recorded
+ones has been edited by hand: choosing elsewhere leaves it, a move carries it as it is with its old
+record (so it is still asked about), and edges or the look never write over it in a place of its own
+(in `clips` they do, as for an act's). A choice or move that writes over the file another lock entry
+records removes that entry, and its manifest entry. Only
+a `.png` inside the root, with links followed, and outside `content-studio/` and `.git/`, is ever
+read or deleted on the lock's word. Only an image the game still lists holds its place. A picture may also have a
+lettering or a disc: what is saved, and recorded, is the laid picture; a take waiting for its
+lettering writes nothing and keeps the record; and a write nobody chose (the name laid, a new look,
+edges) replaces only a file the studio saved, never at a faulty `saveTo` or over
+another picture's file; a yes to replacing a file is kept with a waiting take (`replaces`). A
+`saveTo` naming a lettering file is a fault. The Changes
+page lists no pictures.
+
 **The game's lists** (read only, `core/images.ts`). `from.part` holds an act's images in the game's
 order: `{ id, title, text, width, height, file?, patches?, areas? }`; `text` is what the studio calls the image's
 **description**, in its pages, its API and its code. `file` is the picture the game shows for it now

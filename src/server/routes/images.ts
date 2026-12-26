@@ -7,7 +7,12 @@ import {
   RemakePatchesBody,
 } from '../../core/imagePatches'
 import { CopyImageBody } from '../../core/imageCopy'
-import { ChooseImageTakeBody, MakeImageTakesBody, SetEdgesBody } from '../../core/imageTakes'
+import {
+  ChooseImageTakeBody,
+  PlaceImageBody,
+  MakeImageTakesBody,
+  SetEdgesBody,
+} from '../../core/imageTakes'
 import {
   resolveImageCompare,
   resolveImagePatchCompare,
@@ -78,6 +83,29 @@ export function imagesRoutes(c: RouteContext) {
         if (!result) return notFound()
         return Response.json(result, { status: result.ok ? 200 : 409 })
       }),
+    },
+    '/api/images/lists/:id/move': {
+      POST: fromOwnPage(async (request) => {
+        // It would move the picture being put in, too.
+        const going = imageFineTunes.puttingAny(projectFile)
+        if (going) return Response.json(await waits(going.id, going.n), { status: 409 })
+        return imageAnswer(await imageTakes.moveAll(projectFile, request.params.id))
+      }),
+    },
+    '/api/images/:id/place': {
+      POST: fromOwnPage(
+        unlessPut(async (request) => {
+          const body = PlaceImageBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) return badBody(PlaceImageBody, body.error)
+          const { id } = request.params
+          return imageAnswer(await imageTakes.place(projectFile, id, body.data.replace))
+        }),
+      ),
+    },
+    '/api/images/:id/in-the-way': {
+      GET: fileRoute(guard, async (request) =>
+        imageTakes.inTheWayFile(projectFile, request.params.id),
+      ),
     },
     '/api/images/:id': {
       PATCH: fromOwnPage(async (request) => {
@@ -477,7 +505,7 @@ export function imagesRoutes(c: RouteContext) {
           const body = ChooseImageTakeBody.safeParse(await request.json().catch(() => null))
           if (!body.success) return badBody(ChooseImageTakeBody, body.error)
           const { id } = request.params
-          const result = await imageTakes.choose(projectFile, id, body.data.n)
+          const result = await imageTakes.choose(projectFile, id, body.data.n, body.data.replace)
           if (!result?.ok) return imageAnswer(result)
           // For an agent: what the take in the game is behind by, after any accept that came with it.
           // Left out, rather than empty, when the image cannot be read again.

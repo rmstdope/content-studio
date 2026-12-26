@@ -32,6 +32,17 @@ import {
 } from './imagePatches'
 import { chosenOf, lockEntry, type Chosen, type LockRead } from './lockRead'
 import { problemsFrom, type Problem } from './project'
+import {
+  commonFolder,
+  defaultPlace,
+  isJpegName,
+  placeProblems,
+  placeView,
+  samePlace,
+  wantedPlace,
+  type PlaceDisk,
+  type PlaceView,
+} from './imagePlaces'
 
 /** The path of the picture the game shows for an image now: inside the project root, and a picture. */
 const GameFile = z
@@ -104,6 +115,11 @@ const ImageShape = z.object({
   lettering: LetteringAskSchema.optional(),
   /** A disc with a cream rim, on this flat colour, to lay the chosen take in. */
   disc: DiscAskSchema.optional(),
+  /**
+   * The file in the game's folder a chosen take is saved as, for an image of a list of no act;
+   * ignored on an act's. A wrong one is a fault of that image alone, so it is not refused here.
+   */
+  saveTo: z.string().min(1).optional(),
   /** The patches the game asks for on it, in its order; an id may be used once. */
   patches: z.array(GamePatchSchema).default([]).superRefine(uniqueIds('patch')),
   /** The named areas the game wants placed on it, in its order; an id may be used once. */
@@ -626,6 +642,10 @@ export const ChosenEntrySchema = MadeFromSchema.extend({
   laid: LaidRecordSchema.optional(),
   /** The take is chosen but was never written into the game: it waits for its lettering. */
   unwritten: z.literal(true).optional(),
+  /** A file the user said the waiting take may replace, and its hash then. */
+  replaces: z.object({ file: z.string(), sha: z.string() }).optional(),
+  /** The file the studio saved it as, and its hash (a list of no act's image, as-rr9a). */
+  saved: z.object({ file: z.string(), sha: z.string() }).optional(),
 })
 
 /**
@@ -660,7 +680,9 @@ const LockEntrySchema = z.object({
   }),
   laid: LaidRecordSchema.optional(),
   unwritten: z.literal(true).optional(),
+  replaces: z.object({ file: z.string(), sha: z.string() }).optional(),
   at: z.string().optional(),
+  saved: z.object({ file: z.string(), sha: z.string() }).optional(),
 })
 
 /**
@@ -669,24 +691,28 @@ const LockEntrySchema = z.object({
  */
 export const ImageLockSchema = z.record(
   z.string(),
-  LockEntrySchema.transform(({ inputs, model, seed, take, laid, unwritten, at }): ChosenEntry => {
-    const { text, width, height, style, look } = inputs
-    const lookFields = look && { palette: look.palette ?? [], ...look }
-    const lookSize = { width: look?.width ?? width, height: look?.height ?? height }
-    return {
-      words: text,
-      style: style ? JSON.stringify([style.look, style.keepOut, style.part]) : '',
-      width,
-      height,
-      ...(take !== undefined && { take }),
-      ...(seed !== undefined && { seed }),
-      ...(model !== undefined && { model }),
-      ...(lookFields && { look: lookKey(lookOf(lookFields), lookSize, look?.edges === 'cut') }),
-      ...(laid !== undefined && { laid }),
-      ...(unwritten && { unwritten }),
-      ...(at !== undefined && { at }),
-    }
-  }),
+  LockEntrySchema.transform(
+    ({ inputs, model, seed, take, laid, unwritten, replaces, at, saved }): ChosenEntry => {
+      const { text, width, height, style, look } = inputs
+      const lookFields = look && { palette: look.palette ?? [], ...look }
+      const lookSize = { width: look?.width ?? width, height: look?.height ?? height }
+      return {
+        words: text,
+        style: style ? JSON.stringify([style.look, style.keepOut, style.part]) : '',
+        width,
+        height,
+        ...(take !== undefined && { take }),
+        ...(seed !== undefined && { seed }),
+        ...(model !== undefined && { model }),
+        ...(saved && { saved }),
+        ...(lookFields && { look: lookKey(lookOf(lookFields), lookSize, look?.edges === 'cut') }),
+        ...(laid !== undefined && { laid }),
+        ...(unwritten && { unwritten }),
+        ...(replaces && { replaces }),
+        ...(at !== undefined && { at }),
+      }
+    },
+  ),
 )
 
 /** The images lock as the studio reads it: the chosen take of each image. */
@@ -741,7 +767,8 @@ export function formatImageLock(lock: ImageLock): string {
   if (!ids.length) return '{}\n'
   const lines = ids.map((id) => {
     const entryOf = lock[id]!
-    const { words, style, width, height, take, seed, model, look, laid, unwritten, at } = entryOf
+    const { words, style, width, height, take, seed, model } = entryOf
+    const { look, laid, unwritten, replaces, at, saved } = entryOf
     const parts = style ? styleParts(withoutPalette(style)) : null
     const looked = look === undefined ? null : lookFields(look, { width, height })
     const entry = {
@@ -759,7 +786,9 @@ export function formatImageLock(lock: ImageLock): string {
       },
       laid,
       unwritten,
+      replaces,
       at,
+      saved,
     }
     return ` ${JSON.stringify(id)}: ${JSON.stringify(entry)}`
   })
@@ -967,12 +996,13 @@ export function zoomForGame(zoom: SavedZoom | undefined): ImageManifestEntry['zo
 }
 
 /** Whether the game names the image's picture with a JPEG name, so the studio writes it one (as-lnbi). */
-export function isJpegPicture(image: Pick<ImageRow, 'gameFile'>): boolean {
-  return /\.jpe?g$/i.test(image.gameFile?.file ?? '')
+export function isJpegPicture(image: Pick<ImageRow, 'gameFile' | 'place'>): boolean {
+  // A picture of a list of no act goes by the file it is to be saved as, which `saveTo` may name.
+  return isJpegName(image.place?.file ?? image.gameFile?.file ?? '')
 }
 
 /** The name of the picture the game gets for an image, in the clips folder: `<id>.jpg` or `<id>.png`. */
-export function gameClipName(image: Pick<ImageRow, 'id' | 'gameFile'>): string {
+export function gameClipName(image: Pick<ImageRow, 'id' | 'gameFile' | 'place'>): string {
   return `${image.id}.${isJpegPicture(image) ? 'jpg' : 'png'}`
 }
 
@@ -982,7 +1012,7 @@ export function gameClipName(image: Pick<ImageRow, 'id' | 'gameFile'>): string {
  */
 export function listedClipName(
   entry: { file?: unknown } | undefined,
-  image: Pick<ImageRow, 'id' | 'gameFile'>,
+  image: Pick<ImageRow, 'id' | 'gameFile' | 'place'>,
 ): string {
   const listed = entry?.file
   return listed === `${image.id}.png` || listed === `${image.id}.jpg` ? listed : gameClipName(image)
@@ -1584,6 +1614,8 @@ export interface ImageRow {
    * cannot be read.
    */
   chosen: Chosen
+  /** Where the picture is saved, for a list of no act's image (as-rr9a). */
+  place?: PlaceView
   /** The picture the game itself shows for it, and whether it is on disk; null when it names none. */
   gameFile: { file: string; exists: boolean } | null
   /** What a new take would be made from. */
@@ -1648,6 +1680,10 @@ export interface ImagesAct {
   /** How many are finished (see `imagesDone`); null while the lock cannot be read, when that is not known. */
   chosen: number | null
   canRefresh: boolean
+  /** The folder a list of no act's pictures are all saved in; absent when they share none. */
+  folder?: string
+  /** A list of no act's pictures that cannot be saved, a sentence each. */
+  placeLines?: string[]
 }
 
 /** One image of an act as an agent reads it: where it stands and what it still lacks. */
@@ -1815,6 +1851,16 @@ export interface ImagesInput {
   takeSizes?: Record<string, Record<number, TakeSize>>
   /** The lettering files the lists name, by path, as they are now. */
   letterings?: Record<string, LetteringState>
+  /** Where the pictures of lists of no act are to be saved, and what is there now (as-rr9a). */
+  places?: {
+    clips: string
+    manifest: string
+    /** The ids the images manifest has an entry for. */
+    listed: readonly string[]
+    /** The file each of those entries names, by id (as-lnbi). */
+    listedFiles?: Readonly<Record<string, string>>
+    disk: PlaceDisk
+  }
 }
 
 /** A take's own picture size, and the listed size it was made for. */
@@ -1824,6 +1870,16 @@ export interface TakeSize {
   madeFor: { width: number; height: number }
   /** The part of its picture the game's version is cut from when its worn edges are cut off; absent or null when they are not. */
   trim?: Window | null
+}
+
+/** A list of no act's shared folder and the lines of what cannot be saved. */
+function placesOf(
+  rows: ImageRow[],
+  lines: string[] | undefined,
+): Pick<ImagesAct, 'folder' | 'placeLines'> {
+  const files = rows.flatMap((row) => (row.place && !row.place.problem ? [row.place.file] : []))
+  const folder = commonFolder(files)
+  return { ...(folder !== null && { folder }), ...(rows.length > 0 && { placeLines: lines ?? [] }) }
 }
 
 /** The Images pages from what was read, and the problems found in it. */
@@ -1845,6 +1901,41 @@ export function summarizeImages(input: ImagesInput): {
       : list,
   )
   const problems: Problem[] = []
+  const places = input.places
+  const placed = places
+    ? placeProblems({
+        pictures: [
+          ...new Map(
+            lists.flatMap((list) =>
+              (list.state.status === 'ok' ? list.state.images : []).map((image) => [
+                image.id,
+                {
+                  id: image.id,
+                  title: image.title,
+                  listId: list.ownList ? list.id : null,
+                  ...(list.ownList && image.saveTo !== undefined && { saveTo: image.saveTo }),
+                  file: image.file,
+                },
+              ]),
+            ),
+          ).values(),
+        ],
+        clips: places.clips,
+        manifest: places.manifest,
+        letterings: lists.flatMap((list) =>
+          (list.state.status === 'ok' ? list.state.images : []).flatMap((image) =>
+            image.lettering ? [image.lettering.file] : [],
+          ),
+        ),
+      })
+    : null
+  /** Whether another image's chosen picture is saved as `file`. */
+  const holds = (id: string, file: string) =>
+    chosen.read &&
+    Object.entries(chosen.entries).some(
+      ([other, entry]) =>
+        other !== id && listed.has(other) && entry.saved && samePlace(entry.saved.file, file),
+    )
   type Listing = { list: ImagesInput['lists'][number]; index: number; image: GameImage }
   const listed = new Map<string, Listing[]>()
   for (const list of lists) {
@@ -2150,6 +2241,27 @@ export function summarizeImages(input: ImagesInput): {
           ? { now: pick, was: choices.find((c) => c.text === wasText)?.id ?? null }
           : null,
       chosen: chosenOf(standing.standing !== 'unknown', made?.take ?? null),
+      ...(places &&
+        list.ownList && {
+          place: placeView({
+            wanted: wantedPlace(places.clips, image),
+            current: made
+              ? (made.saved?.file ??
+                (places.listed.includes(image.id)
+                  ? defaultPlace(
+                      places.clips,
+                      image.id,
+                      places.listedFiles?.[image.id] === `${image.id}.jpg`,
+                    )
+                  : null))
+              : null,
+            problem: placed?.byId.get(image.id) ?? null,
+            saved: made?.saved,
+            held: holds(image.id, wantedPlace(places.clips, image)),
+            disk: places.disk,
+            defaultFile: defaultPlace(places.clips, image.id, isJpegName(image.file ?? '')),
+          }),
+        }),
       gameFile: image.file
         ? { file: image.file, exists: input.gameFiles?.[image.id] ?? false }
         : null,
@@ -2239,6 +2351,7 @@ export function summarizeImages(input: ImagesInput): {
       order,
       chosen: chosen.read ? rows.filter((row) => row.status === 'chosen').length : null,
       canRefresh: list.canRefresh,
+      ...(list.ownList && placesOf(rows, placed?.lines.get(list.id))),
     }
   })
   const unshown = [...new Set([...bases.values()].flatMap((row) => unshownPatches(row.patches)))]

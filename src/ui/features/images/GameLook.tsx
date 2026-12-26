@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import type { ImageRow } from '../../../core/images'
+import { isJpegPicture, type ImageRow } from '../../../core/images'
 import { useImagePatches, useImageTakes } from '../../api'
 import { gameState, gameWords, patchGapText, type GameGap, type GameState } from '../../gameLook'
 import { handFocusOn } from './handFocusOn'
@@ -39,6 +39,7 @@ export function useGameLook(row: ImageRow, n: number | null) {
               ...opts,
               lookKey: row.look.key,
               lookError: takes.lookError,
+              jpeg: isJpegPicture(row),
             },
           )
 
