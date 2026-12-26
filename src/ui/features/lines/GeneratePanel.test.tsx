@@ -366,4 +366,47 @@ describe('GeneratePanel, when a folder cannot be read', () => {
     expect(container.querySelector('code')?.textContent).toBe('audio/music')
     await act(() => page.unmount())
   })
+
+  it('says the same when pressing Generate meets it (as-gpig)', async () => {
+    const free = { draft: 's2.1-pro-free', final: 's2.1-pro-free', finalStep: false, both: false }
+    globalThis.fetch = (async (path: string, init?: RequestInit) => {
+      if (path.startsWith('/api/parts/act1/plan')) {
+        return Response.json({ ok: true, plan: { ...plan, eleven: null }, parallel: 4 })
+      }
+      if (path.includes('/jobs/latest')) return Response.json(null)
+      if (init?.method === 'POST') {
+        return Response.json(
+          { error: { cause: 'permission denied', file: 'audio/music' } },
+          { status: 500 },
+        )
+      }
+      return new Response('', { status: 404 })
+    }) as unknown as typeof fetch
+    const container = document.createElement('div')
+    document.body.append(container)
+    const page = createRoot(container)
+    await act(() =>
+      page.render(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+          createElement(GeneratePanel, {
+            partId: 'act1',
+            language: null,
+            speaker: null,
+            models: free,
+          }),
+        ),
+      ),
+    )
+    const generate = () =>
+      [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Generate'))
+    await until(() => !!generate())
+    await act(() => generate()!.click())
+    await until(() => (container.textContent ?? '').includes('permission denied'))
+    expect(container.querySelector('.adopt-error')?.textContent).toBe(
+      'audio/music: permission denied',
+    )
+    await act(() => page.unmount())
+  })
 })

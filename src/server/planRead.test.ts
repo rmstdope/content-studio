@@ -1,4 +1,4 @@
-/** A plan that cannot be made because a folder cannot be read says which and why (as-cx6m). */
+/** A plan, part or job that fails on a folder that cannot be read says which and why (as-cx6m). */
 import { afterAll, describe, expect, it } from 'bun:test'
 import { chmodSync, cpSync, mkdirSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -32,6 +32,35 @@ describe('planning with a clips folder that cannot be read', () => {
         expect(await response.json()).toEqual({
           error: { cause: 'permission denied', file: folder },
         })
+      } finally {
+        chmodSync(clips, 0o755)
+      }
+    },
+  )
+})
+
+describe('the act page and Generate with a folder that cannot be read (as-gpig)', () => {
+  it.each(['audio/music', 'web/public/images/generated', 'audio/narration/act1/en'])(
+    'name %s and why',
+    async (folder) => {
+      const clips = join(root, folder)
+      mkdirSync(clips, { recursive: true })
+      chmodSync(clips, 0o000)
+      try {
+        const answers = {
+          part: await fetch(new URL('/api/parts/act1?language=en', server.url)),
+          jobs: await fetch(new URL('/api/parts/act1/jobs?language=en', server.url), {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', origin: server.url.origin },
+            body: JSON.stringify({ kind: 'record', speaker: null, keys: [], orphans: [] }),
+          }),
+        }
+        for (const response of Object.values(answers)) {
+          expect(response.status).toBe(500)
+          expect(await response.json()).toEqual({
+            error: { cause: 'permission denied', file: folder },
+          })
+        }
       } finally {
         chmodSync(clips, 0o755)
       }

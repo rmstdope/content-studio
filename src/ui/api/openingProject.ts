@@ -30,6 +30,11 @@ export function readProject(): Promise<LoadResult> {
 export async function readOrSayWhy<T>(path: string): Promise<T> {
   const response = await fetchStudio(path)
   if (response.ok) return (await response.json()) as T
+  return throwReadFailed(path, response)
+}
+
+/** Throws `ProjectReadFailed` for a failed answer, with the studio's cause and file where it gives them. */
+export async function throwReadFailed(path: string, response: Response): Promise<never> {
   const body = (await response.json().catch(() => null)) as {
     error?: { cause?: unknown; file?: unknown }
   } | null

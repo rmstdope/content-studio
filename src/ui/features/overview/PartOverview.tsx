@@ -22,6 +22,7 @@ import { off } from '../../off'
 import { refreshRunningWhy } from '../../linesText'
 import { routeHref } from '../../route'
 import { STALE_NAME, STATUS, reasonCounts } from '../../status'
+import { FileAndReason } from '../../components/ReadFailedNotice'
 import { orStudioStopped, STUDIO_STOPPED } from '../../studioStopped'
 
 /** One part: how its clips stand, and a card per character speaking in it. */
@@ -150,7 +151,12 @@ export function PartOverview({
           ) : (
             <section className="panel muted">
               {detail.isError
-                ? orStudioStopped(detail.error, `Could not load the part: ${detail.error.message}`)
+                ? orStudioStopped(
+                    detail.error,
+                    <>
+                      Could not load the part: <FileAndReason error={detail.error} />
+                    </>,
+                  )
                 : 'Checking clips…'}
             </section>
           )}
