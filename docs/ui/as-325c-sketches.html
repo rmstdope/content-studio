@@ -1,0 +1,279 @@
+<!doctype html>
+<!--
+  A starter sheet for one round of concept sketches (skills/agree-experience, "Sketching the idea
+  first"; the agreed look is docs/ui/cb-icwi-concept-sketches.html). Copy it to the scratchpad as
+  <id>-sketches-<round>.html, set TITLE and IDEAS, and replace each idea's draw function. Two to
+  four ideas, never one and never more. Set AGREED to the agreed idea's letter only for the copy
+  kept in docs/ui/: it circles that idea in red and writes "agreed" beside it.
+
+  The look is marker on a whiteboard: wobbly doubled strokes, a handwriting typeface, real words on
+  the screen, one blue accent plus hatched fill for what the idea is about, red notes and arrows in
+  the margin. Rectangles and words only; no styling, no exact sizes.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sketches, round 1 · The name and the icon disc laid over a chosen picture</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        margin: 0;
+        background: #fdfcf8;
+        font-family: system-ui, sans-serif;
+        color: #222;
+      }
+      header {
+        padding: 14px 20px;
+        border-bottom: 1px solid #ddd;
+        background: #fff;
+      }
+      h1 {
+        margin: 0;
+        font-size: 18px;
+      }
+      p {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: #555;
+      }
+      /* One idea above the other, each at full width, so a sheet reads on a narrow screen (cb-395b). */
+      main {
+        padding: 20px;
+        max-width: 900px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: #fffef9;
+        border: 1px solid #e6e2d6;
+        border-radius: 4px;
+      }
+    </style>
+    <script>
+      // The hand-drawn helper. Every stroke is drawn twice with a little jitter; the seed is fixed so a
+      // sheet looks the same each time it is opened.
+      const BLUE = '#1971c2',
+        RED = '#c92a2a',
+        INK = '#1e1e1e'
+      function Sketch(svg, o) {
+        this.svg = svg
+        this.o = Object.assign(
+          { stroke: INK, w: 2.4, jit: 1.4, double: true, font: "'Caveat', cursive" },
+          o || {},
+        )
+        this.seed = 7
+      }
+      Sketch.prototype.r = function () {
+        this.seed = (this.seed * 9301 + 49297) % 233280
+        return this.seed / 233280 - 0.5
+      }
+      Sketch.prototype.add = function (tag, attrs, text) {
+        const e = document.createElementNS('http://www.w3.org/2000/svg', tag)
+        for (const k in attrs) e.setAttribute(k, attrs[k])
+        if (text) e.textContent = text
+        this.svg.appendChild(e)
+        return e
+      }
+      Sketch.prototype.line = function (x1, y1, x2, y2, o) {
+        o = Object.assign({}, this.o, o || {})
+        for (let p = 0; p < (o.double ? 2 : 1); p++) {
+          const j = o.jit,
+            mx = (x1 + x2) / 2 + this.r() * j * 2,
+            my = (y1 + y2) / 2 + this.r() * j * 2
+          this.add('path', {
+            d: `M${x1 + this.r() * j},${y1 + this.r() * j} Q${mx},${my} ${x2 + this.r() * j},${y2 + this.r() * j}`,
+            fill: 'none',
+            stroke: o.stroke,
+            'stroke-width': o.w * (p ? 0.7 : 1),
+            'stroke-linecap': 'round',
+            opacity: p ? 0.6 : 1,
+          })
+        }
+      }
+      Sketch.prototype.rect = function (x, y, w, h, o) {
+        this.line(x, y, x + w, y, o)
+        this.line(x + w, y, x + w, y + h, o)
+        this.line(x + w, y + h, x, y + h, o)
+        this.line(x, y + h, x, y, o)
+      }
+      Sketch.prototype.hachure = function (x, y, w, h, color, gap) {
+        gap = gap || 8
+        for (let i = -h; i < w; i += gap) {
+          const ax = Math.max(x, x + i),
+            ay = y + Math.max(0, -i),
+            bx = Math.min(x + w, x + i + h),
+            by = y + Math.min(h, w - i)
+          this.line(ax, ay, bx, by, { stroke: color || BLUE, w: 1.3, double: false, jit: 0.8 })
+        }
+      }
+      Sketch.prototype.text = function (x, y, s, o) {
+        o = Object.assign({ size: 22, fill: this.o.stroke, anchor: 'start' }, o || {})
+        this.add(
+          'text',
+          {
+            x,
+            y,
+            'font-family': this.o.font,
+            'font-size': o.size,
+            fill: o.fill,
+            'text-anchor': o.anchor,
+          },
+          s,
+        )
+      }
+      Sketch.prototype.arrow = function (x1, y1, x2, y2, o) {
+        this.line(x1, y1, x2, y2, o)
+        const a = Math.atan2(y2 - y1, x2 - x1)
+        this.line(x2, y2, x2 - 12 * Math.cos(a - 0.5), y2 - 12 * Math.sin(a - 0.5), o)
+        this.line(x2, y2, x2 - 12 * Math.cos(a + 0.5), y2 - 12 * Math.sin(a + 0.5), o)
+      }
+      Sketch.prototype.note = function (x, y, s) {
+        this.text(x, y, s, { fill: RED })
+      }
+      // A loose hand-drawn loop, squarish so it takes in a box's corners: the kept sheet's mark on the agreed idea.
+      Sketch.prototype.ring = function (cx, cy, rx, ry) {
+        const f = (t) => Math.sign(t) * Math.pow(Math.abs(t), 0.3)
+        let d = ''
+        for (let a = 0; a <= 6.75; a += 0.12) {
+          const k = 1 + this.r() * 0.025 + (a > 6.3 ? 0.04 : 0)
+          d +=
+            (a ? ' L' : 'M') + (cx + rx * k * f(Math.cos(a))) + ',' + (cy + ry * k * f(Math.sin(a)))
+        }
+        this.add('path', {
+          d,
+          fill: 'none',
+          stroke: RED,
+          'stroke-width': 3,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        })
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1 id="title"></h1>
+      <p>Rough sketches of the idea. Which idea do we build on?</p>
+    </header>
+    <main id="sheet"></main>
+    <script>
+      // ---- Edit from here --------------------------------------------------------------------------
+      const TITLE = 'The name and the icon disc laid over a chosen picture'
+      const AGREED = 'A'
+      const IDEAS = [
+        {
+          letter: 'A',
+          name: 'part of "What the game gets"',
+          cost: "you put the lettering file in the game's folder yourself",
+          draw(s) {
+            s.rect(10, 10, 520, 340)
+            s.text(24, 38, 'Store header', { size: 26 })
+            s.text(330, 38, '[x] What the game gets', { size: 20, fill: BLUE })
+            s.text(24, 70, 'In the game · Take 3', { size: 18 })
+            s.text(282, 70, 'Comparing · Take 5', { size: 18 })
+            s.rect(24, 80, 236, 120)
+            s.rect(282, 80, 236, 120)
+            s.rect(32, 108, 96, 50, { stroke: BLUE })
+            s.hachure(32, 108, 96, 50, BLUE)
+            s.text(40, 140, 'the name', { size: 18, fill: BLUE })
+            s.rect(290, 108, 96, 50, { stroke: BLUE })
+            s.hachure(290, 108, 96, 50, BLUE)
+            s.text(200, 150, 'figure', { size: 16 })
+            s.text(460, 150, 'figure', { size: 16 })
+            s.text(24, 232, 'Steam page:  Lettering  steam/lettering.png · not there yet', {
+              size: 18,
+            })
+            s.note(24, 268, 'ticked: the name (or the disc and colour on an icon)')
+            s.note(24, 292, 'is on every take, where the game says')
+            s.note(24, 318, 'unticked: the painting alone')
+          },
+        },
+        {
+          letter: 'B',
+          name: 'supplied in the studio',
+          cost: 'the studio copies your file into the game; one more panel',
+          draw(s) {
+            s.rect(10, 10, 520, 340)
+            s.text(24, 38, 'Steam', { size: 26 })
+            s.text(24, 64, 'The images Steam asks for. 3 of 37 finished.', { size: 18 })
+            s.rect(24, 78, 492, 92, { stroke: BLUE })
+            s.hachure(24, 78, 150, 92, BLUE)
+            s.text(36, 130, 'drop it', { size: 20, fill: BLUE })
+            s.text(190, 104, 'Lettering', { size: 22 })
+            s.text(190, 130, 'Drop the name here: see-through,', { size: 17 })
+            s.text(190, 152, 'at least 1280 wide.  [Choose a file…]', { size: 17 })
+            s.rect(24, 186, 492, 28)
+            s.text(36, 207, 'Store header   920 × 430   waiting for the lettering', { size: 17 })
+            s.rect(24, 220, 492, 28)
+            s.text(36, 241, 'The First Word   256 × 256   chosen', { size: 17 })
+            s.note(24, 288, 'takes show the name as in A once it is supplied')
+            s.note(24, 314, 'replacing it lays the new one on every picture')
+          },
+        },
+        {
+          letter: 'C',
+          name: 'its own switch, placed per picture',
+          cost: 'more to do on every picture; each keeps its own place',
+          draw(s) {
+            s.rect(10, 10, 520, 340)
+            s.text(24, 38, 'Store header', { size: 26 })
+            s.text(300, 38, '( on ) Lay the name on', { size: 20, fill: BLUE })
+            s.rect(24, 56, 360, 200)
+            s.rect(44, 110, 140, 70, { stroke: BLUE })
+            s.hachure(44, 110, 140, 70, BLUE)
+            for (const [x, y] of [
+              [44, 110],
+              [184, 110],
+              [44, 180],
+              [184, 180],
+            ])
+              s.rect(x - 4, y - 4, 8, 8, { stroke: BLUE })
+            s.text(300, 200, 'figure', { size: 18 })
+            s.note(396, 110, '← drag it,')
+            s.note(396, 136, 'resize it')
+            s.note(396, 170, 'saved for')
+            s.note(396, 196, 'this picture')
+            s.note(24, 292, 'the takes below stay the painting alone')
+            s.note(24, 318, "the game's place is only where it starts")
+          },
+        },
+      ]
+      // ---- to here ---------------------------------------------------------------------------------
+      document.title = 'Sketches, round 1 · ' + TITLE
+      document.getElementById('title').textContent = TITLE
+      ;(function () {
+        // Each idea gets its own SVG, stacked down the page.
+        const sheet = document.getElementById('sheet'),
+          x = 30,
+          scale = 0.7,
+          w = 460,
+          h = 390
+        IDEAS.forEach((idea) => {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+          svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
+          sheet.appendChild(svg)
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+          g.setAttribute('transform', `translate(${x},28) scale(${scale})`)
+          svg.appendChild(g)
+          idea.draw(new Sketch(g))
+          const s = new Sketch(svg)
+          s.text(x + 5, 308, `${idea.letter} — ${idea.name}`, { size: 24 })
+          s.text(x + 5, 333, idea.cost, { size: 20, fill: '#666' })
+          if (AGREED === idea.letter) {
+            s.ring(x + 190, 184, 214, 176)
+            s.text(x + 330, 378, 'agreed', { size: 26, fill: RED })
+          }
+        })
+      })()
+    </script>
+  </body>
+</html>
