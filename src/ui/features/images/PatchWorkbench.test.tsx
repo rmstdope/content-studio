@@ -2974,6 +2974,23 @@ describe('a patch that is to look like another image', () => {
     expect(whys(makeButton(host))).toBe('Wait for the current change to finish.')
   })
 
+  it('stays on the page as the image gets and loses its take in the game', async () => {
+    let take: PatchedTake | null = null
+    const { host, client } = await render([patchRow('a')], () =>
+      view([work('a', { like, takes: [takeOf(1, { like: madeLike })] })], { take }),
+    )
+    const answers = async (next: PatchedTake | null) => {
+      take = next
+      await act(async () => void (await client.invalidateQueries()))
+      await settle()
+    }
+    expect(text(host)).toContain('Choose a take of the image first.')
+    await answers({ n: 3, width: 1024, height: 576, cropped: false })
+    expect(thumbs(host)).toHaveLength(1)
+    await answers(null)
+    expect(text(host)).toContain('Choose a take of the image first.')
+  })
+
   it('leaves Try again off with the reason of the image the failed take was asked with', async () => {
     const failed = [
       {

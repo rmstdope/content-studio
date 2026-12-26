@@ -310,6 +310,9 @@ export function PatchWorkbench({
   const pageKeys = useDocumentKeys(jobOpen)
   const thumbs = useRef(new Map<number, HTMLButtonElement>())
   const refocusUnchoose = useFocusWhenClosed(asking, unchooseButton)
+  // A Make before the pick is saved would paint from what the patch looked like before. Like every
+  // hook, it stays above the return for a picture not yet there, or the page blanks.
+  const likeSaving = useSavingImagePatchLike(imageId, patchId)
 
   const { lookError } = view
   const take = view.chosen.known ? view.chosen.take : null
@@ -421,8 +424,6 @@ export function PatchWorkbench({
   const like = work.like
   const used: EditModelId = like ? 'klein' : model
   const moved = !!like && model === 'qwen-edit'
-  // A Make before the pick is saved would paint from what the patch looked like before.
-  const likeSaving = useSavingImagePatchLike(imageId, patchId)
   const likeWhy = likeSaving ? WAIT_FOR_CHANGE : like ? likeMakeOff(like) : null
   const modelHere = view.models[used] === 'whole'
   const absentLine = modelHere ? null : EDIT_SETUP_LINE
