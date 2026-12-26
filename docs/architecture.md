@@ -3169,19 +3169,18 @@ Images' and scenes' routes are described with them:
       window: 28.5 to 32.7 s, 28.3 GB (the same without: 27.4 s, 28.3 GB). So a reference costs a
       few GB and little time; a patch with a large window is bounded by the window, not the
       reference. Qwen Image Edit 2511 (8 bits, 40 steps, guidance 4), one try at 416 × 448: 8 min
-      24 s, 38.7 GB, about 58 times klein's time on the same window, and past the 48 GB Mac's
+      4 s, 38.7 GB, about 58 times klein's time on the same window, and past the 48 GB Mac's
       comfort once anything else is open.
     - **Does it keep the look?** Character: yes, on klein, in all three seeds, for the deer
       (brown coat, white chest, the portrait's face) and for Patches, the black cat with green eyes,
       even when the words said "dog" (the reference won over the words, so the words should not
-      contradict it). Without the reference, the same words gave a generic stag and a terrier. Thing:
+      contradict it). Without the reference (one seed each), the same words gave a generic stag and a terrier. Thing:
       weaker. A small framed photograph came out as a frame with a hint of two figures in one seed
-      and a plain frame in another; a small object needs a window with room for it. Qwen kept the
+      and a plain frame in another; a small object needs a window with room for it. Qwen, in its one try, kept the
       cat's look (dark coat, green eyes) but repainted the whole window, as the trial for the epic
       found.
     - **Decision.** Go for FLUX.2 klein; Qwen Image Edit is not used with a reference picture, for
-      its time and memory. The studio says the likeness to the model in its own words, never in the
-      patch's. The build is as-87qg.2 and onward; a thing (not a character) is a known weaker case
+      its time and memory. The studio adds the "looks the same" sentence itself; the patch's words never carry it. The build is as-87qg.2 and onward; a thing (not a character) is a known weaker case
       to say so on the page.
 
 **Focus after Stop all (as-dxo).** On the four Make-all panels
