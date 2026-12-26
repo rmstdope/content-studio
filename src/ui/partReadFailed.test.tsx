@@ -92,4 +92,14 @@ describe('an act whose clips folder cannot be read', () => {
     expect(cell?.textContent).not.toContain('No lines recorded')
     await unmount()
   })
+
+  it('Walk through gives one reason when no studio is reached (as-lbfe)', async () => {
+    const gone = () => Promise.reject(new TypeError('fetch failed'))
+    const said = 'The studio is not running.'
+    const { container, unmount } = await openUnreadable('#/walk/parts/act1', said, gone)
+    const cell = container.querySelector('.walk-line')
+    expect(cell?.textContent).toContain(said)
+    expect(cell?.querySelector('button')?.dataset.why).toContain(said)
+    await unmount()
+  })
 })
