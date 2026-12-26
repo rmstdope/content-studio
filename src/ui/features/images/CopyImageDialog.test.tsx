@@ -95,6 +95,18 @@ describe('the copy window', () => {
     expect(cells[0]!.getAttribute('title')).toBe('Lantern')
   })
 
+  it('never says a picture of a list of no act is in the game (as-hig8)', async () => {
+    const capsule = { ...src('capsule', 'Capsule', 3), ownList: true as const }
+    await open([
+      { id: 'a1', title: 'Act One', images: [src('lantern', 'Lantern', 2)] },
+      { id: 'steam', title: 'Steam', images: [capsule] },
+    ])
+    expect(all('[role="option"]').map((c) => c.textContent)).toEqual([
+      'LanternTake 2 in the game',
+      'CapsuleTake 3 chosen',
+    ])
+  })
+
   it('says a same-shape source of another size will be scaled, in the plain colour', async () => {
     const small = { ...src('map', 'Small map', 1, false, true), size: '160 × 100' }
     await open([{ id: 'a1', title: 'Act One', images: [small] }])

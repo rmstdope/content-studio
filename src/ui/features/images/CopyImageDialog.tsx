@@ -40,7 +40,9 @@ export function CopyImageDialog({
         ) : image.scaled ? (
           <span className="faint small">{scaledLine(image.size)}</span>
         ) : (
-          <span className="faint small">Take {image.take} in the game</span>
+          <span className="faint small">
+            Take {image.take} {image.ownList ? 'chosen' : 'in the game'}
+          </span>
         )
       }
       footer={(source) => copyFooter(source.title, source.take)}
