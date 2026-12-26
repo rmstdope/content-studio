@@ -78,7 +78,9 @@ async function syncNow(
   const followed: { row: (typeof rows)[number]; patches: Record<string, unknown> }[] = []
   for (const id of ids) {
     const row = rows.find((r) => r.id === id)
-    if (!row) continue
+    // A picture waiting for its lettering keeps whatever the game has: nothing of the take that
+    // waits is written there (as-325c).
+    if (!row || row.status === 'waiting') continue
     const entry = manifest[id]
     if (!entry) {
       if (requireEntry) {

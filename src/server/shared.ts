@@ -397,17 +397,20 @@ export const languageOf = (request: Request) =>
 export const notFound = () => Response.json({ error: 'not found' }, { status: 404 })
 
 /**
- * A GET route that serves the file its own `find` names, as it is, or answers 404 for none. Each
+ * A GET route that serves the file its own `find` names, as it is, or the PNG it made, or answers 404 for none. Each
  * route passes its finder, so no two routes share a line.
  */
 export const fileRoute = (
   guard: (
     handler: (request: RouteRequest) => Response | Promise<Response>,
   ) => (request: RouteRequest) => Response | Promise<Response>,
-  find: (request: RouteRequest) => Promise<string | null>,
+  find: (request: RouteRequest) => Promise<string | Uint8Array | null>,
 ) =>
   guard(async (request) => {
     const file = await find(request)
+    if (file instanceof Uint8Array) {
+      return new Response(file as BodyInit, { headers: { 'content-type': 'image/png' } })
+    }
     return file ? new Response(Bun.file(file)) : notFound()
   })
 

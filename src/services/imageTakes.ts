@@ -87,6 +87,7 @@ import {
   shownNow,
 } from './imagePatchGame'
 import { enlargeFor, gameStanding, type Upscaler } from './upscaler'
+import { layOnPicture } from './imageOverlay'
 import { decodePng, readablePng, encodePng, pngSize } from './png'
 import { choices, sorted } from './musicClips'
 import { takeOut } from './takeOut'
@@ -121,6 +122,10 @@ function notAdopted(
 
 /** What a change to takes answered: done, refused with a reason, or a file that cannot be used. */
 export type ImageTakesAnswer = { ok: true } | { ok: false; message: string } | ProjectFailure | null
+
+/** What laying on the chosen pictures answered: how many were written, or why not. */
+export type LayOnAnswer =
+  { ok: true; laid: number } | { ok: false; message: string } | ProjectFailure | null
 
 /** An image's takes as the page shows them, a project failure, or null for an image the project does not list. */
 export type ImageTakesResult = ImageTakesView | ProjectFailure | null
@@ -208,6 +213,15 @@ export interface ImageTakes {
   drop(projectFile: string, id: string, n: number): Promise<ImageTakesAnswer>
   /** Brings every image and take with an old look to the game's look now, from the model's stored pictures. */
   bringAll(projectFile: string): Promise<ImageTakesAnswer>
+  /**
+   * Writes the chosen take of every picture that can be written again with what is laid on it
+   * (a lettering that has arrived, a changed ask) and, with `old`, of those carrying a lettering
+   * that has since changed; `act` keeps it to one act's pictures. Says how many were written.
+   */
+  layOn(
+    projectFile: string,
+    options: { act?: string | undefined; old: boolean },
+  ): Promise<LayOnAnswer>
   /** The run that brings pictures to a new look, as the page polls it; null when none is to be shown. */
   lookRun(projectFile: string): LookRunView | null
   /**
@@ -241,7 +255,7 @@ export interface ImageTakes {
     actId: string,
   ): Promise<{ ok: true; stopped: number } | ProjectFailure | null>
   /** The path of a take's game version, or null for an image not listed, a bad number or a take not brought. */
-  gameFile(projectFile: string, id: string, name: string): Promise<string | null>
+  gameFile(projectFile: string, id: string, name: string): Promise<string | Uint8Array | null>
   /** The path of a take's picture, or null for an image not listed or a name that is not a take's number. */
   takeFile(projectFile: string, id: string, name: string): Promise<string | null>
   /** The picture the game shows now: the chosen one, else the game's own file, else null. */
@@ -575,8 +589,26 @@ export function createImageTakes({
           message: `The game's picture for ${id} could not be changed: the images ${unread} could not be read. Nothing was changed.`,
         }
       }
-      const next = entry(lock[id])
-      if (!next && !manifest[id]) return { ok: true as const }
+      const entered = entry(lock[id])
+      if (!entered && !manifest[id]) return { ok: true as const }
+      // What the game asks to be laid on the take is laid on the picture as it is written
+      // (as-325c). Without a usable lettering the choice is kept and nothing is written into the
+      // game: a picture waiting for it keeps whatever it has there.
+      const ask = found.row.laidOn?.ask ?? null
+      const laid = entered && png ? await layOnPicture(found.root, ask, png) : null
+      if (laid === 'waiting') {
+        const { laid: _, ...waits } = entered!
+        lock[id] = waits
+        return writeTogether(found.root, [[IMAGES_LOCK_FILE, formatImageLock(lock)]])
+      }
+      if (!entered && ask?.kind === 'lettering' && lock[id] && !lock[id].laid) {
+        return { ok: true as const }
+      }
+      let next = entered
+      if (entered && laid) {
+        const { laid: _, ...rest } = entered
+        next = { ...rest, ...(laid.laid && { laid: laid.laid }) }
+      }
       // The patches the game gets are those chosen on the take the game shows: choosing another
       // take takes the others out of the list in this same save, and then out of the folder.
       const take = (next ?? lock[id])?.take
@@ -637,7 +669,7 @@ export function createImageTakes({
       }
       if (!next && JSON.stringify(manifest[id]) === JSON.stringify(listed)) return write()
       manifest[id] = listed
-      const chosen = next && png ? { next, png } : null
+      const chosen = next && laid ? { next, png: laid.png } : null
       if (chosen) writes.push([join(found.config.clips, file), chosen.png])
       writes.push([found.config.manifest, `${JSON.stringify(sorted(manifest), null, 2)}\n`])
       if (chosen) {
@@ -1050,6 +1082,41 @@ export function createImageTakes({
       ),
     )
     return outcome
+  }
+
+  /** Writes the chosen take of one image again, with what is laid on it; null when done, else why not. */
+  async function layImage(projectFile: string, id: string): Promise<string | null> {
+    const found = await resolve(projectFile, id)
+    if (!found || !('row' in found)) return 'the image is not in the game any more'
+    const key = found.row.look.key
+    if (!key) return found.row.look.error ?? "the game's look cannot be used"
+    return engine.inTurn(found.projectFile, found.id, async (): Promise<string | null> => {
+      const board = await readBoard(found)
+      if ('ok' in board) return `${board.file} cannot be used`
+      const lock = await lockNow(found, [])
+      const take = board.takes.find((t) => t.n === lock?.[id]?.take)
+      if (!take) return 'the chosen take is gone'
+      await lookForRim(found.root, id, take)
+      const wanted = takeKey(key, take)
+      let png =
+        take.look === wanted
+          ? await readablePng(resolveInRoot(found.root, gameOf(id, take.n)))
+          : null
+      if (!png) {
+        const made = await renderGame(found, take.n, take).catch(
+          refusalAnswer('bringing the take to the look failed', (sentence) => `${sentence}.`),
+        )
+        if ('ok' in made) return made.message
+        if ('error' in made) return made.error
+        png = made
+        take.look = wanted
+        await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
+      }
+      const answer = await publish(found, png, (previous) =>
+        previous?.take === take.n ? { ...previous, look: wanted } : null,
+      )
+      return answer.ok ? null : answer.message
+    })
   }
 
   /** The patches of an image the game does not show now, a picture of theirs being gone. */
@@ -1797,7 +1864,13 @@ export function createImageTakes({
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return null
       const file = resolveInRoot(found.root, gameOf(id, Number(name)))
-      return (await Bun.file(file).exists()) ? file : null
+      if (!(await Bun.file(file).exists())) return null
+      // What the game will get: with the name or the disc on it, when it can be laid (as-325c).
+      const ask = found.row.laidOn?.ask ?? null
+      const png = ask && (await readablePng(file))
+      if (!png) return file
+      const laid = await layOnPicture(found.root, ask, png)
+      return laid === 'waiting' ? file : laid.png
     },
 
     lookRun(projectFile) {
@@ -1837,6 +1910,28 @@ export function createImageTakes({
         upscaleNotice,
         run: run && { ...run, failed: run.failed.flatMap(standing) },
       }
+    },
+
+    async layOn(projectFile, { act, old }) {
+      const opened = await openProject(projectFile)
+      if (!opened.ok) return opened
+      const summary = await readImages(dirname(projectFile), opened.project, [])
+      const acts = summary?.acts.filter((a) => act === undefined || a.id === act) ?? []
+      const rows = new Map(acts.flatMap((a) => a.rows.map((row) => [row.id, row] as const)))
+      const wanted = [...rows.values()].filter(
+        (row) => row.laidOn?.needsLaying || (old && row.laidOn?.oldLettering),
+      )
+      const failures: string[] = []
+      for (const row of wanted) {
+        const failure = await layImage(projectFile, row.id).catch(
+          refusalAnswer('laying on a picture failed', (sentence) => `${sentence}.`),
+        )
+        if (failure === null) continue
+        failures.push(`${row.title}: ${typeof failure === 'string' ? failure : failure.message}`)
+      }
+      return failures.length
+        ? { ok: false, message: failures.join(' ') }
+        : { ok: true, laid: wanted.length }
     },
 
     async bringAll(projectFile) {
