@@ -6610,7 +6610,8 @@ textarea[aria-disabled='true'][data-why] {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-.fine-card-pick:focus-visible {
+/* Round the card, as the ring above is, so a selected and focused card has one ring (as-pwrf). */
+.fine-card:has(.fine-card-pick:focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
