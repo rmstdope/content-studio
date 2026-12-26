@@ -9,6 +9,7 @@ import {
   type PatchArea,
 } from '../core/imagePatches'
 import { smallMark, smallMarkText } from '../core/imageSmallMark'
+import { promptWithLike } from '../core/imagePatchLike'
 import { resolveInRoot } from '../core/paths'
 import { writeOrRefuse } from './files'
 import { makeImageTake, type ImageGenerator } from './images'
@@ -25,6 +26,8 @@ export interface EditStep {
   /** The marked area, or null when the whole picture may change. */
   area: PatchArea | null
   words: string
+  /** The picture (PNG) what is painted should look like; none paints from the words alone. */
+  like?: Uint8Array | undefined
   model: EditModelId
   seed: number
 }
@@ -45,23 +48,28 @@ export async function editStep(
   const window = area
     ? editWindow(area, source)
     : { x: 0, y: 0, width: source.width, height: source.height }
+  const likeFile = step.like && `${step.cropFile.replace(/\.png$/, '')}-like.png`
   try {
     const made = await makeImageTake(
       deps,
       {
-        prompt: step.words,
+        prompt: likeFile ? promptWithLike(step.words) : step.words,
         width: window.width,
         height: window.height,
         seed: step.seed,
         model: step.model,
         editing: resolveInRoot(step.root, step.cropFile),
+        ...(likeFile && { like: resolveInRoot(step.root, likeFile) }),
       },
       signal,
       onStart,
       // The model gets the marked area with some context, not the whole picture: faster, and the
       // thing to change is larger in its view. Written in its turn, so the edit takes its place
       // in line with no await of its own: a caller that asks in order (the fine-tunes) is made in order.
-      () => writeOrRefuse(step.root, step.cropFile, encodePng(cropPixels(source, window))),
+      async () => {
+        await writeOrRefuse(step.root, step.cropFile, encodePng(cropPixels(source, window)))
+        if (likeFile) await writeOrRefuse(step.root, likeFile, step.like!)
+      },
     )
     if (signal.aborted) return null
     const part = decodePng(made.png)
@@ -91,6 +99,7 @@ export async function editStep(
     return { png: encodeTransparentPng(pastePixels(blank, kept, window)), seed: made.seed }
   } finally {
     await rm(resolveInRoot(step.root, step.cropFile), { force: true })
+    if (likeFile) await rm(resolveInRoot(step.root, likeFile), { force: true })
   }
 }
 

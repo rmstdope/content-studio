@@ -4,6 +4,7 @@ import {
   MakeFineTunesBody,
   UseFineTuneBody,
 } from '../../core/imageFineTunes'
+import { PatchLikeBody } from '../../core/imagePatchLike'
 import {
   ChoosePatchTakeBody,
   KeepPatchesBody,
@@ -20,6 +21,7 @@ import {
   setImageAreaBox,
   setImageEffects,
   setImageZoom,
+  setImagePatchLike,
   setImagePatchWords,
   setImageWords,
   setStyleField,
@@ -120,6 +122,16 @@ export function imagesRoutes(c: RouteContext) {
         }
         const { id, patch } = request.params
         return imageAnswer(await setImagePatchWords(projectFile, id, patch, body.data.words))
+      }),
+    },
+    '/api/images/:id/game-patches/:patch/like': {
+      PATCH: fromOwnPage(async (request) => {
+        const body = PatchLikeBody.safeParse(await request.json().catch(() => null))
+        if (!body.success) {
+          return badBody(PatchLikeBody, body.error)
+        }
+        const { id, patch } = request.params
+        return imageAnswer(await setImagePatchLike(projectFile, id, patch, body.data.image))
       }),
     },
     '/api/images/:id/areas/:area': {

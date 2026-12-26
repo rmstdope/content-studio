@@ -1,4 +1,5 @@
 import { CopyImageBody } from '../core/imageCopy'
+import { PatchLikeBody } from '../core/imagePatchLike'
 import { MakeFineTunesBody, UseFineTuneBody } from '../core/imageFineTunes'
 import {
   ChoosePatchTakeBody,
@@ -73,6 +74,12 @@ export const IMAGE_ACTIONS: readonly Action[] = [
     'PATCH',
     '/api/images/:id/game-patches/:patch',
     WordsBody,
+  ),
+  images(
+    'say which image a patch is to look like, or null for words alone',
+    'PATCH',
+    '/api/images/:id/game-patches/:patch/like',
+    PatchLikeBody,
   ),
   images(
     'settle a game patch whose description changed',

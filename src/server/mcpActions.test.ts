@@ -51,6 +51,7 @@ const ASKS_NOTHING = [
   'PATCH /api/images/:id/act-style',
   'POST /api/images/:id/compare',
   'PATCH /api/images/:id/game-patches/:patch',
+  'PATCH /api/images/:id/game-patches/:patch/like',
   'POST /api/images/:id/game-patches/:patch/compare',
   'PUT /api/images/:id/areas/:area',
   'PUT /api/images/:id/effects',

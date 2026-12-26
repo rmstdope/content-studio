@@ -21,6 +21,7 @@ import {
   withAreas,
   checkAreaBox,
   applyStyleChange,
+  applyPatchLike,
   applyPatchWordsChange,
   applyWordsChange,
   assemblePrompt,
@@ -1225,6 +1226,29 @@ describe('the patches the game asks for', () => {
       patches: { 'lamp-lit': { text: 'Dim', gameWas: 'new' } },
     })
     expect(resolvePatchCompare(mine, 'inn', 'lamp-lit', 'game', 'new').images).toEqual({})
+  })
+  it('keeps what a patch looks like beside its words, and through resetting and settling them', () => {
+    const like = { image: 'cat', title: 'Patches' }
+    const picked = applyPatchLike(none, 'inn', 'lamp-lit', like)
+    expect(picked.images.inn).toEqual({ patches: { 'lamp-lit': { like } } })
+    expect(ImageEditsSchema.parse(JSON.parse(formatImageEdits(picked)))).toEqual(picked)
+    const words = applyPatchWordsChange(picked, 'inn', 'lamp-lit', 'Dim', 'Light the lamp')
+    expect(words.images.inn!.patches!['lamp-lit']).toEqual({
+      text: 'Dim',
+      gameWas: 'Light the lamp',
+      like,
+    })
+    const settled = resolvePatchCompare(words, 'inn', 'lamp-lit', 'keep', 'new')
+    expect(settled.images.inn!.patches!['lamp-lit']!.like).toEqual(like)
+    expect(resolvePatchCompare(words, 'inn', 'lamp-lit', 'game', 'new')).toEqual(picked)
+    expect(applyPatchWordsChange(words, 'inn', 'lamp-lit', null, 'Light the lamp')).toEqual(picked)
+    expect(applyPatchLike(picked, 'inn', 'lamp-lit', null).images).toEqual({})
+    expect(applyPatchLike(words, 'inn', 'lamp-lit', null).images.inn!.patches!['lamp-lit']).toEqual(
+      {
+        text: 'Dim',
+        gameWas: 'Light the lamp',
+      },
+    )
   })
   it('a patch edit without gameWas drops that image’s edit, and no other image’s', () => {
     const read = readImageEditsValue(

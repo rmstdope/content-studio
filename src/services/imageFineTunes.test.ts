@@ -500,6 +500,7 @@ describe('looking at and dropping fine-tunes', () => {
 
 describe('using a fine-tune', () => {
   it('makes it a new chosen take, keeps the old one, drops the other fine-tunes, and carries what the old one had', async () => {
+    const like = { image: 'cat', title: 'Patches', take: 5 }
     const { file, tunes, takes, patches, settled, read, root } = setup({
       extra: {
         [EDITS]: {
@@ -510,7 +511,7 @@ describe('using a fine-tune', () => {
         },
         'content-studio/cache/image-patches/inn/door/board.json': {
           next: 2,
-          takes: [{ n: 1, base: 3, seed: 1, words: 'the door is gone', area, seen: true }],
+          takes: [{ n: 1, base: 3, seed: 1, words: 'the door is gone', area, seen: true, like }],
           chosen: { '3': 1 },
           inGame: { '3': 1 },
         },
@@ -536,6 +537,9 @@ describe('using a fine-tune', () => {
         new Uint8Array(readFileSync(join(root, 'content-studio/cache/image-takes/inn/4.png'))),
       ),
     ).toEqual(decodePng(fakePng(256, 256, 1)))
+    // A carried patch take keeps saying what it was made to look like.
+    const carried = JSON.parse(read('content-studio/cache/image-patches/inn/door/board.json'))
+    expect(carried.takes[1].like).toEqual(like)
     expect(JSON.parse(read(EDITS)).images.inn.takeAreas['4']).toEqual({
       fountain: { x: 1, y: 2, width: 30, height: 40 },
     })

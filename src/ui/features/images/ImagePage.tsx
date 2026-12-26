@@ -363,6 +363,7 @@ export function ImagePage({
             <GamePatchesPanel
               key={`patches-${row.id}`}
               row={row}
+              copyGroups={copySources(images.acts, row.id, row)}
               focusRemake={focusRemake === row.id}
               onFocused={() => setFocusRemake(null)}
             />

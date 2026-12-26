@@ -6180,6 +6180,55 @@ textarea[aria-disabled='true'][data-why] {
 .patch-band-tools {
   align-items: flex-end;
 }
+/* What a patch is to look like (as-87qg.2): the buttons drop under the name, then the name under the picture. */
+.patch-like {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.patch-like-line,
+.patch-like-named,
+.patch-like-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.patch-like-picture {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.patch-like-empty {
+  border: 1px dashed var(--line);
+}
+.patch-like-picture-small {
+  width: 24px;
+  height: 24px;
+}
+.patch-like-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.patch-looking-like {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.patch-moved {
+  max-width: 260px;
+  text-align: right;
+}
 .patch-row {
   display: flex;
   flex-wrap: wrap;

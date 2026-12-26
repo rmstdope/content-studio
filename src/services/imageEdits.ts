@@ -10,6 +10,7 @@ import {
   applyActStylePick,
   applyAreaBox,
   applyEffects,
+  applyPatchLike,
   effectsToSave,
   applyZoom,
   type SavedZoom,
@@ -35,7 +36,11 @@ import { openProject, type ProjectFailure } from './workspace'
 
 /** What saving a change to the images edits answered; null for an image the game does not list, or a style that is not there. */
 export type ImageEditResult =
-  { ok: true } | { ok: false; problems: Problem[] } | ProjectFailure | null
+  | { ok: true }
+  /** `unread`: the problems are of reading the edits, so nothing was tried written. */
+  | { ok: false; problems: Problem[]; unread?: true }
+  | ProjectFailure
+  | null
 
 /** One change at a time per project: each reads the edits the one before wrote. */
 const serial = createSerial()
@@ -68,7 +73,7 @@ function edit<T>(
     const file = IMAGES_EDITS_FILE
     const read = await readImageEdits(root)
     // Saving over a part that cannot be read would lose it: nothing is written until it is fixed.
-    if (read.problems.length) return { ok: false, problems: read.problems }
+    if (read.problems.length) return { ok: false, problems: read.problems, unread: true }
     // The file as it is, to put back exactly if `after` fails; null when there is none.
     const was = after ? await readText(root, file) : null
     const changed = change(read.edits, found)
@@ -139,6 +144,28 @@ export function setImagePatchWords(
 ): Promise<ImageEditResult> {
   return edit(projectFile, patchWordsOf(id, patch), (edits, game) =>
     applyPatchWordsChange(edits, id, patch, text, game),
+  )
+}
+
+/**
+ * Saves the image a patch is to look like; null takes it away. Null (not found) for a patch or an
+ * image the game does not list, and for the patch's own image.
+ */
+export function setImagePatchLike(
+  projectFile: string,
+  id: string,
+  patch: string,
+  image: string | null,
+): Promise<ImageEditResult> {
+  return edit(
+    projectFile,
+    (summary) => {
+      if (patchWordsOf(id, patch)(summary) === null) return null
+      if (image === null) return { like: null }
+      const other = summary.acts.flatMap((act) => act.rows).find((row) => row.id === image)
+      return other && image !== id ? { like: { image, title: other.title } } : null
+    },
+    (edits, found) => applyPatchLike(edits, id, patch, found.like),
   )
 }
 

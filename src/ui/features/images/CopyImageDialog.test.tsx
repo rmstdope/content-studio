@@ -186,7 +186,7 @@ describe('the copy window', () => {
     // A browser moves focus on a press to the nearest focusable ancestor of what was pressed,
     // and to the page's body when there is none; happy-dom does not, so this does it by hand.
     const { closed, heard } = await open()
-    for (const spot of [q('#copy-image-title')!, q('.copy-head')!, q('.copy-foot')!]) {
+    for (const spot of [q('#image-picker-title')!, q('.copy-head')!, q('.copy-foot')!]) {
       const focusable = spot.closest<HTMLElement>('[tabindex], button, input')
       if (focusable) focusable.focus()
       else (document.activeElement as HTMLElement | null)?.blur()

@@ -32,8 +32,12 @@ export function remakeProgress(
   patchCount: number,
   left: number,
   model: EditModelId,
+  alsoKlein = false,
 ): string {
-  return `Making ${total} ${takes(total)} for ${patchCount} ${patches(patchCount)} with ${EDIT_MODELS[model].short} · about ${timeText(left, 'up')} left`
+  const models = alsoKlein
+    ? `${EDIT_MODELS[model].short} and ${EDIT_MODELS.klein.short}`
+    : EDIT_MODELS[model].short
+  return `Making ${total} ${takes(total)} for ${patchCount} ${patches(patchCount)} with ${models} · about ${timeText(left, 'up')} left`
 }
 
 /** What the summary says besides the names of the patches with a failed take. */

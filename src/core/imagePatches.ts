@@ -2,6 +2,7 @@ import { areaSpace } from './areaSpace'
 import { NOT_KNOWN, type Chosen } from './lockRead'
 import type { TakeChange } from './imageSmallMark'
 import { z } from 'zod'
+import { LikeTakeSchema, type LikeTake, type PatchLike } from './imagePatchLike'
 import { EDIT_MODEL_IDS, type EditModelId, type ImageDownload } from './imageModels'
 import { marginScale } from './takeLongSide'
 import type { AreaBox, AreaRow, ImageRow, PatchRow } from './images'
@@ -61,6 +62,8 @@ export const PatchTakeSchema = z.strictObject({
   look: z.string().optional(),
   /** The edit model that made it; absent on a take made before there was a choice, which klein made. */
   model: z.enum(EDIT_MODEL_IDS).optional(),
+  /** The image and take it was made to look like (as-87qg.2); absent for a take made from words alone. */
+  like: LikeTakeSchema.optional(),
 })
 
 /** One take of a patch. */
@@ -107,6 +110,8 @@ export interface PatchTakeView {
   area: PatchArea
   /** Made from words that have since changed. */
   earlier: boolean
+  /** What it was made to look like; `earlier` when that image has another take in the game now. */
+  like?: LikeTake & { earlier?: true }
   /** Copied onto this take of the image by a fine-tune, not painted on it (as-v0bh). */
   carried?: boolean
   /** Not yet laid over the picture. */
@@ -143,6 +148,8 @@ export interface PatchMakingView {
   area: PatchArea
   /** The edit model making it. */
   model: EditModelId
+  /** The image it is being made to look like. */
+  like?: { title: string }
 }
 
 /** A take of a patch that failed, kept until it is made again. */
@@ -152,11 +159,15 @@ export interface PatchFailedView {
   area: PatchArea
   /** The edit model that failed. */
   model: EditModelId
+  /** The image it was asked to look like, as it stands now; Try again goes by it. */
+  like?: PatchLike
 }
 
 /** One patch of an image with its takes on the image's chosen take. */
 export interface PatchWorkView {
   id: string
+  /** The image the patch is to look like, as it stands now; absent for words alone. */
+  like?: PatchLike
   takes: PatchTakeView[]
   making: PatchMakingView[]
   failed: PatchFailedView[]
@@ -228,8 +239,10 @@ export interface RemakePressView {
   running: boolean
   /** Seconds the takes still to make are expected to take (a guess). */
   left: number
-  /** The edit model every take of the press is made with. */
+  /** The edit model every take of the press is made with, but those `alsoKlein` names. */
   model: EditModelId
+  /** Some patches of the press look like another image, so FLUX.2 klein makes theirs. */
+  alsoKlein?: true | undefined
   /**
    * When the press remakes patches painted on an earlier take (as-v0bh): the takes of the image
    * they were painted on, ascending, and whether that is all it makes. Absent when it remakes none.

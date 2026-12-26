@@ -47,6 +47,44 @@ describe('editStep', () => {
   })
 })
 
+describe('editStep with a picture to look like', () => {
+  it('gives the model that picture and says so after the words, and leaves no file', async () => {
+    const root = tempRepo({})
+    const like = fakePng(32, 32, 7)
+    const seen: { prompt: string; like: Uint8Array | null; path: string }[] = []
+    const looking: ImageGenerator = {
+      ...generator,
+      generate: async (request) => {
+        const path = request.like ?? ''
+        seen.push({
+          prompt: request.prompt,
+          like: path ? new Uint8Array(await Bun.file(path).arrayBuffer()) : null,
+          path,
+        })
+        return { png: fakePng(request.width, request.height, 1), seed: request.seed }
+      },
+    }
+    await editStep(
+      { generator: looking, queue: createSerial(), free: () => {} },
+      {
+        root,
+        cropFile: 'editing-1.png',
+        source: decodePng(fakePng(64, 64, 2)),
+        area: null,
+        words: 'Add a cat',
+        like,
+        model: 'klein',
+        seed: 1,
+      },
+      new AbortController().signal,
+      () => {},
+    )
+    expect(seen[0]!.prompt).toBe('Add a cat. It looks the same as in the second picture.')
+    expect(seen[0]!.like).toEqual(new Uint8Array(like))
+    expect(await Bun.file(seen[0]!.path).exists()).toBe(false)
+  })
+})
+
 describe('queuedAnswer', () => {
   const picture = { width: 1024, height: 576 }
 
