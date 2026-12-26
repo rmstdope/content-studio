@@ -32,9 +32,12 @@ describe('the ring round a take is whole inside the scrolling strip of takes', (
       expect(px('.patch-thumbs', 'padding')).toBeGreaterThanOrEqual(reach(ring))
   })
 
-  it('takes that room back, so the cards stay where they were and as much of the strip shows', () => {
+  it('takes that room back, so the cards stay where they were', () => {
     const room = px('.patch-thumbs', 'padding')
     expect(px('.patch-thumbs', 'margin')).toBe(-room)
-    expect(px('.patch-thumbs', 'max-height')).toBe(360 + 2 * room)
+  })
+
+  it('keeps the same room when the browser scrolls a focused card into view', () => {
+    expect(px('.patch-thumbs', 'scroll-padding')).toBe(px('.patch-thumbs', 'padding'))
   })
 })

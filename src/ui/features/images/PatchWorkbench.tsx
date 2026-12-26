@@ -83,7 +83,7 @@ import { GameWait } from './GameLook'
 import { failureLine, progressOf } from '../../musicTakesText'
 import { imageTimeLeftText } from '../../imageTakesText'
 import { closeUp, closeUpBox, closeUpLayer } from '../../patchCloseUp'
-import { scrollWithin } from '../../scrollWithin'
+import { keepTakeInView } from '../../scrollWithin'
 
 /** How many takes one press can make. */
 const MAX_AT_ONCE = 4
@@ -345,8 +345,7 @@ export function PatchWorkbench({
   })
   // The grid scrolls on its own: the take looked at is kept in view as ← and → step.
   useEffect(() => {
-    const thumb = lookingAt === null ? undefined : thumbs.current.get(lookingAt)
-    scrollWithin(thumb, thumb?.closest<HTMLElement>('.patch-thumbs'))
+    keepTakeInView(lookingAt === null ? undefined : thumbs.current.get(lookingAt))
   }, [lookingAt])
   useEffect(() => {
     if (landOnMake && work.making.length === 0) {

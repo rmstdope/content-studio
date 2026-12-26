@@ -66,7 +66,7 @@ import { progressOf } from '../../musicTakesText'
 import { off } from '../../off'
 import { Problems } from '../../components/Problems'
 import { EditModelMenu } from './EditModelMenu'
-import { scrollWithin } from '../../scrollWithin'
+import { keepTakeInView } from '../../scrollWithin'
 import { orStudioStopped, unlessStopped } from '../../studioStopped'
 
 /** How many fine-tunes one press can make. */
@@ -390,8 +390,7 @@ export function FineTunePanel({
     }
   })
   useEffect(() => {
-    const card = lookingAt === null ? undefined : cards.current.get(lookingAt)
-    scrollWithin(card, card?.closest<HTMLElement>('.patch-thumbs'))
+    keepTakeInView(lookingAt === null ? undefined : cards.current.get(lookingAt))
   }, [lookingAt])
   // The words box grows with its words, so none are out of view; a height dragged taller stays.
   useLayoutEffect(() => {

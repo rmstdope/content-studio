@@ -6423,6 +6423,7 @@ textarea[aria-disabled='true'][data-why] {
   max-height: 368px;
   margin: -4px;
   padding: 4px;
+  scroll-padding: 4px;
   overflow-y: auto;
 }
 .patch-thumb {
