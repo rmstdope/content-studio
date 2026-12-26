@@ -34,7 +34,7 @@ import {
 import { resolveInRoot } from '../core/paths'
 import { defaultPlace, wantedPlace } from '../core/imagePlaces'
 import { readPlaceDisk } from './placeDisk'
-import { listFiles, readJson, readResource } from './files'
+import { readJson, readResource } from './files'
 import { lookAhead, saveRims, trimOfTake } from './wornTrim'
 import { isCutKey } from '../core/imageLook'
 import type { CutTakeLook } from '../core/images'
@@ -534,8 +534,6 @@ async function summaryNow(
     Object.assign(letterings, await readLetterings(root, listed))
   }
   onAct(project.parts.length)
-  // Only for its failure: a picture in a folder that cannot be read just looks not made.
-  await listFiles(resolveInRoot(root, images.clips))
   // Over all the lists at once, so the manifest is read once.
   const patchLost = chosen.read
     ? await readPatchLost(

@@ -513,6 +513,21 @@ describe('refreshing an act’s images', () => {
       detail: 'The images manifest could not be read. Fix it, then Refresh from the game again.',
     })
   })
+
+  it('still says so in words when the images folder cannot be read (as-78d0)', async () => {
+    const root = imagesProject({}, `printf '%s' '${gameList}' > tts/{part}/images.json`)
+    const dir = join(root, 'web/images')
+    chmodSync(dir, 0o000)
+    try {
+      expect(await refreshDialog(join(root, 'content-studio.json'), 'act1')).toMatchObject({
+        ok: false,
+        reason: 'areas',
+        detail: 'The images manifest could not be read. Fix it, then Refresh from the game again.',
+      })
+    } finally {
+      chmodSync(dir, 0o755)
+    }
+  })
 })
 
 describe('refreshing a list of no part (as-pann)', () => {

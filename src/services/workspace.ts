@@ -216,6 +216,9 @@ export async function loadWorkspace(
   }
   const music = await readMusic(root, project, problems, onAct('music'))
   const images = await readImages(root, project, problems, undefined, undefined, onAct('images'))
+  // Only for its failure: the images' status comes from the lock, so nothing else would notice a
+  // folder that cannot be read. Here and not in `readImages`, whose other callers word their own.
+  if (project.images) await listFiles(resolveInRoot(root, project.images.clips))
   // Only a step of the plan: one it has no row for would put the checklist back at its start.
   if (project.effects) report({ type: 'at', step: 'effects', done: 0 })
   const effects = await readEffects(root, project, problems)
