@@ -62,6 +62,7 @@ import { TakeMarks } from './TakeMarks'
 import { TakeCheckNote } from './TakeCheckNote'
 import { CHECKER_MISSING_LINE } from '../../../core/takeChecks'
 import { LookMessage, useFullScreenLook } from './useFullScreenLook'
+import { lookedCard, useFocusFollowsLooked } from './useFocusFollowsLooked'
 import { Confirm } from '../../components/Confirm'
 import { off } from '../../off'
 import { MenuFace } from '../../components/MenuFace'
@@ -339,6 +340,7 @@ export function TakesSection({
     const thumb = onRight === null ? undefined : thumbs.current.get(onRight)
     scrollWithin(thumb, thumb?.closest<HTMLElement>('[data-strip]'))
   }, [onRight])
+  useFocusFollowsLooked(thumbs, onRight)
   const news = useFailedTakeNews(ready?.failed.map((f) => f.n) ?? null)
   // While the takes load, no key does anything: the last render's handler must not outlive its takes.
   keys.current = () => {}
@@ -708,6 +710,8 @@ export function TakesSection({
           name: lookedJpeg
             ? `Take ${looked.n} · ${gameCaption(lookedSize.width, lookedSize.height, true)}`
             : `Take ${looked.n}`,
+          // The card it was opened from may no longer be the one compared.
+          focusBack: (before: HTMLElement) => lookedCard(thumbs.current, onRight, before) ?? before,
           view:
             lookedGame.src !== null ? (
               <img
