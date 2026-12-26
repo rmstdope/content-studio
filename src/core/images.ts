@@ -2188,6 +2188,9 @@ export const StyleFieldBody = z.union([
 ])
 
 /** The body of settling an image whose game description changed. */
+/** What to lay: on which act's pictures (absent: every act's), and whether the old lettering too. */
+export const LayOnBody = z.object({ act: z.string().optional(), old: z.boolean() }).strict()
+
 export const CompareBody = z.object({ choice: z.enum(['keep', 'game']) }).strict()
 
 /** The body of a change to an image's use of its act's style. */
