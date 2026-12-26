@@ -6603,6 +6603,8 @@ textarea[aria-disabled='true'][data-why] {
   flex-direction: column;
   gap: 4px;
   cursor: pointer;
+  /* The card's padding and border, so a focused one is scrolled to with its ring (as-8jfz). */
+  scroll-margin: 6px;
 }
 .fine-card[data-looking='true'] {
   outline: 2px solid var(--accent);

@@ -45,7 +45,7 @@ describe('scrolling one box to an item inside it', () => {
 
 // Flush with the strip's edge, a card loses the ring drawn round it (as-8jfz).
 describe('keeping a take in view with its ring whole', () => {
-  /** A card from 0 to 100 wide and `top` to `bottom`, in a strip 100 high, scrolled to 200. */
+  /** A card from 4 to 104 across and `top` to `bottom`, in a strip 100 high, scrolled to 200. */
   function strip(top: number, bottom: number) {
     const box = { ...at(0, 108, 0, 100), scrollLeft: 0, scrollTop: 200 }
     const card = at(4, 104, top, bottom)

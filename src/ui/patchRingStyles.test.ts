@@ -37,6 +37,12 @@ describe('the ring round a take is whole inside the scrolling strip of takes', (
     expect(px('.patch-thumbs', 'margin')).toBe(-room)
   })
 
+  it('brings a focused Fine-tune card wholly into view, not only the button inside it', () => {
+    // The button sits inside the card's padding and border.
+    const inset = px('.patch-thumb', 'padding') + px('.patch-thumb', 'border')
+    expect(px('.fine-card-pick', 'scroll-margin')).toBe(inset)
+  })
+
   it('keeps the same room when the browser scrolls a focused card into view', () => {
     expect(px('.patch-thumbs', 'scroll-padding')).toBe(px('.patch-thumbs', 'padding'))
   })
