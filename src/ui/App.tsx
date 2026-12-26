@@ -142,7 +142,13 @@ export function App() {
               asked={route.language}
             />
           ) : route.view === 'lines' ? (
-            <LinesView key={part.id} summary={summary} part={part} language={route.language} />
+            <LinesView
+              key={part.id}
+              summary={summary}
+              part={part}
+              language={route.language}
+              line={route.line}
+            />
           ) : (
             <PartOverview
               key={part.id}

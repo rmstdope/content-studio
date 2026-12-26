@@ -456,10 +456,20 @@ describe('as agreed', () => {
     expect(links).toEqual([
       ['General Store', '#/music/tracks/act1-store'],
       ['2 effects, 1 silent', '#/scenes/parts/act1?scene=act1-store'],
-      ['“The general store.”', '#/parts/act1/lines'],
+      ['“The general store.”', '#/parts/act1/lines?line=1'],
     ])
     expect(page.querySelector('.walk-label a')).toBeNull()
     expect(line(page).firstElementChild?.tagName).toBe('BUTTON')
+  })
+
+  it('links the line in the language it is offered in', async () => {
+    lines = [rec('1', 'The general store.')]
+    const { page } = render({ ...at('act1-store'), language: 'sv' } as WalkRoute)
+    await flush()
+    await flush()
+    expect(line(page).querySelector('.walk-value a')!.getAttribute('href')).toBe(
+      '#/parts/act1/lines?language=sv&line=1',
+    )
   })
 
   it('links “No music” to the scene, where the music is chosen', () => {

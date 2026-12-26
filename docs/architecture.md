@@ -2783,7 +2783,9 @@ of its saved state, so a reload or Back returns to the same place, silent.
   with the place's sound stopped; stepping away stops it. A line that cannot be played stays shown
   with "Couldn’t be played" until the next press.
 - **The row**: a panel with a cell each for ▶, Picture, Music, Scene and the line, each thing's own
-  words linking to where it is made again. ▶ is greyed when entering the place makes no sound
+  words linking to where it is made again (the line's words to
+  `#/parts/<act>/lines?line=<key>`, with its `language`: the lines page starts on All, with that
+  row marked, focused and scrolled into view, whatever its status). ▶ is greyed when entering the place makes no sound
   (`somethingSounds`: no music and no effect with a clip in the first state that needs no trigger);
   an effect with no take, or whose effect, state or trigger the game no longer has, is said to be
   silent (`silentCount`).

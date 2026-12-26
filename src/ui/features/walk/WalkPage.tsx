@@ -325,7 +325,7 @@ function Walk({
                     <span>{elsewhere(name, line.speaker)}</span>
                   </span>
                 )}
-                <Value href={routeHref({ view: 'lines', part: act.id, language })}>
+                <Value href={routeHref({ view: 'lines', part: act.id, language, line: line.key })}>
                   “{line.text}”
                 </Value>
               </>

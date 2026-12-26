@@ -173,3 +173,70 @@ describe('a part’s All lines page, previous and next', () => {
     }
   })
 })
+
+describe('a line asked for in the address', () => {
+  /** The part as the studio reports it, with every line up to date: nothing needs attention. */
+  async function upToDate(url: URL, init?: RequestInit) {
+    const answer = await realFetch(url, init)
+    if (url.pathname !== '/api/parts/act1') return answer
+    const body = (await answer.json()) as { part: { lines: { status: string }[] } }
+    for (const l of body.part.lines) l.status = 'ok'
+    return Response.json(body)
+  }
+
+  it.each([undefined, 'sv'])(
+    'is on screen, marked and focused, though it needs nothing (language %p)',
+    async (language) => {
+      globalThis.fetch = ((input: string, init?: RequestInit) =>
+        upToDate(new URL(input, server.url), init)) as typeof fetch
+      const scrolled: string[] = []
+      const scroll = HTMLElement.prototype.scrollIntoView
+      HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+        scrolled.push(this.dataset.key ?? '')
+      }
+      try {
+        const { summary } = (await (await fetch('/api/project')).json()) as {
+          summary: ProjectSummary
+        }
+        const part = summary.parts.find((p) => p.id === 'act1')!
+        const detail = (await (
+          await fetch(`/api/parts/act1${language ? `?language=${language}` : ''}`)
+        ).json()) as { part: { lines: { key: string }[] } }
+        const asked = detail.part.lines[1]!.key
+        const container = document.createElement('div')
+        document.body.append(container)
+        const page = createRoot(container)
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        const show = (line: string | undefined) =>
+          act(() =>
+            page.render(
+              createElement(
+                QueryClientProvider,
+                { client },
+                createElement(LinesView, { summary, part, language, line }),
+              ),
+            ),
+          )
+        const tab = () =>
+          container.querySelector('.toolbar [role="tab"][aria-selected="true"]')!.textContent
+        await show(asked)
+        await until(() => container.querySelector('tr[aria-current="true"]') !== null)
+        const row = container.querySelector<HTMLElement>('tr[aria-current="true"]')!
+        expect(row.dataset.key).toBe(asked)
+        expect(row.classList.contains('asked')).toBe(true)
+        expect(tab()).toStartWith('All')
+        expect(document.activeElement).toBe(row)
+        expect(scrolled).toEqual([asked])
+        // The same page without a line starts from what needs attention, as before.
+        await show(undefined)
+        expect(tab()).toStartWith('Needs attention')
+        expect(container.querySelector('tr[aria-current]')).toBeNull()
+        await act(() => page.unmount())
+      } finally {
+        HTMLElement.prototype.scrollIntoView = scroll
+        globalThis.fetch = realFetch
+        document.body.innerHTML = ''
+      }
+    },
+  )
+})
