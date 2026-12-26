@@ -508,4 +508,85 @@ describe('a name laid on a picture with a place of its own (as-rr9a, as-325c)', 
     expect(await s.takes.unchoose(s.file, 'header')).toEqual({ ok: true })
     expect(readFileSync(s.at('web/images/header.png'), 'utf8')).toBe('by hand')
   })
+
+  /** `small` is saved as a picture among the game's; `header` waits and then loses its `saveTo`. */
+  async function movedHome(smallWants: string) {
+    const home = 'web/images/header.png'
+    const small = (saveTo: string) => ({ ...art, id: 'small', title: 'Search picture', saveTo })
+    const s = await made([...named(), small(home)])
+    await s.takes.choose(s.file, 'header', 1)
+    await s.takes.choose(s.file, 'small', 1)
+    const { saveTo: _, ...plain } = named()[0]!
+    s.put(LIST, [plain, small(smallWants)])
+    s.put(FILE, '')
+    supply(s)
+    return { ...s, home }
+  }
+
+  for (const [when, wants] of [
+    ['both are given it', 'web/images/header.png'],
+    ['it has not been moved yet', 'steam/new.png'],
+  ] as const) {
+    it(`never lays it over another picture’s file, when ${when}`, async () => {
+      const s = await movedHome(wants)
+      expect(await s.takes.layOn(s.file, { old: false })).toMatchObject({ ok: false })
+      expect(s.bytes(s.home)).toBe(s.take('small', 1))
+      expect(s.json(LOCK).small.saved.file).toBe(s.home)
+    })
+  }
+
+  it('keeps a waiting choice when another picture is saved among the game’s', async () => {
+    const s = await made([...named(), ...listed(undefined, 'web/images/header.png').slice(1)])
+    await s.takes.choose(s.file, 'header', 1)
+    expect(await s.takes.choose(s.file, 'small', 1)).toEqual({ ok: true })
+    expect(s.json(LOCK).header.take).toBe(1)
+  })
+
+  it('says a gone file cannot be saved again while the lettering is missing', async () => {
+    const s = await studio()
+    s.put(FILE, '')
+    supply(s)
+    await s.takes.choose(s.file, 'header', 1)
+    rmSync(s.at(FILE))
+    rmSync(s.at(HEADER))
+    expect(await s.takes.place(s.file, 'header', false)).toEqual({
+      ok: false,
+      message: `Store header could not be saved to ${HEADER}: it waits for its lettering. Nothing was changed.`,
+    })
+  })
+
+  it('remembers the yes to replacing a file until the lettering is there', async () => {
+    const s = await studio()
+    s.put(HEADER, 'by hand')
+    expect(await s.takes.choose(s.file, 'header', 1, true)).toEqual({ ok: true })
+    expect(readFileSync(s.at(HEADER), 'utf8')).toBe('by hand')
+    s.put(FILE, '')
+    supply(s)
+    expect(await s.takes.layOn(s.file, { old: false })).toMatchObject({ ok: true, laid: 1 })
+    expect(s.json(LOCK).header.saved.file).toBe(HEADER)
+    expect(s.json(LOCK).header.replaces).toBeUndefined()
+  })
+
+  it('holds that yes only for the file that was there', async () => {
+    const s = await studio()
+    s.put(HEADER, 'by hand')
+    await s.takes.choose(s.file, 'header', 1, true)
+    s.put(HEADER, 'by hand again')
+    s.put(FILE, '')
+    supply(s)
+    expect(await s.takes.layOn(s.file, { old: false })).toMatchObject({ ok: false })
+    expect(readFileSync(s.at(HEADER), 'utf8')).toBe('by hand again')
+  })
+
+  it('never saves over the lettering itself', async () => {
+    const s = await studio()
+    s.put(LIST, named(FILE))
+    s.put(FILE, '')
+    supply(s)
+    expect(await s.takes.choose(s.file, 'header', 1, true)).toEqual({
+      ok: false,
+      message: `Store header is to be saved over a lettering the game supplies (${FILE}). Fix it in the game, then Refresh from the game.`,
+    })
+    expect(s.bytes(FILE)).toBe(Buffer.from(name()).toString('base64'))
+  })
 })

@@ -1661,7 +1661,9 @@ a `.png` inside the root, with links followed, and outside `content-studio/` and
 read or deleted on the lock's word. Only an image the game still lists holds its place. A picture may also have a
 lettering or a disc: what is saved, and recorded, is the laid picture; a take waiting for its
 lettering writes nothing and keeps the record; and a write nobody chose (the name laid, a new look,
-edges) replaces only a file the studio saved, never at a faulty `saveTo`. The Changes
+edges) replaces only a file the studio saved, never at a faulty `saveTo` or over
+another picture's file; a yes to replacing a file is kept with a waiting take (`replaces`). A
+`saveTo` naming a lettering file is a fault. The Changes
 page lists no pictures.
 
 **The game's lists** (read only, `core/images.ts`). `from.part` holds an act's images in the game's

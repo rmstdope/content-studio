@@ -788,12 +788,15 @@ there with other bytes is not the studio's, and is asked about before it is repl
 Beside `inputs` is `laid`, what the written picture carries over the take, absent when nothing was
 laid on it: `{ "lettering": { file, x, y, width, height, version } }`, the box it was laid in and a
 hash of the lettering file (`version`), or `{ "disc": { "colour" } }`. `unwritten: true` marks a
-take that was chosen but never written into the game, because its lettering was not usable. A chosen
+take that was chosen but never written into the game, because its lettering was not usable. With
+it, `replaces: { file, sha }` is a file the user agreed the waiting take may replace, as it was
+then. A chosen
 picture that is `unwritten`, or asks for the lettering and has no `laid.lettering`, is waiting.
 
 <!-- prettier-ignore -->
 ```json
 {
+ "store-capsule": {"model":"klein","seed":4,"take":2,"inputs":{"text":"The inn at dusk.","width":920,"height":430},"unwritten":true,"replaces":{"file":"steam/store/capsule.png","sha":"5d41402abc4b2a76"}},
  "store-header": {"model":"klein","seed":9,"take":1,"inputs":{"text":"A hooded figure holds a child in the rain.","width":920,"height":430},"laid":{"lettering":{"file":"steam/lettering.png","x":0.04,"y":0.25,"width":0.46,"height":0.5,"version":"9f2a11c3"}},"at":"2026-12-26T09:00:00.000Z"},
  "store-small": {"model":"klein","seed":4,"take":1,"inputs":{"text":"A hooded figure holds a child in the rain.","width":462,"height":174},"unwritten":true,"at":"2026-12-26T09:00:30.000Z"},
  "icon-first-word": {"model":"klein","seed":3,"take":1,"inputs":{"text":"A small ball of light above cupped hands.","width":256,"height":256},"laid":{"disc":{"colour":"#2f5488"}},"at":"2026-12-26T09:01:00.000Z"},

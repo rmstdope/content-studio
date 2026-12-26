@@ -641,6 +641,8 @@ export const ChosenEntrySchema = MadeFromSchema.extend({
   laid: LaidRecordSchema.optional(),
   /** The take is chosen but was never written into the game: it waits for its lettering. */
   unwritten: z.literal(true).optional(),
+  /** A file the user said the waiting take may replace, and its hash then. */
+  replaces: z.object({ file: z.string(), sha: z.string() }).optional(),
   /** The file the studio saved it as, and its hash (a list of no act's image, as-rr9a). */
   saved: z.object({ file: z.string(), sha: z.string() }).optional(),
 })
@@ -677,6 +679,7 @@ const LockEntrySchema = z.object({
   }),
   laid: LaidRecordSchema.optional(),
   unwritten: z.literal(true).optional(),
+  replaces: z.object({ file: z.string(), sha: z.string() }).optional(),
   at: z.string().optional(),
   saved: z.object({ file: z.string(), sha: z.string() }).optional(),
 })
@@ -688,7 +691,7 @@ const LockEntrySchema = z.object({
 export const ImageLockSchema = z.record(
   z.string(),
   LockEntrySchema.transform(
-    ({ inputs, model, seed, take, laid, unwritten, at, saved }): ChosenEntry => {
+    ({ inputs, model, seed, take, laid, unwritten, replaces, at, saved }): ChosenEntry => {
       const { text, width, height, style, look } = inputs
       const lookFields = look && { palette: look.palette ?? [], ...look }
       const lookSize = { width: look?.width ?? width, height: look?.height ?? height }
@@ -704,6 +707,7 @@ export const ImageLockSchema = z.record(
         ...(lookFields && { look: lookKey(lookOf(lookFields), lookSize, look?.edges === 'cut') }),
         ...(laid !== undefined && { laid }),
         ...(unwritten && { unwritten }),
+        ...(replaces && { replaces }),
         ...(at !== undefined && { at }),
       }
     },
@@ -763,7 +767,7 @@ export function formatImageLock(lock: ImageLock): string {
   const lines = ids.map((id) => {
     const entryOf = lock[id]!
     const { words, style, width, height, take, seed, model } = entryOf
-    const { look, laid, unwritten, at, saved } = entryOf
+    const { look, laid, unwritten, replaces, at, saved } = entryOf
     const parts = style ? styleParts(withoutPalette(style)) : null
     const looked = look === undefined ? null : lookFields(look, { width, height })
     const entry = {
@@ -781,6 +785,7 @@ export function formatImageLock(lock: ImageLock): string {
       },
       laid,
       unwritten,
+      replaces,
       at,
       saved,
     }
@@ -1890,6 +1895,11 @@ export function summarizeImages(input: ImagesInput): {
         ],
         clips: places.clips,
         manifest: places.manifest,
+        letterings: lists.flatMap((list) =>
+          (list.state.status === 'ok' ? list.state.images : []).flatMap((image) =>
+            image.lettering ? [image.lettering.file] : [],
+          ),
+        ),
       })
     : null
   /** Whether another image's chosen picture is saved as `file`. */

@@ -792,7 +792,7 @@ export function TakesSection({
   const error = make.error ?? choose.error ?? drop.error ?? unchoose.error ?? stop.error
   /** What un-choosing take `n` does: a saved file of its own is deleted. */
   const unchooseWords = (n: number) =>
-    row.place ? unchooseDeletesNote(row.place.saved ?? row.place.file, n) : unchooseNote(n, ownList)
+    row.place?.saved ? unchooseDeletesNote(row.place.saved, n) : unchooseNote(n, ownList)
   // The red line under an open question's buttons: the studio's own message for the last try.
   const question = frozen.question
   const answering = asking?.kind === 'choose' ? choose : asking?.kind === 'drop' ? drop : unchoose

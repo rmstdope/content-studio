@@ -69,6 +69,7 @@ export function forgetWrittenOver(
     if (writers.has(id)) continue
     const listedAs = manifest[id] && written(`${defaultPlace(clips, id)}`)
     const saved = lock[id]?.saved?.file
+    if (lock[id]?.unwritten && !saved && !manifest[id]) continue
     if (saved ? written(saved) : written(defaultPlace(clips, id))) delete lock[id]
     if (listedAs) delete manifest[id]
   }

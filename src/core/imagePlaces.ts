@@ -36,7 +36,12 @@ export interface PlacedPicture {
 const FIX = 'Fix it in the game, then Refresh from the game.'
 
 /** What is wrong with a place of its own, apart from another picture having it; null when nothing. */
-function placeFault(title: string, saveTo: string, manifest: string): string | null {
+function placeFault(
+  title: string,
+  saveTo: string,
+  manifest: string,
+  letterings: readonly string[],
+): string | null {
   const file = tidy(saveTo)
   if (/^([/\\]|[a-z]:)/i.test(saveTo) || file === '..' || file.startsWith('../') || !file) {
     return `${title} is to be saved outside the game's own folder (${saveTo}). ${FIX}`
@@ -47,6 +52,9 @@ function placeFault(title: string, saveTo: string, manifest: string): string | n
   }
   if (!/\.png$/i.test(file)) {
     return `${title} is to be saved in ${saveTo}, which is not a .png file. ${FIX}`
+  }
+  if (letterings.some((lettering) => samePlace(file, tidy(lettering)))) {
+    return `${title} is to be saved over a lettering the game supplies (${saveTo}). ${FIX}`
   }
   return null
 }
@@ -65,6 +73,8 @@ export function placeProblems(input: {
   pictures: readonly PlacedPicture[]
   clips: string
   manifest: string
+  /** The lettering files the lists name: the studio writes none of them. */
+  letterings?: readonly string[]
 }): { byId: Map<string, string>; lines: Map<string, string[]> } {
   const byId = new Map<string, string>()
   const lines = new Map<string, string[]>()
@@ -77,7 +87,10 @@ export function placeProblems(input: {
   const taken = new Map<string, PlacedPicture[]>()
   for (const picture of input.pictures) {
     const saveTo = picture.listId === null ? undefined : picture.saveTo
-    const fault = saveTo === undefined ? null : placeFault(picture.title, saveTo, input.manifest)
+    const fault =
+      saveTo === undefined
+        ? null
+        : placeFault(picture.title, saveTo, input.manifest, input.letterings ?? [])
     if (fault) {
       say(picture, fault)
       continue

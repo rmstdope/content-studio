@@ -2295,6 +2295,12 @@ describe('where a list’s pictures are saved (as-rr9a)', () => {
     )
   })
 
+  it('does not say a file is deleted when the chosen take was never written', () => {
+    const page = openPicture({ ...chosen(HEADER), saved: {}, places: {} }, 3)
+    act(() => button(page, 'Un-choose').click())
+    expect(page.textContent).not.toContain('is deleted')
+  })
+
   it('asks before replacing a file the studio did not save, showing it', async () => {
     const options = { steam: [header], places: { disk: { [HEADER]: { sha: '9', picture: true } } } }
     const page = openPicture(options)

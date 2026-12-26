@@ -669,7 +669,12 @@ export function createImageTakes({
      * For a list of no act's picture: `moving` writes it where the game wants it, not where it is
      * now; `said` words a refused write.
      */
-    place: { moving?: boolean; said?: (target: string, reason: string) => string } = {},
+    place: {
+      moving?: boolean
+      /** The user has agreed that the file there is replaced. */
+      replacing?: boolean
+      said?: (target: string, reason: string) => string
+    } = {},
   ): Promise<{ ok: true } | { ok: false; message: string }> {
     const { id } = found
     return choices().run(`image-choice\0${found.projectFile}`, async () => {
@@ -701,21 +706,42 @@ export function createImageTakes({
         // The game has this take already (Bring all, with the lettering gone): it keeps the
         // picture it has, and the lock goes on saying what that is.
         const has = lock[id]
-        if (has && has.take === entered!.take && !has.unwritten) return { ok: true as const }
+        if (has && has.take === entered!.take && !has.unwritten && !place.replacing) {
+          return { ok: true as const }
+        }
+        const there = own && place.replacing ? await shaAt(found.root, target) : null
         const { laid: _, ...waits } = entered!
         // What the studio saved before is still its file, and still recorded.
-        lock[id] = { ...waits, unwritten: true, ...(has?.saved && { saved: has.saved }) }
+        lock[id] = {
+          ...waits,
+          unwritten: true,
+          ...(has?.saved && { saved: has.saved }),
+          ...(there !== null && { replaces: { file: target, sha: there } }),
+        }
         return writeTogether(found.root, [[IMAGES_LOCK_FILE, formatImageLock(lock)]])
       }
       // A write nobody asked for (the look, the edges, the lettering) replaces only a file the
       // studio saved: anything else there is asked about, and that is a choice's.
-      if (own && !place.moving && png && !atHome) {
+      if (own && !place.moving && png) {
         if (own.problem && samePlace(target, own.file)) {
           return { ok: false as const, message: own.problem }
         }
+        const holder = holderOf(lock, id, target, found.listed)
+        if (holder) {
+          return {
+            ok: false as const,
+            message: `${target} holds ${found.titleOf(holder)}’s picture, so it is not written over. Move it first. Nothing was changed.`,
+          }
+        }
+      }
+      // In the pictures folder a file edited by hand is written over, as an act's is.
+      if (own && !place.moving && png && !atHome) {
         const sha = await shaAt(found.root, target)
         const ours = recorded && samePlace(recorded.file, target) ? recorded.sha : null
-        if (sha !== null && sha !== ours) {
+        // The yes given while the take waited holds for the file that was there then.
+        const yes = lock[id]?.replaces
+        const agreed = yes && samePlace(yes.file, target) ? yes.sha : null
+        if (sha !== null && sha !== ours && sha !== agreed) {
           const why =
             ours === null ? 'was not saved by the studio' : 'was changed outside the studio'
           return {
@@ -730,7 +756,7 @@ export function createImageTakes({
       }
       let next = entered
       if (entered && laid) {
-        const { laid: _, unwritten: _never, ...rest } = entered
+        const { laid: _, unwritten: _never, replaces: _agreed, ...rest } = entered
         next = { ...rest, ...(laid.laid && { laid: laid.laid }) }
       }
       // The patches the game gets are those chosen on the take the game shows: choosing another
@@ -1719,6 +1745,7 @@ export function createImageTakes({
                   },
             {
               moving: true,
+              replacing: replace,
               said: (target, reason) =>
                 `Take ${n} could not be saved to ${target}: ${reason}. Nothing was changed.`,
             },
@@ -1779,6 +1806,12 @@ export function createImageTakes({
           return {
             ok: false,
             message: png.error === 'missing' ? 'That take’s picture is gone.' : `${png.error}`,
+          }
+        }
+        if ((await layOnPicture(found.root, found.row.laidOn?.ask ?? null, png)) === 'waiting') {
+          return {
+            ok: false,
+            message: `${title} could not be saved to ${target}: it waits for its lettering. Nothing was changed.`,
           }
         }
         return publish(
