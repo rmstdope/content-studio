@@ -229,6 +229,14 @@ describe('the states of the panel', () => {
     expect(host.querySelector('textarea')).toBeNull()
   })
 
+  it('says the chosen take’s picture is lost, not that none is chosen (as-wg6u)', async () => {
+    const { host } = await render(() => view({ picture: { kind: 'none', lostTake: 2 } }))
+    expect(text(host)).toBe(
+      'Fine-tune the picture The studio has lost the picture of take 2, so it can’t be fine-tuned. In Make, choose another take or make new ones.',
+    )
+    expect(host.querySelector('textarea')).toBeNull()
+  })
+
   it('shows the picture, the form and no fine-tunes yet, with Make off until there are words', async () => {
     const { host } = await render(() => view())
     expect(host.querySelector('h2')?.textContent).toBe('Fine-tune the picture')

@@ -17,6 +17,7 @@ import {
   cameAlongLine,
   chooseNowQuestion,
   fineTuneHistory,
+  lostTakeText,
   shortened,
   type FineTuneFailedView,
   type FineTuneMakingView,
@@ -448,7 +449,9 @@ export function FineTunePanel({
       <section className="panel fine-tune" aria-label="Fine-tune the picture">
         <h2 className="sr-only">Fine-tune the picture</h2>
         <p className="muted">
-          There&apos;s no picture to fine-tune yet. Make takes and choose one, then change it here.
+          {view.picture.lostTake === undefined
+            ? "There's no picture to fine-tune yet. Make takes and choose one, then change it here."
+            : lostTakeText(view.picture.lostTake)}
         </p>
       </section>
     )

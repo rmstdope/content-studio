@@ -356,6 +356,24 @@ describe('making fine-tunes', () => {
     })
   })
 
+  it('says the chosen take’s picture is lost when it is gone (as-wg6u)', async () => {
+    const { file, tunes, root } = setup()
+    rmSync(join(root, 'content-studio/cache/image-takes/inn/3.png'))
+    const lost =
+      'The studio has lost the picture of take 3, so it can’t be fine-tuned. In Make, choose another take or make new ones.'
+    expect(await tunes.view(file, 'inn')).toMatchObject({ picture: { kind: 'none', lostTake: 3 } })
+    expect(await tunes.make(file, 'inn', { count: 1, words: 'x', area: null })).toEqual({
+      ok: false,
+      message: lost,
+    })
+  })
+
+  it('says the same of a picture that is there but cannot be read (as-wg6u)', async () => {
+    const { file, tunes, root } = setup()
+    writeFileSync(join(root, 'content-studio/cache/image-takes/inn/3.png'), 'not a picture')
+    expect(await tunes.view(file, 'inn')).toMatchObject({ picture: { kind: 'none', lostTake: 3 } })
+  })
+
   it('refuses a mark outside the picture and a model that is not here', async () => {
     const { file, tunes } = setup({ here: { 'qwen-edit': false } })
     expect(
