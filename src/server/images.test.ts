@@ -30,6 +30,7 @@ describe('the images routes', () => {
           { id: 'door', title: 'Door' },
         ],
       },
+      { id: 'cat', title: 'Patches', text: 'a black cat', width: 64, height: 64 },
     ],
     'content-studio/images/edits.json': {
       style: { look: 'pixel art', keepOut: 'text', palette: ['#000000'] },
@@ -156,6 +157,20 @@ describe('the images routes', () => {
     ).toBe(404)
     expect((await send('POST', `${path}/compare`, { choice: 'game' })).status).toBe(200)
     expect((await summary()).acts[0].rows[0].patches[0].changed).toBe(false)
+  })
+
+  it('saves what a patch looks like, and takes it away', async () => {
+    const path = '/api/images/inn/game-patches/lamp-lit/like'
+    const patch = async () => (await summary()).acts[0].rows[0].patches[0]
+    const other = { id: 'cat', title: 'Patches' }
+    expect((await send('PATCH', path, { image: other.id })).status).toBe(200)
+    expect((await patch()).like).toEqual({ image: other.id, title: other.title })
+    expect((await patch()).changed).toBe(false)
+    expect((await send('PATCH', path, { image: 'inn' })).status).toBe(404)
+    expect((await send('PATCH', path, { image: 'ghost' })).status).toBe(404)
+    expect((await send('PATCH', path, { image: 3 })).status).toBe(400)
+    expect((await send('PATCH', path, { image: null })).status).toBe(200)
+    expect((await patch()).like).toBeUndefined()
   })
 
   it('marks a named area and clears it, refusing what cannot be kept', async () => {

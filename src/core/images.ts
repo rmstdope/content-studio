@@ -1,5 +1,6 @@
 import type { Change } from './whatChanged'
 import { z } from 'zod'
+import { PatchLikeRefSchema, type PatchLikeRef } from './imagePatchLike'
 import { areaSpace, boxNow, MIN_AREA_SIZE, sameWindow as sameCut, spotNow } from './areaSpace'
 import type { Window } from './imagePixels'
 import type { LookSize } from './imageLook'
@@ -142,7 +143,21 @@ export const StyleSchema = z.object({
 })
 
 /** The user's words for one patch over the game's, with the game's words they were written over. */
-const PatchEditSchema = z.object({ text: z.string().min(1), gameWas: z.string() })
+const PatchEditSchema = z
+  .object({
+    text: z.string().min(1).optional(),
+    gameWas: z.string().optional(),
+    /** The image the patch is to look like (as-87qg.2). */
+    like: PatchLikeRefSchema.optional(),
+  })
+  .refine((edit) => (edit.text === undefined) === (edit.gameWas === undefined), {
+    error: 'give text and gameWas together',
+    path: ['gameWas'],
+  })
+  .refine((edit) => edit.text !== undefined || edit.like !== undefined, {
+    error: 'give text and gameWas, or like',
+    path: ['text'],
+  })
 
 /**
  * Where a named area is on its image: a rectangle in the game's pixels (`areaSpace` of the image's
@@ -1227,15 +1242,28 @@ export function applyPatchWordsChange(
   gameWords: string,
 ): ImageEdits {
   const words = (text ?? '').trim()
-  const was = edits.images[id]?.patches?.[patch]?.gameWas
+  const { gameWas, like } = edits.images[id]?.patches?.[patch] ?? {}
+  const kept = like && { like }
   return withPatch(
     edits,
     id,
     patch,
     words === '' || words === gameWords.trim()
-      ? undefined
-      : { text: words, gameWas: was ?? gameWords },
+      ? kept
+      : { text: words, gameWas: gameWas ?? gameWords, ...kept },
   )
+}
+
+/** The edits with the image a patch is to look like set, or taken away (null); its words stay. */
+export function applyPatchLike(
+  edits: ImageEdits,
+  id: string,
+  patch: string,
+  like: PatchLikeRef | null,
+): ImageEdits {
+  const { like: _old, ...words } = edits.images[id]?.patches?.[patch] ?? {}
+  const next = { ...words, ...(like && { like }) }
+  return withPatch(edits, id, patch, Object.keys(next).length ? next : undefined)
 }
 
 /** Settles a patch whose game words changed: keep the user's words (new baseline) or take the game's. */
@@ -1247,7 +1275,7 @@ export function resolvePatchCompare(
   gameWords: string,
 ): ImageEdits {
   const own = edits.images[id]?.patches?.[patch]
-  if (choice === 'game' || own === undefined) {
+  if (choice === 'game' || own?.text === undefined) {
     return applyPatchWordsChange(edits, id, patch, null, gameWords)
   }
   return withPatch(edits, id, patch, { ...own, gameWas: gameWords })
@@ -1398,6 +1426,8 @@ export interface PatchRow {
   notShown?: true | undefined
   /** The ids of the patches painted on each take of this one, by take, in the game's order (as-evwv). */
   carries?: Record<number, string[]> | undefined
+  /** The image the patch is to look like (as-87qg.2); absent for words alone. */
+  like?: PatchLikeRef
 }
 
 /** One named area of an image as its page shows it. */
@@ -1914,9 +1944,10 @@ export function summarizeImages(input: ImagesInput): {
         return {
           ...patch,
           words: mine?.text ?? patch.description,
-          changed: mine !== undefined,
-          gameChanged: mine !== undefined && mine.gameWas !== patch.description,
+          changed: mine?.text !== undefined,
+          gameChanged: mine?.text !== undefined && mine.gameWas !== patch.description,
           gameWas: mine?.gameWas ?? null,
+          ...(mine?.like && { like: mine.like }),
           chosenOn: bases.filter((base) => there.has(base)).sort((a, b) => a - b),
           chosenOnGone: bases.some((base) => !there.has(base)),
           chosenArea: chosenOf(

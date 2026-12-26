@@ -10,6 +10,7 @@ import {
   applyActStylePick,
   applyAreaBox,
   applyEffects,
+  applyPatchLike,
   effectsToSave,
   applyZoom,
   type SavedZoom,
@@ -139,6 +140,28 @@ export function setImagePatchWords(
 ): Promise<ImageEditResult> {
   return edit(projectFile, patchWordsOf(id, patch), (edits, game) =>
     applyPatchWordsChange(edits, id, patch, text, game),
+  )
+}
+
+/**
+ * Saves the image a patch is to look like; null takes it away. Null (not found) for a patch or an
+ * image the game does not list, and for the patch's own image.
+ */
+export function setImagePatchLike(
+  projectFile: string,
+  id: string,
+  patch: string,
+  image: string | null,
+): Promise<ImageEditResult> {
+  return edit(
+    projectFile,
+    (summary) => {
+      if (patchWordsOf(id, patch)(summary) === null) return null
+      if (image === null) return { like: null }
+      const other = summary.acts.flatMap((act) => act.rows).find((row) => row.id === image)
+      return other && image !== id ? { like: { image, title: other.title } } : null
+    },
+    (edits, found) => applyPatchLike(edits, id, patch, found.like),
   )
 }
 
