@@ -1,0 +1,775 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      The states — the place is outlined · The game&#39;s name, or an icon&#39;s disc and colour,
+      laid over a chosen picture
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        border-radius: 10px;
+        padding: 18px;
+        max-width: 900px;
+      }
+      .cs .crumb {
+        color: #a9b0bd;
+        font-size: 13px;
+      }
+      .cs h3 {
+        margin: 2px 0 2px;
+        font-size: 26px;
+      }
+      .cs .id {
+        font:
+          13px ui-monospace,
+          monospace;
+        color: #a9b0bd;
+      }
+      .cs .sub {
+        color: #a9b0bd;
+        font-size: 13px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .cs .sw {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        background: #2f5488;
+        border: 1px solid rgb(255 255 255/20%);
+      }
+      .cs .warn {
+        background: #2d2412;
+        color: #ffc24b;
+        border: 1px solid rgb(255 194 75/30%);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin: 14px 0 0;
+        font-size: 13px;
+      }
+      .cs .stage {
+        background: #10121a;
+        border: 1px solid rgb(255 255 255/7%);
+        border-radius: 14px;
+        padding: 14px;
+        margin-top: 14px;
+      }
+      .cs .bar {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 10px;
+        font-size: 13px;
+        color: #c7ccd6;
+      }
+      .cs .bar label {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .cs .bar input {
+        accent-color: #ff6b2c;
+      }
+      .cs .halves {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 16px;
+      }
+      .cs .cap {
+        display: flex;
+        justify-content: space-between;
+        font-size: 13px;
+        margin-bottom: 6px;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .cs .btn {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 8px;
+        padding: 2px 9px;
+        font-size: 12px;
+        color: #eceef3;
+      }
+      .cs .btn.go {
+        background: #ff6b2c;
+        color: #1a0a02;
+        border: 0;
+      }
+      .cs .pic {
+        position: relative;
+        aspect-ratio: 920/430;
+        border-radius: 4px;
+        overflow: hidden;
+        background: linear-gradient(160deg, #2b3550 0%, #1b2236 45%, #3a3326 100%);
+      }
+      .cs .pic .fig {
+        position: absolute;
+        right: 8%;
+        bottom: 0;
+        width: 26%;
+        height: 86%;
+        background:
+          radial-gradient(ellipse at 50% 30%, #4a4036 0 18%, transparent 19%),
+          linear-gradient(#2a2622, #14110f);
+        border-radius: 40% 40% 6% 6%;
+      }
+      .cs .pic .tower {
+        position: absolute;
+        right: 42%;
+        top: 8%;
+        width: 5%;
+        height: 50%;
+        background: #10131c;
+      }
+      .cs .pic .slot {
+        position: absolute;
+        left: 5%;
+        top: 26%;
+        width: 44%;
+        height: 48%;
+        border: 2px dashed rgb(255 255 255/55%);
+        border-radius: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        background: rgb(0 0 0/18%);
+      }
+      .cs .pic .name {
+        position: absolute;
+        left: 5%;
+        top: 26%;
+        width: 44%;
+        height: 48%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        font-family: Georgia, serif;
+        font-weight: 700;
+        line-height: 0.95;
+      }
+      .cs .name b {
+        font-size: clamp(10px, 2.2vw, 20px);
+        color: #e9c46a;
+      }
+      .cs .name strong {
+        font-size: clamp(16px, 4vw, 38px);
+        color: #d9dcde;
+        text-shadow: 0 2px 4px #000;
+      }
+      .cs .sq {
+        position: relative;
+        aspect-ratio: 1;
+        max-width: 220px;
+        border-radius: 4px;
+        overflow: hidden;
+      }
+      .cs .parch {
+        background: #efe3c6;
+      }
+      .cs .parch i,
+      .cs .disc i {
+        position: absolute;
+        left: 30%;
+        top: 28%;
+        width: 40%;
+        height: 40%;
+        border-radius: 50%;
+        background: radial-gradient(#fff6c8, #f2b84a 60%, transparent 62%);
+      }
+      .cs .disc {
+        background: #2f5488;
+      }
+      .cs .disc u {
+        position: absolute;
+        inset: 8%;
+        border-radius: 50%;
+        background: #efe3c6;
+        box-shadow: 0 0 0 4px #e9d9b0;
+      }
+      .cs .disc i {
+        left: 30%;
+        top: 28%;
+      }
+      .cs .hint {
+        font-size: 12px;
+        color: #8a91a0;
+        margin-top: 8px;
+      }
+      @media (max-width: 600px) {
+        .cs .halves {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">
+          The game&#39;s name, or an icon&#39;s disc and colour, laid over a chosen picture
+        </div>
+        <h1 class="ux-heading">The states — the place is outlined</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="1"
+            id="ux-tab-1"
+            aria-controls="ux-panel-1"
+            aria-selected="true"
+            tabindex="0"
+          >
+            The lettering is there
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="2"
+            id="ux-tab-2"
+            aria-controls="ux-panel-2"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Not there yet
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="3"
+            id="ux-tab-3"
+            aria-controls="ux-panel-3"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Can&#39;t be read
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="4"
+            id="ux-tab-4"
+            aria-controls="ux-panel-4"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Nothing see-through
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="5"
+            id="ux-tab-5"
+            aria-controls="ux-panel-5"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            An icon
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="6"
+            id="ux-tab-6"
+            aria-controls="ux-panel-6"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Unticked
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+        <div class="ux-intro">
+          <h2 class="ux-name">The lettering is there</h2>
+          <p class="ux-cost">
+            The supplied lettering sits in the game&#39;s place on every take, exactly as the game
+            will get it. This is a stand-in for the real lettering.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="crumb">Images › Steam</div>
+            <h3>Store header</h3>
+            <div class="id">steam-header</div>
+            <div class="sub">920 × 430 · the game's palette · the name laid on</div>
+            <div class="stage">
+              <div class="bar">
+                <label><input type="checkbox" checked /> What the game gets</label>
+              </div>
+              <div class="halves">
+                <div>
+                  <div class="cap">
+                    <span>In the game · Take 3</span><span class="btn">Un-choose</span>
+                  </div>
+                  <div class="pic">
+                    <i class="tower"></i><i class="fig"></i>
+                    <div class="name"><b>Tales of</b><strong>Twinmoor</strong></div>
+                  </div>
+                </div>
+                <div>
+                  <div class="cap">
+                    <span>Comparing · Take 5</span
+                    ><span><span class="btn">Drop</span> <span class="btn go">Choose</span></span>
+                  </div>
+                  <div class="pic">
+                    <i class="tower" style="right: 30%"></i><i class="fig" style="right: 30%"></i>
+                    <div class="name"><b>Tales of</b><strong>Twinmoor</strong></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Not there yet</h2>
+          <p class="ux-cost">
+            As agreed: the place is outlined, a take can be chosen, and it waits. The same amber
+            line is on the Steam page.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="crumb">Images › Steam</div>
+            <h3>Store header</h3>
+            <div class="id">steam-header</div>
+            <div class="sub">920 × 430 · the game's palette · the name laid on</div>
+            <div class="warn">
+              The lettering isn't in the game's folder yet (steam/lettering.png). You can still
+              choose a take: it goes into the game once the lettering is there.
+            </div>
+            <div class="stage">
+              <div class="bar">
+                <label><input type="checkbox" checked /> What the game gets</label>
+              </div>
+              <div class="halves">
+                <div>
+                  <div class="cap">
+                    <span>Chosen · Take 3 · waiting for the lettering</span
+                    ><span class="btn">Un-choose</span>
+                  </div>
+                  <div class="pic">
+                    <i class="tower"></i><i class="fig"></i>
+                    <div class="slot">The name goes here</div>
+                  </div>
+                </div>
+                <div>
+                  <div class="cap">
+                    <span>Comparing · Take 5</span
+                    ><span><span class="btn">Drop</span> <span class="btn go">Choose</span></span>
+                  </div>
+                  <div class="pic">
+                    <i class="tower" style="right: 30%"></i><i class="fig" style="right: 30%"></i>
+                    <div class="slot">The name goes here</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Can&#39;t be read</h2>
+          <p class="ux-cost">
+            The file is there but isn&#39;t a picture the studio can open. It is treated like a
+            missing one: outlined, and chosen takes wait.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="crumb">Images › Steam</div>
+            <h3>Store header</h3>
+            <div class="id">steam-header</div>
+            <div class="sub">920 × 430 · the game's palette · the name laid on</div>
+            <div class="warn">
+              The lettering in steam/lettering.png can't be read as a picture. You can still choose
+              a take: it goes into the game once the lettering can be read.
+            </div>
+            <div class="stage">
+              <div class="bar">
+                <label><input type="checkbox" checked /> What the game gets</label>
+              </div>
+              <div class="halves">
+                <div>
+                  <div class="cap">
+                    <span>Chosen · Take 3 · waiting for the lettering</span
+                    ><span class="btn">Un-choose</span>
+                  </div>
+                  <div class="pic">
+                    <i class="tower"></i><i class="fig"></i>
+                    <div class="slot">The name goes here</div>
+                  </div>
+                </div>
+                <div>
+                  <div class="cap">
+                    <span>Comparing · Take 5</span
+                    ><span><span class="btn">Drop</span> <span class="btn go">Choose</span></span>
+                  </div>
+                  <div class="pic">
+                    <i class="tower" style="right: 30%"></i><i class="fig" style="right: 30%"></i>
+                    <div class="slot">The name goes here</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Nothing see-through</h2>
+          <p class="ux-cost">
+            The lettering has a solid background, so it would cover the painting with a box. It is
+            treated like a missing one.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="crumb">Images › Steam</div>
+            <h3>Store header</h3>
+            <div class="id">steam-header</div>
+            <div class="sub">920 × 430 · the game's palette · the name laid on</div>
+            <div class="warn">
+              The lettering in steam/lettering.png has a solid background, so it would hide the
+              painting. Save it with nothing behind the name; until then, chosen takes wait.
+            </div>
+            <div class="stage">
+              <div class="bar">
+                <label><input type="checkbox" checked /> What the game gets</label>
+              </div>
+              <div class="halves">
+                <div>
+                  <div class="cap">
+                    <span>Chosen · Take 3 · waiting for the lettering</span
+                    ><span class="btn">Un-choose</span>
+                  </div>
+                  <div class="pic">
+                    <i class="tower"></i><i class="fig"></i>
+                    <div class="slot">The name goes here</div>
+                  </div>
+                </div>
+                <div>
+                  <div class="cap">
+                    <span>Comparing · Take 5</span
+                    ><span><span class="btn">Drop</span> <span class="btn go">Choose</span></span>
+                  </div>
+                  <div class="pic">
+                    <i class="tower" style="right: 30%"></i><i class="fig" style="right: 30%"></i>
+                    <div class="slot">The name goes here</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">An icon</h2>
+          <p class="ux-cost">
+            An icon has no lettering to wait for. Ticked: the painting inside the pale disc with its
+            cream rim, inset 8%, on the colour the game gives it. Unticked: the painting alone,
+            square.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="crumb">Images › Steam</div>
+            <h3>The First Word</h3>
+            <div class="id">FIRST_WORD</div>
+            <div class="sub">
+              256 × 256 · the game's palette · in a disc on <span class="sw"></span> #2f5488
+            </div>
+            <div class="stage">
+              <div class="bar">
+                <label><input type="checkbox" checked /> What the game gets</label>
+              </div>
+              <div class="halves">
+                <div>
+                  <div class="cap">
+                    <span>In the game · Take 2</span><span class="btn">Un-choose</span>
+                  </div>
+                  <div class="sq disc"><u></u><i></i></div>
+                </div>
+                <div>
+                  <div class="cap">
+                    <span>Comparing · Take 4</span
+                    ><span><span class="btn">Drop</span> <span class="btn go">Choose</span></span>
+                  </div>
+                  <div class="sq disc">
+                    <u></u><i style="left: 34%; top: 34%; width: 32%; height: 32%"></i>
+                  </div>
+                </div>
+              </div>
+              <div class="hint">
+                Unticked, the same takes show as the square painting on parchment:
+              </div>
+              <div class="halves" style="margin-top: 8px">
+                <div class="sq parch" style="max-width: 120px"><i></i></div>
+                <div class="sq parch" style="max-width: 120px">
+                  <i style="left: 34%; top: 34%; width: 32%; height: 32%"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Unticked</h2>
+          <p class="ux-cost">
+            &quot;What the game gets&quot; unticked shows what the model made: no name and no
+            outline, on every store picture.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="crumb">Images › Steam</div>
+            <h3>Store header</h3>
+            <div class="id">steam-header</div>
+            <div class="sub">920 × 430 · the game's palette · the name laid on</div>
+            <div class="stage">
+              <div class="bar">
+                <label><input type="checkbox" /> What the game gets</label>
+              </div>
+              <div class="halves">
+                <div>
+                  <div class="cap">
+                    <span>In the game · Take 3</span><span class="btn">Un-choose</span>
+                  </div>
+                  <div class="pic"><i class="tower"></i><i class="fig"></i></div>
+                </div>
+                <div>
+                  <div class="cap">
+                    <span>Comparing · Take 5</span
+                    ><span><span class="btn">Drop</span> <span class="btn go">Choose</span></span>
+                  </div>
+                  <div class="pic">
+                    <i class="tower" style="right: 30%"></i><i class="fig" style="right: 30%"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
