@@ -3,6 +3,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { CopyGroup, CopySource } from '../../../core/imageCopy'
 import type { PatchLike } from '../../../core/imagePatchLike'
 import { unregisterDom } from '../../../../test/dom'
+import { valuesInEveryWindow } from '../../../../test/stylesheet'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
@@ -101,6 +102,18 @@ describe('PatchLikeLine', () => {
       'true',
     )
     expect(host.textContent).not.toContain('Looks like')
+  })
+
+  it('draws the link quiet, and dimmed while it is off', async () => {
+    const style = (link: Element, property: string) =>
+      valuesInEveryWindow(link, property).at(-1)?.split(': ')[1]
+    const on = (await render(undefined)).button('Make it look like another image…')
+    expect(style(on, 'color')).toBe('var(--muted)')
+    expect(style(on, 'opacity')).toBeUndefined()
+    cleanups.splice(0).forEach((c) => c())
+    const off = (await render(undefined, { images: [] })).button('Make it look like another image…')
+    expect(off.getAttribute('aria-disabled')).toBe('true')
+    expect(style(off, 'opacity')).toBe('0.55')
   })
 
   it('opens the window with the named images first, and saves the one used', async () => {
