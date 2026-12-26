@@ -35,7 +35,7 @@ import { resolveInRoot } from '../core/paths'
 import { defaultPlace, wantedPlace } from '../core/imagePlaces'
 import { readPlaceDisk } from './placeDisk'
 import { readJson, readResource } from './files'
-import { trimOfTake } from './wornTrim'
+import { lookAhead, saveRims, trimOfTake } from './wornTrim'
 import { isCutKey } from '../core/imageLook'
 import type { CutTakeLook } from '../core/images'
 import { gameFilePath } from './musicLists'
@@ -402,9 +402,12 @@ export async function readImages(
   /** An entry about to be written to the lock: the images read as they will once it is there. */
   publishing?: { id: string; entry: ChosenEntry },
 ): Promise<ImagesSummary | null> {
-  return readThroughRecuts(root, (recuts) =>
+  const summary = await readThroughRecuts(root, (recuts) =>
     summaryNow(root, project, problems, upscalerDir, recuts, publishing),
   )
+  // Reading may have looked at pictures for a worn rim: kept, so the next start need not.
+  await saveRims(root)
+  return summary
 }
 
 /** Where the pictures of lists of no act are to be saved and what is there; none without such a list. */
@@ -491,6 +494,10 @@ async function summaryNow(
     ? await readPatchLost(root, images.manifest, listed, chosen.entries)
     : {}
   const upscalerMissing = ([2, 4] as const).filter((f) => missingUpscaler(upscalerDir, f) !== null)
+  await lookAhead(
+    root,
+    listed.map((image) => image.id),
+  )
   const takes = await readTakeLooks(root, listed, chosen, upscalerMissing, recuts)
   const now = asRecut(chosen, takes.chosenCut, recuts)
   const places = await readPlaces(root, images, lists, now)

@@ -44,15 +44,18 @@ function isPale(data: Uint8Array, i: number, { light, spread }: Pale): boolean {
   return max >= light && max - Math.min(r, g, b) <= spread
 }
 
-/** The pixels beside `at` that are inside the picture. */
-function beside(at: number, width: number, height: number): number[] {
+/**
+ * Puts the pixels beside `at` that are inside the picture in `near` and gives how many there are.
+ * The list is the caller's, so nothing is allocated: this runs for every pixel of every picture.
+ */
+function beside(at: number, width: number, height: number, near: Int32Array): number {
   const x = at % width
-  const near: number[] = []
-  if (x > 0) near.push(at - 1)
-  if (x < width - 1) near.push(at + 1)
-  if (at >= width) near.push(at - width)
-  if (at < width * (height - 1)) near.push(at + width)
-  return near
+  let count = 0
+  if (x > 0) near[count++] = at - 1
+  if (x < width - 1) near[count++] = at + 1
+  if (at >= width) near[count++] = at - width
+  if (at < width * (height - 1)) near[count++] = at + width
+  return count
 }
 
 /**
@@ -64,9 +67,14 @@ function paperFromEdges({ width, height, data }: Pixels, rim: Pale): Uint8Array 
   const size = width * height
   const pale = new Uint8Array(size)
   for (let at = 0; at < size; at++) pale[at] = isPale(data, at * 4, rim) ? 1 : 0
+  const near = new Int32Array(4)
   const solid = new Uint8Array(size)
-  for (let at = 0; at < size; at++)
-    solid[at] = pale[at] && beside(at, width, height).every((n) => pale[n]) ? 1 : 0
+  for (let at = 0; at < size; at++) {
+    if (!pale[at]) continue
+    let n = beside(at, width, height, near)
+    while (n > 0 && pale[near[n - 1]!]) n--
+    solid[at] = n === 0 ? 1 : 0
+  }
   const followed = new Uint8Array(size)
   const queue = new Int32Array(size)
   let end = 0
@@ -83,21 +91,25 @@ function paperFromEdges({ width, height, data }: Pixels, rim: Pale): Uint8Array 
     take(y * width)
     take(y * width + width - 1)
   }
-  for (let next = 0; next < end; next++) beside(queue[next]!, width, height).forEach(take)
+  for (let next = 0; next < end; next++) {
+    const count = beside(queue[next]!, width, height, near)
+    for (let n = 0; n < count; n++) take(near[n]!)
+  }
   const paper = followed.slice()
-  for (let next = 0; next < end; next++)
-    for (const n of beside(queue[next]!, width, height)) if (pale[n]) paper[n] = 1
+  for (let next = 0; next < end; next++) {
+    const count = beside(queue[next]!, width, height, near)
+    for (let n = 0; n < count; n++) if (pale[near[n]!]) paper[near[n]!] = 1
+  }
   return paper
 }
 
 /** Whether any paper lies `MIN_RIM` pixels or more into the picture. */
 function reachesIn(paper: Uint8Array, width: number, height: number): boolean {
-  return paper.some((there, at) => {
-    if (!there) return false
-    const x = at % width
-    const y = (at - x) / width
-    return Math.min(x, y, width - 1 - x, height - 1 - y) >= MIN_RIM - 1
-  })
+  const margin = MIN_RIM - 1
+  for (let y = margin; y < height - margin; y++) {
+    for (let x = margin; x < width - margin; x++) if (paper[y * width + x]) return true
+  }
+  return false
 }
 
 /**
@@ -166,14 +178,41 @@ function pageShare({ width, data }: Pixels, window: Window): number {
 }
 
 /**
+ * Whether paper starts anywhere on the picture's border: a pale pixel there with only pale pixels
+ * beside it, which is where `paperFromEdges` begins to follow.
+ */
+function paperAtEdge({ width, height, data }: Pixels, rim: Pale): boolean {
+  const near = new Int32Array(4)
+  const solid = (at: number) => {
+    if (!isPale(data, at * 4, rim)) return false
+    let n = beside(at, width, height, near)
+    while (n > 0 && isPale(data, near[n - 1]! * 4, rim)) n--
+    return n === 0
+  }
+  for (let x = 0; x < width; x++) {
+    if (solid(x) || solid((height - 1) * width + x)) return true
+  }
+  for (let y = 1; y < height - 1; y++) {
+    if (solid(y * width) || solid(y * width + width - 1)) return true
+  }
+  return false
+}
+
+/**
  * The part of a picture to keep when paper reaches its edges as a thin rim: the largest window of
  * the picture's shape without it, so the shape stays. The rim is ragged and mostly in the corners,
  * so it is followed pixel by pixel from the edges. Null when there is no rim worth cutting, when
  * the cut would leave less than `KEEP_AT_LEAST` of the picture (a face fading into the paper, a
  * pale sky running into the rim), or when the picture is painted on paper (an item).
+ *
+ * Its answers are kept between starts: a change that makes it answer differently bumps
+ * `WORN_RIMS_VERSION`.
  */
 export function findWornEdges(pixels: Pixels): Window | null {
   const { width, height } = pixels
+  // Most pictures are painted to their edges: told from the border alone, without the rest. The
+  // first of RIMS is the loosest, so none of them finds paper where it finds none.
+  if (!paperAtEdge(pixels, RIMS[0]!)) return null
   for (const rim of RIMS) {
     const paper = paperFromEdges(pixels, rim)
     if (!reachesIn(paper, width, height)) return null

@@ -134,3 +134,63 @@ describe('the window a take is cut to', () => {
     expect(trimOf({})).toBeNull()
   })
 })
+
+/** A picture whose rim is ragged and speckled, the same for the same `seed`. */
+function ragged(seed: number, width = 192, height = 128): Pixels {
+  let state = seed
+  const next = () => (state = (state * 48271) % 2147483647) / 2147483647
+  const picture = framed(width, height, 0)
+  const depth = 3 + Math.floor(next() * 3)
+  // The rim by pixel: paper to a depth that wanders, with a speck of paint here and there.
+  paint(picture, PAPER, (x, y) => {
+    const edge = Math.min(x, y, width - 1 - x, height - 1 - y)
+    return edge < depth + Math.floor(next() * 3) && next() > 0.004
+  })
+  // Pale patches anywhere, some of which touch the rim.
+  for (let n = 0; n < 3; n++) {
+    const left = Math.floor(next() * width)
+    const top = Math.floor(next() * height)
+    const size = 2 + Math.floor(next() * 10)
+    paint(picture, next() > 0.5 ? DIM : CREAM, (x, y) => {
+      return x >= left && x < left + size && y >= top && y < top + size
+    })
+  }
+  return picture
+}
+
+describe('findWornEdges on ragged pictures', () => {
+  // A change here makes the answers kept in a project's cache stale: bump `WORN_RIMS_VERSION`.
+  it('gives the same window for each as it always has', () => {
+    const windows = Array.from({ length: 24 }, (_, i) => {
+      const cut = findWornEdges(ragged(i * 7_368_787 + 11))
+      return cut ? `${cut.x},${cut.y},${cut.width},${cut.height}` : '-'
+    })
+    const [a, b] = ['7,5,177,118', '9,6,174,116']
+    expect(windows).toEqual([
+      a,
+      b,
+      a,
+      '-',
+      b,
+      a,
+      '-',
+      b,
+      a,
+      '-',
+      b,
+      '-',
+      b,
+      a,
+      '-',
+      b,
+      a,
+      '-',
+      b,
+      a,
+      '-',
+      b,
+      '-',
+      b,
+    ])
+  })
+})

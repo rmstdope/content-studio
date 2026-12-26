@@ -135,7 +135,8 @@ bundle breaks.
   `content-studio/cache/effect-takes/`, the cleaned copies made for hearing a voice's clean-up in
   `content-studio/cache/cleaned/`, and the person's own settings, the Fish
   tier and the take fade, in `content-studio/cache/settings.json`, never in the project file, and how long
-  image takes took on this computer in `content-studio/cache/take-times.json`).
+  image takes took on this computer in `content-studio/cache/take-times.json`, and the worn edges found
+  on take pictures in `content-studio/cache/worn-rims.json`).
 - Write JSON with stable key order and small diffs (`formatLock` for narration's locks, `formatEntriesPerLine` for the
   scenes', `formatMusicLock` and `formatBriefs` for music's, `formatImageLock` and
   `formatImageEdits` for images', `formatEffectLock` for effects').
