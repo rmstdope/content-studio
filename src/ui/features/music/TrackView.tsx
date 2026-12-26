@@ -43,7 +43,13 @@ export function TrackView({
         }
         pager={pager}
       />
-      <BriefPanel key={track.id} track={track} kind={list.kind} saveNow={saveBrief} />
+      <BriefPanel
+        key={track.id}
+        track={track}
+        kind={list.kind}
+        actName={name}
+        saveNow={saveBrief}
+      />
       <TakesPanel
         key={`takes-${track.id}`}
         track={track}

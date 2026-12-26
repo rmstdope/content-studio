@@ -60,14 +60,14 @@ function render(row: TrackRow) {
       createElement(
         QueryClientProvider,
         { client },
-        createElement(BriefPanel, { track: row, kind: 'act' }),
+        createElement(BriefPanel, { track: row, kind: 'act', actName: 'Act I' }),
       ),
     ),
   )
   const notice = () => container.querySelector('[aria-label="The game\'s brief changed"]')
   const button = (name: string) =>
     [...(notice()?.querySelectorAll('button') ?? [])].find((b) => b.textContent === name)!
-  return { calls, notice, button }
+  return { container, calls, notice, button }
 }
 
 describe('a track whose brief the game changed', () => {
@@ -97,5 +97,45 @@ describe('a track whose brief the game changed', () => {
 
   it('shows no notice while the game’s brief is the one the studio’s was written over', () => {
     expect(render({ ...track, gameChanged: false }).notice()).toBeNull()
+  })
+})
+
+describe('the style added to a track', () => {
+  const styled: TrackRow = {
+    ...track,
+    gameChanged: false,
+    style: { game: 'folk', act: 'homely', actWords: 'homely', actOn: true, readable: true },
+  }
+
+  it('shows the game’s words and a ticked box with the act’s', () => {
+    const { container } = render(styled)
+    expect(container.textContent).toContain('Added from the style')
+    expect(container.textContent).toContain('The whole game folk')
+    expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(true)
+    expect(container.querySelector('a[href="#/music/style"]')!.textContent).toBe(
+      'Change on the Style page',
+    )
+  })
+
+  it('leaves the act’s words out at once', async () => {
+    const { container, calls } = render(styled)
+    await act(async () => container.querySelector<HTMLInputElement>('[type="checkbox"]')!.click())
+    expect(calls[0]).toEqual({
+      method: 'PUT',
+      url: '/api/music/tracks/hall/act-style',
+      body: { on: false },
+    })
+  })
+
+  it('says there is no style, or that it cannot be read', () => {
+    const none = { game: '', act: '', actWords: '', actOn: true, readable: true }
+    expect(render({ ...styled, style: none }).container.textContent).toContain(
+      'Nothing: there is no style yet. Write one on the Style page',
+    )
+    expect(
+      render({ ...styled, style: { ...none, readable: false } }).container.textContent,
+    ).toContain(
+      'The style cannot be read, so takes are made from the brief alone. See the Style page',
+    )
   })
 })

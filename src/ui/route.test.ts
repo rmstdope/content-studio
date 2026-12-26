@@ -144,6 +144,11 @@ describe('the Music pages in the address', () => {
     expect(routeHref({ view: 'music', page: 'stingers' })).toBe('#/music/stingers')
   })
 
+  it('opens the music Style page', () => {
+    expect(parseRoute('#/music/style')).toEqual({ view: 'music', page: 'style' })
+    expect(routeHref({ view: 'music', page: 'style' })).toBe('#/music/style')
+  })
+
   it('tells an act called stingers from the stingers', () => {
     expect(parseRoute('#/music/parts/stingers')).toEqual({
       view: 'music',

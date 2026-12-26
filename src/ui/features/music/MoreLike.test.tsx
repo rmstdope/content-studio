@@ -201,6 +201,28 @@ describe('More like this… on a track’s take', () => {
     expect(menu.querySelector('option[value="short"]')!.textContent).toContain('this one is 1:32')
   })
 
+  it('says a take was made from an earlier style', async () => {
+    const { buttons, click, text, container } = render({
+      takes: [
+        take(3, { model: 'Eleven Music', modelId: 'eleven', earlier: true, earlierOf: 'style' }),
+      ],
+    })
+    await click(buttons('More like this…')[0]!)
+    expect(text()).toContain(
+      'Eleven Music can’t start from a take, so these are made with Balanced.',
+    )
+    expect(text()).toContain(
+      'Take 3 was made from an earlier style. These follow the style as it is now.',
+    )
+    const menu = container.querySelector<HTMLSelectElement>('.like-editor .takes-model')!
+    expect(menu.value).toBe('balanced')
+    const eleven = menu.querySelector<HTMLOptionElement>('option[value="eleven"]')!
+    expect(eleven.textContent).toBe('Eleven Music — can’t start from a take')
+    expect(eleven.disabled).toBe(true)
+    // Too short for this track keeps its own reason.
+    expect(menu.querySelector('option[value="short"]')!.textContent).toContain('this one is 1:32')
+  })
+
   it('is off while takes are being made, and when no model here can start from a take', () => {
     const busy = render({
       takes: [take(1)],

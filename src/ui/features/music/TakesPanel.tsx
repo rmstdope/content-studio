@@ -80,6 +80,7 @@ import {
   timeLeftText,
   WAIT_FOR_CHANGE,
 } from '../../musicTakesText'
+import { earlierTag } from '../../musicStyleText'
 import { off } from '../../off'
 import { routeHref } from '../../route'
 import { FadesEditor } from './FadesEditor'
@@ -399,7 +400,7 @@ export function TakesPanel({
         onCloseness={like.setCloseness}
         menus={menus}
         count={like.count}
-        earlier={take.earlier ? earlierLikeLine(take.n, 'brief') : null}
+        earlier={earlierTag(take) && earlierLikeLine(take.n, earlierTag(take)!)}
         switched={switched}
         failure={failure}
         pending={likePending}
@@ -500,7 +501,7 @@ export function TakesPanel({
       {track.status === 'changed' && (
         <ChangedBox
           changes={track.changes}
-          advice={changedAdvice(track.changed)}
+          advice={changedAdvice(track.changed, track.changes)}
           canAccept={acceptable(track.changed)}
           accept={accept}
           wait={WAIT_FOR_CHANGE}
@@ -750,7 +751,7 @@ function TakeCard({
         <b className="grow">Take {take.n}</b>
         <TrimmedTag take={take} />
         {editing && <span className="chip chip-fade">fading</span>}
-        {take.earlier && <span className="faint small">earlier brief</span>}
+        {earlierTag(take) && <span className="faint small">earlier {earlierTag(take)}</span>}
         <MeasureChips take={take} />
       </div>
       {like.origin}

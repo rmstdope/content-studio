@@ -19,6 +19,7 @@ import type {
 } from '../../services/musicTakes'
 import type { BriefChangeResult } from '../../services/briefs'
 import type { RemoveResult } from '../../services/musicOrphans'
+import type { AcceptStyleResult, MusicStyleResult } from '../../services/musicStyle'
 import type { RefreshSharedResult } from '../../services/refresh'
 import type { ModelsChange } from '../../services/models'
 import type { ProjectFailure } from '../../services/workspace'
@@ -357,4 +358,64 @@ export function useMakeAll(listId: string) {
 /** Stops every take of a list that waits or is being made; the studio counts them into the press. */
 export function useStopAll(listId: string) {
   return useStopAllRequest<{ ok: true; byTrack: Record<string, number> }>(makeAllMedium(listId))
+}
+
+/** Sends a change of the music style, then reloads what it can show differently. */
+function useStyleRequest<TData, TVariables>(
+  what: string,
+  request: (value: TVariables) => { method: string; path: string; body: unknown },
+  scope: string,
+) {
+  const client = useQueryClient()
+  return useStudioMutation({
+    scope: { id: scope },
+    mutationFn: async (value: TVariables) => {
+      const { method, path, body } = request(value)
+      const response = await fetchStudio(path, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!response.ok && response.status !== 409) {
+        throw new Error(`${what} answered ${response.status}`)
+      }
+      return (await response.json()) as TData
+    },
+    onSettled: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['project'] }),
+        client.invalidateQueries({ queryKey: ['music-takes'] }),
+      ]),
+  })
+}
+
+/** Saves the style's words for the whole game (`part` null) or one act; null takes them away. */
+export function useSetStyleWords(part: string | null) {
+  return useStyleRequest<NonNullable<MusicStyleResult>, string | null>(
+    'saving the style',
+    (text) => ({ method: 'PUT', path: '/api/music/style', body: { part, text: text ?? '' } }),
+    `music-style-${part ?? 'game'}`,
+  )
+}
+
+/** Counts the chosen takes of these tracks as made in the style as it is now. */
+export function useAcceptStyle() {
+  return useStyleRequest<NonNullable<AcceptStyleResult>, string[]>(
+    'accepting the style',
+    (tracks) => ({ method: 'POST', path: '/api/music/style/accept', body: { tracks } }),
+    'music-style-accept',
+  )
+}
+
+/** Adds the act's style to a loop, or leaves it out. */
+export function useSetActStyle(trackId: string) {
+  return useStyleRequest<NonNullable<BriefChangeResult>, boolean>(
+    'saving the act’s style',
+    (on) => ({
+      method: 'PUT',
+      path: `/api/music/tracks/${encodeURIComponent(trackId)}/act-style`,
+      body: { on },
+    }),
+    `brief-${trackId}`,
+  )
 }
