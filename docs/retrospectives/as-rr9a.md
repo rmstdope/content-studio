@@ -1,6 +1,10 @@
-# as-rr9a
+# as-rr9a — retrospective
 
-## New tests were lost before the commit
+- **Implementer:** Cyclops
+- **Date:** 2026-12-26
+- **PR:** #960
+
+## The picture page's new tests were not in the pull request
 
 **What happened.** The picture page's tests were written and seen red, the fix made them green, and
 a temporary test that wrote the page's HTML out for a look in a browser was then added to the same
@@ -15,4 +19,4 @@ uncommitted work.
 **Prevent by.** A step in `.claude/skills/produce-bead`, _Building_: commit the increment before
 adding anything temporary to a file it touches, or put the temporary test in a new file of its own.
 
-**Seen before.** Not found in `docs/retrospectives/`.
+**Seen before.** None found.
