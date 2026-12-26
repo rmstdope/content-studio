@@ -1,0 +1,849 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      What does the Steam page say about where its pictures are? · A chosen picture can be saved in
+      a folder other than the game&#39;s pictures folder
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        display: flex;
+        background: #0b0b10;
+        color: #e8e8ee;
+        border-radius: 12px;
+        overflow: hidden;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        min-height: 420px;
+      }
+      .cs nav {
+        width: 190px;
+        flex: none;
+        border-right: 1px solid #22222c;
+        padding: 14px 10px;
+      }
+      .cs nav div {
+        padding: 6px 10px;
+        border-radius: 8px;
+        display: flex;
+        justify-content: space-between;
+        color: #c8c8d2;
+      }
+      .cs nav .sub {
+        padding-left: 22px;
+        color: #a8a8b4;
+      }
+      .cs nav .on {
+        background: #1b1b24;
+        color: #fff;
+        border: 1px solid #2c2c38;
+      }
+      .cs nav .new {
+        color: #7cb7ff;
+      }
+      .cs nav b {
+        font:
+          11px ui-monospace,
+          monospace;
+        color: #e6a23c;
+        font-weight: 400;
+      }
+      .cs main {
+        flex: 1;
+        padding: 18px 22px;
+        min-width: 0;
+      }
+      .cs .crumb {
+        color: #9a9aa6;
+        font-size: 13px;
+      }
+      .cs h2 {
+        margin: 2px 0 4px;
+        font-size: 26px;
+      }
+      .cs .lead {
+        color: #b0b0bc;
+        margin: 0 0 6px;
+      }
+      .cs .lead a {
+        color: #b0b0bc;
+      }
+      .cs .top {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .cs button {
+        background: #15151c;
+        color: #eee;
+        border: 1px solid #33333f;
+        border-radius: 10px;
+        padding: 8px 14px;
+        font: inherit;
+      }
+      .cs .hot {
+        background: linear-gradient(90deg, #ff7a45, #ff4f7a);
+        color: #111;
+        border: 0;
+        font-weight: 600;
+      }
+      .cs .card {
+        border: 1px solid #26262f;
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin: 12px 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .cs .big {
+        font-size: 28px;
+      }
+      .cs .muted {
+        color: #9a9aa6;
+      }
+      .cs table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1px solid #26262f;
+        border-radius: 14px;
+      }
+      .cs th {
+        font-size: 11px;
+        color: #9a9aa6;
+        text-align: left;
+        padding: 8px 10px;
+        border-bottom: 1px solid #26262f;
+        font-weight: 500;
+      }
+      .cs td {
+        padding: 8px 10px;
+        border-bottom: 1px solid #1d1d25;
+        vertical-align: top;
+      }
+      .cs td small {
+        display: block;
+        font:
+          11px ui-monospace,
+          monospace;
+        color: #8a8a96;
+      }
+      .cs .pill {
+        font-size: 12px;
+        background: #1d1d26;
+        border-radius: 10px;
+        padding: 2px 8px;
+        color: #a8a8b4;
+        white-space: nowrap;
+      }
+      .cs .pill.ok {
+        background: #11331f;
+        color: #5ee38f;
+      }
+      .cs .notice {
+        border: 1px solid #26262f;
+        border-radius: 14px;
+        padding: 16px;
+        color: #9a9aa6;
+      }
+      .cs .prob {
+        border: 1px solid #6b2a2a;
+        background: #2a1414;
+        border-radius: 10px;
+        padding: 10px 12px;
+        color: #ffb0b0;
+        margin: 8px 0;
+        font-size: 13px;
+      }
+      .cs .hl {
+        outline: 2px dashed #7cb7ff;
+        outline-offset: 3px;
+        border-radius: 6px;
+      }
+      .cs .tabs {
+        display: flex;
+        gap: 20px;
+        border-bottom: 1px solid #26262f;
+        margin: 10px 0 12px;
+      }
+      .cs .tabs span {
+        padding: 8px 2px;
+      }
+      .cs .tabs .on {
+        border-bottom: 2px solid #ff7a45;
+      }
+      .cs .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 12px;
+      }
+      .cs .panel {
+        border: 1px solid #26262f;
+        border-radius: 14px;
+        padding: 12px 14px;
+      }
+      .cs .panel h3 {
+        margin: 0 0 8px;
+        font-size: 17px;
+      }
+      .cs textarea {
+        width: 100%;
+        background: #0f0f15;
+        color: #ddd;
+        border: 1px solid #33333f;
+        border-radius: 8px;
+        font: inherit;
+        padding: 8px;
+        height: 64px;
+        box-sizing: border-box;
+      }
+      .cs .pics {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .cs .pic {
+        border: 1px dashed #33333f;
+        border-radius: 10px;
+        height: 130px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        color: #9a9aa6;
+        font-size: 13px;
+        padding: 8px;
+      }
+      .cs .pic.full {
+        border-style: solid;
+        background: linear-gradient(135deg, #2d3a5a, #151a2c 60%, #3b2c18);
+      }
+      .cs .label {
+        font-size: 13px;
+        margin-bottom: 6px;
+      }
+      @media (max-width: 700px) {
+        .cs nav {
+          display: none;
+        }
+        .cs .grid,
+        .cs .pics {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .cs table td:nth-child(2),
+        .cs table th:nth-child(2) {
+          display: none;
+        }
+      }
+
+      .cs .mono {
+        font:
+          12px ui-monospace,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      .cs .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 6px;
+        min-height: 30px;
+      }
+      .cs .row .r {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+      }
+      .cs .sm {
+        padding: 3px 9px;
+        font-size: 12px;
+        border-radius: 8px;
+      }
+      .cs .cap {
+        color: #9a9aa6;
+        font-size: 12px;
+        margin-top: 6px;
+        overflow-wrap: anywhere;
+      }
+      .cs .amber {
+        border: 1px solid #6b5320;
+        background: #251d0d;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin: 12px 0;
+        color: #f0d49a;
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .cs .amber > span {
+        flex: 1 1 260px;
+        overflow-wrap: anywhere;
+      }
+      .cs .red {
+        border: 1px solid #6b2a2a;
+        background: #2a1414;
+        color: #ffb0b0;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin: 12px 0;
+        overflow-wrap: anywhere;
+      }
+      .cs .green {
+        border: 1px solid #1f5a38;
+        background: #0f2418;
+        color: #8fe8b2;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin: 12px 0;
+        overflow-wrap: anywhere;
+      }
+      .cs .pill.am {
+        background: #3a2c10;
+        color: #f0c46a;
+      }
+      .cs .pill.rd {
+        background: #3a1717;
+        color: #ff9c9c;
+      }
+      .cs .pic.other {
+        border-style: solid;
+        background: linear-gradient(160deg, #5a4a2d, #2c2415 60%, #18303b);
+      }
+      .cs .pic.p2 {
+        border-style: solid;
+        background: linear-gradient(200deg, #3a2d5a, #1c152c 60%, #18383b);
+      }
+      .cs .ask {
+        border: 1px solid #3a3a48;
+        border-radius: 12px;
+        padding: 14px;
+        background: #13131a;
+      }
+      .cs .dim {
+        opacity: 0.5;
+      }
+      .cs h4 {
+        margin: 16px 0 4px;
+        font-size: 13px;
+        color: #7cb7ff;
+        font-weight: 500;
+      }
+      .cs nav {
+        box-sizing: border-box;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">
+          A chosen picture can be saved in a folder other than the game&#39;s pictures folder
+        </div>
+        <h1 class="ux-heading">What does the Steam page say about where its pictures are?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — One line for the folder<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Each picture&#39;s file
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="C"
+            id="ux-tab-C"
+            aria-controls="ux-panel-C"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            C — Nothing here
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — One line for the folder<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">each picture&#39;s own file is only on its page</p>
+          <p class="ux-why">Recommended: one glance tells you which folder to upload from</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="crumb">Images</div>
+              <div class="top">
+                <div>
+                  <h2>Steam</h2>
+                  <p class="lead">The images Steam asks for. 2 of 37 finished.</p>
+                  <p class="lead">Every prompt ends with the style. <a>Style ›</a></p>
+                  <p class="lead">
+                    Chosen pictures are saved in <span class="mono hl">steam/</span>
+                  </p>
+                </div>
+                <div><button>Refresh from the game</button></div>
+              </div>
+              <div class="card">
+                <div>
+                  <div class="muted">Images finished</div>
+                  <div class="big">2<span class="muted" style="font-size: 15px"> / 37</span></div>
+                </div>
+                <div>
+                  <span class="muted">35 images have no chosen take</span>
+                  <button class="hot">Make 4 takes each</button>
+                </div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>IMAGE</th>
+                    <th>PROMPT</th>
+                    <th>SIZE</th>
+                    <th>STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><b>Store header</b><small>steam-header</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>920 × 430</td>
+                    <td><span class="pill ok">chosen</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>Search picture</b><small>steam-small</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>462 × 174</td>
+                    <td><span class="pill ok">chosen</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>Library page</b><small>steam-library-hero</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>3840 × 1240</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>The First Word</b><small>steam-icon-first-word</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>256 × 256</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </main>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Each picture&#39;s file</h2>
+          <p class="ux-cost">a third line in all 37 rows</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="crumb">Images</div>
+              <div class="top">
+                <div>
+                  <h2>Steam</h2>
+                  <p class="lead">The images Steam asks for. 2 of 37 finished.</p>
+                  <p class="lead">Every prompt ends with the style. <a>Style ›</a></p>
+                </div>
+                <div><button>Refresh from the game</button></div>
+              </div>
+              <div class="card">
+                <div>
+                  <div class="muted">Images finished</div>
+                  <div class="big">2<span class="muted" style="font-size: 15px"> / 37</span></div>
+                </div>
+                <div>
+                  <span class="muted">35 images have no chosen take</span>
+                  <button class="hot">Make 4 takes each</button>
+                </div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>IMAGE</th>
+                    <th>PROMPT</th>
+                    <th>SIZE</th>
+                    <th>STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <b>Store header</b><small>steam-header</small
+                      ><small class="hl" style="overflow-wrap: anywhere; margin-top: 4px"
+                        >steam/store/header.png</small
+                      >
+                    </td>
+                    <td>The hooded figure and the child …</td>
+                    <td>920 × 430</td>
+                    <td><span class="pill ok">chosen</span></td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <b>Search picture</b><small>steam-small</small
+                      ><small class="hl" style="overflow-wrap: anywhere; margin-top: 4px"
+                        >steam/store/small.png</small
+                      >
+                    </td>
+                    <td>The hooded figure and the child …</td>
+                    <td>462 × 174</td>
+                    <td><span class="pill ok">chosen</span></td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <b>Library page</b><small>steam-library-hero</small
+                      ><small class="hl" style="overflow-wrap: anywhere; margin-top: 4px"
+                        >steam/library/hero.png</small
+                      >
+                    </td>
+                    <td>The hooded figure and the child …</td>
+                    <td>3840 × 1240</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <b>The First Word</b><small>steam-icon-first-word</small
+                      ><small class="hl" style="overflow-wrap: anywhere; margin-top: 4px"
+                        >steam/achievements/FIRST_WORD_ACHIEVED.png</small
+                      >
+                    </td>
+                    <td>The hooded figure and the child …</td>
+                    <td>256 × 256</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </main>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">C — Nothing here</h2>
+          <p class="ux-cost">you open a picture to learn where it went</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="crumb">Images</div>
+              <div class="top">
+                <div>
+                  <h2>Steam</h2>
+                  <p class="lead">The images Steam asks for. 2 of 37 finished.</p>
+                  <p class="lead">Every prompt ends with the style. <a>Style ›</a></p>
+                </div>
+                <div><button>Refresh from the game</button></div>
+              </div>
+              <div class="card">
+                <div>
+                  <div class="muted">Images finished</div>
+                  <div class="big">2<span class="muted" style="font-size: 15px"> / 37</span></div>
+                </div>
+                <div>
+                  <span class="muted">35 images have no chosen take</span>
+                  <button class="hot">Make 4 takes each</button>
+                </div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>IMAGE</th>
+                    <th>PROMPT</th>
+                    <th>SIZE</th>
+                    <th>STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><b>Store header</b><small>steam-header</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>920 × 430</td>
+                    <td><span class="pill ok">chosen</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>Search picture</b><small>steam-small</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>462 × 174</td>
+                    <td><span class="pill ok">chosen</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>Library page</b><small>steam-library-hero</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>3840 × 1240</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>The First Word</b><small>steam-icon-first-word</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>256 × 256</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </main>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
