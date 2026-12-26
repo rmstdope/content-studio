@@ -15,12 +15,13 @@ import type {
   ImageTakesAnswer,
 } from '../../services/imageTakes'
 import type { ModelsChange } from '../../services/models'
+import type { RefreshImagesResult } from '../../services/refresh'
 import type { ProjectFailure } from '../../services/workspace'
 
 import type { MotionRendererAnswer } from '../../core/motion'
 import { loadMotionModule, type MotionModule } from '../motionModule'
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
-import { fetchStudio, getJson, useStudioMutation } from './core'
+import { fetchStudio, getJson, useRefreshRun, useStudioMutation } from './core'
 import { useTakeAction, type TakeMedium } from './takeHooks'
 
 /**
@@ -897,4 +898,13 @@ export function useMotionRenderer(enabled: boolean): { state: MotionState; retry
       ? { status: 'failed', file: null, message: query.error.message }
       : (query.data ?? { status: 'loading' })
   return { state, retry: () => void query.refetch() }
+}
+
+/** Refreshing a list of no act with the project's `refresh.shared`: see `useRefreshRun`. */
+export function useRefreshImageList(listId: string) {
+  return useRefreshRun<NonNullable<RefreshImagesResult>>(
+    ['refresh-image-list', listId],
+    `/api/images/lists/${encodeURIComponent(listId)}/refresh`,
+    (client) => client.invalidateQueries({ queryKey: ['project'] }),
+  )
 }

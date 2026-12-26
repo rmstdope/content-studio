@@ -226,4 +226,23 @@ describe('the images files in the changes', () => {
     expect(groupChanges(withImages, 'content-studio.json', []).images).toBeNull()
     expect(groupChanges(project, 'content-studio.json', []).images).toBeNull()
   })
+
+  it('counts the list of no act among the images lists (as-pann)', () => {
+    const lists = [{ id: 'steam', title: 'Steam', file: 'tts/steam/images.json' }]
+    const project = ProjectSchema.parse(
+      projectJson({
+        images: {
+          from: { part: 'tts/{part}/images.json', lists },
+          clips: 'pictures',
+          manifest: 'pictures/manifest.json',
+        },
+      }),
+    )
+    const groups = groupChanges(project, 'content-studio.json', [
+      { path: 'tts/steam/images.json', change: 'modified' },
+    ])
+    expect(groups.images?.files.map((f) => [f.path, f.role])).toEqual([
+      ['tts/steam/images.json', 'images'],
+    ])
+  })
 })

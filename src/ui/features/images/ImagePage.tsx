@@ -20,7 +20,7 @@ import {
 import { imageJobTabs, type ImageJob } from '../../imageJobs'
 import { shortTitle } from '../../format'
 import { off } from '../../off'
-import { outOfDatePieces, WAIT_FOR_CHANGE, type ActStyleNames } from '../../imagesText'
+import { listName, outOfDatePieces, WAIT_FOR_CHANGE, type ActStyleNames } from '../../imagesText'
 import { Pieces } from '../../components/Pieces'
 import { pagerFor } from '../../pager'
 import { routeHref } from '../../route'
@@ -162,6 +162,7 @@ export function ImagePage({
       (patchesView.patches.some((p) => p.making.length > 0) || !!patchesView.remake.press?.running),
     chosen,
     ...(effectsOn !== null && { effectsOn }),
+    ...(act.ownList && { ownList: true }),
   })
   const save = useSetImageWords(row.id)
   const compare = useImageCompare(row.id)
@@ -195,9 +196,7 @@ export function ImagePage({
           <>
             <span className="crumbs">
               <a href={routeHref({ view: 'images', page: null })}>Images</a> ›{' '}
-              <a href={routeHref({ view: 'images', page: 'act', part: act.id })}>
-                {shortTitle(act.title)}
-              </a>
+              <a href={routeHref({ view: 'images', page: 'act', part: act.id })}>{listName(act)}</a>
             </span>
             <h1 tabIndex={-1}>{row.title}</h1>
             <span className="mono muted">{row.id}</span>
@@ -275,6 +274,7 @@ export function ImagePage({
       <PutLine imageId={row.id} {...put} />
       <Job job="make" open={job}>
         <TakesSection
+          ownList={act.ownList}
           onShowHistory={() => {
             setJob('fine-tune')
             setHistoryAsked(row.id)
@@ -335,6 +335,7 @@ export function ImagePage({
       <Job job="fine-tune" open={job}>
         <FineTunePanel
           key={`fine-tune-${row.id}`}
+          ownList={act.ownList}
           row={row}
           actName={shortTitle(act.title)}
           actNameOf={actName}
@@ -346,26 +347,31 @@ export function ImagePage({
           }}
         />
       </Job>
-      <Job job="patches" open={job}>
-        <GamePatchesPanel
-          key={`patches-${row.id}`}
-          row={row}
-          focusRemake={focusRemake === row.id}
-          onFocused={() => setFocusRemake(null)}
-        />
-      </Job>
-      <Job job="areas" open={job}>
-        <NamedAreasPanel key={`areas-${row.id}`} row={row} />
-      </Job>
-      <Job job="movement" open={job}>
-        <MovementPanel
-          key={`movement-${row.id}`}
-          row={row}
-          chosen={chosen}
-          onGoToMake={() => setJob('make')}
-          onEffectsOn={setEffectsOn}
-        />
-      </Job>
+      {/* A list of no act has nothing that only matters inside the game. */}
+      {!act.ownList && (
+        <>
+          <Job job="patches" open={job}>
+            <GamePatchesPanel
+              key={`patches-${row.id}`}
+              row={row}
+              focusRemake={focusRemake === row.id}
+              onFocused={() => setFocusRemake(null)}
+            />
+          </Job>
+          <Job job="areas" open={job}>
+            <NamedAreasPanel key={`areas-${row.id}`} row={row} />
+          </Job>
+          <Job job="movement" open={job}>
+            <MovementPanel
+              key={`movement-${row.id}`}
+              row={row}
+              chosen={chosen}
+              onGoToMake={() => setJob('make')}
+              onEffectsOn={setEffectsOn}
+            />
+          </Job>
+        </>
+      )}
     </ImageBusyProvider>
   )
 }

@@ -109,7 +109,10 @@ the others are changed on Setup, on Characters or here in the file.
     "manifest": "audio/music/manifest.json"
   },
   "images": {
-    "from": { "part": "tts/{part}/images.json" },
+    "from": {
+      "part": "tts/{part}/images.json",
+      "lists": [{ "id": "steam", "title": "Steam", "file": "tts/steam/images.json" }]
+    },
     "takeSize": { "longSide": 1920 },
     "model": "klein",
     "motion": "web/src/motion.ts",
@@ -147,7 +150,7 @@ the others are changed on Setup, on Characters or here in the file.
 | `music`, `images`, `effects`, `scenes` | The other sections, one per kind of content. Each is optional.                               | none     |
 
 `refresh.part` writes one part's lists, of every kind; `{part}` in it is replaced by the part's id.
-`refresh.shared` writes every list that belongs to no part: the stingers and the sound effects
+`refresh.shared` writes every list that belongs to no part: the images of no part, the stingers and the sound effects
 alike, so a game with two extractors for them runs both in this one command. The studio runs one of them, in the project root, only
 when you press **Refresh** on a page that shows a list it writes, and never otherwise.
 
@@ -211,12 +214,20 @@ effects and scenes are the same in every language, so their paths never do.
 | Field               | What it is                                                                                             | Default  |
 | ------------------- | ------------------------------------------------------------------------------------------------------ | -------- |
 | `from.part`         | Each part's images. An image several parts list is one image.                                          | required |
+| `from.lists`        | Lists of images of no part (`id`, `title`, `file`), each on a page of its own (below).                 | none     |
 | `model`             | The image model takes are made with: `klein`, `z-image-turbo` or `qwen-image`; a take can use another. | `klein`  |
 | `takeSize.longSide` | The longer side new takes are painted at, in pixels (256 to 2048). Takes already made keep their size. | `1024`   |
 | `motion`            | The game's motion renderer, a module in the project (see below). Read only.                            | none     |
 | `clips`, `manifest` | Where the chosen pictures go, one `<id>.png` each, and a chosen patch's `<id>.<patch>.png` beside it.  | required |
 
 The look every image shares is the studio's own, in the images edits (below).
+
+**Lists of no part.** `from.lists` names pictures that belong to no act, such as a shop's art:
+`[{ "id": "steam", "title": "Steam", "file": "tts/steam/images.json" }]`. `id` is a slug that no
+part has, `title` is the name of the list's page, and `file` (no `{part}` and no `{language}`) is a
+list in the same form as a part's images, written by `refresh.shared`. No part's style addition is
+added to these images, and any `patches` and `areas` they list are ignored. An image in such a list
+and in any other list is a clash: it is made and chosen from neither until the game lists it once.
 
 **The motion renderer.** `motion` is a path inside the project to a TypeScript or JavaScript module
 that the studio bundles in memory (with what it imports, all inside the project) and runs in the

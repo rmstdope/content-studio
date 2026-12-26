@@ -115,6 +115,7 @@ const ASKS_NOTHING = [
   'POST /api/music/lists/:id/batch/close',
   'POST /api/music/lists/:id/stop',
   'POST /api/music/stingers/refresh',
+  'POST /api/images/lists/:id/refresh',
 ]
 
 describe('no clip is deleted through the MCP unconfirmed', () => {

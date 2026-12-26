@@ -540,6 +540,34 @@
               "minLength": 1,
               "title": "Images",
               "description": "Each part's images."
+            },
+            "lists": {
+              "title": "Lists of no part",
+              "description": "Lists of images that belong to no part, each on a page of its own.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "file": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "file"
+                ],
+                "additionalProperties": false
+              }
             }
           },
           "required": [

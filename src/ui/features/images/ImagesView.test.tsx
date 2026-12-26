@@ -79,6 +79,8 @@ interface Options {
   style?: ImageStyle | null
   editsInvalid?: boolean
   actTwo?: 'missing' | 'empty'
+  /** The list of no act the project names "Steam" (as-pann): its images, or why it has none. */
+  steam?: (typeof inn)[] | 'missing' | 'invalid'
   /** The patches the game asks for on the inn. */
   patches?: GamePatch[]
   /** The named areas the game wants placed on the inn. */
@@ -130,6 +132,20 @@ function summary(options: Options = {}): ProjectSummary {
             : { status: 'missing' },
         canRefresh: false,
       },
+      ...(options.steam
+        ? [
+            {
+              id: 'steam',
+              title: 'Steam',
+              file: 'steam.json',
+              state: Array.isArray(options.steam)
+                ? ({ status: 'ok', images: options.steam } as const)
+                : ({ status: options.steam } as const),
+              canRefresh: true,
+              ownList: true,
+            },
+          ]
+        : []),
     ],
     editsFile: 'content-studio/images/edits.json',
     editsInvalid: options.editsInvalid,
@@ -2020,5 +2036,97 @@ describe('the line while a fine-tune is put in the game (as-bypv)', () => {
   it('is not there when nothing is being put in', () => {
     const page = open({})
     expect(page.querySelector('.put-line')).toBeNull()
+  })
+})
+
+describe('a list of no act (as-pann)', () => {
+  const header = { ...inn, id: 'steam-header', title: 'Store header', width: 920, height: 430 }
+  const small = { ...barn, id: 'steam-small', title: 'Search picture' }
+  const list: ImagesRoute = { view: 'images', page: 'act', part: 'steam' }
+  const picture: ImagesRoute = { view: 'images', page: 'image', image: 'steam-header' }
+  const lead = (page: HTMLElement) =>
+    [...page.querySelectorAll('.page-header .muted')].map((n) => text(n))
+  const open = (options: Options) => render(list, summary(options))
+
+  it('has the list’s name, the two lines, the refresh and the table of an act’s page', async () => {
+    const page = open({ steam: [header, small] })
+    expect(text(page.querySelector('.crumbs'))).toBe('Images')
+    expect(text(page.querySelector('h1'))).toBe('Steam')
+    expect(lead(page)).toEqual(['The images Steam asks for. 0 of 2 finished.'])
+    expect(text(page.querySelector('.images-style-line'))).toBe(
+      'Every prompt ends with the style. Style ›',
+    )
+    expect([...page.querySelectorAll('th')].map((th) => th.textContent)).toEqual([
+      'Image',
+      'Prompt',
+      'Size',
+      'Status',
+    ])
+    expect(text(page.querySelector('tbody tr'))).toContain('Store headersteam-header')
+    expect(page.querySelector('[aria-label="Images finished"]')).toBeTruthy()
+    act(() => button(page, 'Refresh from the game').click())
+    await flush()
+    expect(sent.map((c) => [c.method, c.path])).toContainEqual([
+      'POST',
+      '/api/images/lists/steam/refresh',
+    ])
+  })
+
+  it('says it is not listed yet, cannot be read, or asks for none', () => {
+    const missing = open({ steam: 'missing' })
+    expect(lead(missing)).toEqual(['The images Steam asks for.'])
+    expect(missing.querySelector('.images-style-line')).toBeNull()
+    expect(missing.querySelector('[aria-label="Images finished"]')).toBeNull()
+    expect(text(missing.querySelector('.music-notice'))).toBe(
+      'The game has not listed the images for Steam yet. Refresh from the game.',
+    )
+    const invalid = open({ steam: 'invalid' })
+    expect(text(invalid.querySelector('.music-notice'))).toBe(
+      'The list of images for Steam cannot be read; see the problems above.',
+    )
+    const none = open({ steam: [] })
+    expect(lead(none)).toEqual(['The images Steam asks for. 0 of 0 finished.'])
+    expect(none.querySelector('.images-style-line')).toBeNull()
+    expect(text(none.querySelector('.music-notice'))).toBe('The game asks for no images for Steam.')
+  })
+
+  it('dims an image an act also lists on both pages, and on its own page says why', () => {
+    const line =
+      'The game lists this image in Act I and in Steam; an image belongs to an act or to a list of its own, not both. Fix it in the game, then Refresh from the game.'
+    for (const part of ['act1', 'steam']) {
+      const page = render({ view: 'images', page: 'act', part }, summary({ steam: [inn] }))
+      const row = page.querySelector('tr.images-row-off')!
+      expect(text(row.querySelector('.adopt-error'))).toBe(line)
+      expect(text(row.querySelector('.chip'))).toBe('lists disagree')
+    }
+    const own = render(
+      { view: 'images', page: 'image', image: 'inn', from: 'steam' },
+      summary({ steam: [inn] }),
+    )
+    expect(text(own.querySelector('.notice'))).toBe(line)
+    expect(text(own.querySelector('.crumbs'))).toBe('Images › Steam')
+  })
+
+  it('has a picture page with Make and Fine-tune only, no act style, and a Chosen panel', () => {
+    const page = render(
+      picture,
+      summary({ steam: [header, small] }),
+      {},
+      null,
+      false,
+      undefined,
+      (client) => client.setQueryData(['image-takes', 'steam-header'], noTakes),
+    )
+    expect(text(page.querySelector('.crumbs'))).toBe('Images › Steam')
+    expect(page.textContent).toContain('1 of 2')
+    expect([...page.querySelectorAll('[role="tab"]')].map((tab) => text(tab))).toEqual([
+      'MakeNo take chosen1',
+      'Fine-tune2',
+    ])
+    expect(page.textContent).not.toContain('style to this image')
+    expect(page.textContent).not.toContain('In the game')
+    expect(page.textContent).toContain('Chosen')
+    expect(page.textContent).toContain('No picture yet')
+    expect(page.textContent).toContain('Choose a take to finish it.')
   })
 })

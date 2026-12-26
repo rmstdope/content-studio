@@ -202,6 +202,7 @@ function changedOver(
  * game gets.
  */
 export function TakesSection({
+  ownList,
   row,
   prompt,
   saveWords,
@@ -214,6 +215,8 @@ export function TakesSection({
   row: ImageRow
   /** The images that can be copied from, by act (`copySources`); none when no other has a picture. */
   copyGroups?: CopyGroup[]
+  /** The image is of a list of no act: the chosen picture's panel does not speak of the game. */
+  ownList?: true
   prompt?: ReactNode
   /** Sees the prompt's words saved: whether they were, or null with nothing to save. */
   saveWords?: () => Promise<boolean> | null
@@ -883,6 +886,7 @@ export function TakesSection({
                   row={row}
                   chosen={chosenOf(!unread, chosen ?? null)}
                   inGameWithoutTake={ready.inGameWithoutTake}
+                  ownList={ownList}
                   heading={leftHeading}
                   opener={unchooseButton}
                   unchoosing={unchoose.isPending || open}
@@ -1110,7 +1114,9 @@ function LeftSide({
   id,
   lookError,
   showing,
+  ownList,
 }: {
+  ownList?: true
   row: ImageRow
   chosen: Chosen<ImageTakeView>
   /** The take in the game whose picture the studio has lost, the game still having its copy. */
@@ -1130,7 +1136,7 @@ function LeftSide({
 }) {
   const label = (
     <span className="lbl" ref={heading} tabIndex={-1}>
-      In the game
+      {ownList ? 'Chosen' : 'In the game'}
     </span>
   )
   // The lock cannot be read: nothing is claimed about which take the game shows.
@@ -1219,7 +1225,11 @@ function LeftSide({
         )}
         <div className="image-notes">
           <span className="mono muted small">{row.gameFile.file}</span>
-          <span className="faint small">Choose a take and the game shows it instead.</span>
+          <span className="faint small">
+            {ownList
+              ? 'Choose a take to replace it.'
+              : 'Choose a take and the game shows it instead.'}
+          </span>
         </div>
       </>
     )
@@ -1227,7 +1237,11 @@ function LeftSide({
   return (
     <>
       <div className="take-row">{label}</div>
-      <EmptyFrame title="No picture yet" hint="Choose a take and the game shows it." {...size} />
+      <EmptyFrame
+        title="No picture yet"
+        hint={ownList ? 'Choose a take to finish it.' : 'Choose a take and the game shows it.'}
+        {...size}
+      />
     </>
   )
 }

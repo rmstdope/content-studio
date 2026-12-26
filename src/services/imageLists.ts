@@ -415,19 +415,25 @@ async function summaryNow(
 ): Promise<ImagesSummary | null> {
   const { images } = project
   if (!images) return null
-  const lists = []
-  for (const part of project.parts) {
-    const file = partPathFor(images.from.part, part.id)
-    const read = await readResource(root, file, ImageListSchema, problems)
-    const state: ImageListState =
-      read === 'missing' || read === 'invalid' ? { status: read } : { status: 'ok', images: read }
-    lists.push({
+  const sources = [
+    ...project.parts.map((part) => ({
       id: part.id,
       title: part.title,
-      file,
-      state,
+      file: partPathFor(images.from.part, part.id),
       canRefresh: Boolean(project.refresh?.part),
-    })
+    })),
+    ...(images.from.lists ?? []).map((list) => ({
+      ...list,
+      canRefresh: Boolean(project.refresh?.shared),
+      ownList: true,
+    })),
+  ]
+  const lists = []
+  for (const source of sources) {
+    const read = await readResource(root, source.file, ImageListSchema, problems)
+    const state: ImageListState =
+      read === 'missing' || read === 'invalid' ? { status: read } : { status: 'ok', images: read }
+    lists.push({ ...source, state })
   }
   const edits = await readImageEdits(root)
   problems.push(...edits.problems)

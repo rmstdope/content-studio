@@ -1,3 +1,4 @@
+import { listName } from './imagesText'
 import { imagesDone } from '../core/images'
 import { tracksDone } from '../core/musicChoose'
 import type { PartSummary, ProjectSummary } from '../core/summary'
@@ -124,7 +125,7 @@ export function imagesCount(images: ProjectSummary['images']): WorkspaceCount | 
       all += d.total
       readable++
     } else {
-      leftOut.push(`${shortTitle(act.title)} left out: ${unreadable(act.state)}`)
+      leftOut.push(`${listName(act)} left out: ${unreadable(act.state)}`)
     }
   }
   return total(

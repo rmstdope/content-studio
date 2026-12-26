@@ -98,9 +98,13 @@ function makeLabel(count: number): string {
 }
 
 /** The caption under the big picture: which picture is in the game, and which fine-tune is over it. */
-function stageCaption(picture: FineTunesView['picture'], over: number | null): string {
+function stageCaption(
+  picture: FineTunesView['picture'],
+  over: number | null,
+  ownList: boolean,
+): string {
   const base = picture.kind === 'take' ? `Take ${picture.n}` : "the game's own image"
-  return `In the game · ${base}${over === null ? '' : `, with Fine-tune ${over} over it`}`
+  return `${ownList ? 'Chosen' : 'In the game'} · ${base}${over === null ? '' : `, with Fine-tune ${over} over it`}`
 }
 
 /** A fine-tune laid over the picture it was made from, as a card's picture. */
@@ -188,6 +192,7 @@ function CameAccepted({
  * take, chosen. C, D, S, Z and the arrows act anywhere on the page while the tab is open.
  */
 export function FineTunePanel({
+  ownList,
   row,
   actName = 'the act',
   actNameOf = () => null,
@@ -196,6 +201,8 @@ export function FineTunePanel({
   historyAsked = false,
   onHistoryAsked,
 }: {
+  /** The image is of a list of no act: its picture is "Chosen", not "In the game". */
+  ownList?: true
   /** Make's link asked for History to be open; `onHistoryAsked` says it is. */
   historyAsked?: boolean
   onHistoryAsked?: () => void
@@ -913,7 +920,7 @@ export function FineTunePanel({
         ) : (
           <div className="fine-bar">
             <span className="fine-caption">
-              {stageCaption(picture, overlaid?.n ?? null)}
+              {stageCaption(picture, overlaid?.n ?? null, !!ownList)}
               {overlaid?.isNew && <span className="chip chip-new">new</span>}
               {overlaid?.changed && <ChangeNote change={overlaid.changed} />}
             </span>

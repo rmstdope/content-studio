@@ -104,6 +104,10 @@ export function projectPaths(project: Project, projectPath: string): ProjectPath
             normal(partPathFor(images.from.part, part.id)),
             'images',
           ]),
+          ...(images.from.lists ?? []).map((list): [string, ImagesFileRole] => [
+            normal(list.file),
+            'images',
+          ]),
           [IMAGES_EDITS_FILE, 'edits'],
           [IMAGES_LOCK_FILE, 'lock'],
           [normal(images.manifest), 'manifest'],

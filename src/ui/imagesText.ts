@@ -1,7 +1,7 @@
 import {
   namedChanges,
   type ActStyleNames,
-  type ConflictKind,
+  type ImageConflict,
   type ImageStatus,
   type ImagesSummary,
   type MissingParts,
@@ -9,6 +9,7 @@ import {
 export type { ActStyleNames }
 import { listPieces, type Change, type Piece } from '../core/whatChanged'
 import type { OnTopQuestion, SetAsideAsk, SetAsideQuestion } from '../core/imagePatches'
+import { shortTitle } from './format'
 import type { ImagesRoute } from './route'
 
 /** What an image's status chip says; the lock being unreadable says "not known", as music's and effects' do. */
@@ -20,9 +21,22 @@ export const IMAGE_STATUS_LABEL: Record<ImageStatus, string> = {
   unknown: 'not known',
 }
 
-/** The line under an act's heading: how many of its images are finished. */
-export function finishedLine(name: string, total: number, finished: number | null): string {
-  const lead = `The images the game asks for in ${name}.`
+/** What a page of images is called: an act's short name; a list of no act, as the game names it. */
+export function listName(list: { title: string; ownList?: true }): string {
+  return list.ownList ? list.title : shortTitle(list.title)
+}
+
+/**
+ * The line under the heading of an act, or of a list of no act (`ownList`): how many of its images
+ * are finished; without a count while that is not known.
+ */
+export function finishedLine(
+  name: string,
+  total: number,
+  finished: number | null,
+  ownList = false,
+): string {
+  const lead = ownList ? `The images ${name} asks for.` : `The images the game asks for in ${name}.`
   return finished === null ? lead : `${lead} ${finished} of ${total} finished.`
 }
 
@@ -115,8 +129,15 @@ export function undoAcceptFailedText(why: string): string {
   return `It could not be put back out of date: ${sentence(why)}`
 }
 
-/** What an image whose lists disagree says: which acts, and about what. */
-export function disagreeText(acts: string[], differs: ConflictKind[]): string {
+/**
+ * What an image whose lists disagree says: which acts, and about what; or, where a list of no act
+ * holds it besides another, that it belongs to one of them only.
+ */
+export function disagreeText({ acts: lists, differs, apart }: ImageConflict): string {
+  const acts = lists.map(listName)
+  if (apart) {
+    return `The game lists this image ${joined(acts.map((name) => `in ${name}`))}; an image belongs to an act or to a list of its own, not both. Fix it in the game, then Refresh from the game.`
+  }
   const about = joined(differs)
   return `The game's lists disagree about this image: ${joined(acts)} give it different ${about}. Fix them in the game, then Refresh from the game.`
 }

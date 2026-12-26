@@ -55,6 +55,7 @@ import {
   setAsideTitle,
   unshownSentence,
 } from './imagesText'
+import type { ConflictKind, ImageConflict } from '../core/images'
 import { piecesText, type Change, type Piece } from '../core/whatChanged'
 import type { SetAsideQuestion } from '../core/imagePatches'
 import { parseRoute, routeHref } from './route'
@@ -269,17 +270,24 @@ describe('the words of an image several acts list', () => {
       `${lead}the act style${values}`,
     )
   })
+  /** An image Act I and Act III (and `more`) list differently. */
+  const clash = (differs: ConflictKind[], ...more: string[]): ImageConflict => ({
+    id: 'inn',
+    title: 'Inn',
+    acts: ['Act I: One', 'Act III: Three', ...more].map((title) => ({ id: title, title })),
+    differs,
+  })
   it('says what the lists disagree about', () => {
-    expect(disagreeText(['Act I', 'Act III'], ['words'])).toBe(
+    expect(disagreeText(clash(['words']))).toBe(
       "The game's lists disagree about this image: Act I and Act III give it different words. Fix them in the game, then Refresh from the game.",
     )
-    expect(disagreeText(['Act I', 'Act III', 'Act V'], ['words', 'sizes'])).toContain(
+    expect(disagreeText(clash(['words', 'sizes'], 'Act V: End'))).toContain(
       'Act I, Act III and Act V give it different words and sizes.',
     )
-    expect(disagreeText(['Act I', 'Act III'], ['names'])).toContain('give it different names.')
+    expect(disagreeText(clash(['names']))).toContain('give it different names.')
   })
   it('says named areas among the things the lists disagree about', () => {
-    expect(disagreeText(['Act I', 'Act III'], ['words', 'named areas'])).toContain(
+    expect(disagreeText(clash(['words', 'named areas']))).toContain(
       'give it different words and named areas.',
     )
   })
