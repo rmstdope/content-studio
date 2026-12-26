@@ -368,6 +368,12 @@ describe('making fine-tunes', () => {
     })
   })
 
+  it('says the same of a picture that is there but cannot be read (as-wg6u)', async () => {
+    const { file, tunes, root } = setup()
+    writeFileSync(join(root, 'content-studio/cache/image-takes/inn/3.png'), 'not a picture')
+    expect(await tunes.view(file, 'inn')).toMatchObject({ picture: { kind: 'none', lostTake: 3 } })
+  })
+
   it('refuses a mark outside the picture and a model that is not here', async () => {
     const { file, tunes } = setup({ here: { 'qwen-edit': false } })
     expect(
