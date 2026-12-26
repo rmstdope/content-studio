@@ -416,6 +416,32 @@ describe('comparing takes', () => {
     expect(s.right()).toBe('Take 1')
   })
 
+  it('takes the focus along from the clicked take, so only one take has a ring (as-glet)', async () => {
+    const s = await show(view({ takes: [take(1, { chosen: true }), take(2), take(3), take(4)] }), {
+      chosenTake: 1,
+      status: 'chosen',
+    })
+    const thumbs = () => [...s.container.querySelectorAll<HTMLButtonElement>('[data-strip] button')]
+    await act(async () => {
+      thumbs()[0]!.focus()
+      thumbs()[0]!.click()
+    })
+    await s.key('ArrowRight', thumbs()[0]!)
+    expect(s.right()).toBe('Take 3')
+    expect(document.activeElement).toBe(thumbs()[1]!)
+    await s.key('ArrowLeft', thumbs()[1]!)
+    expect(document.activeElement).toBe(thumbs()[0]!)
+  })
+
+  it('leaves the focus where it is when it is not on a take (as-glet)', async () => {
+    const s = await show(view({ takes: three }))
+    const button = s.button('Choose') as HTMLButtonElement
+    button.focus()
+    await s.key('ArrowLeft', button)
+    expect(s.right()).toBe('Take 2')
+    expect(document.activeElement).toBe(button)
+  })
+
   it('leaves the arrow keys to the count menu', async () => {
     const s = await show(view({ takes: three }))
     await s.key('ArrowLeft', s.container.querySelector('select')!)
@@ -2754,6 +2780,19 @@ describe('the Make tab’s picture in full screen (as-zz1t)', () => {
     await screen.press('Escape')
     expect(screen.overlay()).toBeNull()
     expect(s.right()).toBe('Take 2')
+  })
+
+  it('leaves the focus on the take stepped to there, once closed (as-glet)', async () => {
+    const s = await show(view({ takes: three }))
+    const thumbs = () => [...s.container.querySelectorAll<HTMLButtonElement>('[data-strip] button')]
+    await act(async () => {
+      thumbs()[2]!.focus()
+      thumbs()[2]!.click()
+    })
+    const screen = await full()
+    await screen.press('ArrowLeft')
+    await screen.press('f')
+    expect(document.activeElement).toBe(thumbs()[1]!)
   })
 
   it('shows the model’s version when the tab does', async () => {
