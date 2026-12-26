@@ -897,7 +897,9 @@ for putting it back. A part with no cleaned lines has no record.
 the voices ruled out, every take not chosen, notes on lines, what Whisper heard, and your own
 settings (`cache/settings.json`: how much you have paid Fish, which sets how many requests it takes
 at once, and how long takes fade when played in the studio), what paid recordings cost
-(`cache/spending.json`) and how long image takes took on this computer (`cache/take-times.json`).
+(`cache/spending.json`), how long image takes took on this computer (`cache/take-times.json`) and which
+take pictures have a worn edge to cut off (`cache/worn-rims.json`, so opening the project need not
+look at every picture again).
 None of it is the game's. The cache
 keeps no copy of the image style: the style is the studio's own, so there is no game style to
 compare it with. Deleting the
