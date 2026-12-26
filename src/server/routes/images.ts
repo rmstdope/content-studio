@@ -228,8 +228,8 @@ export function imagesRoutes(c: RouteContext) {
         const body = LayOnBody.safeParse(await request.json().catch(() => null))
         if (!body.success) return badBody(LayOnBody, body.error)
         // It would change the image being put in, too.
-        const wait = waits(imageFineTunes.puttingAny(projectFile))
-        if (wait) return Response.json(wait, { status: 409 })
+        const going = imageFineTunes.puttingAny(projectFile)
+        if (going) return Response.json(await waits(going.id, going.n), { status: 409 })
         return imageAnswer(await imageTakes.layOn(projectFile, body.data))
       }),
     },
