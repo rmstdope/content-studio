@@ -1,3 +1,4 @@
+import { openingAnswer } from '../../../../test/openingAnswer'
 import { afterAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { LINE, unreached } from '../../../../test/studioStopped'
@@ -36,12 +37,10 @@ async function setUp(saved: number, options: { failWith?: string; unreadable?: b
       server.saved = seconds
       return Response.json({ ok: true })
     }
-    if (options.unreadable)
-      return Response.json({ ok: false, file: 'content-studio.json', problems: [] })
-    return Response.json({
-      ok: true,
-      summary: { takeFade: server.saved, projectFile: 'content-studio.json' },
-    })
+    const project = options.unreadable
+      ? { ok: false, file: 'content-studio.json', problems: [] }
+      : { ok: true, summary: { takeFade: server.saved, projectFile: 'content-studio.json' } }
+    return url === '/api/project/opening' ? openingAnswer(project) : Response.json(project)
   }) as unknown as typeof fetch
   const container = document.createElement('div')
   document.body.append(container)

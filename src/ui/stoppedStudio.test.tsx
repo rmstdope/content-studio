@@ -26,7 +26,7 @@ async function render(node: ReturnType<typeof createElement>) {
     root.render(createElement(QueryClientProvider, { client }, node))
     await new Promise((r) => setTimeout(r, 50))
   })
-  for (let i = 0; i < 10 && container.textContent === 'Opening project…'; i++)
+  for (let i = 0; i < 10 && container.textContent === ''; i++)
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50))
     })

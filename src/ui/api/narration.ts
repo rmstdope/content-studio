@@ -1,4 +1,5 @@
 import type { AuditionSession } from '../../core/audition'
+import { OpeningFailed, readOpening } from './openingProject'
 import { useClearedStoppedLines } from '../studioStopped'
 import type { FreedResult } from '../../services/elevenVoices'
 import {
@@ -82,7 +83,18 @@ type Viewed = Extract<SessionView, { ok: true }> & { audition: AuditionText }
 
 /** The project summary, or the problems with the project file. Refetched when the window regains focus. */
 export function useProject() {
-  return useQuery({ queryKey: ['project'], queryFn: () => getJson<LoadResult>('/api/project') })
+  const client = useQueryClient()
+  // Nothing read yet: the opening, which says how far it is. A failed step stays on screen until
+  // Try again, so coming back to the window does not start it over.
+  const again = (query: { state: { error: Error | null } }) =>
+    !(query.state.error instanceof OpeningFailed)
+  return useQuery({
+    queryKey: ['project'],
+    queryFn: () =>
+      client.getQueryData(['project']) ? getJson<LoadResult>('/api/project') : readOpening(client),
+    refetchOnWindowFocus: again,
+    refetchOnReconnect: again,
+  })
 }
 
 /** How far each act's narration is in a language, as the server answers it. */

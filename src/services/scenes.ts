@@ -60,11 +60,14 @@ export async function readScenes(
   project: Project,
   known: { music: MusicSummary | null; effects: EffectsSummary | null },
   problems: Problem[],
+  /** Told before each act is read, with the acts read so far. */
+  onAct: (done: number) => void = () => {},
 ): Promise<ScenesSummary | null> {
   const { scenes } = project
   if (!scenes) return null
   const acts = []
-  for (const part of project.parts) {
+  for (const [done, part] of project.parts.entries()) {
+    onAct(done)
     const mixFile = partPathFor(scenes.mix, part.id)
     acts.push({
       mixFile,
@@ -76,6 +79,7 @@ export async function readScenes(
       loudness: await readMeasures(root, part.id, problems),
     })
   }
+  onAct(project.parts.length)
   return summarizeScenes({
     acts,
     effects: known.effects,

@@ -401,9 +401,11 @@ export async function readImages(
   upscalerDir: string = UPSCALER_DIR,
   /** An entry about to be written to the lock: the images read as they will once it is there. */
   publishing?: { id: string; entry: ChosenEntry },
+  /** Told before each act's images are read, with the acts read so far. */
+  onAct: (done: number) => void = () => {},
 ): Promise<ImagesSummary | null> {
   const summary = await readThroughRecuts(root, (recuts) =>
-    summaryNow(root, project, problems, upscalerDir, recuts, publishing),
+    summaryNow(root, project, problems, upscalerDir, recuts, publishing, onAct),
   )
   // Reading may have looked at pictures for a worn rim: kept, so the next start need not.
   await saveRims(root)
@@ -442,6 +444,11 @@ async function readPlaces(
   return { clips: images.clips, manifest: images.manifest, listed, listedFiles, disk }
 }
 
+/** Adds what was read of one list to what was read of those before it, record by record. */
+function addTo<T extends { [K in keyof T]: object }>(all: T, one: T): void {
+  for (const key in all) Object.assign(all[key], one[key])
+}
+
 /** `readImages`, told which takes are being cut or kept while it reads. */
 async function summaryNow(
   root: string,
@@ -450,6 +457,7 @@ async function summaryNow(
   upscalerDir: string,
   recuts: ReadonlyMap<string, number>,
   publishing: { id: string; entry: ChosenEntry } | undefined,
+  onAct: (done: number) => void,
 ): Promise<ImagesSummary | null> {
   const { images } = project
   if (!images) return null
@@ -466,13 +474,7 @@ async function summaryNow(
       ownList: true,
     })),
   ]
-  const lists = []
-  for (const source of sources) {
-    const read = await readResource(root, source.file, ImageListSchema, problems)
-    const state: ImageListState =
-      read === 'missing' || read === 'invalid' ? { status: read } : { status: 'ok', images: read }
-    lists.push({ ...source, state })
-  }
+  onAct(0)
   const edits = await readImageEdits(root)
   problems.push(...edits.problems)
   const lock = await readResource(root, IMAGES_LOCK_FILE, ImageLockSchema, problems)
@@ -481,43 +483,70 @@ async function summaryNow(
   if (publishing && chosen.read) {
     chosen.entries = { ...chosen.entries, [publishing.id]: publishing.entry }
   }
+  const upscalerMissing = ([2, 4] as const).filter((f) => missingUpscaler(upscalerDir, f) !== null)
+  const withBoxes = new Set(
+    Object.entries(edits.edits.images).flatMap(([id, edit]) =>
+      edit.takeAreas || edit.areas || Object.values(edit.effects ?? {}).some((e) => e.spot)
+        ? [id]
+        : [],
+    ),
+  )
+  const lists = []
   const gameFiles: Record<string, boolean> = {}
-  for (const list of lists) {
-    if (list.state.status !== 'ok') continue
-    for (const image of list.state.images) {
+  const patchLost: Record<string, string[]> = {}
+  const letterings: Awaited<ReturnType<typeof readLetterings>> = {}
+  const takes: Awaited<ReturnType<typeof readTakeLooks>> = {
+    looks: {},
+    chosenCut: {},
+    waiting: {},
+    gone: {},
+    chosenGone: {},
+  }
+  const choices: Awaited<ReturnType<typeof readPatchChoices>> = {
+    patchChoices: {},
+    patchChoice: {},
+    patchCarries: {},
+    patchAreas: {},
+    patchPainted: {},
+    imageTakes: {},
+    takeSizes: {},
+  }
+  // One list at a time, all there is to read of its images, so an act counts once it is loaded.
+  for (const [index, source] of sources.entries()) {
+    if (index && index <= project.parts.length) onAct(index)
+    const read = await readResource(root, source.file, ImageListSchema, problems)
+    const state: ImageListState =
+      read === 'missing' || read === 'invalid' ? { status: read } : { status: 'ok', images: read }
+    lists.push({ ...source, state })
+    if (state.status !== 'ok') continue
+    const listed = state.images
+    for (const image of listed) {
       if (image.file) gameFiles[image.id] = (await gameFilePath(root, image.file)) !== null
     }
+    if (chosen.read) {
+      Object.assign(patchLost, await readPatchLost(root, images.manifest, listed, chosen.entries))
+    }
+    // The list's pictures with no answer yet, side by side, so it is not one thread's wait.
+    await lookAhead(
+      root,
+      listed.map((image) => image.id),
+    )
+    const looked = await readTakeLooks(root, listed, chosen, upscalerMissing, recuts)
+    addTo(takes, looked)
+    const now = asRecut(chosen, looked.chosenCut, recuts)
+    addTo(choices, await readPatchChoices(root, listed, withBoxes, now.read ? now.entries : {}))
+    Object.assign(letterings, await readLetterings(root, listed))
   }
+  onAct(project.parts.length)
   const styleLook = styleLookOf(edits)
-  const listed = lists.flatMap((list) => (list.state.status === 'ok' ? list.state.images : []))
-  const patchLost = chosen.read
-    ? await readPatchLost(root, images.manifest, listed, chosen.entries)
-    : {}
-  const upscalerMissing = ([2, 4] as const).filter((f) => missingUpscaler(upscalerDir, f) !== null)
-  await lookAhead(
-    root,
-    listed.map((image) => image.id),
-  )
-  const takes = await readTakeLooks(root, listed, chosen, upscalerMissing, recuts)
   const now = asRecut(chosen, takes.chosenCut, recuts)
   const places = await readPlaces(root, images, lists, now)
   const summary = summarizeImages({
     ...(places && { places }),
-    ...(await readPatchChoices(
-      root,
-      listed,
-      new Set(
-        Object.entries(edits.edits.images).flatMap(([id, edit]) =>
-          edit.takeAreas || edit.areas || Object.values(edit.effects ?? {}).some((e) => e.spot)
-            ? [id]
-            : [],
-        ),
-      ),
-      now.read ? now.entries : {},
-    )),
+    ...choices,
     patchLost,
     gameFiles,
-    letterings: await readLetterings(root, listed),
+    letterings,
     look: styleLook.look,
     lookError: styleLook.error,
     takeLooks: takes.looks,

@@ -777,6 +777,117 @@ article.card:hover {
   width: min(720px, 100%);
 }
 
+/* The checklist while a project opens (as-4nhv) */
+.center-page > .opening-panel {
+  width: min(440px, 100%);
+  padding: 22px;
+  background: var(--glass);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+}
+
+.opening-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.opening-bar {
+  height: 8px;
+  margin: 14px 0 16px;
+  border-radius: 99px;
+  background: var(--chip);
+  overflow: hidden;
+}
+
+.opening-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.opening-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.opening-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  color: var(--text-soft);
+}
+
+.opening-row.is-todo {
+  color: var(--faint);
+}
+
+.opening-row.is-loading {
+  background: var(--glass-strong);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.opening-row.is-failed {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+  font-weight: 600;
+}
+
+.opening-mark {
+  flex: none;
+  width: 18px;
+  text-align: center;
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.opening-name {
+  flex: 1;
+}
+
+.opening-count {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.opening-row.is-failed .opening-mark,
+.opening-row.is-failed .opening-count {
+  color: var(--danger-ink);
+}
+
+.opening-why {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 4px 0 2px 28px;
+  color: var(--text-soft);
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.opening-spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: setting-spin 1s linear infinite;
+}
+
+.opening-retry {
+  margin-top: 14px;
+}
+
 .btn {
   font: inherit;
   font-size: 13px;
@@ -7794,6 +7905,10 @@ textarea[aria-disabled='true'][data-why] {
   animation-delay: 0.4s;
 }
 @media (prefers-reduced-motion: reduce) {
+  .opening-spinner {
+    animation: none;
+  }
+
   .put-spinner {
     animation: none;
   }

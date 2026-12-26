@@ -13,6 +13,7 @@ import { saveSetting, settingEffect } from '../../services/settingsEdit'
 import { setFishTier } from '../../services/fishTier'
 import { setTakeFade } from '../../services/takeFade'
 import { checkSetup } from '../../services/setup'
+import { openingEvents } from '../../services/opening'
 import { loadProject } from '../../services/workspace'
 import type { RouteContext } from '../context'
 import { FishTierBody, ModelsBody, SettingBody, TakeFadeBody, badBody, notFound } from '../shared'
@@ -24,6 +25,31 @@ function jsonOf(text: string | null): unknown {
   } catch {
     return undefined
   }
+}
+
+/** The project's opening as it goes, one JSON event to a line (`OpeningEvent`). */
+function openingResponse(projectFile: string): Response {
+  const encoder = new TextEncoder()
+  // The page went away: what is still read has nowhere to go.
+  let gone = false
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      // Not awaited: the answer starts at once and the lines follow as they are read.
+      void openingEvents(projectFile, (event) => {
+        if (!gone) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+      }).then(
+        () => gone || controller.close(),
+        (error) => {
+          console.error(error)
+          if (!gone) controller.error(error)
+        },
+      )
+    },
+    cancel() {
+      gone = true
+    },
+  })
+  return new Response(body, { headers: { 'content-type': 'application/x-ndjson' } })
 }
 
 /** The setup routes. */
@@ -50,6 +76,9 @@ export function setupRoutes(c: RouteContext) {
   return {
     '/api/project': {
       GET: guard(async () => Response.json(await loadProject(projectFile))),
+    },
+    '/api/project/opening': {
+      GET: guard(() => openingResponse(projectFile)),
     },
     '/api/jobs/:id': {
       GET: guard((request) => {

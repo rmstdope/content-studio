@@ -6,6 +6,8 @@ import { statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { soundAlikes, type SoundAlike } from '../core/align'
 import { capitalisesNouns, languageName } from '../core/languages'
+import type { OpeningEvent, OpeningStep } from '../core/opening'
+import { shortTitle } from '../core/title'
 import { resolveInRoot } from '../core/paths'
 import { NotesSchema, emptyNotes, type Notes } from '../core/notes'
 import {
@@ -157,8 +159,14 @@ export async function narrationProgress(
   return { ok: true, parts }
 }
 
+/** Told what `loadWorkspace` reads next: the plan first, then each step and act. */
+export type LoadReport = (event: Extract<OpeningEvent, { type: 'plan' | 'at' }>) => void
+
 /** The parsed project file, the cast and the summary of the project, for the server's own use. */
-export async function loadWorkspace(projectFile: string): Promise<
+export async function loadWorkspace(
+  projectFile: string,
+  report: LoadReport = () => {},
+): Promise<
   | {
       ok: true
       project: Project
@@ -173,24 +181,50 @@ export async function loadWorkspace(projectFile: string): Promise<
   if (!opened.ok) return opened
   const { project } = opened
   const problems: Problem[] = []
+  report(planOf(project))
+  /** Says that `step` has `done` acts loaded, and reads the next one, if any. */
+  const onAct = (step: OpeningStep) => (done: number) => {
+    const part = project.parts[done]
+    report({ type: 'at', step, done, ...(part && { act: shortTitle(part.title) }) })
+  }
 
+  report({ type: 'at', step: 'characters', done: 0 })
   const cast = await readCast(root, problems)
   const dialogs: Record<string, DialogState> = {}
-  for (const part of project.parts) {
-    dialogs[part.id] = await readDialog(root, project, part, problems)
-  }
   // The other languages' dialogs say where a character speaks in each; a missing one is no problem.
   const languageDialogs: Record<string, Record<string, DialogState>> = {}
-  for (const language of project.languages.slice(1)) {
-    languageDialogs[language] = {}
-    for (const part of project.parts) {
-      languageDialogs[language][part.id] = await readDialog(root, project, part, problems, language)
+  const several = project.languages.length > 1
+  for (const [index, language] of project.languages.entries()) {
+    const found: Record<string, DialogState> = index === 0 ? dialogs : {}
+    if (index > 0) languageDialogs[language] = found
+    const at = (done: number) => {
+      const part = project.parts[done]
+      report({
+        type: 'at',
+        step: 'dialog',
+        done,
+        ...(part && { act: shortTitle(part.title) }),
+        ...(several && { language: { name: languageName(language), index } }),
+      })
     }
+    for (const [done, part] of project.parts.entries()) {
+      at(done)
+      found[part.id] = await readDialog(root, project, part, problems, language)
+    }
+    // A language's full count is the next one's none, so only the last one says it.
+    if (index === project.languages.length - 1) at(project.parts.length)
   }
-  const music = await readMusic(root, project, problems)
-  const images = await readImages(root, project, problems)
+  const music = await readMusic(root, project, problems, onAct('music'))
+  const images = await readImages(root, project, problems, undefined, undefined, onAct('images'))
+  report({ type: 'at', step: 'effects', done: 0 })
   const effects = await readEffects(root, project, problems)
-  const scenes = await readScenes(root, project, { music: music, effects }, problems)
+  const scenes = await readScenes(
+    root,
+    project,
+    { music: music, effects },
+    problems,
+    onAct('scenes'),
+  )
   return {
     ok: true,
     project,
@@ -209,6 +243,27 @@ export async function loadWorkspace(projectFile: string): Promise<
       settings: await readSettings(root, problems),
       problems,
     }),
+  }
+}
+
+/** The steps the project's opening takes, with the acts each is loaded in. */
+function planOf(project: Project): Extract<OpeningEvent, { type: 'plan' }> {
+  const acts = project.parts.length
+  const has = (step: OpeningStep, section: unknown, parts: number | null) =>
+    section ? [{ step, parts }] : []
+  return {
+    type: 'plan',
+    name: project.name,
+    partLabel: project.partLabel,
+    languages: project.languages.length,
+    steps: [
+      { step: 'characters', parts: null },
+      { step: 'dialog', parts: acts },
+      ...has('music', project.music, project.music?.from.part ? acts : null),
+      ...has('images', project.images, acts),
+      ...has('effects', project.effects, null),
+      ...has('scenes', project.scenes, acts),
+    ],
   }
 }
 
