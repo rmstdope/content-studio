@@ -77,8 +77,13 @@ export function PatchLikeLine({
         if (answer.ok) return
         const [problem] = answer.problems
         const { file, path, message } = problem!
-        // A problem at a place in the file is one reading it; else the write was refused.
-        failed(path ? `${file} ${path}: ${message}` : `${file} could not be written: ${message}`)
+        // Edits that cannot be read were never tried written; else the write was refused.
+        const unread = 'unread' in answer && answer.unread
+        failed(
+          unread
+            ? `${[file, path].filter(Boolean).join(' ')}: ${message}`
+            : `${file} could not be written: ${message}`,
+        )
       },
       onError: (error) => {
         // A studio that is not there says its own line.

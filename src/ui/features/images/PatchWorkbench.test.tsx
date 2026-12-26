@@ -2902,13 +2902,21 @@ describe('a patch that is to look like another image', () => {
   })
 
   it('posts klein when the menu had stood on Qwen', async () => {
-    const onlyQwen = () =>
-      view([work('a', { like })], { models: { 'qwen-edit': 'whole', klein: 'whole' } })
-    const { host, sent } = await render([patchRow('a')], onlyQwen)
+    let picked = false
+    const later = () => view([work('a', { ...(picked && { like }) })])
+    const { host, sent, client } = await render([patchRow('a')], later, undefined, {
+      chosenTake: 3,
+    })
     await act(async () => {
-      select(host).value = 'qwen-edit'
+      const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
+      set.call(select(host), 'qwen-edit')
+      select(host).dispatchEvent(new Event('change', { bubbles: true }))
     })
     await act(async () => void (await drag(stageOf(host), [10, 10], [200, 150])))
+    picked = true
+    await act(async () => void (await client.invalidateQueries()))
+    await settle()
+    expect(text(host)).toContain('Moved from Qwen Image Edit')
     await act(async () => makeButton(host).click())
     await settle()
     expect((sent.find((r) => r.method === 'POST')!.body as { model: string }).model).toBe('klein')

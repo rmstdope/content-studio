@@ -36,7 +36,11 @@ import { openProject, type ProjectFailure } from './workspace'
 
 /** What saving a change to the images edits answered; null for an image the game does not list, or a style that is not there. */
 export type ImageEditResult =
-  { ok: true } | { ok: false; problems: Problem[] } | ProjectFailure | null
+  | { ok: true }
+  /** `unread`: the problems are of reading the edits, so nothing was tried written. */
+  | { ok: false; problems: Problem[]; unread?: true }
+  | ProjectFailure
+  | null
 
 /** One change at a time per project: each reads the edits the one before wrote. */
 const serial = createSerial()
@@ -69,7 +73,7 @@ function edit<T>(
     const file = IMAGES_EDITS_FILE
     const read = await readImageEdits(root)
     // Saving over a part that cannot be read would lose it: nothing is written until it is fixed.
-    if (read.problems.length) return { ok: false, problems: read.problems }
+    if (read.problems.length) return { ok: false, problems: read.problems, unread: true }
     // The file as it is, to put back exactly if `after` fails; null when there is none.
     const was = after ? await readText(root, file) : null
     const changed = change(read.edits, found)

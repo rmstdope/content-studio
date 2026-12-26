@@ -347,6 +347,7 @@ describe('the words of a patch the game asks for', () => {
     })
     expect(await setImagePatchWords(broken.file, 'inn', 'lamp-lit', 'x')).toMatchObject({
       ok: false,
+      unread: true,
     })
   })
 

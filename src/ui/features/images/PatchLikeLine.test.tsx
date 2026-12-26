@@ -193,11 +193,26 @@ describe('PatchLikeLine', () => {
       message: 'must be an object',
     }
     const { button, click, text } = await render(picked, {
-      answer: { status: 409, body: { ok: false, problems: [problem] } },
+      answer: { status: 409, body: { ok: false, problems: [problem], unread: true } },
     })
     await click(button('Remove'))
     expect(text()).toContain(
       'Not saved: content-studio/images/edits.json images.inn: must be an object. The patch still looks like Patches.',
+    )
+  })
+
+  it('says an edits file that cannot be parsed is not valid, not that a write failed', async () => {
+    const problem = {
+      file: 'content-studio/images/edits.json',
+      path: '',
+      message: 'not valid JSON',
+    }
+    const { button, click, text } = await render(picked, {
+      answer: { status: 409, body: { ok: false, problems: [problem], unread: true } },
+    })
+    await click(button('Remove'))
+    expect(text()).toContain(
+      'Not saved: content-studio/images/edits.json: not valid JSON. The patch still looks like Patches.',
     )
   })
 
