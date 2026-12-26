@@ -138,6 +138,24 @@ describe('opening a project, step by step', () => {
     }
   })
 
+  it('stops at the images when their folder cannot be read, naming it', async () => {
+    const file = sample()
+    const clips = join(file, '../web/public/images/generated')
+    mkdirSync(clips, { recursive: true })
+    chmodSync(clips, 0o000)
+    try {
+      const events = await opened(file)
+      expect(events.at(-1)).toEqual({
+        type: 'failed',
+        step: 'images',
+        cause: 'permission denied',
+        file: 'web/public/images/generated',
+      })
+    } finally {
+      chmodSync(clips, 0o755)
+    }
+  })
+
   it('names the act being read when it failed', async () => {
     const events = await opened(
       sample((project) => {
