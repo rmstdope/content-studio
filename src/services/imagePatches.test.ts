@@ -2324,6 +2324,18 @@ describe('a patch that is to look like another image', () => {
     expect(done.takes[0]!.earlier).toBe(false)
   })
 
+  it('says the image to look like belongs to no act (as-bux4)', async () => {
+    const { root, file, patches, write } = looking()
+    const project = JSON.parse(readFileSync(file, 'utf8'))
+    project.images.from.lists = [{ id: 'steam', title: 'Steam', file: 'steam.json' }]
+    writeFileSync(file, JSON.stringify(project))
+    write('tts/act1/images.json', [inn])
+    writeFileSync(join(root, 'steam.json'), JSON.stringify([cat]))
+    const view = await patches.view(file, 'inn')
+    if (!view || !('patches' in view)) throw new Error('no view')
+    expect(view.patches[0]!.like).toMatchObject({ state: 'ready', take: 5, ownList: true })
+  })
+
   it('says nothing on a take made from words alone', async () => {
     const { file, patches, work } = looking({}, [])
     await patches.make(file, 'inn', 'door', { count: 1, area })

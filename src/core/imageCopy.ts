@@ -26,6 +26,8 @@ export interface CopySource {
   cropped: boolean
   /** Its shape is this image's but its size is not, so the copy is scaled to fit. */
   scaled: boolean
+  /** It is of a list of no act: its take is chosen, not in the game. */
+  ownList?: true
 }
 
 /** The copyable images of one act, in the game's order. */
@@ -41,7 +43,12 @@ export interface CopyGroup {
  * `into` is this image's size, to mark the other shapes.
  */
 export function copySources(
-  acts: readonly { id: string; title: string; rows: readonly CopySourceRow[] }[],
+  acts: readonly {
+    id: string
+    title: string
+    ownList?: true
+    rows: readonly CopySourceRow[]
+  }[],
   imageId: string,
   into: { width: number; height: number },
 ): CopyGroup[] {
@@ -62,6 +69,7 @@ export function copySources(
         size: `${r.width} × ${r.height}`,
         cropped,
         scaled: !cropped && (r.width !== into.width || r.height !== into.height),
+        ...(act.ownList && { ownList: true as const }),
       })
     }
     if (images.length) groups.push({ id: act.id, title: act.title, images })

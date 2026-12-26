@@ -238,7 +238,10 @@ export function createImagePatches({
     if (!opened.project.images) return null
     const root = dirname(projectFile)
     const summary = await readImages(root, opened.project, [])
-    const rows = summary?.acts.flatMap((act) => act.rows) ?? []
+    const rows =
+      summary?.acts.flatMap((act) =>
+        act.rows.map((r) => ({ ...r, ...(act.ownList && { ownList: true as const }) })),
+      ) ?? []
     const row = rows.find((r) => r.id === id)
     if (!row) return null
     const style = await readStyleLook(root)
@@ -316,7 +319,11 @@ export function createImagePatches({
     const named = { image: ref.image, title: ref.title }
     const other = image.others.get(ref.image)
     if (!other) return { ...named, state: 'gone', take: null }
-    const known = { image: ref.image, title: other.title }
+    const known = {
+      image: ref.image,
+      title: other.title,
+      ...(other.ownList && { ownList: true as const }),
+    }
     if (!other.chosen.known) return { ...known, state: 'unknown', take: null }
     const take = other.chosen.take
     if (take === null) return { ...known, state: 'none', take }

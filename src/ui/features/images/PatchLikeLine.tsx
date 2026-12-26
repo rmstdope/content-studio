@@ -175,7 +175,11 @@ export function PatchLikeLine({
           initial={like?.image ?? null}
           emptyText={NO_OTHER_PICTURE}
           noMatch={NO_COPY_MATCH}
-          subline={(image) => <span className="faint small">Take {image.take} in the game</span>}
+          subline={(image) => (
+            <span className="faint small">
+              Take {image.take} {image.ownList ? 'chosen' : 'in the game'}
+            </span>
+          )}
           footer={(image) => likeFooter(image.title, image.take)}
           confirm="Use this image"
           onUse={(image) => {

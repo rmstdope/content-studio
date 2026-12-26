@@ -96,6 +96,17 @@ async function render(
 const dialog = () => document.querySelector('[role="dialog"]')
 
 describe('PatchLikeLine', () => {
+  it('never says a picture of a list of no act is in the game (as-bux4)', async () => {
+    const own: CopyGroup[] = [
+      { id: 'steam', title: 'Steam', images: [{ ...source('cat', 'Patches', 5), ownList: true }] },
+    ]
+    const { button, click, text } = await render({ ...picked, ownList: true }, { images: own })
+    expect(text()).toContain('Looks likePatchesTake 5, chosenChange…Remove')
+    await click(button('Change…'))
+    const cell = document.querySelector('[data-image="cat"]')!
+    expect(cell.textContent).toBe('PatchesTake 5 chosen')
+  })
+
   it('offers only the link while nothing is picked', async () => {
     const { button, host } = await render(undefined)
     expect(button('Make it look like another image…').getAttribute('aria-disabled')).not.toBe(
