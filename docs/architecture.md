@@ -2006,7 +2006,8 @@ a JPEG of fixed quality 92 (`services/jpeg.ts`, `Bun.Image`), and the manifest n
 The cache keeps the lossless `<n>.game.png`, which patches, marks and fine-tunes work from; the JPEG
 is made only when the clip is written and when `/takes/:n/game` is served, and the same PNG gives
 the same bytes, so the page shows what the game gets. A picture chosen before the game renamed it
-stays in its old format until a picture is written again, choosing the same take included; the old
+stays in its old format until a picture is written again, a Bring of the
+image included (on the page, un-choosing and choosing again writes it too); the old
 file is left on disk. The picture in the game is the one the manifest names (`clipOnDisk`), else the
 one of either name that is there. Patch pictures stay PNG.
 

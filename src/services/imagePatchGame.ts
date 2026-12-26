@@ -252,7 +252,7 @@ export async function gamePictureSize(
   try {
     const clip = await clipOnDisk(root, clips, manifest, row)
     if (!clip) return { width: row.width, height: row.height }
-    if (clip?.endsWith('.jpg')) {
+    if (clip.endsWith('.jpg')) {
       const { width, height } = await new Bun.Image(clip).metadata()
       return { width, height }
     }

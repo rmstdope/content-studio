@@ -1101,8 +1101,9 @@ export function createImageTakes({
                 return answer.message
               }
             } else if (chosen) {
-              // The patches in the game are written again from their new versions.
-              const answer = await publish(found, null, () => null)
+              // The patches in the game are written again from their new versions, and the picture
+              // too when the game has renamed its file since (as-lnbi).
+              const answer = await publish(found, chosenPng, () => null)
               if (!answer.ok) return answer.message
             }
             return failure ?? patchFailure

@@ -2913,4 +2913,17 @@ describe('choosing for a picture the game names with a JPEG name (as-lnbi)', () 
     writeFileSync(s.at('tts/act1/images.json'), JSON.stringify([inn]))
     expect(await s.takes.currentFile(s.file, 'inn')).toBe(s.at('web/images/inn.jpg'))
   })
+
+  it('writes the JPEG when the image is brought for another of its takes', async () => {
+    const s = await made([inn])
+    await s.takes.choose(s.file, 'inn', 1)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify(listed))
+    // Take 2 is not brought to the look here, so the image is; the chosen take's look is current.
+    rmSync(s.at('content-studio/cache/image-takes/inn/2.game.png'))
+    expect(await s.takes.bringAll(s.file)).toEqual({ ok: true })
+    for (let i = 0; i < 400 && s.takes.lookRun(s.file)?.running; i++) await Bun.sleep(5)
+    expect(s.takes.lookRun(s.file)).toBeNull()
+    expect(existsSync(s.at('content-studio/cache/image-takes/inn/2.game.png'))).toBe(true)
+    expect(s.manifest().inn.file).toBe('inn.jpg')
+  })
 })
