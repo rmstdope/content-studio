@@ -108,7 +108,8 @@ describe('PatchLikeLine', () => {
     const style = (link: Element, property: string) =>
       valuesInEveryWindow(link, property).at(-1)?.split(': ')[1]
     const on = (await render(undefined)).button('Make it look like another image…')
-    expect(style(on, 'color')).toBe('var(--muted)')
+    expect(style(on, 'color')).toBe('var(--text-soft)')
+    expect(style(on, 'font-size')).toBe('12.5px')
     expect(style(on, 'opacity')).toBeUndefined()
     cleanups.splice(0).forEach((c) => c())
     const off = (await render(undefined, { images: [] })).button('Make it look like another image…')

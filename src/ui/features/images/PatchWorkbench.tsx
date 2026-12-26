@@ -310,7 +310,8 @@ export function PatchWorkbench({
   const pageKeys = useDocumentKeys(jobOpen)
   const thumbs = useRef(new Map<number, HTMLButtonElement>())
   const refocusUnchoose = useFocusWhenClosed(asking, unchooseButton)
-  // A Make before the pick is saved would paint from what the patch looked like before.
+  // A Make before the pick is saved would paint from what the patch looked like before. Like every
+  // hook, it stays above the return for a picture not yet there, or the page blanks.
   const likeSaving = useSavingImagePatchLike(imageId, patchId)
 
   const { lookError } = view

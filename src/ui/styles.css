@@ -6204,7 +6204,8 @@ textarea[aria-disabled='true'][data-why] {
 }
 /* Quiet, as drawn: the amber of `.link-button` is for a link inside a warning. */
 .patch-like .link-button {
-  color: var(--muted);
+  color: var(--text-soft);
+  font-size: 12.5px;
   text-underline-offset: 3px;
 }
 .patch-like .link-button[aria-disabled='true'] {
