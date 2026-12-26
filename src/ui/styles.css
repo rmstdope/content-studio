@@ -5797,6 +5797,11 @@ textarea[aria-disabled='true'][data-why] {
   border-color: var(--accent);
   background: var(--accent-soft-bg);
 }
+/* The focus ring lies over the take's border, inside its box: outside, it was a second line round
+   the compared take's accent border, cut off at the edges of the scrolling strip (as-ny8d). */
+.image-thumb:focus-visible {
+  outline-offset: -2px;
+}
 .image-thumb-making {
   cursor: default;
   border-style: dashed;
