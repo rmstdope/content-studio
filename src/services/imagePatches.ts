@@ -12,6 +12,15 @@ import {
   type ImageDownload,
 } from '../core/imageModels'
 import { isCropped, type Pixels, type Window } from '../core/imagePixels'
+import {
+  earlierLike,
+  likeMakeOff,
+  likeRemakeNone,
+  WORDS_ONLY_REFUSAL,
+  type LikeTake,
+  type PatchLike,
+  type PatchLikeRef,
+} from '../core/imagePatchLike'
 import { createKeptReader } from './keptRead'
 import { ImageBoardSchema, ImageManifestSchema, type ImageManifest } from '../core/imageTakes'
 import {
@@ -65,6 +74,10 @@ import { isCutKey, withCut } from '../core/imageLook'
 import { queuedForLook } from './lookQueue'
 import { readThroughRecuts } from './recuts'
 import { openProject, type ProjectFailure } from './workspace'
+
+/** Said of a patch with an image to look like while the images lock cannot be read. */
+const LIKE_NOT_KNOWN =
+  'The images lock cannot be read, so what the patch should look like is not known.'
 
 /** The model that made every take before there was a choice, so a board take without `model` reads as this. */
 const BEFORE_CHOICE: EditModelId = 'klein'
@@ -155,6 +168,8 @@ interface Entry extends TakeEntry {
   /** The area and words it is made with, kept for making it again. */
   area: PatchArea
   words: string
+  /** The image and take it is made to look like, as asked. */
+  like?: LikeTake | undefined
 }
 
 /**
@@ -221,7 +236,8 @@ export function createImagePatches({
     if (!opened.project.images) return null
     const root = dirname(projectFile)
     const summary = await readImages(root, opened.project, [])
-    const row = summary?.acts.flatMap((act) => act.rows).find((r) => r.id === id)
+    const rows = summary?.acts.flatMap((act) => act.rows) ?? []
+    const row = rows.find((r) => r.id === id)
     if (!row) return null
     const style = await readStyleLook(root)
     return {
@@ -229,6 +245,8 @@ export function createImagePatches({
       root,
       id,
       row,
+      // The other images of the game, for those a patch is to look like.
+      others: new Map(rows.map((r) => [r.id, r])),
       // The take of the image to work on: none when none is chosen, or while that is not known.
       base: row.chosen.known ? row.chosen.take : null,
       look: style.look,
@@ -284,6 +302,42 @@ export function createImagePatches({
       found.config.manifest,
       `${JSON.stringify(sorted(manifest), null, 2)}\n`,
     )
+
+  /** The image a patch is to look like as it stands now: its take in the game, and whether it has a picture. */
+  async function likeOf(image: Image, ref: PatchLikeRef): Promise<PatchLike> {
+    const named = { image: ref.image, title: ref.title }
+    const other = image.others.get(ref.image)
+    if (!other) return { ...named, state: 'gone', take: null }
+    const known = { image: ref.image, title: other.title }
+    if (!other.chosen.known) return { ...known, state: 'unknown', take: null }
+    const take = other.chosen.take
+    if (take === null) return { ...known, state: 'none', take }
+    const picture = await pictureSize(image.root, likePicture(ref.image, take))
+    return { ...known, state: picture ? 'ready' : 'missing', take }
+  }
+
+  /** The picture of an image's take, as the model made it. */
+  const likePicture = (image: string, n: number) => `${IMAGE_TAKES_DIR}/${image}/${n}.png`
+
+  /**
+   * What takes made to look like `ref` are painted from: the take in the game and its picture's
+   * bytes, read now so that a later choice there does not change them; or why there are none.
+   */
+  async function lookingAt(
+    image: Image,
+    ref: PatchLikeRef,
+  ): Promise<{ like: LikeTake; bytes: Uint8Array } | { message: string }> {
+    const now = await likeOf(image, ref)
+    if (now.state === 'unknown') return { message: LIKE_NOT_KNOWN }
+    const bytes =
+      now.state === 'ready'
+        ? await readablePng(resolveInRoot(image.root, likePicture(now.image, now.take!)))
+        : null
+    if (!bytes) {
+      return { message: likeMakeOff(now.state === 'ready' ? { ...now, state: 'missing' } : now)! }
+    }
+    return { like: { image: now.image, title: now.title, take: now.take! }, bytes }
+  }
 
   /** The image take's picture and size, or null when it is not there or is no picture. */
   async function takePicture(image: Image, n: number) {
@@ -367,7 +421,12 @@ export function createImagePatches({
   }
 
   /** Edits a window of the image take around the marked area and saves what the edit changed as take `entry.n`. */
-  function run(found: Found, entry: Entry, around: Pixels): Promise<void> {
+  function run(
+    found: Found,
+    entry: Entry,
+    around: Pixels,
+    likeBytes: Uint8Array | undefined,
+  ): Promise<void> {
     // Whether the take is on the board, to be brought to the look after its job.
     let saved = false
     const unmark = () => engine.unmark(found.projectFile, found.engineId, entry.n)
@@ -385,6 +444,7 @@ export function createImagePatches({
               source: around,
               area: entry.area,
               words: entry.words,
+              like: likeBytes,
               model: entry.model,
               seed,
             },
@@ -403,6 +463,7 @@ export function createImagePatches({
             seen: false,
             model: entry.model,
             ...(entry.under && { under: entry.under }),
+            ...(entry.like && { like: entry.like }),
           }
           // Marked before it is on the board, so the page never sees it between made and brought.
           engine.mark(found.projectFile, found.engineId, saving.n)
@@ -491,6 +552,11 @@ export function createImagePatches({
       : 'model' in request && request.model
         ? request.model
         : DEFAULT_EDIT_MODEL
+    // A take tried again goes by the image it was asked with, a new one by the patch's.
+    const ref = failed ? failed.like : found.patch.like
+    if (ref && model !== DEFAULT_EDIT_MODEL) return { ok: false, message: WORDS_ONLY_REFUSAL }
+    const seen = ref && (await lookingAt(found, ref))
+    if (seen && 'message' in seen) return { ok: false, message: seen.message }
     const problem = await makerProblem(model)
     if (problem) return { ok: false, message: problem }
     const under = await underneath(found)
@@ -517,6 +583,7 @@ export function createImagePatches({
         }
       }
       again.under = under.under
+      again.like = seen?.like
       queued = [again]
     } else {
       // The entries are added before the first wait, so a second request at once is refused above.
@@ -534,6 +601,7 @@ export function createImagePatches({
           base,
           model,
           under: under.under,
+          ...(seen && { like: seen.like }),
           area: request.area,
           words: found.patch.words,
         }),
@@ -542,7 +610,7 @@ export function createImagePatches({
       queued = reserved
     }
     // No await from here until every take is in line, so the takes of one press are made in number order.
-    for (const entry of queued) void run(found, entry, around)
+    for (const entry of queued) void run(found, entry, around, seen?.bytes)
     return queuedAnswer(request, picture)
   }
 
@@ -573,6 +641,13 @@ export function createImagePatches({
       boards[patch.id] = read.board
     }
     const here = image.base === null ? null : await takePicture(image, image.base)
+    // Each image looked like is looked at once, however many takes were made from it.
+    const likes = new Map<string, Promise<PatchLike>>()
+    const likeNow = (ref: PatchLikeRef) => {
+      const known = likes.get(ref.image) ?? likeOf(image, ref)
+      likes.set(ref.image, known)
+      return known
+    }
     const imageBoard = await readResource(
       image.root,
       `${IMAGE_BOARD_DIR}/${image.id}.json`,
@@ -622,6 +697,12 @@ export function createImagePatches({
           ...(t.carried && { carried: true }),
           area: t.area,
           earlier: t.words !== patch.words,
+          ...(t.like && {
+            like: {
+              ...t.like,
+              ...(earlierLike(t.like.take, await likeNow(t.like)) && { earlier: true as const }),
+            },
+          }),
           isNew: !t.seen,
           model: t.model ?? BEFORE_CHOICE,
           ...(t.under && { under: t.under }),
@@ -641,8 +722,19 @@ export function createImagePatches({
         })
       }
       const inGame = image.base === null ? undefined : board.inGame[String(image.base)]
+      const failed: PatchWorkView['failed'] = []
+      for (const e of split.failed) {
+        failed.push({
+          n: e.n,
+          message: e.message,
+          area: e.area,
+          model: e.model,
+          ...(e.like && { like: await likeNow(e.like) }),
+        })
+      }
       patches.push({
         id: patch.id,
+        ...(patch.like && { like: await likeNow(patch.like) }),
         takes,
         chosen: chosenOf(
           image.row.chosen.known,
@@ -659,13 +751,9 @@ export function createImagePatches({
           expected: figures[timeKeyOfEdit(e.model)].seconds,
           area: e.area,
           model: e.model,
+          ...(e.like && { like: { title: e.like.title } }),
         })),
-        failed: split.failed.map((e) => ({
-          n: e.n,
-          message: e.message,
-          area: e.area,
-          model: e.model,
-        })),
+        failed,
         failedModels: EDIT_MODEL_IDS.filter((m) => failedHere.has(m)),
         ...(stack.ok &&
           stack.under.length > 0 && {
@@ -804,8 +892,19 @@ export function createImagePatches({
             "The chosen take's picture is missing or cannot be read, so it cannot be patched.",
         }
       }
+      // A patch goes by its own image: one whose image has no picture gets no takes.
+      const lacking: PatchRow[] = []
+      const usable: PatchRow[] = []
+      for (const patch of covered) {
+        const like = patch.like && (await likeOf(image, patch.like))
+        if (like && like.state !== 'ready') lacking.push(patch)
+        else usable.push(patch)
+      }
+      if (usable.length === 0) {
+        return { ok: false, message: lacking.map((p) => likeRemakeNone(p.title)).join(' ') }
+      }
       const plan = planRemake(
-        covered.map((patch) => ({
+        usable.map((patch) => ({
           id: patch.id,
           title: patch.title,
           mark: request.marks[patch.id] ?? null,
@@ -827,7 +926,13 @@ export function createImagePatches({
         return { ok: false, message: 'None of the patches has an area to make it from.' }
       }
       const base = image.base!
-      const model = request.model ?? DEFAULT_EDIT_MODEL
+      const picked = request.model ?? DEFAULT_EDIT_MODEL
+      const modelOf = (patch: string) =>
+        image.row.patches.find((p) => p.id === patch)!.like ? DEFAULT_EDIT_MODEL : picked
+      // The press says klein when it is what every patch of it is made with.
+      const model = plan.make.every((m) => modelOf(m.id) === DEFAULT_EDIT_MODEL)
+        ? DEFAULT_EDIT_MODEL
+        : picked
       const takes = new Map<string, number[]>()
       const undo = () => {
         for (const [patch, ns] of takes) {
@@ -849,7 +954,11 @@ export function createImagePatches({
         starting.add(found.key)
         const before = new Set(engine.entriesOf(projectFile, found.engineId).map((e) => e.n))
         try {
-          const answer = await start(found, { count: request.count, area, model })
+          const answer = await start(found, {
+            count: request.count,
+            area,
+            model: modelOf(patch),
+          })
           if (!answer || !answer.ok) {
             undo()
             return answer

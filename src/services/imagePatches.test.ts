@@ -2243,3 +2243,213 @@ describe('what a view says beyond the look of a patch take’s game version', ()
     expect(decodePng(png).width).toBe(160)
   })
 })
+
+describe('a patch that is to look like another image', () => {
+  const CAT = 'content-studio/cache/image-takes/cat/5.png'
+  const EDITS = 'content-studio/images/edits.json'
+  const cat = { id: 'cat', title: 'Patches', text: 'a black cat', width: 64, height: 64 }
+  const catEntry = (take: number) => ({
+    model: 'flux2-klein-4b',
+    seed: 1,
+    take,
+    inputs: { text: 'a black cat', width: 64, height: 64 },
+  })
+
+  /** `setup` with the image `cat`, its take 5 in the game, and the door looking like it. */
+  function looking(options: Parameters<typeof setup>[0] = {}, patches = ['door']) {
+    const made = setup(options)
+    const write = (path: string, value: unknown) => {
+      mkdirSync(dirname(join(made.root, path)), { recursive: true })
+      writeFileSync(join(made.root, path), JSON.stringify(value))
+    }
+    write('tts/act1/images.json', [inn, cat])
+    write(LOCK, { ...lock, cat: catEntry(5) })
+    writeTake(made.root, CAT, 64)
+    const like = { image: 'cat', title: 'Patches' }
+    write(EDITS, {
+      images: { inn: { patches: Object.fromEntries(patches.map((p) => [p, { like }])) } },
+    })
+    return { ...made, write }
+  }
+  const catBytes = (root: string) => new Uint8Array(readFileSync(join(root, CAT)))
+
+  it('paints from its take in the game with klein, and the take says what it was made from', async () => {
+    const seen: Uint8Array[] = []
+    const { root, file, patches, requests, work } = looking({
+      makes: (request) => {
+        seen.push(new Uint8Array(readFileSync(request.like!)))
+        return fakePng(request.width, request.height, 1)
+      },
+    })
+    expect(await patches.make(file, 'inn', 'door', { count: 1, area })).toEqual({ ok: true })
+    const done = await work()
+    expect(requests[0]!.prompt).toBe(
+      'the door is gone. It looks the same as in the second picture.',
+    )
+    expect(requests[0]!.model).toBe('klein')
+    expect(seen).toEqual([catBytes(root)])
+    expect(done.like).toEqual({ image: 'cat', title: 'Patches', state: 'ready', take: 5 })
+    expect(done.takes[0]!.like).toEqual({ image: 'cat', title: 'Patches', take: 5 })
+    expect(done.takes[0]!.earlier).toBe(false)
+  })
+
+  it('says nothing on a take made from words alone', async () => {
+    const { file, patches, work } = looking({}, [])
+    await patches.make(file, 'inn', 'door', { count: 1, area })
+    const done = await work()
+    expect(done.like).toBeUndefined()
+    expect(done.takes[0]!.like).toBeUndefined()
+  })
+
+  it('follows the image to a new take, and marks takes made from the earlier one', async () => {
+    const { file, patches, work, write, root } = looking()
+    await patches.make(file, 'inn', 'door', { count: 1, area })
+    await work()
+    write(LOCK, { ...lock, cat: catEntry(8) })
+    writeTake(root, 'content-studio/cache/image-takes/cat/8.png', 64)
+    const after = await work()
+    expect(after.like).toMatchObject({ state: 'ready', take: 8 })
+    expect(after.takes[0]!.like).toEqual({ image: 'cat', title: 'Patches', take: 5, earlier: true })
+  })
+
+  it('refuses Qwen Image Edit, which paints from words only', async () => {
+    const { file, patches, requests } = looking()
+    expect(await patches.make(file, 'inn', 'door', { count: 1, area, model: 'qwen-edit' })).toEqual(
+      {
+        ok: false,
+        message:
+          'Qwen Image Edit paints from words only, so it cannot make a patch look like another image.',
+      },
+    )
+    expect(requests).toEqual([])
+  })
+
+  it('never paints from words alone when the image has no picture', async () => {
+    const cases = [
+      {
+        spoil: (made: ReturnType<typeof looking>) => made.write(LOCK, lock),
+        state: 'none',
+        why: 'Patches has no take in the game, so there is nothing to look like.',
+      },
+      {
+        spoil: (made: ReturnType<typeof looking>) => rmSync(join(made.root, CAT)),
+        state: 'missing',
+        why: 'The picture of Patches is missing, so there is nothing to look like.',
+      },
+      {
+        spoil: (made: ReturnType<typeof looking>) => made.write('tts/act1/images.json', [inn]),
+        state: 'gone',
+        why: 'The game no longer lists Patches, so there is nothing to look like.',
+      },
+    ]
+    for (const { spoil, state, why } of cases) {
+      const made = looking()
+      spoil(made)
+      expect((await made.work()).like).toMatchObject({ title: 'Patches', state })
+      expect(await made.patches.make(made.file, 'inn', 'door', { count: 1, area })).toEqual({
+        ok: false,
+        message: `${why} Change the image, or remove it.`,
+      })
+      expect(made.requests).toEqual([])
+    }
+  })
+
+  it('keeps the picture it was asked with while it waits, and says so', async () => {
+    const queue = createSerial()
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    void queue.run(GPU, () => held)
+    const seen: Uint8Array[] = []
+    const made = looking({
+      queue,
+      makes: (request) => {
+        seen.push(new Uint8Array(readFileSync(request.like!)))
+        return fakePng(request.width, request.height, 1)
+      },
+    })
+    const was = catBytes(made.root)
+    await made.patches.make(made.file, 'inn', 'door', { count: 1, area })
+    const view = await made.patches.view(made.file, 'inn')
+    if (!view || !('patches' in view)) throw new Error('no view')
+    expect(view.patches[0]!.making[0]!.like).toEqual({ title: 'Patches' })
+    writeFileSync(join(made.root, CAT), fakePng(64, 64, 33))
+    release()
+    await made.work()
+    expect(seen).toEqual([was])
+  })
+
+  it('tries a failed take again with the image it was asked with, at its take now', async () => {
+    let fail = true
+    const made = looking({
+      makes: (request) => {
+        if (fail) throw new Error('boom')
+        return fakePng(request.width, request.height, 1)
+      },
+    })
+    await made.patches.make(made.file, 'inn', 'door', { count: 1, area })
+    const failed = (await made.work()).failed[0]!
+    expect(failed.like).toMatchObject({ title: 'Patches', state: 'ready' })
+    // The pick is taken away: the failed take is still tried with its image.
+    made.write(EDITS, { images: {} })
+    made.write(LOCK, lock)
+    expect(await made.patches.make(made.file, 'inn', 'door', { retry: 1 })).toEqual({
+      ok: false,
+      message:
+        'Patches has no take in the game, so there is nothing to look like. Change the image, or remove it.',
+    })
+    made.write(LOCK, { ...lock, cat: catEntry(5) })
+    fail = false
+    expect(await made.patches.make(made.file, 'inn', 'door', { retry: 1 })).toMatchObject({
+      ok: true,
+    })
+    expect((await made.work()).takes[0]!.like).toMatchObject({ image: 'cat', take: 5 })
+  })
+
+  /** Takes of both patches on an earlier take of the image, so that both need making again. */
+  function chosenBefore(made: ReturnType<typeof looking>) {
+    for (const patch of ['door', 'sign']) {
+      made.write(`content-studio/cache/image-patches/inn/${patch}/board.json`, {
+        next: 2,
+        takes: [{ n: 1, base: 2, seed: 1, words: 'x', area, seen: true }],
+        chosen: { '2': 1 },
+      })
+    }
+  }
+
+  it('remakes each patch by its own image: klein for those with one, the pick for the others', async () => {
+    const made = looking()
+    chosenBefore(made)
+    const answer = await made.patches.remake(made.file, 'inn', {
+      count: 1,
+      marks: {},
+      model: 'qwen-edit',
+    })
+    expect(answer).toMatchObject({ ok: true, patches: ['door', 'sign'] })
+    await made.work('door')
+    await made.work('sign')
+    expect(made.requests.map((r) => [r.model, !!r.like]).sort()).toEqual([
+      ['klein', true],
+      ['qwen-edit', false],
+    ])
+  })
+
+  it('makes no take of a patch whose image has no picture', async () => {
+    const made = looking()
+    chosenBefore(made)
+    rmSync(join(made.root, CAT))
+    expect(await made.patches.remake(made.file, 'inn', { count: 1, marks: {} })).toMatchObject({
+      ok: true,
+      patches: ['sign'],
+    })
+    await made.work('sign')
+    expect(made.requests).toHaveLength(1)
+    const both = looking({}, ['door', 'sign'])
+    chosenBefore(both)
+    rmSync(join(both.root, CAT))
+    expect(await both.patches.remake(both.file, 'inn', { count: 1, marks: {} })).toEqual({
+      ok: false,
+      message:
+        'The door gets none: the image it should look like has no picture. Open it to change the image, or remove it. The sign gets none: the image it should look like has no picture. Open it to change the image, or remove it.',
+    })
+  })
+})
