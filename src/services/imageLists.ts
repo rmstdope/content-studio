@@ -493,7 +493,6 @@ async function summaryNow(
   )
   const lists = []
   const gameFiles: Record<string, boolean> = {}
-  const patchLost: Record<string, string[]> = {}
   const letterings: Awaited<ReturnType<typeof readLetterings>> = {}
   const takes: Awaited<ReturnType<typeof readTakeLooks>> = {
     looks: {},
@@ -523,9 +522,6 @@ async function summaryNow(
     for (const image of listed) {
       if (image.file) gameFiles[image.id] = (await gameFilePath(root, image.file)) !== null
     }
-    if (chosen.read) {
-      Object.assign(patchLost, await readPatchLost(root, images.manifest, listed, chosen.entries))
-    }
     // The list's pictures with no answer yet, side by side, so it is not one thread's wait.
     await lookAhead(
       root,
@@ -538,6 +534,15 @@ async function summaryNow(
     Object.assign(letterings, await readLetterings(root, listed))
   }
   onAct(project.parts.length)
+  // Over all the lists at once, so the manifest is read once.
+  const patchLost = chosen.read
+    ? await readPatchLost(
+        root,
+        images.manifest,
+        lists.flatMap((list) => (list.state.status === 'ok' ? list.state.images : [])),
+        chosen.entries,
+      )
+    : {}
   const styleLook = styleLookOf(edits)
   const now = asRecut(chosen, takes.chosenCut, recuts)
   const places = await readPlaces(root, images, lists, now)

@@ -2,7 +2,6 @@
  * How far the opening of a project has come (as-4nhv): the events the studio sends while it reads
  * one, the state the page keeps of them, and the words of the checklist. Pure, for the browser too.
  */
-import type { LoadResult } from '../services/workspace'
 
 /** The steps of an opening, in the order they are loaded. */
 export type OpeningStep = 'characters' | 'dialog' | 'music' | 'images' | 'effects' | 'scenes'
@@ -31,8 +30,11 @@ export interface OpeningFailure {
   file?: string
 }
 
-/** One line of what the studio sends while it opens a project. */
-export type OpeningEvent =
+/**
+ * One line of what the studio sends while it opens a project; `Result` is what it answers with at
+ * the end, which is the services' to say.
+ */
+export type OpeningEvent<Result = unknown> =
   | {
       type: 'plan'
       name: string
@@ -52,7 +54,7 @@ export type OpeningEvent =
       language?: { name: string; index: number }
     }
   | ({ type: 'failed' } & OpeningFailure)
-  | { type: 'loaded'; result: LoadResult }
+  | { type: 'loaded'; result: Result }
 
 /** What the page knows of an opening. */
 export interface Opening {

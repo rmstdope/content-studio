@@ -10,7 +10,7 @@ const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { applyOpening, initialOpening } = await import('../../core/opening')
 const { OpeningView } = await import('./OpeningView')
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+const { focusManager, QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
 const { App } = await import('../App')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -120,7 +120,7 @@ describe('the opening checklist', () => {
     const { container } = view(failed, () => retried++)
     expect(title(container)).toBe('RetroQuest could not be opened')
     expect(rows(container)[1]).toBe(
-      '✕failedImages2 of 4 actsThe images of Act III could not be loaded: permission denied, a.json',
+      '!failedImages2 of 4 actsThe images of Act III could not be loaded: permission denied, a.json',
     )
     expect(container.querySelector('[role="alert"]')).not.toBeNull()
     const button = container.querySelector('button')!
@@ -147,6 +147,14 @@ describe('the studio page while a project opens', () => {
     const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 20)))
     await settle()
     expect(title(container)).toBe('RetroQuest could not be opened')
+    // Coming back to the window leaves the failed step where it is.
+    await act(async () => {
+      focusManager.setFocused(false)
+      focusManager.setFocused(true)
+    })
+    await settle()
+    expect(asked).toBe(1)
+    focusManager.setFocused(undefined)
     await act(async () => container.querySelector('button')!.click())
     await settle()
     expect(asked).toBe(2)

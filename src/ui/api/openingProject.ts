@@ -11,6 +11,11 @@ export const OPENING_KEY = ['opening'] as const
 /** A step of the opening that could not be loaded; the opening kept says which and why. */
 export class OpeningFailed extends Error {}
 
+/** Whether a failed read is tried again: once, but a failed step of the opening waits for Try again. */
+export function retryRead(failures: number, error: Error): boolean {
+  return !(error instanceof OpeningFailed) && failures < 1
+}
+
 /** Reads the project from the start, keeping each step it reports under `OPENING_KEY`. */
 export async function readOpening(client: QueryClient): Promise<LoadResult> {
   let opening = initialOpening()
@@ -28,7 +33,7 @@ export async function readOpening(client: QueryClient): Promise<LoadResult> {
     const lines = (rest + value).split('\n')
     rest = lines.pop()!
     for (const line of lines) {
-      const event = JSON.parse(line) as OpeningEvent
+      const event = JSON.parse(line) as OpeningEvent<LoadResult>
       if (event.type === 'loaded') return event.result
       opening = applyOpening(opening, event, Date.now())
       client.setQueryData<Opening>(OPENING_KEY, opening)

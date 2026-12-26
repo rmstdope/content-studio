@@ -18,7 +18,7 @@ const SLOW_SECONDS = 5
 const MARKS = {
   loaded: { words: 'loaded', mark: '✓' },
   loading: { words: 'loading', mark: <span className="opening-spinner" /> },
-  failed: { words: 'failed', mark: '✕' },
+  failed: { words: 'failed', mark: '!' },
   todo: { words: 'not loaded yet', mark: null },
 }
 

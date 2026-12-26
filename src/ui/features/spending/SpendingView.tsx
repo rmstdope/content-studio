@@ -1,11 +1,11 @@
 import type { SpendingRow, SpendingSummary } from '../../../core/spending'
 import type { ProjectSummary } from '../../../core/summary'
+import { languageText } from '../../../core/languages'
 import { useSpending } from '../../api'
 import {
   actText,
   amountText,
   costText,
-  languageText,
   linesText,
   modelText,
   totalsLabel,

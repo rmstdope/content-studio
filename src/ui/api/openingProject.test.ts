@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test'
 import { QueryClient } from '@tanstack/react-query'
 import type { Opening, OpeningEvent } from '../../core/opening'
 import { StudioStopped } from '../studioStopped'
-import { OPENING_KEY, OpeningFailed, readOpening } from './openingProject'
+import { OPENING_KEY, OpeningFailed, readOpening, retryRead } from './openingProject'
 
 const realFetch = globalThis.fetch
 afterEach(() => void (globalThis.fetch = realFetch))
@@ -44,17 +44,25 @@ describe('reading the opening of a project', () => {
     expect(client.getQueryData<Opening>(OPENING_KEY)).toMatchObject({ name: 'Sample', done: 1 })
   })
 
+  it('tries a read again once, but a failed step not at all', () => {
+    expect(retryRead(0, new Error('down'))).toBe(true)
+    expect(retryRead(1, new Error('down'))).toBe(false)
+    expect(retryRead(0, new OpeningFailed('no'))).toBe(false)
+  })
+
   it('fails as the step did, keeping where it stopped', async () => {
     answers([plan, line({ type: 'failed', step: 'images', cause: 'permission denied' })])
     const client = new QueryClient()
 
-    expect(readOpening(client)).rejects.toBeInstanceOf(OpeningFailed)
-    await Bun.sleep(10)
+    await expect(readOpening(client)).rejects.toBeInstanceOf(OpeningFailed)
     expect(client.getQueryData<Opening>(OPENING_KEY)!.failed?.cause).toBe('permission denied')
   })
 
-  it.each([false, true])('says the studio stopped when the answer is cut off (%p)', (breaks) => {
-    answers([plan], { breaks })
-    expect(readOpening(new QueryClient())).rejects.toBeInstanceOf(StudioStopped)
-  })
+  it.each([false, true])(
+    'says the studio stopped when the answer is cut off (%p)',
+    async (breaks) => {
+      answers([plan], { breaks })
+      await expect(readOpening(new QueryClient())).rejects.toBeInstanceOf(StudioStopped)
+    },
+  )
 })

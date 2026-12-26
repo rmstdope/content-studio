@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { OpeningEvent } from '../core/opening'
+import { applyOpening, barPercent, initialOpening, type OpeningEvent } from '../core/opening'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { openingEvents } from './opening'
 import { loadProject } from './workspace'
@@ -61,8 +61,40 @@ describe('opening a project, step by step', () => {
     expect(events.at(-1)).toEqual({ type: 'loaded', result: await loadProject(file) })
   })
 
+  it.each([[[]], [['effects']], [['effects', 'scenes']], [['music', 'images']]])(
+    'names only steps of its plan, the bar never going back, without %p',
+    async (left) => {
+      const events = await opened(
+        sample((project) => {
+          for (const section of left) delete project[section]
+        }),
+      )
+      const plan = events[0] as Extract<OpeningEvent, { type: 'plan' }>
+      const planned = plan.steps.map((s) => s.step)
+      let state = initialOpening()
+      let bar = 0
+      for (const event of events) {
+        if (event.type === 'at') expect(planned).toContain(event.step)
+        state = applyOpening(state, event, 0)
+        expect(barPercent(state)).toBeGreaterThanOrEqual(bar)
+        bar = barPercent(state)
+      }
+    },
+  )
+
+  it('opens a project with a broken file, which fails no step', async () => {
+    const file = sample()
+    writeFileSync(join(file, '../content-studio/images/edits.json'), '{')
+    const events = await opened(file)
+    expect(events.at(-1)).toMatchObject({ type: 'loaded', result: { ok: true } })
+    expect(events.some((e) => e.type === 'failed')).toBe(false)
+  })
+
   it('names the act and, with several languages, the language being read', async () => {
     const events = await opened(sample())
+    expect(events).toContainEqual(
+      expect.objectContaining({ language: { name: 'Swedish', index: 1 } }),
+    )
     expect(events.find((e) => e.type === 'at' && e.step === 'dialog')).toEqual({
       type: 'at',
       step: 'dialog',

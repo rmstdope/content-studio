@@ -1,10 +1,10 @@
+import { languageText } from '../core/languages'
 import { describe, expect, it } from 'bun:test'
 import type { SpendingRow } from '../core/spending'
 import {
   actText,
   amountText,
   costText,
-  languageText,
   linesText,
   modelText,
   totalsLabel,

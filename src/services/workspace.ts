@@ -5,7 +5,7 @@ import { providerOf } from '../core/voices'
 import { statSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { soundAlikes, type SoundAlike } from '../core/align'
-import { capitalisesNouns, languageName } from '../core/languages'
+import { capitalisesNouns, languageName, languageText } from '../core/languages'
 import type { OpeningEvent, OpeningStep } from '../core/opening'
 import { shortTitle } from '../core/title'
 import { resolveInRoot } from '../core/paths'
@@ -204,7 +204,7 @@ export async function loadWorkspace(
         step: 'dialog',
         done,
         ...(part && { act: shortTitle(part.title) }),
-        ...(several && { language: { name: languageName(language), index } }),
+        ...(several && { language: { name: languageText(language), index } }),
       })
     }
     for (const [done, part] of project.parts.entries()) {
@@ -216,7 +216,8 @@ export async function loadWorkspace(
   }
   const music = await readMusic(root, project, problems, onAct('music'))
   const images = await readImages(root, project, problems, undefined, undefined, onAct('images'))
-  report({ type: 'at', step: 'effects', done: 0 })
+  // Only a step of the plan: one it has no row for would put the checklist back at its start.
+  if (project.effects) report({ type: 'at', step: 'effects', done: 0 })
   const effects = await readEffects(root, project, problems)
   const scenes = await readScenes(
     root,

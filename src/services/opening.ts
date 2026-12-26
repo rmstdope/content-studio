@@ -1,7 +1,7 @@
 /** Opening a project, telling how far the reading has come (as-4nhv). */
 import { dirname, relative } from 'node:path'
 import type { OpeningEvent, OpeningFailure } from '../core/opening'
-import { loadWorkspace } from './workspace'
+import { loadWorkspace, type LoadResult } from './workspace'
 
 /**
  * Loads the project as `loadProject` does, telling `emit` the steps it takes and, last, the
@@ -9,7 +9,7 @@ import { loadWorkspace } from './workspace'
  */
 export async function openingEvents(
   projectFile: string,
-  emit: (event: OpeningEvent) => void,
+  emit: (event: OpeningEvent<LoadResult>) => void,
 ): Promise<void> {
   let at: Extract<OpeningEvent, { type: 'at' }> | null = null
   try {

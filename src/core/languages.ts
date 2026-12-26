@@ -26,3 +26,11 @@ export function languageName(code: string): string {
 export function capitalisesNouns(code: string): boolean {
   return code.split('-')[0] === 'de'
 }
+
+/**
+ * A language written out in English (`sv` → `Swedish`), as the Spending page's Language column and the opening checklist want; `languageName` gives the endonym
+ * (`Svenska`) and is not used here. The code itself if it has no name.
+ */
+export function languageText(code: string): string {
+  return new Intl.DisplayNames(['en'], { type: 'language', fallback: 'code' }).of(code) ?? code
+}
