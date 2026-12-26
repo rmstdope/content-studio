@@ -3,6 +3,7 @@ import type { StaleReason } from '../../../core/fingerprint'
 import { displayName } from '../../../core/summary'
 import type { JobKind } from '../../../services/jobs'
 import { useJob, useJobActions, usePlan } from '../../api'
+import { FileAndReason } from '../../components/ReadFailedNotice'
 import { Problems } from '../../components/Problems'
 import { elevenPlanFacts, planPayWords } from '../../agreed'
 import { aboutDollars, centsUp, plural } from '../../format'
@@ -171,7 +172,12 @@ export function GeneratePanel({
   if (plan.isError)
     return (
       <section className="panel muted">
-        {orStudioStopped(plan.error, `Could not plan: ${plan.error.message}`)}
+        {orStudioStopped(
+          plan.error,
+          <>
+            Could not plan: <FileAndReason error={plan.error} />
+          </>,
+        )}
       </section>
     )
   const answer = plan.data
