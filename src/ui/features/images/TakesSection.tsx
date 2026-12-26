@@ -1129,14 +1129,16 @@ export function TakesSection({
                         showing={showing}
                         ownList={ownList}
                       />
-                      <TakeCheckNote id={id} take={rightTake} />
                     </>
                   )}
-                  {lookError !== null && (
-                    <div className="image-notes">
+                  <div className="image-notes">
+                    {!(asking?.kind === 'drop' && question) && (
+                      <TakeCheckNote id={id} take={rightTake} />
+                    )}
+                    {lookError !== null && (
                       <span className="faint small">Fix the style to choose this take.</span>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </>
               ) : (
                 <EmptyFrame
@@ -1252,10 +1254,10 @@ export function TakesSection({
 
 /**
  * Whether the game's file of the chosen take is what the game will get: not while it waits for its
- * lettering or is about to be written again, when the take itself is shown instead.
+ * lettering, is about to be written again or is not there, when the take itself is shown instead.
  */
 function gameHasIt(row: ImageRow): boolean {
-  return row.status !== 'waiting' && !row.laidOn?.needsLaying
+  return row.status !== 'waiting' && !row.laidOn?.needsLaying && !row.place?.gone
 }
 
 /** The left side: the chosen take, the game's own image, or nothing. */
@@ -1347,8 +1349,11 @@ function LeftSide({
           saved={saved}
           ownList={ownList}
         />
-        {placeLines}
-        <TakeCheckNote id={id} take={chosen} />
+        {/* One block: the side has one row for all that stands under its picture. */}
+        <div className="image-notes">
+          {placeLines}
+          <TakeCheckNote id={id} take={chosen} />
+        </div>
       </>
     )
   }
@@ -1360,18 +1365,26 @@ function LeftSide({
           <span aria-hidden="true">{' · '}</span>
           <b>Take {inGameWithoutTake}</b>
         </div>
-        <Picture
-          // The take is in the address: a browser keeps what it loaded at an address.
-          src={`/api/images/${encodeURIComponent(id)}/current?take=${inGameWithoutTake}`}
-          alt={`Take ${inGameWithoutTake}, what ${ownList ? 'is written' : 'the game has'}`}
-          {...size}
-          limit
-        />
-        <span className="faint small">
-          The studio has lost the picture of take {inGameWithoutTake}. This is the{' '}
-          {ownList ? 'written' : 'game’s'} copy.
-        </span>
-        {placeLines}
+        {row.place?.gone ? (
+          <EmptyFrame title="The file is not there." {...size} />
+        ) : (
+          <Picture
+            // The take is in the address: a browser keeps what it loaded at an address.
+            src={`/api/images/${encodeURIComponent(id)}/current?take=${inGameWithoutTake}`}
+            alt={`Take ${inGameWithoutTake}, what ${ownList ? 'is written' : 'the game has'}`}
+            {...size}
+            limit
+          />
+        )}
+        <div className="image-notes">
+          {!row.place?.gone && (
+            <span className="faint small">
+              The studio has lost the picture of take {inGameWithoutTake}. This is the{' '}
+              {ownList ? 'written' : 'game’s'} copy.
+            </span>
+          )}
+          {placeLines}
+        </div>
       </>
     )
   }
@@ -1401,12 +1414,14 @@ function LeftSide({
         )}
         <div className="image-notes">
           <span className="mono muted small">{row.gameFile.file}</span>
-          <span className="faint small">
-            {goesTo ??
-              (ownList
-                ? 'Choose a take to replace it.'
-                : 'Choose a take and the game shows it instead.')}
-          </span>
+          {!row.place?.problem && (
+            <span className="faint small">
+              {goesTo ??
+                (ownList
+                  ? 'Choose a take to replace it.'
+                  : 'Choose a take and the game shows it instead.')}
+            </span>
+          )}
         </div>
       </>
     )
@@ -1417,8 +1432,10 @@ function LeftSide({
       <EmptyFrame
         title="No picture yet"
         hint={
-          goesTo ??
-          (ownList ? 'Choose a take to finish it.' : 'Choose a take and the game shows it.')
+          row.place?.problem
+            ? undefined
+            : (goesTo ??
+              (ownList ? 'Choose a take to finish it.' : 'Choose a take and the game shows it.'))
         }
         {...size}
       />

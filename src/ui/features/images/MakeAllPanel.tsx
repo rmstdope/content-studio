@@ -159,7 +159,9 @@ export function MakeAllPanel({ act, children }: { act: ImagesAct; children: Reac
       <span className="muted">
         {act.conflicts.length > 0
           ? nothingToMakeDisagreeLine(act.conflicts.map((c) => c.title))
-          : 'Every image has a chosen take.'}
+          : act.rows.some((r) => r.status === 'none yet' && r.place?.problem)
+            ? 'Every image that can be saved has a chosen take.'
+            : 'Every image has a chosen take.'}
       </span>
     )
   } else if (plan?.kind === 'not-ready') {

@@ -1653,7 +1653,8 @@ itself), **gone** (the recorded file is not there) and **occupied** (a file at t
 is not the recorded bytes, asked about before it is replaced). `POST /api/images/:id/choose` takes
 `replace`; `POST /api/images/:id/place` moves one picture or saves a gone one again;
 `POST /api/images/lists/:id/move` moves all the old ones at once, swaps included, leaving those whose
-new place is occupied; `GET /api/images/:id/in-the-way` serves the file that would be replaced. A
+new place is occupied; `GET /api/images/:id/in-the-way` serves the file that would be replaced. While the recorded file is gone the picture's page shows the take
+itself (with the take's picture lost too, "The file is not there."). A
 place another chosen picture still holds is refused until that one is moved. Choosing writes the
 wanted place and removes the old file; other rewrites of a chosen picture (the look, worn edges)
 write where it is now. Un-choose deletes the saved file. A file whose bytes are not the recorded

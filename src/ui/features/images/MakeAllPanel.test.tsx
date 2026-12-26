@@ -374,6 +374,16 @@ describe('Make takes for every image with no chosen take', () => {
     expect(page.container.querySelector('button')).toBeNull()
   })
 
+  it('does not say every image has a chosen take while one cannot be saved without one', () => {
+    const unsaveable = {
+      ...image('b', 'B'),
+      place: { problem: 'B is to be saved outside.' },
+    } as ImageRow
+    const page = render(actOf([image('a', 'A', 'chosen'), unsaveable]))
+    expect(page.text()).toContain('Every image that can be saved has a chosen take.')
+    expect(page.text()).not.toContain('Every image has a chosen take.')
+  })
+
   it('names the images the lists disagree about instead of saying every image is chosen', () => {
     for (const rows of [[], [image('a', 'A', 'chosen')]]) {
       const page = render(actOf(rows, [conflict('x', "Smugglers' cave")]))
