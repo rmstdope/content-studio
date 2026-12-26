@@ -127,6 +127,10 @@ export const READABLE: readonly Readable[] = [
  */
 export const NOT_READABLE: readonly { path: string; reason: string }[] = [
   {
+    path: '/api/project/opening',
+    reason: 'the page’s checklist while it opens; /api/project answers the same project at once',
+  },
+  {
     path: '/api/agent-changes',
     reason:
       'the count open pages poll to read again after an agent’s step; it shows nothing of the project',

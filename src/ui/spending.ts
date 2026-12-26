@@ -72,11 +72,3 @@ export function totalsLabel(count: number, partLabel: string, takes = 0, tries =
   ]
   return `All ${partLabel.toLowerCase()}s · ${counts.join(' · ')}`
 }
-
-/**
- * A language written out in English (`sv` → `Swedish`), as the page's Language column wants; `languageName` gives the endonym
- * (`Svenska`) and is not used here. The code itself if it has no name.
- */
-export function languageText(code: string): string {
-  return new Intl.DisplayNames(['en'], { type: 'language', fallback: 'code' }).of(code) ?? code
-}

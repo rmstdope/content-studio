@@ -1,3 +1,4 @@
+import { openingAnswer } from '../../../test/openingAnswer'
 import { afterAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { unregisterDom } from '../../../test/dom'
@@ -48,7 +49,7 @@ describe('useClipPlayer', () => {
     const realFetch = globalThis.fetch
     const realAudio = globalThis.Audio
     globalThis.fetch = (async () =>
-      Response.json({ ok: true, summary: { takeFade: 0 } })) as unknown as typeof fetch
+      openingAnswer({ ok: true, summary: { takeFade: 0 } })) as unknown as typeof fetch
     globalThis.Audio = FakeAudio as unknown as typeof Audio
     const container = document.createElement('div')
     document.body.append(container)

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { retiringTakes } from '../core/retirement'
 import { orStudioStopped, useAgentChanges, useProject } from './api'
+import { OpeningFailed, useOpening } from './api/openingProject'
+import { OpeningView } from './components/OpeningView'
 import { WhyTip } from './components/WhyTip'
 import type { Problem } from '../core/project'
 import { Problems } from './components/Problems'
@@ -27,12 +29,13 @@ import { useRoute } from './route'
 export function App() {
   useAgentChanges()
   const project = useProject()
+  const opening = useOpening()
   const route = useRoute()
   // Not now: kept here, so it lasts across pages and is gone when the page is opened again.
   const [notNow, setNotNow] = useState(false)
 
-  if (project.isPending) {
-    return <div className="center-page muted">Opening project…</div>
+  if (project.isPending || project.error instanceof OpeningFailed) {
+    return <OpeningView opening={opening} onRetry={() => void project.refetch()} />
   }
   // Only a first read that failed: a failed refetch keeps the open page, so the page and its panels
   // can show their own error lines through a brief outage.

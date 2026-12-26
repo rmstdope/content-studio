@@ -38,15 +38,25 @@ export async function readMusic(
   root: string,
   project: Project,
   problems: Problem[],
+  /** Told before each act is read, with the acts read so far. */
+  onAct: (done: number) => void = () => {},
 ): Promise<MusicSummary | null> {
   const { music } = project
   if (!music) return null
+  // A step with no loops list has no acts to count.
+  onAct(0)
   const lists: MusicListInput[] = []
+  const gameFiles: Record<string, boolean> = {}
+  const add = async (list: MusicListInput) => {
+    lists.push(list)
+    Object.assign(gameFiles, await presentGameFiles(root, [list]))
+  }
   const loops = music.from.part
   if (loops) {
-    for (const part of project.parts) {
+    for (const [done, part] of project.parts.entries()) {
+      if (done) onAct(done)
       const file = partPathFor(loops, part.id)
-      lists.push({
+      await add({
         id: part.id,
         kind: 'act',
         title: part.title,
@@ -55,9 +65,10 @@ export async function readMusic(
         canRefresh: Boolean(project.refresh?.part),
       })
     }
+    onAct(project.parts.length)
   }
   if (music.from.shared) {
-    lists.push({
+    await add({
       id: 'stingers',
       kind: 'stingers',
       title: 'Stingers',
@@ -68,7 +79,6 @@ export async function readMusic(
   }
   const briefs = await readResource(root, MUSIC_EDITS_FILE, BriefsSchema, problems)
   const shown: Briefs = briefs === 'missing' || briefs === 'invalid' ? {} : briefs
-  const gameFiles = await presentGameFiles(root, lists)
   const summary = summarizeMusic(
     lists,
     shown,
