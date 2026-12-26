@@ -18,7 +18,7 @@ export interface CopySourceRow {
 export interface CopySource {
   id: string
   title: string
-  /** The take in the game (the one that is copied). */
+  /** The take in the game, or chosen for a list of no act (the one that is copied). */
   take: number
   /** The listed size, "W × H". */
   size: string
