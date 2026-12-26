@@ -393,7 +393,7 @@ export function PatchWorkbench({
     base:
       game && (baseUnknown || baseGone || lowerGone)
         ? null
-        : takeSource(imageId, take.n, game, view.lookKey, baseOld),
+        : takeSource(imageId, take.n, game, view.lookKey, baseOld, isJpegPicture(imageRow)),
     lower:
       stack?.kind === 'on'
         ? stack.under.map((u) => {

@@ -2895,6 +2895,15 @@ describe('choosing for a picture the game names with a JPEG name (as-lnbi)', () 
     expect(existsSync(s.at('web/images/inn.png'))).toBe(false)
   })
 
+  it('does not show the old PNG as the game’s copy when the JPEG has been deleted', async () => {
+    const s = await made([inn])
+    await s.takes.choose(s.file, 'inn', 1)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify(listed))
+    await s.takes.choose(s.file, 'inn', 2)
+    rmSync(s.at('web/images/inn.jpg'))
+    expect(await s.takes.currentFile(s.file, 'inn')).toBeNull()
+  })
+
   it('writes the JPEG when the take already chosen is chosen again after the rename', async () => {
     const s = await made([inn])
     await s.takes.choose(s.file, 'inn', 1)

@@ -10,6 +10,7 @@ const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
 const { TakePicture, gameSource } = await import('./TakePicture')
+const { takeSource } = await import('./patchPictures')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -94,6 +95,19 @@ function show(
     },
   }
 }
+
+describe("a take's address once the game renames the picture (as-lnbi)", () => {
+  it('differs for a JPEG name, so the browser asks again', () => {
+    const jpeg = { ...row, gameFile: { file: 'steam/icon.jpg', exists: true } } as ImageRow
+    for (const current of [false, true]) {
+      const at = (of: ImageRow) => gameSource('inn', take(2), of, null, current)
+      expect(at(jpeg)).not.toBe(at(row))
+    }
+    expect(takeSource('inn', 2, true, 'k', false, true)).not.toBe(
+      takeSource('inn', 2, true, 'k', false),
+    )
+  })
+})
 
 describe("a take's picture while its worn edges are put back or cut off (as-ytjr)", () => {
   it('has another address once the edges are kept, so the browser asks again', () => {

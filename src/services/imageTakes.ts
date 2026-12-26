@@ -709,8 +709,15 @@ export function createImageTakes({
         writes.push([join(found.config.clips, file), clip])
       }
       writes.push([found.config.manifest, `${JSON.stringify(sorted(manifest), null, 2)}\n`])
-      if (next && chosen) {
-        lock[id] = next
+      // A picture written again for its new name carries what was laid on it now: record that.
+      const previous = renamed && chosen ? lock[id] : undefined
+      let record = next
+      if (previous && laid) {
+        const { laid: _, unwritten: _never, ...rest } = previous
+        record = { ...rest, ...(laid.laid && { laid: laid.laid }) }
+      }
+      if (record && chosen) {
+        lock[id] = record
         writes.push([IMAGES_LOCK_FILE, formatImageLock(lock)])
       }
       return write()

@@ -426,3 +426,21 @@ describe('a disc on a picture the game names with a JPEG name (as-lnbi)', () => 
     expect(s.json(LOCK).icon.laid).toEqual({ disc: { colour: '#2f5488' } })
   })
 })
+
+describe('a lettering replaced before the game renames the picture to JPEG (as-lnbi)', () => {
+  it('is recorded as what the newly written picture carries', async () => {
+    const s = setup()
+    s.supply(name())
+    await s.made('header')
+    await s.takes.choose(s.file, 'header', 1)
+    const was = s.json(LOCK).header.laid
+    s.supply(name(6, [0, 255, 0, 255]))
+    writeFileSync(
+      join(s.root, 'tts/act1/images.json'),
+      JSON.stringify([{ ...header, file: 'steam/header.jpg' }, icon]),
+    )
+    expect(await s.takes.choose(s.file, 'header', 1)).toEqual({ ok: true })
+    expect(s.json(LOCK).header.laid).not.toEqual(was)
+    expect((await s.row('header')).laidOn?.oldLettering).toBe(false)
+  })
+})

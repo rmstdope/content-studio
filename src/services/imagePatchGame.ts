@@ -12,7 +12,7 @@ import {
   type Stackable,
 } from '../core/imagePatches'
 import { cropPixels, type Pixels } from '../core/imagePixels'
-import { gameClipName, listedClipName, type ImageRow, type ManifestPatch } from '../core/images'
+import { gameClipName, type ImageRow, type ManifestPatch } from '../core/images'
 import { ImageManifestSchema } from '../core/imageTakes'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, type Problem } from '../core/project'
@@ -217,8 +217,9 @@ export const sameSize = (a: LookSize, b: LookSize) => a.width === b.width && a.h
 
 /**
  * Where the game's picture of an image is in the clips folder: the one the manifest names, which
- * may be in the format from before the game renamed it (as-lnbi), else the one of either name that
- * is there. Null when neither is.
+ * may be in the format from before the game renamed it (as-lnbi), and no other, since a file of
+ * the other format left beside it is stale. A manifest naming neither leaves the one of either
+ * name that is there. Null when there is none.
  */
 export async function clipOnDisk(
   root: string,
@@ -228,8 +229,9 @@ export async function clipOnDisk(
 ): Promise<string | null> {
   const read = await readResource(root, manifest, ImageManifestSchema, [])
   const listed = typeof read === 'string' ? undefined : read[row.id]
-  const names = [listedClipName(listed, row), gameClipName(row), `${row.id}.jpg`, `${row.id}.png`]
-  for (const name of new Set(names)) {
+  const either = [`${row.id}.jpg`, `${row.id}.png`]
+  const named = either.find((name) => name === listed?.file)
+  for (const name of new Set(named ? [named] : [gameClipName(row), ...either])) {
     const path = resolveInRoot(root, join(clips, name))
     if (await Bun.file(path).exists()) return path
   }
