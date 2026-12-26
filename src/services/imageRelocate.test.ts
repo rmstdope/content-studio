@@ -96,6 +96,7 @@ describe('choosing a picture with a place of its own (as-rr9a)', () => {
     await s.takes.choose(s.file, 'header', 2)
     rmSync(s.at(HEADER))
     rmSync(s.at('content-studio/cache/image-takes/header/2.png'))
+    rmSync(s.at('content-studio/cache/image-takes/header/2.game.png'))
     expect(await s.takes.view(s.file, 'header')).toMatchObject({
       chosen: { known: true, take: null },
       inGameWithoutTake: 2,
