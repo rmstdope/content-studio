@@ -1106,3 +1106,55 @@ describe('server, measuring a track’s takes', () => {
     expect((await send('POST', 'takes/hall.9.9.wav/measure')).status).toBe(409)
   })
 })
+
+describe('server, the music style', () => {
+  const styleRoot = tempRepo({
+    'content-studio.json': projectJson({
+      music: {
+        from: { part: 'tts/{part}/music.json' },
+        clips: 'audio/music',
+        manifest: 'audio/music/manifest.json',
+      },
+    }),
+    'content-studio/narration/cast.json': { speakers: {} },
+    'tts/act1/music.json': [{ id: 'hall', title: 'Hall', text: 'lute', seconds: 30 }],
+  })
+  const studio = startServer({
+    meter: null,
+    matcher: null,
+    projectFile: join(styleRoot, 'content-studio.json'),
+    port: 0,
+    fish,
+    encode,
+    transcriber: null,
+  })
+  afterAll(() => studio.stop(true))
+  const send = (method: string, path: string, body: unknown, origin = studio.url.origin) =>
+    fetch(new URL(path, studio.url), {
+      method,
+      headers: { origin, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+  const read = (path: string) => JSON.parse(readFileSync(join(styleRoot, path), 'utf8'))
+
+  it('saves the words, from the studio’s own page only', async () => {
+    const body = { part: null, text: 'folk' }
+    const evil = await send('PUT', '/api/music/style', body, 'https://evil.example')
+    expect(evil.status).toBe(403)
+    expect((await send('PUT', '/api/music/style', body)).status).toBe(200)
+    expect((await send('PUT', '/api/music/style', { part: 'act9', text: 'x' })).status).toBe(404)
+    expect((await send('PUT', '/api/music/style', { text: 'x' })).status).toBe(400)
+    expect(read('content-studio/music/style.json')).toEqual({ game: 'folk' })
+  })
+
+  it('leaves the act’s words out of a loop', async () => {
+    const answer = await send('PUT', '/api/music/tracks/hall/act-style', { on: false })
+    expect(answer.status).toBe(200)
+    expect(read('content-studio/music/edits.json')).toEqual({ hall: { actStyle: false } })
+  })
+
+  it('accepts the style for the tracks asked for', async () => {
+    const answer = await send('POST', '/api/music/style/accept', { tracks: ['hall'] })
+    expect(await answer.json()).toEqual({ ok: true, accepted: [], stillMarked: [] })
+  })
+})

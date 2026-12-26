@@ -1,5 +1,6 @@
 import { MODEL_BODIES } from '../core/modelBodies'
 import { BriefChangeBody } from '../core/music'
+import { AcceptStyleBody, ActStyleTickBody, StyleWordsBody } from '../core/musicStyle'
 import {
   ChooseTakeBody,
   MakeTakesBody,
@@ -38,6 +39,25 @@ export const MUSIC_ACTIONS: readonly Action[] = [
     MakeTakesBody,
     'makes takes (count 1 to the limit; with like, from the sound of the take in that file, close, similar or looser), or tries a failed one again; on the paid ElevenLabs model it spends credit, so it asks first',
     { spends: true },
+  ),
+  change(
+    'PUT',
+    '/api/music/style',
+    StyleWordsBody,
+    "saves the music style's words for the whole game (part null) or one act; empty takes them away",
+  ),
+  change(
+    'PUT',
+    '/api/music/tracks/:id/act-style',
+    ActStyleTickBody,
+    "adds the act's style to a loop, or leaves it out",
+  ),
+  change(
+    'POST',
+    '/api/music/style/accept',
+    AcceptStyleBody,
+    'counts the chosen takes of these tracks as made in the style as it is now',
+    { confirm: 'clears their marks for the style, which cannot be undone' },
   ),
   change('POST', '/api/music/tracks/:id/stop', null, 'stops the takes being made'),
   change(

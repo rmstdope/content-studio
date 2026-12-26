@@ -54,3 +54,14 @@ export function styleWordsFor(
   const act = kind === 'loop' && actOn ? (style.acts[listId] ?? '') : ''
   return game || act ? { game, act } : undefined
 }
+
+/** The body of a save of the style's words: an act's, or (`part` null) the whole game's. */
+export const StyleWordsBody = z
+  .object({ part: z.string().min(1).nullable(), text: z.string().max(2000) })
+  .strict()
+
+/** The body of "Accept all": the tracks the question counted. */
+export const AcceptStyleBody = z.object({ tracks: z.array(z.string().min(1)) }).strict()
+
+/** The body of a loop's act style tick. */
+export const ActStyleTickBody = z.object({ on: z.boolean() }).strict()

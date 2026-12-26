@@ -6,7 +6,9 @@ import {
   SetFadesBody,
   TrimTakeBody,
 } from '../../core/musicTake'
-import { keepMyBrief, setTrackBrief } from '../../services/briefs'
+import { AcceptStyleBody, ActStyleTickBody, StyleWordsBody } from '../../core/musicStyle'
+import { keepMyBrief, setTrackActStyle, setTrackBrief } from '../../services/briefs'
+import { acceptMusicStyle, setMusicStyle } from '../../services/musicStyle'
 import { refreshShared } from '../../services/refresh'
 import { setMusicModel } from '../../services/models'
 import { removeOrphan } from '../../services/musicOrphans'
@@ -34,6 +36,39 @@ export function musicRoutes(c: RouteContext) {
           return badBody(BriefChangeBody, body.error)
         }
         const result = await setTrackBrief(projectFile, request.params.id, body.data)
+        if (!result) return notFound()
+        return Response.json(result, { status: result.ok ? 200 : 409 })
+      }),
+    },
+    '/api/music/tracks/:id/act-style': {
+      PUT: fromOwnPage(async (request) => {
+        const body = ActStyleTickBody.safeParse(await request.json().catch(() => null))
+        if (!body.success) {
+          return badBody(ActStyleTickBody, body.error)
+        }
+        const result = await setTrackActStyle(projectFile, request.params.id, body.data.on)
+        if (!result) return notFound()
+        return Response.json(result, { status: result.ok ? 200 : 409 })
+      }),
+    },
+    '/api/music/style': {
+      PUT: fromOwnPage(async (request) => {
+        const body = StyleWordsBody.safeParse(await request.json().catch(() => null))
+        if (!body.success) {
+          return badBody(StyleWordsBody, body.error)
+        }
+        const result = await setMusicStyle(projectFile, body.data.part, body.data.text)
+        if (!result) return notFound()
+        return Response.json(result, { status: result.ok ? 200 : 409 })
+      }),
+    },
+    '/api/music/style/accept': {
+      POST: fromOwnPage(async (request) => {
+        const body = AcceptStyleBody.safeParse(await request.json().catch(() => null))
+        if (!body.success) {
+          return badBody(AcceptStyleBody, body.error)
+        }
+        const result = await acceptMusicStyle(projectFile, body.data.tracks)
         if (!result) return notFound()
         return Response.json(result, { status: result.ok ? 200 : 409 })
       }),
