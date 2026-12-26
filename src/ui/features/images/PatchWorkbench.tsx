@@ -39,6 +39,7 @@ import {
   useDropPatchTake,
   useImageTakes,
   useMakePatchTakes,
+  useSavingImagePatchLike,
   useMarkPatchTakeSeen,
   useStopPatchTakes,
   useUnchoosePatchTake,
@@ -419,7 +420,9 @@ export function PatchWorkbench({
   const like = work.like
   const used: EditModelId = like ? 'klein' : model
   const moved = !!like && model === 'qwen-edit'
-  const likeWhy = like ? likeMakeOff(like) : null
+  // A Make before the pick is saved would paint from what the patch looked like before.
+  const likeSaving = useSavingImagePatchLike(imageId, patchId)
+  const likeWhy = likeSaving ? WAIT_FOR_CHANGE : like ? likeMakeOff(like) : null
   const modelHere = view.models[used] === 'whole'
   const absentLine = modelHere ? null : EDIT_SETUP_LINE
   const menuWhy =
@@ -626,6 +629,8 @@ export function PatchWorkbench({
                 <span className="faint small patch-looking-like">
                   · like
                   <img
+                    // Its own element per picture, so one that was hidden does not hide the next.
+                    key={`${shown.like.image}/${shown.like.take}`}
                     className="patch-like-picture patch-like-picture-small"
                     src={takeSource(shown.like.image, shown.like.take, false, null, false)}
                     alt=""

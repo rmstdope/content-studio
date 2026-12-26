@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, useMutationState } from '@tanstack/react-query'
+import { useQuery, useQueryClient, useMutationState, useIsMutating } from '@tanstack/react-query'
 import type { FineTunesView, UseFineTuneAnswer } from '../../core/imageFineTunes'
 import type { ImagePatchesView, PatchArea } from '../../core/imagePatches'
 import type { ImageMakingSummary, ImageNotices, ImageTakesView } from '../../core/imageTakes'
@@ -59,9 +59,12 @@ function useImageEdit<V>(
   afterSaved?: () => void,
   /** Further queries to read again once the change is settled. */
   also: string[][] = [],
+  /** Names the change, for a part of the page that waits on it. */
+  mutationKey?: string[],
 ) {
   const client = useQueryClient()
   return useStudioMutation({
+    ...(mutationKey && { mutationKey }),
     scope: { id: scope },
     mutationFn: async (value: V) => {
       const { method, path, body } = request(value)
@@ -120,7 +123,15 @@ export function useSetImagePatchLike(imageId: string, patchId: string) {
     }),
     undefined,
     [['image-patches', imageId]],
+    likeKey(imageId, patchId),
   )
+}
+
+const likeKey = (imageId: string, patchId: string) => ['image-patch-like', imageId, patchId]
+
+/** Whether the pick of the image a patch is to look like is being saved. */
+export function useSavingImagePatchLike(imageId: string, patchId: string): boolean {
+  return useIsMutating({ mutationKey: likeKey(imageId, patchId) }) > 0
 }
 
 /** Saves the box of a named area of an image (null takes it away). */

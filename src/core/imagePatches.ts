@@ -239,8 +239,10 @@ export interface RemakePressView {
   running: boolean
   /** Seconds the takes still to make are expected to take (a guess). */
   left: number
-  /** The edit model every take of the press is made with. */
+  /** The edit model every take of the press is made with, but those `alsoKlein` names. */
   model: EditModelId
+  /** Some patches of the press look like another image, so FLUX.2 klein makes theirs. */
+  alsoKlein?: true | undefined
   /**
    * When the press remakes patches painted on an earlier take (as-v0bh): the takes of the image
    * they were painted on, ascending, and whether that is all it makes. Absent when it remakes none.

@@ -2433,6 +2433,29 @@ describe('a patch that is to look like another image', () => {
     ])
   })
 
+  it('takes a picture whose body is broken for a missing one, and makes the others', async () => {
+    const made = looking()
+    chosenBefore(made)
+    const whole = readFileSync(join(made.root, CAT))
+    writeFileSync(join(made.root, CAT), whole.subarray(0, 40))
+    expect((await made.work('door')).like).toMatchObject({ state: 'missing' })
+    expect(await made.patches.remake(made.file, 'inn', { count: 1, marks: {} })).toMatchObject({
+      ok: true,
+      patches: ['sign'],
+    })
+    await made.work('sign')
+  })
+
+  it('says a remake is made with klein too when only some patches have a picture', async () => {
+    const made = looking()
+    chosenBefore(made)
+    await made.patches.remake(made.file, 'inn', { count: 1, marks: {}, model: 'qwen-edit' })
+    const view = (await made.patches.view(made.file, 'inn')) as ImagePatchesView
+    expect(view.remake.press).toMatchObject({ model: 'qwen-edit', alsoKlein: true })
+    await made.work('door')
+    await made.work('sign')
+  })
+
   it('makes no take of a patch whose image has no picture', async () => {
     const made = looking()
     chosenBefore(made)

@@ -10,7 +10,7 @@ import {
   likeWindowTitle,
   type PatchLike,
 } from '../../../core/imagePatchLike'
-import { StudioStopped, useSetImagePatchLike } from '../../api'
+import { StudioStopped, useClearedStoppedLine, useSetImagePatchLike } from '../../api'
 import { patchMenuWhy, WAIT_FOR_CHANGE } from '../../imagesText'
 import { off } from '../../off'
 import { useImageBusy } from './ImageBusy'
@@ -58,6 +58,7 @@ export function PatchLikeLine({
     setLand(null)
   })
 
+  useClearedStoppedLine(notSaved, () => setNotSaved(null))
   const why =
     put ??
     patchMenuWhy({ makerMessage: null, making, savingWords: false }) ??
@@ -75,12 +76,16 @@ export function PatchLikeLine({
       onSuccess: (answer) => {
         if (answer.ok) return
         const [problem] = answer.problems
-        failed(`${problem!.file} could not be written: ${problem!.message}`)
+        const { file, path, message } = problem!
+        // A problem at a place in the file is one reading it; else the write was refused.
+        failed(path ? `${file} ${path}: ${message}` : `${file} could not be written: ${message}`)
       },
       onError: (error) => {
         // A studio that is not there says its own line.
-        if (error instanceof StudioStopped) setNotSaved(error.message)
-        else failed(error.message)
+        if (error instanceof StudioStopped) {
+          setNotSaved(error.message)
+          setLand(opener)
+        } else failed(error.message)
       },
     })
   }

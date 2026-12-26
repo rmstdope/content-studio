@@ -32,6 +32,7 @@ const source = (id: string, title: string, take: number): CopySource => ({
 const groups: CopyGroup[] = [
   { id: 'a', title: 'Act I', images: [source('hut', 'Hut', 2), source('cat', 'Patches', 5)] },
 ]
+const { studioAction } = await import('../../studioStopped')
 const picked: PatchLike = { image: 'cat', title: 'Patches', state: 'ready', take: 5 }
 
 const wait = async () => {
@@ -168,6 +169,36 @@ describe('PatchLikeLine', () => {
     const { button, text } = await render(undefined, { images: [] })
     expect(button('Make it look like another image…').getAttribute('aria-disabled')).toBe('true')
     expect(text()).toContain('No other image has a picture yet.')
+  })
+
+  it('keeps the focus when the studio is not running, and drops the line once it answers', async () => {
+    const { button, click, text } = await render(undefined)
+    await click(button('Make it look like another image…'))
+    await click(document.querySelector('[data-image="cat"]')!)
+    globalThis.fetch = (async () => {
+      throw new TypeError('Failed to fetch')
+    }) as unknown as typeof fetch
+    await click(button('Use this image'))
+    expect(text()).toContain('The studio is not running.')
+    expect(document.activeElement).toBe(button('Make it look like another image…'))
+    act(() => studioAction())
+    await wait()
+    expect(text()).not.toContain('The studio is not running.')
+  })
+
+  it('says where the edits cannot be read, not that a write failed', async () => {
+    const problem = {
+      file: 'content-studio/images/edits.json',
+      path: 'images.inn',
+      message: 'must be an object',
+    }
+    const { button, click, text } = await render(picked, {
+      answer: { status: 409, body: { ok: false, problems: [problem] } },
+    })
+    await click(button('Remove'))
+    expect(text()).toContain(
+      'Not saved: content-studio/images/edits.json images.inn: must be an object. The patch still looks like Patches.',
+    )
   })
 
   it('says a pick that was not saved, and stays as it was', async () => {

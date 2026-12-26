@@ -109,7 +109,13 @@ export function RemakeLine({
         <div key="press" className="remake">
           <div className="remake-line">
             <span className="remake-grow" role="status">
-              {remakeProgress(press.total, press.ids.length, press.left, press.model)}
+              {remakeProgress(
+                press.total,
+                press.ids.length,
+                press.left,
+                press.model,
+                press.alsoKlein,
+              )}
             </span>
             <button
               ref={stopButton}

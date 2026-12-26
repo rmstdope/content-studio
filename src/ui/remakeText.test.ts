@@ -19,6 +19,9 @@ describe('the remake press progress line', () => {
     expect(remakeProgress(2, 1, 700, 'qwen-edit')).toBe(
       'Making 2 takes for 1 patch with Qwen Image Edit · about 12 min left',
     )
+    expect(remakeProgress(4, 2, 700, 'qwen-edit', true)).toContain(
+      'for 2 patches with Qwen Image Edit and FLUX.2 klein · about',
+    )
     expect(remakeProgress(1, 1, 11, 'klein')).toBe(
       'Making 1 take for 1 patch with FLUX.2 klein · about 15 s left',
     )

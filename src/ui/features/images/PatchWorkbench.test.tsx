@@ -2901,6 +2901,47 @@ describe('a patch that is to look like another image', () => {
     expect(heading(host)).not.toContain('like')
   })
 
+  it('posts klein when the menu had stood on Qwen', async () => {
+    const onlyQwen = () =>
+      view([work('a', { like })], { models: { 'qwen-edit': 'whole', klein: 'whole' } })
+    const { host, sent } = await render([patchRow('a')], onlyQwen)
+    await act(async () => {
+      select(host).value = 'qwen-edit'
+    })
+    await act(async () => void (await drag(stageOf(host), [10, 10], [200, 150])))
+    await act(async () => makeButton(host).click())
+    await settle()
+    expect((sent.find((r) => r.method === 'POST')!.body as { model: string }).model).toBe('klein')
+  })
+
+  it('shows the small picture again for the next take after one had none', async () => {
+    const { host } = await render(
+      [patchRow('a')],
+      mine({
+        takes: [takeOf(1, { like: madeLike }), takeOf(2, { like: { ...madeLike, take: 8 } })],
+      }),
+    )
+    await act(async () => thumbs(host)[0]!.click())
+    const picture = () => host.querySelector<HTMLImageElement>('.patch-looking img')!
+    await act(async () => void picture().dispatchEvent(new Event('error')))
+    expect(picture().hidden).toBe(true)
+    // The test DOM loads no picture, so the new one is told apart by being its own element.
+    const hidden = picture()
+    await act(async () => thumbs(host)[1]!.click())
+    expect(picture()).not.toBe(hidden)
+    expect(picture().getAttribute('src')).toBe('/api/images/cat/takes/8')
+  })
+
+  it('holds Make while a picked image is being saved', async () => {
+    const { host } = await render([patchRow('a')], mine({}), undefined, { chosenTake: 3 })
+    await act(async () => void (await drag(stageOf(host), [10, 10], [200, 150])))
+    globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch
+    const remove = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Remove')!
+    await act(async () => remove.click())
+    await settle()
+    expect(whys(makeButton(host))).toBe('Wait for the current change to finish.')
+  })
+
   it('leaves Try again off with the reason of the image the failed take was asked with', async () => {
     const failed = [
       {

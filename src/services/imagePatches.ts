@@ -218,6 +218,7 @@ export function createImagePatches({
           model: EditModelId
           takes: Map<string, number[]>
           replaces?: RemakePressView['replaces']
+          alsoKlein?: true | undefined
         }
       >
     }
@@ -312,8 +313,21 @@ export function createImagePatches({
     if (!other.chosen.known) return { ...known, state: 'unknown', take: null }
     const take = other.chosen.take
     if (take === null) return { ...known, state: 'none', take }
-    const picture = await pictureSize(image.root, likePicture(ref.image, take))
-    return { ...known, state: picture ? 'ready' : 'missing', take }
+    const whole = await decodes(image.root, likePicture(ref.image, take))
+    return { ...known, state: whole ? 'ready' : 'missing', take }
+  }
+
+  // Whether a picture decodes whole, by path, at the file's time and size: the page asks every second.
+  const decoded = new Map<string, { key: string; whole: boolean }>()
+  const decodes = async (root: string, path: string) => {
+    const file = resolveInRoot(root, path)
+    const { lastModified, size } = Bun.file(file)
+    const key = `${lastModified}:${size}`
+    const had = decoded.get(file)
+    if (had?.key === key) return had.whole
+    const whole = (await readablePng(file)) !== null
+    decoded.set(file, { key, whole })
+    return whole
   }
 
   /** The picture of an image's take, as the model made it. */
@@ -819,6 +833,7 @@ export function createImagePatches({
       running: running > 0,
       left: Math.round(left),
       model: press.model,
+      ...(press.alsoKlein && { alsoKlein: true as const }),
       ...(press.replaces && { replaces: press.replaces }),
     }
   }
@@ -933,6 +948,10 @@ export function createImagePatches({
       const model = plan.make.every((m) => modelOf(m.id) === DEFAULT_EDIT_MODEL)
         ? DEFAULT_EDIT_MODEL
         : picked
+      const alsoKlein =
+        model !== DEFAULT_EDIT_MODEL && plan.make.some((m) => modelOf(m.id) !== model)
+          ? true
+          : undefined
       const takes = new Map<string, number[]>()
       const undo = () => {
         for (const [patch, ns] of takes) {
@@ -988,7 +1007,7 @@ export function createImagePatches({
             all: painted.length === froms.length,
           }
         : undefined
-      presses.set(`${projectFile}\0${id}`, { base, model, takes, replaces })
+      presses.set(`${projectFile}\0${id}`, { base, model, takes, replaces, alsoKlein })
       return {
         ok: true,
         patches: plan.make.map((m) => m.id),
