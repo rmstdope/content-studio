@@ -5,6 +5,7 @@ import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import {
   beingPutText,
+  lostTakeText,
   PICTURE_CHANGED,
   FineTuneBoardSchema,
   type FineTune,
@@ -406,7 +407,7 @@ export function createImageFineTunes({
         message:
           image.inGame === null
             ? "There's no picture to fine-tune yet. Make takes and choose one, then change it here."
-            : "The chosen take's picture is missing or cannot be read, so it cannot be fine-tuned.",
+            : lostTakeText(image.inGame),
       }
     }
     if ('count' in request && request.area) {
@@ -537,7 +538,7 @@ export function createImageFineTunes({
       return {
         ok: true,
         picture: !picture
-          ? { kind: 'none' }
+          ? { kind: 'none', ...(image.inGame !== null && { lostTake: image.inGame }) }
           : image.inGame !== null
             ? {
                 kind: 'take',
