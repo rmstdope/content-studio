@@ -504,7 +504,6 @@ describe('folding the sidebar', () => {
       ['Style', false, null],
     ])
     const style = render({ view: 'music', page: 'style' })
-    fold(style.container)
     expect(pills(style.container).map((p) => [p.text, p.current])).toEqual([
       ['Act 1', false],
       ['Stingers', false],
