@@ -27,13 +27,13 @@ export async function openingEvents(
       type: 'failed',
       step: last.step,
       ...(last.act !== undefined && { act: last.act }),
-      ...reason(error, dirname(projectFile)),
+      ...readFailure(error, dirname(projectFile)),
     })
   }
 }
 
 /** An error as a person reads it: a system error without its code and call, and the file it met. */
-function reason(error: unknown, root: string): Pick<OpeningFailure, 'cause' | 'file'> {
+export function readFailure(error: unknown, root: string): Pick<OpeningFailure, 'cause' | 'file'> {
   const { message, path, code } = error as NodeJS.ErrnoException
   const words = code ? /^[A-Z]+: (.*?), \w+/.exec(message)?.[1] : undefined
   return { cause: words ?? message, ...(path && { file: relative(root, path) }) }
