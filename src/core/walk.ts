@@ -1,4 +1,4 @@
-import type { SceneAct, SceneRow } from './scenes'
+import type { SceneAct, SceneEffectRow, SceneRow } from './scenes'
 
 /** A place of an act's walk: a scene of the game's list, or (with no scenes) a track of its music list. */
 export interface WalkPlace {
@@ -61,6 +61,33 @@ export function effectsText(count: number, silent: number): string {
   if (silent === 0) return effects
   if (silent < count) return `${effects}, ${silent} silent`
   return `${effects}, ${count === 1 ? 'silent' : count === 2 ? 'both silent' : 'all silent'}`
+}
+
+/** How many of a scene's effects cannot sound: no take chosen, or gone from the game. */
+export function silentCount(effects: readonly Pick<SceneEffectRow, 'silent' | 'goneEffect'>[]) {
+  return effects.filter((e) => e.silent || e.goneEffect).length
+}
+
+/**
+ * Whether entering a place makes any sound: it has music, or an effect with a clip that plays in
+ * the starting state and does not wait for a trigger.
+ */
+export function somethingSounds(
+  heard: {
+    music: { url: string | null }
+    rows: readonly { url: string | null; state: string | null; play: { mode: string } }[]
+  },
+  state: string | null,
+): boolean {
+  return (
+    heard.music.url !== null ||
+    heard.rows.some(
+      (row) =>
+        row.url !== null &&
+        row.play.mode !== 'trigger' &&
+        (row.state === null || row.state === state),
+    )
+  )
 }
 
 /** Whether `text` holds `words` as whole words (both squashed). */
