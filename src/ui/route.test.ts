@@ -44,6 +44,19 @@ describe('parseRoute', () => {
     expect(parseRoute('#/parts/act2')).toEqual({ view: 'part', part: 'act2' })
   })
 
+  it('reads the line asked for on a part’s lines', () => {
+    expect(parseRoute('#/parts/act1/lines?line=a1')).toEqual({
+      view: 'lines',
+      part: 'act1',
+      line: 'a1',
+    })
+    expect(routeHref({ view: 'lines', part: 'act1', line: 'a1' })).toBe(
+      '#/parts/act1/lines?line=a1',
+    )
+    const swedish = { view: 'lines', part: 'act1', language: 'sv', line: 'a1' } as const
+    expect(parseRoute(routeHref(swedish))).toEqual(swedish)
+  })
+
   it('reads a part’s lines', () => {
     expect(parseRoute('#/parts/act1/lines')).toEqual({ view: 'lines', part: 'act1' })
     expect(routeHref({ view: 'lines', part: 'act1' })).toBe('#/parts/act1/lines')

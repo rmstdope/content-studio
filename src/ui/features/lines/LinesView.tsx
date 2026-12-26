@@ -75,11 +75,14 @@ export function LinesView({
   summary,
   part,
   language,
+  line: asking,
 }: {
   summary: ProjectSummary
   part: PartSummary
   /** The language asked for in the address; the source language if it is not declared. */
   language?: string
+  /** The line asked for in the address: shown among all the lines, marked and focused. */
+  line?: string
 }) {
   const declared = summary.languages
   const several = declared.length > 1
@@ -126,14 +129,18 @@ export function LinesView({
       return left
     })
   }
-  const [filter, setFilter] = useState<Filter>('attention')
+  // A line asked for may need nothing: then the list starts from all of them.
+  const startsAt: Filter = asking ? 'all' : 'attention'
+  const [filter, setFilter] = useState<Filter>(startsAt)
   const [speaker, setSpeaker] = useState('')
   // Another language has other statuses and speakers: start from what needs attention again,
-  // however the language changed (the switch, Back, an address).
+  // however the language changed (the switch, Back, an address). The same for another line asked.
   useEffect(() => {
-    setFilter('attention')
+    setFilter(startsAt)
     setSpeaker('')
-  }, [active.id])
+    // A search is kept across languages, but must not hide a line asked for.
+    if (asking) setSearch('')
+  }, [active.id, asking])
   const [search, setSearch] = useState('')
   // The line whose take is compared with what Whisper heard, if any.
   const [comparing, setComparing] = useState<string | null>(null)
@@ -176,6 +183,9 @@ export function LinesView({
     )
   const playButton = playthroughButton(inTurn, turn.length, lines.length)
   const playingRow = useRef<HTMLTableRowElement>(null)
+  const askedRow = useRef<HTMLTableRowElement>(null)
+  // The asked line already gone to, so a later change of the list does not take focus again.
+  const reached = useRef<string | null>(null)
 
   /**
    * Keys on a focused row: move, play, and the row's own buttons (found in the row, so each
@@ -245,6 +255,16 @@ export function LinesView({
   useEffect(() => {
     if (inTurn) playingRow.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [playing, inTurn])
+  useEffect(() => {
+    const row = askedRow.current
+    const goal = asking ? `${active.id}/${asking}` : null
+    if (!goal) reached.current = null
+    else if (row && reached.current !== goal) {
+      reached.current = goal
+      row.focus({ preventScroll: true })
+      row.scrollIntoView({ block: 'center' })
+    }
+  }, [asking, active.id, lines])
 
   const pager = pagerFor(summary.parts, part.id, (p) => ({
     name: shortTitle(p.title),
@@ -486,8 +506,16 @@ export function LinesView({
                     />
                   )}
                   <tr
-                    ref={playing === line.key ? playingRow : undefined}
-                    className={playing === line.key ? 'playing' : undefined}
+                    ref={(row) => {
+                      if (playing === line.key) playingRow.current = row
+                      if (asking === line.key) askedRow.current = row
+                    }}
+                    className={
+                      [asking === line.key && 'asked', playing === line.key && 'playing']
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    aria-current={asking === line.key ? 'true' : undefined}
                     data-key={line.key}
                     tabIndex={0}
                     aria-label={`${displayName(line.speaker)}: ${line.text || line.english || line.key}`}
