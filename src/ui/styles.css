@@ -1952,6 +1952,11 @@ button.cue-chip[aria-expanded='true'] {
   background: var(--raised);
 }
 
+.part-lines-unread {
+  color: var(--danger-ink);
+  overflow-wrap: anywhere;
+}
+
 .in-progress {
   border-color: var(--accent-soft-line);
   background: var(--accent-soft-bg);

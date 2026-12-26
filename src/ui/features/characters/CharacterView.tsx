@@ -45,6 +45,7 @@ import { Failure } from '../../components/Failure'
 import { AlertIcon, HeadphonesIcon, PauseIcon, PlayIcon, SparkIcon } from '../../components/icons'
 import { Problems } from '../../components/Problems'
 import { StatusBar } from '../../components/StatusBar'
+import { LinesUnread } from '../../components/ReadFailedNotice'
 import { useClipPlayer } from '../../components/useClipPlayer'
 import { compact, plural, separatorBefore, shortTitle, tintFor, voiceLabel } from '../../format'
 import { routeHref } from '../../route'
@@ -903,7 +904,15 @@ function PartLines({
       href={routeHref({ view: 'lines', part: partId, ...(language ? { language } : {}) })}
     >
       <strong>{title}</strong>
-      {counts ? <StatusBar counts={counts} height={6} /> : <span className="muted">…</span>}
+      {counts ? (
+        <StatusBar counts={counts} height={6} />
+      ) : part.error ? (
+        <span className="part-lines-unread">
+          <LinesUnread error={part.error} />
+        </span>
+      ) : (
+        <span className="muted">…</span>
+      )}
       <span className="muted">
         {plural(lines, 'line')}
         {counts ? ` · ${partLinesSummary(counts)}` : ''}
