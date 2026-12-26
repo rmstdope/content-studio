@@ -28,6 +28,7 @@ import { ActStyleBody, CompareBody, LayOnBody, StyleFieldBody, WordsBody } from 
 import { readActImages } from '../../services/imageActs'
 import { takeFigures } from '../../services/takeTimes'
 import { readMotionRenderer } from '../../services/motionRenderer'
+import { refreshImageList } from '../../services/refresh'
 import type { RouteContext } from '../context'
 import { makeAllRoutes } from '../makeAllRoutes'
 import { takeListRoutes } from '../takeRoutes'
@@ -71,6 +72,13 @@ export function imagesRoutes(c: RouteContext) {
     accept: async (file, id) => imageWaits(id) ?? imageTakes.accept(file, id),
   }
   return {
+    '/api/images/lists/:id/refresh': {
+      POST: fromOwnPage(async (request) => {
+        const result = await refreshImageList(projectFile, request.params.id)
+        if (!result) return notFound()
+        return Response.json(result, { status: result.ok ? 200 : 409 })
+      }),
+    },
     '/api/images/:id': {
       PATCH: fromOwnPage(async (request) => {
         const body = WordsBody.safeParse(await request.json().catch(() => null))

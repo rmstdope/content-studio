@@ -141,6 +141,12 @@ describe('imagesCount', () => {
     expect(c.railTip).toBe('Images · 2/3 images finished')
   })
 
+  it('says it counts the lists too when there are lists of no act (as-pann)', () => {
+    const list = { ...act('3', 'ok', ['chosen']), ownList: true }
+    const c = imagesCount({ acts: [act('1', 'ok', ['chosen']), list] } as never)!
+    expect(c.tip).toBe('Images finished, out of all, in every act and list')
+  })
+
   it('has no count when unset, and warns for an act left out', () => {
     expect(imagesCount(null)).toBeNull()
     const c = imagesCount({ acts: [act('1', 'ok', ['chosen']), act('2', 'missing', [])] } as never)!

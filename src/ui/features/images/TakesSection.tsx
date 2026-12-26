@@ -204,6 +204,7 @@ function changedOver(
  * game gets.
  */
 export function TakesSection({
+  ownList,
   row,
   prompt,
   saveWords,
@@ -216,6 +217,8 @@ export function TakesSection({
   row: ImageRow
   /** The images that can be copied from, by act (`copySources`); none when no other has a picture. */
   copyGroups?: CopyGroup[]
+  /** The image is of a list of no act: the chosen picture's panel does not speak of the game. */
+  ownList?: true
   prompt?: ReactNode
   /** Sees the prompt's words saved: whether they were, or null with nothing to save. */
   saveWords?: () => Promise<boolean> | null
@@ -840,7 +843,7 @@ export function TakesSection({
                     question && (
                       <>
                         {asking.kind === 'unchoose' && (
-                          <span className="muted">{unchooseNote(question.from)}</span>
+                          <span className="muted">{unchooseNote(question.from, ownList)}</span>
                         )}
                         <SetAsideLists ask={asking} question={question} />
                       </>
@@ -851,7 +854,7 @@ export function TakesSection({
                     question
                       ? setAsideDim(question)
                       : asking.kind === 'unchoose'
-                        ? unchooseNote(frozen.take)
+                        ? unchooseNote(frozen.take, ownList)
                         : undefined
                   }
                   error={askError}
@@ -894,6 +897,7 @@ export function TakesSection({
                   row={row}
                   chosen={chosenOf(!unread, chosen ?? null)}
                   inGameWithoutTake={ready.inGameWithoutTake}
+                  ownList={ownList}
                   heading={leftHeading}
                   opener={unchooseButton}
                   unchoosing={unchoose.isPending || open}
@@ -1129,7 +1133,9 @@ function LeftSide({
   id,
   lookError,
   showing,
+  ownList,
 }: {
+  ownList?: true
   row: ImageRow
   chosen: Chosen<ImageTakeView>
   /** The take in the game whose picture the studio has lost, the game still having its copy. */
@@ -1150,7 +1156,7 @@ function LeftSide({
   const waiting = row.status === 'waiting'
   const label = (
     <span className="lbl" ref={heading} tabIndex={-1}>
-      {waiting ? 'Chosen' : 'In the game'}
+      {waiting || ownList ? 'Chosen' : 'In the game'}
     </span>
   )
   // The lock cannot be read: nothing is claimed about which take the game shows.
@@ -1211,12 +1217,13 @@ function LeftSide({
         <Picture
           // The take is in the address: a browser keeps what it loaded at an address.
           src={`/api/images/${encodeURIComponent(id)}/current?take=${inGameWithoutTake}`}
-          alt={`Take ${inGameWithoutTake}, what the game has`}
+          alt={`Take ${inGameWithoutTake}, what ${ownList ? 'is written' : 'the game has'}`}
           {...size}
           limit
         />
         <span className="faint small">
-          The studio has lost the picture of take {inGameWithoutTake}. This is the game’s copy.
+          The studio has lost the picture of take {inGameWithoutTake}. This is the{' '}
+          {ownList ? 'written' : 'game’s'} copy.
         </span>
       </>
     )
@@ -1240,7 +1247,11 @@ function LeftSide({
         )}
         <div className="image-notes">
           <span className="mono muted small">{row.gameFile.file}</span>
-          <span className="faint small">Choose a take and the game shows it instead.</span>
+          <span className="faint small">
+            {ownList
+              ? 'Choose a take to replace it.'
+              : 'Choose a take and the game shows it instead.'}
+          </span>
         </div>
       </>
     )
@@ -1248,7 +1259,11 @@ function LeftSide({
   return (
     <>
       <div className="take-row">{label}</div>
-      <EmptyFrame title="No picture yet" hint="Choose a take and the game shows it." {...size} />
+      <EmptyFrame
+        title="No picture yet"
+        hint={ownList ? 'Choose a take to finish it.' : 'Choose a take and the game shows it.'}
+        {...size}
+      />
     </>
   )
 }

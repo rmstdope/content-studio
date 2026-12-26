@@ -97,7 +97,7 @@ const summary = {
 } as unknown as ProjectSummary
 
 /** The sidebar's links as `[text, href, current]`, in reading order. */
-function render(route: Route, data: [unknown[], unknown][] = []) {
+function render(route: Route, data: [unknown[], unknown][] = [], shown = summary) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
   for (const [key, value] of data) client.setQueryData(key, value)
   const container = document.createElement('div')
@@ -109,7 +109,7 @@ function render(route: Route, data: [unknown[], unknown][] = []) {
       createElement(
         QueryClientProvider,
         { client },
-        createElement(Sidebar, { summary, route, activePart: 'act1' }),
+        createElement(Sidebar, { summary: shown, route, activePart: 'act1' }),
       ),
     ),
   )
@@ -584,5 +584,60 @@ describe('the Settings entry', () => {
       ['Setup', '#/setup', false],
       ['Settings', '#/settings', true],
     ])
+  })
+})
+
+describe('the sidebar’s lists of no act (as-pann)', () => {
+  const list = (id: string, title: string, state: string, rows: object[] = []) => ({
+    id,
+    title,
+    ownList: true,
+    state,
+    rows,
+    conflicts: [],
+    order: [],
+  })
+  const withLists = {
+    ...summary,
+    images: {
+      acts: [
+        ...summary.images!.acts,
+        list('steam', 'Steam: store art', 'ok', [{ status: 'chosen' }, { status: 'none yet' }]),
+        list('itch', 'itch.io', 'missing'),
+        list('press', 'Press', 'invalid'),
+      ],
+    },
+  } as unknown as ProjectSummary
+  const route: Route = { view: 'images', page: 'act', part: 'steam' }
+
+  it('come after the acts and before Style, each by its own name with its count', () => {
+    const { links } = render(route, [], withLists)
+    const texts = links.map((l) => l.text)
+    const at = texts.indexOf('Images 3/7')
+    expect(texts.slice(at, at + 7)).toEqual([
+      'Images 3/7',
+      'Act I 2/5',
+      'Act II',
+      'Steam: store art 1/2',
+      'itch.io 0/0',
+      'Press –',
+      'Style',
+    ])
+    expect(links.filter((l) => l.current).map((l) => l.text)).toEqual(['Steam: store art 1/2'])
+  })
+
+  it('are named on the folded rail too', () => {
+    localStorage.clear()
+    const { container } = render(route, [], withLists)
+    act(() => (container.querySelector('.brand-fold') as HTMLElement).click())
+    expect(pills(container).map((p) => p.text)).toEqual([
+      'Act 1',
+      'Act 2',
+      'Steam: store art',
+      'itch.io',
+      'Press',
+      'Style',
+    ])
+    localStorage.clear()
   })
 })

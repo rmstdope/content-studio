@@ -1560,19 +1560,23 @@ export type ConflictKind = 'words' | 'sizes' | 'names' | 'patches' | 'named area
 export interface ImageConflict {
   id: string
   title: string
-  /** Every act that lists it, in the game's order. */
-  acts: { id: string; title: string }[]
+  /** Every page that lists it: the acts in the game's order, then the lists of no act. */
+  acts: { id: string; title: string; ownList?: true }[]
   differs: ConflictKind[]
+  /** A list of no act holds it besides another: the lists need not differ to clash. */
+  apart?: true
 }
 
 /** What reading one act's list gave. */
 export type ImageListState =
   { status: 'ok'; images: GameImage[] } | { status: 'missing' } | { status: 'invalid' }
 
-/** An act's page. */
+/** An act's page, or the page of a list of images that belong to no act (`ownList`). */
 export interface ImagesAct {
   id: string
   title: string
+  /** A list of no act: named as the game names it, with no act style and nothing game-only. */
+  ownList?: true
   file: string
   state: 'ok' | 'missing' | 'invalid'
   addition: string | null
@@ -1651,6 +1655,7 @@ export interface StyleView {
 
 /** The Images pages of a project. */
 export interface ImagesSummary {
+  /** The acts in the game's order, then the lists of no act in the order the project names them. */
   acts: ImagesAct[]
   style: StyleView
   /**
@@ -1684,7 +1689,15 @@ export interface CutTakeLook {
 /** What `summarizeImages` is given. */
 export interface ImagesInput {
   parts: { id: string; title: string }[]
-  lists: { id: string; title: string; file: string; state: ImageListState; canRefresh: boolean }[]
+  /** One per part, then one per list of no part (`ownList`). */
+  lists: {
+    id: string
+    title: string
+    file: string
+    state: ImageListState
+    canRefresh: boolean
+    ownList?: boolean
+  }[]
   /** The images edits, which hold the style, for problems. */
   editsFile: string
   /** The images edits are there but cannot be read. */
@@ -1758,7 +1771,19 @@ export function summarizeImages(input: ImagesInput): {
   images: ImagesSummary
   problems: Problem[]
 } {
-  const { parts, lists, style, edits, chosen } = input
+  const { parts, style, edits, chosen } = input
+  // A list of no part has nothing that only matters inside the game.
+  const lists = input.lists.map((list) =>
+    list.ownList && list.state.status === 'ok'
+      ? {
+          ...list,
+          state: {
+            status: 'ok' as const,
+            images: list.state.images.map((image) => ({ ...image, patches: [], areas: [] })),
+          },
+        }
+      : list,
+  )
   const problems: Problem[] = []
   type Listing = { list: ImagesInput['lists'][number]; index: number; image: GameImage }
   const listed = new Map<string, Listing[]>()
@@ -1772,6 +1797,8 @@ export function summarizeImages(input: ImagesInput): {
   const repeated = new Set<string>()
   /** Ids the lists give differently, with what differs. */
   const conflicting = new Map<string, ConflictKind[]>()
+  /** Ids a list of no part holds together with another list. */
+  const apart = new Set<string>()
   for (const [id, places] of listed) {
     if (places.length < 2) continue
     if (new Set(places.map((place) => place.list.id)).size < places.length) {
@@ -1781,6 +1808,20 @@ export function summarizeImages(input: ImagesInput): {
           file: list.file,
           path: `[${index}].id`,
           message: `the image id "${id}" is used more than once in the game's lists`,
+        })
+      }
+      continue
+    }
+    if (places.some((place) => place.list.ownList)) {
+      apart.add(id)
+      for (const place of places) {
+        // Two acts may share an image: an act's problem names the list that makes it a clash.
+        const other =
+          places.find((o) => o !== place && o.list.ownList) ?? places.find((o) => o !== place)!
+        problems.push({
+          file: place.list.file,
+          path: `[${place.index}].id`,
+          message: `the image "${id}" is also in ${other.list.file}: an image belongs to an act or to a list of its own, not both`,
         })
       }
       continue
@@ -1828,7 +1869,7 @@ export function summarizeImages(input: ImagesInput): {
     })
     const shared = group.length > 1
     const own = edits[image.id]
-    const off = own?.partStyle === null
+    const off = list.ownList === true || own?.partStyle === null
     const wanted = own?.partStyle ?? undefined
     const first = group[0]!.id
     const pick = off
@@ -2027,13 +2068,15 @@ export function summarizeImages(input: ImagesInput): {
       cut: input.takeSizes?.[image.id]?.[made?.take ?? -1]?.trim ?? null,
       zoom: own?.zoom,
       prompt: assemblePrompt(words, eff),
-      actStyle: shared
-        ? choices.length
-          ? { text: eff?.addition ?? '', on: pick !== null, pick, choices }
-          : null
-        : actEff?.addition
-          ? { text: actEff.addition, on: eff?.addition != null }
-          : null,
+      actStyle: list.ownList
+        ? null
+        : shared
+          ? choices.length
+            ? { text: eff?.addition ?? '', on: pick !== null, pick, choices }
+            : null
+          : actEff?.addition
+            ? { text: actEff.addition, on: eff?.addition != null }
+            : null,
       sharedWith: [],
       actStyleChange:
         shared && reasons.includes('the act style')
@@ -2098,10 +2141,17 @@ export function summarizeImages(input: ImagesInput): {
       const group = (listed.get(image.id) ?? []).map((p) => ({
         id: p.list.id,
         title: p.list.title,
+        ...(p.list.ownList && { ownList: true as const }),
       }))
       const differs = conflicting.get(image.id)
-      if (differs) {
-        conflicts.push({ id: image.id, title: image.title, acts: group, differs })
+      if (differs || apart.has(image.id)) {
+        conflicts.push({
+          id: image.id,
+          title: image.title,
+          acts: group,
+          differs: differs ?? [],
+          ...(apart.has(image.id) && { apart: true as const }),
+        })
         continue
       }
       rows.push({
@@ -2115,7 +2165,8 @@ export function summarizeImages(input: ImagesInput): {
       title: list.title,
       file: list.file,
       state: list.state.status,
-      addition: actEff?.addition ?? null,
+      ...(list.ownList && { ownList: true as const }),
+      addition: list.ownList ? null : (actEff?.addition ?? null),
       rows,
       conflicts,
       order,

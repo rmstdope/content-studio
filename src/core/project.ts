@@ -390,6 +390,27 @@ const ImagesSchema = z.object({
           error: 'must contain {part}, or every part would share one file',
         })
         .meta({ title: 'Images', description: "Each part's images." }),
+      /** Lists of images that belong to no part, each shown on a page of its own. */
+      lists: z
+        .array(
+          z.object({
+            /** Names the list in the studio's addresses; no part has it. */
+            id: z
+              .string()
+              .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'use lower-case letters, digits and - only'),
+            /** What the game calls the list: its page's name. */
+            title: z.string().min(1),
+            /** The list the game writes, in the same form as a part's images. */
+            file: imagesPath.refine((path) => !path.includes('{part}'), {
+              error: 'must not contain {part}: the list belongs to no part',
+            }),
+          }),
+        )
+        .optional()
+        .meta({
+          title: 'Lists of no part',
+          description: 'Lists of images that belong to no part, each on a page of its own.',
+        }),
     })
     .meta({ title: 'Lists from the game', description: 'The lists the game writes for images.' }),
   /** The image model new takes are made with unless an image asks for the other; absent is FLUX.2 klein. */
@@ -661,6 +682,24 @@ export const ProjectSchema = z
           code: 'custom',
           path: ['parts', index, 'id'],
           message: `"${part.id}" names the stingers in the music lock: give the part another id`,
+        })
+      }
+    })
+  })
+  .superRefine(({ parts, images }, context) => {
+    const taken = new Set<string>()
+    images?.from.lists?.forEach((list, index) => {
+      const message = parts.some((part) => part.id === list.id)
+        ? `"${list.id}" is a part’s id: give the list another`
+        : taken.has(list.id)
+          ? `the list id "${list.id}" is used more than once`
+          : null
+      taken.add(list.id)
+      if (message) {
+        context.addIssue({
+          code: 'custom',
+          path: ['images', 'from', 'lists', index, 'id'],
+          message,
         })
       }
     })

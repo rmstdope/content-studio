@@ -1,0 +1,1496 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      The states: a picture saved where the game says · A chosen picture can be saved in a folder
+      other than the game&#39;s pictures folder
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        display: flex;
+        background: #0b0b10;
+        color: #e8e8ee;
+        border-radius: 12px;
+        overflow: hidden;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        min-height: 420px;
+      }
+      .cs nav {
+        width: 190px;
+        flex: none;
+        border-right: 1px solid #22222c;
+        padding: 14px 10px;
+      }
+      .cs nav div {
+        padding: 6px 10px;
+        border-radius: 8px;
+        display: flex;
+        justify-content: space-between;
+        color: #c8c8d2;
+      }
+      .cs nav .sub {
+        padding-left: 22px;
+        color: #a8a8b4;
+      }
+      .cs nav .on {
+        background: #1b1b24;
+        color: #fff;
+        border: 1px solid #2c2c38;
+      }
+      .cs nav .new {
+        color: #7cb7ff;
+      }
+      .cs nav b {
+        font:
+          11px ui-monospace,
+          monospace;
+        color: #e6a23c;
+        font-weight: 400;
+      }
+      .cs main {
+        flex: 1;
+        padding: 18px 22px;
+        min-width: 0;
+      }
+      .cs .crumb {
+        color: #9a9aa6;
+        font-size: 13px;
+      }
+      .cs h2 {
+        margin: 2px 0 4px;
+        font-size: 26px;
+      }
+      .cs .lead {
+        color: #b0b0bc;
+        margin: 0 0 6px;
+      }
+      .cs .lead a {
+        color: #b0b0bc;
+      }
+      .cs .top {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .cs button {
+        background: #15151c;
+        color: #eee;
+        border: 1px solid #33333f;
+        border-radius: 10px;
+        padding: 8px 14px;
+        font: inherit;
+      }
+      .cs .hot {
+        background: linear-gradient(90deg, #ff7a45, #ff4f7a);
+        color: #111;
+        border: 0;
+        font-weight: 600;
+      }
+      .cs .card {
+        border: 1px solid #26262f;
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin: 12px 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .cs .big {
+        font-size: 28px;
+      }
+      .cs .muted {
+        color: #9a9aa6;
+      }
+      .cs table {
+        width: 100%;
+        border-collapse: collapse;
+        border: 1px solid #26262f;
+        border-radius: 14px;
+      }
+      .cs th {
+        font-size: 11px;
+        color: #9a9aa6;
+        text-align: left;
+        padding: 8px 10px;
+        border-bottom: 1px solid #26262f;
+        font-weight: 500;
+      }
+      .cs td {
+        padding: 8px 10px;
+        border-bottom: 1px solid #1d1d25;
+        vertical-align: top;
+      }
+      .cs td small {
+        display: block;
+        font:
+          11px ui-monospace,
+          monospace;
+        color: #8a8a96;
+      }
+      .cs .pill {
+        font-size: 12px;
+        background: #1d1d26;
+        border-radius: 10px;
+        padding: 2px 8px;
+        color: #a8a8b4;
+        white-space: nowrap;
+      }
+      .cs .pill.ok {
+        background: #11331f;
+        color: #5ee38f;
+      }
+      .cs .notice {
+        border: 1px solid #26262f;
+        border-radius: 14px;
+        padding: 16px;
+        color: #9a9aa6;
+      }
+      .cs .prob {
+        border: 1px solid #6b2a2a;
+        background: #2a1414;
+        border-radius: 10px;
+        padding: 10px 12px;
+        color: #ffb0b0;
+        margin: 8px 0;
+        font-size: 13px;
+      }
+      .cs .hl {
+        outline: 2px dashed #7cb7ff;
+        outline-offset: 3px;
+        border-radius: 6px;
+      }
+      .cs .tabs {
+        display: flex;
+        gap: 20px;
+        border-bottom: 1px solid #26262f;
+        margin: 10px 0 12px;
+      }
+      .cs .tabs span {
+        padding: 8px 2px;
+      }
+      .cs .tabs .on {
+        border-bottom: 2px solid #ff7a45;
+      }
+      .cs .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 12px;
+      }
+      .cs .panel {
+        border: 1px solid #26262f;
+        border-radius: 14px;
+        padding: 12px 14px;
+      }
+      .cs .panel h3 {
+        margin: 0 0 8px;
+        font-size: 17px;
+      }
+      .cs textarea {
+        width: 100%;
+        background: #0f0f15;
+        color: #ddd;
+        border: 1px solid #33333f;
+        border-radius: 8px;
+        font: inherit;
+        padding: 8px;
+        height: 64px;
+        box-sizing: border-box;
+      }
+      .cs .pics {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 12px;
+        margin-top: 12px;
+      }
+      .cs .pic {
+        border: 1px dashed #33333f;
+        border-radius: 10px;
+        height: 130px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        color: #9a9aa6;
+        font-size: 13px;
+        padding: 8px;
+      }
+      .cs .pic.full {
+        border-style: solid;
+        background: linear-gradient(135deg, #2d3a5a, #151a2c 60%, #3b2c18);
+      }
+      .cs .label {
+        font-size: 13px;
+        margin-bottom: 6px;
+      }
+      @media (max-width: 700px) {
+        .cs nav {
+          display: none;
+        }
+        .cs .grid,
+        .cs .pics {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .cs table td:nth-child(2),
+        .cs table th:nth-child(2) {
+          display: none;
+        }
+      }
+
+      .cs .mono {
+        font:
+          12px ui-monospace,
+          monospace;
+        overflow-wrap: anywhere;
+      }
+      .cs .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 6px;
+        min-height: 30px;
+      }
+      .cs .row .r {
+        margin-left: auto;
+        display: flex;
+        gap: 6px;
+      }
+      .cs .sm {
+        padding: 3px 9px;
+        font-size: 12px;
+        border-radius: 8px;
+      }
+      .cs .cap {
+        color: #9a9aa6;
+        font-size: 12px;
+        margin-top: 6px;
+        overflow-wrap: anywhere;
+      }
+      .cs .amber {
+        border: 1px solid #6b5320;
+        background: #251d0d;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin: 12px 0;
+        color: #f0d49a;
+        display: flex;
+        gap: 12px;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .cs .amber > span {
+        flex: 1 1 260px;
+        overflow-wrap: anywhere;
+      }
+      .cs .red {
+        border: 1px solid #6b2a2a;
+        background: #2a1414;
+        color: #ffb0b0;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin: 12px 0;
+        overflow-wrap: anywhere;
+      }
+      .cs .green {
+        border: 1px solid #1f5a38;
+        background: #0f2418;
+        color: #8fe8b2;
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin: 12px 0;
+        overflow-wrap: anywhere;
+      }
+      .cs .pill.am {
+        background: #3a2c10;
+        color: #f0c46a;
+      }
+      .cs .pill.rd {
+        background: #3a1717;
+        color: #ff9c9c;
+      }
+      .cs .pic.other {
+        border-style: solid;
+        background: linear-gradient(160deg, #5a4a2d, #2c2415 60%, #18303b);
+      }
+      .cs .pic.p2 {
+        border-style: solid;
+        background: linear-gradient(200deg, #3a2d5a, #1c152c 60%, #18383b);
+      }
+      .cs .ask {
+        border: 1px solid #3a3a48;
+        border-radius: 12px;
+        padding: 14px;
+        background: #13131a;
+      }
+      .cs .dim {
+        opacity: 0.5;
+      }
+      .cs h4 {
+        margin: 16px 0 4px;
+        font-size: 13px;
+        color: #7cb7ff;
+        font-weight: 500;
+      }
+      .cs nav {
+        box-sizing: border-box;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">
+          A chosen picture can be saved in a folder other than the game&#39;s pictures folder
+        </div>
+        <h1 class="ux-heading">The states: a picture saved where the game says</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="1"
+            id="ux-tab-1"
+            aria-controls="ux-panel-1"
+            aria-selected="true"
+            tabindex="0"
+          >
+            Nothing chosen
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="2"
+            id="ux-tab-2"
+            aria-controls="ux-panel-2"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Saved
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="3"
+            id="ux-tab-3"
+            aria-controls="ux-panel-3"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Un-choosing
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="4"
+            id="ux-tab-4"
+            aria-controls="ux-panel-4"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Something is there
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="5"
+            id="ux-tab-5"
+            aria-controls="ux-panel-5"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Could not save
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="6"
+            id="ux-tab-6"
+            aria-controls="ux-panel-6"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Place changed
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="7"
+            id="ux-tab-7"
+            aria-controls="ux-panel-7"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Moved
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="8"
+            id="ux-tab-8"
+            aria-controls="ux-panel-8"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Can&#39;t be saved
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="9"
+            id="ux-tab-9"
+            aria-controls="ux-panel-9"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            No place given
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+        <div class="ux-intro">
+          <h2 class="ux-name">Nothing chosen</h2>
+          <p class="ux-cost">The empty frame says where a chosen take will go.</p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>1/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="top">
+                <div>
+                  <div class="crumb">Images › Steam</div>
+                  <h2>Store header</h2>
+                  <div class="muted mono">steam-header</div>
+                  <div class="muted">920 × 430 · the game's palette</div>
+                </div>
+                <div><button>‹</button> <span class="muted">1 of 37</span> <button>›</button></div>
+              </div>
+              <div class="tabs">
+                <span class="on">Make <span class="pill">No take chosen</span></span
+                ><span>Fine-tune</span>
+              </div>
+              <div class="pics">
+                <div>
+                  <div class="row">Chosen</div>
+                  <div class="pic">
+                    <b>No picture yet</b
+                    ><span
+                      >Choose a take and it is saved to<br /><span class="mono"
+                        >steam/store/header.png</span
+                      ></span
+                    >
+                  </div>
+                </div>
+                <div>
+                  <div class="row">
+                    Comparing · <b>Take 5</b
+                    ><span class="r"
+                      ><button class="sm">Drop</button><button class="sm">Choose</button></span
+                    >
+                  </div>
+                  <div class="pic p2"></div>
+                  <div class="cap">920 × 430</div>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Saved</h2>
+          <p class="ux-cost">
+            The line under the picture, and the one line on the Steam page. A path too long for its
+            line wraps.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="top">
+                <div>
+                  <div class="crumb">Images › Steam</div>
+                  <h2>Store header</h2>
+                  <div class="muted mono">steam-header</div>
+                  <div class="muted">920 × 430 · the game's palette</div>
+                </div>
+                <div><button>‹</button> <span class="muted">1 of 37</span> <button>›</button></div>
+              </div>
+              <div class="tabs">
+                <span class="on">Make <span class="pill">Take 3 chosen</span></span
+                ><span>Fine-tune</span>
+              </div>
+              <div class="pics">
+                <div>
+                  <div class="row">
+                    Chosen · <b>Take 3</b
+                    ><span class="r"><button class="sm">Un-choose</button></span>
+                  </div>
+                  <div class="pic full"></div>
+                  <div class="cap">920 × 430</div>
+                  <div class="cap">Saved to <span class="mono">steam/store/header.png</span></div>
+                </div>
+                <div>
+                  <div class="row">
+                    Comparing · <b>Take 5</b
+                    ><span class="r"
+                      ><button class="sm">Drop</button><button class="sm">Choose</button></span
+                    >
+                  </div>
+                  <div class="pic p2"></div>
+                  <div class="cap">920 × 430</div>
+                </div>
+              </div>
+            </main>
+          </div>
+          <div style="height: 14px"></div>
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="crumb">Images</div>
+              <div class="top">
+                <div>
+                  <h2>Steam</h2>
+                  <p class="lead">The images Steam asks for. 2 of 37 finished.</p>
+                  <p class="lead">Every prompt ends with the style. <a>Style ›</a></p>
+                  <p class="lead">Chosen pictures are saved in <span class="mono">steam/</span></p>
+                </div>
+                <div><button>Refresh from the game</button></div>
+              </div>
+              <div class="card">
+                <div>
+                  <div class="muted">Images finished</div>
+                  <div class="big">2<span class="muted" style="font-size: 15px"> / 37</span></div>
+                </div>
+                <div>
+                  <span class="muted">35 images have no chosen take</span>
+                  <button class="hot">Make 4 takes each</button>
+                </div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>IMAGE</th>
+                    <th>PROMPT</th>
+                    <th>SIZE</th>
+                    <th>STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><b>Store header</b><small>steam-header</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>920 × 430</td>
+                    <td><span class="pill ok">chosen</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>Search picture</b><small>steam-small</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>462 × 174</td>
+                    <td><span class="pill ok">chosen</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>Library page</b><small>steam-library-hero</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>3840 × 1240</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>The First Word</b><small>steam-icon-first-word</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>256 × 256</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </main>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Un-choosing</h2>
+          <p class="ux-cost">
+            The question asked today, but it says what happens to the file instead of what the game
+            shows.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="top">
+                <div>
+                  <div class="crumb">Images › Steam</div>
+                  <h2>Store header</h2>
+                  <div class="muted mono">steam-header</div>
+                  <div class="muted">920 × 430 · the game's palette</div>
+                </div>
+                <div><button>‹</button> <span class="muted">1 of 37</span> <button>›</button></div>
+              </div>
+              <div class="tabs">
+                <span class="on">Make <span class="pill">Take 3 chosen</span></span
+                ><span>Fine-tune</span>
+              </div>
+              <div class="pics">
+                <div>
+                  <div class="ask">
+                    <b>Un-choose take 3?</b>
+                    <p class="muted" style="margin: 6px 0 10px; overflow-wrap: anywhere">
+                      <span class="mono">steam/store/header.png</span> is deleted. Take 3 stays
+                      among the takes.
+                    </p>
+                    <button>Cancel</button> <button class="hot">Un-choose</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="row">
+                    Comparing · <b>Take 5</b
+                    ><span class="r"
+                      ><button class="sm">Drop</button><button class="sm">Choose</button></span
+                    >
+                  </div>
+                  <div class="pic p2"></div>
+                  <div class="cap">920 × 430</div>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Something is there</h2>
+          <p class="ux-cost">
+            Asked once, only when the file there was not saved by the studio. When it is not a
+            picture, the frame is left out.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>1/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="top">
+                <div>
+                  <div class="crumb">Images › Steam</div>
+                  <h2>Store header</h2>
+                  <div class="muted mono">steam-header</div>
+                  <div class="muted">920 × 430 · the game's palette</div>
+                </div>
+                <div><button>‹</button> <span class="muted">1 of 37</span> <button>›</button></div>
+              </div>
+              <div class="tabs">
+                <span class="on">Make <span class="pill">No take chosen</span></span
+                ><span>Fine-tune</span>
+              </div>
+              <div class="pics">
+                <div>
+                  <div class="ask">
+                    <b>Replace the picture that is already there?</b>
+                    <p class="muted" style="margin: 6px 0 10px; overflow-wrap: anywhere">
+                      <span class="mono">steam/store/header.png</span> was not saved by the studio.
+                      Choosing take 5 replaces it, and the studio keeps no copy.
+                    </p>
+                    <div class="pic other" style="margin-bottom: 12px"></div>
+                    <button>Cancel</button> <button class="hot">Replace it with take 5</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="row">
+                    Comparing · <b>Take 5</b
+                    ><span class="r"
+                      ><button class="sm">Drop</button><button class="sm">Choose</button></span
+                    >
+                  </div>
+                  <div class="pic p2"></div>
+                  <div class="cap">920 × 430</div>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Could not save</h2>
+          <p class="ux-cost">
+            Nothing changes: the take chosen before stays chosen and its file stays as it was.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="top">
+                <div>
+                  <div class="crumb">Images › Steam</div>
+                  <h2>Store header</h2>
+                  <div class="muted mono">steam-header</div>
+                  <div class="muted">920 × 430 · the game's palette</div>
+                </div>
+                <div><button>‹</button> <span class="muted">1 of 37</span> <button>›</button></div>
+              </div>
+              <div class="tabs">
+                <span class="on">Make <span class="pill">Take 3 chosen</span></span
+                ><span>Fine-tune</span>
+              </div>
+              <div class="red">
+                Take 5 could not be saved to <span class="mono">steam/store/header.png</span>: the
+                folder cannot be written to. Nothing was changed.
+              </div>
+              <div class="pics">
+                <div>
+                  <div class="row">
+                    Chosen · <b>Take 3</b
+                    ><span class="r"><button class="sm">Un-choose</button></span>
+                  </div>
+                  <div class="pic full"></div>
+                  <div class="cap">920 × 430</div>
+                  <div class="cap">Saved to <span class="mono">steam/store/header.png</span></div>
+                </div>
+                <div>
+                  <div class="row">
+                    Comparing · <b>Take 5</b
+                    ><span class="r"
+                      ><button class="sm">Drop</button><button class="sm">Choose</button></span
+                    >
+                  </div>
+                  <div class="pic p2"></div>
+                  <div class="cap">920 × 430</div>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Place changed</h2>
+          <p class="ux-cost">
+            On the Steam page and on each picture&#39;s own page. The pictures still count as
+            finished.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="crumb">Images</div>
+              <div class="top">
+                <div>
+                  <h2>Steam</h2>
+                  <p class="lead">The images Steam asks for. 2 of 37 finished.</p>
+                  <p class="lead">Every prompt ends with the style. <a>Style ›</a></p>
+                  <p class="lead">Chosen pictures are saved in <span class="mono">steam/</span></p>
+                </div>
+                <div><button>Refresh from the game</button></div>
+              </div>
+              <div class="amber">
+                <span
+                  >The game changed where 2 chosen pictures are saved. They are still in the old
+                  place.</span
+                ><button>Move 2 pictures</button>
+              </div>
+              <div class="card">
+                <div>
+                  <div class="muted">Images finished</div>
+                  <div class="big">2<span class="muted" style="font-size: 15px"> / 37</span></div>
+                </div>
+                <div>
+                  <span class="muted">35 images have no chosen take</span>
+                  <button class="hot">Make 4 takes each</button>
+                </div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>IMAGE</th>
+                    <th>PROMPT</th>
+                    <th>SIZE</th>
+                    <th>STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><b>Store header</b><small>steam-header</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>920 × 430</td>
+                    <td>
+                      <span class="pill ok">chosen</span><br /><span
+                        class="pill am"
+                        style="display: inline-block; margin-top: 4px"
+                        >old place</span
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><b>Search picture</b><small>steam-small</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>462 × 174</td>
+                    <td>
+                      <span class="pill ok">chosen</span><br /><span
+                        class="pill am"
+                        style="display: inline-block; margin-top: 4px"
+                        >old place</span
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><b>Library page</b><small>steam-library-hero</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>3840 × 1240</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>The First Word</b><small>steam-icon-first-word</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>256 × 256</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </main>
+          </div>
+          <div style="height: 14px"></div>
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="top">
+                <div>
+                  <div class="crumb">Images › Steam</div>
+                  <h2>Store header</h2>
+                  <div class="muted mono">steam-header</div>
+                  <div class="muted">920 × 430 · the game's palette</div>
+                </div>
+                <div><button>‹</button> <span class="muted">1 of 37</span> <button>›</button></div>
+              </div>
+              <div class="tabs">
+                <span class="on">Make <span class="pill">Take 3 chosen</span></span
+                ><span>Fine-tune</span>
+              </div>
+              <div class="pics">
+                <div>
+                  <div class="row">
+                    Chosen · <b>Take 3</b
+                    ><span class="r"><button class="sm">Un-choose</button></span>
+                  </div>
+                  <div class="pic full"></div>
+                  <div class="cap">920 × 430</div>
+                  <div class="cap">Saved to <span class="mono">steam/header.png</span></div>
+                  <div class="amber" style="margin: 10px 0 0">
+                    <span
+                      >The game wants it in
+                      <span class="mono">steam/store/header.png</span> now.</span
+                    ><button class="sm">Move it</button>
+                  </div>
+                </div>
+                <div>
+                  <div class="row">
+                    Comparing · <b>Take 5</b
+                    ><span class="r"
+                      ><button class="sm">Drop</button><button class="sm">Choose</button></span
+                    >
+                  </div>
+                  <div class="pic p2"></div>
+                  <div class="cap">920 × 430</div>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-7" aria-labelledby="ux-tab-7" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Moved</h2>
+          <p class="ux-cost">
+            The first line shows when all of them moved. The second page is when something else is
+            already in one of the new places: that picture stays where it is, and Move it on its own
+            page asks before replacing.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="crumb">Images</div>
+              <div class="top">
+                <div>
+                  <h2>Steam</h2>
+                  <p class="lead">The images Steam asks for. 2 of 37 finished.</p>
+                  <p class="lead">Every prompt ends with the style. <a>Style ›</a></p>
+                  <p class="lead">Chosen pictures are saved in <span class="mono">steam/</span></p>
+                </div>
+                <div><button>Refresh from the game</button></div>
+              </div>
+              <div class="green">Moved 2 pictures.</div>
+              <div class="card">
+                <div>
+                  <div class="muted">Images finished</div>
+                  <div class="big">2<span class="muted" style="font-size: 15px"> / 37</span></div>
+                </div>
+                <div>
+                  <span class="muted">35 images have no chosen take</span>
+                  <button class="hot">Make 4 takes each</button>
+                </div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>IMAGE</th>
+                    <th>PROMPT</th>
+                    <th>SIZE</th>
+                    <th>STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><b>Store header</b><small>steam-header</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>920 × 430</td>
+                    <td><span class="pill ok">chosen</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>Search picture</b><small>steam-small</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>462 × 174</td>
+                    <td><span class="pill ok">chosen</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>Library page</b><small>steam-library-hero</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>3840 × 1240</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>The First Word</b><small>steam-icon-first-word</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>256 × 256</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </main>
+          </div>
+          <div style="height: 14px"></div>
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="crumb">Images</div>
+              <div class="top">
+                <div>
+                  <h2>Steam</h2>
+                  <p class="lead">The images Steam asks for. 2 of 37 finished.</p>
+                  <p class="lead">Every prompt ends with the style. <a>Style ›</a></p>
+                  <p class="lead">Chosen pictures are saved in <span class="mono">steam/</span></p>
+                </div>
+                <div><button>Refresh from the game</button></div>
+              </div>
+              <div class="amber">
+                <span
+                  >Moved 1 picture. Search picture was not moved: another file is already in
+                  <span class="mono">steam/art/small.png</span>. Open it to replace that file.</span
+                >
+              </div>
+              <div class="card">
+                <div>
+                  <div class="muted">Images finished</div>
+                  <div class="big">2<span class="muted" style="font-size: 15px"> / 37</span></div>
+                </div>
+                <div>
+                  <span class="muted">35 images have no chosen take</span>
+                  <button class="hot">Make 4 takes each</button>
+                </div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>IMAGE</th>
+                    <th>PROMPT</th>
+                    <th>SIZE</th>
+                    <th>STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><b>Store header</b><small>steam-header</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>920 × 430</td>
+                    <td><span class="pill ok">chosen</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>Search picture</b><small>steam-small</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>462 × 174</td>
+                    <td>
+                      <span class="pill ok">chosen</span><br /><span
+                        class="pill am"
+                        style="display: inline-block; margin-top: 4px"
+                        >old place</span
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><b>Library page</b><small>steam-library-hero</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>3840 × 1240</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>The First Word</b><small>steam-icon-first-word</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>256 × 256</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </main>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-8" aria-labelledby="ux-tab-8" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Can&#39;t be saved</h2>
+          <p class="ux-cost">
+            The game&#39;s list is wrong. These pictures cannot be made or chosen until the game
+            fixes it; the rest work as usual.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>0/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="crumb">Images</div>
+              <div class="top">
+                <div>
+                  <h2>Steam</h2>
+                  <p class="lead">The images Steam asks for. 0 of 37 finished.</p>
+                  <p class="lead">Every prompt ends with the style. <a>Style ›</a></p>
+                  <p class="lead">Chosen pictures are saved in <span class="mono">steam/</span></p>
+                </div>
+                <div><button>Refresh from the game</button></div>
+              </div>
+              <div class="red">
+                Store header and Search picture are both to be saved in
+                <span class="mono">steam/store/header.png</span>. Each needs a file of its own. Fix
+                it in the game, then Refresh from the game.
+              </div>
+              <div class="red">
+                Library page is to be saved outside the game's own folder (<span class="mono"
+                  >../steam/hero.png</span
+                >). Fix it in the game, then Refresh from the game.
+              </div>
+              <div class="card">
+                <div>
+                  <div class="muted">Images finished</div>
+                  <div class="big">0<span class="muted" style="font-size: 15px"> / 37</span></div>
+                </div>
+                <div>
+                  <span class="muted">37 images have no chosen take</span>
+                  <button class="hot">Make 4 takes each</button>
+                </div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>IMAGE</th>
+                    <th>PROMPT</th>
+                    <th>SIZE</th>
+                    <th>STATUS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><b>Store header</b><small>steam-header</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>920 × 430</td>
+                    <td><span class="pill rd">can't be saved</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>Search picture</b><small>steam-small</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>462 × 174</td>
+                    <td><span class="pill rd">can't be saved</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>Library page</b><small>steam-library-hero</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>3840 × 1240</td>
+                    <td><span class="pill rd">can't be saved</span></td>
+                  </tr>
+                  <tr>
+                    <td><b>The First Word</b><small>steam-icon-first-word</small></td>
+                    <td>The hooded figure and the child …</td>
+                    <td>256 × 256</td>
+                    <td><span class="pill">none yet</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </main>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-9" aria-labelledby="ux-tab-9" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">No place given</h2>
+          <p class="ux-cost">
+            A list whose pictures have no place of their own: they are saved with the game&#39;s
+            other pictures, and the page says so the same way.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <nav>
+              <div>Images <b>262/305</b></div>
+              <div class="sub">Act I <b>80/80</b></div>
+              <div class="sub">Act II <b>75/76</b></div>
+              <div class="sub">Act III <b>63/67</b></div>
+              <div class="sub">Act IV <b>42/45</b></div>
+              <div class="sub on">Steam <b>2/37</b></div>
+              <div class="sub">Style</div>
+            </nav>
+            <main>
+              <div class="top">
+                <div>
+                  <div class="crumb">Images › Steam</div>
+                  <h2>Store header</h2>
+                  <div class="muted mono">steam-header</div>
+                  <div class="muted">920 × 430 · the game's palette</div>
+                </div>
+                <div><button>‹</button> <span class="muted">1 of 37</span> <button>›</button></div>
+              </div>
+              <div class="tabs">
+                <span class="on">Make <span class="pill">Take 3 chosen</span></span
+                ><span>Fine-tune</span>
+              </div>
+              <div class="pics">
+                <div>
+                  <div class="row">
+                    Chosen · <b>Take 3</b
+                    ><span class="r"><button class="sm">Un-choose</button></span>
+                  </div>
+                  <div class="pic full"></div>
+                  <div class="cap">920 × 430</div>
+                  <div class="cap">
+                    Saved to <span class="mono">web/public/images/generated/steam-header.png</span>
+                  </div>
+                </div>
+                <div>
+                  <div class="row">
+                    Comparing · <b>Take 5</b
+                    ><span class="r"
+                      ><button class="sm">Drop</button><button class="sm">Choose</button></span
+                    >
+                  </div>
+                  <div class="pic p2"></div>
+                  <div class="cap">920 × 430</div>
+                </div>
+              </div>
+            </main>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>

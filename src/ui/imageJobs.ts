@@ -30,6 +30,8 @@ export interface JobTabsInput {
   chosen: Chosen
   /** How many of the renderer's effects are in the game, once the renderer has loaded; absent: count what is saved. */
   effectsOn?: number
+  /** The image is of a list of no act: no Movement tab. */
+  ownList?: boolean
 }
 
 /** The tabs an image's page shows, in order; Make, Fine-tune and Movement are on every image; Patches and Named areas only when the game asks for them. */
@@ -75,6 +77,8 @@ export function imageJobTabs(input: JobTabsInput): JobTab[] {
       making: false,
     })
   }
+  // A list of no act has no game to move in.
+  if (input.ownList) return tabs
   tabs.push({
     job: 'movement',
     title: movementTitle(

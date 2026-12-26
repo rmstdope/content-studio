@@ -70,7 +70,7 @@ export function changeSummary({
   change,
 }: {
   total: number
-  noun: 'loop' | 'stinger'
+  noun: 'loop' | 'stinger' | 'image'
   change: { added: TrackRef[]; removed: TrackRef[] } | null
 }): { headline: string; added: string[]; removed: string[] } {
   const count = plural(total, noun)

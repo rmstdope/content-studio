@@ -1,13 +1,14 @@
 import { makeAgainOf, overlappingPatches, paintedEarlierOf } from '../../../core/imagePatches'
 import { actEarlierLine } from '../../remakeText'
 import { imagesDone, type ImagesAct, type ImageRow, type ImagesSummary } from '../../../core/images'
-import { useImageMaking, useRefreshDialog } from '../../api'
-import { shortTitle } from '../../format'
+import { useImageMaking, useRefreshDialog, useRefreshImageList } from '../../api'
+import { changeSummary } from '../../musicText'
 import {
   finishedLine,
   withWaiting,
   missingText,
   disagreeText,
+  listName,
   makeAgainActLine,
   onTopActLine,
   overlapActLine,
@@ -53,22 +54,28 @@ export function ActPage({
   images: ImagesSummary
   attention?: boolean
 }) {
-  const name = shortTitle(act.title)
+  const name = listName(act)
   const page = (show?: 'attention') =>
     routeHref({ view: 'images', page: 'act', part: act.id, show })
   const done = imagesDone(act)
   const order = attention ? act.order.filter((id) => done.needs.includes(id)) : act.order
-  const run = useRefreshDialog(act.id)
+  // An act refreshes with the game's part command, a list of no act with the shared one.
+  const part = useRefreshDialog(act.id)
+  const list = useRefreshImageList(act.id)
+  const run = act.ownList ? list : part
   const making = useImageMaking().data ?? {}
-  const result = run.outcome?.result
   let panel: React.ReactNode = null
   if (run.outcome) {
+    const result = run.outcome.result
+    const listed = act.ownList && list.outcome?.result?.ok ? list.outcome.result : null
+    const changed =
+      listed && changeSummary({ total: listed.images, noun: 'image', change: listed.change })
     panel = result?.ok ? (
       <RefreshPanel
-        title="Refreshed from the game"
-        headline="The game's lists were read again"
-        added={[]}
-        removed={[]}
+        title={changed ? `${name} refreshed` : 'Refreshed from the game'}
+        headline={changed ? changed.headline : "The game's lists were read again"}
+        added={changed?.added ?? []}
+        removed={changed?.removed ?? []}
         onClose={run.dismiss}
       />
     ) : (
@@ -81,10 +88,10 @@ export function ActPage({
         <div>
           <span className="crumbs">Images</span>
           <h1 tabIndex={-1}>{name}</h1>
-          {act.state === 'ok' && (
+          {(act.state === 'ok' || act.ownList) && (
             <span className="muted">
               {withWaiting(
-                finishedLine(name, done.total, act.chosen),
+                finishedLine(name, done.total, act.state === 'ok' ? act.chosen : null, act.ownList),
                 act.rows.filter((row) => row.status === 'waiting').length,
               )}
             </span>
@@ -103,7 +110,7 @@ export function ActPage({
           </div>
         )}
       </header>
-      {act.state === 'ok' && images.style.present && (
+      {act.state === 'ok' && images.style.present && (!act.ownList || act.order.length > 0) && (
         <p className="muted images-style-line">
           Every prompt ends with the style
           {act.addition !== null && (
@@ -149,7 +156,9 @@ export function ActPage({
         </section>
       ) : act.order.length === 0 ? (
         <section className="panel">
-          <p className="muted music-notice">The game asks for no images in {name}.</p>
+          <p className="muted music-notice">
+            The game asks for no images {act.ownList ? 'for' : 'in'} {name}.
+          </p>
         </section>
       ) : (
         <div className="table-box">
@@ -173,12 +182,7 @@ export function ActPage({
                         <div className="mono muted music-id">{id}</div>
                       </td>
                       <td className="images-prompt">
-                        <div className="adopt-error">
-                          {disagreeText(
-                            conflict.acts.map((a) => shortTitle(a.title)),
-                            conflict.differs,
-                          )}
-                        </div>
+                        <div className="adopt-error">{disagreeText(conflict)}</div>
                       </td>
                       <td className="images-size">—</td>
                       <td className="images-status">

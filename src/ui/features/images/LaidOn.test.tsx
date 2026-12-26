@@ -69,13 +69,18 @@ const carried = (version: string): Partial<ChosenEntry> => ({
 
 const ok: LetteringState = { status: 'ok', width: 1280, height: 412, version: 'v2' }
 
-function summary(state: LetteringState, entries: Record<string, ChosenEntry> = {}): ProjectSummary {
+function summary(
+  state: LetteringState,
+  entries: Record<string, ChosenEntry> = {},
+  ownList = false,
+): ProjectSummary {
   const { images: summed } = summarizeImages({
     parts: [{ id: 'act1', title: 'Act I: Steam' }],
     lists: [
       {
         id: 'act1',
-        title: 'Act I: Steam',
+        title: ownList ? 'Steam' : 'Act I: Steam',
+        ...(ownList && { ownList }),
         file: 'a1.json',
         state: { status: 'ok', images },
         canRefresh: true,
@@ -174,6 +179,16 @@ describe('the list of pictures that carry the name', () => {
     const chips = [...host.querySelectorAll('.images-status .chip')].map((c) => c.textContent)
     expect(chips.filter((c) => c === 'waiting for the lettering')).toHaveLength(2)
     expect(sent).toEqual([])
+  })
+
+  it('says it of a list of no act as agreed', () => {
+    const host = render(
+      list,
+      summary({ status: 'missing' }, { header: chosen(), small: chosen(), hero: chosen() }, true),
+    )
+    expect(text(host.querySelector('.page-header .muted'))).toBe(
+      'The images Steam asks for. 1 of 4 finished, 2 waiting for the lettering.',
+    )
   })
 
   it('says the file’s own size once it is usable, and has the waiting ones laid', async () => {

@@ -1078,3 +1078,44 @@ describe('the images routes while a fine-tune is put in the game (as-bypv)', () 
     expect((await send('POST', '/inn/fine-tunes/use/close')).status).toBe(200)
   })
 })
+
+describe('refreshing a list of no part (as-pann)', () => {
+  const list = JSON.stringify([{ id: 'header', title: 'Header', text: 'art', width: 9, height: 9 }])
+  const root = tempRepo({
+    'content-studio.json': projectJson({
+      refresh: { shared: `mkdir -p tts && printf '%s' '${list}' > tts/steam.json` },
+      images: {
+        from: {
+          part: 'tts/{part}/images.json',
+          lists: [{ id: 'steam', title: 'Steam', file: 'tts/steam.json' }],
+        },
+        clips: 'pictures',
+        manifest: 'pictures/manifest.json',
+      },
+    }),
+    'content-studio/narration/cast.json': { speakers: {} },
+  })
+  const studio = startServer({
+    meter: null,
+    matcher: null,
+    projectFile: join(root, 'content-studio.json'),
+    port: 0,
+    fish,
+    encode,
+    transcriber: null,
+  })
+  afterAll(() => studio.stop(true))
+  const refresh = (id: string, origin = studio.url.origin) =>
+    fetch(new URL(`/api/images/lists/${id}/refresh`, studio.url), {
+      method: 'POST',
+      headers: { origin },
+    })
+
+  it('runs the shared command from the studio’s own page only', async () => {
+    expect((await refresh('steam', 'https://evil.example')).status).toBe(403)
+    expect((await refresh('itch')).status).toBe(404)
+    const answer = await refresh('steam')
+    expect(answer.status).toBe(200)
+    expect(await answer.json()).toMatchObject({ ok: true, images: 1 })
+  })
+})
