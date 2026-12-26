@@ -33,6 +33,7 @@ import { createImagePatches } from './imagePatches'
 import { changePatchBoard, patchBoardKey } from './imagePatchGame'
 import type { ImageGenerator, ImageReady, ImageRequest } from './images'
 import { fakePng } from './imagesFake'
+import { gameJpeg } from './jpeg'
 import { cropPixels, editWindow } from '../core/imagePixels'
 import { decodePng, encodePng, encodeTransparentPng, pngSize } from './png'
 import { GPU } from './gpu'
@@ -2241,5 +2242,27 @@ describe('what a view says beyond the look of a patch take’s game version', ()
     expect(await s.patches.choose(s.file, 'inn', 'door', 1)).toEqual({ ok: true })
     const png = new Uint8Array(readFileSync(join(s.root, FOLDER, '1.game.png')))
     expect(decodePng(png).width).toBe(160)
+  })
+})
+
+describe('a patch on a picture the game names with a JPEG name (as-lnbi)', () => {
+  it('is a see-through PNG the size of the JPEG the game has', async () => {
+    const { root, file, patches, work } = setup({
+      list: { ...inn, file: 'steam/inn.jpg' },
+      manifest: { inn: { file: 'inn.jpg', width: 80, height: 50 } },
+    })
+    mkdirSync(join(root, 'web/images'), { recursive: true })
+    writeFileSync(join(root, 'web/images/inn.jpg'), await gameJpeg(fakePng(80, 50, 1)))
+    await patches.make(file, 'inn', 'door', { count: 1, area })
+    await work()
+    expect(await patches.choose(file, 'inn', 'door', 1)).toEqual({ ok: true })
+    expect(manifestOf(root).inn).toMatchObject({
+      file: 'inn.jpg',
+      patches: { door: { file: 'inn.door.png', width: 80, height: 50 } },
+    })
+    expect(pngSize(new Uint8Array(readFileSync(join(root, GAME_PATCH))))).toEqual({
+      width: 80,
+      height: 50,
+    })
   })
 })

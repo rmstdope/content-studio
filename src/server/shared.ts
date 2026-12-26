@@ -404,11 +404,12 @@ export const fileRoute = (
   guard: (
     handler: (request: RouteRequest) => Response | Promise<Response>,
   ) => (request: RouteRequest) => Response | Promise<Response>,
-  find: (request: RouteRequest) => Promise<string | null>,
+  find: (request: RouteRequest) => Promise<string | Blob | null>,
 ) =>
   guard(async (request) => {
     const file = await find(request)
-    return file ? new Response(Bun.file(file)) : notFound()
+    if (!file) return notFound()
+    return new Response(typeof file === 'string' ? Bun.file(file) : file)
   })
 
 /** The answer for a request the studio refuses to serve. */

@@ -12,7 +12,7 @@ import {
   type Stackable,
 } from '../core/imagePatches'
 import { cropPixels, type Pixels } from '../core/imagePixels'
-import type { ImageRow, ManifestPatch } from '../core/images'
+import { gameClipName, type ImageRow, type ManifestPatch } from '../core/images'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, type Problem } from '../core/project'
 import { readResource, writeOrRefuse } from './files'
@@ -215,6 +215,22 @@ export async function renderPatchGame(
 export const sameSize = (a: LookSize, b: LookSize) => a.width === b.width && a.height === b.height
 
 /**
+ * Where the game's picture of an image is in the clips folder: the one named as the game names it
+ * now, else the one written before the game renamed it (as-lnbi). Null when neither is there.
+ */
+export async function clipOnDisk(
+  root: string,
+  clips: string,
+  row: Pick<ImageRow, 'id' | 'gameFile'>,
+): Promise<string | null> {
+  for (const name of new Set([gameClipName(row), `${row.id}.jpg`, `${row.id}.png`])) {
+    const path = resolveInRoot(root, join(clips, name))
+    if (await Bun.file(path).exists()) return path
+  }
+  return null
+}
+
+/**
  * The size of the picture the game gets for an image, which its patches' pictures must have too
  * (as-k09m): that of `picture`, the one being written, else of the one in the clips folder, and
  * the listed size when the game has none. The listed size may be another until Bring all.
@@ -222,13 +238,18 @@ export const sameSize = (a: LookSize, b: LookSize) => a.width === b.width && a.h
 export async function gamePictureSize(
   root: string,
   clips: string,
-  row: Pick<ImageRow, 'id' | 'width' | 'height'>,
+  row: Pick<ImageRow, 'id' | 'width' | 'height' | 'gameFile'>,
   picture?: Uint8Array,
 ): Promise<LookSize> {
   if (picture) return pngSize(picture)
-  // Its header is enough: the picture itself is not needed.
   try {
-    const head = Bun.file(resolveInRoot(root, join(clips, `${row.id}.png`))).slice(0, 33)
+    const clip = await clipOnDisk(root, clips, row)
+    if (clip?.endsWith('.jpg')) {
+      const { width, height } = await new Bun.Image(clip).metadata()
+      return { width, height }
+    }
+    // A PNG's header is enough: the picture itself is not needed.
+    const head = Bun.file(clip!).slice(0, 33)
     return pngSize(new Uint8Array(await head.arrayBuffer()))
   } catch {
     return { width: row.width, height: row.height }
@@ -300,7 +321,7 @@ export async function patchesInGame(
   image: {
     root: string
     clips: string
-    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height'>
+    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height' | 'gameFile'>
   },
   base: number,
   { picture, maker = null }: { picture?: Uint8Array | null; maker?: PatchMaker | null } = {},
@@ -427,7 +448,7 @@ export async function restack(
   image: {
     root: string
     clips: string
-    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height'>
+    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height' | 'gameFile'>
   },
   base: number,
   patch: string,

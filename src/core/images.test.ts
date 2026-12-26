@@ -41,6 +41,8 @@ import {
   resolveCompare,
   resolvePatchCompare,
   summarizeImages,
+  gameClipName,
+  isJpegPicture,
   type ChosenEntry,
   type GameArea,
   type GamePatch,
@@ -2294,5 +2296,26 @@ describe('the effects to save, over what the edits keep', () => {
     const lost = { embers: { ...embers, lost: true as const } }
     expect(effectsToSave(stored, lost, stored, tall)).toEqual(stored)
     expect(effectsToSave(stored, shown, stored, tall)).toEqual(stored)
+  })
+})
+
+describe('the name of the picture the game gets (as-lnbi)', () => {
+  const row = (file?: string) => ({
+    id: 'icon',
+    gameFile: file === undefined ? null : { file, exists: false },
+  })
+
+  it('is <id>.jpg when the game names the picture with a JPEG name, in any case', () => {
+    for (const file of ['steam/icon.jpg', 'steam/icon.jpeg', 'ICON.JPG', 'a/Icon.JpEg']) {
+      expect(isJpegPicture(row(file))).toBe(true)
+      expect(gameClipName(row(file))).toBe('icon.jpg')
+    }
+  })
+
+  it('is <id>.png for every other picture', () => {
+    for (const file of [undefined, 'a/inn.png', 'a/inn.webp', 'a/inn.gif', 'a/jpg.png']) {
+      expect(isJpegPicture(row(file))).toBe(false)
+      expect(gameClipName(row(file))).toBe('icon.png')
+    }
   })
 })

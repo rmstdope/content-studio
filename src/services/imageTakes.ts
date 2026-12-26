@@ -49,6 +49,9 @@ import {
   withZoom,
   zoomForGame,
   formatImageLock,
+  gameClipName,
+  isJpegPicture,
+  listedClipName,
   outOfDateReasons,
   sizeOfPicture,
   type ChosenEntry,
@@ -77,6 +80,7 @@ import { downloadOf, ImageToolError, makeImageTake, type ImageGenerator } from '
 import {
   patchesInGame,
   changePatchBoard,
+  clipOnDisk,
   patchEngineId,
   patchGameOf,
   removePatchClips,
@@ -91,6 +95,7 @@ import { decodePng, readablePng, encodePng, pngSize } from './png'
 import { choices, sorted } from './musicClips'
 import { takeOut } from './takeOut'
 import { gameFilePath } from './musicLists'
+import { gameJpeg } from './jpeg'
 import { isSafeId } from './musicTakes'
 import { createSerial, type Serial } from './serial'
 import { createTakeChecks } from './takeChecks'
@@ -241,7 +246,7 @@ export interface ImageTakes {
     actId: string,
   ): Promise<{ ok: true; stopped: number } | ProjectFailure | null>
   /** The path of a take's game version, or null for an image not listed, a bad number or a take not brought. */
-  gameFile(projectFile: string, id: string, name: string): Promise<string | null>
+  gameFile(projectFile: string, id: string, name: string): Promise<string | Blob | null>
   /** The path of a take's picture, or null for an image not listed or a name that is not a take's number. */
   takeFile(projectFile: string, id: string, name: string): Promise<string | null>
   /** The picture the game shows now: the chosen one, else the game's own file, else null. */
@@ -440,9 +445,8 @@ export function createImageTakes({
   }
   type Found = Exclude<Awaited<ReturnType<typeof resolve>>, ProjectFailure | null>
 
-  /** Where the game’s own copy of an image’s chosen take is. */
-  const clipOf = (found: Found, id: string) =>
-    resolveInRoot(found.root, join(found.config.clips, `${id}.png`))
+  /** Where the game’s own copy of an image’s chosen take is, or null when it is gone. */
+  const clipOf = (found: Found) => clipOnDisk(found.root, found.config.clips, found.row)
 
   /** Every image model, and whether this computer has its weights. */
   async function installedModels() {
@@ -600,7 +604,8 @@ export function createImageTakes({
       )) {
         if (!declared.has(patch)) patches[patch] = listedPatch
       }
-      const file = `${id}.png`
+      // A listing written again with no picture keeps naming the one that is there.
+      const file = next && png ? gameClipName(found.row) : listedClipName(manifest[id], found.row)
       // The boxes read again in the turn: one placed since `found` was read is what the game gets.
       // Read as they will be with `next` in the lock: it says how the picture going in was cut.
       const fresh = await resolve(found.projectFile, id, next ?? undefined)
@@ -638,7 +643,10 @@ export function createImageTakes({
       if (!next && JSON.stringify(manifest[id]) === JSON.stringify(listed)) return write()
       manifest[id] = listed
       const chosen = next && png ? { next, png } : null
-      if (chosen) writes.push([join(found.config.clips, file), chosen.png])
+      if (chosen) {
+        const picture = isJpegPicture(found.row) ? await gameJpeg(chosen.png) : chosen.png
+        writes.push([join(found.config.clips, file), picture])
+      }
       writes.push([found.config.manifest, `${JSON.stringify(sorted(manifest), null, 2)}\n`])
       if (chosen) {
         lock[id] = chosen.next
@@ -1226,8 +1234,7 @@ export function createImageTakes({
       const models = await installedModels()
       const failures = await health.read(projectFile)
       const mflux = await generator.ready()
-      const lost =
-        chosen !== undefined && inGame === null && (await Bun.file(clipOf(found, id)).exists())
+      const lost = chosen !== undefined && inGame === null && (await clipOf(found)) !== null
       return {
         ok: true,
         ...(lost && { inGameWithoutTake: chosen }),
@@ -1669,6 +1676,7 @@ export function createImageTakes({
             const unsaved = 'ok' in board ? null : await saveAccept(found, board, lock[id])
             if (unsaved) return unsaved
             const had = id in manifest
+            const file = listedClipName(manifest[id], found.row)
             // Every patch's picture goes with the image, also of one the game stopped asking for.
             const patches = new Set([
               ...found.row.patches.map((patch) => patch.id),
@@ -1679,7 +1687,7 @@ export function createImageTakes({
             const taken = await takeOut({
               root: found.root,
               clips: found.config.clips,
-              file: `${id}.png`,
+              file,
               manifest: had ? found.config.manifest : null,
               manifestNow: `${JSON.stringify(sorted(manifest), null, 2)}\n`,
               last: IMAGES_LOCK_FILE,
@@ -1797,7 +1805,11 @@ export function createImageTakes({
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return null
       const file = resolveInRoot(found.root, gameOf(id, Number(name)))
-      return (await Bun.file(file).exists()) ? file : null
+      if (!(await Bun.file(file).exists())) return null
+      if (!isJpegPicture(found.row)) return file
+      // As the game will get it, so the squeeze shows before the take is chosen.
+      const jpeg = await gameJpeg(await Bun.file(file).bytes())
+      return new Blob([jpeg], { type: 'image/jpeg' })
     },
 
     lookRun(projectFile) {
@@ -1912,8 +1924,7 @@ export function createImageTakes({
       const problems: Problem[] = []
       const lock = await lockNow(found, problems)
       if (lock?.[id]) {
-        const clip = clipOf(found, id)
-        return (await Bun.file(clip).exists()) ? clip : null
+        return clipOf(found)
       }
       // While the lock cannot be read, what the game shows is not known.
       if (!lock) return null
