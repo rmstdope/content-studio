@@ -43,6 +43,7 @@ import {
   summarizeImages,
   type ChosenEntry,
   type GameArea,
+  type GameImage,
   type GamePatch,
   type ImageEdits,
   type ImageStyle,
@@ -1024,7 +1025,7 @@ describe('what is laid on a picture', () => {
   const summary = (
     letterings: ImagesInput['letterings'],
     entries: Record<string, ChosenEntry>,
-    images = [header, icon],
+    images: GameImage[] = [header, icon],
   ) =>
     summarizeImages({
       parts: [{ id: 'act1', title: 'Act I' }],
@@ -1038,7 +1039,7 @@ describe('what is laid on a picture', () => {
         },
       ],
       editsFile: 'content-studio/images/edits.json',
-      style: undefined,
+      style: null,
       edits: {},
       chosen: { read: true, entries },
       letterings,
