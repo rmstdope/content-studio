@@ -38,7 +38,7 @@ export function StyleAdded({
   // What was just ticked, until the page is loaded again.
   const on = save.isPending && save.variables !== undefined ? save.variables : style.actOn
   return (
-    <div className="brief-field">
+    <div className="brief-field style-added">
       <div className="brief-field-head">
         <span className="label">Added from the style</span>
         {style.readable && !none && (

@@ -3285,6 +3285,13 @@ button.cue-chip[aria-expanded='true'] {
 .warnbox > a {
   color: inherit;
 }
+/* Where there is no room, the link to the Style page goes under its label. */
+@container panel (max-width: 560px) {
+  .style-added .brief-field-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
 .style-words {
   margin: 0;
   color: var(--text-soft);
