@@ -3157,6 +3157,32 @@ Images' and scenes' routes are described with them:
     written. Eleven Music was not tested: the account was on the free plan, which has no Music
     API, so it keeps today's wording until a paid plan allows a listen. A template judged equal is
     kept: it is the maker's documented style, and costs nothing.
+12. **A patch can be painted from another image's chosen take as a reference, with FLUX.2 klein
+    but not in practice with Qwen Image Edit** (as-87qg.1, spike, December 2026, MacBook M5 Pro
+    with 48 GB, mflux). Both edit models take a second picture as mflux's second `--image-paths`
+    (the window first, the reference second), and the words only add "It looks the same as in the
+    second picture." Tried on RetroQuest's own pictures, the window cut as the studio cuts it
+    (`editWindow` on a 1920 × 1080 take), three seeds each on klein:
+    - **Time and memory** (peak memory footprint of the process, from `/usr/bin/time -l`). Klein,
+      416 × 448 window: 8.4 to 9.0 s with the reference against 8.2 s without it, 20.0 GB (17.1 GB
+      without); 400 × 416: 5.6 to 6.3 s, 17.4 GB (16.7 GB without); 896 × 1080, the deer's whole
+      window: 28.5 to 32.7 s, 28.3 GB (the same without: 27.4 s, 28.3 GB). So a reference costs a
+      few GB and little time; a patch with a large window is bounded by the window, not the
+      reference. Qwen Image Edit 2511 (8 bits, 40 steps, guidance 4), one try at 416 × 448: 8 min
+      24 s, 38.7 GB, about 58 times klein's time on the same window, and past the 48 GB Mac's
+      comfort once anything else is open.
+    - **Does it keep the look?** Character: yes, on klein, in all three seeds, for the deer
+      (brown coat, white chest, the portrait's face) and for Patches, the black cat with green eyes,
+      even when the words said "dog" (the reference won over the words, so the words should not
+      contradict it). Without the reference, the same words gave a generic stag and a terrier. Thing:
+      weaker. A small framed photograph came out as a frame with a hint of two figures in one seed
+      and a plain frame in another; a small object needs a window with room for it. Qwen kept the
+      cat's look (dark coat, green eyes) but repainted the whole window, as the trial for the epic
+      found.
+    - **Decision.** Go for FLUX.2 klein; Qwen Image Edit is not used with a reference picture, for
+      its time and memory. The studio says the likeness to the model in its own words, never in the
+      patch's. The build is as-87qg.2 and onward; a thing (not a character) is a known weaker case
+      to say so on the page.
 
 **Focus after Stop all (as-dxo).** On the four Make-all panels
 (Music, Stingers, Images, Sound effects) Stop all is greyed with `aria-disabled` while the stop is under
