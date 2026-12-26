@@ -1939,6 +1939,7 @@ window would still have mostly pale paper round its own edge. A take is looked a
 once, and the answer is kept on its board entry as `trim` (null: nothing to cut). Reading the list
 writes no board, so what it finds for a take whose board has no `trim` is kept in
 `content-studio/cache/worn-rims.json` (as-y0ws; `core/wornRims.ts`), with the picture's size and time:
+written after every 25 found and when the list has been read, and
 a later start reads it instead of decoding every picture again, which on a large project was most of
 the wait for it to open. A picture that changed is looked at again, one that could not be read is not
 kept there, a broken or older file counts as empty, and a change to what `findWornEdges` answers

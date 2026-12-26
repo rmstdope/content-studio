@@ -6,7 +6,7 @@ import type { Pixels } from '../core/imagePixels'
 import { readImages } from './imageLists'
 import { encodePng } from './png'
 import { openProject } from './workspace'
-import { forgetRims, rimOfTake, saveRims, WORN_RIMS_FILE } from './wornTrim'
+import { forgetRims, rimOfTake, SAVE_EVERY, saveRims, WORN_RIMS_FILE } from './wornTrim'
 
 const PICTURE = 'content-studio/cache/image-takes/inn/1.png'
 const TAKE = { n: 1 }
@@ -95,6 +95,25 @@ describe('the worn rims kept between starts (as-y0ws)', () => {
     mkdirSync(join(root, WORN_RIMS_FILE))
     expect(await rimOfTake(root, 'inn', TAKE)).not.toBeNull()
     await saveRims(root)
+  })
+
+  it('keeps what a long first look has found before it is done', async () => {
+    const root = project(png(3))
+    for (let n = 2; n <= SAVE_EVERY; n++) {
+      writeFileSync(join(root, `content-studio/cache/image-takes/inn/${n}.png`), png(3))
+    }
+    for (let n = 1; n <= SAVE_EVERY; n++) await rimOfTake(root, 'inn', { n })
+    expect(Object.keys(kept(root).rims)).toHaveLength(SAVE_EVERY)
+  })
+
+  it('looks at a picture once for two that ask at the same time', async () => {
+    const root = project(png(3))
+    const [first, second] = await Promise.all([
+      rimOfTake(root, 'inn', TAKE),
+      rimOfTake(root, 'inn', TAKE),
+    ])
+    expect(first).not.toBeNull()
+    expect(second).toBe(first)
   })
 
   it('is written by reading the images', async () => {

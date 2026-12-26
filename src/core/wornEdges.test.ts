@@ -159,6 +159,7 @@ function ragged(seed: number, width = 192, height = 128): Pixels {
 }
 
 describe('findWornEdges on ragged pictures', () => {
+  // A change here makes the answers kept in a project's cache stale: bump `WORN_RIMS_VERSION`.
   it('gives the same window for each as it always has', () => {
     const windows = Array.from({ length: 24 }, (_, i) => {
       const cut = findWornEdges(ragged(i * 7_368_787 + 11))

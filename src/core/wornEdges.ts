@@ -183,6 +183,9 @@ function pageShare({ width, data }: Pixels, window: Window): number {
  * so it is followed pixel by pixel from the edges. Null when there is no rim worth cutting, when
  * the cut would leave less than `KEEP_AT_LEAST` of the picture (a face fading into the paper, a
  * pale sky running into the rim), or when the picture is painted on paper (an item).
+ *
+ * Its answers are kept between starts: a change that makes it answer differently bumps
+ * `WORN_RIMS_VERSION`.
  */
 export function findWornEdges(pixels: Pixels): Window | null {
   const { width, height } = pixels

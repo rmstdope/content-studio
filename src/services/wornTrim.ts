@@ -17,6 +17,12 @@ const IMAGE_BOARD_DIR = `${CACHE_DIR}/images`
 /** Where the rims found are kept, in the studio's cache. */
 export const WORN_RIMS_FILE = `${CACHE_DIR}/worn-rims.json`
 
+/**
+ * After this many new answers the file is written, so a studio stopped during a long first look
+ * starts again from there.
+ */
+export const SAVE_EVERY = 25
+
 /** One picture's answer, and the size and time of the picture it is for. */
 type Kept = z.infer<typeof WornRimsSchema>['rims'][string]
 
@@ -27,6 +33,8 @@ interface Rims {
   unread: Set<string>
   /** Whether there is something the file does not have yet. */
   changed: boolean
+  /** How many answers have been found since the last write was asked for. */
+  found: number
 }
 
 /** The rims of each project, by its root, read from its cache once. */
@@ -48,6 +56,7 @@ function rimsOf(root: string): Promise<Rims> {
         rims: new Map(Object.entries(file?.success ? file.data.rims : {})),
         unread: new Set<string>(),
         changed: false,
+        found: 0,
       }
     })
     projects.set(root, rims)
@@ -104,9 +113,13 @@ async function rimOf(
       .bytes()
       .then((bytes) => findWornEdges(decodePng(bytes)))
       .then(
-        (rim) => {
+        async (rim) => {
           store.rims.set(name, { size, modified, rim })
           store.changed = true
+          if (++store.found >= SAVE_EVERY) {
+            store.found = 0
+            await saveRims(root)
+          }
           return rim
         },
         () => {
