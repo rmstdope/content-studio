@@ -14,6 +14,8 @@ export interface LookPicture {
    * shown again.
    */
   onKey?: (key: string) => boolean
+  /** Where focus goes when full screen is left, given where it was; there when not said. */
+  focusBack?: (before: HTMLElement) => HTMLElement
 }
 
 /** How long the name stays at the foot of the screen, in milliseconds. */
@@ -133,7 +135,9 @@ export function useFullScreenLook(
     return () => {
       window.removeEventListener('keydown', listen, true)
       document.removeEventListener('fullscreenchange', follow)
-      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true })
+      if (!(before instanceof HTMLElement) || !before.isConnected) return
+      const back = latest.current.picture?.focusBack?.(before) ?? before
+      back.focus({ preventScroll: true })
     }
   }, [open])
 

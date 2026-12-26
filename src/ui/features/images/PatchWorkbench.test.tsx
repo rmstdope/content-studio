@@ -837,6 +837,30 @@ describe('keys inside a patch', () => {
     expect(heading(host)).toBe('Looking at Take 1 FLUX.2 klein')
   })
 
+  it('take the focus along from the clicked take, so only one take has a ring (as-solo)', async () => {
+    const { host } = await render([patchRow('a')], made)
+    await open(host)
+    const clicked = thumbs(host)[1]!
+    await act(async () => {
+      clicked.focus()
+      clicked.click()
+    })
+    await key(clicked, 'ArrowRight')
+    expect(document.activeElement).toBe(thumbs(host)[2]!)
+    await key(thumbs(host)[2]!, 'ArrowLeft')
+    expect(document.activeElement).toBe(thumbs(host)[1]!)
+  })
+
+  it('leave the focus where it is when it is not on a take (as-solo)', async () => {
+    const { host } = await render([patchRow('a')], made)
+    await open(host)
+    const chip = rows(host)[0]!
+    chip.focus()
+    await key(chip, 'ArrowLeft')
+    expect(heading(host)).toBe('Looking at Take 1 FLUX.2 klein')
+    expect(document.activeElement).toBe(chip)
+  })
+
   it('choose with C, drop with D, and turn the patch off and on with S', async () => {
     const { host, sent } = await render([patchRow('a')], made)
     await open(host)
@@ -2519,6 +2543,20 @@ describe('the Patches tab’s picture in full screen (as-mrxj)', () => {
     ])
     expect(f.panel()).toContain('↑ ↓ patch · ← → take · Space on/off · C choose · H hide · F close')
     expect(f.overlay()!.querySelector('[aria-label="Previous take"]')).not.toBeNull()
+  })
+
+  it('leaves the focus on the take stepped to there, once closed (as-solo)', async () => {
+    const { host } = await render(three, boards)
+    await open(host)
+    await act(async () => {
+      thumbs(host)[2]!.focus()
+      thumbs(host)[2]!.click()
+    })
+    const f = await full()
+    await f.press('ArrowLeft')
+    await f.press('f')
+    await settle()
+    expect(document.activeElement).toBe(thumbs(host)[1]!)
   })
 
   it('steps through all takes, wrapping, and switches patches on, without changing anything', async () => {
