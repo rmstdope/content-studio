@@ -57,6 +57,8 @@ function useImageEdit<V>(
   scope: string,
   request: (value: V) => { method: string; path: string; body: unknown },
   afterSaved?: () => void,
+  /** Further queries to read again once the change is settled. */
+  also: string[][] = [],
 ) {
   const client = useQueryClient()
   return useStudioMutation({
@@ -82,6 +84,7 @@ function useImageEdit<V>(
         client.invalidateQueries({ queryKey: ['changes'] }),
         // Takes made from other words are marked "earlier words" by the server.
         client.invalidateQueries({ queryKey: ['image-takes'] }),
+        ...also.map((queryKey) => client.invalidateQueries({ queryKey })),
       ])
       if (!error) afterSaved?.()
     },
@@ -104,6 +107,20 @@ export function useSetImagePatchWords(imageId: string, patchId: string) {
     path: `/api/images/${encodeURIComponent(imageId)}/game-patches/${encodeURIComponent(patchId)}`,
     body: { words },
   }))
+}
+
+/** Saves the image a patch is to look like (null takes it away), and reads the patches again. */
+export function useSetImagePatchLike(imageId: string, patchId: string) {
+  return useImageEdit<string | null>(
+    `image-${imageId}`,
+    (image) => ({
+      method: 'PATCH',
+      path: `/api/images/${encodeURIComponent(imageId)}/game-patches/${encodeURIComponent(patchId)}/like`,
+      body: { image },
+    }),
+    undefined,
+    [['image-patches', imageId]],
+  )
 }
 
 /** Saves the box of a named area of an image (null takes it away). */

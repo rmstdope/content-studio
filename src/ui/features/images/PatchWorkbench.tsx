@@ -26,6 +26,13 @@ import {
 import type { ImageRow } from '../../../core/images'
 import { EDIT_SETUP_LINE, editModel, type EditModelId } from '../../../core/imageModels'
 import { EditModelMenu } from './EditModelMenu'
+import {
+  EARLIER_TAKE_OF_IT,
+  likeCardText,
+  likeLookingText,
+  likeMakeOff,
+  MOVED_FROM_WORDS_ONLY,
+} from '../../../core/imagePatchLike'
 import { rightAfterDrop, stepRight } from '../../../core/imageTakes'
 import {
   useChoosePatchTake,
@@ -177,6 +184,9 @@ function MakingThumb({
         <span className="grow">Take {making.n}</span>
       </span>
       <span className="faint small patch-thumb-model">{editModel(making.model).short}</span>
+      {making.like && (
+        <span className="faint small patch-thumb-model">{likeCardText(making.like.title)}</span>
+      )}
       <span className="faint small">{imageTimeLeftText(making)}</span>
       <div
         className="bar"
@@ -405,7 +415,12 @@ export function PatchWorkbench({
   const atArea = marked !== null && fromArea !== null && sameArea(marked, fromArea)
   const busy = making.length > 0
   const hasTakes = takes.length > 0 || busy
-  const modelHere = view.models[model] === 'whole'
+  // A picture to look like is painted by klein alone: the menu moves there, the pick is kept.
+  const like = work.like
+  const used: EditModelId = like ? 'klein' : model
+  const moved = !!like && model === 'qwen-edit'
+  const likeWhy = like ? likeMakeOff(like) : null
+  const modelHere = view.models[used] === 'whole'
   const absentLine = modelHere ? null : EDIT_SETUP_LINE
   const menuWhy =
     put ??
@@ -416,7 +431,7 @@ export function PatchWorkbench({
     })
   const makeWhy = patchMakeWhy({
     makerMessage: view.maker.ok ? null : view.maker.message,
-    modelName: editModel(model).name,
+    modelName: editModel(used).name,
     modelHere,
     mark: marked === null ? 'none' : 'placed',
     areaTitle: tie ? tie.title : null,
@@ -607,6 +622,20 @@ export function PatchWorkbench({
                   ? onTopTake(editModel(shown.model).short, onOf(shown))
                   : editModel(shown.model).short}
               </span>
+              {shown.like && (
+                <span className="faint small patch-looking-like">
+                  · like
+                  <img
+                    className="patch-like-picture patch-like-picture-small"
+                    src={takeSource(shown.like.image, shown.like.take, false, null, false)}
+                    alt=""
+                    // A take dropped there since has no picture to show; the words say which it was.
+                    onError={(event) => (event.currentTarget.hidden = true)}
+                  />
+                  {likeLookingText(shown.like.title, shown.like.take)}
+                  {shown.like.earlier && ` ${EARLIER_TAKE_OF_IT}`}
+                </span>
+              )}
               {shown.changed && <ChangeNote change={shown.changed} />}
               {shownChosen && <span className="chip chip-ok">Chosen</span>}
               {shownChosen && work.oldLook && <span className="chip chip-warn">Old look</span>}
@@ -825,6 +854,7 @@ export function PatchWorkbench({
                 {...off(
                   put,
                   !view.maker.ok && view.maker.message,
+                  f.like && likeMakeOff(f.like),
                   view.models[f.model] !== 'whole' && modelMissingWhy(editModel(f.model).name),
                   make.isPending && WAIT_FOR_CHANGE,
                 )}
@@ -837,13 +867,15 @@ export function PatchWorkbench({
         </div>
         <div className="patch-band-tools">
           <EditModelMenu
-            value={model}
+            value={used}
+            wordsOnly={!!like}
             onChange={onModel}
             downloads={view.models}
             failed={work.failedModels}
             label="Model for new takes"
             why={menuWhy}
           />
+          {moved && <span className="faint small patch-moved">{MOVED_FROM_WORDS_ONLY}</span>}
           <div className="patch-make">
             <select
               className="takes-count"
@@ -861,14 +893,14 @@ export function PatchWorkbench({
             <button
               type="button"
               className="btn btn-primary"
-              {...off(put, stackWhy, makeWhy)}
+              {...off(put, stackWhy, likeWhy, makeWhy)}
               ref={makeButton}
               onClick={() => {
                 if (!marked) return
                 // The button is off while takes are made, and the browser drops focus from it; focus
                 // goes to the take looked at in the grid, so ← and → keep stepping it.
                 focusOn(lookingAt ?? 'heading', true)
-                afterWordsSaved(() => make.mutate({ count, area: marked, model }))
+                afterWordsSaved(() => make.mutate({ count, area: marked, model: used }))
               }}
             >
               {makeTakesText(count, hasTakes)}
@@ -957,6 +989,11 @@ export function PatchWorkbench({
                     <span className="faint small patch-thumb-model">
                       {editModel(t.model).short}
                     </span>
+                    {t.like && (
+                      <span className="faint small patch-thumb-model">
+                        {likeCardText(t.like.title, t.like.earlier)}
+                      </span>
+                    )}
                     {(stack || t.under) && (
                       <span className="faint small patch-thumb-model">
                         {t.under

@@ -6,6 +6,7 @@ import {
   type EditModelId,
   type ImageDownload,
 } from '../../../core/imageModels'
+import { WORDS_ONLY_ENTRY } from '../../../core/imagePatchLike'
 import { useFigures } from '../../api'
 import { off } from '../../off'
 import { MenuFace } from '../../components/MenuFace'
@@ -24,7 +25,10 @@ export function EditModelMenu({
   label,
   visible = false,
   why,
+  wordsOnly = false,
 }: {
+  /** The patch is to look like a picture, which Qwen Image Edit cannot take: its entry is greyed. */
+  wordsOnly?: boolean
   value: EditModelId
   onChange: (model: EditModelId) => void
   downloads: Record<EditModelId, ImageDownload>
@@ -55,11 +59,17 @@ export function EditModelMenu({
           {...off(why)}
           onChange={(event) => onChange(event.target.value as EditModelId)}
         >
-          {EDIT_MODEL_IDS.map((id) => (
-            <option key={id} value={id}>
-              {editMenuEntry(id, stateOf(id), figures)}
-            </option>
-          ))}
+          {EDIT_MODEL_IDS.map((id) =>
+            wordsOnly && id === 'qwen-edit' ? (
+              <option key={id} value={id} disabled>
+                {WORDS_ONLY_ENTRY}
+              </option>
+            ) : (
+              <option key={id} value={id}>
+                {editMenuEntry(id, stateOf(id), figures)}
+              </option>
+            ),
+          )}
         </select>
       </MenuFace>
       {warning && <span className="faint small">{warning}</span>}

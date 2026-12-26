@@ -47,6 +47,8 @@ import { fromChip, keepFailed, openEarlierLine, rowFailed, rowMaking } from '../
 import { patchChosen, patchesHeading, patchLayoutOf, patchStateText } from '../../imageJobs'
 import { patchRowId, RemakeLine } from './RemakeLine'
 import { PatchWorkbench, type PatchStack } from './PatchWorkbench'
+import { PatchLikeLine } from './PatchLikeLine'
+import type { CopyGroup } from '../../../core/imageCopy'
 import { WordsField, type SaveWordsNow } from './WordsField'
 import { useRoom } from './useRoom'
 import type { DelayClock } from '../../delayClock'
@@ -81,7 +83,10 @@ function PatchBody({
   arrive,
   onArrived,
   onFull,
+  copyGroups,
 }: {
+  /** The other images with a take in the game, those a patch can be told to look like. */
+  copyGroups: readonly CopyGroup[]
   arrive: FullSpot | null
   onArrived: () => void
   onFull: (spot: { n: number | null; on: boolean }) => void
@@ -194,6 +199,17 @@ function PatchBody({
         inputRef={field}
       />
       {patch.changed && <span className="muted">The game&apos;s words: {patch.description}</span>}
+      {work && (
+        <PatchLikeLine
+          imageId={imageId}
+          patchId={patch.id}
+          title={patch.title}
+          words={patch.words}
+          like={work.like}
+          groups={copyGroups}
+          making={work.making.length > 0}
+        />
+      )}
     </>
   )
   return (
@@ -289,7 +305,10 @@ export function GamePatchesPanel({
   focusRemake = false,
   onFocused,
   clock,
+  copyGroups = [],
 }: {
+  /** The images a patch can be told to look like, by act (`copySources`). */
+  copyGroups?: readonly CopyGroup[]
   /** The clock full screen's own delays run on; the browser's unless a test gives one. */
   clock?: DelayClock
   row: ImageRow
@@ -571,6 +590,7 @@ export function GamePatchesPanel({
         </div>
         <PatchBody
           key={patch.id}
+          copyGroups={copyGroups}
           imageId={row.id}
           patch={patch}
           view={view}

@@ -2823,3 +2823,98 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     expect(sent.filter((r) => !r.path.endsWith('/seen'))).toEqual([])
   })
 })
+
+describe('a patch that is to look like another image', () => {
+  const like = { image: 'cat', title: 'Patches', state: 'ready' as const, take: 5 }
+  const madeLike = { image: 'cat', title: 'Patches', take: 5 }
+  const select = (host: Element) =>
+    host.querySelector<HTMLSelectElement>('select[aria-label="Model for new takes"]')!
+  const makeButton = (host: Element) =>
+    [...host.querySelectorAll('button')].find((b) => /^Make \d/.test(b.textContent!))!
+  const whys = (el: Element) => (el as HTMLElement).dataset.why
+  const mine = (over: Partial<PatchWorkView>) => () =>
+    view([work('a', { like, takes: [takeOf(1, { like: madeLike })], ...over })])
+
+  it('greys Qwen Image Edit and makes with klein', async () => {
+    const { host } = await render([patchRow('a')], mine({}))
+    const qwen = [...select(host).options].find((o) => o.value === 'qwen-edit')!
+    expect(qwen.textContent).toBe('Qwen Image Edit — paints from words only')
+    expect(qwen.disabled).toBe(true)
+    expect(select(host).value).toBe('klein')
+    expect(text(host)).not.toContain('Moved from Qwen Image Edit')
+  })
+
+  it('moves a menu that stood on Qwen Image Edit, and says so', async () => {
+    const onlyQwen = () =>
+      view([work('a', { like })], { models: { 'qwen-edit': 'whole', klein: 'absent' } })
+    const { host } = await render([patchRow('a')], onlyQwen)
+    expect(select(host).value).toBe('klein')
+    expect(text(host)).toContain('Moved from Qwen Image Edit, which paints from words only.')
+    expect(whys(makeButton(host))).toContain('FLUX.2 klein')
+  })
+
+  it('leaves Make off with the reason while the image has no picture', async () => {
+    const { host } = await render(
+      [patchRow('a')],
+      mine({ like: { ...like, state: 'none', take: null } }),
+      undefined,
+      { chosenTake: 3 },
+    )
+    expect(whys(makeButton(host))).toBe(
+      'Patches has no take in the game, so there is nothing to look like. Change the image, or remove it.',
+    )
+  })
+
+  it('says on each card and beside the take looked at what it was made to look like', async () => {
+    const { host } = await render(
+      [patchRow('a')],
+      mine({
+        takes: [
+          takeOf(1, { like: { ...madeLike, earlier: true } }),
+          takeOf(2),
+          takeOf(3, { like: madeLike }),
+        ],
+        making: [
+          {
+            n: 4,
+            state: 'waiting',
+            elapsed: 0,
+            expected: 14,
+            area,
+            model: 'klein',
+            like: { title: 'Patches' },
+          },
+        ],
+      }),
+    )
+    const cards = thumbs(host).map((c) => text(c))
+    expect(cards[0]).toContain('like Patches · an earlier take of it')
+    expect(cards[1]).not.toContain('like Patches')
+    expect(cards[2]).toContain('like Patches')
+    expect(text(host.querySelector('.patch-thumb-making'))).toContain('like Patches')
+    await act(async () => thumbs(host)[0]!.click())
+    expect(heading(host)).toContain('FLUX.2 klein · like Patches · Take 5 · an earlier take of it')
+    expect(host.querySelector('.patch-looking img')!.getAttribute('src')).toBe(
+      '/api/images/cat/takes/5',
+    )
+    await act(async () => thumbs(host)[1]!.click())
+    expect(heading(host)).not.toContain('like')
+  })
+
+  it('leaves Try again off with the reason of the image the failed take was asked with', async () => {
+    const failed = [
+      {
+        n: 2,
+        message: 'boom',
+        area,
+        model: 'klein' as const,
+        like: { ...like, state: 'missing' as const },
+      },
+    ]
+    const { host } = await render([patchRow('a')], mine({ like: undefined, failed }))
+    const retry = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!
+    expect(whys(retry)).toBe(
+      'The picture of Patches is missing, so there is nothing to look like. Change the image, or remove it.',
+    )
+  })
+})
