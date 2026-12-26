@@ -107,6 +107,8 @@ bundle breaks.
   of those the Settings page changes (`EDITABLE` in `src/core/settingsEdit.ts`, §5). Each save
   writes the whole file again in its own indentation and line endings (a hand-compacted object is
   written out).
+- The studio also reads the lettering file an image of a game list names (`lettering.file`, inside
+  the project), to lay the name on the chosen take; it writes nothing of it (§8.7).
 - The studio also reads the motion renderer the project names (`images.motion`) and what it
   imports, all inside the project root, and bundles it in memory for the browser; it writes nothing
   of it (§8.7, the Movement job).
