@@ -330,3 +330,40 @@ describe('GeneratePanel, checking voices', () => {
     await act(() => page.unmount())
   })
 })
+
+describe('GeneratePanel, when a folder cannot be read', () => {
+  const realFetch = globalThis.fetch
+  afterEach(() => {
+    globalThis.fetch = realFetch
+    document.body.innerHTML = ''
+  })
+
+  it('names the folder and why, not the route or the status (as-cx6m)', async () => {
+    globalThis.fetch = (async () =>
+      Response.json(
+        { error: { cause: 'permission denied', file: 'audio/music' } },
+        { status: 500 },
+      )) as unknown as typeof fetch
+    const container = document.createElement('div')
+    document.body.append(container)
+    const page = createRoot(container)
+    await act(() =>
+      page.render(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+          createElement(GeneratePanel, {
+            partId: 'act1',
+            language: null,
+            speaker: null,
+            models: { draft: 's1', final: 's1', finalStep: false, both: false },
+          }),
+        ),
+      ),
+    )
+    await until(() => (container.textContent ?? '').includes('Could not plan'))
+    expect(container.textContent).toBe('Could not plan: audio/music: permission denied')
+    expect(container.querySelector('code')?.textContent).toBe('audio/music')
+    await act(() => page.unmount())
+  })
+})

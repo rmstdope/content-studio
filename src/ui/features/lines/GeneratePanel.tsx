@@ -3,6 +3,7 @@ import type { StaleReason } from '../../../core/fingerprint'
 import { displayName } from '../../../core/summary'
 import type { JobKind } from '../../../services/jobs'
 import { useJob, useJobActions, usePlan } from '../../api'
+import { ProjectReadFailed } from '../../api/openingProject'
 import { Problems } from '../../components/Problems'
 import { elevenPlanFacts, planPayWords } from '../../agreed'
 import { aboutDollars, centsUp, plural } from '../../format'
@@ -12,6 +13,22 @@ import { off } from '../../off'
 import { cancelRunWhy, generateWhy } from '../../linesText'
 import { useBannerProblems } from '../../components/ProblemScope'
 import { orStudioStopped } from '../../studioStopped'
+
+/** Why the plan could not be read, naming the folder or file where the studio gave one. */
+function CouldNotPlan({ error }: { error: Error }) {
+  const file = error instanceof ProjectReadFailed ? error.file : undefined
+  return (
+    <>
+      Could not plan:{' '}
+      {file && (
+        <>
+          <code>{file}</code>:{' '}
+        </>
+      )}
+      {error.message}
+    </>
+  )
+}
 
 /** How a job of each kind is told: while it runs, a line in it, and a line done. */
 const WORDS: Record<JobKind, { running: string; doing: string; done: string }> = {
@@ -171,7 +188,7 @@ export function GeneratePanel({
   if (plan.isError)
     return (
       <section className="panel muted">
-        {orStudioStopped(plan.error, `Could not plan: ${plan.error.message}`)}
+        {orStudioStopped(plan.error, <CouldNotPlan error={plan.error} />)}
       </section>
     )
   const answer = plan.data

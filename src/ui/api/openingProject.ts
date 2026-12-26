@@ -11,7 +11,7 @@ export const OPENING_KEY = ['opening'] as const
 /** A step of the opening that could not be loaded; the opening kept says which and why. */
 export class OpeningFailed extends Error {}
 
-/** A later read of the project that the studio answered with a failure: where and why. */
+/** A read of an open project that the studio answered with a failure: where and why. */
 export class ProjectReadFailed extends Error {
   constructor(
     message: string,
@@ -22,15 +22,20 @@ export class ProjectReadFailed extends Error {
 }
 
 /** Reads the project again, once it is open. */
-export async function readProject(): Promise<LoadResult> {
-  const response = await fetchStudio('/api/project')
-  if (response.ok) return (await response.json()) as LoadResult
+export function readProject(): Promise<LoadResult> {
+  return readOrSayWhy<LoadResult>('/api/project')
+}
+
+/** Reads `path`, throwing `ProjectReadFailed` with the studio's cause and file where it gives them. */
+export async function readOrSayWhy<T>(path: string): Promise<T> {
+  const response = await fetchStudio(path)
+  if (response.ok) return (await response.json()) as T
   const body = (await response.json().catch(() => null)) as {
     error?: { cause?: unknown; file?: unknown }
   } | null
   const { cause, file } = body?.error ?? {}
   if (typeof cause !== 'string') {
-    throw new ProjectReadFailed(`/api/project answered ${response.status}`)
+    throw new ProjectReadFailed(`${path} answered ${response.status}`)
   }
   throw new ProjectReadFailed(cause, typeof file === 'string' ? file : undefined)
 }

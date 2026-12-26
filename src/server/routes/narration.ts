@@ -18,6 +18,7 @@ import { setElevenSettings } from '../../services/models'
 import { setSoundAlike } from '../../services/soundAlike'
 import { recordTake, takeFile, tryLine } from '../../services/takes'
 import { setNote } from '../../services/notes'
+import { readFailure } from '../../services/opening'
 import {
   dropLineTake,
   lineTakeFile,
@@ -289,13 +290,20 @@ export function narrationRoutes(c: RouteContext) {
         const query = new URL(request.url).searchParams
         const speaker = query.get('speaker') || undefined
         const stage = query.get('stage') === 'final' ? 'final' : 'draft'
-        const plan = await planFor(
-          request.params.part,
-          speaker,
-          query.get('weak') === '1',
-          stage,
-          languageOf(request),
-        )
+        let plan
+        try {
+          plan = await planFor(
+            request.params.part,
+            speaker,
+            query.get('weak') === '1',
+            stage,
+            languageOf(request),
+          )
+        } catch (error) {
+          // A folder that cannot be read is said by name, for the Lines panel to show.
+          console.error(error)
+          return Response.json({ error: readFailure(error, dirname(projectFile)) }, { status: 500 })
+        }
         if (!plan) return notFound()
         if (!plan.ok || !plan.plan.eleven) return Response.json(plan)
         // What the plan has left, beside what its ElevenLabs lines take and what running

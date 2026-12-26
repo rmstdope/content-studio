@@ -1,5 +1,5 @@
 import type { AuditionSession } from '../../core/audition'
-import { OpeningFailed, readOpening, readProject } from './openingProject'
+import { OpeningFailed, readOpening, readOrSayWhy, readProject } from './openingProject'
 import { useClearedStoppedLines } from '../studioStopped'
 import type { FreedResult } from '../../services/elevenVoices'
 import {
@@ -1934,7 +1934,7 @@ export function usePlan(
       if (stage === 'final') params.set('stage', 'final')
       if (language) params.set('language', language)
       const query = params.size ? `?${params}` : ''
-      return getJson<PlanAnswer>(`/api/parts/${encodeURIComponent(partId)}/plan${query}`)
+      return readOrSayWhy<PlanAnswer>(`/api/parts/${encodeURIComponent(partId)}/plan${query}`)
     },
     // Ticking the retake box asks for another plan: keep showing the last one for the same scope
     // meanwhile (its buttons wait), but never another speaker's or stage's.
