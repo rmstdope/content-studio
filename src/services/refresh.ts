@@ -1,6 +1,7 @@
 import { dirname } from 'node:path'
 import { dialogDiff, type DialogDiff } from '../core/dialogDiff'
 import { effectsDiff, type EffectEntry } from '../core/effects'
+import { ImageListSchema } from '../core/images'
 import {
   loopsDiff,
   LoopListSchema,
@@ -61,6 +62,21 @@ export type RefreshSharedResult =
   | { ok: false; problems: Problem[]; output: string }
   | ProjectFailure
 
+/** What refreshing a list of no act (with `refresh.shared`) did, or why it did not. Null for an unknown list. */
+export type RefreshImagesResult =
+  | { ok: true; images: number; change: ImagesChange | null; output: string }
+  | { ok: false; reason: 'none'; message: string }
+  | { ok: false; reason: 'failed'; message: string; output: string }
+  | { ok: false; problems: Problem[]; output: string }
+  | ProjectFailure
+  | null
+
+/** The images a refresh added to a list the game writes and removed from it. */
+export interface ImagesChange {
+  added: { id: string; title: string }[]
+  removed: { id: string; title: string }[]
+}
+
 /** What refreshing the sound effects (with `refresh.shared`) did, or why it did not. */
 export type RefreshEffectsResult =
   | {
@@ -109,11 +125,22 @@ export function refreshDialog(
 }
 
 /**
- * The key of the shared command's runs, for the stingers and the effects alike: it writes both, so
- * one runs at a time. No part id holds a NUL, so it cannot be a part's.
+ * The key of the shared command's runs, for the stingers, the effects and the image lists alike:
+ * it writes them all, so one runs at a time. No part id holds a NUL, so it cannot be a part's.
  */
 function sharedKey(projectFile: string): string {
   return `${projectFile}\0shared`
+}
+
+/** One run of the shared command in its turn, counted as refreshing from the click until done. */
+function runShared<T>(projectFile: string, run: () => Promise<T>): Promise<T> {
+  const key = sharedKey(projectFile)
+  active.set(key, (active.get(key) ?? 0) + 1)
+  return refreshes.run(key, run).finally(() => {
+    const left = (active.get(key) ?? 1) - 1
+    if (left) active.set(key, left)
+    else active.delete(key)
+  })
 }
 
 /**
@@ -125,15 +152,7 @@ export function refreshShared(
   projectFile: string,
   { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<RefreshSharedResult> {
-  const key = sharedKey(projectFile)
-  active.set(key, (active.get(key) ?? 0) + 1)
-  return refreshes
-    .run(key, () => refreshStingers(projectFile, timeoutMs))
-    .finally(() => {
-      const left = (active.get(key) ?? 1) - 1
-      if (left) active.set(key, left)
-      else active.delete(key)
-    })
+  return runShared(projectFile, () => refreshStingers(projectFile, timeoutMs))
 }
 
 /**
@@ -145,15 +164,19 @@ export function refreshEffects(
   projectFile: string,
   { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<RefreshEffectsResult> {
-  const key = sharedKey(projectFile)
-  active.set(key, (active.get(key) ?? 0) + 1)
-  return refreshes
-    .run(key, () => refreshEffectsList(projectFile, timeoutMs))
-    .finally(() => {
-      const left = (active.get(key) ?? 1) - 1
-      if (left) active.set(key, left)
-      else active.delete(key)
-    })
+  return runShared(projectFile, () => refreshEffectsList(projectFile, timeoutMs))
+}
+
+/**
+ * Runs the project's `refresh.shared` command in the project root, then reads the list of no act
+ * again and says what changed in it. Only from the studio's page, one shared command at a time.
+ */
+export function refreshImageList(
+  projectFile: string,
+  listId: string,
+  { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {},
+): Promise<RefreshImagesResult> {
+  return runShared(projectFile, () => refreshList(projectFile, listId, timeoutMs))
 }
 
 /** Refreshes asked for and not finished, per part: a generation waits for none of them. */
@@ -168,7 +191,7 @@ export function isRefreshing(projectFile: string, partId: string): boolean {
   return active.has(partKey(projectFile, partId))
 }
 
-/** Whether the shared command, which writes the stingers' list, is running or waiting to run. */
+/** Whether the shared command, which writes every list of no part, is running or waiting to run. */
 export function isRefreshingShared(projectFile: string): boolean {
   return active.has(sharedKey(projectFile))
 }
@@ -292,6 +315,53 @@ async function refreshStingers(
   if (read === 'missing' || read === 'invalid') return { ok: false, problems, output: run.output }
   const change = before === 'invalid' ? null : loopsDiff(before.tracks, read)
   return { ok: true, stingers: read.length, change, output: run.output }
+}
+
+async function refreshList(
+  projectFile: string,
+  listId: string,
+  timeoutMs: number,
+): Promise<RefreshImagesResult> {
+  const opened = await openProject(projectFile)
+  if (!opened.ok) return opened
+  const list = opened.project.images?.from.lists?.find((l) => l.id === listId)
+  if (!list) return null
+  const command = opened.project.refresh?.shared
+  if (!command) {
+    return {
+      ok: false,
+      reason: 'none',
+      message: 'The project file names no refresh.shared command.',
+    }
+  }
+  const root = dirname(projectFile)
+  const before = await readResource(root, list.file, ImageListSchema, [])
+  const run = await shell(command, root, timeoutMs)
+  if (!run.ok) return { ok: false, reason: 'failed', message: run.message, output: run.output }
+
+  const problems: Problem[] = []
+  const read = await readResource(root, list.file, ImageListSchema, problems)
+  if (read === 'missing') {
+    problems.push({ file: list.file, path: '', message: 'the command wrote no images file' })
+  }
+  if (read === 'missing' || read === 'invalid') return { ok: false, problems, output: run.output }
+  const was = before === 'missing' ? [] : before
+  const change = was === 'invalid' ? null : imagesDiff(was, read)
+  return { ok: true, images: read.length, change, output: run.output }
+}
+
+/** The images added and removed, by id. */
+function imagesDiff(
+  before: { id: string; title: string }[],
+  after: { id: string; title: string }[],
+): ImagesChange {
+  const had = new Set(before.map((image) => image.id))
+  const has = new Set(after.map((image) => image.id))
+  const ref = ({ id, title }: { id: string; title: string }) => ({ id, title })
+  return {
+    added: after.filter((image) => !had.has(image.id)).map(ref),
+    removed: before.filter((image) => !has.has(image.id)).map(ref),
+  }
 }
 
 async function refreshEffectsList(

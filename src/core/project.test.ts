@@ -765,3 +765,39 @@ describe('the scenes section', () => {
     })
   })
 })
+
+describe('the images lists of no part (as-pann)', () => {
+  const images = (lists: unknown) =>
+    projectJson({
+      images: {
+        from: { part: 'tts/{part}/images.json', lists },
+        clips: 'pictures',
+        manifest: 'pictures/manifest.json',
+      },
+    })
+  const steam = { id: 'steam', title: 'Steam', file: 'tts/steam/images.json' }
+
+  it('reads several lists, each with the name the game gives it', () => {
+    const itch = { id: 'itch', title: 'itch.io', file: 'tts/itch/images.json' }
+    const read = parseProject('content-studio.json', images([steam, itch]))
+    expect(read.ok && read.project.images?.from.lists).toEqual([steam, itch])
+  })
+
+  it('refuses a list file that names a part or a language', () => {
+    for (const file of ['tts/{part}/steam.json', 'tts/{language}/steam.json']) {
+      expect(problems(images([{ ...steam, file }])).map((p) => p.path)).toEqual([
+        'images.from.lists[0].file',
+      ])
+    }
+  })
+
+  it('refuses an id that is not a slug, is used twice or is a part’s', () => {
+    expect(problems(images([{ ...steam, id: 'Steam Art' }])).map((p) => p.path)).toEqual([
+      'images.from.lists[0].id',
+    ])
+    expect(problems(images([steam, steam])).map((p) => p.path)).toEqual(['images.from.lists[1].id'])
+    expect(problems(images([{ ...steam, id: 'act1' }])).map((p) => p.message)).toEqual([
+      '"act1" is a part’s id: give the list another',
+    ])
+  })
+})

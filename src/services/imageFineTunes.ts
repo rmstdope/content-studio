@@ -1,3 +1,4 @@
+import { actStyleName } from '../core/title'
 import { keyOnBase } from './wornTrim'
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
@@ -218,7 +219,7 @@ export function createImageFineTunes({
       id,
       row,
       /** The image's act and the acts its style changed between, by name, for naming `behind`. */
-      actName: nameOf(act.id) ?? act.title,
+      actName: actStyleName(act),
       actStyleNames: row.actStyleChange && {
         now: nameOf(row.actStyleChange.now),
         was: nameOf(row.actStyleChange.was),

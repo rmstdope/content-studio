@@ -49,6 +49,7 @@ import {
   type MadeFrom,
   type AreaBox,
   type ImagesInput,
+  type GameImage,
 } from './images'
 
 const style: ImageStyle = {
@@ -2294,5 +2295,89 @@ describe('the effects to save, over what the edits keep', () => {
     const lost = { embers: { ...embers, lost: true as const } }
     expect(effectsToSave(stored, lost, stored, tall)).toEqual(stored)
     expect(effectsToSave(stored, shown, stored, tall)).toEqual(stored)
+  })
+})
+
+describe('a list of no part (as-pann)', () => {
+  const patch = { id: 'sign', title: 'Sign', description: 'a sign' }
+  const art = { ...inn, id: 'steam-header', title: 'Store header' }
+  const list = (images: GameImage[], id = 'steam', title = 'Steam') => ({
+    id,
+    title,
+    file: `tts/${id}/images.json`,
+    state: { status: 'ok' as const, images },
+    canRefresh: true,
+    ownList: true,
+  })
+  const act = () => input().lists[0]!
+
+  it('comes after the acts as a page of its own', () => {
+    const { images } = summarizeImages(input({ lists: [act(), list([art])] }))
+    expect(images.acts.map((a) => [a.id, a.ownList ?? false, a.order])).toEqual([
+      ['act1', false, ['silver-stag-inn']],
+      ['steam', true, ['steam-header']],
+    ])
+    expect(images.style.acts.map((a) => a.id)).toEqual(['act1'])
+  })
+
+  it('adds the style as it is, never a part’s addition, and offers no tick box', () => {
+    const odd = { ...style, parts: { ...style.parts, steam: 'never this' } }
+    const row = summarizeImages(input({ style: odd, lists: [list([art])] })).images.acts[0]!
+      .rows[0]!
+    expect(row.prompt).toBe(
+      'a low inn at dusk\nflat 16-colour pixel art\nKept out: text, modern things',
+    )
+    expect(row.actStyle).toBeNull()
+    expect(row.sharedWith).toEqual([])
+  })
+
+  it('has no patches or named areas', () => {
+    const rich = { ...art, patches: [patch], areas: [{ id: 'door', title: 'Door' }] }
+    const row = summarizeImages(input({ lists: [list([rich])] })).images.acts[0]!.rows[0]!
+    expect([row.patches, row.areas]).toEqual([[], []])
+  })
+
+  it('calls an image an act also lists a clash on both pages, even when they agree', () => {
+    const { images, problems } = summarizeImages(input({ lists: [act(), list([inn])] }))
+    for (const page of images.acts) {
+      expect(page.rows).toEqual([])
+      expect(page.order).toEqual(['silver-stag-inn'])
+      expect(page.conflicts).toEqual([
+        {
+          id: 'silver-stag-inn',
+          title: 'The Silver Stag Inn',
+          apart: true,
+          differs: [],
+          acts: [
+            { id: 'act1', title: 'Act I' },
+            { id: 'steam', title: 'Steam', ownList: true },
+          ],
+        },
+      ])
+    }
+    expect(problems.map((p) => [p.file, p.path])).toEqual([
+      ['tts/act1/images.json', '[0].id'],
+      ['tts/steam/images.json', '[0].id'],
+    ])
+    expect(problems[0]!.message).toBe(
+      'the image "silver-stag-inn" is also in tts/steam/images.json: an image belongs to an act or to a list of its own, not both',
+    )
+  })
+
+  it('names the list, not another act, in the problem of each act that holds it', () => {
+    const acts = [act(), { ...act(), id: 'act2', file: 'tts/act2/images.json' }]
+    const two = [...acts, list([inn])]
+    const { problems } = summarizeImages(input({ lists: two }))
+    expect(problems.map((p) => [p.file, /also in (\S+):/.exec(p.message)![1]])).toEqual([
+      ['tts/act1/images.json', 'tts/steam/images.json'],
+      ['tts/act2/images.json', 'tts/steam/images.json'],
+      ['tts/steam/images.json', 'tts/act1/images.json'],
+    ])
+  })
+
+  it('calls an image two such lists hold a clash too', () => {
+    const lists = [list([art]), list([art], 'itch', 'itch.io')]
+    const { images } = summarizeImages(input({ lists }))
+    expect(images.acts.map((a) => a.conflicts.map((c) => c.apart))).toEqual([[true], [true]])
   })
 })

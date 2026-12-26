@@ -79,10 +79,9 @@ const SETTLE_MS = 1000
 const KEYS = new Set(['ArrowLeft', 'ArrowRight', 'c', 'd', 's', 'z'])
 
 /** The caption under the big picture: which picture it is. */
-export function pictureCaption(picture: FineTunesView['picture']): string {
-  return picture.kind === 'take'
-    ? `Take ${picture.n} — the picture in the game now`
-    : "The game's own image — the picture in the game now"
+export function pictureCaption(picture: FineTunesView['picture'], ownList = false): string {
+  const what = picture.kind === 'take' ? `Take ${picture.n}` : "The game's own image"
+  return `${what} — the ${ownList ? 'chosen picture' : 'picture in the game'} now`
 }
 
 /** What a fine-tune being made says: its wait, or about how long is left. */
@@ -98,9 +97,13 @@ function makeLabel(count: number): string {
 }
 
 /** The caption under the big picture: which picture is in the game, and which fine-tune is over it. */
-function stageCaption(picture: FineTunesView['picture'], over: number | null): string {
+function stageCaption(
+  picture: FineTunesView['picture'],
+  over: number | null,
+  ownList: boolean,
+): string {
   const base = picture.kind === 'take' ? `Take ${picture.n}` : "the game's own image"
-  return `In the game · ${base}${over === null ? '' : `, with Fine-tune ${over} over it`}`
+  return `${ownList ? 'Chosen' : 'In the game'} · ${base}${over === null ? '' : `, with Fine-tune ${over} over it`}`
 }
 
 /** A fine-tune laid over the picture it was made from, as a card's picture. */
@@ -188,6 +191,7 @@ function CameAccepted({
  * take, chosen. C, D, S, Z and the arrows act anywhere on the page while the tab is open.
  */
 export function FineTunePanel({
+  ownList,
   row,
   actName = 'the act',
   actNameOf = () => null,
@@ -196,6 +200,8 @@ export function FineTunePanel({
   historyAsked = false,
   onHistoryAsked,
 }: {
+  /** The image is of a list of no act: its picture is "Chosen", not "In the game". */
+  ownList?: true
   /** Make's link asked for History to be open; `onHistoryAsked` says it is. */
   historyAsked?: boolean
   onHistoryAsked?: () => void
@@ -913,7 +919,7 @@ export function FineTunePanel({
         ) : (
           <div className="fine-bar">
             <span className="fine-caption">
-              {stageCaption(picture, overlaid?.n ?? null)}
+              {stageCaption(picture, overlaid?.n ?? null, !!ownList)}
               {overlaid?.isNew && <span className="chip chip-new">new</span>}
               {overlaid?.changed && <ChangeNote change={overlaid.changed} />}
             </span>
@@ -971,7 +977,7 @@ export function FineTunePanel({
           <img
             className="patch-take"
             src={baseSrc}
-            alt={pictureCaption(picture)}
+            alt={pictureCaption(picture, ownList)}
             draggable={false}
           />
           {overlaid && (

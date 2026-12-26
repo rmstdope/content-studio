@@ -40,6 +40,11 @@ export const IMAGE_ACTIONS: readonly Action[] = [
     '/api/parts/:part/refresh',
   ),
   images(
+    "Refresh from the game on the page of a list of no act: runs the project's refresh.shared command",
+    'POST',
+    '/api/images/lists/:id/refresh',
+  ),
+  images(
     'save the image style’s look, or what is kept out',
     'PATCH',
     '/api/image-style',

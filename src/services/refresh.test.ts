@@ -2,7 +2,13 @@ import { describe, expect, it } from 'bun:test'
 import { chmodSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
-import { isRefreshing, refreshDialog, refreshEffects, refreshShared } from './refresh'
+import {
+  isRefreshing,
+  refreshDialog,
+  refreshEffects,
+  refreshImageList,
+  refreshShared,
+} from './refresh'
 import { stopAll } from './stopWithStudio'
 
 const before = [
@@ -506,5 +512,54 @@ describe('refreshing an act’s images', () => {
       message: 'The command ran, but the named areas could not be passed to the game',
       detail: 'The images manifest could not be read. Fix it, then Refresh from the game again.',
     })
+  })
+})
+
+describe('refreshing a list of no part (as-pann)', () => {
+  const art = (id: string) => ({ id, title: id.toUpperCase(), text: 'art', width: 9, height: 9 })
+  const lists = [{ id: 'steam', title: 'Steam', file: 'tts/steam/images.json' }]
+  const repo = (command: string | null, files: Record<string, unknown> = {}) =>
+    join(
+      tempRepo({
+        'content-studio.json': projectJson({
+          images: {
+            from: { part: 'tts/{part}/images.json', lists },
+            clips: 'pictures',
+            manifest: 'pictures/manifest.json',
+          },
+          ...(command !== null && { refresh: { shared: command } }),
+        }),
+        ...files,
+      }),
+      'content-studio.json',
+    )
+
+  it('runs refresh.shared and names what changed in that list alone', async () => {
+    const after = JSON.stringify([art('new')])
+    const file = repo(
+      `mkdir -p tts/steam && printf '%s' '${after}' > tts/steam/images.json && echo listed`,
+      { 'tts/steam/images.json': [art('old')] },
+    )
+    expect(await refreshImageList(file, 'steam')).toEqual({
+      ok: true,
+      images: 1,
+      change: {
+        added: [{ id: 'new', title: 'NEW' }],
+        removed: [{ id: 'old', title: 'OLD' }],
+      },
+      output: 'listed',
+    })
+  })
+
+  it('reports a list the command did not write, a missing command and an unknown list', async () => {
+    expect(await refreshImageList(repo('true'), 'steam')).toMatchObject({
+      ok: false,
+      problems: [{ file: 'tts/steam/images.json', message: 'the command wrote no images file' }],
+    })
+    expect(await refreshImageList(repo(null), 'steam')).toMatchObject({
+      ok: false,
+      reason: 'none',
+    })
+    expect(await refreshImageList(repo('true'), 'itch')).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ import { trackFor, type MusicListSummary } from '../../../core/music'
 import type { ProjectSummary } from '../../../core/summary'
 import type {
   RefreshEffectsResult,
+  RefreshImagesResult,
   RefreshResult,
   RefreshSharedResult,
 } from '../../../services/refresh'
@@ -337,7 +338,7 @@ export function FailedPanel({
   error,
   onClose,
 }: {
-  result: RefreshResult | RefreshSharedResult | RefreshEffectsResult
+  result: RefreshResult | RefreshSharedResult | RefreshEffectsResult | RefreshImagesResult
   error: string | null
   onClose: () => void
 }) {

@@ -24,6 +24,7 @@ import { dollars, plural, shortTitle } from '../format'
 import { amountText } from '../spending'
 import { actCount, doneCount, openWorkspace, type DoneTone } from '../sidebarActs'
 import { imagesDone } from '../../core/images'
+import { listName } from '../imagesText'
 import { tracksDone } from '../../core/musicChoose'
 import { languageName } from '../../core/languages'
 import {
@@ -211,10 +212,14 @@ export function Sidebar({
                     : undefined
                 }
               >
-                <span className="grow">{shortTitle(act.title)}</span>
-                {act.state === 'ok' && (
+                <span className="grow">{listName(act)}</span>
+                {(act.state === 'ok' || act.ownList) && (
                   <DoneCount
-                    count={doneCount(imagesDone(act))}
+                    count={
+                      act.state === 'invalid'
+                        ? { text: '–', tone: null }
+                        : doneCount(imagesDone(act))
+                    }
                     title="Images finished, out of all"
                   />
                 )}
@@ -415,8 +420,8 @@ function railActs(
       ...images.acts.map((act, i): RailAct => {
         const done = act.state === 'ok' ? imagesDone(act) : null
         return {
-          key: act.id,
-          label: actPillLabel(i),
+          key: `images:${act.id}`,
+          label: act.ownList ? act.title : actPillLabel(i),
           tip: pillTip(act.title, done ? `${done.done}/${done.total} finished` : undefined),
           href: routeHref({ view: 'images', page: 'act', part: act.id }),
           current: route.view === 'images' && currentAct(images, route) === act.id,

@@ -87,9 +87,9 @@ bundle breaks.
   `refresh.part` command (the game's code, named in its project file) runs in the project root
   only when the user clicks Refresh dialog on a part's page or Refresh from the game on an act's
   Music, Images or Scenes page, and so does `refresh.shared` when the user clicks Refresh from the
-  game on the Stingers page or the Sound effects page; each writes what the game writes. The one
-  shared command rewrites the stingers and the effects lists alike, but each page reports only its
-  own list's changes.
+  game on the Stingers page, the Sound effects page or the page of an images list of no act; each
+  writes what the game writes. The one shared command rewrites all of those lists alike, but each
+  page reports only its own list's changes.
   After the part command, whichever page it was run from, the studio also brings the placed named
   areas and the effects of that act's images up to date in the images manifest (`areas` and
   `effects`, §8.7).

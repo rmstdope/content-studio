@@ -84,7 +84,7 @@ retroquest/                      ← user runs `content-studio` here
    they are plain files in the part's clips folder (no folders, no symbolic links). The one
    exception is the game's own commands: **Refresh dialog**, on a part's overview, and **Refresh
    from the game**, on an act's Music, Images and Scenes pages (the same `refresh.part` command) and on the Stingers
-   and Sound effects pages (the one `refresh.shared` command), run in the project root, only when the user clicks one on the
+   and Sound effects pages and the pages of the image lists of no part (the one `refresh.shared` command), run in the project root, only when the user clicks one on the
    studio's page; what a command writes is the game's business, and the studio does not check it
    beyond reading the dialog, the loops or the stingers again.
    Besides those paths, the studio writes the project file itself in a few places only: the project's
@@ -323,9 +323,10 @@ section (as-6u9.3), the `music` section (as-6u9.4), the `images` section (as-6u9
   `{part}`, replaced by the part's id) writes one part's lists of every kind: the UI offers
   **Refresh dialog**, and Refresh from the game on an act's Music, Images and Scenes pages, which
   run it in the project root and read the lists again. `refresh.shared` writes every list of no
-  part (the stingers and the sound effects alike): Refresh from the game on the Stingers and Sound
-  effects pages runs it, one run at a time whichever page asked. Run from either page it rewrites
-  both lists, but each page reports only the changes to its own. This is how the studio stays
+  part (the image lists of no part, the stingers and the sound effects alike): Refresh from the game
+  on the Stingers and Sound effects pages and on an image list's page runs it, one run at a time
+  whichever page asked. Run from any of them it rewrites every such list, but each page reports only
+  the changes to its own. This is how the studio stays
   generic: the game owns how its lists are extracted.
 - `env` names the file holding `FISH_AUDIO_API_KEY` (and `ELEVENLABS_API_KEY`), read each time a
   key is needed. The environment variable wins if set, except a value Bun itself loaded at start
@@ -1591,6 +1592,18 @@ start on. It is saved from the Images row of Setup's Models panel (`PUT /api/ima
 `clips` is the folder the chosen pictures are written to (`<id>.png`, the studio's own folder) and
 `manifest` what the game reads there. Both are required.
 
+**Lists of no part** (as-pann; `docs/ui/as-pann-*.html`). `from.lists` names lists of images that
+belong to no act (`{ id, title, file }`, the id a slug no part has), in the same form as an act's.
+They follow the acts in `ImagesSummary.acts`, marked `ownList`, so takes, fine-tunes, Make all, the
+look, the counts and the MCP read them as they read an act. Each has a page under Images after the
+acts and before Style, named as the game names it, at `#/images/parts/<id>`. No part's style
+addition reaches them, their `patches` and `areas` are dropped, and an image's page has Make and
+Fine-tune only, with "Chosen" where an act's says "In the game". An id listed there and anywhere
+else is a clash (`ImageConflict.apart`) whatever the entries say: dimmed in both, never made or
+chosen. A chosen take is written to `clips` and the manifest like any other. Refresh from the game
+runs `refresh.shared` (`POST /api/images/lists/:id/refresh`) and reports the images added to and
+removed from that list.
+
 **The game's lists** (read only, `core/images.ts`). `from.part` holds an act's images in the game's
 order: `{ id, title, text, width, height, file?, patches?, areas? }`; `text` is what the studio calls the image's
 **description**, in its pages, its API and its code. `file` is the picture the game shows for it now
@@ -2845,6 +2858,7 @@ GET    /api/music/tracks/:id/takes/:file         a take's WAV (?seam=1: its seam
 PUT    /api/music/tracks/:id/takes/:file/fades  save a stinger take's fades (DELETE removes them); GET …/takes/:file?fadeIn&fadeOut&shape hears them
 POST   /api/music/stingers/refresh               run refresh.shared; the stingers added and removed
 POST   /api/effects/refresh                      run refresh.shared; the effect ids added and removed
+POST   /api/images/lists/:id/refresh             run refresh.shared; the images of that list added and removed
 PATCH  /api/effects/:id                          the studio's description of a sound effect ({ description }; null or empty: the game's)
 POST   /api/effects/:id/keep-mine                keep the studio's words after the game reworded the effect
 POST   /api/effects/:id/forget                   delete the words of an effect the game no longer lists
