@@ -15,6 +15,7 @@ import {
 } from '../../../core/walk'
 import { clipUrl, usePart } from '../../api'
 import { PageHeader } from '../../components/PageHeader'
+import { LINES_UNREAD, LinesUnread } from '../../components/ReadFailedNotice'
 import { PlayIcon, StopIcon } from '../../components/icons'
 import { useClipPlayer } from '../../components/useClipPlayer'
 import { shortTitle } from '../../format'
@@ -22,6 +23,7 @@ import { off } from '../../off'
 import { pagerFor } from '../../pager'
 import { routeHref, type WalkRoute } from '../../route'
 import { playSceneOf, useScenePlay } from '../../sceneRun'
+import { orStudioStopped } from '../../studioStopped'
 import {
   elsewhere,
   failedCount,
@@ -129,7 +131,7 @@ function Walk({
   const clip = useClipPlayer(() => setLineFailed(true))
 
   // The recorded lines of the act that name the place.
-  const part = usePart(act.id, true, language).data
+  const { data: part, error: partError, isPending: partPending } = usePart(act.id, true, language)
   const lines: WalkLine[] = useMemo(
     () =>
       part && 'part' in part && part.ok
@@ -143,6 +145,19 @@ function Walk({
     [part, summary.characters],
   )
   const offered = useMemo(() => linesNaming(place.name, lines), [place.name, lines])
+  // What the Line cell says with no line to offer, and why its play button is off.
+  let noLineWords: React.ReactNode = noLines(name)
+  let noLineWhy = noLines(name)
+  if (partPending) {
+    noLineWords = noLineWhy = WALK.loading
+  } else if (partError && !part) {
+    noLineWords = (
+      <span className="walk-fail">
+        <LinesUnread error={partError} />
+      </span>
+    )
+    noLineWhy = orStudioStopped(partError, LINES_UNREAD)
+  }
 
   // Stepping away, or choosing another language, stops the line and forgets it; leaving the page
   // stops it too (the player's own cleanup).
@@ -307,7 +322,7 @@ function Walk({
             className={clip.playing !== null ? 'icon-btn music-stop' : 'icon-btn'}
             type="button"
             aria-label={clip.playing !== null ? 'Stop the line' : 'Play the line'}
-            {...off(!line && noLines(name))}
+            {...off(!line && noLineWhy)}
             onClick={playLine}
           >
             {clip.playing !== null ? <StopIcon /> : <PlayIcon />}
@@ -333,7 +348,7 @@ function Walk({
               <>
                 <span className="walk-label">Line</span>
                 <Value href={routeHref({ view: 'lines', part: act.id, language })}>
-                  {noLines(name)}
+                  {noLineWords}
                 </Value>
               </>
             )}
