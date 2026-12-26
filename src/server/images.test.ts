@@ -1074,6 +1074,8 @@ describe('the images routes while a fine-tune is put in the game (as-bypv)', () 
       ['PUT', '/inn/zoom', { zoom: null }],
       ['POST', '/bring-all'],
       ['POST', '/lettering', { old: true }],
+      ['POST', '/inn/place', {}],
+      ['POST', '/lists/steam/move'],
     ]
     for (const [method, path, body] of changes) {
       const answer = await send(method, path, body)
