@@ -788,3 +788,47 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     )
   })
 })
+
+describe('remaking patches that look like another image', () => {
+  const like = { image: 'cat', title: 'Patches', state: 'ready' as const, take: 5 }
+  const MODEL = 'select[aria-label="Model for the new takes of each patch"]'
+  const pick = (host: Element, value: string) =>
+    act(async () => {
+      const menu = host.querySelector(MODEL) as HTMLSelectElement
+      const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
+      set.call(menu, value)
+      menu.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+  const klein = 'Bread taken looks like another image, so it is made with FLUX.2 klein.'
+  const none =
+    'Bread taken gets none: the image it should look like has no picture. Open it to change the image, or remove it.'
+
+  it('names those made with klein when the menu is on Qwen Image Edit', async () => {
+    const { host } = await render({ work: [idle('bread', { like }), idle('door'), idle('lamp')] })
+    expect(text(host)).not.toContain(klein)
+    await pick(host, 'qwen-edit')
+    expect(text(host)).toContain(klein)
+    expect(text(host)).not.toContain('Door open looks like')
+  })
+
+  it('names one whose image has no picture, and leaves it out of what is made', async () => {
+    const gone = { ...like, state: 'missing' as const }
+    const { host } = await render({
+      work: [idle('bread', { like: gone }), idle('door'), idle('lamp')],
+    })
+    expect(text(host)).toContain(none)
+    expect(text(host)).toContain('2 patches')
+    const only = await render({ patches: [patch('bread')], work: [idle('bread', { like: gone })] })
+    expect(text(only.host)).toContain(none)
+    expect(button(only.host, 'Remake patches on this take')).toBeUndefined()
+  })
+
+  it('is off when klein is needed and not on this computer', async () => {
+    const { host } = await render({
+      work: [idle('bread', { like }), idle('door'), idle('lamp')],
+      models: { 'qwen-edit': 'whole', klein: 'absent' },
+    })
+    const press = button(host, 'Remake patches on this take') as HTMLElement
+    expect(press.dataset.why).toContain('FLUX.2 klein')
+  })
+})

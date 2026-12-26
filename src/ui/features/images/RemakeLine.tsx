@@ -1,5 +1,6 @@
 import { EditModelMenu } from './EditModelMenu'
 import { EDIT_SETUP_LINE, editModel, type EditModelId } from '../../../core/imageModels'
+import { likeRemakeKlein, likeRemakeNone } from '../../../core/imagePatchLike'
 import { useEffect, useRef, useState } from 'react'
 import {
   paintedEarlierOf,
@@ -173,6 +174,10 @@ export function RemakeLine({
   }
 
   const covered: PatchRow[] = remakeCovered(row, view.patches)
+  // Each patch goes by its own image: with no picture it gets no takes, else klein paints it.
+  const likeOf = (id: string) => view.patches.find((p) => p.id === id)?.like
+  const lacking = covered.filter((p) => likeOf(p.id) && likeOf(p.id)!.state !== 'ready')
+  const usable = covered.filter((p) => !lacking.includes(p))
   const earlier = paintedEarlierOf(row)
   // Nothing is covered without a known take in the game.
   const inGame = row.chosen.known ? row.chosen.take : null
@@ -207,11 +212,12 @@ export function RemakeLine({
   }
   // Those the press would remake that are in the game, painted on an earlier take.
   const painted = covered.filter((p) => earlier.includes(p))
+  const none = lacking.map((p) => likeRemakeNone(p.title))
   const mixed = painted.length < covered.length
   const picture = view.chosen.known ? view.chosen.take : null
   const plan = picture
     ? planRemake(
-        covered.map((patch) => ({
+        usable.map((patch) => ({
           id: patch.id,
           title: patch.title,
           mark: marks[patch.id] ?? null,
@@ -221,8 +227,20 @@ export function RemakeLine({
         row,
         picture,
       )
-    : { make: covered.map((p) => ({ id: p.id, title: p.title })), leftOut: [] }
-  const modelHere = view.models[model] === 'whole'
+    : { make: usable.map((p) => ({ id: p.id, title: p.title })), leftOut: [] }
+  // The models the press makes takes with: klein for a patch with a picture, else the pick.
+  const needed = plan.make.map((p): EditModelId => (likeOf(p.id) ? 'klein' : model))
+  const absent = needed.find((id) => view.models[id] !== 'whole')
+  const modelHere = absent === undefined
+  const kleinLines =
+    model === 'klein'
+      ? []
+      : plan.make.filter((p) => likeOf(p.id)).map((p) => likeRemakeKlein(p.title))
+  const likeLines = [...kleinLines, ...none].map((line) => (
+    <span className="faint small" key={line}>
+      {line}
+    </span>
+  ))
   const blocked = view.pictureGone
     ? "The chosen take's picture is missing or cannot be read, so it cannot be patched."
     : view.maker.ok
@@ -232,8 +250,16 @@ export function RemakeLine({
     plan.leftOut.map((p) => p.title),
     plan.make.length === 0,
   )
-  if (plan.make.length === 0 && plan.leftOut.length > 0) {
-    if (painted.length === 0) return <p className="remake-leftout muted">{left}</p>
+  if (plan.make.length === 0 && (plan.leftOut.length > 0 || lacking.length > 0)) {
+    const leftLine = plan.leftOut.length > 0 ? left : ''
+    if (painted.length === 0) {
+      return (
+        <div className="remake-leftout">
+          {leftLine && <p className="muted">{leftLine}</p>}
+          {likeLines}
+        </div>
+      )
+    }
     return (
       <div className="remake">
         <div className="remake-line">
@@ -245,7 +271,8 @@ export function RemakeLine({
           </span>
           {keepButton(painted, false)}
         </div>
-        <span className="faint small">{left}</span>
+        {leftLine && <span className="faint small">{leftLine}</span>}
+        {likeLines}
       </div>
     )
   }
@@ -302,7 +329,7 @@ export function RemakeLine({
           {...off(
             put,
             blocked,
-            !modelHere && modelMissingWhy(editModel(model).name),
+            absent !== undefined && modelMissingWhy(editModel(absent).name),
             make.isPending && WAIT_FOR_CHANGE,
           )}
           onClick={remake}
@@ -315,6 +342,7 @@ export function RemakeLine({
       {!modelHere && <span className="faint small">{EDIT_SETUP_LINE}</span>}
       <span className="faint small">{REMAKE_USES}</span>
       {plan.leftOut.length > 0 && <span className="faint small">{left}</span>}
+      {likeLines}
       {failed && (
         <span className="adopt-error" role="alert">
           {failed}
