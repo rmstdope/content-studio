@@ -1,3 +1,4 @@
+import { useFocusFollowsLooked } from './useFocusFollowsLooked'
 import { fieldOwnsKeys, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
 import { useImageBusy } from './ImageBusy'
 import { WholeMarkLink } from './WholeMarkLink'
@@ -347,6 +348,7 @@ export function PatchWorkbench({
   useEffect(() => {
     keepTakeInView(lookingAt === null ? undefined : thumbs.current.get(lookingAt))
   }, [lookingAt])
+  useFocusFollowsLooked(thumbs, lookingAt)
   useEffect(() => {
     if (landOnMake && work.making.length === 0) {
       makeButton.current?.focus()

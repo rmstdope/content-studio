@@ -1,3 +1,4 @@
+import { lookedCard, useFocusFollowsLooked } from './useFocusFollowsLooked'
 import { fieldOwnsKeys, NOT_YET, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
 import { paintedEarlierOf } from '../../../core/imagePatches'
 import { usedEarlierButton, usedEarlierSentence } from '../../remakeText'
@@ -392,6 +393,7 @@ export function FineTunePanel({
   useEffect(() => {
     keepTakeInView(lookingAt === null ? undefined : cards.current.get(lookingAt))
   }, [lookingAt])
+  useFocusFollowsLooked(cards, lookingAt)
   // The words box grows with its words, so none are out of view; a height dragged taller stays.
   useLayoutEffect(() => {
     const box = wordsBox.current
@@ -648,6 +650,8 @@ export function FineTunePanel({
       : picture.kind === 'take'
         ? `Take ${picture.n}`
         : "The game's own image",
+    // The card it was opened from may no longer be the one looked at.
+    focusBack: (before: HTMLElement) => lookedCard(cards.current, lookingAt, before) ?? before,
     // S switches before and after as on the tab; the rest of the tab's keys stay out (as-o7g9).
     onKey: (key: string) => {
       if (key !== 's' || !shown) return false

@@ -668,6 +668,20 @@ describe('looking at, dropping and using fine-tunes', () => {
     ])
   })
 
+  it('takes the focus along from the clicked card with the arrows, so only one has a ring (as-solo)', async () => {
+    const { host } = await render(ready)
+    const picks = () => cards(host).map((c) => c.querySelector('button')!)
+    const clicked = picks()[1]!
+    await act(async () => {
+      clicked.focus()
+      clicked.click()
+    })
+    await key(clicked, 'ArrowRight')
+    expect(document.activeElement).toBe(picks()[2]!)
+    await key(picks()[2]!, 'ArrowLeft')
+    expect(document.activeElement).toBe(picks()[1]!)
+  })
+
   describe('the line after Choose counts the take as up to date', () => {
     const changes: Record<string, object> = {
       'the style': { name: 'the style', was: 'muted', now: 'bright', wording: true },
@@ -1589,6 +1603,16 @@ describe('the Fine-tune tab’s picture in full screen (as-zz1t)', () => {
     expect(sent.filter((s) => s.path.endsWith('/use'))).toEqual([])
     await screen.press('Escape')
     expect(cards(host)[0]!.dataset.looking).toBe('true')
+  })
+
+  it('gives the focus back to the card stepped to, not the one it was on (as-solo)', async () => {
+    const { host } = await render(() => view({ tunes: [tune(1), tune(2)] }))
+    const picks = () => cards(host).map((c) => c.querySelector('button')!)
+    picks()[1]!.focus()
+    const screen = await full()
+    await screen.press('ArrowLeft')
+    await screen.press('Escape')
+    expect(document.activeElement).toBe(picks()[0]!)
   })
 
   it('switches between before and after on S, naming it each time (as-o7g9)', async () => {
