@@ -1,5 +1,11 @@
 import type { AuditionSession } from '../../core/audition'
-import { OpeningFailed, readOpening, readOrSayWhy, readProject } from './openingProject'
+import {
+  OpeningFailed,
+  readOpening,
+  readOrSayWhy,
+  readProject,
+  throwReadFailed,
+} from './openingProject'
 import { useClearedStoppedLines } from '../studioStopped'
 import type { FreedResult } from '../../services/elevenVoices'
 import {
@@ -180,7 +186,7 @@ function partQuery(partId: string, language?: string) {
   return {
     queryKey: language ? ['part', partId, language] : ['part', partId],
     queryFn: () =>
-      getJson<NonNullable<PartResult>>(
+      readOrSayWhy<NonNullable<PartResult>>(
         `/api/parts/${encodeURIComponent(partId)}${language ? `?language=${encodeURIComponent(language)}` : ''}`,
       ),
   }
@@ -1998,14 +2004,14 @@ export function useJobActions(partId: string, language?: string) {
       keys: string[]
       orphans: string[]
     }) => {
-      const response = await fetchStudio(
-        inLanguage(`/api/parts/${encodeURIComponent(partId)}/jobs`, language),
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(options),
-        },
-      )
+      const path = inLanguage(`/api/parts/${encodeURIComponent(partId)}/jobs`, language)
+      const response = await fetchStudio(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(options),
+      })
+      // A refusal (409) says why in text; a failure names the folder and why.
+      if (response.status === 500) return throwReadFailed(path, response)
       const body = (await response.json()) as JobState | { error: string }
       if ('error' in body) throw new Error(body.error)
       if (!response.ok) throw new Error(`generating answered ${response.status}`)

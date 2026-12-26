@@ -50,6 +50,7 @@ import { rowPieces } from '../../../core/whatChanged'
 import { Pieces } from '../../components/Pieces'
 import { clipsInTurn, playthroughButton } from '../../playthrough'
 import { LINE_KEYS, isTyping, lineKeyAction } from '../../lineKeys'
+import { FileAndReason } from '../../components/ReadFailedNotice'
 import { orStudioStopped, useClearedStoppedLines } from '../../studioStopped'
 
 type Filter = 'all' | 'attention' | LineStatus | 'orphans' | 'notes'
@@ -372,7 +373,12 @@ export function LinesView({
             : dialog !== 'ok'
               ? 'This part has no dialog yet.'
               : detail.isError
-                ? orStudioStopped(detail.error, `Could not load the part: ${detail.error.message}`)
+                ? orStudioStopped(
+                    detail.error,
+                    <>
+                      Could not load the part: <FileAndReason error={detail.error} />
+                    </>,
+                  )
                 : 'Checking clips…'}
         </section>
       </>

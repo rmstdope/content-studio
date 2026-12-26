@@ -416,7 +416,11 @@ export function GeneratePanel({
           : 'takes not checked · '}
         files are written in place; commit them when you are happy
       </span>
-      {start.isError && <span className="adopt-error">{start.error.message}</span>}
+      {start.isError && (
+        <span className="adopt-error">
+          <FileAndReason error={start.error} />
+        </span>
+      )}
     </section>
   )
 }

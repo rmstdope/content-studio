@@ -107,6 +107,7 @@ import {
   notFound,
   badBody,
   parseOrNull,
+  type RouteRequest,
 } from '../shared'
 
 /** The narration routes. */
@@ -161,6 +162,18 @@ export function narrationRoutes(c: RouteContext) {
     unknownUse,
     whileGoing,
   } = c
+  /** `handle`, answering a folder that cannot be read by name and reason, for the page to show. */
+  const sayingWhy =
+    <R extends Request = RouteRequest>(handle: (request: R) => Promise<Response>) =>
+    async (request: R) => {
+      try {
+        return await handle(request)
+      } catch (error) {
+        console.error(error)
+        return Response.json({ error: readFailure(error, dirname(projectFile)) }, { status: 500 })
+      }
+    }
+
   return {
     '/api/narration/progress': {
       GET: guard(async (request) =>
@@ -168,22 +181,24 @@ export function narrationRoutes(c: RouteContext) {
       ),
     },
     '/api/parts/:part': {
-      GET: guard(async (request) => {
-        const language = languageOf(request)
-        const result = await loadPart(projectFile, request.params.part, language)
-        if (!result) return notFound()
-        if (!result.ok) return Response.json(result)
-        // The cast voices the lines can be compared with.
-        const files = await castTakeFiles(
-          projectFile,
-          [...new Set(result.part.lines.map((line) => line.speaker))],
-          language,
-        )
-        const castTakes = Object.fromEntries(
-          Object.entries(files).map(([who, file]) => [who, file ? basename(file, '.mp3') : null]),
-        )
-        return Response.json({ ...result, part: { ...result.part, castTakes } })
-      }),
+      GET: guard(
+        sayingWhy(async (request) => {
+          const language = languageOf(request)
+          const result = await loadPart(projectFile, request.params.part, language)
+          if (!result) return notFound()
+          if (!result.ok) return Response.json(result)
+          // The cast voices the lines can be compared with.
+          const files = await castTakeFiles(
+            projectFile,
+            [...new Set(result.part.lines.map((line) => line.speaker))],
+            language,
+          )
+          const castTakes = Object.fromEntries(
+            Object.entries(files).map(([who, file]) => [who, file ? basename(file, '.mp3') : null]),
+          )
+          return Response.json({ ...result, part: { ...result.part, castTakes } })
+        }),
+      ),
     },
     '/api/parts/:part/adopt': {
       POST: fromOwnPage(async (request) => {
@@ -286,171 +301,168 @@ export function narrationRoutes(c: RouteContext) {
       }),
     },
     '/api/parts/:part/plan': {
-      GET: guard(async (request) => {
-        const query = new URL(request.url).searchParams
-        const speaker = query.get('speaker') || undefined
-        const stage = query.get('stage') === 'final' ? 'final' : 'draft'
-        let plan
-        try {
-          plan = await planFor(
+      GET: guard(
+        sayingWhy(async (request) => {
+          const query = new URL(request.url).searchParams
+          const speaker = query.get('speaker') || undefined
+          const stage = query.get('stage') === 'final' ? 'final' : 'draft'
+          const plan = await planFor(
             request.params.part,
             speaker,
             query.get('weak') === '1',
             stage,
             languageOf(request),
           )
-        } catch (error) {
-          // A folder that cannot be read is said by name, for the Lines panel to show.
-          console.error(error)
-          return Response.json({ error: readFailure(error, dirname(projectFile)) }, { status: 500 })
-        }
-        if (!plan) return notFound()
-        if (!plan.ok || !plan.plan.eleven) return Response.json(plan)
-        // What the plan has left, beside what its ElevenLabs lines take and what running
-        // recordings and auditions hold.
-        return Response.json({
-          ...plan,
-          elevenAccount: await shownAccount(),
-          elevenHeld: elevenHeld(),
-        })
-      }),
+          if (!plan) return notFound()
+          if (!plan.ok || !plan.plan.eleven) return Response.json(plan)
+          // What the plan has left, beside what its ElevenLabs lines take and what running
+          // recordings and auditions hold.
+          return Response.json({
+            ...plan,
+            elevenAccount: await shownAccount(),
+            elevenHeld: elevenHeld(),
+          })
+        }),
+      ),
     },
     '/api/parts/:part/jobs': {
-      POST: fromOwnPage(async (request) => {
-        const body = JobBody.safeParse(await request.json().catch(() => null))
-        if (!body.success) {
-          return badBody(JobBody, body.error)
-        }
-        const { part } = request.params
-        const { retakeWeak } = body.data
-        const { stage } = body.data
-        const language = await languageFor(request)
-        const planned = await planFor(
-          part,
-          body.data.speaker ?? undefined,
-          retakeWeak,
-          stage,
-          language,
-        )
-        if (!planned) return notFound()
-        if (!planned.ok) return Response.json(planned, { status: 409 })
-        const { plan, parallel } = planned
-        const shownKeys = new Set(body.data.keys)
-        const shownOrphans = new Set(body.data.orphans)
-        const { kind } = body.data
-        // Measuring and checking again use Whisper alone: no new audio, nothing spent.
-        const measuring = kind !== 'record'
-        const offered = {
-          record: plan.keys,
-          measure: plan.unmeasured,
-          check: plan.recheck,
-          voice: plan.unvoiced,
-        }[kind]
-        const keys = offered.filter((key) => shownKeys.has(key))
-        const orphans = measuring ? [] : plan.orphans.filter((key) => shownOrphans.has(key))
-        if (!keys.length && !orphans.length) {
-          return Response.json({ error: 'There is nothing to do.' }, { status: 409 })
-        }
-        const admitted = measuring
-          ? {
-              budget: createBudget({ model: planned.model, dollars: 0 }),
-              credits: createBudget({ model: planned.elevenModel, dollars: 0 }),
-              release: () => undefined,
-            }
-          : await admitBoth(planned, keys, body.data)
-        if ('problem' in admitted) {
-          const { problem } = admitted
-          return Response.json({ error: problem.message, ...problem }, { status: 409 })
-        }
-        const { budget, credits, release } = admitted
-        // Checked with no await before the job starts, so a refresh cannot slip in between.
-        if (isRefreshing(projectFile, part)) {
-          release()
-          return Response.json(
-            { error: 'The dialog is being refreshed; generate when it is done.' },
-            { status: 409 },
+      POST: fromOwnPage(
+        sayingWhy(async (request) => {
+          const body = JobBody.safeParse(await request.json().catch(() => null))
+          if (!body.success) {
+            return badBody(JobBody, body.error)
+          }
+          const { part } = request.params
+          const { retakeWeak } = body.data
+          const { stage } = body.data
+          const language = await languageFor(request)
+          const planned = await planFor(
+            part,
+            body.data.speaker ?? undefined,
+            retakeWeak,
+            stage,
+            language,
           )
-        }
-        // Set once the job has started; `onEnd` only runs after the job's first await, so it is set.
-        let jobId = ''
-        const progress = () => {
-          const state = jobs.get(jobId)
-          return { lines: state ? state.done - state.skipped - state.failed.length : 0 }
-        }
-        const followed = measuring
-          ? null
-          : spendLog.follow({
-              part,
-              ...planned,
-              planned: keys.length,
-              budget,
-              credits,
-              progress,
-            })
-        // One voice check for the whole job: the cast voice is printed once.
-        const voiceCheck = voiceCheckFor()
-        if (kind === 'voice' && !voiceCheck) {
-          release()
-          return Response.json({ error: 'There is nothing to do.' }, { status: 409 })
-        }
-        const job = jobs.start({
-          kind: body.data.kind,
-          part,
-          language,
-          speaker: body.data.speaker,
-          keys,
-          orphans,
-          parallel,
-          record: async (key) =>
-            kind === 'voice'
-              ? voiceLine(projectFile, part, key, {
-                  voiceCheck: voiceCheck!,
-                  onlyIfNeeded: true,
-                  language,
-                })
-              : measuring
-                ? measureLine(projectFile, part, key, {
-                    transcriber: await transcriberFor(),
-                    again: kind === 'check',
-                    voiceCheck,
+          if (!planned) return notFound()
+          if (!planned.ok) return Response.json(planned, { status: 409 })
+          const { plan, parallel } = planned
+          const shownKeys = new Set(body.data.keys)
+          const shownOrphans = new Set(body.data.orphans)
+          const { kind } = body.data
+          // Measuring and checking again use Whisper alone: no new audio, nothing spent.
+          const measuring = kind !== 'record'
+          const offered = {
+            record: plan.keys,
+            measure: plan.unmeasured,
+            check: plan.recheck,
+            voice: plan.unvoiced,
+          }[kind]
+          const keys = offered.filter((key) => shownKeys.has(key))
+          const orphans = measuring ? [] : plan.orphans.filter((key) => shownOrphans.has(key))
+          if (!keys.length && !orphans.length) {
+            return Response.json({ error: 'There is nothing to do.' }, { status: 409 })
+          }
+          const admitted = measuring
+            ? {
+                budget: createBudget({ model: planned.model, dollars: 0 }),
+                credits: createBudget({ model: planned.elevenModel, dollars: 0 }),
+                release: () => undefined,
+              }
+            : await admitBoth(planned, keys, body.data)
+          if ('problem' in admitted) {
+            const { problem } = admitted
+            return Response.json({ error: problem.message, ...problem }, { status: 409 })
+          }
+          const { budget, credits, release } = admitted
+          // Checked with no await before the job starts, so a refresh cannot slip in between.
+          if (isRefreshing(projectFile, part)) {
+            release()
+            return Response.json(
+              { error: 'The dialog is being refreshed; generate when it is done.' },
+              { status: 409 },
+            )
+          }
+          // Set once the job has started; `onEnd` only runs after the job's first await, so it is set.
+          let jobId = ''
+          const progress = () => {
+            const state = jobs.get(jobId)
+            return { lines: state ? state.done - state.skipped - state.failed.length : 0 }
+          }
+          const followed = measuring
+            ? null
+            : spendLog.follow({
+                part,
+                ...planned,
+                planned: keys.length,
+                budget,
+                credits,
+                progress,
+              })
+          // One voice check for the whole job: the cast voice is printed once.
+          const voiceCheck = voiceCheckFor()
+          if (kind === 'voice' && !voiceCheck) {
+            release()
+            return Response.json({ error: 'There is nothing to do.' }, { status: 409 })
+          }
+          const job = jobs.start({
+            kind: body.data.kind,
+            part,
+            language,
+            speaker: body.data.speaker,
+            keys,
+            orphans,
+            parallel,
+            record: async (key) =>
+              kind === 'voice'
+                ? voiceLine(projectFile, part, key, {
+                    voiceCheck: voiceCheck!,
                     onlyIfNeeded: true,
                     language,
                   })
-                : recordLine(projectFile, part, key, fishFor, {
-                    encode,
-                    limiter: fishWork,
-                    elevenLimiter: elevenWork,
-                    elevenlabs: elevenFor,
-                    onlyIfNeeded: true,
-                    retakeWeak,
-                    stage,
-                    budget,
-                    credits,
-                    transcriber: await transcriberFor(),
-                    voiceCheck: voiceCheckFor(),
-                    language,
-                  }),
-          removeOrphans: (keys) => removeOrphans(projectFile, part, keys, language),
-          onEnd: () => {
+                : measuring
+                  ? measureLine(projectFile, part, key, {
+                      transcriber: await transcriberFor(),
+                      again: kind === 'check',
+                      voiceCheck,
+                      onlyIfNeeded: true,
+                      language,
+                    })
+                  : recordLine(projectFile, part, key, fishFor, {
+                      encode,
+                      limiter: fishWork,
+                      elevenLimiter: elevenWork,
+                      elevenlabs: elevenFor,
+                      onlyIfNeeded: true,
+                      retakeWeak,
+                      stage,
+                      budget,
+                      credits,
+                      transcriber: await transcriberFor(),
+                      voiceCheck: voiceCheckFor(),
+                      language,
+                    }),
+            removeOrphans: (keys) => removeOrphans(projectFile, part, keys, language),
+            onEnd: () => {
+              release()
+              const state = jobs.get(jobId)
+              if (!followed || !state || state.status === 'running') return
+              void followed.end({
+                lines: progress().lines,
+                outcome: outcomeOf({
+                  status: state.status === 'done' ? 'done' : 'cancelled',
+                  failed: state.failed.length,
+                }),
+              })
+            },
+          })
+          // Not started (another job runs for the part): nothing is held back for it.
+          if ('error' in job) {
             release()
-            const state = jobs.get(jobId)
-            if (!followed || !state || state.status === 'running') return
-            void followed.end({
-              lines: progress().lines,
-              outcome: outcomeOf({
-                status: state.status === 'done' ? 'done' : 'cancelled',
-                failed: state.failed.length,
-              }),
-            })
-          },
-        })
-        // Not started (another job runs for the part): nothing is held back for it.
-        if ('error' in job) {
-          release()
-          void followed?.end({ lines: 0, outcome: 'error' })
-        } else jobId = job.id
-        return Response.json(job, { status: 'error' in job ? 409 : 200 })
-      }),
+            void followed?.end({ lines: 0, outcome: 'error' })
+          } else jobId = job.id
+          return Response.json(job, { status: 'error' in job ? 409 : 200 })
+        }),
+      ),
     },
     '/api/parts/:part/jobs/latest': {
       GET: guard(async (request) =>
