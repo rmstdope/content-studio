@@ -1035,6 +1035,7 @@ export function TakesSection({
                         busy={put ?? (place.isPending && WAIT_FOR_CHANGE)}
                         onPlace={onPlace}
                         button={placeButton}
+                        takeLost={ready.inGameWithoutTake !== undefined}
                       />
                     )
                   }

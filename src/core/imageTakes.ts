@@ -321,7 +321,8 @@ export interface ImageTakesView {
   chosen: Chosen
   /**
    * The take in the game whose own picture is gone, so it is not listed, while the game still has
-   * its copy (which `…/current` serves).
+   * its copy (which `…/current` serves). Also told of a picture with a place of its own whose saved
+   * file is gone too (its `place.gone`), where there is no copy to show.
    */
   inGameWithoutTake?: number
 }

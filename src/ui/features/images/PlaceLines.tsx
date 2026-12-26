@@ -14,12 +14,15 @@ export function PlaceLines({
   busy,
   onPlace,
   button,
+  takeLost,
 }: {
   place: PlaceView
   /** Why the picture cannot be moved or saved now. */
   busy: Why
   onPlace: () => void
   button: React.RefObject<HTMLButtonElement | null>
+  /** The take's picture is gone too, so a file that is not there cannot be saved again. */
+  takeLost?: boolean
 }) {
   const { saved, file, gone, old, problem } = place
   if (saved === null) return null
@@ -41,7 +44,7 @@ export function PlaceLines({
           <span>
             <Path file={saved} /> is not there any more.
           </span>
-          {press('Save it again')}
+          {!takeLost && press('Save it again')}
         </div>
       ) : (
         old && (

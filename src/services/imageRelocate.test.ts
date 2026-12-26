@@ -91,6 +91,17 @@ async function made(list = listed(HEADER, SMALL), files: Record<string, unknown>
 }
 
 describe('choosing a picture with a place of its own (as-rr9a)', () => {
+  it('says the take is chosen when its saved file and its picture are both gone (as-8axp)', async () => {
+    const s = await made()
+    await s.takes.choose(s.file, 'header', 2)
+    rmSync(s.at(HEADER))
+    rmSync(s.at('content-studio/cache/image-takes/header/2.png'))
+    expect(await s.takes.view(s.file, 'header')).toMatchObject({
+      chosen: { known: true, take: null },
+      inGameWithoutTake: 2,
+    })
+  })
+
   it('saves it there, in folders it makes, and not with the game’s pictures', async () => {
     const s = await made()
     expect(await s.takes.choose(s.file, 'header', 1)).toEqual({ ok: true })

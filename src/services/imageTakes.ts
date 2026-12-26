@@ -1510,7 +1510,11 @@ export function createImageTakes({
       const models = await installedModels()
       const failures = await health.read(projectFile)
       const mflux = await generator.ready()
-      const lost = chosen !== undefined && inGame === null && (await clipOf(found)) !== null
+      // A picture with a place of its own stays chosen when that file is gone too (as-8axp).
+      const lost =
+        chosen !== undefined &&
+        inGame === null &&
+        (Boolean(found.row.place?.gone) || (await clipOf(found)) !== null)
       return {
         ok: true,
         ...(lost && { inGameWithoutTake: chosen }),

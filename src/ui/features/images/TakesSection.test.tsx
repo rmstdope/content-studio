@@ -327,6 +327,27 @@ describe('the Takes section’s empty states', () => {
     )
   })
 
+  it('with the saved file gone too, says the file is not there and offers no save (as-8axp)', async () => {
+    const s = await show(view({ takes: [take(2)], inGameWithoutTake: 1 }), {
+      chosenTake: 1,
+      status: 'chosen',
+      ownList: true,
+      place: {
+        file: 'steam/header.png',
+        saved: 'steam/header.png',
+        gone: true,
+        old: false,
+        occupied: null,
+        problem: null,
+      },
+    })
+    const side = s.container.querySelector('[data-side="left"]')!
+    expect(side.textContent).not.toContain('No picture yet')
+    expect(side.textContent).toContain('The file is not there.')
+    expect(side.textContent).toContain('steam/header.png is not there any more.')
+    expect(side.textContent).not.toContain('Save it again')
+  })
+
   it('says nothing of the game of a lost picture in a list of no act (as-pann)', async () => {
     const s = await show(view({ inGameWithoutTake: 1 }), { chosenTake: 1, ownList: true })
     const side = s.container.querySelector('[data-side="left"]')!
