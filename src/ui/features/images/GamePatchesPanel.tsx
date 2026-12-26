@@ -94,7 +94,7 @@ function PatchBody({
   earlier: { from: number; keeping: boolean; onKeep: () => void } | null
   /** What the patch lies on top of, once the patches have loaded; null for a patch straight on the image. */
   stack: PatchStack | null
-  imageRow: Pick<ImageRow, 'chosen' | 'patches' | 'gameFile'>
+  imageRow: Pick<ImageRow, 'chosen' | 'patches' | 'gameFile' | 'place'>
   imageId: string
   patch: PatchRow
   /** Where the patch was chosen and how to get it back, when it needs making again. */

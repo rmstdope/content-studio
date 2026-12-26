@@ -79,7 +79,7 @@ describe('placeProblems', () => {
     },
   )
 
-  test('only a .png file can be written', () => {
+  test('a file that is neither a PNG nor a JPEG cannot be written', () => {
     expect(check(picture('a', 'Icon', 'steam/icon.webp')).byId.get('a')).toBe(
       'Icon is to be saved in steam/icon.webp, which is not a .png file. Fix it in the game, then Refresh from the game.',
     )

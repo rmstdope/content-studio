@@ -68,9 +68,11 @@ export function forgetWrittenOver(
   const written = (file: string) => files.some((other) => samePlace(other, file))
   for (const id of new Set([...Object.keys(lock), ...Object.keys(manifest)])) {
     if (writers.has(id)) continue
-    // Its file among the game's pictures, of either kind (as-lnbi).
-    const atHome = written(defaultPlace(clips, id)) || written(defaultPlace(clips, id, true))
+    // Its file among the game's pictures: the one the manifest names, else of either kind (as-lnbi).
     const listedAs = manifest[id] && written(`${clips}/${String(manifest[id].file)}`)
+    const atHome = manifest[id]
+      ? listedAs
+      : written(defaultPlace(clips, id)) || written(defaultPlace(clips, id, true))
     const saved = lock[id]?.saved?.file
     if (lock[id]?.unwritten && !saved && !manifest[id]) continue
     if (saved ? written(saved) : atHome) delete lock[id]

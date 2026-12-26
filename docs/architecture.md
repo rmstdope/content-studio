@@ -1641,7 +1641,8 @@ removed from that list.
 part may name `saveTo`, a `.png` or JPEG file in the game's folder (`core/imagePlaces.ts`), whose
 name decides the kind it is written as (as-lnbi); without it the picture goes to `clips` and the
 manifest as above, and an act's image ignores it. A picture moved to a name of the other kind is
-encoded again. A picture saved
+encoded again, from the file as saved (a move never redraws), so a JPEG moved back to a PNG
+name keeps the JPEG's softening until a take is chosen again. A picture saved
 elsewhere has no manifest entry. Two images given one file (compared without case), a place outside
 the root, one that is neither, or one in `content-studio/`, `.git/` or on the manifest, is that
 image's fault alone: it cannot be made, fine-tuned, copied to or chosen, and the list's page and its

@@ -243,7 +243,7 @@ export function PatchWorkbench({
   /** What the patch lies on top of; null for a patch straight on the image. */
   stack: PatchStack | null
   /** The image's takes and patches, for the question on a patch others lie on. */
-  imageRow: Pick<ImageRow, 'chosen' | 'patches' | 'gameFile'>
+  imageRow: Pick<ImageRow, 'chosen' | 'patches' | 'gameFile' | 'place'>
   /** The title of a patch of the image by id. */
   titleOf: (id: string) => string
   view: ImagePatchesView

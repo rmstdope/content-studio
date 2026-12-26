@@ -662,3 +662,22 @@ describe('a picture saved as a JPEG (as-lnbi)', () => {
     expect(existsSync(s.at('web/images/header.png'))).toBe(false)
   })
 })
+
+describe('a JPEG written beside another picture of the same id (as-lnbi)', () => {
+  it('leaves the choice of the picture whose file it did not write over', async () => {
+    const s = await made(listed('web/images/inn.jpg', SMALL))
+    await s.takes.make(s.file, 'inn', { count: 1 })
+    for (let i = 0; ; i++) {
+      const view = await s.takes.view(s.file, 'inn')
+      if (view && 'takes' in view && view.takes.length === 1 && !view.making.length) {
+        if (!view.takes.some((t) => t.look === 'bringing')) break
+      }
+      if (i > 200) throw new Error('takes never finished')
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(await s.takes.choose(s.file, 'header', 1)).toEqual({ ok: true })
+    expect(s.json(LOCK).inn.take).toBe(1)
+    expect(s.json(MANIFEST).inn.file).toBe('inn.png')
+  })
+})

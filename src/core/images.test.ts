@@ -54,6 +54,7 @@ import {
   type AreaBox,
   type ImagesInput,
   type GameImage,
+  type ImageRow,
 } from './images'
 
 const style: ImageStyle = {
@@ -2515,6 +2516,16 @@ describe('the name of the picture the game gets (as-lnbi)', () => {
       expect(isJpegPicture(row(file))).toBe(true)
       expect(gameClipName(row(file))).toBe('icon.jpg')
     }
+  })
+
+  it('goes by the file a list’s picture is saved as, over the game’s own', () => {
+    const saved = (place: string, own: string) => ({
+      id: 'icon',
+      gameFile: { file: own, exists: false },
+      place: { file: place } as ImageRow['place'],
+    })
+    expect(isJpegPicture(saved('steam/icon.jpg', 'a/icon.png'))).toBe(true)
+    expect(isJpegPicture(saved('steam/icon.png', 'a/icon.jpg'))).toBe(false)
   })
 
   it('is <id>.png for every other picture', () => {

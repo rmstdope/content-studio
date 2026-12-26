@@ -33,6 +33,7 @@ import { createImagePatches } from './imagePatches'
 import { changePatchBoard, patchBoardKey } from './imagePatchGame'
 import type { ImageGenerator, ImageReady, ImageRequest } from './images'
 import { fakePng } from './imagesFake'
+import { gamePictureSize } from './imagePatchGame'
 import { gameJpeg } from './jpeg'
 import { cropPixels, editWindow } from '../core/imagePixels'
 import { decodePng, encodePng, encodeTransparentPng, pngSize } from './png'
@@ -2508,6 +2509,19 @@ describe('a patch that is to look like another image', () => {
 })
 
 describe('a patch on a picture the game names with a JPEG name (as-lnbi)', () => {
+  it.each(['steam/inn.jpeg', 'steam/inn.JPG'])(
+    'takes its size from a picture saved as %s',
+    async (saved) => {
+      const { root } = setup()
+      mkdirSync(join(root, 'steam'), { recursive: true })
+      writeFileSync(join(root, saved), await gameJpeg(fakePng(80, 50, 1)))
+      const row = { id: 'inn', width: 320, height: 200, gameFile: null, place: { saved } }
+      expect(
+        await gamePictureSize(root, 'web/images', 'web/images/manifest.json', row as never),
+      ).toEqual({ width: 80, height: 50 })
+    },
+  )
+
   it('is a see-through PNG the size of the JPEG the game has', async () => {
     const { root, file, patches, work } = setup({
       list: { ...inn, file: 'steam/inn.jpg' },

@@ -13,6 +13,7 @@ import {
 } from '../core/imagePatches'
 import { cropPixels, type Pixels } from '../core/imagePixels'
 import { gameClipName, type ImageRow, type ManifestPatch } from '../core/images'
+import { isJpegName } from '../core/imagePlaces'
 import { ImageManifestSchema } from '../core/imageTakes'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, type Problem } from '../core/project'
@@ -252,14 +253,14 @@ export async function gamePictureSize(
   root: string,
   clips: string,
   manifest: string,
-  row: Pick<ImageRow, 'id' | 'width' | 'height' | 'gameFile'>,
+  row: Pick<ImageRow, 'id' | 'width' | 'height' | 'gameFile' | 'place'>,
   picture?: Uint8Array,
 ): Promise<LookSize> {
   if (picture) return pngSize(picture)
   try {
     const clip = await clipOnDisk(root, clips, manifest, row)
     if (!clip) return { width: row.width, height: row.height }
-    if (clip.endsWith('.jpg')) {
+    if (isJpegName(clip)) {
       const { width, height } = await new Bun.Image(clip).metadata()
       return { width, height }
     }
@@ -337,7 +338,7 @@ export async function patchesInGame(
     root: string
     clips: string
     manifest: string
-    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height' | 'gameFile'>
+    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height' | 'gameFile' | 'place'>
   },
   base: number,
   { picture, maker = null }: { picture?: Uint8Array | null; maker?: PatchMaker | null } = {},
@@ -465,7 +466,7 @@ export async function restack(
     root: string
     clips: string
     manifest: string
-    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height' | 'gameFile'>
+    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height' | 'gameFile' | 'place'>
   },
   base: number,
   patch: string,
