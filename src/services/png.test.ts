@@ -21,7 +21,14 @@ const chunk = (type: string, data: number[]) => {
 }
 
 /** A PNG of colour `type` holding `rows` of samples, every row written with `filter`. */
-function pngOf(type: number, channels: number, rows: number[][], filter: number, plte?: number[]) {
+function pngOf(
+  type: number,
+  channels: number,
+  rows: number[][],
+  filter: number,
+  plte?: number[],
+  trns?: number[],
+) {
   const raw: number[] = []
   rows.forEach((row, y) => {
     raw.push(filter)
@@ -43,6 +50,7 @@ function pngOf(type: number, channels: number, rows: number[][], filter: number,
     Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10),
     chunk('IHDR', header),
     ...(plte ? [chunk('PLTE', plte)] : []),
+    ...(trns ? [chunk('tRNS', trns)] : []),
     chunk('IDAT', [...deflateSync(Uint8Array.from(raw))]),
     chunk('IEND', []),
   ]
@@ -82,6 +90,16 @@ describe('decoding every colour type under every filter', () => {
       })
     }
   }
+  it('keeps a palette’s transparency, entries past the list being opaque', () => {
+    const png = pngOf(3, 1, [[0, 1, 2]], 0, palette, [0, 128])
+    expect([...decodePng(png).data].filter((_, i) => i % 4 === 3)).toEqual([0, 128, 255])
+  })
+  it('keeps the one see-through colour of a grey or RGB picture', () => {
+    const grey = pngOf(0, 1, [[7, 8]], 0, undefined, [0, 7])
+    expect([...decodePng(grey).data].filter((_, i) => i % 4 === 3)).toEqual([0, 255])
+    const rgb = pngOf(2, 3, [[1, 2, 3, 1, 2, 4]], 0, undefined, [0, 1, 0, 2, 0, 3])
+    expect([...decodePng(rgb).data].filter((_, i) => i % 4 === 3)).toEqual([0, 255])
+  })
   it('refuses a filter it does not know', () => {
     expect(() => decodePng(pngOf(2, 3, samples(3), 5))).toThrow('a filter the studio does not know')
   })

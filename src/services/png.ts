@@ -125,6 +125,25 @@ function unfilter(rows: Uint8Array, filter: number, to: number, stride: number, 
   } else if (filter !== 0) throw new Error('The PNG uses a filter the studio does not know.')
 }
 
+/**
+ * Puts a `tRNS` chunk's transparency into `data`: a palette's alpha by entry (entries past the
+ * list stay opaque), or the one grey or RGB value that is see-through.
+ */
+function applyTransparency(
+  data: Uint8Array,
+  rows: Uint8Array,
+  type: number,
+  transparency: Uint8Array,
+) {
+  // Each value is two bytes, of which 8-bit pictures use the low one.
+  const key = (c: number) => transparency[c * 2 + 1]
+  for (let d = 0, n = 0; d < data.length; d += 4, n++) {
+    if (type === 3) data[d + 3] = transparency[rows[n]!] ?? 255
+    else if (type === 0 && rows[n] === key(0)) data[d + 3] = 0
+    else if (type === 2 && [0, 1, 2].every((c) => rows[n * 3 + c] === key(c))) data[d + 3] = 0
+  }
+}
+
 /** The RGBA pixels of unfiltered `rows` of colour `type` (0, 2, 3 or 4). */
 function toRgba(rows: Uint8Array, pixels: number, type: number, palette: Uint8Array): Uint8Array {
   const channels = CHANNELS[type]!
@@ -162,6 +181,7 @@ export function decodePng(bytes: Uint8Array): Pixels {
   let type = 0
   let interlace = 0
   let palette: Uint8Array = new Uint8Array()
+  let transparency: Uint8Array | null = null
   const idat: Uint8Array[] = []
   for (let at = 8; at + 12 <= bytes.length;) {
     const length = view.getUint32(at)
@@ -174,6 +194,7 @@ export function decodePng(bytes: Uint8Array): Pixels {
       type = data[9]!
       interlace = data[12]!
     } else if (name === 'PLTE') palette = data
+    else if (name === 'tRNS') transparency = data
     else if (name === 'IDAT') idat.push(data)
     else if (name === 'IEND') break
     at += 12 + length
@@ -203,6 +224,7 @@ export function decodePng(bytes: Uint8Array): Pixels {
   }
   // RGBA rows are already the pixels.
   const data = type === 6 ? rows : toRgba(rows, width * height, type, palette)
+  if (transparency) applyTransparency(data, rows, type, transparency)
   return { width, height, data }
 }
 
