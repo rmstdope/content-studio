@@ -178,6 +178,27 @@ function pageShare({ width, data }: Pixels, window: Window): number {
 }
 
 /**
+ * Whether paper starts anywhere on the picture's border: a pale pixel there with only pale pixels
+ * beside it, which is where `paperFromEdges` begins to follow.
+ */
+function paperAtEdge({ width, height, data }: Pixels, rim: Pale): boolean {
+  const near = new Int32Array(4)
+  const solid = (at: number) => {
+    if (!isPale(data, at * 4, rim)) return false
+    let n = beside(at, width, height, near)
+    while (n > 0 && isPale(data, near[n - 1]! * 4, rim)) n--
+    return n === 0
+  }
+  for (let x = 0; x < width; x++) {
+    if (solid(x) || solid((height - 1) * width + x)) return true
+  }
+  for (let y = 1; y < height - 1; y++) {
+    if (solid(y * width) || solid(y * width + width - 1)) return true
+  }
+  return false
+}
+
+/**
  * The part of a picture to keep when paper reaches its edges as a thin rim: the largest window of
  * the picture's shape without it, so the shape stays. The rim is ragged and mostly in the corners,
  * so it is followed pixel by pixel from the edges. Null when there is no rim worth cutting, when
@@ -189,6 +210,9 @@ function pageShare({ width, data }: Pixels, window: Window): number {
  */
 export function findWornEdges(pixels: Pixels): Window | null {
   const { width, height } = pixels
+  // Most pictures are painted to their edges: told from the border alone, without the rest. The
+  // first of RIMS is the loosest, so none of them finds paper where it finds none.
+  if (!paperAtEdge(pixels, RIMS[0]!)) return null
   for (const rim of RIMS) {
     const paper = paperFromEdges(pixels, rim)
     if (!reachesIn(paper, width, height)) return null

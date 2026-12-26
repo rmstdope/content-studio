@@ -1,14 +1,15 @@
+import { existsSync } from 'node:fs'
 import type { z } from 'zod'
 import { CACHE_DIR } from '../core/project'
 import { ImageBoardSchema, type ImageBoardTake } from '../core/imageTakes'
 import type { Window } from '../core/imagePixels'
 import { resolveInRoot } from '../core/paths'
-import { findWornEdges, trimOf } from '../core/wornEdges'
+import { trimOf } from '../core/wornEdges'
 import { cutKey } from '../core/imageLook'
 import { WORN_RIMS_VERSION, WornRimsSchema } from '../core/wornRims'
 import { readJson, writeOrRefuse } from './files'
-import { decodePng } from './png'
 import { createSerial } from './serial'
+import { findRimInFile } from './wornRimPool'
 
 /** Where the model's pictures and the boards are kept (as `imageLists` has them). */
 const IMAGE_TAKES_DIR = `${CACHE_DIR}/image-takes`
@@ -109,9 +110,7 @@ async function rimOf(
   if (store.unread.has(key)) return null
   let look = looking.get(key)
   if (!look) {
-    look = file
-      .bytes()
-      .then((bytes) => findWornEdges(decodePng(bytes)))
+    look = findRimInFile(path)
       .then(
         async (rim) => {
           store.rims.set(name, { size, modified, rim })
@@ -131,6 +130,37 @@ async function rimOf(
     looking.set(key, look)
   }
   return look
+}
+
+/**
+ * Looks at the pictures of every take of these images that has no answer yet, side by side: the
+ * one-by-one reads that follow then find theirs. A board that cannot be read has none to look at.
+ */
+export async function lookAhead(root: string, ids: readonly string[]): Promise<void> {
+  const { rims } = await rimsOf(root)
+  await Promise.all(
+    ids.map(async (id) => {
+      // One with an answer kept is left to the read that follows, which checks its picture.
+      const takes = (await boardTakes(root, id)).filter((take) => !rims.has(`${id}/${take.n}`))
+      await Promise.all(
+        takes.map(async (take) => {
+          if (take.trim !== undefined || take.edges === 'kept') return
+          const picture = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.n}.png`)
+          if (existsSync(picture)) await rimOf(root, id, take.n, true)
+        }),
+      )
+    }),
+  )
+}
+
+/** The takes on an image's board; none when there is no board that can be read. */
+async function boardTakes(root: string, id: string): Promise<ImageBoardTake[]> {
+  try {
+    const text = await Bun.file(resolveInRoot(root, `${IMAGE_BOARD_DIR}/${id}.json`)).text()
+    return ImageBoardSchema.parse(JSON.parse(text)).takes
+  } catch {
+    return []
+  }
 }
 
 /**
@@ -180,14 +210,8 @@ export async function rimOfTake(
 
 /** The window take `n` of an image is cut to for the game, as the board says: null when it is not cut. */
 export async function trimOfBoardTake(root: string, id: string, n: number): Promise<Window | null> {
-  try {
-    const text = await Bun.file(resolveInRoot(root, `${IMAGE_BOARD_DIR}/${id}.json`)).text()
-    const board = ImageBoardSchema.parse(JSON.parse(text))
-    const take = board.takes.find((t) => t.n === n)
-    return take ? trimOf(take) : null
-  } catch {
-    return null
-  }
+  const take = (await boardTakes(root, id)).find((t) => t.n === n)
+  return take ? trimOf(take) : null
 }
 
 /**

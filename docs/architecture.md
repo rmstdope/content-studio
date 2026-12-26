@@ -1935,7 +1935,8 @@ pale sky joined to the rim), near white only
 the largest window of the picture's shape that holds none of them, as near the middle as it fits, and
 only when at least `KEEP_AT_LEAST` (80 %) of the picture stays; a portrait fading into the paper, or a
 pale sky running into the rim, is left as made, and so is a picture painted on paper (an item), whose
-window would still have mostly pale paper round its own edge. A take is looked at
+window would still have mostly pale paper round its own edge. Reading the list looks
+at the pictures on several threads at once (`services/wornRimPool.ts`). A take is looked at
 once, and the answer is kept on its board entry as `trim` (null: nothing to cut). Reading the list
 writes no board, so what it finds for a take whose board has no `trim` is kept in
 `content-studio/cache/worn-rims.json` (as-y0ws; `core/wornRims.ts`), with the picture's size and time:

@@ -35,7 +35,7 @@ import { resolveInRoot } from '../core/paths'
 import { defaultPlace, wantedPlace } from '../core/imagePlaces'
 import { readPlaceDisk } from './placeDisk'
 import { readJson, readResource } from './files'
-import { saveRims, trimOfTake } from './wornTrim'
+import { lookAhead, saveRims, trimOfTake } from './wornTrim'
 import { isCutKey } from '../core/imageLook'
 import type { CutTakeLook } from '../core/images'
 import { gameFilePath } from './musicLists'
@@ -494,6 +494,10 @@ async function summaryNow(
     ? await readPatchLost(root, images.manifest, listed, chosen.entries)
     : {}
   const upscalerMissing = ([2, 4] as const).filter((f) => missingUpscaler(upscalerDir, f) !== null)
+  await lookAhead(
+    root,
+    listed.map((image) => image.id),
+  )
   const takes = await readTakeLooks(root, listed, chosen, upscalerMissing, recuts)
   const now = asRecut(chosen, takes.chosenCut, recuts)
   const places = await readPlaces(root, images, lists, now)
