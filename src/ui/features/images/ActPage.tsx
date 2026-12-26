@@ -5,6 +5,7 @@ import { useImageMaking, useRefreshDialog } from '../../api'
 import { shortTitle } from '../../format'
 import {
   finishedLine,
+  withWaiting,
   missingText,
   disagreeText,
   makeAgainActLine,
@@ -17,6 +18,7 @@ import { imageMakingStatusText } from '../../imageTakesText'
 import { routeHref } from '../../route'
 import { showingAttentionText } from '../../status'
 import { MakeAllPanel } from './MakeAllPanel'
+import { LetteringLines } from './LaidOn'
 import { off } from '../../off'
 import { DoneStat } from '../../components/DoneStat'
 import { FailedPanel, RefreshPanel } from '../music/MusicView'
@@ -80,7 +82,12 @@ export function ActPage({
           <span className="crumbs">Images</span>
           <h1 tabIndex={-1}>{name}</h1>
           {act.state === 'ok' && (
-            <span className="muted">{finishedLine(name, done.total, act.chosen)}</span>
+            <span className="muted">
+              {withWaiting(
+                finishedLine(name, done.total, act.chosen),
+                act.rows.filter((row) => row.status === 'waiting').length,
+              )}
+            </span>
           )}
         </div>
         {act.canRefresh && (
@@ -127,6 +134,7 @@ export function ActPage({
           )}
         </section>
       )}
+      {act.state === 'ok' && <LetteringLines act={act} />}
       {act.state === 'missing' ? (
         <section className="panel">
           <p className="muted music-notice">
@@ -261,6 +269,9 @@ export function ActPage({
                           </span>
                         )}
                         {row.looksOld && <span className="chip chip-warn">Old look</span>}
+                        {row.laidOn?.oldLettering && (
+                          <span className="chip chip-warn">old lettering</span>
+                        )}
                         <MissingLine row={row} />
                       </td>
                     </tr>

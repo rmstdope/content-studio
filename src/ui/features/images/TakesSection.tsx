@@ -55,6 +55,7 @@ import {
   useStopImageTakes,
   useUnchooseImageTake,
 } from '../../api'
+import { LetteringWarning } from './LaidOn'
 import { TakeMarks } from './TakeMarks'
 import { TakeCheckNote } from './TakeCheckNote'
 import { CHECKER_MISSING_LINE } from '../../../core/takeChecks'
@@ -67,6 +68,7 @@ import {
   BRINGING_WHY,
   IMAGES_LOCK_WHY,
   IMAGE_TAKE_UNKNOWN,
+  WAITING_CAPTION,
   imageMakeWhy,
   imageMenuWhy,
   makeTakesText,
@@ -618,7 +620,15 @@ export function TakesSection({
       ? { src: modelSource(id, looked) }
       : edgesPresses(looked.n)?.pending
         ? { src: null, error: false, message: gameWaitText('bringing') }
-        : gameShown(id, looked, row, lookError, !rightTake, choose.isPending, saved))
+        : gameShown(
+            id,
+            looked,
+            row,
+            lookError,
+            !rightTake && gameHasIt(row),
+            choose.isPending,
+            saved,
+          ))
   const look =
     looked && lookedGame
       ? {
@@ -820,6 +830,7 @@ export function TakesSection({
           data-area="stage"
           aria-label="The chosen take and one to compare"
         >
+          <LetteringWarning row={row} />
           <div className="image-stage">
             <div className="image-side" data-side="left">
               {asking && asking.kind !== 'drop' ? (
@@ -1094,6 +1105,14 @@ export function TakesSection({
   )
 }
 
+/**
+ * Whether the game's file of the chosen take is what the game will get: not while it waits for its
+ * lettering or is about to be written again, when the take itself is shown instead.
+ */
+function gameHasIt(row: ImageRow): boolean {
+  return row.status !== 'waiting' && !row.laidOn?.needsLaying
+}
+
 /** The left side: the chosen take, the game's own image, or nothing. */
 function LeftSide({
   row,
@@ -1128,9 +1147,10 @@ function LeftSide({
   lookError: string | null
   showing: Showing
 }) {
+  const waiting = row.status === 'waiting'
   const label = (
     <span className="lbl" ref={heading} tabIndex={-1}>
-      In the game
+      {waiting ? 'Chosen' : 'In the game'}
     </span>
   )
   // The lock cannot be read: nothing is claimed about which take the game shows.
@@ -1152,6 +1172,7 @@ function LeftSide({
           {label}
           <span aria-hidden="true">{' · '}</span>
           <b>Take {chosen.n}</b>
+          {waiting && <span>{` · ${WAITING_CAPTION}`}</span>}
           <TakeMarks take={chosen} kind="heading" inGame />
           <div className="image-take-actions">
             <button
@@ -1171,7 +1192,7 @@ function LeftSide({
           row={row}
           lookError={lookError}
           showing={showing}
-          current
+          current={gameHasIt(row)}
           saving={saving}
           saved={saved}
         />

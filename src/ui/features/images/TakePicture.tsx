@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ImageRow } from '../../../core/images'
 import type { ImageTakeView } from '../../../core/imageTakes'
 import { modelCaption } from '../../imagesText'
+import { NameSlot } from './LaidOn'
 import { GameEdge, TakeCaption, useEdgesPress } from './TakeEdges'
 
 /** Which of a take's pictures the Takes section shows: what the model made, or what the game gets. */
@@ -31,7 +32,10 @@ export function gameSource(
 ): string | null {
   const base = `/api/images/${encodeURIComponent(id)}`
   const edges = take.edges?.state ?? ''
-  const version = tag(`${row.look.key ?? ''}${take.look}${edges}${row.looksOld}${take.n}/${saved}`)
+  const laid = row.laidOn ? JSON.stringify(row.laidOn) : ''
+  const version = tag(
+    `${row.look.key ?? ''}${take.look}${edges}${row.looksOld}${laid}${take.n}/${saved}`,
+  )
   if (current) return `${base}/current?v=${version}`
   if (lookError || take.look === 'bringing' || take.look === 'missing') return null
   return `${base}/takes/${take.n}/game?v=${version}`
@@ -131,17 +135,19 @@ export function TakePicture({
   return (
     <div className="look-side">
       {src ? (
-        <img
-          className="image-take-picture"
-          src={src}
-          alt={`Take ${take.n}, what the game gets`}
-          style={{ maxWidth: size.width, aspectRatio: `${size.width} / ${size.height}` }}
-          onLoad={(e) => {
-            const { naturalWidth, naturalHeight } = e.currentTarget
-            if (naturalWidth && naturalHeight)
-              setLoaded({ src, width: naturalWidth, height: naturalHeight })
-          }}
-        />
+        <NameSlot row={row} width={size.width}>
+          <img
+            className="image-take-picture"
+            src={src}
+            alt={`Take ${take.n}, what the game gets`}
+            style={{ maxWidth: size.width, aspectRatio: `${size.width} / ${size.height}` }}
+            onLoad={(e) => {
+              const { naturalWidth, naturalHeight } = e.currentTarget
+              if (naturalWidth && naturalHeight)
+                setLoaded({ src, width: naturalWidth, height: naturalHeight })
+            }}
+          />
+        </NameSlot>
       ) : (
         <div
           className={`look-empty${game.src === null && game.error ? ' look-empty-err' : ''}`}

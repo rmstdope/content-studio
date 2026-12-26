@@ -27,6 +27,7 @@ import { routeHref } from '../../route'
 import { ActStyleBox } from './ActStyleBox'
 import { ActStyleMenu } from './ActStyleMenu'
 import { ActLinks } from './ActLinks'
+import { LaidLook } from './LaidOn'
 import { ImageJobTabs, JobOpenProvider } from './ImageJobTabs'
 import { NamedAreasPanel } from './NamedAreasPanel'
 import { ImageBusyProvider, useImageBusy, usePutting } from './ImageBusy'
@@ -208,6 +209,7 @@ export function ImagePage({
             )}
             <span className="muted images-look-line">
               {row.look.line}
+              <LaidLook row={row} />
               {row.looksOld && <span className="chip chip-warn">Old look</span>}
             </span>
           </>
