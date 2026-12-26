@@ -15,7 +15,7 @@ another open bead: a step in the `agree-experience` skill.
 
 **Seen before:** not established.
 
-## Three review rounds each found a way to delete a picture
+## Review rounds kept finding ways to lose a picture
 
 **What happened:** the first implementation could delete or write over a saved picture in several
 ways (a re-choice, a symlinked folder, a hand-edited file, a picture dropped and listed again, a
@@ -24,7 +24,8 @@ manifest entry left behind). Each was found by review, not by the tests written 
 **Why:** the plan tested the agreed states, not the removals: nothing asked, for each delete, whose
 file it is once the game's list has changed under the lock.
 
-**Cost:** three review rounds and three fix commits.
+**Cost:** three review rounds and three fix commits, then two more after as-325c (lettering) merged
+into the same write path mid-bead: the rebase joined them and review found five more cases.
 
 **Prevent by:** in the `produce-bead` skill's _The test plan_, a bead that deletes or overwrites a
 consumer file lists each such call with a test for "the file is not ours" (renamed or dropped entry,
