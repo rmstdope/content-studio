@@ -25,6 +25,7 @@ import { FailedPanel, RefreshPanel } from '../music/MusicView'
 const STATUS_CHIP: Record<ImageRow['status'], string> = {
   'none yet': 'chip',
   chosen: 'chip chip-ok',
+  waiting: 'chip chip-warn',
   incomplete: 'chip chip-warn',
   'out of date': 'chip chip-warn',
   unknown: 'chip chip-warn',

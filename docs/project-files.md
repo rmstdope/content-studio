@@ -336,6 +336,28 @@ An image (`images.from.part`):
       }
     ],
     "areas": [{ "id": "fountain", "title": "Fountain" }]
+  },
+  {
+    "id": "store-header",
+    "title": "Store header",
+    "text": "A hooded figure holds a child in the rain.",
+    "width": 920,
+    "height": 430,
+    "lettering": {
+      "file": "steam/lettering.png",
+      "x": 0.04,
+      "y": 0.25,
+      "width": 0.46,
+      "height": 0.5
+    }
+  },
+  {
+    "id": "icon-first-word",
+    "title": "The First Word",
+    "text": "A small ball of light above cupped hands.",
+    "width": 256,
+    "height": 256,
+    "disc": { "colour": "#2f5488" }
   }
 ]
 ```
@@ -349,6 +371,15 @@ image's named areas, whose place the patch starts from, and `over`, the id of an
 image that this one lies on top of. The studio shows them on the image's page,
 lets the user reword them, makes takes of them and puts the chosen one in the game. An image several parts list must list the
 same patches (id, title and words; the order may differ), or the lists disagree.
+
+`lettering` and `disc` are optional, and an image has at most one: what the studio lays over the
+chosen take as it writes it. `lettering` asks for the supplied lettering: `file`, a `.png` inside
+the project with nothing behind the name (the person puts it there; the studio only reads it), and
+the box the name sits in, `x`, `y`, `width` and `height` as fractions of the picture, the whole
+lettering fitted inside it, centred, its shape kept. `disc` asks for the painting in a pale disc
+with a cream rim, inset 8% on each side, on the flat `colour` (`#rrggbb`). Until the lettering file
+is there, readable and see-through, a picture that asks for it is chosen but not written. An image
+several parts list takes the first part's.
 
 `areas` is optional (absent or `[]` means none): the named areas the game wants placed on the image,
 in the game's order, each an `id` (a slug, used once in the image) and a `title`; the game never
@@ -717,9 +748,16 @@ the inputs are compared as they are. `inputs` holds:
   after it; `edges: "cut"` when the take's worn edges were cut off before it was brought (as-5cth).
   Absent for a picture never brought to a look.
 
+Beside `inputs` is `laid`, what the written picture carries over the take, absent when nothing was
+laid on it: `{ "lettering": { file, x, y, width, height, version } }`, the box it was laid in and a
+hash of the lettering file (`version`), or `{ "disc": { "colour" } }`. A chosen picture that asks
+for the lettering and has no `laid.lettering` is waiting for it.
+
 <!-- prettier-ignore -->
 ```json
 {
+ "store-header": {"model":"klein","seed":9,"take":1,"inputs":{"text":"A hooded figure holds a child in the rain.","width":920,"height":430},"laid":{"lettering":{"file":"steam/lettering.png","x":0.04,"y":0.25,"width":0.46,"height":0.5,"version":"9f2a11c3"}},"at":"2026-12-26T09:00:00.000Z"},
+ "icon-first-word": {"model":"klein","seed":3,"take":1,"inputs":{"text":"A small ball of light above cupped hands.","width":256,"height":256},"laid":{"disc":{"colour":"#2f5488"}},"at":"2026-12-26T09:01:00.000Z"},
  "cellar-door": {"model":"klein","seed":7,"take":2,"inputs":{"text":"A heavy iron-banded door at the foot of a worn stair.","width":320,"height":200,"style":{"look":"Flat 16-colour pixel art","keepOut":"text, letters","part":null},"look":{"palette":["#0d0d1a","#1f1f3d"],"dithering":"patterned"}},"at":"2026-11-04T09:50:03.120Z"},
  "inn": {"model":"klein","seed":8,"take":1,"inputs":{"text":"A low timber inn at dusk.","width":320,"height":200,"look":{"colourDepth":"16-bit","dithering":"flat","width":640,"height":400,"edges":"cut"}},"at":"2026-11-04T09:52:47.001Z"}
 }

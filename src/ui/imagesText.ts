@@ -15,6 +15,7 @@ import type { ImagesRoute } from './route'
 export const IMAGE_STATUS_LABEL: Record<ImageStatus, string> = {
   'none yet': 'none yet',
   chosen: 'chosen',
+  waiting: 'waiting for the lettering',
   incomplete: 'incomplete',
   'out of date': 'out of date',
   unknown: 'not known',

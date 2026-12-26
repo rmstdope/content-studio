@@ -80,6 +80,17 @@ describe('the game files', () => {
     expect(ImageListSchema.safeParse([{ ...game, id: 'Silver Stag' }]).success).toBe(false)
     expect(ImageListSchema.safeParse([{ ...game, width: 0 }]).success).toBe(false)
   })
+  it('takes what is laid on an image: the lettering with its box, or a disc’s colour', () => {
+    const box = { file: 'steam/lettering.png', x: 0, y: 0.25, width: 0.5, height: 0.5 }
+    const read = (extra: object) => ImageListSchema.safeParse([{ ...game, ...extra }])
+    expect(read({ lettering: box }).data?.[0]?.lettering).toEqual(box)
+    expect(read({ disc: { colour: '#2f5488' } }).data?.[0]?.disc).toEqual({ colour: '#2f5488' })
+    expect(read({ lettering: box, disc: { colour: '#2f5488' } }).success).toBe(false)
+    expect(read({ lettering: { ...box, file: '../lettering.png' } }).success).toBe(false)
+    expect(read({ lettering: { ...box, file: 'steam/lettering.jpg' } }).success).toBe(false)
+    expect(read({ lettering: { ...box, x: 0.75 } }).success).toBe(false)
+    expect(read({ disc: { colour: 'blue' } }).success).toBe(false)
+  })
   it('takes the game’s own image file, inside the project and a picture', () => {
     const file = (f: string) => ImageListSchema.safeParse([{ ...game, file: f }]).success
     expect(file('web/public/images/inn.png')).toBe(true)
@@ -156,6 +167,24 @@ describe('the images lock', () => {
       inn: chosen,
     })
     expect(formatImageLock({})).toBe('{}\n')
+  })
+
+  it('keeps what the written picture carries, the lettering with its file’s version', () => {
+    const laid = {
+      lettering: {
+        file: 'steam/lettering.png',
+        x: 0,
+        y: 0,
+        width: 0.5,
+        height: 0.5,
+        version: 'abc',
+      },
+    }
+    const text = formatImageLock({ inn: { ...chosen, laid } })
+    expect(JSON.parse(text).inn.laid).toEqual(laid)
+    expect(ImageLockSchema.parse(JSON.parse(text)).inn).toEqual({ ...chosen, laid })
+    const disc = { disc: { colour: '#2f5488' } }
+    expect(JSON.parse(formatImageLock({ inn: { ...chosen, laid: disc } })).inn.laid).toEqual(disc)
   })
 
   it('writes the look as the style’s own fields: the palette, else the colour depth, and no dithering for full colour', () => {
@@ -983,6 +1012,72 @@ describe('acceptableReasons', () => {
     expect(acceptableReasons(['the words', 'the style', 'the act style'])).toBe(true)
     expect(acceptableReasons(['the words', 'the size'])).toBe(false)
     expect(acceptableReasons([])).toBe(false)
+  })
+})
+
+describe('what is laid on a picture', () => {
+  const lettering = { file: 'steam/lettering.png', x: 0, y: 0, width: 0.5, height: 0.5 }
+  const header = { ...inn, lettering }
+  const icon = { ...inn, id: 'icon', disc: { colour: '#2f5488' } }
+  const ok = { status: 'ok' as const, width: 10, height: 5, version: 'v2' }
+  const made: ChosenEntry = { words: inn.description, style: '', width: 320, height: 200, take: 1 }
+  const summary = (
+    letterings: ImagesInput['letterings'],
+    entries: Record<string, ChosenEntry>,
+    images = [header, icon],
+  ) =>
+    summarizeImages({
+      parts: [{ id: 'act1', title: 'Act I' }],
+      lists: [
+        {
+          id: 'act1',
+          title: 'Act I',
+          file: 'tts/act1/images.json',
+          state: { status: 'ok', images },
+          canRefresh: false,
+        },
+      ],
+      editsFile: 'content-studio/images/edits.json',
+      style: undefined,
+      edits: {},
+      chosen: { read: true, entries },
+      letterings,
+    }).images.acts[0]!.rows
+
+  it('makes a chosen picture that has not got its name wait, and not count as finished', () => {
+    const [named, disc] = summary(
+      { 'steam/lettering.png': { status: 'missing' } },
+      { 'silver-stag-inn': made, icon: { ...made, laid: { disc: { colour: '#2f5488' } } } },
+    )
+    expect(named!.status).toBe('waiting')
+    expect(named!.laidOn).toEqual({
+      ask: { kind: 'lettering', ...lettering },
+      lettering: { status: 'missing' },
+      needsLaying: false,
+      oldLettering: false,
+    })
+    expect(disc!.status).toBe('chosen')
+    expect(disc!.laidOn?.needsLaying).toBe(false)
+    expect(imagesDone({ rows: [named!, disc!], conflicts: [] }).done).toBe(1)
+  })
+
+  it('says which pictures can be laid now, and which carry an old lettering', () => {
+    const laid = { lettering: { ...lettering, version: 'v1' } }
+    const waiting = summary({ 'steam/lettering.png': ok }, { 'silver-stag-inn': made })[0]!
+    expect(waiting.status).toBe('waiting')
+    expect(waiting.laidOn?.needsLaying).toBe(true)
+    const old = summary({ 'steam/lettering.png': ok }, { 'silver-stag-inn': { ...made, laid } })[0]!
+    expect(old.status).toBe('chosen')
+    expect(old.laidOn?.oldLettering).toBe(true)
+  })
+
+  it('leaves a picture that is not chosen as none yet, and says nothing for one with nothing on it', () => {
+    const [named, plain] = summary({ 'steam/lettering.png': { status: 'solid' } }, {}, [
+      header,
+      { ...inn, id: 'well' },
+    ])
+    expect(named!.status).toBe('none yet')
+    expect(plain!.laidOn).toBeUndefined()
   })
 })
 
