@@ -597,6 +597,10 @@ export function createImageTakes({
       const ask = found.row.laidOn?.ask ?? null
       const laid = entered && png ? await layOnPicture(found.root, ask, png) : null
       if (laid === 'waiting') {
+        // The game has this take already (Bring all, with the lettering gone): it keeps the
+        // picture it has, and the lock goes on saying what that is.
+        const has = lock[id]
+        if (has && has.take === entered!.take && !has.unwritten) return { ok: true as const }
         const { laid: _, ...waits } = entered!
         lock[id] = { ...waits, unwritten: true }
         return writeTogether(found.root, [[IMAGES_LOCK_FILE, formatImageLock(lock)]])

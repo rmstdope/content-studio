@@ -327,6 +327,7 @@ describe('a picture’s page', () => {
       [3],
     )
     expect(button(host, 'Accept')).toBeDefined()
+    expect(host.textContent).toContain('The chosen image stays until you choose another.')
   })
 
   it('has no line or outline while the lettering is usable, or for a picture without the name', () => {

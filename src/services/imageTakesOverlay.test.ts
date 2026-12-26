@@ -300,6 +300,69 @@ describe('a picture whose listed size changed', () => {
   })
 })
 
+describe('a take the game has, under a picture that now waits for its name', () => {
+  const { lettering: _, ...bare } = header
+  const listOf = (s: ReturnType<typeof setup>, image: object) =>
+    writeFileSync(join(s.root, 'tts/act1/images.json'), JSON.stringify([image, icon]))
+  const edits = (s: ReturnType<typeof setup>, palette?: string[]) =>
+    writeFileSync(
+      join(s.root, 'content-studio/images/edits.json'),
+      JSON.stringify({
+        style: { look: 'pixel art', keepOut: 'text', ...(palette && { palette }) },
+        images: { header: { zoom: { on: true, seconds: 20, percent: 5 } } },
+      }),
+    )
+  const bringAll = async (s: ReturnType<typeof setup>) => {
+    expect(await s.takes.bringAll(s.file)).toEqual({ ok: true })
+    for (let i = 0; i < 400 && s.takes.lookRun(s.file)?.running; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+  }
+  /** Take 1 of two in the game without the name, then asked for one with no lettering there. */
+  async function named() {
+    const s = setup()
+    listOf(s, bare)
+    await s.made('header')
+    await s.made('header')
+    await s.takes.choose(s.file, 'header', 1)
+    listOf(s, header)
+    return s
+  }
+
+  it('still gets what Refresh from the game passes on', async () => {
+    const s = await named()
+    edits(s)
+    const opened = await openProject(s.file)
+    if (!opened.ok) throw new Error('project')
+    expect(await syncImageEntries(s.file, opened.project, ['header'])).toEqual({ ok: true })
+    expect(s.json(MANIFEST).header.zoom).toBeDefined()
+  })
+
+  it('has its entry written again when Bring all brings another of its takes', async () => {
+    const s = await named()
+    const board = 'content-studio/cache/images/header.json'
+    const kept = s.json(board)
+    kept.takes[1].look = 'older'
+    writeFileSync(join(s.root, board), JSON.stringify(kept))
+    edits(s)
+    await bringAll(s)
+    expect(s.json(MANIFEST).header.zoom).toBeDefined()
+  })
+
+  it('is left as it is by Bring all, never marked as not written', async () => {
+    const s = setup()
+    s.supply(name())
+    await s.made('header')
+    await s.takes.choose(s.file, 'header', 1)
+    rmSync(join(s.root, 'steam/lettering.png'))
+    edits(s, ['#000000'])
+    const before = s.json(LOCK).header
+    await bringAll(s)
+    expect(s.json(LOCK).header).toEqual(before)
+    expect((await s.row('header')).status).toBe('chosen')
+  })
+})
+
 describe('an icon', () => {
   it('is written and served in its disc on its colour, waiting for nothing', async () => {
     const s = setup()

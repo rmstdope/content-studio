@@ -1117,8 +1117,8 @@ export function createImagePatches({
         const answer = await choices().run(
           `image-choice\0${projectFile}`,
           async (): Promise<ImagePatchAnswer> => {
-            // The game does not have this take: the choice stays on the patch's board, and is
-            // written with the picture (as-325c).
+            // The game does not have the take under it, so there is nothing of this patch to take
+            // out: only the board changes (as-325c).
             if (await unwritten(found)) return { ok: true }
             const manifest = await manifestNow(found)
             if (!manifest) return { ok: false, message: 'The images manifest could not be read.' }
