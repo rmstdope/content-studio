@@ -1627,7 +1627,10 @@ They follow the acts in `ImagesSummary.acts`, marked `ownList`, so takes, fine-t
 look, the counts and the MCP read them as they read an act. Each has a page under Images after the
 acts and before Style, named as the game names it, at `#/images/parts/<id>`. No part's style
 addition reaches them, their `patches` and `areas` are dropped, and an image's page has Make and
-Fine-tune only, with "Chosen" where an act's says "In the game". An id listed there and anywhere
+Fine-tune only, with "Chosen" where an act's says "In the game". Nor do the words of choosing a
+fine-tune (the line under the tabs, the green line, its History step, the refusal while it goes
+in) or of the Make tab's tick box ("What is written") mention the game, nor does why a take could not
+be chosen ("could not be finished") (as-6v26). An id listed there and anywhere
 else is a clash (`ImageConflict.apart`) whatever the entries say: dimmed in both, never made or
 chosen. A chosen take is written to `clips` and the manifest like any other. Refresh from the game
 runs `refresh.shared` (`POST /api/images/lists/:id/refresh`) and reports the images added to and

@@ -664,7 +664,7 @@ export function FineTunePanel({
   const stepLabel = (step: Extract<(typeof steps)[number], { kind: 'take' }>) =>
     [
       `Take ${step.n}`,
-      step.inGame && 'in the game',
+      step.inGame && (ownList ? 'chosen' : 'in the game'),
       step.from === 'game' && "from the game's own image",
       step.words === null ? 'made from the prompt' : `“${shortened(step.words)}”`,
     ]
@@ -677,7 +677,9 @@ export function FineTunePanel({
       {cameHere && (
         <section className="notice notice-ok came-notice" aria-label="Fine-tune used" role="status">
           <div className="notice-text">
-            <strong>{cameAlongLine(cameHere.take, cameHere.carried, cameHere.from)}</strong>{' '}
+            <strong>
+              {cameAlongLine(cameHere.take, cameHere.carried, cameHere.from, ownList)}
+            </strong>{' '}
             {cameHere.behind.length > 0 && (
               <CameAccepted
                 answer={cameHere}

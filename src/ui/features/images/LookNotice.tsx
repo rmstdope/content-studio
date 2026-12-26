@@ -24,15 +24,18 @@ import {
 export function LookNotice({
   page,
   image,
+  ownList,
 }: {
   page: string
+  /** The image is of a list of no act. */
+  ownList?: true | undefined
   /** The image whose page this is, when it is one: bringing waits while it is being changed. */
   image?: string | undefined
 }) {
   const reading = useImageNotices(page)
   const bring = useBringAll()
   const put = usePutting(image ?? '')
-  const busy = put.putting && beingPutText(put.putting.n)
+  const busy = put.putting && beingPutText(put.putting.n, ownList)
   const client = useQueryClient()
   // The "Old look" badges come from the project: when what the notices say changes, or a run is
   // found, what carries the badges is read again.

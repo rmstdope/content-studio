@@ -45,6 +45,8 @@ export function TakeCaption(props: {
   text: string
   showing: Showing
   edges: EdgesPress
+  /** The image is of a list of no act. */
+  ownList?: true | undefined
 }) {
   // The model's picture of a take whose edges were kept shows its size alone: there is no cut to show.
   const shown =
@@ -58,11 +60,13 @@ function EdgesCaption({
   text,
   showing,
   edges: { pending, failure, press },
+  ownList,
 }: {
   take: ImageTakeView
   text: string
   showing: Showing
   edges: EdgesPress
+  ownList?: true | undefined
 }) {
   const button = useRef<HTMLButtonElement>(null)
   const edges = take.edges!
@@ -70,7 +74,7 @@ function EdgesCaption({
     <div className="image-take-caption">
       <span className="faint small">
         {text ? `${text} · ` : ''}
-        {edgesCaption(edges.state, showing)}
+        {edgesCaption(edges.state, showing, ownList)}
       </span>
       <button
         type="button"

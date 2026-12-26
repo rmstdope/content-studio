@@ -23,7 +23,12 @@ export function PutLine({
   imageId,
   view,
   putting,
-}: { imageId: string } & ReturnType<typeof usePutting>) {
+  ownList,
+}: {
+  imageId: string
+  /** The image is of a list of no act. */
+  ownList?: true
+} & ReturnType<typeof usePutting>) {
   const close = useCloseNotPut(imageId)
   const notPut = putting ? undefined : view?.useFailed
   // The last one this page saw being put in, so that its finishing is announced.
@@ -32,13 +37,14 @@ export function PutLine({
     if (putting?.id) watched.current = putting.id
   }, [putting?.id])
   const used = view?.used
-  const failed = notPut && `${sentence(notPut.reason)} ${stillInGameText(notPut.n, notPut.base)}`
+  const failed =
+    notPut && `${sentence(notPut.reason)} ${stillInGameText(notPut.n, notPut.base, ownList)}`
   const said = putting
-    ? putLineTitle(putting.n)
+    ? putLineTitle(putting.n, ownList)
     : notPut
-      ? `${notPutTitle(notPut.n)} ${failed}`
+      ? `${notPutTitle(notPut.n, ownList)} ${failed}`
       : used && used.id === watched.current
-        ? cameAlongLine(used.answer.take, used.answer.carried, used.answer.from)
+        ? cameAlongLine(used.answer.take, used.answer.carried, used.answer.from, ownList)
         : ''
   return (
     <>
@@ -49,15 +55,15 @@ export function PutLine({
         <section className="notice put-line put-line-working" aria-label="Fine-tune being put in">
           <span className="put-spinner" aria-hidden="true" />
           <div className="notice-text">
-            <strong>{putLineTitle(putting.n)}</strong>
-            <span>{putStepText(putting.step)}</span>
+            <strong>{putLineTitle(putting.n, ownList)}</strong>
+            <span>{putStepText(putting.step, ownList)}</span>
           </div>
         </section>
       )}
       {notPut && (
         <section className="notice notice-err put-line" aria-label="Fine-tune not put in">
           <div className="notice-text">
-            <strong>{notPutTitle(notPut.n)}</strong>
+            <strong>{notPutTitle(notPut.n, ownList)}</strong>
             <span>{failed}</span>
           </div>
           <div className="notice-actions">

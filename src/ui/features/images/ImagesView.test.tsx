@@ -2121,6 +2121,45 @@ describe('a list of no act (as-pann)', () => {
     expect(notice).not.toContain('The game shows')
   })
 
+  it('says a fine-tune is being chosen, and why it failed, without the game (as-6v26)', () => {
+    const show = (over: object) =>
+      render(picture, summary({ steam: [header] }), {}, null, false, {}, (client) => {
+        client.setQueryData(['image-takes', 'steam-header'], noTakes)
+        client.setQueryData(['image-notices', 'steam/steam-header'], {
+          lookNotice: { count: 1, takesOnly: 0, changed: ['the style'] },
+          upscaleNotice: null,
+          run: null,
+        })
+        client.setQueryData(['image-fine-tunes', 'steam-header'], {
+          ok: true,
+          picture: { kind: 'take', n: 1, width: 920, height: 430 },
+          maker: { ok: true },
+          models: {},
+          tunes: [],
+          making: [],
+          failed: [],
+          failedModels: [],
+          ...over,
+        })
+      })
+    const putting = show({ using: { id: 'a', n: 2, step: { kind: 'size' } } })
+    const line = putting.querySelector('.put-line')!
+    expect(text(line.querySelector('strong'))).toBe('Choosing Fine-tune 2…')
+    expect(text(line.querySelector('.notice-text span'))).toContain('Making it the listed size.')
+    expect(text(putting.querySelector('[data-put-said]'))).toBe('Choosing Fine-tune 2…')
+    expect(button(putting, 'Make 4 takes').getAttribute('data-why')).toBe(
+      'Fine-tune 2 is being chosen. Wait for it to finish.',
+    )
+    expect(button(putting, 'Bring all to the new look').getAttribute('data-why')).toBe(
+      'Fine-tune 2 is being chosen. Wait for it to finish.',
+    )
+    const failed = show({ useFailed: { n: 2, reason: 'No memory', base: 0 } })
+    expect(text(failed.querySelector('.put-line strong'))).toBe('Fine-tune 2 could not be chosen.')
+    expect(text(failed.querySelector('.put-line .notice-text span'))).toBe(
+      'No memory. Nothing has changed, and Fine-tune 2 is still here.',
+    )
+  })
+
   it('has a picture page with Make and Fine-tune only, no act style, and a Chosen panel', () => {
     const page = render(
       picture,

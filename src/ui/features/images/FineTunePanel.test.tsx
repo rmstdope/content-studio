@@ -73,7 +73,12 @@ async function render(
   takes: () => unknown = () => ({}),
   open = true,
   image: { width: number; height: number } = { width: 1024, height: 576 },
-  extra: { row?: () => Partial<ImageRow>; onRemake?: () => void; busy?: () => string | null } = {},
+  extra: {
+    row?: () => Partial<ImageRow>
+    onRemake?: () => void
+    busy?: () => string | null
+    ownList?: true
+  } = {},
 ) {
   const sent: { method: string; path: string; body: unknown }[] = []
   globalThis.fetch = (async (path: string, init?: RequestInit) => {
@@ -118,6 +123,7 @@ async function render(
               }),
               clock,
               onRemake: extra.onRemake,
+              ownList: extra.ownList,
             }),
           ),
         ),
@@ -1754,6 +1760,32 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     await act(async () => client.invalidateQueries())
     await settle()
     expect(text(host.querySelector('.came-notice'))).toContain('Take 4 is in the game now.')
+  })
+
+  it('never says a picture of a list of no act is in the game (as-6v26)', async () => {
+    let now = view({ using: { id: 'a', n: 1, step: { kind: 'size' } } })
+    const { host, client } = await render(
+      () => now,
+      undefined,
+      () =>
+        takesView(4, [
+          [3, undefined],
+          [4, 3, 'Light the lamp'],
+        ]),
+      undefined,
+      undefined,
+      { ownList: true },
+    )
+    now = view({
+      picture: { kind: 'take', n: 4, width: 1024, height: 576 },
+      used: { id: 'a', from: 'take-3', answer },
+    })
+    await act(async () => client.invalidateQueries())
+    await settle()
+    expect(text(host.querySelector('.came-notice'))).toContain('Take 4 is chosen now.')
+    await openHistory(host)
+    expect(steps(host)[1]).toBe('Take 4 · chosen · “Light the lamp”')
+    expect(host.textContent).not.toContain('in the game')
   })
 
   it('keeps the words written after Choose, and clears those that were there', async () => {

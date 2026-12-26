@@ -143,7 +143,7 @@ export function ImagePage({
   const takesView = useImageTakes(row.id).data
   const put = usePutting(row.id)
   const tunesView = put.view
-  const busy = put.putting && beingPutText(put.putting.n)
+  const busy = put.putting && beingPutText(put.putting.n, act.ownList)
   // Once it is over, what the image has is read again, also in a window that did not ask.
   const client = useQueryClient()
   const wasPutting = useRef(false)
@@ -280,7 +280,7 @@ export function ImagePage({
         </section>
       )}
       <ImageJobTabs tabs={tabs} open={job} onOpen={setJob} />
-      <PutLine imageId={row.id} {...put} />
+      <PutLine imageId={row.id} ownList={act.ownList} {...put} />
       <Job job="make" open={job}>
         <TakesSection
           ownList={act.ownList}

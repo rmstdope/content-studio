@@ -10,6 +10,8 @@ import {
   fineTuneHistory,
   beingPutText,
   chooseNowQuestion,
+  notPutTitle,
+  putLineTitle,
   putStepText,
   stillInGameText,
 } from './imageFineTunes'
@@ -235,6 +237,24 @@ describe('the words while a fine-tune is put in the game', () => {
     expect(stillInGameText(2, 0)).toBe(
       "The game's own image is still in the game, and Fine-tune 2 is still here.",
     )
+  })
+})
+
+describe('the words for a picture of a list of no act (as-6v26)', () => {
+  test('say it is chosen, never that it is in the game', () => {
+    const none = { areas: 0, patches: 0 }
+    expect(cameAlongLine(5, none, 3, true)).toBe('Take 5 is chosen now.')
+    expect(cameAlongLine(1, none, null, true)).toBe('Take 1 is chosen now.')
+    expect(putLineTitle(1, true)).toBe('Choosing Fine-tune 1…')
+    expect(notPutTitle(1, true)).toBe('Fine-tune 1 could not be chosen.')
+    expect(putStepText({ kind: 'size' }, true)).toBe(
+      'Making it the listed size. Making takes and changing this image wait until it is done.',
+    )
+    expect(beingPutText(2, true)).toBe('Fine-tune 2 is being chosen. Wait for it to finish.')
+    expect(stillInGameText(2, 1, true)).toBe(
+      'Take 1 is still chosen, and Fine-tune 2 is still here.',
+    )
+    expect(stillInGameText(2, 0, true)).toBe('Nothing has changed, and Fine-tune 2 is still here.')
   })
 })
 
