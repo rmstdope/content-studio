@@ -42,6 +42,8 @@ import {
   resolveCompare,
   resolvePatchCompare,
   summarizeImages,
+  gameClipName,
+  isJpegPicture,
   type ChosenEntry,
   type GameArea,
   type GamePatch,
@@ -2498,5 +2500,26 @@ describe('a list of no part (as-pann)', () => {
     const lists = [list([art]), list([art], 'itch', 'itch.io')]
     const { images } = summarizeImages(input({ lists }))
     expect(images.acts.map((a) => a.conflicts.map((c) => c.apart))).toEqual([[true], [true]])
+  })
+})
+
+describe('the name of the picture the game gets (as-lnbi)', () => {
+  const row = (file?: string) => ({
+    id: 'icon',
+    gameFile: file === undefined ? null : { file, exists: false },
+  })
+
+  it('is <id>.jpg when the game names the picture with a JPEG name, in any case', () => {
+    for (const file of ['steam/icon.jpg', 'steam/icon.jpeg', 'ICON.JPG', 'a/Icon.JpEg']) {
+      expect(isJpegPicture(row(file))).toBe(true)
+      expect(gameClipName(row(file))).toBe('icon.jpg')
+    }
+  })
+
+  it('is <id>.png for every other picture', () => {
+    for (const file of [undefined, 'a/inn.png', 'a/inn.webp', 'a/inn.gif', 'a/jpg.png']) {
+      expect(isJpegPicture(row(file))).toBe(false)
+      expect(gameClipName(row(file))).toBe('icon.png')
+    }
   })
 })

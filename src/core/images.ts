@@ -966,6 +966,28 @@ export function zoomForGame(zoom: SavedZoom | undefined): ImageManifestEntry['zo
   return zoom.on ? { seconds: zoom.seconds, percent: zoom.percent } : null
 }
 
+/** Whether the game names the image's picture with a JPEG name, so the studio writes it one (as-lnbi). */
+export function isJpegPicture(image: Pick<ImageRow, 'gameFile'>): boolean {
+  return /\.jpe?g$/i.test(image.gameFile?.file ?? '')
+}
+
+/** The name of the picture the game gets for an image, in the clips folder: `<id>.jpg` or `<id>.png`. */
+export function gameClipName(image: Pick<ImageRow, 'id' | 'gameFile'>): string {
+  return `${image.id}.${isJpegPicture(image) ? 'jpg' : 'png'}`
+}
+
+/**
+ * The picture a manifest entry already names, when it is one the studio writes for the image: a
+ * game that renamed it since keeps the old one until a picture is written again.
+ */
+export function listedClipName(
+  entry: { file?: unknown } | undefined,
+  image: Pick<ImageRow, 'id' | 'gameFile'>,
+): string {
+  const listed = entry?.file
+  return listed === `${image.id}.png` || listed === `${image.id}.jpg` ? listed : gameClipName(image)
+}
+
 /** One patch of an image as the game's manifest lists it. */
 export interface ManifestPatch {
   file: string
