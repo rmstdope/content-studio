@@ -84,7 +84,7 @@ export function createStableAudioWorker({
   return {
     ready,
     installed: (model) => missingStableAudio(dir, model).length === 0,
-    async generate({ model, like, plain, ...request }, signal) {
+    async generate({ model, like, plain, style, ...request }, signal) {
       const out = join(tmpdir(), `content-studio-music-${randomUUID()}.wav`)
       const stop = () => worker.close()
       signal?.addEventListener('abort', stop, { once: true })
@@ -93,7 +93,7 @@ export function createStableAudioWorker({
         const answer = await withStartingSound(like, (told) =>
           worker.request({
             ...request,
-            brief: plain ? request.brief : musicPrompt('stable-audio', request),
+            brief: plain ? request.brief : musicPrompt('stable-audio', { ...request, style }),
             ...told,
             model_dir: join(dir, musicModel(model).folders[0]!),
             small: model === 'shortest',

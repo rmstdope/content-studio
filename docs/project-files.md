@@ -422,6 +422,7 @@ content-studio/
     originals/act1/       the clips as they were before cleaning (act1.sv/ in another language)
   music/
     edits.json            the studio's changes to the tracks
+    style.json            the words every track is made from
     lock.json             the chosen take of each track
   images/
     edits.json            the look, and the studio's changes to the images
@@ -544,13 +545,26 @@ The studio's changes to tracks, by track id.
     "gameWas": "gentle recorder and fiddle, a walk in the morning, unhurried and bright",
     "seconds": 60,
     "bpm": 90,
-    "key": "G major"
+    "key": "G major",
+    "actStyle": false
   }
 }
 ```
 
 Each field is optional: `text` and `gameWas` together, `seconds`, `bpm` (30 to 300, `null` for none),
-and `key` (`null` for none).
+`key` (`null` for none) and `actStyle` (only ever `false`: the act's style is left out of this loop).
+
+#### `music/style.json`
+
+The words every track is made from, the studio's own: `game` for the whole game, and `acts`, the
+words added for each act's loops, by part id. Both are optional.
+
+```json
+{
+  "game": "small folk group: lute, recorder, hand drum, warm and close",
+  "acts": { "act1": "homely and unhurried, late-day warmth" }
+}
+```
 
 #### `images/edits.json`
 
@@ -704,13 +718,14 @@ What `inputs` holds is each kind's own, and so is what else an entry records.
 #### The music lock
 
 `music/lock.json`. `inputs` holds `text`, `kind` (`loop` or `stinger`), `seconds`, `bpm` and `key`
-(`null` for none). An entry also records `list`: the part whose list the track came from, or
+(`null` for none), and `style`, the style words the take was made with (`game` and `act`, either
+empty; absent for a take made without a style). An entry also records `list`: the part whose list the track came from, or
 `shared` for a stinger. Beside them are `fp`, `model`, `seed`, `take` and `at`.
 
 <!-- prettier-ignore -->
 ```json
 {
- "village-lane": {"fp":"1f0a6c9be4d27a35","model":"balanced","seed":41,"list":"act1","take":3,"inputs":{"text":"recorder and fiddle, a bright morning walk","kind":"loop","seconds":60,"bpm":90,"key":"G major"},"at":"2026-11-04T09:41:12.004Z"}
+ "village-lane": {"fp":"1f0a6c9be4d27a35","model":"balanced","seed":41,"list":"act1","take":3,"inputs":{"text":"recorder and fiddle, a bright morning walk","kind":"loop","seconds":60,"bpm":90,"key":"G major","style":{"game":"small folk group","act":"homely and unhurried"}},"at":"2026-11-04T09:41:12.004Z"}
 }
 ```
 

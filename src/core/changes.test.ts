@@ -159,17 +159,19 @@ describe('the music files in the changes', () => {
       { path: 'tts/act1/music.json', change: 'modified' },
       { path: 'tts/stingers.json', change: 'new' },
       { path: 'content-studio/music/edits.json', change: 'modified' },
+      { path: 'content-studio/music/style.json', change: 'new' },
       { path: 'content-studio/music/lock.json', change: 'modified' },
       { path: 'web/audio/music/manifest.json', change: 'modified' },
       { path: 'web/audio/music/a.mp3', change: 'new' },
       { path: 'web/audio/music/b.mp3', change: 'modified' },
       { path: 'web/audio/music/notes.txt', change: 'new' },
     ])
-    expect(groups.total).toBe(7)
+    expect(groups.total).toBe(8)
     expect(groups.music?.files.map((f) => [f.path, f.role])).toEqual([
       ['tts/act1/music.json', 'list'],
       ['tts/stingers.json', 'list'],
       ['content-studio/music/edits.json', 'briefs'],
+      ['content-studio/music/style.json', 'style'],
       ['content-studio/music/lock.json', 'lock'],
       ['web/audio/music/manifest.json', 'manifest'],
     ])

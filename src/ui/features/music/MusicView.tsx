@@ -22,6 +22,7 @@ import { REFRESH_BLOCKED_BY_TAKES, type Noun } from '../../musicMakeAllText'
 import { showingAttentionText } from '../../status'
 import { DoneStat } from '../../components/DoneStat'
 import { MakeAllPanel } from './MakeAllPanel'
+import { MusicStylePage } from './MusicStylePage'
 import { NoMusic } from './NoMusic'
 import { OrphansPanel } from './OrphansPanel'
 import { TrackView } from './TrackView'
@@ -45,6 +46,7 @@ const STATUS_CHIP: Record<TrackStatus, string> = {
 /** A Music page: an act's loops or the stingers, or how to set Music up when the project has none. */
 export function MusicView({ summary, route }: { summary: ProjectSummary; route: MusicRoute }) {
   if (!summary.music) return <NoMusic />
+  if (route.page === 'style') return <MusicStylePage music={summary.music} />
   const list = listFor(summary.music.lists, route)
   if (!list) return <NoMusic />
   const found = route.page === 'track' ? trackFor(summary.music.lists, route.track) : undefined

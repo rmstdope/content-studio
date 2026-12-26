@@ -22,6 +22,7 @@ import {
 } from './images'
 import { BriefsSchema, TrackSchema } from './music'
 import { MusicLockSchema, MusicManifestSchema } from './musicChoose'
+import { MusicStyleSchema } from './musicStyle'
 import { ProjectSchema } from './project'
 import {
   CastSchema,
@@ -137,6 +138,7 @@ const FILES: Record<string, Documented> = {
   'the cast': edits(CastSchema, '`narration/cast.json`'),
   'the narration edits': edits(NarrationEditsSchema, '`narration/<part>.edits.json`'),
   'the music edits': edits(BriefsSchema, '`music/edits.json`'),
+  'the music style': edits(MusicStyleSchema, '`music/style.json`'),
   'the images edits': edits(ImageEditsSchema, '`images/edits.json`'),
   'the effects edits': edits(EffectOverridesSchema, '`effects/edits.json`'),
   'the narration lock': lock(LockSchema, 'The narration lock'),

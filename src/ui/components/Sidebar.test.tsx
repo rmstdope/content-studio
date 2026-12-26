@@ -501,6 +501,13 @@ describe('folding the sidebar', () => {
     expect(pills(music.container).map((p) => [p.text, p.current, p.dot])).toEqual([
       ['Act 1', false, 'some'],
       ['Stingers', true, 'all'],
+      ['Style', false, null],
+    ])
+    const style = render({ view: 'music', page: 'style' })
+    expect(pills(style.container).map((p) => [p.text, p.current])).toEqual([
+      ['Act 1', false],
+      ['Stingers', false],
+      ['Style', true],
     ])
     const narration = render({ view: 'part', part: 'act1' }, [
       [['narration-progress', undefined], { ok: true, parts: { act1: { ok: 12, lines: 12 } } }],

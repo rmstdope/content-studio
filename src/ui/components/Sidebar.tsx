@@ -167,7 +167,10 @@ export function Sidebar({
         </a>
         {open === 'music' &&
           summary.music?.lists.map((list) => {
-            const current = route.view === 'music' && listFor(summary.music!.lists, route) === list
+            const current =
+              route.view === 'music' &&
+              route.page !== 'style' &&
+              listFor(summary.music!.lists, route) === list
             return (
               <a
                 key={`${list.kind}:${list.id}`}
@@ -191,6 +194,15 @@ export function Sidebar({
               </a>
             )
           })}
+        {open === 'music' && summary.music && (
+          <a
+            className="nav-item music-subnav"
+            href={routeHref({ view: 'music', page: 'style' })}
+            aria-current={route.view === 'music' && route.page === 'style' ? 'page' : undefined}
+          >
+            <span className="grow">Style</span>
+          </a>
+        )}
         <a
           className="nav-item nav-workspace"
           href={routeHref({ view: 'images', page: null })}
@@ -397,7 +409,7 @@ function railActs(
   }
   if (open === 'music' && summary.music) {
     const lists = summary.music.lists
-    return lists.map((list) => {
+    const pills = lists.map((list): RailAct => {
       const done = list.state === 'ok' ? tracksDone(list.tracks) : null
       const index = lists.filter((l) => l.kind === 'act').indexOf(list)
       return {
@@ -409,10 +421,18 @@ function railActs(
             ? { view: 'music', page: 'stingers' }
             : { view: 'music', page: 'act', part: list.id },
         ),
-        current: route.view === 'music' && listFor(lists, route) === list,
+        current: route.view === 'music' && route.page !== 'style' && listFor(lists, route) === list,
         dot: done ? railDot(done.done, done.total) : undefined,
       }
     })
+    const style: RailAct = {
+      key: 'style',
+      label: 'Style',
+      tip: 'Style',
+      href: routeHref({ view: 'music', page: 'style' }),
+      current: route.view === 'music' && route.page === 'style',
+    }
+    return [...pills, style]
   }
   if (open === 'images' && summary.images) {
     const images = summary.images

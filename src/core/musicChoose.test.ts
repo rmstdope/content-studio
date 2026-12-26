@@ -270,3 +270,56 @@ describe('tracksDone', () => {
     expect(tracksDone(tracks)).toEqual({ done: 1, total: 3, needs: ['b', 'c'] })
   })
 })
+
+describe('the style a take was made from', () => {
+  const made: TakeInputs = { ...inputs, style: { game: 'folk', act: 'homely' } }
+  const chosen = entry({ inputs: made })
+
+  it('is a change of the music style, the act’s style, or both', () => {
+    const now = (game: string, act: string) => ({ ...inputs, style: { game, act } })
+    expect(changedFields(chosen, made)).toEqual([])
+    expect(changedFields(chosen, now('brass', 'homely'))).toEqual(['style'])
+    expect(changedFields(chosen, now('folk', ''))).toEqual(['act style'])
+    expect(changedFields(chosen, inputs)).toEqual(['style', 'act style'])
+  })
+
+  it('marks a take made before any style once there is one, and none while there is none', () => {
+    expect(changedFields(entry(), inputs)).toEqual([])
+    expect(changedFields(entry(), made)).toEqual(['style', 'act style'])
+  })
+
+  it('is not compared while the style cannot be read', () => {
+    expect(changedFields(chosen, inputs, false)).toEqual([])
+  })
+
+  it('can be accepted', () => {
+    expect(acceptable(['style', 'act style'])).toBe(true)
+    expect(acceptable(['length', 'style'])).toBe(false)
+  })
+
+  it('names the act and says none where there were no words', () => {
+    const changes = trackChanges(entry(), made, 'Act I')
+    expect(piecesText(changedPieces(changes))).toBe(
+      "Changed since its take was chosen: the music style, none → “folk”, and Act I's style, none → “homely”.",
+    )
+    expect(changedAdvice(['style', 'act style'], changes)).toBe(
+      "The game plays the chosen take until you choose another. Make more takes to hear the new music style and Act I's style, or Accept to count the chosen take as up to date.",
+    )
+  })
+
+  it('says to hear it without when words were only taken away', () => {
+    const now = { ...inputs, style: { game: 'folk', act: '' } }
+    const changes = trackChanges(chosen, now, 'Act I')
+    expect(piecesText(changedPieces(changes))).toBe(
+      "Changed since its take was chosen: Act I's style, “homely” → none.",
+    )
+    expect(changedAdvice(['act style'], changes)).toBe(
+      'The game plays the chosen take until you choose another. Make more takes to hear it without, or Accept to count the chosen take as up to date.',
+    )
+  })
+
+  it('is kept in the lock', () => {
+    const lock = { walk: chosen }
+    expect(MusicLockSchema.parse(JSON.parse(formatMusicLock(lock)))).toEqual(lock)
+  })
+})

@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 
 /**
  * The Music pages: none chosen (the first list), an act's loops, the stingers (either only those
- * that need attention, with `show`), or one track.
+ * that need attention, with `show`), the Style page, or one track.
  */
 export type MusicRoute =
   | { view: 'music'; page: null }
   | { view: 'music'; page: 'act'; part: string; show?: 'attention' }
   | { view: 'music'; page: 'stingers'; show?: 'attention' }
+  | { view: 'music'; page: 'style' }
   | { view: 'music'; page: 'track'; track: string }
 
 /**
@@ -56,7 +57,7 @@ export type Route =
 
 /**
  * The route in a location hash: `#/parts/act1`, `#/parts/act1/lines` (either with `?language=sv`), `#/characters`,
- * `#/characters/mira`, `#/characters/mira/audition` (these two too with `?language=sv`), `#/changes`, `#/spending`, `#/setup`, `#/settings` (with `?section=music`, the card to go to; `#/setup` and `#/characters` take a `?section=` too, the panel to go to), `#/music`, `#/music/parts/act1`, `#/music/stingers` (these two with `?show=attention`), `#/music/tracks/victory`, `#/images`, `#/images/parts/act1` (with `?show=attention`), `#/images/style`, `#/images/items/silver-stag-inn` (with `?from=act1`, the act it was opened from), `#/effects` (with `?show=attention`), `#/effects/items/door-creak`, `#/scenes`, `#/scenes/parts/act1` (with `?scene=act1-general-store`, the open scene), `#/walk`, `#/walk/parts/act1` (with `?place=` the open place and `&language=`); anything else is the
+ * `#/characters/mira`, `#/characters/mira/audition` (these two too with `?language=sv`), `#/changes`, `#/spending`, `#/setup`, `#/settings` (with `?section=music`, the card to go to; `#/setup` and `#/characters` take a `?section=` too, the panel to go to), `#/music`, `#/music/parts/act1`, `#/music/stingers` (these two with `?show=attention`), `#/music/style`, `#/music/tracks/victory`, `#/images`, `#/images/parts/act1` (with `?show=attention`), `#/images/style`, `#/images/items/silver-stag-inn` (with `?from=act1`, the act it was opened from), `#/effects` (with `?show=attention`), `#/effects/items/door-creak`, `#/scenes`, `#/scenes/parts/act1` (with `?scene=act1-general-store`, the open scene), `#/walk`, `#/walk/parts/act1` (with `?place=` the open place and `&language=`); anything else is the
  * default part.
  */
 export function parseRoute(hash: string): Route {
@@ -86,6 +87,7 @@ export function parseRoute(hash: string): Route {
     if (second === 'tracks' && third) {
       return { view: 'music', page: 'track', track: decodeURIComponent(third) }
     }
+    if (second === 'style') return { view: 'music', page: 'style' }
     return second === 'stingers'
       ? { view: 'music', page: 'stingers', ...show }
       : { view: 'music', page: null }
@@ -162,7 +164,9 @@ export function routeHref(route: Route): string {
       ? `#/music/parts/${encodeURIComponent(route.part)}${show}`
       : route.page === 'stingers'
         ? `#/music/stingers${show}`
-        : '#/music'
+        : route.page === 'style'
+          ? '#/music/style'
+          : '#/music'
   }
   if (route.view === 'effects') {
     return route.page === 'effect'

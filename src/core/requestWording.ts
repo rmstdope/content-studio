@@ -5,6 +5,7 @@
 
 import type { EffectModelId } from './effectModels'
 import type { MusicFamily } from './musicModels'
+import type { StyleWords } from './musicStyle'
 
 /** What a track's request is worded from. */
 export interface WordedTrack {
@@ -12,6 +13,8 @@ export interface WordedTrack {
   kind: 'loop' | 'stinger'
   bpm: number | null
   key: string | null
+  /** The music style's words for this track; absent without a style. */
+  style?: StyleWords
 }
 
 /**
@@ -26,23 +29,33 @@ function bare(brief: string): string {
 }
 
 /** The prompt (or, for ACE-Step, the caption) a music model is asked with. */
-export function musicPrompt(family: MusicFamily, { brief, kind, bpm, key }: WordedTrack): string {
+export function musicPrompt(
+  family: MusicFamily,
+  { brief, kind, bpm, key, style }: WordedTrack,
+): string {
   const stinger = kind === 'stinger'
+  // The act's words, then the game's, as an image's prompt has them.
+  const styled = [style?.act, style?.game].flatMap((words) => (words ? [bare(words)] : []))
   switch (family) {
     // ACE-Step takes tempo and key as fields of their own, and its guide keeps them out of here.
     case 'acestep':
-      return `instrumental video game ${stinger ? 'stinger' : 'soundtrack'}, ${bare(brief)}`
+      return [
+        `instrumental video game ${stinger ? 'stinger' : 'soundtrack'}`,
+        bare(brief),
+        ...styled,
+      ].join(', ')
     case 'stable-audio':
       return [
         'Soundtrack',
         `instrumental video game ${stinger ? 'stinger' : 'music'}`,
         bare(brief),
+        ...styled,
         ...(key ? [key] : []),
         ...(bpm ? [`${bpm} BPM`] : []),
       ].join(', ')
     // Not tested (the free plan has no Music API): the brief as before, with its tempo and key added.
     case 'elevenlabs':
-      return [brief, ...(bpm ? [`${bpm} BPM`] : []), ...(key ? [key] : [])].join(', ')
+      return [brief, ...styled, ...(bpm ? [`${bpm} BPM`] : []), ...(key ? [key] : [])].join(', ')
   }
 }
 

@@ -184,8 +184,12 @@ export function makeLikeLabel(count: number): string {
 }
 
 /** The line in the choices for a take made before the brief or description changed. */
-export function earlierLikeLine(n: number, words: 'brief' | 'description'): string {
-  return `Take ${n} was made from an earlier ${words}. These follow the ${words} as it is now.`
+export function earlierLikeLine(
+  n: number,
+  words: 'brief' | 'description' | 'style' | 'brief and style',
+): string {
+  const follow = words === 'brief and style' ? 'as they are now' : 'as it is now'
+  return `Take ${n} was made from an earlier ${words}. These follow the ${words} ${follow}.`
 }
 
 /** The heading of the box for a take that could not be made from another. */

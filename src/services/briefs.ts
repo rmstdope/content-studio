@@ -2,6 +2,7 @@ import { dirname } from 'node:path'
 import {
   BriefsSchema,
   MAX_STINGER_SECONDS,
+  applyActStyle,
   applyBriefChange,
   formatBriefs,
   keepMineBrief,
@@ -75,6 +76,30 @@ async function save(
   const stale = new Set(await dropStale(projectFile, root, project.music, summary!, changed))
   const next = Object.fromEntries(Object.entries(changed).filter(([key]) => !stale.has(key)))
   return saveBriefs(root, file, next)
+}
+
+/**
+ * Saves whether a loop takes its act's style; the choice is the studio's own, kept even while the
+ * act adds none. Null for a track that is not a listed loop.
+ */
+export function setTrackActStyle(
+  projectFile: string,
+  id: string,
+  on: boolean,
+): Promise<BriefChangeResult> {
+  return serial.run(projectFile, async () => {
+    const opened = await openProject(projectFile)
+    if (!opened.ok) return opened
+    const root = dirname(projectFile)
+    const summary = await readMusic(root, opened.project, [])
+    const found = trackFor(summary?.lists ?? [], id)
+    if (!found || found.list.kind !== 'act') return null
+    const problems: Problem[] = []
+    const briefs = await readResource(root, MUSIC_EDITS_FILE, BriefsSchema, problems)
+    if (briefs === 'invalid') return { ok: false, problems }
+    const next = applyActStyle(briefs === 'missing' ? {} : briefs, id, on)
+    return saveBriefs(root, MUSIC_EDITS_FILE, next)
+  })
 }
 
 /** Writes the briefs file, a refused write answered as its problem. */

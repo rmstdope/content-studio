@@ -8,6 +8,7 @@ import {
   type MusicModelId,
 } from './musicModels'
 import { FadesSchema, type Fades } from './fades'
+import { StyleWordsSchema } from './musicStyle'
 import { CLOSENESS, LikeSchema, type LikeView } from './moreLike'
 import { alignedLoopCut } from './musicBeat'
 import { MeasureSchema, type MeasureView } from './musicMeasure'
@@ -197,8 +198,10 @@ export interface TakeView {
   seed?: number
   /** The waveform's bars, 0 to 1. */
   peaks: number[]
-  /** Made from a brief, length, tempo or key the track no longer has. */
+  /** Made from a brief, length, tempo, key or style the track no longer has. */
   earlier: boolean
+  /** With `earlier`: the style changed, alone or with the rest; absent when only the rest did. */
+  earlierOf?: 'style' | 'both'
   /** The music model that made it, as a line: "Balanced · XL turbo · 4B". */
   model: string
   /** That model's id; absent for one the studio does not know. */
@@ -276,6 +279,8 @@ export const TakeInputsSchema = z.object({
   seconds: z.number(),
   bpm: z.number().nullable(),
   key: z.string().nullable(),
+  /** The style words it was made from; absent for a take made without a style. */
+  style: StyleWordsSchema.optional(),
 })
 
 /** What a take was made from. */

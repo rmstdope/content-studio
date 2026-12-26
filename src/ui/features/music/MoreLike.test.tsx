@@ -201,6 +201,17 @@ describe('More like this… on a track’s take', () => {
     expect(menu.querySelector('option[value="short"]')!.textContent).toContain('this one is 1:32')
   })
 
+  it('says a take was made from an earlier style, or brief and style', async () => {
+    for (const [earlierOf, line] of [
+      ['style', 'an earlier style. These follow the style as it is now.'],
+      ['both', 'an earlier brief and style. These follow the brief and style as they are now.'],
+    ] as const) {
+      const { buttons, click, text } = render({ takes: [take(3, { earlier: true, earlierOf })] })
+      await click(buttons('More like this…')[0]!)
+      expect(text()).toContain(`Take 3 was made from ${line}`)
+    }
+  })
+
   it('is off while takes are being made, and when no model here can start from a take', () => {
     const busy = render({
       takes: [take(1)],

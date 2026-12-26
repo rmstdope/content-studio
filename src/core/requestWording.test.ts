@@ -61,3 +61,25 @@ describe('effectPrompt', () => {
     expect(effectPrompt('open-1', 'a door creaks')).toBe('a door creaks, high-quality sound effect')
   })
 })
+
+describe('musicPrompt with a style', () => {
+  const styled = { ...track, style: { game: 'small folk group.', act: 'homely, no vocals' } }
+
+  it('follows the brief with the act’s words, then the game’s', () => {
+    expect(musicPrompt('acestep', styled)).toBe(
+      'instrumental video game soundtrack, warm lute by a fire, homely, small folk group',
+    )
+    expect(musicPrompt('stable-audio', styled)).toBe(
+      'Soundtrack, instrumental video game music, warm lute by a fire, homely, small folk group, D major, 84 BPM',
+    )
+    expect(musicPrompt('elevenlabs', styled)).toBe(
+      'warm lute by a fire, homely, small folk group, 84 BPM, D major',
+    )
+  })
+
+  it('leaves out words that are not there', () => {
+    expect(musicPrompt('acestep', { ...track, style: { game: 'folk', act: '' } })).toBe(
+      'instrumental video game soundtrack, warm lute by a fire, folk',
+    )
+  })
+})

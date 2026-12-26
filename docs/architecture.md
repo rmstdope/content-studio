@@ -53,7 +53,7 @@ retroquest/                      ← user runs `content-studio` here
 ├── content-studio/              ← the studio folder: its .gitignore (written at start if missing) keeps cache/ out
 │   └── cache/                   ← tool state: takes (narration's and music's), auditions, ruled-out voices, what was heard, settings
 │   └── narration/               ← cast.json (the cast), act1.edits.json (an act's cues), act1.lock.json (what its clips were made from)
-│   └── music/                   ← edits.json (the studio's changes to the tracks), lock.json (the chosen take of each track)
+│   └── music/                   ← edits.json (the studio's changes to the tracks), style.json (the music style), lock.json (the chosen take of each track)
 │   └── images/                  ← edits.json (the style and the studio's changes to the images), lock.json (the chosen take of each image)
 │   └── effects/                 ← edits.json (the studio's rewordings of the sound effects), lock.json (the chosen take of each effect)
 │   └── scenes/                  ← act1.lock.json (the loudness each of an act's scenes was last measured at)
@@ -958,7 +958,8 @@ The spike's findings are in §12, decision 5.
 **Files.** The music files' format is in [docs/project-files.md](project-files.md): the `music`
 section of the project file (`from.part` for each act's loops, `from.shared` for the stingers, each
 optional with at least one, `model`, `clips`, `manifest`), the track lists, the studio's edits
-(`content-studio/music/edits.json`) and lock (`content-studio/music/lock.json`), and the manifest.
+(`content-studio/music/edits.json`), style (`content-studio/music/style.json`) and lock
+(`content-studio/music/lock.json`), and the manifest.
 This section says how the studio uses them. An act's pages exist only with `from.part`, the
 Stingers page only with `from.shared`. The number of takes and the output settings are fixed in the
 code until a project needs another value. `model` (Balanced when absent) is the music model new
@@ -999,12 +1000,13 @@ the game's text are never changed, and neither is any file or lock: only the req
 model is worded for it. ACE-Step is asked for `instrumental video game soundtrack, <brief>` (a
 stinger: `stinger`), with tempo and key in their own fields; Stable Audio Open for `Soundtrack,
 instrumental video game music, <brief>, <key>, <bpm> BPM`; each without a closing full stop or a
-", no vocals" clause (every model is told it is instrumental another way). Eleven Music and
-Small SFX are asked as before: the brief with `, 84 BPM, D major` added, and the description as
+", no vocals" clause (every model is told it is instrumental another way). A track's style words (the act's, then the game's) follow the brief in all three music prompts.
+Eleven Music and
+Small SFX are otherwise asked as before: the brief with `, 84 BPM, D major` added, and the description as
 written.
 
 **Edits** (`content-studio/music/edits.json`, read and written by the studio): what the studio
-changed of a track's brief, length, tempo and key, `{ id: { text?, gameWas?, seconds?, bpm?, key? } }`,
+changed of a track's brief, length, tempo and key, `{ id: { text?, gameWas?, seconds?, bpm?, key?, actStyle? } }`,
 like a line's cue over a character's style; `null` for `bpm` or `key` means none, over the game's. A
 field changed on the track's page is saved as the field is left and marked "changed here"; "use the
 game's", or a value typed back to the game's, removes it again. A reworded brief is saved as `text`
@@ -1015,6 +1017,33 @@ brief now, **Use the game's** (the studio's brief goes) and **Keep mine** (`POST
 its list shows "game's changed" beside the brief, as sound effects and images do. The game's lists
 are never written. Validated like every resource and written through `writeOrRefuse`, one track per
 line in id order.
+
+**Style** (as-19zl; `core/musicStyle.ts`, `services/musicStyle.ts`,
+`ui/features/music/MusicStylePage.tsx`; screens `docs/ui/as-19zl-states.html` and
+`as-19zl-track-states.html`). The tracks of a game, and of an act, share words as its images share a
+style: one text for the whole game and an addition per act, in `content-studio/music/style.json`,
+the studio's own and never a game file. A file of its own, since the edits file is keyed by track
+id. A loop is made from the game's words and its act's (its own `actStyle: false` in the edits
+leaves the act's out), a stinger from the game's only; the brief is never changed. They are worded
+into the request after the brief, the act's before the game's (`musicPrompt`).
+
+A take and a lock entry record the words used (`inputs.style: { game, act }`, absent for none), so a
+track whose chosen take was made from other words is "changed since chosen", with no style written
+marking nothing, and putting the old words back taking the marks away. The take fingerprint holds the
+words only when there are any, so no fingerprint from before the style changes. A take is tagged
+"earlier style" (or "earlier brief and style"). While the style file cannot be read, nothing is
+compared for the style and takes are made from the brief alone (and so are marked once it can).
+
+The **Style page** (`#/music/style`, "Style" in the sidebar and the rail after Stingers, no count)
+saves a box as it is left (`PUT /api/music/style`). Above the boxes it counts the tracks older than
+the style by list, and **Accept all** asks in place, then `POST /api/music/style/accept { tracks }`
+counts them as made in the style: only `inputs.style` changes, so a brief, length, tempo or key that
+changed too stays marked. A track's page shows the words added, with the act's tick
+(`PUT /api/music/tracks/:id/act-style`), and its Accept settles the style with the rest.
+
+A box holds at most 2000 characters. ACE-Step documents its caption as under 512 characters and
+cuts its text input at 256 tokens, so a long brief with long style words can lose the end of the
+request (tempo and key first, then the game's words). Not heard in the studio; keep the style short.
 
 **Pages.** The sidebar lists a workspace's acts only while one of its pages is open (Narration's
 acts the same way); on Setup and the project pages both are folded. Each act shows how far it is,

@@ -8,6 +8,7 @@ import { WAIT_FOR_CHANGE } from '../../musicTakesText'
 import { off } from '../../off'
 import { fieldTag, fieldText, parseField } from '../../musicText'
 import type { SaveWordsNow } from '../images/WordsField'
+import { StyleAdded } from './StyleAdded'
 
 /** The change that puts a field back to the game's value. */
 function gameChange(field: BriefField, game: TrackRow['game']): BriefChange {
@@ -24,17 +25,21 @@ function gameChange(field: BriefField, game: TrackRow['game']): BriefChange {
 export function BriefPanel({
   track,
   kind,
+  actName = '',
   saveNow,
 }: {
   track: TrackRow
   kind: MusicListSummary['kind']
+  /** The short name of the track's act, for the tick that adds its style. */
+  actName?: string
   /** Filled with the way to see every field saved. */
   saveNow?: Ref<SaveWordsNow>
 }) {
   const [saved, setSaved] = useState(false)
   const fieldSaves = useRef(new Map<BriefField, SaveWordsNow>())
+  const tickSave = useRef<SaveWordsNow>(null)
   useImperativeHandle(saveNow, () => () => {
-    const saving = [...fieldSaves.current.values()]
+    const saving = [...fieldSaves.current.values(), () => tickSave.current?.() ?? null]
       .map((saveField) => saveField())
       .filter((result) => result !== null)
     if (!saving.length) return null
@@ -68,6 +73,13 @@ export function BriefPanel({
       </div>
       {track.gameChanged && <GameChanged track={track} />}
       {field('brief', 'What it should sound like', { multiline: true })}
+      <StyleAdded
+        track={track}
+        actName={actName}
+        onSaved={() => setSaved(true)}
+        onEdit={() => setSaved(false)}
+        saveNow={tickSave}
+      />
       <div className="music-brief-grid">
         <div className="brief-field">
           <span className="label">Kind</span>

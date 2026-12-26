@@ -29,6 +29,10 @@ export function WordsField({
   saveNow,
   inputRef,
   failTitle = 'Could not be saved',
+  errorLead = '',
+  placeholder,
+  minRows = 3,
+  maxLength,
 }: {
   label: string
   words: string
@@ -44,6 +48,12 @@ export function WordsField({
   inputRef?: Ref<HTMLTextAreaElement>
   /** The heading over the problems a failed save reports. */
   failTitle?: string
+  /** Said before the reason of a save that did not reach the file. */
+  errorLead?: string
+  placeholder?: string
+  /** The rows of an empty box; it grows with its text. */
+  minRows?: number
+  maxLength?: number
 }) {
   const id = useId()
   const [draft, setDraft] = useState<string | null>(null)
@@ -102,7 +112,9 @@ export function WordsField({
         id={id}
         ref={inputRef}
         className="brief-input"
-        rows={Math.max(3, Math.ceil(text.length / 70))}
+        rows={Math.max(minRows, Math.ceil(text.length / 70))}
+        placeholder={placeholder}
+        maxLength={maxLength}
         value={text}
         onChange={(e) => {
           onEdit()
@@ -114,7 +126,12 @@ export function WordsField({
       {save.data && !save.data.ok && 'problems' in save.data && (
         <Problems title={failTitle} problems={save.data.problems} />
       )}
-      {save.isError && <span className="adopt-error">{save.error.message}</span>}
+      {save.isError && (
+        <span className="adopt-error">
+          {errorLead}
+          {save.error.message}
+        </span>
+      )}
     </div>
   )
 }

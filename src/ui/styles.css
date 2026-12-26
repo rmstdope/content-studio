@@ -3259,6 +3259,59 @@ button.cue-chip[aria-expanded='true'] {
 .brief-panel-head h2 {
   margin: 0;
 }
+/* The music style: an act's title beside its box, above it where there is no room. */
+.style-act-row .brief-field {
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) minmax(0, 1fr);
+  align-items: start;
+}
+.style-act-row .brief-field > :not(.brief-field-head) {
+  grid-column: 2;
+}
+.style-act-row .brief-field > .brief-input {
+  grid-row: 1;
+}
+@container panel (max-width: 560px) {
+  .style-act-row .brief-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .style-act-row .brief-field > :not(.brief-field-head) {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+.style-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.style-counts a,
+.warnbox > a {
+  color: inherit;
+}
+/* Where there is no room, the link to the Style page goes under its label. */
+@container panel (max-width: 560px) {
+  .style-added .brief-field-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+.style-words {
+  margin: 0;
+  color: var(--text-soft);
+}
+.style-tick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 8px;
+  align-items: center;
+}
+.style-tick > :last-child {
+  grid-column: 2;
+}
+.style-off {
+  text-decoration: line-through;
+}
 .saved {
   font-size: 12px;
   color: var(--ok-ink);

@@ -21,6 +21,7 @@ import {
   refusedSentence,
 } from '../../test/helpers'
 import { setTrackBrief } from './briefs'
+import { setMusicStyle } from './musicStyle'
 import { createSerial } from './serial'
 import { choices } from './musicClips'
 import type { MusicGenerator, MusicReady, MusicRequest } from './music'
@@ -2463,5 +2464,72 @@ describe('more takes like one of the takes (as-lijm)', () => {
       ok: false,
       message: 'Take 1 is no longer here, so this take cannot be made again.',
     })
+  })
+})
+
+describe('takes made with the music style', () => {
+  const styled = {
+    'content-studio/music/style.json': { game: 'folk', acts: { act1: 'homely' } },
+  }
+  async function view(made: ReturnType<typeof setup>, id: string) {
+    const found = await made.settled(id)
+    if (!found || !('ok' in found) || !found.ok) throw new Error('no view')
+    return found
+  }
+
+  it('asks for a loop with the game’s and the act’s words, a stinger with the game’s', async () => {
+    const made = setup(undefined, styled)
+    await made.takes.make(made.file, 'hall', { count: 1 })
+    await view(made, 'hall')
+    await made.takes.make(made.file, 'victory', { count: 1 })
+    await view(made, 'victory')
+    expect(made.requests.map((r) => r.style)).toEqual([
+      { game: 'folk', act: 'homely' },
+      { game: 'folk', act: '' },
+    ])
+    expect(made.requests[0]!.brief).toBe('warm lute')
+  })
+
+  it('says a take is from an earlier style, or brief and style, and keeps them in the lock', async () => {
+    const made = setup(undefined, styled)
+    await made.takes.make(made.file, 'hall', { count: 1 })
+    const first = (await view(made, 'hall')).takes[0]!
+    expect(first.earlier).toBe(false)
+    await made.takes.choose(made.file, 'hall', first.file)
+    const lock = () =>
+      JSON.parse(readFileSync(join(made.root, 'content-studio/music/lock.json'), 'utf8'))
+    expect(lock().hall.inputs.style).toEqual({ game: 'folk', act: 'homely' })
+
+    await setMusicStyle(made.file, null, 'brass')
+    expect((await view(made, 'hall')).takes[0]).toMatchObject({ earlier: true, earlierOf: 'style' })
+    await setTrackBrief(made.file, 'hall', { brief: 'a drum' })
+    expect((await view(made, 'hall')).takes[0]).toMatchObject({ earlier: true, earlierOf: 'both' })
+
+    expect(await made.takes.accept(made.file, 'hall')).toEqual({ ok: true })
+    expect(lock().hall.inputs.style).toEqual({ game: 'brass', act: 'homely' })
+  })
+
+  it('makes takes from the brief alone while the style cannot be read, and marks them later', async () => {
+    const made = setup(undefined, { 'content-studio/music/style.json': '{' })
+    await made.takes.make(made.file, 'hall', { count: 1 })
+    expect((await view(made, 'hall')).takes[0]!.earlier).toBe(false)
+    expect(made.requests[0]!.style).toBeUndefined()
+    writeFileSync(join(made.root, 'content-studio/music/style.json'), '{"game":"folk"}')
+    expect((await view(made, 'hall')).takes[0]).toMatchObject({ earlierOf: 'style' })
+  })
+})
+
+describe('accepting while the music style cannot be read', () => {
+  it('keeps the style words the chosen take was made with', async () => {
+    const made = setup(undefined, { 'content-studio/music/style.json': { game: 'folk' } })
+    await made.takes.make(made.file, 'hall', { count: 1 })
+    const view = await made.settled('hall')
+    if (!view || !('ok' in view) || !view.ok) throw new Error('no view')
+    await made.takes.choose(made.file, 'hall', view.takes[0]!.file)
+    writeFileSync(join(made.root, 'content-studio/music/style.json'), '{')
+    await setTrackBrief(made.file, 'hall', { brief: 'a drum' })
+    expect(await made.takes.accept(made.file, 'hall')).toEqual({ ok: true })
+    const lock = JSON.parse(readFileSync(join(made.root, 'content-studio/music/lock.json'), 'utf8'))
+    expect(lock.hall.inputs).toMatchObject({ text: 'a drum', style: { game: 'folk', act: '' } })
   })
 })

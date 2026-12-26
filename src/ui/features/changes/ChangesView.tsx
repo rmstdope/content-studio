@@ -28,6 +28,7 @@ const ROLE: Record<FileRole | MusicFileRole | ImagesFileRole, string> = {
   manifest: 'Manifest',
   list: 'Tracks from the game',
   briefs: 'Briefs',
+  style: 'Style',
   images: 'Images from the game',
   edits: 'Style and words written here',
 }

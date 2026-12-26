@@ -830,6 +830,9 @@ export const MUSIC_DIR = `${STUDIO_DIR}/music`
 /** The studio's changes to the game's tracks, by track id. */
 export const MUSIC_EDITS_FILE = `${MUSIC_DIR}/edits.json`
 
+/** The words every track is made from, the studio's own. */
+export const MUSIC_STYLE_FILE = `${MUSIC_DIR}/style.json`
+
 /** The chosen take of each track, and what it was made from. */
 export const MUSIC_LOCK_FILE = `${MUSIC_DIR}/lock.json`
 
