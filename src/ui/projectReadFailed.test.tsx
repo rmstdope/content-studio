@@ -64,10 +64,30 @@ describe('an open project that can no longer be read', () => {
     expect(container.textContent).toContain('web/public/music: permission denied')
     expect(container.querySelector('.shell')).not.toBeNull()
 
-    later = async () => Response.json(loaded)
-    await act(() => client.invalidateQueries({ queryKey: ['project'] }))
-    await settle()
+    /** The window comes back and the next read of the project answers as `answer` does. */
+    const readAgain = async (answer: () => Promise<Response>) => {
+      later = answer
+      await act(() => client.invalidateQueries({ queryKey: ['project'] }))
+      await settle()
+    }
+    const good = async () => Response.json(loaded)
+    await readAgain(good)
     expect(container.textContent).not.toContain(said)
+
+    // A stopped studio is said where an action or a read fails, not here.
+    await readAgain(() => Promise.reject(new TypeError('Failed to fetch')))
+    expect(container.textContent).not.toContain(said)
+
+    await readAgain(async () => new Response('', { status: 500 }))
+    expect(container.textContent).toContain('/api/project answered 500')
+
+    // The same on the page that says the project file needs fixing.
+    await readAgain(async () =>
+      Response.json({ ok: false, file: 'content-studio.json', problems: [] }),
+    )
+    await readAgain(async () => new Response('', { status: 500 }))
+    expect(container.textContent).toContain('The project file needs fixing')
+    expect(container.textContent).toContain(said)
     act(() => root.unmount())
   })
 })
