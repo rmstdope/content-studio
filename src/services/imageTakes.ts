@@ -264,7 +264,11 @@ export interface ImageTakes {
    * (as-325c) or the picture is a JPEG (as-lnbi). Null for an image not listed, a bad number or a
    * take not brought.
    */
-  gameFile(projectFile: string, id: string, name: string): Promise<string | Uint8Array | Blob | null>
+  gameFile(
+    projectFile: string,
+    id: string,
+    name: string,
+  ): Promise<string | Uint8Array | Blob | null>
   /** The path of a take's picture, or null for an image not listed or a name that is not a take's number. */
   takeFile(projectFile: string, id: string, name: string): Promise<string | null>
   /** The picture the game shows now: the chosen one, else the game's own file, else null. */

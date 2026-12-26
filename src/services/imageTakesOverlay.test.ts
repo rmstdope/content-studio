@@ -8,6 +8,7 @@ import { readImages } from './imageLists'
 import { createImageTakes } from './imageTakes'
 import type { ImageGenerator } from './images'
 import { fakePng } from './imagesFake'
+import { gameJpeg } from './jpeg'
 import { decodePng, encodeTransparentPng } from './png'
 import { createSerial } from './serial'
 import { createFakeUpscaler } from './upscalerFake'
@@ -385,5 +386,43 @@ describe('an icon', () => {
     expect((await s.row('icon')).laidOn?.needsLaying).toBe(true)
     expect(await s.takes.layOn(s.file, { old: false })).toEqual({ ok: true, laid: 1 })
     expect(s.pixel('web/images/icon.png', 0, 0)).toEqual([77, 115, 54])
+  })
+})
+
+describe('a disc on a picture the game names with a JPEG name (as-lnbi)', () => {
+  const jpegIcon = JSON.stringify([header, { ...icon, file: 'steam/library/icon.jpg' }])
+  const served = async (s: ReturnType<typeof setup>) => {
+    const shown = await s.takes.gameFile(s.file, 'icon', '1')
+    if (!(shown instanceof Blob)) throw new Error('not a blob')
+    return new Uint8Array(await shown.arrayBuffer())
+  }
+  const written = (s: ReturnType<typeof setup>) =>
+    new Uint8Array(readFileSync(join(s.root, 'web/images/icon.jpg')))
+
+  it('is in the JPEG served before choosing and in the one written', async () => {
+    const s = setup()
+    writeFileSync(join(s.root, 'tts/act1/images.json'), jpegIcon)
+    await s.made('icon')
+    const shown = await served(s)
+    expect(await s.takes.choose(s.file, 'icon', 1)).toEqual({ ok: true })
+    expect(written(s)).toEqual(shown)
+    const bare = await gameJpeg(
+      new Uint8Array(
+        readFileSync(join(s.root, 'content-studio/cache/image-takes/icon/1.game.png')),
+      ),
+    )
+    // Not the painting alone: the disc is under the squeeze.
+    expect(written(s)).not.toEqual(bare)
+  })
+
+  it('is laid again when the chosen take is chosen again after the rename', async () => {
+    const s = setup()
+    await s.made('icon')
+    await s.takes.choose(s.file, 'icon', 1)
+    writeFileSync(join(s.root, 'tts/act1/images.json'), jpegIcon)
+    expect(await s.takes.choose(s.file, 'icon', 1)).toEqual({ ok: true })
+    expect(written(s)).toEqual(await served(s))
+    expect(s.json(MANIFEST).icon.file).toBe('icon.jpg')
+    expect(s.json(LOCK).icon.laid).toEqual({ disc: { colour: '#2f5488' } })
   })
 })
