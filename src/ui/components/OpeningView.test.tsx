@@ -1,4 +1,5 @@
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { unregisterDom } from '../../../test/dom'
 import { heldClock } from '../../../test/heldClock'
@@ -123,11 +124,20 @@ describe('the opening checklist', () => {
       '!failedImages2 of 4 actsThe images of Act III could not be loaded: permission denied, a.json',
     )
     expect(container.querySelector('[role="alert"]')).not.toBeNull()
+    // The file is set apart from the words, as the mockup draws it (as-pxd0).
+    expect(container.querySelector('[role="alert"] code')?.textContent).toBe('a.json')
     const button = container.querySelector('button')!
     expect(button.textContent).toBe('Try again')
     expect(document.activeElement).toBe(button)
     await act(async () => button.click())
     expect(retried).toBe(1)
+  })
+})
+
+describe('the failed file (as-pxd0)', () => {
+  it('is set in the monospace font the studio uses for paths', () => {
+    const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8')
+    expect(/\n\.opening-why code \{([^}]*)\}/.exec(css)?.[1]).toContain('font-family: var(--mono);')
   })
 })
 

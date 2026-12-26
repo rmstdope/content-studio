@@ -48,6 +48,9 @@ export function OpeningView({
   })
   const shown = failed || !quiet
   const current = opening.steps[opening.current]
+  const why = failureText(opening)
+  // The sentence ends with the file, when one is known, and it is set as a path.
+  const file = opening.failed?.file
   return (
     <div className="center-page">
       {/* There before the checklist, so that its first step is announced too. */}
@@ -84,7 +87,8 @@ export function OpeningView({
                     <span className="opening-count">{count}</span>
                     {row === 'failed' && (
                       <p className="opening-why" role="alert">
-                        {failureText(opening)}
+                        {file ? why.slice(0, -file.length) : why}
+                        {file && <code>{file}</code>}
                       </p>
                     )}
                   </li>
