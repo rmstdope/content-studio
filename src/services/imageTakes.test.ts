@@ -2397,6 +2397,32 @@ describe('a game version that cannot be written', () => {
     return s
   }
 
+  it.skipIf(!canRefuseWrites)(
+    'does not name the game on choose for a picture of a list of no act (as-6v26)',
+    async () => {
+      const s = setup(undefined, {
+        'content-studio.json': projectJson({
+          images: {
+            ...images,
+            from: { ...images.from, lists: [{ id: 'steam', title: 'Steam', file: 'steam.json' }] },
+          },
+        }),
+        'tts/act1/images.json': [],
+        'steam.json': [inn],
+      })
+      await s.takes.make(s.file, 'inn', { count: 1 })
+      await s.settled('inn')
+      writeStyle(s.root, { ...STYLE, palette: next })
+      const { answer } = await refusingWrites(join(s.root, dirname(GAME)), () =>
+        s.takes.choose(s.file, 'inn', 1),
+      )
+      expect(answer).toEqual({
+        ok: false,
+        message: `Take 1 could not be finished: ${refusedSentence(GAME)}.`,
+      })
+    },
+  )
+
   it.skipIf(!canRefuseWrites)('is answered by the one sentence and logged on choose', async () => {
     const s = await oldLook()
     const { answer, logged } = await refusingWrites(join(s.root, dirname(GAME)), () =>

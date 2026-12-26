@@ -2125,6 +2125,11 @@ describe('a list of no act (as-pann)', () => {
     const show = (over: object) =>
       render(picture, summary({ steam: [header] }), {}, null, false, {}, (client) => {
         client.setQueryData(['image-takes', 'steam-header'], noTakes)
+        client.setQueryData(['image-notices', 'steam/steam-header'], {
+          lookNotice: { count: 1, takesOnly: 0, changed: ['the style'] },
+          upscaleNotice: null,
+          run: null,
+        })
         client.setQueryData(['image-fine-tunes', 'steam-header'], {
           ok: true,
           picture: { kind: 'take', n: 1, width: 920, height: 430 },
@@ -2143,6 +2148,9 @@ describe('a list of no act (as-pann)', () => {
     expect(text(line.querySelector('.notice-text span'))).toContain('Making it the listed size.')
     expect(text(putting.querySelector('[data-put-said]'))).toBe('Choosing Fine-tune 2…')
     expect(button(putting, 'Make 4 takes').getAttribute('data-why')).toBe(
+      'Fine-tune 2 is being chosen. Wait for it to finish.',
+    )
+    expect(button(putting, 'Bring all to the new look').getAttribute('data-why')).toBe(
       'Fine-tune 2 is being chosen. Wait for it to finish.',
     )
     const failed = show({ useFailed: { n: 2, reason: 'No memory', base: 0 } })

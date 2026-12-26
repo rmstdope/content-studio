@@ -1236,6 +1236,7 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     )
     const going = made.tunes.use(made.file, 'inn', 1)
     const message = 'Fine-tune 1 is being chosen. Wait for it to finish.'
+    expect(made.tunes.puttingAny(made.file)).toEqual({ id: 'inn', n: 1 })
     expect(await made.tunes.use(made.file, 'inn', 2)).toEqual({ ok: false, message })
     expect(await made.tunes.make(made.file, 'inn', { count: 1, words: 'y', area: null })).toEqual({
       ok: false,

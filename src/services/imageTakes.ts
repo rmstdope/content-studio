@@ -438,8 +438,9 @@ export function createImageTakes({
     const root = dirname(projectFile)
     if (!project.images) return null
     const summary = await readImages(root, project, [], undefined, entry && { id, entry })
-    const row = summary?.acts.flatMap((act) => act.rows).find((r) => r.id === id)
-    if (!row) return null
+    const act = summary?.acts.find((a) => a.rows.some((r) => r.id === id))
+    const row = act?.rows.find((r) => r.id === id)
+    if (!act || !row) return null
     const style = await readStyleLook(root)
     return {
       projectFile,
@@ -448,6 +449,8 @@ export function createImageTakes({
       id,
       config: project.images,
       row,
+      /** The image is of a list of no act: nothing said of choosing it names the game. */
+      ownList: act.ownList,
       key: `${projectFile}\0${id}`,
       board: `${IMAGE_BOARD_DIR}/${id}.json`,
     }
@@ -1492,6 +1495,8 @@ export function createImageTakes({
     async choose(projectFile, id, n) {
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return found
+      const notChosen = (why: string) =>
+        `Take ${n} could not be ${found.ownList ? 'finished' : "brought to the game's look"}: ${why}`
       return engine.inTurn(found.projectFile, found.id, async (): Promise<ImageTakesAnswer> => {
         const board = await readBoard(found)
         if ('ok' in board) return board
@@ -1509,9 +1514,8 @@ export function createImageTakes({
         const png =
           stored ??
           (await renderGame(found, n, take).catch(
-            refusalAnswer(
-              'bringing the take to the look failed',
-              (sentence) => `Take ${n} could not be brought to the game's look: ${sentence}.`,
+            refusalAnswer('bringing the take to the look failed', (sentence) =>
+              notChosen(`${sentence}.`),
             ),
           ))
         if ('ok' in png) return png
@@ -1521,7 +1525,7 @@ export function createImageTakes({
             message:
               png.error === 'missing'
                 ? 'That take’s picture is gone, so it cannot be chosen.'
-                : `Take ${n} could not be brought to the game's look: ${png.error}`,
+                : notChosen(png.error),
           }
         }
         // Whatever stops the take before it is published, it and its patches are put back.
@@ -1552,7 +1556,7 @@ export function createImageTakes({
             const why = said === 'missing' ? "the take's picture is missing" : said
             return await putBack({
               ok: false as const,
-              message: `Take ${n} could not be brought to the game's look: ${why.replace(/\.$/, '')}.`,
+              message: notChosen(`${why.replace(/\.$/, '')}.`),
             })
           }
           const answer = await publish(found, png, (previous) =>

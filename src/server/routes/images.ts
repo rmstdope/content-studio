@@ -43,12 +43,12 @@ import {
 /** The images routes. */
 export function imagesRoutes(c: RouteContext) {
   const { fromOwnPage, guard, imageFineTunes, imagePatches, imageTakes, projectFile } = c
-  /** Why a change to the image waits, while a fine-tune is being put in the game; else null. */
+  /** The refusal while fine-tune `n` is being put in on the image. */
   const waits = async (id: string, n: number) => {
     const message = await imageFineTunes.refusal(projectFile, id, n)
     return { ok: false as const, message, problems: [{ path: '', message }] }
   }
-  // Null at once when nothing is being put in, so a change starts without a wait in between.
+  /** Why a change to the image waits; null at once when nothing is being put in, so it starts without a wait. */
   const imageWaits = (id: string) => {
     const n = imageFineTunes.putting(projectFile, id)
     return n === null ? null : waits(id, n)
