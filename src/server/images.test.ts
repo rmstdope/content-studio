@@ -1074,6 +1074,8 @@ describe('the images routes while a fine-tune is put in the game (as-bypv)', () 
       ['PUT', '/inn/zoom', { zoom: null }],
       ['POST', '/bring-all'],
       ['POST', '/lettering', { old: true }],
+      ['POST', '/inn/place', {}],
+      ['POST', '/lists/steam/move'],
     ]
     for (const [method, path, body] of changes) {
       const answer = await send(method, path, body)
@@ -1132,5 +1134,78 @@ describe('refreshing a list of no part (as-pann)', () => {
     const answer = await refresh('steam')
     expect(answer.status).toBe(200)
     expect(await answer.json()).toMatchObject({ ok: true, images: 1 })
+  })
+})
+
+describe('where a list’s pictures are saved (as-rr9a)', () => {
+  const art = { title: 'Header', text: 'art', width: 9, height: 9 }
+  const root = tempRepo({
+    'content-studio.json': projectJson({
+      images: {
+        from: {
+          part: 'tts/{part}/images.json',
+          lists: [{ id: 'steam', title: 'Steam', file: 'tts/steam.json' }],
+        },
+        clips: 'pictures',
+        manifest: 'pictures/manifest.json',
+      },
+    }),
+    'tts/steam.json': [
+      { ...art, id: 'header', saveTo: 'steam/header.png' },
+      { ...art, id: 'wrong', title: 'Wrong', saveTo: '../out.png' },
+    ],
+    'steam/header.png': '\x89PNG by hand',
+    'content-studio/narration/cast.json': { speakers: {} },
+  })
+  const studio = startServer({
+    meter: null,
+    matcher: null,
+    projectFile: join(root, 'content-studio.json'),
+    port: 0,
+    fish,
+    encode,
+    transcriber: null,
+  })
+  afterAll(() => studio.stop(true))
+  const post = (path: string, body: object = {}, origin = studio.url.origin) =>
+    fetch(new URL(`/api/images/${path}`, studio.url), {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+
+  it('serves the file that would be replaced', async () => {
+    const answer = await fetch(new URL('/api/images/header/in-the-way', studio.url))
+    expect(answer.status).toBe(200)
+    expect(await answer.text()).toContain('by hand')
+    expect((await fetch(new URL('/api/images/none/in-the-way', studio.url))).status).toBe(404)
+  })
+
+  it('moves and places from the studio’s own page only', async () => {
+    expect((await post('lists/steam/move', {}, 'https://evil.example')).status).toBe(403)
+    expect((await post('header/place', {}, 'https://evil.example')).status).toBe(403)
+    expect((await post('lists/itch/move')).status).toBe(404)
+    expect(await (await post('lists/steam/move')).json()).toEqual({
+      ok: true,
+      moved: 0,
+      blocked: [],
+    })
+    expect(await (await post('header/place')).json()).toEqual({
+      ok: false,
+      message: 'No take is chosen for this image.',
+    })
+    expect((await post('header/place', { replace: 'yes' })).status).toBe(400)
+  })
+
+  it('copies and fine-tunes nothing for a picture that cannot be saved', async () => {
+    const message =
+      "Wrong is to be saved outside the game's own folder (../out.png). Fix it in the game, then Refresh from the game."
+    for (const [path, body] of [
+      ['wrong/copy', { from: 'header' }],
+      ['wrong/fine-tunes', { words: 'warmer', count: 1, area: null }],
+      ['wrong/takes', { count: 1 }],
+    ] as const) {
+      expect(await (await post(path, body)).json()).toEqual({ ok: false, message })
+    }
   })
 })

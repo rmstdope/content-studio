@@ -336,6 +336,7 @@ An image (`images.from.part`):
     "width": 320,
     "height": 200,
     "file": "web/public/images/inn.png",
+    "saveTo": "steam/store/header.png",
     "patches": [
       { "id": "bread-taken", "title": "Bread taken", "text": "Remove the bread from the table" },
       {
@@ -374,6 +375,12 @@ An image (`images.from.part`):
 ```
 
 `width` and `height` are the picture the game shows, in pixels. `file` is optional, as for tracks.
+
+`saveTo` is optional and read only for an image of a list of no part (`images.from.lists`): the
+`.png` file, from the game's folder, that a chosen take is saved as, instead of with the pictures
+the game shows. Folders that are missing are made. A place outside the game's folder, one two
+images share, one that is not a `.png`, or one in `content-studio/`, `.git/` or on the images
+manifest, means that image cannot be made or chosen until the game fixes it.
 
 `patches` is optional (absent or `[]` means the image needs none): the small changes the game lays
 over the image when it needs them, in the game's order. Each has an `id` (a slug, used once in the
@@ -764,8 +771,10 @@ empty; absent for a take made without a style). An entry also records `list`: th
 
 #### The images lock
 
-`images/lock.json`. An entry is `model`, `seed`, `take`, `inputs` and `at`; it has no `fp`, since
-the inputs are compared as they are. `inputs` holds:
+`images/lock.json`. An entry is `model`, `seed`, `take`, `inputs`, `at` and, for an image of a list
+of no part, `saved`; it has no `fp`, since the inputs are compared as they are. `saved` is what the
+studio wrote: `file`, the path from the game's folder, and `sha`, the SHA-256 of its bytes (a file
+there with other bytes is not the studio's, and is asked about before it is replaced). `inputs` holds:
 
 - `text`, `width` and `height`: the words and the size the take is for.
 - `style`: `look`, `keepOut` and `part`, the words the take was made with, `part` being the part's
@@ -779,16 +788,20 @@ the inputs are compared as they are. `inputs` holds:
 Beside `inputs` is `laid`, what the written picture carries over the take, absent when nothing was
 laid on it: `{ "lettering": { file, x, y, width, height, version } }`, the box it was laid in and a
 hash of the lettering file (`version`), or `{ "disc": { "colour" } }`. `unwritten: true` marks a
-take that was chosen but never written into the game, because its lettering was not usable. A chosen
+take that was chosen but never written into the game, because its lettering was not usable. With
+it, `replaces: { file, sha }` is a file the user agreed the waiting take may replace, as it was
+then. A chosen
 picture that is `unwritten`, or asks for the lettering and has no `laid.lettering`, is waiting.
 
 <!-- prettier-ignore -->
 ```json
 {
+ "store-capsule": {"model":"klein","seed":4,"take":2,"inputs":{"text":"The inn at dusk.","width":920,"height":430},"unwritten":true,"replaces":{"file":"steam/store/capsule.png","sha":"5d41402abc4b2a76"}},
  "store-header": {"model":"klein","seed":9,"take":1,"inputs":{"text":"A hooded figure holds a child in the rain.","width":920,"height":430},"laid":{"lettering":{"file":"steam/lettering.png","x":0.04,"y":0.25,"width":0.46,"height":0.5,"version":"9f2a11c3"}},"at":"2026-12-26T09:00:00.000Z"},
  "store-small": {"model":"klein","seed":4,"take":1,"inputs":{"text":"A hooded figure holds a child in the rain.","width":462,"height":174},"unwritten":true,"at":"2026-12-26T09:00:30.000Z"},
  "icon-first-word": {"model":"klein","seed":3,"take":1,"inputs":{"text":"A small ball of light above cupped hands.","width":256,"height":256},"laid":{"disc":{"colour":"#2f5488"}},"at":"2026-12-26T09:01:00.000Z"},
  "cellar-door": {"model":"klein","seed":7,"take":2,"inputs":{"text":"A heavy iron-banded door at the foot of a worn stair.","width":320,"height":200,"style":{"look":"Flat 16-colour pixel art","keepOut":"text, letters","part":null},"look":{"palette":["#0d0d1a","#1f1f3d"],"dithering":"patterned"}},"at":"2026-11-04T09:50:03.120Z"},
+ "header": {"model":"klein","seed":9,"take":3,"inputs":{"text":"The hooded figure and the child.","width":920,"height":430},"at":"2026-12-26T10:00:00.000Z","saved":{"file":"steam/store/header.png","sha":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}},
  "inn": {"model":"klein","seed":8,"take":1,"inputs":{"text":"A low timber inn at dusk.","width":320,"height":200,"look":{"colourDepth":"16-bit","dithering":"flat","width":640,"height":400,"edges":"cut"}},"at":"2026-11-04T09:52:47.001Z"}
 }
 ```

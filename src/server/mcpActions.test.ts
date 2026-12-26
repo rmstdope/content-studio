@@ -120,6 +120,8 @@ const ASKS_NOTHING = [
   'POST /api/images/lists/:id/refresh',
   'PUT /api/music/style',
   'PUT /api/music/tracks/:id/act-style',
+  // Moves files the studio saved; a file in the way is left alone.
+  'POST /api/images/lists/:id/move',
 ]
 
 describe('no clip is deleted through the MCP unconfirmed', () => {

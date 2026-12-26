@@ -16,6 +16,8 @@ export interface MakeAllImage {
   id: string
   title: string
   status: ImageStatus
+  /** A list of no act's picture that cannot be saved is left out. */
+  place?: { problem: string | null }
 }
 
 /** Why the takes are not made on Setup's image model. */
@@ -75,7 +77,8 @@ export function planImagesMakeAll({
   figures: Figures
 }): ImagesMakeAllPlan {
   if (rows.some((r) => r.status === 'unknown')) return { kind: 'lock-unread' }
-  const lacking = rows.filter((r) => r.status === 'none yet')
+  // A picture that cannot be saved is not made: it could not be chosen.
+  const lacking = rows.filter((r) => r.status === 'none yet' && !r.place?.problem)
   const busy = lacking.filter((r) => (making[r.id]?.takes ?? 0) > 0)
   const images = lacking.filter((r) => !busy.includes(r))
   if (!images.length) return { kind: 'all-chosen' }

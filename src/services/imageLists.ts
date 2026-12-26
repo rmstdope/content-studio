@@ -32,6 +32,8 @@ import {
   type Project,
 } from '../core/project'
 import { resolveInRoot } from '../core/paths'
+import { defaultPlace, wantedPlace } from '../core/imagePlaces'
+import { readPlaceDisk } from './placeDisk'
 import { readJson, readResource } from './files'
 import { trimOfTake } from './wornTrim'
 import { isCutKey } from '../core/imageLook'
@@ -405,6 +407,33 @@ export async function readImages(
   )
 }
 
+/** Where the pictures of lists of no act are to be saved and what is there; none without such a list. */
+async function readPlaces(
+  root: string,
+  images: NonNullable<Project['images']>,
+  lists: { ownList?: boolean; state: ImageListState }[],
+  chosen: LockRead<ChosenEntry>,
+) {
+  const own = lists.flatMap((list) =>
+    list.ownList && list.state.status === 'ok' ? list.state.images : [],
+  )
+  if (!own.length) return undefined
+  const manifest = await readResource(root, images.manifest, ImageManifestSchema, [])
+  const disk = await readPlaceDisk(
+    root,
+    own.flatMap((image) => {
+      const saved = chosen.read ? chosen.entries[image.id]?.saved?.file : undefined
+      return [
+        wantedPlace(images.clips, image),
+        defaultPlace(images.clips, image.id),
+        ...(saved === undefined ? [] : [saved]),
+      ]
+    }),
+  )
+  const listed = typeof manifest === 'string' ? [] : Object.keys(manifest)
+  return { clips: images.clips, manifest: images.manifest, listed, disk }
+}
+
 /** `readImages`, told which takes are being cut or kept while it reads. */
 async function summaryNow(
   root: string,
@@ -459,7 +488,9 @@ async function summaryNow(
   const upscalerMissing = ([2, 4] as const).filter((f) => missingUpscaler(upscalerDir, f) !== null)
   const takes = await readTakeLooks(root, listed, chosen, upscalerMissing, recuts)
   const now = asRecut(chosen, takes.chosenCut, recuts)
+  const places = await readPlaces(root, images, lists, now)
   const summary = summarizeImages({
+    ...(places && { places }),
     ...(await readPatchChoices(
       root,
       listed,
