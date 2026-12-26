@@ -59,7 +59,6 @@ import {
 } from '../takes'
 import type {
   AdoptResult,
-  LoadResult,
   PartProgress,
   PartResult,
   ProjectFailure,
