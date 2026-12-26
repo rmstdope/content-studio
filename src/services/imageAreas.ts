@@ -93,7 +93,7 @@ async function syncNow(
       }
       continue
     }
-    const patched = await withPatches(root, config.clips, entry, row).then(
+    const patched = await withPatches(root, config.clips, config.manifest, entry, row).then(
       (entry) => ({ ok: true as const, entry }),
       refusalFailed('saving a patch picture failed'),
     )
@@ -145,6 +145,7 @@ async function syncNow(
 async function withPatches<E extends Record<string, unknown>>(
   root: string,
   clips: string,
+  manifest: string,
   entry: E,
   row: Parameters<typeof patchesInGame>[0]['row'] & { chosen: Chosen },
 ): Promise<E> {
@@ -155,7 +156,7 @@ async function withPatches<E extends Record<string, unknown>>(
     ...((entry.patches ?? {}) as Record<string, ManifestPatch>),
   }
   for (const id of await setAsideOn({ root, row }, take)) delete patches[id]
-  const inGame = await patchesInGame({ root, clips, row }, take)
+  const inGame = await patchesInGame({ root, clips, manifest, row }, take)
   for (const [path, png] of inGame.pictures) await writeOrRefuse(root, path, png)
   Object.assign(patches, inGame.entries)
   const { patches: _old, ...others } = entry

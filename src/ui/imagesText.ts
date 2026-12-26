@@ -401,6 +401,11 @@ export function modelCaption(width: number, height: number, cropped: boolean): s
   return `${width} × ${height}${cropped ? ' · cropped to fit' : ''}`
 }
 
+/** The caption of the game's picture: its size, and that it is a JPEG when the game gets one (as-lnbi). */
+export function gameCaption(width: number, height: number, jpeg: boolean): string {
+  return `${width} × ${height}${jpeg ? ' · JPEG' : ''}`
+}
+
 /** What follows the size under a take's picture when it has a worn rim (as-ytjr): the game's picture, or the model's with the game's edge marked. */
 export function edgesCaption(
   state: 'cut' | 'kept',

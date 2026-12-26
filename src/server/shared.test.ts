@@ -12,6 +12,13 @@ describe('fileRoute', () => {
     expect(await response.text()).toContain('fileRoute')
   })
 
+  it('serves a picture its finder has made, as what it is (as-lnbi)', async () => {
+    const blob = new Blob(['jpeg'], { type: 'image/jpeg' })
+    const response = await fileRoute(guard, async () => blob)(request)
+    expect(response.headers.get('content-type')).toBe('image/jpeg')
+    expect(await response.text()).toBe('jpeg')
+  })
+
   it('answers 404 when the finder names none', async () => {
     expect((await fileRoute(guard, async () => null)(request)).status).toBe(404)
   })

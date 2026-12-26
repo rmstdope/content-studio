@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { lstat, readFile, realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, relative, sep } from 'node:path'
-import type { PlaceDisk } from '../core/imagePlaces'
+import { isJpegName, type PlaceDisk } from '../core/imagePlaces'
 import { resolveInRoot } from '../core/paths'
 
 /** The hash of a file's bytes, kept while its size and time stay the same. */
@@ -71,7 +71,7 @@ export async function staysInside(root: string, path: string): Promise<boolean> 
  * once links are followed, and not among the studio's or git's own files.
  */
 export async function mayTouch(root: string, path: string): Promise<boolean> {
-  if (!/\.png$/i.test(path)) return false
+  if (!/\.png$/i.test(path) && !isJpegName(path)) return false
   try {
     const top = relative(root, resolveInRoot(root, path)).split(sep)[0]!.toLowerCase()
     return top !== 'content-studio' && top !== '.git' && (await staysInside(root, path))

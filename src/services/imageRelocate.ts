@@ -1,9 +1,10 @@
 import { readFile, rm } from 'node:fs/promises'
 import { formatImageLock, type ImageLock } from '../core/images'
-import { defaultPlace, samePlace } from '../core/imagePlaces'
+import { defaultPlace, isJpegName, samePlace } from '../core/imagePlaces'
 import type { ImageManifest } from '../core/imageTakes'
 import { resolveInRoot } from '../core/paths'
 import { refusalSentence, writeOrRefuse, writeTogether, WriteRefused } from './files'
+import { asNamed } from './jpeg'
 import { mayTouch, shaAt, shaOf, staysInside } from './placeDisk'
 import { IMAGES_LOCK_FILE } from '../core/project'
 
@@ -67,10 +68,14 @@ export function forgetWrittenOver(
   const written = (file: string) => files.some((other) => samePlace(other, file))
   for (const id of new Set([...Object.keys(lock), ...Object.keys(manifest)])) {
     if (writers.has(id)) continue
-    const listedAs = manifest[id] && written(`${defaultPlace(clips, id)}`)
+    // Its file among the game's pictures: the one the manifest names, else of either kind (as-lnbi).
+    const listedAs = manifest[id] && written(`${clips}/${String(manifest[id].file)}`)
+    const atHome = manifest[id]
+      ? listedAs
+      : written(defaultPlace(clips, id)) || written(defaultPlace(clips, id, true))
     const saved = lock[id]?.saved?.file
     if (lock[id]?.unwritten && !saved && !manifest[id]) continue
-    if (saved ? written(saved) : written(defaultPlace(clips, id))) delete lock[id]
+    if (saved ? written(saved) : atHome) delete lock[id]
     if (listedAs) delete manifest[id]
   }
 }
@@ -113,15 +118,19 @@ export async function movePictures(
   try {
     for (const move of moves) {
       // Read before anything is written, so pictures that swap places keep their own bytes.
-      const png = new Uint8Array(await readFile(resolveInRoot(root, move.from)))
-      writes.push([move.to, png])
-      moved.set(move.from, shaOf(png))
+      const was = new Uint8Array(await readFile(resolveInRoot(root, move.from)))
+      // A new name of the other kind gets the picture in that kind (as-lnbi).
+      const picture = await asNamed(was, move.to)
+      writes.push([move.to, picture])
+      moved.set(move.from, shaOf(was))
       // The record of what the studio wrote goes along: a file edited since is still asked about.
-      const sha = lock[move.id]!.saved?.sha ?? shaOf(png)
+      const recorded = lock[move.id]!.saved?.sha
+      const sha = recorded === undefined || recorded === shaOf(was) ? shaOf(picture) : recorded
       lock[move.id] = { ...lock[move.id]!, saved: { file: move.to, sha } }
       if (samePlace(move.to, move.home)) {
         const { width, height } = move
-        manifest[move.id] = { file: `${move.id}.png`, width, height }
+        const kind = isJpegName(move.to) ? 'jpg' : 'png'
+        manifest[move.id] = { file: `${move.id}.${kind}`, width, height }
       } else delete manifest[move.id]
     }
   } catch (error) {

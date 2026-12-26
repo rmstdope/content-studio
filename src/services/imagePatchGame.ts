@@ -12,7 +12,9 @@ import {
   type Stackable,
 } from '../core/imagePatches'
 import { cropPixels, type Pixels } from '../core/imagePixels'
-import type { ImageRow, ManifestPatch } from '../core/images'
+import { gameClipName, type ImageRow, type ManifestPatch } from '../core/images'
+import { isJpegName } from '../core/imagePlaces'
+import { ImageManifestSchema } from '../core/imageTakes'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, type Problem } from '../core/project'
 import { readResource, writeOrRefuse } from './files'
@@ -215,6 +217,34 @@ export async function renderPatchGame(
 export const sameSize = (a: LookSize, b: LookSize) => a.width === b.width && a.height === b.height
 
 /**
+ * Where the game's picture of an image is in the clips folder: the one the manifest names, which
+ * may be in the format from before the game renamed it (as-lnbi), and no other, since a file of
+ * the other format left beside it is stale. A manifest naming neither leaves the one of either
+ * name that is there. A picture saved elsewhere (as-rr9a) is that file alone. Null when there is
+ * none.
+ */
+export async function clipOnDisk(
+  root: string,
+  clips: string,
+  manifest: string,
+  row: Pick<ImageRow, 'id' | 'gameFile' | 'place'>,
+): Promise<string | null> {
+  if (row.place?.saved) {
+    const path = resolveInRoot(root, row.place.saved)
+    return (await Bun.file(path).exists()) ? path : null
+  }
+  const read = await readResource(root, manifest, ImageManifestSchema, [])
+  const listed = typeof read === 'string' ? undefined : read[row.id]
+  const either = [`${row.id}.jpg`, `${row.id}.png`]
+  const named = either.find((name) => name === listed?.file)
+  for (const name of new Set(named ? [named] : [gameClipName(row), ...either])) {
+    const path = resolveInRoot(root, join(clips, name))
+    if (await Bun.file(path).exists()) return path
+  }
+  return null
+}
+
+/**
  * The size of the picture the game gets for an image, which its patches' pictures must have too
  * (as-k09m): that of `picture`, the one being written, else of the one in the clips folder, and
  * the listed size when the game has none. The listed size may be another until Bring all.
@@ -222,13 +252,20 @@ export const sameSize = (a: LookSize, b: LookSize) => a.width === b.width && a.h
 export async function gamePictureSize(
   root: string,
   clips: string,
-  row: Pick<ImageRow, 'id' | 'width' | 'height'>,
+  manifest: string,
+  row: Pick<ImageRow, 'id' | 'width' | 'height' | 'gameFile' | 'place'>,
   picture?: Uint8Array,
 ): Promise<LookSize> {
   if (picture) return pngSize(picture)
-  // Its header is enough: the picture itself is not needed.
   try {
-    const head = Bun.file(resolveInRoot(root, join(clips, `${row.id}.png`))).slice(0, 33)
+    const clip = await clipOnDisk(root, clips, manifest, row)
+    if (!clip) return { width: row.width, height: row.height }
+    if (isJpegName(clip)) {
+      const { width, height } = await new Bun.Image(clip).metadata()
+      return { width, height }
+    }
+    // A PNG's header is enough: the picture itself is not needed.
+    const head = Bun.file(clip).slice(0, 33)
     return pngSize(new Uint8Array(await head.arrayBuffer()))
   } catch {
     return { width: row.width, height: row.height }
@@ -300,16 +337,17 @@ export async function patchesInGame(
   image: {
     root: string
     clips: string
-    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height'>
+    manifest: string
+    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height' | 'gameFile' | 'place'>
   },
   base: number,
   { picture, maker = null }: { picture?: Uint8Array | null; maker?: PatchMaker | null } = {},
 ): Promise<{ entries: Record<string, ManifestPatch>; pictures: [string, Uint8Array][] }> {
-  const { root, clips, row } = image
+  const { root, clips, manifest, row } = image
   const entries: Record<string, ManifestPatch> = {}
   const pictures: [string, Uint8Array][] = []
   const boards = await boardsOf(root, row)
-  const size = await gamePictureSize(root, clips, row, picture ?? undefined)
+  const size = await gamePictureSize(root, clips, manifest, row, picture ?? undefined)
   for (const patch of [...row.patches].sort((a, b) => a.id.localeCompare(b.id))) {
     const board = boards[patch.id]
     if (!board) continue
@@ -427,18 +465,19 @@ export async function restack(
   image: {
     root: string
     clips: string
-    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height'>
+    manifest: string
+    row: Pick<ImageRow, 'id' | 'patches' | 'width' | 'height' | 'gameFile' | 'place'>
   },
   base: number,
   patch: string,
   board: PatchBoard,
   maker: PatchMaker | null,
 ): Promise<{ add: Record<string, ManifestPatch>; gone: string[] }> {
-  const { root, clips, row } = image
+  const { root, clips, manifest, row } = image
   const boards = { ...(await boardsOf(root, row)), [patch]: board }
   const add: Record<string, ManifestPatch> = {}
   const gone: string[] = []
-  const size = await gamePictureSize(root, clips, row)
+  const size = await gamePictureSize(root, clips, manifest, row)
   for (const on of row.patches) {
     const stack = stackOf(row.patches, on.id)
     if (!stack.ok || !stack.under.some((u) => u.id === patch)) continue

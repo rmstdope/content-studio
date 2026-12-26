@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import type { ImageRow } from '../../../core/images'
+import { isJpegPicture, type ImageRow } from '../../../core/images'
 import type { ImageTakeView } from '../../../core/imageTakes'
-import { modelCaption } from '../../imagesText'
+import { gameCaption, modelCaption } from '../../imagesText'
 import { NameSlot } from './LaidOn'
 import { GameEdge, TakeCaption, useEdgesPress } from './TakeEdges'
 
@@ -34,7 +34,7 @@ export function gameSource(
   const edges = take.edges?.state ?? ''
   const laid = row.laidOn ? JSON.stringify(row.laidOn) : ''
   const version = tag(
-    `${row.look.key ?? ''}${take.look}${edges}${row.looksOld}${laid}${take.n}/${saved}`,
+    `${row.look.key ?? ''}${take.look}${edges}${row.looksOld}${laid}${isJpegPicture(row)}${take.n}/${saved}`,
   )
   if (current) return `${base}/current?v=${version}`
   if (lookError || take.look === 'bringing' || take.look === 'missing') return null
@@ -166,7 +166,7 @@ export function TakePicture({
         edges={edges}
         showing="game"
         ownList={ownList}
-        text={src ? `${size.width} × ${size.height}` : ''}
+        text={src ? gameCaption(size.width, size.height, isJpegPicture(row)) : ''}
       />
     </div>
   )

@@ -7,7 +7,7 @@ import {
   type PatchArea,
   type PatchTakeView,
 } from '../../../core/imagePatches'
-import type { ImageRow, PatchRow } from '../../../core/images'
+import { isJpegPicture, type ImageRow, type PatchRow } from '../../../core/images'
 import { useChoosePatchTakeOfAny, useImageTakes, useMarkPatchTakeSeenOfAny } from '../../api'
 import { Confirm } from '../../components/Confirm'
 import { Overlay } from '../../components/Overlay'
@@ -394,7 +394,7 @@ export function PatchFullScreen({
             >
               <img
                 className="patch-take"
-                src={takeSource(row.id, take.n, game, view.lookKey, oldBase)}
+                src={takeSource(row.id, take.n, game, view.lookKey, oldBase, isJpegPicture(row))}
                 alt="The chosen take of the image"
                 draggable={false}
               />

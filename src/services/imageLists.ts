@@ -426,12 +426,17 @@ async function readPlaces(
       return [
         wantedPlace(images.clips, image),
         defaultPlace(images.clips, image.id),
+        defaultPlace(images.clips, image.id, true),
         ...(saved === undefined ? [] : [saved]),
       ]
     }),
   )
   const listed = typeof manifest === 'string' ? [] : Object.keys(manifest)
-  return { clips: images.clips, manifest: images.manifest, listed, disk }
+  const listedFiles =
+    typeof manifest === 'string'
+      ? {}
+      : Object.fromEntries(Object.entries(manifest).map(([id, entry]) => [id, String(entry.file)]))
+  return { clips: images.clips, manifest: images.manifest, listed, listedFiles, disk }
 }
 
 /** `readImages`, told which takes are being cut or kept while it reads. */

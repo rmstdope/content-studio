@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync
 import { dirname, join } from 'node:path'
 import { canRefuseWrites, projectJson, refusingWrites, tempRepo } from '../../test/helpers'
 import { readImages } from './imageLists'
+import { gameJpeg } from './jpeg'
 import { createImageTakes } from './imageTakes'
 import { fakePng } from './imagesFake'
 import { shaOf } from './placeDisk'
@@ -588,5 +589,95 @@ describe('a name laid on a picture with a place of its own (as-rr9a, as-325c)', 
       message: `Store header is to be saved over a lettering the game supplies (${FILE}). Fix it in the game, then Refresh from the game.`,
     })
     expect(s.bytes(FILE)).toBe(Buffer.from(name()).toString('base64'))
+  })
+})
+
+describe('a picture saved as a JPEG (as-lnbi)', () => {
+  const ICON = 'steam/library/icon.jpg'
+  const jpegOf = async (s: Awaited<ReturnType<typeof made>>, n: number) =>
+    Buffer.from(
+      await gameJpeg(
+        new Uint8Array(readFileSync(s.at(`content-studio/cache/image-takes/header/${n}.game.png`))),
+      ),
+    ).toString('base64')
+
+  it('writes a JPEG where saveTo names one, records it, shows it and takes it out', async () => {
+    const s = await made(listed(ICON, SMALL))
+    expect((await s.places()).header).toMatchObject({ file: ICON, problem: null })
+    expect(await s.takes.choose(s.file, 'header', 1)).toEqual({ ok: true })
+    expect(s.bytes(ICON)).toBe(await jpegOf(s, 1))
+    expect(s.json(LOCK).header.saved).toEqual({
+      file: ICON,
+      sha: shaOf(new Uint8Array(readFileSync(s.at(ICON)))),
+    })
+    expect(await s.takes.currentFile(s.file, 'header')).toBe(s.at(ICON))
+    // Its own file: another take asks nothing.
+    expect(await s.takes.choose(s.file, 'header', 2)).toEqual({ ok: true })
+    expect(s.bytes(ICON)).toBe(await jpegOf(s, 2))
+    expect(await s.takes.unchoose(s.file, 'header')).toEqual({ ok: true })
+    expect(existsSync(s.at(ICON))).toBe(false)
+  })
+
+  it('makes a JPEG of a chosen PNG moved to a JPEG name, and a PNG again moved back', async () => {
+    const s = await made()
+    await s.takes.choose(s.file, 'header', 1)
+    s.put(LIST, listed(ICON, SMALL))
+    expect(await s.takes.place(s.file, 'header')).toMatchObject({ ok: true })
+    expect(s.bytes(ICON)).toBe(await jpegOf(s, 1))
+    expect(existsSync(s.at(HEADER))).toBe(false)
+    expect((await s.places()).header).toMatchObject({ saved: ICON, old: false, occupied: null })
+    s.put(LIST, listed(HEADER, SMALL))
+    expect(await s.takes.place(s.file, 'header')).toMatchObject({ ok: true })
+    expect([...readFileSync(s.at(HEADER)).subarray(1, 4)]).toEqual([...Buffer.from('PNG')])
+    expect(existsSync(s.at(ICON))).toBe(false)
+  })
+
+  it('keeps it with the game’s pictures as <id>.jpg when it names no place of its own', async () => {
+    const list = listed().map((i) => ({ ...i, file: `steam/${i.id}.jpg` }))
+    const s = await made(list)
+    expect((await s.places()).header).toMatchObject({ file: 'web/images/header.jpg' })
+    expect(await s.takes.choose(s.file, 'header', 1)).toEqual({ ok: true })
+    expect(s.bytes('web/images/header.jpg')).toBe(await jpegOf(s, 1))
+    expect(s.json(MANIFEST).header.file).toBe('header.jpg')
+    expect((await s.places()).header).toMatchObject({ saved: 'web/images/header.jpg', old: false })
+    expect(await s.takes.unchoose(s.file, 'header')).toEqual({ ok: true })
+    expect(existsSync(s.at('web/images/header.jpg'))).toBe(false)
+  })
+
+  it('offers to move a PNG chosen before the game renamed it, and moves it as a JPEG', async () => {
+    const s = await made(listed())
+    await s.takes.choose(s.file, 'header', 1)
+    s.put(
+      LIST,
+      listed().map((i) => ({ ...i, file: `steam/${i.id}.jpg` })),
+    )
+    expect((await s.places()).header).toMatchObject({
+      saved: 'web/images/header.png',
+      old: true,
+      gone: false,
+    })
+    expect(await s.takes.place(s.file, 'header')).toMatchObject({ ok: true })
+    expect(s.bytes('web/images/header.jpg')).toBe(await jpegOf(s, 1))
+    expect(s.json(MANIFEST).header.file).toBe('header.jpg')
+    expect(existsSync(s.at('web/images/header.png'))).toBe(false)
+  })
+})
+
+describe('a JPEG written beside another picture of the same id (as-lnbi)', () => {
+  it('leaves the choice of the picture whose file it did not write over', async () => {
+    const s = await made(listed('web/images/inn.jpg', SMALL))
+    await s.takes.make(s.file, 'inn', { count: 1 })
+    for (let i = 0; ; i++) {
+      const view = await s.takes.view(s.file, 'inn')
+      if (view && 'takes' in view && view.takes.length === 1 && !view.making.length) {
+        if (!view.takes.some((t) => t.look === 'bringing')) break
+      }
+      if (i > 200) throw new Error('takes never finished')
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(await s.takes.choose(s.file, 'header', 1)).toEqual({ ok: true })
+    expect(s.json(LOCK).inn.take).toBe(1)
+    expect(s.json(MANIFEST).inn.file).toBe('inn.png')
   })
 })

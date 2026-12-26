@@ -404,14 +404,15 @@ export const fileRoute = (
   guard: (
     handler: (request: RouteRequest) => Response | Promise<Response>,
   ) => (request: RouteRequest) => Response | Promise<Response>,
-  find: (request: RouteRequest) => Promise<string | Uint8Array | null>,
+  find: (request: RouteRequest) => Promise<string | Uint8Array | Blob | null>,
 ) =>
   guard(async (request) => {
     const file = await find(request)
+    if (!file) return notFound()
     if (file instanceof Uint8Array) {
       return new Response(file as BodyInit, { headers: { 'content-type': 'image/png' } })
     }
-    return file ? new Response(Bun.file(file)) : notFound()
+    return new Response(typeof file === 'string' ? Bun.file(file) : file)
   })
 
 /** The answer for a request the studio refuses to serve. */

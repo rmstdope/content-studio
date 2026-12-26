@@ -29,6 +29,7 @@ import type { EditModelId, ImageModelId } from '../core/imageModels'
 import { ImageToolError, type ImageGenerator, type ImageReady, type ImageRequest } from './images'
 import { createImageHealth } from './imageHealth'
 import { decodePng, pngSize } from './png'
+import { gameJpeg } from './jpeg'
 import { fakePng } from './imagesFake'
 import { createSerial } from './serial'
 import { openProject } from './workspace'
@@ -2827,5 +2828,111 @@ describe('an effect’s spot when another take is chosen', () => {
     await s.choose(1)
     expect((await s.shown())!.spot).toEqual(spot)
     expect(s.inGame()[0].spot).toEqual(spot)
+  })
+})
+
+describe('choosing for a picture the game names with a JPEG name (as-lnbi)', () => {
+  const listed = [{ ...inn, file: 'steam/library/icon.JPG' }]
+  async function made(list: unknown = listed, pictures: Pictures = 'small') {
+    const s = setup(undefined, { 'tts/act1/images.json': list }, undefined, { pictures })
+    await s.takes.make(s.file, 'inn', { count: 2 })
+    await s.settled('inn')
+    const at = (path: string) => join(s.root, path)
+    const manifest = () => JSON.parse(s.read('web/images/manifest.json'))
+    return { ...s, at, manifest }
+  }
+  const jpegOf = async (path: string) => gameJpeg(new Uint8Array(readFileSync(path)))
+
+  it('writes <id>.jpg, the JPEG of the game’s version, and names it in the manifest', async () => {
+    const { takes, file, at, manifest, row } = await made()
+    expect(await takes.choose(file, 'inn', 2)).toEqual({ ok: true })
+    const written = new Uint8Array(readFileSync(at('web/images/inn.jpg')))
+    expect(written).toEqual(await jpegOf(at('content-studio/cache/image-takes/inn/2.game.png')))
+    expect(await new Bun.Image(written).metadata()).toMatchObject({ width: 320, height: 200 })
+    expect(existsSync(at('web/images/inn.png'))).toBe(false)
+    expect(manifest()).toEqual({ inn: { file: 'inn.jpg', width: 320, height: 200 } })
+    expect((await row()).status).toBe('chosen')
+    expect(await takes.currentFile(file, 'inn')).toBe(at('web/images/inn.jpg'))
+  })
+
+  it('shows a take’s game version as the JPEG the game would get', async () => {
+    const { takes, file, at } = await made()
+    const shown = await takes.gameFile(file, 'inn', '1')
+    if (!(shown instanceof Blob)) throw new Error('not a blob')
+    expect(shown.type).toBe('image/jpeg')
+    expect(new Uint8Array(await shown.arrayBuffer())).toEqual(
+      await jpegOf(at('content-studio/cache/image-takes/inn/1.game.png')),
+    )
+  })
+
+  it('takes the JPEG out on un-choose', async () => {
+    const { takes, file, at, manifest } = await made()
+    await takes.choose(file, 'inn', 1)
+    expect(await takes.unchoose(file, 'inn')).toEqual({ ok: true })
+    expect(existsSync(at('web/images/inn.jpg'))).toBe(false)
+    expect(manifest()).toEqual({})
+  })
+
+  it('leaves a PNG chosen before the game renamed it where it is until it is chosen again', async () => {
+    const s = await made([inn])
+    await s.takes.choose(s.file, 'inn', 1)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify(listed))
+    expect(await s.takes.currentFile(s.file, 'inn')).toBe(s.at('web/images/inn.png'))
+    await setImageEffects(s.file, 'inn', {})
+    expect(s.manifest().inn.file).toBe('inn.png')
+    expect(await s.takes.choose(s.file, 'inn', 2)).toEqual({ ok: true })
+    expect(s.manifest().inn.file).toBe('inn.jpg')
+    expect(await s.takes.currentFile(s.file, 'inn')).toBe(s.at('web/images/inn.jpg'))
+    // The old clip is the person's to delete.
+    expect(existsSync(s.at('web/images/inn.png'))).toBe(true)
+  })
+
+  it('takes out the picture the manifest names after a rename', async () => {
+    const s = await made([inn])
+    await s.takes.choose(s.file, 'inn', 1)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify(listed))
+    expect(await s.takes.unchoose(s.file, 'inn')).toEqual({ ok: true })
+    expect(existsSync(s.at('web/images/inn.png'))).toBe(false)
+  })
+
+  it('does not show the old PNG as the game’s copy when the JPEG has been deleted', async () => {
+    const s = await made([inn])
+    await s.takes.choose(s.file, 'inn', 1)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify(listed))
+    await s.takes.choose(s.file, 'inn', 2)
+    rmSync(s.at('web/images/inn.jpg'))
+    expect(await s.takes.currentFile(s.file, 'inn')).toBeNull()
+  })
+
+  it('writes the JPEG when the take already chosen is chosen again after the rename', async () => {
+    const s = await made([inn])
+    await s.takes.choose(s.file, 'inn', 1)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify(listed))
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    expect(s.manifest().inn.file).toBe('inn.jpg')
+    expect(await s.takes.currentFile(s.file, 'inn')).toBe(s.at('web/images/inn.jpg'))
+    expect((await s.row()).status).toBe('chosen')
+  })
+
+  it('shows the picture the manifest names when the old format is still beside it', async () => {
+    const s = await made([inn])
+    await s.takes.choose(s.file, 'inn', 1)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify(listed))
+    await s.takes.choose(s.file, 'inn', 2)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify([inn]))
+    expect(await s.takes.currentFile(s.file, 'inn')).toBe(s.at('web/images/inn.jpg'))
+  })
+
+  it('writes the JPEG when the image is brought for another of its takes', async () => {
+    const s = await made([inn])
+    await s.takes.choose(s.file, 'inn', 1)
+    writeFileSync(s.at('tts/act1/images.json'), JSON.stringify(listed))
+    // Take 2 is not brought to the look here, so the image is; the chosen take's look is current.
+    rmSync(s.at('content-studio/cache/image-takes/inn/2.game.png'))
+    expect(await s.takes.bringAll(s.file)).toEqual({ ok: true })
+    for (let i = 0; i < 400 && s.takes.lookRun(s.file)?.running; i++) await Bun.sleep(5)
+    expect(s.takes.lookRun(s.file)).toBeNull()
+    expect(existsSync(s.at('content-studio/cache/image-takes/inn/2.game.png'))).toBe(true)
+    expect(s.manifest().inn.file).toBe('inn.jpg')
   })
 })

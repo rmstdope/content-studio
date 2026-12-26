@@ -1533,6 +1533,30 @@ describe('what the game gets', () => {
     expect(caption(host)).toBe('1024 × 576')
   })
 
+  it('says the picture under a patch is a JPEG when the game names it one (as-lnbi)', async () => {
+    const { host } = await render(
+      [patchRow('a')],
+      one({ takes: [takeOf(1, { chosen: true })] }),
+      undefined,
+      { gameFile: { file: 'steam/icon.jpeg', exists: false } },
+    )
+    await open(host)
+    expect(caption(host)).toBe('512 × 288 · JPEG')
+    await act(async () => box(host).click())
+    expect(caption(host)).toBe('1024 × 576')
+  })
+
+  it('says no JPEG while the game’s version is not there to show (as-lnbi)', async () => {
+    const { host } = await render(
+      [patchRow('a')],
+      one({ takes: [takeOf(1, { look: 'bringing' })] }),
+      undefined,
+      { gameFile: { file: 'steam/icon.jpg', exists: false } },
+    )
+    await open(host)
+    expect(caption(host)).toBe('512 × 288')
+  })
+
   it('says the model’s picture is cropped to fit when it has another shape', async () => {
     const { host } = await render(
       [patchRow('a')],

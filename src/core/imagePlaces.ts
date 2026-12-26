@@ -3,8 +3,12 @@
  * else with the game's other pictures. Pure: what is on disk is told to it.
  */
 
-/** A picture's file when the game names none: with the game's other pictures. */
-export const defaultPlace = (clips: string, id: string) => `${tidy(clips)}/${id}.png`
+/** Whether a file name is a JPEG's, `.jpg` or `.jpeg` in any case (as-lnbi). */
+export const isJpegName = (file: string) => /\.jpe?g$/i.test(file)
+
+/** A picture's file when the game names none: with the game's other pictures, PNG or JPEG. */
+export const defaultPlace = (clips: string, id: string, jpeg = false) =>
+  `${tidy(clips)}/${id}.${jpeg ? 'jpg' : 'png'}`
 
 /** A path as written, with `/` and without `.`, empty and resolvable `..` segments. */
 function tidy(path: string): string {
@@ -20,9 +24,17 @@ function tidy(path: string): string {
 /** Whether two paths name one file, also on a disk that ignores case. */
 export const samePlace = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
-/** The file a picture is to be saved as. */
-export function wantedPlace(clips: string, image: { id: string; saveTo?: string }): string {
-  return image.saveTo === undefined ? defaultPlace(clips, image.id) : tidy(image.saveTo)
+/**
+ * The file a picture is to be saved as: `saveTo`, else its own among the game's pictures, a JPEG
+ * when the game's `file` for it is one.
+ */
+export function wantedPlace(
+  clips: string,
+  image: { id: string; saveTo?: string; file?: string },
+): string {
+  return image.saveTo === undefined
+    ? defaultPlace(clips, image.id, isJpegName(image.file ?? ''))
+    : tidy(image.saveTo)
 }
 
 /** A picture whose place is looked at; `listId` is its list of no act, null for an act's. */
@@ -31,6 +43,8 @@ export interface PlacedPicture {
   title: string
   listId: string | null
   saveTo?: string
+  /** The game's own picture of it, whose kind it is saved as when it names no `saveTo`. */
+  file?: string
 }
 
 const FIX = 'Fix it in the game, then Refresh from the game.'
@@ -50,7 +64,7 @@ function placeFault(
   if (top === 'content-studio' || top === '.git' || samePlace(file, tidy(manifest))) {
     return `${title} is to be saved where the studio keeps its own files (${saveTo}). ${FIX}`
   }
-  if (!/\.png$/i.test(file)) {
+  if (!/\.png$/i.test(file) && !isJpegName(file)) {
     return `${title} is to be saved in ${saveTo}, which is not a .png file. ${FIX}`
   }
   if (letterings.some((lettering) => samePlace(file, tidy(lettering)))) {
@@ -95,7 +109,11 @@ export function placeProblems(input: {
       say(picture, fault)
       continue
     }
-    const key = wantedPlace(input.clips, { id: picture.id, saveTo }).toLowerCase()
+    const key = wantedPlace(input.clips, {
+      id: picture.id,
+      saveTo,
+      file: picture.file,
+    }).toLowerCase()
     taken.set(key, [...(taken.get(key) ?? []), picture])
   }
   for (const group of taken.values()) {

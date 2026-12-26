@@ -2790,6 +2790,35 @@ describe('the Make tab’s picture in full screen (as-zz1t)', () => {
     )
   })
 
+  const jpeg = { width: 184, height: 184, gameFile: { file: 'steam/icon.jpg', exists: false } }
+
+  it('names a JPEG picture’s size and that it is a JPEG beside the take (as-lnbi)', async () => {
+    await show(view({ takes: [take(1, { chosen: true }), take(2)] }), jpeg)
+    const screen = await full()
+    expect(screen.name()).toBe('Take 2 · 184 × 184 · JPEG')
+    // The size is the one the Takes caption shows: the picture's own, once it has loaded.
+    const img = screen.overlay()!.querySelector('img')!
+    Object.defineProperty(img, 'naturalWidth', { value: 160 })
+    Object.defineProperty(img, 'naturalHeight', { value: 90 })
+    await act(async () => {
+      img.dispatchEvent(new Event('load'))
+    })
+    expect(screen.name()).toBe('Take 2 · 160 × 90 · JPEG')
+  })
+
+  it('names only the take where the model’s picture or no picture shows (as-lnbi)', async () => {
+    const s = await show(view({ takes: [take(1, { chosen: true }), take(2)] }), jpeg)
+    await s.click(s.container.querySelector<HTMLInputElement>('input[type="checkbox"]')!)
+    const screen = await full()
+    expect(screen.name()).toBe('Take 2')
+  })
+
+  it('names only the take while its game version is not there (as-lnbi)', async () => {
+    await show(view({ takes: [take(1, { chosen: true }), take(2, { look: 'bringing' })] }), jpeg)
+    const screen = await full()
+    expect(screen.name()).toBe('Take 2')
+  })
+
   it('does nothing, and does not list F, with no take to show', async () => {
     const s = await show(view(), { gameFile: { file: 'inn.png', exists: true } })
     const screen = await full()

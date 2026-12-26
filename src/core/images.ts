@@ -35,6 +35,7 @@ import { problemsFrom, type Problem } from './project'
 import {
   commonFolder,
   defaultPlace,
+  isJpegName,
   placeProblems,
   placeView,
   samePlace,
@@ -994,6 +995,29 @@ export function zoomForGame(zoom: SavedZoom | undefined): ImageManifestEntry['zo
   return zoom.on ? { seconds: zoom.seconds, percent: zoom.percent } : null
 }
 
+/** Whether the game names the image's picture with a JPEG name, so the studio writes it one (as-lnbi). */
+export function isJpegPicture(image: Pick<ImageRow, 'gameFile' | 'place'>): boolean {
+  // A picture of a list of no act goes by the file it is to be saved as, which `saveTo` may name.
+  return isJpegName(image.place?.file ?? image.gameFile?.file ?? '')
+}
+
+/** The name of the picture the game gets for an image, in the clips folder: `<id>.jpg` or `<id>.png`. */
+export function gameClipName(image: Pick<ImageRow, 'id' | 'gameFile' | 'place'>): string {
+  return `${image.id}.${isJpegPicture(image) ? 'jpg' : 'png'}`
+}
+
+/**
+ * The picture a manifest entry already names, when it is one the studio writes for the image: a
+ * game that renamed it since keeps the old one until a picture is written again.
+ */
+export function listedClipName(
+  entry: { file?: unknown } | undefined,
+  image: Pick<ImageRow, 'id' | 'gameFile' | 'place'>,
+): string {
+  const listed = entry?.file
+  return listed === `${image.id}.png` || listed === `${image.id}.jpg` ? listed : gameClipName(image)
+}
+
 /** One patch of an image as the game's manifest lists it. */
 export interface ManifestPatch {
   file: string
@@ -1833,6 +1857,8 @@ export interface ImagesInput {
     manifest: string
     /** The ids the images manifest has an entry for. */
     listed: readonly string[]
+    /** The file each of those entries names, by id (as-lnbi). */
+    listedFiles?: Readonly<Record<string, string>>
     disk: PlaceDisk
   }
 }
@@ -1888,6 +1914,7 @@ export function summarizeImages(input: ImagesInput): {
                   title: image.title,
                   listId: list.ownList ? list.id : null,
                   ...(list.ownList && image.saveTo !== undefined && { saveTo: image.saveTo }),
+                  file: image.file,
                 },
               ]),
             ),
@@ -2220,13 +2247,19 @@ export function summarizeImages(input: ImagesInput): {
             wanted: wantedPlace(places.clips, image),
             current: made
               ? (made.saved?.file ??
-                (places.listed.includes(image.id) ? defaultPlace(places.clips, image.id) : null))
+                (places.listed.includes(image.id)
+                  ? defaultPlace(
+                      places.clips,
+                      image.id,
+                      places.listedFiles?.[image.id] === `${image.id}.jpg`,
+                    )
+                  : null))
               : null,
             problem: placed?.byId.get(image.id) ?? null,
             saved: made?.saved,
             held: holds(image.id, wantedPlace(places.clips, image)),
             disk: places.disk,
-            defaultFile: defaultPlace(places.clips, image.id),
+            defaultFile: defaultPlace(places.clips, image.id, isJpegName(image.file ?? '')),
           }),
         }),
       gameFile: image.file

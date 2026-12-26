@@ -31,7 +31,7 @@ import {
   type CopySource,
 } from '../../../core/imageCopy'
 import { forTakesText } from '../../../core/takeTimes'
-import type { ImageRow } from '../../../core/images'
+import { isJpegPicture, type ImageRow } from '../../../core/images'
 import {
   IMAGE_MODEL_IDS,
   defaultTakeModel,
@@ -67,6 +67,7 @@ import { off } from '../../off'
 import { MenuFace } from '../../components/MenuFace'
 import { useFocusWhenClosed } from '../../components/useFocusWhenClosed'
 import {
+  gameCaption,
   BRINGING_WHY,
   IMAGES_LOCK_WHY,
   IMAGE_TAKE_UNKNOWN,
@@ -246,6 +247,12 @@ export function TakesSection({
   const client = useQueryClient()
   const view = query.data
   const fullScreen = useFullScreenLook(active)
+  // The size of the picture last loaded in full screen.
+  const [lookLoaded, setLookLoaded] = useState<{
+    src: string
+    width: number
+    height: number
+  } | null>(null)
   const [right, setRight] = useState<number | null>(null)
   const [wasChosen, setWasChosen] = useState<number | null>(null)
   const [count, setCount] = useState(STARTING_COUNT)
@@ -692,10 +699,15 @@ export function TakesSection({
             choose.isPending,
             saved,
           ))
+  // A JPEG picture's name says so, with the size its caption shows (as-lnbi).
+  const lookedJpeg = showing === 'game' && lookedGame?.src != null && isJpegPicture(row)
+  const lookedSize = lookLoaded && lookLoaded.src === lookedGame?.src ? lookLoaded : row
   const look =
     looked && lookedGame
       ? {
-          name: `Take ${looked.n}`,
+          name: lookedJpeg
+            ? `Take ${looked.n} · ${gameCaption(lookedSize.width, lookedSize.height, true)}`
+            : `Take ${looked.n}`,
           view:
             lookedGame.src !== null ? (
               <img
@@ -703,6 +715,11 @@ export function TakesSection({
                 src={lookedGame.src}
                 alt={`Take ${looked.n}`}
                 draggable={false}
+                onLoad={(e) => {
+                  const { naturalWidth: width, naturalHeight: height } = e.currentTarget
+                  const { src } = lookedGame
+                  if (width && height) setLookLoaded({ src, width, height })
+                }}
               />
             ) : (
               <LookMessage error={lookedGame.error} text={lookedGame.message} />

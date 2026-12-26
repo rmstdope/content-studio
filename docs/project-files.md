@@ -211,14 +211,14 @@ effects and scenes are the same in every language, so their paths never do.
 
 ### `images`
 
-| Field               | What it is                                                                                             | Default  |
-| ------------------- | ------------------------------------------------------------------------------------------------------ | -------- |
-| `from.part`         | Each part's images. An image several parts list is one image.                                          | required |
-| `from.lists`        | Lists of images of no part (`id`, `title`, `file`), each on a page of its own (below).                 | none     |
-| `model`             | The image model takes are made with: `klein`, `z-image-turbo` or `qwen-image`; a take can use another. | `klein`  |
-| `takeSize.longSide` | The longer side new takes are painted at, in pixels (256 to 2048). Takes already made keep their size. | `1024`   |
-| `motion`            | The game's motion renderer, a module in the project (see below). Read only.                            | none     |
-| `clips`, `manifest` | Where the chosen pictures go, one `<id>.png` each, and a chosen patch's `<id>.<patch>.png` beside it.  | required |
+| Field               | What it is                                                                                                                                                                     | Default  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| `from.part`         | Each part's images. An image several parts list is one image.                                                                                                                  | required |
+| `from.lists`        | Lists of images of no part (`id`, `title`, `file`), each on a page of its own (below).                                                                                         | none     |
+| `model`             | The image model takes are made with: `klein`, `z-image-turbo` or `qwen-image`; a take can use another.                                                                         | `klein`  |
+| `takeSize.longSide` | The longer side new takes are painted at, in pixels (256 to 2048). Takes already made keep their size.                                                                         | `1024`   |
+| `motion`            | The game's motion renderer, a module in the project (see below). Read only.                                                                                                    | none     |
+| `clips`, `manifest` | Where the chosen pictures go, one `<id>.png` each (`<id>.jpg`, a JPEG, where the game names the picture `.jpg` or `.jpeg`), and a chosen patch's `<id>.<patch>.png` beside it. | required |
 
 The look every image shares is the studio's own, in the images edits (below).
 
@@ -377,9 +377,10 @@ An image (`images.from.part`):
 `width` and `height` are the picture the game shows, in pixels. `file` is optional, as for tracks.
 
 `saveTo` is optional and read only for an image of a list of no part (`images.from.lists`): the
-`.png` file, from the game's folder, that a chosen take is saved as, instead of with the pictures
-the game shows. Folders that are missing are made. A place outside the game's folder, one two
-images share, one that is not a `.png`, or one in `content-studio/`, `.git/` or on the images
+`.png` or JPEG (`.jpg`, `.jpeg`) file, from the game's folder, that a chosen take is saved as,
+instead of with the pictures the game shows; its name decides which it is written as. Folders that
+are missing are made. A place outside the game's folder, one two
+images share, one that is neither, or one in `content-studio/`, `.git/` or on the images
 manifest, means that image cannot be made or chosen until the game fixes it.
 
 `patches` is optional (absent or `[]` means the image needs none): the small changes the game lays

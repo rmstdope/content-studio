@@ -119,7 +119,7 @@ bundle breaks.
   Likewise `effects`, the effects the user put in the game for the image with their settings
   and, where drawn, the spot each plays inside (only a shape drawn in the studio, and not for an effect the renderer says the game cannot move) and, with a spot, its `mark`, where its light comes from (§8.7, the Movement job), written in the same save as the change, on choosing a take and on Refresh from the game.
   And `zoom`, the image's slow zoom as `{ seconds, percent }` (`null` for none, no key when nothing is saved), written the same way.
-- An image of a list of no act may name, with `saveTo`, the `.png` file in the project root its
+- An image of a list of no act may name, with `saveTo`, the `.png` or JPEG file in the project root its
   chosen take is saved as, instead of in the clips folder and the manifest. The studio writes,
   moves (on Move it, Move N pictures or choosing another take) and deletes (on Un-choose) that file,
   through `resolveInRoot` and never through a link out of the root, and replaces a file there that

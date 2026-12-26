@@ -61,6 +61,10 @@ describe('placeProblems', () => {
     expect(result.byId.has('hall')).toBe(false)
   })
 
+  test.each(['steam/icon.jpg', 'steam/icon.JPEG'])('%s can be written, as a JPEG', (saveTo) => {
+    expect([...check(picture('a', 'Icon', saveTo)).byId]).toEqual([])
+  })
+
   test('an act’s own saveTo is not looked at', () => {
     const result = check(picture('hall', 'Hall', '../x.png', null))
     expect([...result.byId]).toEqual([])
@@ -75,9 +79,9 @@ describe('placeProblems', () => {
     },
   )
 
-  test('only a .png file can be written', () => {
-    expect(check(picture('a', 'Icon', 'steam/icon.jpg')).byId.get('a')).toBe(
-      'Icon is to be saved in steam/icon.jpg, which is not a .png file. Fix it in the game, then Refresh from the game.',
+  test('a file that is neither a PNG nor a JPEG cannot be written', () => {
+    expect(check(picture('a', 'Icon', 'steam/icon.webp')).byId.get('a')).toBe(
+      'Icon is to be saved in steam/icon.webp, which is not a .png file. Fix it in the game, then Refresh from the game.',
     )
   })
 
