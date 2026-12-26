@@ -310,6 +310,25 @@ describe('a picture’s page', () => {
     )
   })
 
+  it('has no outline over a game picture that already carries the name', () => {
+    const host = render(
+      page('header'),
+      summary({ status: 'missing' }, { header: chosen(carried('v1')) }),
+      [3, 5],
+    )
+    expect(host.querySelector('[data-side="left"] .name-slot')).toBeNull()
+    expect(host.querySelector('[data-side="right"] .name-slot')).not.toBeNull()
+  })
+
+  it('still says a waiting picture is out of date, with its Accept', () => {
+    const host = render(
+      page('header'),
+      summary({ status: 'missing' }, { header: chosen({ words: 'older words' }) }),
+      [3],
+    )
+    expect(button(host, 'Accept')).toBeDefined()
+  })
+
   it('has no line or outline while the lettering is usable, or for a picture without the name', () => {
     const named = render(page('header'), summary(ok, { header: chosen(carried('v2')) }), [3])
     expect(named.querySelector('.image-lettering')).toBeNull()

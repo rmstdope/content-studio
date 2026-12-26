@@ -87,6 +87,7 @@ import {
   shownNow,
 } from './imagePatchGame'
 import { enlargeFor, gameStanding, type Upscaler } from './upscaler'
+import { laidState } from '../core/imageOverlay'
 import { layOnPicture } from './imageOverlay'
 import { decodePng, readablePng, encodePng, pngSize } from './png'
 import { choices, sorted } from './musicClips'
@@ -598,15 +599,16 @@ export function createImageTakes({
       const laid = entered && png ? await layOnPicture(found.root, ask, png) : null
       if (laid === 'waiting') {
         const { laid: _, ...waits } = entered!
-        lock[id] = waits
+        lock[id] = { ...waits, unwritten: true }
         return writeTogether(found.root, [[IMAGES_LOCK_FILE, formatImageLock(lock)]])
       }
-      if (!entered && ask?.kind === 'lettering' && lock[id] && !lock[id].laid) {
+      const kept = lock[id]
+      if (!entered && kept && laidState(ask, undefined, kept.laid, kept.unwritten).waiting) {
         return { ok: true as const }
       }
       let next = entered
       if (entered && laid) {
-        const { laid: _, ...rest } = entered
+        const { laid: _, unwritten: _never, ...rest } = entered
         next = { ...rest, ...(laid.laid && { laid: laid.laid }) }
       }
       // The patches the game gets are those chosen on the take the game shows: choosing another
@@ -1084,36 +1086,36 @@ export function createImageTakes({
     return outcome
   }
 
-  /** Writes the chosen take of one image again, with what is laid on it; null when done, else why not. */
+  /**
+   * Writes the chosen take of one image again, with what is laid on it; null when done, else why
+   * not. The painting stays in the look it has: a new look is Bring all's, on a press.
+   */
   async function layImage(projectFile: string, id: string): Promise<string | null> {
     const found = await resolve(projectFile, id)
     if (!found || !('row' in found)) return 'the image is not in the game any more'
-    const key = found.row.look.key
-    if (!key) return found.row.look.error ?? "the game's look cannot be used"
     return engine.inTurn(found.projectFile, found.id, async (): Promise<string | null> => {
       const board = await readBoard(found)
       if ('ok' in board) return `${board.file} cannot be used`
       const lock = await lockNow(found, [])
       const take = board.takes.find((t) => t.n === lock?.[id]?.take)
       if (!take) return 'the chosen take is gone'
-      await lookForRim(found.root, id, take)
-      const wanted = takeKey(key, take)
-      let png =
-        take.look === wanted
-          ? await readablePng(resolveInRoot(found.root, gameOf(id, take.n)))
-          : null
+      let png = await readablePng(resolveInRoot(found.root, gameOf(id, take.n)))
       if (!png) {
+        const key = found.row.look.key
+        if (!key) return found.row.look.error ?? "the game's look cannot be used"
+        await lookForRim(found.root, id, take)
         const made = await renderGame(found, take.n, take).catch(
           refusalAnswer('bringing the take to the look failed', (sentence) => `${sentence}.`),
         )
         if ('ok' in made) return made.message
         if ('error' in made) return made.error
         png = made
-        take.look = wanted
+        take.look = takeKey(key, take)
         await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
       }
+      const look = take.look
       const answer = await publish(found, png, (previous) =>
-        previous?.take === take.n ? { ...previous, look: wanted } : null,
+        previous?.take === take.n ? { ...previous, ...(look !== undefined && { look }) } : null,
       )
       return answer.ok ? null : answer.message
     })
@@ -1927,11 +1929,13 @@ export function createImageTakes({
           refusalAnswer('laying on a picture failed', (sentence) => `${sentence}.`),
         )
         if (failure === null) continue
-        failures.push(`${row.title}: ${typeof failure === 'string' ? failure : failure.message}`)
+        const why = typeof failure === 'string' ? failure : failure.message
+        failures.push(`${row.title}: ${why.replace(/\.$/, '')}.`)
       }
-      return failures.length
-        ? { ok: false, message: failures.join(' ') }
-        : { ok: true, laid: wanted.length }
+      if (failures.length) return { ok: false, message: failures.join(' ') }
+      // With `old`, what is said is how many got the new lettering, not what else went along.
+      const counted = old ? wanted.filter((row) => row.laidOn?.oldLettering) : wanted
+      return { ok: true, laid: counted.length }
     },
 
     async bringAll(projectFile) {

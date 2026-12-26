@@ -221,7 +221,7 @@ export function ImagePage({
         }
         pager={pager && { ...pager, keys: false }}
       />
-      {row.status === 'out of date' && (
+      {(row.status === 'out of date' || (row.status === 'waiting' && row.reasons.length > 0)) && (
         <OutOfDateNotice
           row={row}
           ownList={act.ownList}

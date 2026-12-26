@@ -210,6 +210,75 @@ describe('a picture that carries the name', () => {
   })
 })
 
+describe('a waiting picture', () => {
+  const listOf = (s: ReturnType<typeof setup>, image: object) =>
+    writeFileSync(join(s.root, 'tts/act1/images.json'), JSON.stringify([image, icon]))
+  const { lettering: _, ...bare } = header
+
+  it('is still written once the game stops asking for the lettering', async () => {
+    const s = setup()
+    await s.made('header')
+    await s.takes.choose(s.file, 'header', 1)
+    listOf(s, bare)
+    const row = await s.row('header')
+    expect(row.status).toBe('waiting')
+    expect(row.laidOn?.needsLaying).toBe(true)
+    expect(await s.takes.layOn(s.file, { old: false })).toEqual({ ok: true, laid: 1 })
+    expect(s.there('web/images/header.png')).toBe(true)
+    expect((await s.row('header')).status).toBe('chosen')
+    expect(s.json(LOCK).header.unwritten).toBeUndefined()
+  })
+})
+
+describe('laying by itself', () => {
+  it('leaves a picture in the look it has, for Bring all to change', async () => {
+    const s = setup()
+    await s.made('icon')
+    await s.takes.choose(s.file, 'icon', 1)
+    writeFileSync(
+      join(s.root, 'content-studio/images/edits.json'),
+      JSON.stringify({ style: { look: 'pixel art', keepOut: 'text', palette: ['#000000'] } }),
+    )
+    writeFileSync(
+      join(s.root, 'tts/act1/images.json'),
+      JSON.stringify([header, { ...icon, disc: { colour: '#4d7336' } }]),
+    )
+    expect((await s.row('icon')).looksOld).toBe(true)
+    expect(await s.takes.layOn(s.file, { old: false })).toEqual({ ok: true, laid: 1 })
+    expect(s.pixel('web/images/icon.png', 0, 0)).toEqual([77, 115, 54])
+    expect((await s.row('icon')).looksOld).toBe(true)
+  })
+
+  it('says nothing of pictures whose takes are not on this computer', async () => {
+    const s = setup()
+    await s.made('icon')
+    await s.takes.choose(s.file, 'icon', 1)
+    rmSync(join(s.root, 'content-studio/cache'), { recursive: true })
+    writeFileSync(
+      join(s.root, 'tts/act1/images.json'),
+      JSON.stringify([header, { ...icon, disc: { colour: '#4d7336' } }]),
+    )
+    expect((await s.row('icon')).laidOn?.needsLaying).toBe(false)
+    expect(await s.takes.layOn(s.file, { old: false })).toEqual({ ok: true, laid: 0 })
+  })
+
+  it('counts only the pictures that carried the old lettering', async () => {
+    const s = setup()
+    s.supply(name())
+    await s.made('header')
+    await s.takes.choose(s.file, 'header', 1)
+    await s.made('icon')
+    await s.takes.choose(s.file, 'icon', 1)
+    s.supply(name(6, [0, 255, 0, 255]))
+    writeFileSync(
+      join(s.root, 'tts/act1/images.json'),
+      JSON.stringify([header, { ...icon, disc: { colour: '#4d7336' } }]),
+    )
+    expect(await s.takes.layOn(s.file, { old: true })).toEqual({ ok: true, laid: 1 })
+    expect(s.pixel('web/images/icon.png', 0, 0)).toEqual([77, 115, 54])
+  })
+})
+
 describe('an icon', () => {
   it('is written and served in its disc on its colour, waiting for nothing', async () => {
     const s = setup()

@@ -71,7 +71,7 @@ export type LaidRecord = z.infer<typeof LaidRecordSchema>
 
 /** Where a chosen picture stands with what is laid on it. */
 export interface LaidState {
-  /** It carries the name and the game does not have it with the name. */
+  /** The game does not have the chosen take yet, or has it without the name it should carry. */
   waiting: boolean
   /** It can be written again by itself: the game asks for something else than it carries, or waits no longer. */
   needsLaying: boolean
@@ -95,16 +95,20 @@ function laidKey(laid: LaidRecord | undefined): string {
   return JSON.stringify([file, x, y, width, height])
 }
 
-/** Where a chosen picture stands: what is asked now, the lettering file now, and what the game's file carries. */
+/**
+ * Where a chosen picture stands: what is asked now, the lettering file now, what the game's file
+ * carries, and whether the choice was never written into the game (`unwritten`).
+ */
 export function laidState(
   ask: OverlayAsk | null,
   lettering: LetteringState | undefined,
   laid: LaidRecord | undefined,
+  unwritten = false,
 ): LaidState {
   const named = ask?.kind === 'lettering'
   const carried = laid && 'lettering' in laid ? laid.lettering : undefined
   const usable = !named || lettering?.status === 'ok'
-  const waiting = named && !carried
+  const waiting = unwritten || (named && !carried)
   const needsLaying = usable && (askKey(ask) !== laidKey(laid) || waiting)
   const oldLettering =
     named && !needsLaying && carried !== undefined && lettering?.status === 'ok'

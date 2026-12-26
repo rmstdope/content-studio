@@ -988,9 +988,11 @@ export function createImagePatches({
                 : `Take ${n} could not be brought to the game's look: ${full.error}`,
           }
         }
-        const answer = await choices().run(
-          `image-choice\0${projectFile}`,
-          async (): Promise<ImagePatchAnswer> => {
+        // While the picture waits for its lettering the game does not have this take: the choice
+        // stays on the patch's board, and is written with the picture (as-325c).
+        const waits = found.row.status === 'waiting'
+        const write = () =>
+          choices().run(`image-choice\0${projectFile}`, async (): Promise<ImagePatchAnswer> => {
             const manifest = await manifestNow(found)
             if (!manifest) {
               return {
@@ -1036,8 +1038,8 @@ export function createImagePatches({
             manifest[id] = { ...entry, patches: sorted(listed) }
             await writeManifest(found, manifest)
             return { ok: true }
-          },
-        )
+          })
+        const answer: ImagePatchAnswer = waits ? { ok: true } : await write()
         if (!answer || !answer.ok) return answer
         board.chosen[String(take.base)] = n
         board.inGame[String(take.base)] = n
@@ -1048,6 +1050,7 @@ export function createImagePatches({
       if (!answer || !answer.ok) return answer
       // Only now that the board is saved too: a choice that fails removes no picture. The
       // manifest is read again in the turn, so a choice made meanwhile keeps its own.
+      if (found.row.status === 'waiting') return answer
       await choices().run(`image-choice\0${projectFile}`, async () => {
         const manifest = await manifestNow(found)
         if (!manifest) return
@@ -1103,6 +1106,12 @@ export function createImagePatches({
       return changeBoard(found, async (board): Promise<ImagePatchAnswer> => {
         if (!(base in board.chosen))
           return { ok: false, message: 'No take of this patch is chosen.' }
+        // A waiting picture's patches are not in the game: only the board changes (as-325c).
+        if (found.row.status === 'waiting') {
+          delete board.chosen[base]
+          delete board.inGame[base]
+          return { ok: true }
+        }
         // The game first, the board last: pressing again finishes what stopped halfway.
         const answer = await choices().run(
           `image-choice\0${projectFile}`,

@@ -135,7 +135,7 @@ export function TakePicture({
   return (
     <div className="look-side">
       {src ? (
-        <NameSlot row={row} width={size.width}>
+        <NameSlot row={row} width={size.width} carried={current}>
           <img
             className="image-take-picture"
             src={src}

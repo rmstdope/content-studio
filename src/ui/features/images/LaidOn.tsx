@@ -46,18 +46,21 @@ export function LetteringWarning({ row }: { row: ImageRow }) {
 
 /**
  * A take's game picture with the place of the name outlined while its lettering cannot be used;
- * the picture alone otherwise. `width` is the most the picture is drawn at.
+ * the picture alone otherwise, as when it is the game's own file, which carries the name already
+ * (`carried`). `width` is the most the picture is drawn at.
  */
 export function NameSlot({
   row,
   width,
+  carried = false,
   children,
 }: {
   row: ImageRow
   width: number
+  carried?: boolean
   children: React.ReactNode
 }) {
-  const found = unusable(row)
+  const found = carried ? null : unusable(row)
   if (!found) return children
   const percent = (fraction: number) => `${Math.round(fraction * 1000) / 10}%`
   const { x, y, width: boxWidth, height } = found.ask
@@ -160,7 +163,8 @@ export function LayWaiting({ images }: { images: ImagesSummary }) {
     mutate({ old: false })
   }, [signature, mutate])
   const failed = lay.data && !lay.data.ok && 'message' in lay.data ? lay.data.message : null
-  return failed ? (
+  // A failure is only news while something still waits to be written.
+  return failed && signature !== null ? (
     <p className="notice notice-err" role="alert">
       {failed}
     </p>

@@ -609,6 +609,8 @@ export const ChosenEntrySchema = MadeFromSchema.extend({
   at: z.string().optional(),
   /** What the game's picture carries over the take; absent when nothing was laid on it. */
   laid: LaidRecordSchema.optional(),
+  /** The take is chosen but was never written into the game: it waits for its lettering. */
+  unwritten: z.literal(true).optional(),
 })
 
 /**
@@ -642,6 +644,7 @@ const LockEntrySchema = z.object({
     look: LockLookSchema.optional(),
   }),
   laid: LaidRecordSchema.optional(),
+  unwritten: z.literal(true).optional(),
   at: z.string().optional(),
 })
 
@@ -651,7 +654,7 @@ const LockEntrySchema = z.object({
  */
 export const ImageLockSchema = z.record(
   z.string(),
-  LockEntrySchema.transform(({ inputs, model, seed, take, laid, at }): ChosenEntry => {
+  LockEntrySchema.transform(({ inputs, model, seed, take, laid, unwritten, at }): ChosenEntry => {
     const { text, width, height, style, look } = inputs
     const lookFields = look && { palette: look.palette ?? [], ...look }
     const lookSize = { width: look?.width ?? width, height: look?.height ?? height }
@@ -665,6 +668,7 @@ export const ImageLockSchema = z.record(
       ...(model !== undefined && { model }),
       ...(lookFields && { look: lookKey(lookOf(lookFields), lookSize, look?.edges === 'cut') }),
       ...(laid !== undefined && { laid }),
+      ...(unwritten && { unwritten }),
       ...(at !== undefined && { at }),
     }
   }),
@@ -721,7 +725,8 @@ export function formatImageLock(lock: ImageLock): string {
   const ids = Object.keys(lock).sort()
   if (!ids.length) return '{}\n'
   const lines = ids.map((id) => {
-    const { words, style, width, height, take, seed, model, look, laid, at } = lock[id]!
+    const entryOf = lock[id]!
+    const { words, style, width, height, take, seed, model, look, laid, unwritten, at } = entryOf
     const parts = style ? styleParts(withoutPalette(style)) : null
     const looked = look === undefined ? null : lookFields(look, { width, height })
     const entry = {
@@ -738,6 +743,7 @@ export function formatImageLock(lock: ImageLock): string {
         ...(looked && { look: looked }),
       },
       laid,
+      unwritten,
       at,
     }
     return ` ${JSON.stringify(id)}: ${JSON.stringify(entry)}`
@@ -1934,14 +1940,17 @@ export function summarizeImages(input: ImagesInput): {
       ask?.kind === 'lettering'
         ? (input.letterings?.[ask.file] ?? { status: 'missing' as const })
         : undefined
-    const laid = made?.take === undefined ? null : laidState(ask, lettering, made.laid)
+    const laid =
+      made?.take === undefined ? null : laidState(ask, lettering, made.laid, made.unwritten)
+    // Nothing is offered for a chosen take whose pictures are not on this computer.
+    const gone = input.chosenPicturesGone?.[image.id] !== undefined
     const laidOn: RowOverlay | undefined =
-      ask || made?.laid
+      ask || made?.laid || made?.unwritten
         ? {
             ask,
             ...(lettering && { lettering }),
-            needsLaying: laid?.needsLaying ?? false,
-            oldLettering: laid?.oldLettering ?? false,
+            needsLaying: !gone && (laid?.needsLaying ?? false),
+            oldLettering: !gone && (laid?.oldLettering ?? false),
           }
         : undefined
     const row: ImageRow = {
@@ -2238,10 +2247,10 @@ export const StyleFieldBody = z.union([
   z.object({ keepOut: z.string().nullable() }).strict(),
 ])
 
-/** The body of settling an image whose game description changed. */
 /** What to lay: on which act's pictures (absent: every act's), and whether the old lettering too. */
 export const LayOnBody = z.object({ act: z.string().optional(), old: z.boolean() }).strict()
 
+/** The body of settling an image whose game description changed. */
 export const CompareBody = z.object({ choice: z.enum(['keep', 'game']) }).strict()
 
 /** The body of a change to an image's use of its act's style. */

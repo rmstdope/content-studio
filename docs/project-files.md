@@ -761,13 +761,15 @@ the inputs are compared as they are. `inputs` holds:
 
 Beside `inputs` is `laid`, what the written picture carries over the take, absent when nothing was
 laid on it: `{ "lettering": { file, x, y, width, height, version } }`, the box it was laid in and a
-hash of the lettering file (`version`), or `{ "disc": { "colour" } }`. A chosen picture that asks
-for the lettering and has no `laid.lettering` is waiting for it.
+hash of the lettering file (`version`), or `{ "disc": { "colour" } }`. `unwritten: true` marks a
+take that was chosen but never written into the game, because its lettering was not usable. A chosen
+picture that is `unwritten`, or asks for the lettering and has no `laid.lettering`, is waiting.
 
 <!-- prettier-ignore -->
 ```json
 {
  "store-header": {"model":"klein","seed":9,"take":1,"inputs":{"text":"A hooded figure holds a child in the rain.","width":920,"height":430},"laid":{"lettering":{"file":"steam/lettering.png","x":0.04,"y":0.25,"width":0.46,"height":0.5,"version":"9f2a11c3"}},"at":"2026-12-26T09:00:00.000Z"},
+ "store-small": {"model":"klein","seed":4,"take":1,"inputs":{"text":"A hooded figure holds a child in the rain.","width":462,"height":174},"unwritten":true,"at":"2026-12-26T09:00:30.000Z"},
  "icon-first-word": {"model":"klein","seed":3,"take":1,"inputs":{"text":"A small ball of light above cupped hands.","width":256,"height":256},"laid":{"disc":{"colour":"#2f5488"}},"at":"2026-12-26T09:01:00.000Z"},
  "cellar-door": {"model":"klein","seed":7,"take":2,"inputs":{"text":"A heavy iron-banded door at the foot of a worn stair.","width":320,"height":200,"style":{"look":"Flat 16-colour pixel art","keepOut":"text, letters","part":null},"look":{"palette":["#0d0d1a","#1f1f3d"],"dithering":"patterned"}},"at":"2026-11-04T09:50:03.120Z"},
  "inn": {"model":"klein","seed":8,"take":1,"inputs":{"text":"A low timber inn at dusk.","width":320,"height":200,"look":{"colourDepth":"16-bit","dithering":"flat","width":640,"height":400,"edges":"cut"}},"at":"2026-11-04T09:52:47.001Z"}
