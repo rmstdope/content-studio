@@ -15,6 +15,7 @@ import {
   type ListTracks,
 } from '../../musicStyleText'
 import { routeHref } from '../../route'
+import { containerKeys } from '../../components/containerKeys'
 import { useFocusWhenClosed } from '../../components/useFocusWhenClosed'
 import { WordsField } from '../images/WordsField'
 
@@ -249,9 +250,7 @@ function OlderTracks({
             className="warnbox"
             role="alertdialog"
             aria-label={acceptLabel(n)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && !accept.isPending) cancel()
-            }}
+            {...containerKeys({ onEscape: accept.isPending ? undefined : cancel })}
           >
             <strong>{acceptQuestion(n, tracks[0]!.title)}</strong>
             <div className="warnbox-actions">
