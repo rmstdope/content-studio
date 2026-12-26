@@ -21,7 +21,11 @@ export function ImagesView({ summary, route }: { summary: ProjectSummary; route:
     route.page === 'image' ? act.conflicts.find((c) => c.id === route.image) : undefined
   return (
     <>
-      <LookNotice page={`${act.id}/${row?.id ?? conflict?.id ?? ''}`} image={row?.id} />
+      <LookNotice
+        page={`${act.id}/${row?.id ?? conflict?.id ?? ''}`}
+        image={row?.id}
+        ownList={act.ownList}
+      />
       <LayWaiting images={images} />
       {conflict ? (
         <ConflictPage act={act} conflict={conflict} />

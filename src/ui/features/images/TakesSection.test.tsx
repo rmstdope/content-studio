@@ -1622,6 +1622,19 @@ describe('a take’s picture', () => {
       (l) => l.textContent,
     )
 
+  it('has a tick box that says what is written, for a list of no act (as-6v26)', async () => {
+    const window = { x: 1, y: 1, width: 318, height: 198 }
+    const s = await show(
+      view({ takes: [take(1, { chosen: true }), take(2, { edges: { state: 'cut', window } })] }),
+      { ownList: true },
+    )
+    expect(box(s).closest('label')?.textContent).toBe('What is written')
+    expect(imgs(s, 'right')[0]!.alt).toBe('Take 2, what is written')
+    await s.click(box(s))
+    expect(s.text()).toContain('The dashed line is where it is cut')
+    expect(s.text()).not.toContain('game')
+  })
+
   it('shows what the game gets for every take at first, each with its size', async () => {
     const s = await show(view({ takes: [take(1, { chosen: true }), take(2), take(3)] }))
     expect(box(s).checked).toBe(true)

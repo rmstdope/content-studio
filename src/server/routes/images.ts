@@ -1,9 +1,4 @@
-import {
-  acceptNote,
-  beingPutText,
-  MakeFineTunesBody,
-  UseFineTuneBody,
-} from '../../core/imageFineTunes'
+import { acceptNote, MakeFineTunesBody, UseFineTuneBody } from '../../core/imageFineTunes'
 import { PatchLikeBody } from '../../core/imagePatchLike'
 import {
   ChoosePatchTakeBody,
@@ -49,12 +44,15 @@ import {
 export function imagesRoutes(c: RouteContext) {
   const { fromOwnPage, guard, imageFineTunes, imagePatches, imageTakes, projectFile } = c
   /** Why a change to the image waits, while a fine-tune is being put in the game; else null. */
-  const waits = (n: number | null) => {
-    if (n === null) return null
-    const message = beingPutText(n)
+  const waits = async (id: string, n: number) => {
+    const message = await imageFineTunes.refusal(projectFile, id, n)
     return { ok: false as const, message, problems: [{ path: '', message }] }
   }
-  const imageWaits = (id: string) => waits(imageFineTunes.putting(projectFile, id))
+  // Null at once when nothing is being put in, so a change starts without a wait in between.
+  const imageWaits = (id: string) => {
+    const n = imageFineTunes.putting(projectFile, id)
+    return n === null ? null : waits(id, n)
+  }
   /**
    * Refuses a change to an image while a fine-tune is being put in the game: what it made would be
    * lost, or left behind on the earlier picture. The page greys the control; this holds for another
@@ -64,7 +62,7 @@ export function imagesRoutes(c: RouteContext) {
     <R extends RouteRequest>(handle: (request: R) => Promise<Response>) =>
     async (request: R) => {
       const wait = imageWaits(request.params.id!)
-      return wait ? Response.json(wait, { status: 409 }) : handle(request)
+      return wait ? Response.json(await wait, { status: 409 }) : handle(request)
     }
   /** The takes' changes that go by id alone, refused the same way. */
   const guardedTakes: typeof imageTakes = {
@@ -220,8 +218,8 @@ export function imagesRoutes(c: RouteContext) {
       GET: guard(async () => Response.json(imageTakes.lookRun(projectFile))),
       POST: fromOwnPage(async () => {
         // It would change the image being put in, too.
-        const wait = waits(imageFineTunes.puttingAny(projectFile))
-        if (wait) return Response.json(wait, { status: 409 })
+        const going = imageFineTunes.puttingAny(projectFile)
+        if (going) return Response.json(await waits(going.id, going.n), { status: 409 })
         return imageAnswer(await imageTakes.bringAll(projectFile))
       }),
     },

@@ -91,8 +91,10 @@ export interface ImageFineTunes {
   base(projectFile: string, id: string): Promise<Uint8Array | null>
   /** The number of the fine-tune being put in the game on this image; null when none is. */
   putting(projectFile: string, id: string): number | null
-  /** The same for any image of the project. */
-  puttingAny(projectFile: string): number | null
+  /** The same for any image of the project, with the image it is on. */
+  puttingAny(projectFile: string): { id: string; n: number } | null
+  /** Why a change to the image waits while fine-tune `n` is put in: in its list's words. */
+  refusal(projectFile: string, id: string, n: number): Promise<string>
   /** Forgets why the last fine-tune could not be put in the game. */
   closeNotPut(projectFile: string, id: string): void
   /**
@@ -225,6 +227,8 @@ export function createImageFineTunes({
         was: nameOf(row.actStyleChange.was),
       },
       inGame,
+      /** The image is of a list of no act: it is chosen, not put in the game. */
+      ownList: act.ownList,
       /** The longer side new takes are painted at, or undefined for the default. */
       longSide: opened.project.images.takeSize?.longSide,
       key: `${projectFile}\0${id}`,
@@ -233,6 +237,11 @@ export function createImageFineTunes({
       /** The picture in the game: a take's number, or 0 for the game's own image. */
       base: inGame ?? 0,
     }
+  }
+  /** See `ImageFineTunes.refusal`; an image that cannot be read gets an act's words. */
+  async function refusalOf(projectFile: string, id: string, n: number): Promise<string> {
+    const image = await resolve(projectFile, id)
+    return beingPutText(n, !!image && !('ok' in image) && image.ownList)
   }
   type Image = Exclude<Awaited<ReturnType<typeof resolve>>, ProjectFailure | null>
 
@@ -417,7 +426,10 @@ export function createImageFineTunes({
       const press = uses.presses.get(image.key)
       if (!press || press.count === pressed) return null
       const going = uses.putting.get(image.key)
-      return { ok: false, message: going ? beingPutText(going.n) : PICTURE_CHANGED }
+      return {
+        ok: false,
+        message: going ? beingPutText(going.n, image.ownList) : PICTURE_CHANGED,
+      }
     }
     const queued: Entry[] = []
     // A failed one is left failed: nothing is awaited between this check and the retry.
@@ -562,7 +574,7 @@ export function createImageFineTunes({
     async make(projectFile, id, request) {
       const key = keyOf(projectFile, id)
       const going = uses.putting.get(key)
-      if (going) return { ok: false, message: beingPutText(going.n) }
+      if (going) return { ok: false, message: await refusalOf(projectFile, id, going.n) }
       const pressed = uses.presses.get(key)?.count ?? 0
       const image = await resolve(projectFile, id)
       if (!image || 'ok' in image) return image
@@ -646,8 +658,11 @@ export function createImageFineTunes({
 
     puttingAny(projectFile) {
       const found = [...uses.putting].find(([key]) => key.startsWith(`${projectFile}\0`))
-      return found?.[1].n ?? null
+      if (!found) return null
+      return { id: found[0].slice(projectFile.length + 1), n: found[1].n }
     },
+
+    refusal: refusalOf,
 
     closeNotPut(projectFile, id) {
       uses.notPut.delete(keyOf(projectFile, id))
@@ -657,7 +672,9 @@ export function createImageFineTunes({
       // One use at a time per image, marked before the first wait: nothing starts after this.
       const key = keyOf(projectFile, id)
       const going = uses.putting.get(key)
-      if (going) return Promise.resolve({ ok: false, message: beingPutText(going.n) })
+      if (going) {
+        return refusalOf(projectFile, id, going.n).then((message) => ({ ok: false, message }))
+      }
       const job: Job = { id: randomUUID(), n, step: { kind: 'saving' }, releases: [] }
       uses.putting.set(key, job)
       uses.presses.set(key, { count: (uses.presses.get(key)?.count ?? 0) + 1, n })

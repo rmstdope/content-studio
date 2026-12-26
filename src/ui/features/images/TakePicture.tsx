@@ -90,11 +90,14 @@ export function TakePicture({
   current = false,
   saving = false,
   saved = 0,
+  ownList,
 }: {
   id: string
   take: ImageTakeView
   row: ImageRow
   lookError: string | null
+  /** The image is of a list of no act: its picture is written, not given to the game. */
+  ownList?: true | undefined
   showing: Showing
   current?: boolean
   saving?: boolean
@@ -117,6 +120,7 @@ export function TakePicture({
           take={take}
           edges={edges}
           showing="model"
+          ownList={ownList}
           text={
             take.edges?.state === 'cut'
               ? `${take.width} × ${take.height}`
@@ -139,7 +143,7 @@ export function TakePicture({
           <img
             className="image-take-picture"
             src={src}
-            alt={`Take ${take.n}, what the game gets`}
+            alt={`Take ${take.n}, what ${ownList ? 'is written' : 'the game gets'}`}
             style={{ maxWidth: size.width, aspectRatio: `${size.width} / ${size.height}` }}
             onLoad={(e) => {
               const { naturalWidth, naturalHeight } = e.currentTarget
@@ -161,6 +165,7 @@ export function TakePicture({
         take={take}
         edges={edges}
         showing="game"
+        ownList={ownList}
         text={src ? `${size.width} × ${size.height}` : ''}
       />
     </div>

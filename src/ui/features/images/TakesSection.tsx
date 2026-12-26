@@ -803,7 +803,7 @@ export function TakesSection({
                     checked={showing === 'game'}
                     onChange={(event) => setShowing(event.target.checked ? 'game' : 'model')}
                   />
-                  What the game gets
+                  {ownList ? 'What is written' : 'What the game gets'}
                 </label>
                 <span className="faint small">
                   <kbd>←</kbd> <kbd>→</kbd> takes · <kbd>C</kbd> choose · <kbd>D</kbd> drop
@@ -987,6 +987,7 @@ export function TakesSection({
                         row={row}
                         lookError={lookError}
                         showing={showing}
+                        ownList={ownList}
                       />
                       <TakeCheckNote id={id} take={rightTake} />
                     </>
@@ -1201,6 +1202,7 @@ function LeftSide({
           current={gameHasIt(row)}
           saving={saving}
           saved={saved}
+          ownList={ownList}
         />
         <TakeCheckNote id={id} take={chosen} />
       </>

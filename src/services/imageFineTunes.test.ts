@@ -1216,6 +1216,35 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     expect(await going).toMatchObject({ ok: true })
   })
 
+  it('refuses without naming the game, for a picture of a list of no act (as-6v26)', async () => {
+    const made = await withTwo(
+      setup({
+        extra: {
+          'content-studio.json': projectJson({
+            images: {
+              ...images,
+              from: {
+                ...images.from,
+                lists: [{ id: 'steam', title: 'Steam', file: 'steam.json' }],
+              },
+            },
+          }),
+          'tts/act1/images.json': [],
+          'steam.json': [{ ...inn, patches: undefined }],
+        },
+      }),
+    )
+    const going = made.tunes.use(made.file, 'inn', 1)
+    const message = 'Fine-tune 1 is being chosen. Wait for it to finish.'
+    expect(await made.tunes.use(made.file, 'inn', 2)).toEqual({ ok: false, message })
+    expect(await made.tunes.make(made.file, 'inn', { count: 1, words: 'y', area: null })).toEqual({
+      ok: false,
+      message,
+    })
+    expect(await made.tunes.refusal(made.file, 'inn', 1)).toBe(message)
+    expect(await going).toMatchObject({ ok: true })
+  })
+
   it('queues nothing from a press made just before the use', async () => {
     const made = await withTwo(setup())
     const [pressed, used] = await Promise.all([
