@@ -2426,4 +2426,79 @@ describe('where a list’s pictures are saved (as-rr9a)', () => {
       expect(button(own, name).getAttribute('aria-disabled')).toBe('true')
     }
   })
+
+  /** The most a side of the stage may hold: its heading, its picture and one block under them. */
+  const SIDE_ROWS = 3
+  /** Take `n`, read by the check, which found nothing. */
+  const checked = (n: number): ImageTakeView => ({
+    ...takeOf(n),
+    check: { state: 'found', finds: [], waved: false },
+  })
+  const openChosen = (options: Options, over: Partial<ImageTakesView>) =>
+    render(picture, summary(options), {}, null, false, undefined, (client) =>
+      client.setQueryData(['image-takes', 'steam-header'], {
+        ...noTakes,
+        chosen: { known: true, take: 3 },
+        ...over,
+      }),
+    )
+  const sideOf = (page: HTMLElement, side: 'left' | 'right') =>
+    page.querySelector(`.image-side[data-side="${side}"]`)!
+
+  it.each([
+    ['saved', chosen(HEADER)],
+    ['in an old place', chosen('steam/header.png')],
+    ['gone', chosen(HEADER, {})],
+  ])('keeps what stands under a picture %s in one block, so nothing is drawn over it', (_, o) => {
+    const page = openChosen(o, { takes: [checked(3), checked(5)] })
+    for (const side of ['left', 'right'] as const) {
+      expect(sideOf(page, side).children.length).toBeLessThanOrEqual(SIDE_ROWS)
+      expect(sideOf(page, side).querySelector(':scope > .image-notes > .take-check')).toBeTruthy()
+    }
+    expect(
+      sideOf(page, 'left').querySelector(
+        ':scope > .image-notes > .images-saved-to, :scope > .image-notes > .images-place-note',
+      ),
+    ).toBeTruthy()
+  })
+
+  it('keeps the check line and the style’s line in one block beside the chosen take', () => {
+    const page = openChosen(chosen(HEADER), {
+      takes: [checked(3), checked(5)],
+      lookError: 'The palette is empty.',
+    })
+    const right = sideOf(page, 'right')
+    expect(right.children.length).toBeLessThanOrEqual(SIDE_ROWS)
+    expect(text(right.querySelector(':scope > .image-notes'))).toContain(
+      'Fix the style to choose this take.',
+    )
+  })
+
+  const shownPicture = (page: HTMLElement) =>
+    sideOf(page, 'left').querySelector('img')!.getAttribute('src')!
+
+  it('shows the take while the saved file is gone, and the file again once it is saved', () => {
+    expect(shownPicture(openPicture(chosen(HEADER, {}), 3))).toContain(
+      '/api/images/steam-header/takes/3/game?',
+    )
+    expect(shownPicture(openPicture(chosen(HEADER), 3))).toContain(
+      '/api/images/steam-header/current?',
+    )
+  })
+
+  it('says the file is not there when the take’s own picture is lost too', () => {
+    const page = openChosen(chosen(HEADER, {}), { takes: [takeOf(5)], inGameWithoutTake: 3 })
+    const left = sideOf(page, 'left')
+    expect(left.querySelector('img')).toBeNull()
+    expect(left.textContent).toContain('The file is not there.')
+    expect(left.textContent).not.toContain('This is the written copy')
+    expect(button(page, 'Save it again')).toBeTruthy()
+  })
+
+  it('does not say to choose a take for a picture that cannot be saved', () => {
+    const page = openPicture({ steam: [header, { ...small, saveTo: HEADER }], places: {} })
+    expect(page.textContent).toContain('No picture yet')
+    expect(page.textContent).not.toContain('Choose a take to')
+    expect(page.textContent).not.toContain('Choose a take and')
+  })
 })
