@@ -6,7 +6,7 @@ import type { Pixels } from '../core/imagePixels'
 import { readImages } from './imageLists'
 import { encodePng } from './png'
 import { openProject } from './workspace'
-import { forgetRims, rimOfTake, SAVE_EVERY, saveRims, WORN_RIMS_FILE } from './wornTrim'
+import { forgetRims, lookAhead, rimOfTake, SAVE_EVERY, saveRims, WORN_RIMS_FILE } from './wornTrim'
 
 const PICTURE = 'content-studio/cache/image-takes/inn/1.png'
 const TAKE = { n: 1 }
@@ -114,6 +114,32 @@ describe('the worn rims kept between starts (as-y0ws)', () => {
     ])
     expect(first).not.toBeNull()
     expect(second).toBe(first)
+  })
+
+  it('looks ahead at the takes on the boards that have no answer yet', async () => {
+    const root = project(png(3))
+    for (const n of [2, 3]) {
+      writeFileSync(join(root, `content-studio/cache/image-takes/inn/${n}.png`), png(3))
+    }
+    const madeFrom = { words: 'w', style: 's', width: 96, height: 64 }
+    const take = { seed: 1, model: 'klein', width: 96, height: 64, madeFrom }
+    mkdirSync(join(root, 'content-studio/cache/images'), { recursive: true })
+    writeFileSync(
+      join(root, 'content-studio/cache/images/inn.json'),
+      JSON.stringify({
+        next: 5,
+        takes: [
+          { ...take, n: 1 },
+          { ...take, n: 2, trim: null },
+          { ...take, n: 3, edges: 'kept' },
+          // Its picture is gone.
+          { ...take, n: 4 },
+        ],
+      }),
+    )
+    await lookAhead(root, ['inn', 'no-board'])
+    await saveRims(root)
+    expect(Object.keys(kept(root).rims)).toEqual(['inn/1'])
   })
 
   it('is written by reading the images', async () => {

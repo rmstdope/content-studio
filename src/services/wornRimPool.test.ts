@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { tempRepo } from '../../test/helpers'
 import { findWornEdges } from '../core/wornEdges'
 import { encodePng } from './png'
-import { findRimInFile, RIM_WORKERS } from './wornRimPool'
+import { createRimPool, findRimInFile, RIM_WORKERS } from './wornRimPool'
 
 /** Dark paint with a paper rim `rim` pixels wide. */
 function picture(rim: number) {
@@ -30,6 +30,15 @@ describe('findRimInFile', () => {
     })
     const found = await Promise.all(files.map(findRimInFile))
     expect(found).toEqual(rims.map((rim) => findWornEdges(picture(rim))))
+  })
+
+  it('looks on its own thread when a worker fails, so no picture counts as unreadable', async () => {
+    const root = tempRepo({})
+    const file = join(root, 'good.png')
+    writeFileSync(file, encodePng(picture(3)))
+    const missing = createRimPool(new URL('./noSuchWorker.ts', import.meta.url).href)
+    const found = await Promise.all([missing(file), missing(file)])
+    expect(found).toEqual([findWornEdges(picture(3)), findWornEdges(picture(3))])
   })
 
   it('refuses a file it cannot read as a picture, and goes on with the next', async () => {
