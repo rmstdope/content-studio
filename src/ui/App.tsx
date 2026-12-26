@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { retiringTakes } from '../core/retirement'
-import { orStudioStopped, useAgentChanges, useProject } from './api'
+import { orStudioStopped, StudioStopped, useAgentChanges, useProject } from './api'
 import { OpeningFailed, useOpening } from './api/openingProject'
 import { OpeningView } from './components/OpeningView'
 import { WhyTip } from './components/WhyTip'
 import type { Problem } from '../core/project'
 import { Problems } from './components/Problems'
+import { ReadFailedNotice } from './components/ReadFailedNotice'
 import { ProblemScope, useBannerProblems } from './components/ProblemScope'
 import { RetirementNotice } from './components/RetirementNotice'
 import { Sidebar } from './components/Sidebar'
@@ -61,11 +62,18 @@ export function App() {
     )
   }
 
+  // A later read that failed leaves the page on the last one, and says so. A stopped studio is said
+  // where an action or a read fails, as everywhere else.
+  const unread =
+    project.error && !(project.error instanceof StudioStopped) ? (
+      <ReadFailedNotice error={project.error} />
+    ) : null
   const result = project.data
   if (!result.ok) {
     const fix = (
       <div className="center-page">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {unread}
           <Problems title="The project file needs fixing" problems={result.problems} fatal />
           <span className="muted">
             Fix <span className="mono">{result.file}</span> and come back: the studio reads it again
@@ -108,6 +116,7 @@ export function App() {
             onNotNow={() => setNotNow(true)}
           />
         )}
+        {unread}
         <ProblemScope>
           <ProjectProblems problems={summary.problems} />
           {route.view === 'changes' ? (

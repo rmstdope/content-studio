@@ -1,5 +1,5 @@
 import type { AuditionSession } from '../../core/audition'
-import { OpeningFailed, readOpening } from './openingProject'
+import { OpeningFailed, readOpening, readProject } from './openingProject'
 import { useClearedStoppedLines } from '../studioStopped'
 import type { FreedResult } from '../../services/elevenVoices'
 import {
@@ -90,8 +90,7 @@ export function useProject() {
     !(query.state.error instanceof OpeningFailed)
   return useQuery({
     queryKey: ['project'],
-    queryFn: () =>
-      client.getQueryData(['project']) ? getJson<LoadResult>('/api/project') : readOpening(client),
+    queryFn: () => (client.getQueryData(['project']) ? readProject() : readOpening(client)),
     refetchOnWindowFocus: again,
     refetchOnReconnect: again,
   })

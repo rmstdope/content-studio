@@ -11,6 +11,30 @@ export const OPENING_KEY = ['opening'] as const
 /** A step of the opening that could not be loaded; the opening kept says which and why. */
 export class OpeningFailed extends Error {}
 
+/** A later read of the project that the studio answered with a failure: where and why. */
+export class ProjectReadFailed extends Error {
+  constructor(
+    message: string,
+    readonly file?: string,
+  ) {
+    super(message)
+  }
+}
+
+/** Reads the project again, once it is open. */
+export async function readProject(): Promise<LoadResult> {
+  const response = await fetchStudio('/api/project')
+  if (response.ok) return (await response.json()) as LoadResult
+  const body = (await response.json().catch(() => null)) as {
+    error?: { cause?: unknown; file?: unknown }
+  } | null
+  const { cause, file } = body?.error ?? {}
+  if (typeof cause !== 'string') {
+    throw new ProjectReadFailed(`/api/project answered ${response.status}`)
+  }
+  throw new ProjectReadFailed(cause, typeof file === 'string' ? file : undefined)
+}
+
 /** Whether a failed read is tried again: once, but a failed step of the opening waits for Try again. */
 export function retryRead(failures: number, error: Error): boolean {
   return !(error instanceof OpeningFailed) && failures < 1
