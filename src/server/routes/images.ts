@@ -24,7 +24,7 @@ import {
   setImageWords,
   setStyleField,
 } from '../../services/imageEdits'
-import { ActStyleBody, CompareBody, StyleFieldBody, WordsBody } from '../../core/images'
+import { ActStyleBody, CompareBody, LayOnBody, StyleFieldBody, WordsBody } from '../../core/images'
 import { readActImages } from '../../services/imageActs'
 import { takeFigures } from '../../services/takeTimes'
 import { readMotionRenderer } from '../../services/motionRenderer'
@@ -211,6 +211,16 @@ export function imagesRoutes(c: RouteContext) {
         const wait = waits(imageFineTunes.puttingAny(projectFile))
         if (wait) return Response.json(wait, { status: 409 })
         return imageAnswer(await imageTakes.bringAll(projectFile))
+      }),
+    },
+    '/api/images/lettering': {
+      POST: fromOwnPage(async (request) => {
+        const body = LayOnBody.safeParse(await request.json().catch(() => null))
+        if (!body.success) return badBody(LayOnBody, body.error)
+        // It would change the image being put in, too.
+        const wait = waits(imageFineTunes.puttingAny(projectFile))
+        if (wait) return Response.json(wait, { status: 409 })
+        return imageAnswer(await imageTakes.layOn(projectFile, body.data))
       }),
     },
     '/api/images/:id/patches': {

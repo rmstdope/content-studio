@@ -435,6 +435,20 @@ describe('the image takes routes', () => {
     expect(await (await send('POST', '/api/images/bring-all')).json()).toEqual({ ok: true })
   })
 
+  it('lays the lettering or disc on the pictures that wait for it, from the page only', async () => {
+    expect(await (await send('POST', '/api/images/lettering', { old: false })).json()).toEqual({
+      ok: true,
+      laid: 0,
+    })
+    expect((await send('POST', '/api/images/lettering', { old: 'yes' })).status).toBe(400)
+    const foreign = await fetch(new URL('/api/images/lettering', studio.url), {
+      method: 'POST',
+      headers: { origin: 'http://evil.example' },
+      body: JSON.stringify({ old: false }),
+    })
+    expect(foreign.status).toBe(403)
+  })
+
   it('makes four takes for every image of an act with no chosen take, and stops them', async () => {
     const state = await (await fetch(new URL('/api/images/model-state', studio.url))).json()
     expect(state).toMatchObject({ ok: true, main: 'klein', ready: true })
@@ -1044,6 +1058,7 @@ describe('the images routes while a fine-tune is put in the game (as-bypv)', () 
       ['PUT', '/inn/effects', { effects: {} }],
       ['PUT', '/inn/zoom', { zoom: null }],
       ['POST', '/bring-all'],
+      ['POST', '/lettering', { old: true }],
     ]
     for (const [method, path, body] of changes) {
       const answer = await send(method, path, body)

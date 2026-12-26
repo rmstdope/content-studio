@@ -11,11 +11,13 @@ import { listPieces, type Change, type Piece } from '../core/whatChanged'
 import type { OnTopQuestion, SetAsideAsk, SetAsideQuestion } from '../core/imagePatches'
 import { shortTitle } from './format'
 import type { ImagesRoute } from './route'
+import type { LetteringState } from '../core/imageOverlay'
 
 /** What an image's status chip says; the lock being unreadable says "not known", as music's and effects' do. */
 export const IMAGE_STATUS_LABEL: Record<ImageStatus, string> = {
   'none yet': 'none yet',
   chosen: 'chosen',
+  waiting: 'waiting for the lettering',
   incomplete: 'incomplete',
   'out of date': 'out of date',
   unknown: 'not known',
@@ -798,3 +800,61 @@ export function onTopActLine(problems: readonly { title: string; rowText: string
 
 /** The box that stands where the picture would be while the game's ask for a patch cannot be followed. */
 export const NO_TAKES_UNTIL_FIXED = 'No takes can be made until the game’s list is fixed.'
+
+/** A picture's subtitle part saying the name is laid on it. */
+export const NAME_LAID_ON = 'the name laid on'
+
+/** The outline's words where the name will sit. */
+export const NAME_GOES_HERE = 'The name goes here'
+
+/** The end of the chosen take's caption while it waits. */
+export const WAITING_CAPTION = 'waiting for the lettering'
+
+/** An icon's subtitle part, before its swatch and colour. */
+export const IN_A_DISC_ON = 'in a disc on'
+
+/** The amber line above the stage while the lettering is not usable. */
+export function letteringWarning(status: 'missing' | 'unreadable' | 'solid', file: string): string {
+  const choose = 'You can still choose a take: it goes into the game once the lettering'
+  if (status === 'missing') {
+    return `The lettering isn't in the game's folder yet (${file}). ${choose} is there.`
+  }
+  if (status === 'unreadable') {
+    return `The lettering in ${file} can't be read as a picture. ${choose} can be read.`
+  }
+  return `The lettering in ${file} has a solid background, so it would hide the painting. Save it with nothing behind the name; until then, chosen takes wait.`
+}
+
+/** "1 picture", "3 pictures". */
+const pictures = (n: number) => `${n} ${n === 1 ? 'picture' : 'pictures'}`
+
+/** The line above a list naming a lettering file and how many of its pictures carry the name. */
+export function letteringListLine(count: number, file: string, state: LetteringState): string {
+  const lead = `The name is laid on ${pictures(count)} from ${file},`
+  switch (state.status) {
+    case 'ok':
+      return `${lead} ${state.width} × ${state.height}.`
+    case 'missing':
+      return `${lead} which isn't there yet. Put the lettering there, with nothing behind it.`
+    case 'unreadable':
+      return `${lead} which can't be read as a picture. Save it there as a PNG with nothing behind the name.`
+    case 'solid':
+      return `${lead} which has a solid background. Save it with nothing behind the name.`
+  }
+}
+
+/** The list's lead with the number of pictures waiting for the lettering, when any do. */
+export function withWaiting(line: string, waiting: number): string {
+  return waiting ? `${line.replace(/\.$/, '')}, ${waiting} ${WAITING_CAPTION}.` : line
+}
+
+/** The notice about pictures in the game that carry a lettering that has since changed. */
+export function oldLetteringText(count: number): string {
+  return `The lettering changed. ${pictures(count)} in the game still ${count === 1 ? 'carries' : 'carry'} the old one.`
+}
+
+/** The button that lays the new lettering on them. */
+export const layNewText = (count: number) => `Lay the new lettering on ${pictures(count)}`
+
+/** What is said once it is done. */
+export const laidNewText = (count: number) => `Laid the new lettering on ${pictures(count)}.`

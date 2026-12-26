@@ -1,3 +1,4 @@
+import { readLetterings } from './imageOverlay'
 import { explainStyleProblem, lookOf, withCut, type Look } from '../core/imageLook'
 import {
   carriesOf,
@@ -473,6 +474,7 @@ async function summaryNow(
     )),
     patchLost,
     gameFiles,
+    letterings: await readLetterings(root, listed),
     look: styleLook.look,
     lookError: styleLook.error,
     takeLooks: takes.looks,

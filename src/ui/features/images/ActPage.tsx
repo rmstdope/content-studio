@@ -5,6 +5,7 @@ import { useImageMaking, useRefreshDialog, useRefreshImageList } from '../../api
 import { changeSummary } from '../../musicText'
 import {
   finishedLine,
+  withWaiting,
   missingText,
   disagreeText,
   listName,
@@ -18,6 +19,7 @@ import { imageMakingStatusText } from '../../imageTakesText'
 import { routeHref } from '../../route'
 import { showingAttentionText } from '../../status'
 import { MakeAllPanel } from './MakeAllPanel'
+import { LetteringLines } from './LaidOn'
 import { off } from '../../off'
 import { DoneStat } from '../../components/DoneStat'
 import { FailedPanel, RefreshPanel } from '../music/MusicView'
@@ -26,6 +28,7 @@ import { FailedPanel, RefreshPanel } from '../music/MusicView'
 const STATUS_CHIP: Record<ImageRow['status'], string> = {
   'none yet': 'chip',
   chosen: 'chip chip-ok',
+  waiting: 'chip chip-warn',
   incomplete: 'chip chip-warn',
   'out of date': 'chip chip-warn',
   unknown: 'chip chip-warn',
@@ -87,7 +90,10 @@ export function ActPage({
           <h1 tabIndex={-1}>{name}</h1>
           {(act.state === 'ok' || act.ownList) && (
             <span className="muted">
-              {finishedLine(name, done.total, act.state === 'ok' ? act.chosen : null, act.ownList)}
+              {withWaiting(
+                finishedLine(name, done.total, act.state === 'ok' ? act.chosen : null, act.ownList),
+                act.rows.filter((row) => row.status === 'waiting').length,
+              )}
             </span>
           )}
         </div>
@@ -135,6 +141,7 @@ export function ActPage({
           )}
         </section>
       )}
+      {act.state === 'ok' && <LetteringLines act={act} />}
       {act.state === 'missing' ? (
         <section className="panel">
           <p className="muted music-notice">
@@ -266,6 +273,9 @@ export function ActPage({
                           </span>
                         )}
                         {row.looksOld && <span className="chip chip-warn">Old look</span>}
+                        {row.laidOn?.oldLettering && (
+                          <span className="chip chip-warn">old lettering</span>
+                        )}
                         <MissingLine row={row} />
                       </td>
                     </tr>

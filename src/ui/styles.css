@@ -6973,6 +6973,41 @@ textarea[aria-disabled='true'][data-why] {
   pointer-events: none;
 }
 
+/* What is laid on a picture: the name's place while its lettering is missing, and an icon's colour. */
+.name-frame {
+  position: relative;
+  width: 100%;
+  margin-inline: auto;
+}
+.name-slot {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  border: 2px dashed var(--warn);
+  border-radius: 6px;
+  background: var(--shade-40);
+  color: var(--text);
+  pointer-events: none;
+}
+.image-lettering {
+  border: 1px solid var(--warn-line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 0;
+  color: var(--warn);
+}
+.laid-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid var(--line-strong);
+  vertical-align: -1px;
+}
+
 /* ===== Sound effects ===== */
 
 /* Sound effects: a take's level slider, on its own row under the waveform */

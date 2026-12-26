@@ -7,7 +7,7 @@ import {
   RemakePatchesBody,
 } from '../core/imagePatches'
 import { ChooseImageTakeBody, MakeImageTakesBody, SetEdgesBody } from '../core/imageTakes'
-import { ActStyleBody, CompareBody, StyleFieldBody, WordsBody } from '../core/images'
+import { ActStyleBody, CompareBody, LayOnBody, StyleFieldBody, WordsBody } from '../core/images'
 import type { Action } from './mcpActions'
 import { AreaBoxBody, EffectsBody, ZoomBody } from './shared'
 
@@ -150,6 +150,12 @@ export const IMAGE_ACTIONS: readonly Action[] = [
   images('close the finished making of an act', 'POST', '/api/image-acts/:id/batch/close'),
   images('stop making an act’s images', 'POST', '/api/image-acts/:id/stop'),
   images('bring every image in from the game', 'POST', '/api/images/bring-all'),
+  images(
+    'lay the lettering or disc on chosen pictures, and with old the changed lettering',
+    'POST',
+    '/api/images/lettering',
+    LayOnBody,
+  ),
   images(
     'make takes of every patch of an image',
     'POST',

@@ -28,6 +28,7 @@ import { routeHref } from '../../route'
 import { ActStyleBox } from './ActStyleBox'
 import { ActStyleMenu } from './ActStyleMenu'
 import { ActLinks } from './ActLinks'
+import { LaidLook } from './LaidOn'
 import { ImageJobTabs, JobOpenProvider } from './ImageJobTabs'
 import { NamedAreasPanel } from './NamedAreasPanel'
 import { ImageBusyProvider, useImageBusy, usePutting } from './ImageBusy'
@@ -76,7 +77,7 @@ function OutOfDateNotice({
           <Pieces pieces={outOfDatePieces(row.changes, actName, change)} />
         </strong>{' '}
         <span>
-          {ownList
+          {ownList || row.status === 'waiting'
             ? 'The chosen image stays until you choose another.'
             : 'The game shows the chosen image until you choose another.'}{' '}
           {canAccept
@@ -213,13 +214,14 @@ export function ImagePage({
             )}
             <span className="muted images-look-line">
               {row.look.line}
+              <LaidLook row={row} />
               {row.looksOld && <span className="chip chip-warn">Old look</span>}
             </span>
           </>
         }
         pager={pager && { ...pager, keys: false }}
       />
-      {row.status === 'out of date' && (
+      {(row.status === 'out of date' || (row.status === 'waiting' && row.reasons.length > 0)) && (
         <OutOfDateNotice
           row={row}
           ownList={act.ownList}

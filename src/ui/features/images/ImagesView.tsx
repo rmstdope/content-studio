@@ -4,6 +4,7 @@ import type { ImagesRoute } from '../../route'
 import { ActPage } from './ActPage'
 import { ConflictPage } from './ConflictPage'
 import { ImagePage } from './ImagePage'
+import { LayWaiting } from './LaidOn'
 import { LookNotice } from './LookNotice'
 import { NoImages } from './NoImages'
 import { StylePage } from './StylePage'
@@ -21,6 +22,7 @@ export function ImagesView({ summary, route }: { summary: ProjectSummary; route:
   return (
     <>
       <LookNotice page={`${act.id}/${row?.id ?? conflict?.id ?? ''}`} image={row?.id} />
+      <LayWaiting images={images} />
       {conflict ? (
         <ConflictPage act={act} conflict={conflict} />
       ) : row ? (

@@ -29,7 +29,8 @@ import {
   stackOf,
   scaleArea,
 } from '../core/imagePatches'
-import type { PatchRow } from '../core/images'
+import { ImageLockSchema, type PatchRow } from '../core/images'
+import { IMAGES_LOCK_FILE } from '../core/project'
 import { resolveInRoot } from '../core/paths'
 import { readResource, refusalAnswer, writeOrRefuse } from './files'
 import { freeGpu, gpuQueue } from './gpu'
@@ -271,6 +272,12 @@ export function createImagePatches({
     found: Pick<Found, 'projectFile' | 'root' | 'id' | 'patchId' | 'engineId'>,
     change: (board: PatchBoard) => T | Promise<T>,
   ) => engine.changeBoard(found.projectFile, found.engineId, accessOf(found), change)
+
+  /** Whether the take chosen for the image was never written into the game (as-325c). */
+  async function unwritten(found: Pick<Found, 'root' | 'id'>): Promise<boolean> {
+    const lock = await readResource(found.root, IMAGES_LOCK_FILE, ImageLockSchema, [])
+    return lock !== 'missing' && lock !== 'invalid' && lock[found.id]?.unwritten === true
+  }
 
   /** The images manifest as it is: empty if there is none; null if it cannot be read. */
   async function manifestNow(found: Pick<Found, 'root' | 'config'>): Promise<ImageManifest | null> {
@@ -991,6 +998,9 @@ export function createImagePatches({
         const answer = await choices().run(
           `image-choice\0${projectFile}`,
           async (): Promise<ImagePatchAnswer> => {
+            // The game does not have this take: the choice stays on the patch's board, and is
+            // written with the picture (as-325c).
+            if (await unwritten(found)) return { ok: true }
             const manifest = await manifestNow(found)
             if (!manifest) {
               return {
@@ -1107,6 +1117,9 @@ export function createImagePatches({
         const answer = await choices().run(
           `image-choice\0${projectFile}`,
           async (): Promise<ImagePatchAnswer> => {
+            // The game does not have the take under it, so there is nothing of this patch to take
+            // out: only the board changes (as-325c).
+            if (await unwritten(found)) return { ok: true }
             const manifest = await manifestNow(found)
             if (!manifest) return { ok: false, message: 'The images manifest could not be read.' }
             const entry = manifest[id]

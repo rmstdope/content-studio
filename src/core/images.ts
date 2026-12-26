@@ -4,6 +4,14 @@ import { areaSpace, boxNow, MIN_AREA_SIZE, sameWindow as sameCut, spotNow } from
 import type { Window } from './imagePixels'
 import type { LookSize } from './imageLook'
 import {
+  DiscAskSchema,
+  LaidRecordSchema,
+  LetteringAskSchema,
+  laidState,
+  type LetteringState,
+  type OverlayAsk,
+} from './imageOverlay'
+import {
   cutKey,
   describeLook,
   lookChanges,
@@ -91,11 +99,32 @@ const ImageShape = z.object({
   height: z.number().int().positive(),
   /** The picture the game shows for it now, when it is not one the studio made. Read only. */
   file: GameFile.optional(),
+  /** The supplied lettering to lay on the chosen take, and the box its name sits in. */
+  lettering: LetteringAskSchema.optional(),
+  /** A disc with a cream rim, on this flat colour, to lay the chosen take in. */
+  disc: DiscAskSchema.optional(),
   /** The patches the game asks for on it, in its order; an id may be used once. */
   patches: z.array(GamePatchSchema).default([]).superRefine(uniqueIds('patch')),
   /** The named areas the game wants placed on it, in its order; an id may be used once. */
   areas: z.array(GameAreaSchema).default([]).superRefine(uniqueIds('area')),
 })
+
+/** Refines an image: it carries the name or sits in a disc, not both. */
+function oneThingLaidOn(image: z.infer<typeof ImageShape>, ctx: z.RefinementCtx) {
+  if (image.lettering && image.disc) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['disc'],
+      message: 'give lettering or disc, not both',
+    })
+  }
+}
+
+/** What the game asks to be laid on an image, or null. */
+export function overlayAsk(image: Pick<GameImage, 'lettering' | 'disc'>): OverlayAsk | null {
+  if (image.lettering) return { kind: 'lettering', ...image.lettering }
+  return image.disc ? { kind: 'disc', colour: image.disc.colour } : null
+}
 
 /** Refines an image: a patch may only name one of the image's own named areas. */
 function tiesToListedAreas(image: z.infer<typeof ImageShape>, ctx: z.RefinementCtx) {
@@ -115,12 +144,12 @@ function tiesToListedAreas(image: z.infer<typeof ImageShape>, ctx: z.RefinementC
  * An image of a list the game writes. The game's words (`text`) are the image's description inside
  * the studio, its pages and its API.
  */
-export const ImageSchema = ImageShape.superRefine(tiesToListedAreas).transform(
-  ({ text, ...image }) => ({
+export const ImageSchema = ImageShape.superRefine(tiesToListedAreas)
+  .superRefine(oneThingLaidOn)
+  .transform(({ text, ...image }) => ({
     ...image,
     description: text,
-  }),
-)
+  }))
 
 /** An act's images, in the game's order (a list that is there and empty means the game asks for none). */
 export const ImageListSchema = z.array(ImageSchema)
@@ -578,6 +607,10 @@ export const ChosenEntrySchema = MadeFromSchema.extend({
   look: z.string().optional(),
   /** When it was chosen (ISO time). */
   at: z.string().optional(),
+  /** What the game's picture carries over the take; absent when nothing was laid on it. */
+  laid: LaidRecordSchema.optional(),
+  /** The take is chosen but was never written into the game: it waits for its lettering. */
+  unwritten: z.literal(true).optional(),
 })
 
 /**
@@ -610,6 +643,8 @@ const LockEntrySchema = z.object({
     /** What the game's picture was brought to; absent for one never brought. */
     look: LockLookSchema.optional(),
   }),
+  laid: LaidRecordSchema.optional(),
+  unwritten: z.literal(true).optional(),
   at: z.string().optional(),
 })
 
@@ -619,7 +654,7 @@ const LockEntrySchema = z.object({
  */
 export const ImageLockSchema = z.record(
   z.string(),
-  LockEntrySchema.transform(({ inputs, model, seed, take, at }): ChosenEntry => {
+  LockEntrySchema.transform(({ inputs, model, seed, take, laid, unwritten, at }): ChosenEntry => {
     const { text, width, height, style, look } = inputs
     const lookFields = look && { palette: look.palette ?? [], ...look }
     const lookSize = { width: look?.width ?? width, height: look?.height ?? height }
@@ -632,6 +667,8 @@ export const ImageLockSchema = z.record(
       ...(seed !== undefined && { seed }),
       ...(model !== undefined && { model }),
       ...(lookFields && { look: lookKey(lookOf(lookFields), lookSize, look?.edges === 'cut') }),
+      ...(laid !== undefined && { laid }),
+      ...(unwritten && { unwritten }),
       ...(at !== undefined && { at }),
     }
   }),
@@ -688,7 +725,8 @@ export function formatImageLock(lock: ImageLock): string {
   const ids = Object.keys(lock).sort()
   if (!ids.length) return '{}\n'
   const lines = ids.map((id) => {
-    const { words, style, width, height, take, seed, model, look, at } = lock[id]!
+    const entryOf = lock[id]!
+    const { words, style, width, height, take, seed, model, look, laid, unwritten, at } = entryOf
     const parts = style ? styleParts(withoutPalette(style)) : null
     const looked = look === undefined ? null : lookFields(look, { width, height })
     const entry = {
@@ -704,6 +742,8 @@ export function formatImageLock(lock: ImageLock): string {
         }),
         ...(looked && { look: looked }),
       },
+      laid,
+      unwritten,
       at,
     }
     return ` ${JSON.stringify(id)}: ${JSON.stringify(entry)}`
@@ -1426,12 +1466,27 @@ export interface AreaRow {
  * with patches or areas missing. `unknown` while the images lock cannot be read: the lock is what
  * says a take is chosen.
  */
-export type ImageStatus = 'none yet' | 'chosen' | 'incomplete' | 'out of date' | 'unknown'
+export type ImageStatus =
+  'none yet' | 'chosen' | 'waiting' | 'incomplete' | 'out of date' | 'unknown'
 
 /** What an image still lacks once it has a main take: patches not chosen and named areas not placed, on the take in the game. */
 export interface MissingParts {
   patches: number
   areas: number
+}
+
+/** What a row says of the thing laid on its picture. */
+export interface RowOverlay {
+  /** What the game asks for now; null when it asks for nothing and the picture still carries something. */
+  ask: OverlayAsk | null
+  /** The lettering file now, for a picture that carries the name. */
+  lettering?: LetteringState
+  /** The chosen take was never written into the game. */
+  unwritten?: true
+  /** The chosen take can be written again by itself (`laidState`). */
+  needsLaying: boolean
+  /** The game's picture carries a lettering file that has since changed. */
+  oldLettering: boolean
 }
 
 /** One image as a page shows it. */
@@ -1484,6 +1539,8 @@ export interface ImageRow {
   /** What is still missing on the take in the game; none before there is one. */
   missing: MissingParts
   status: ImageStatus
+  /** What is laid on the picture as it is written; absent when the game asks for nothing and it carries nothing. */
+  laidOn?: RowOverlay
   reasons: ImageReason[]
   /** The same, each with its old and new value, for the notice. */
   changes: Change[]
@@ -1704,6 +1761,8 @@ export interface ImagesInput {
   imageTakes?: Record<string, number[]>
   /** By image id then take number: each take's picture size and the size it was made for. */
   takeSizes?: Record<string, Record<number, TakeSize>>
+  /** The lettering files the lists name, by path, as they are now. */
+  letterings?: Record<string, LetteringState>
 }
 
 /** A take's own picture size, and the listed size it was made for. */
@@ -1878,6 +1937,27 @@ export function summarizeImages(input: ImagesInput): {
     const wasText = made ? styleParts(withoutPalette(made.style))?.[2] : null
     const boardTakes = input.imageTakes?.[image.id]
     const onBoard = boardTakes ? new Set(boardTakes) : null
+    const ask = overlayAsk(image)
+    const lettering =
+      ask?.kind === 'lettering'
+        ? (input.letterings?.[ask.file] ?? { status: 'missing' as const })
+        : undefined
+    const laid =
+      made?.take === undefined ? null : laidState(ask, lettering, made.laid, made.unwritten)
+    // Nothing is offered for a chosen take whose pictures are not on this computer.
+    // Nor while the listed size is another than the take's: Bring all settles that, patches,
+    // areas and all.
+    const held = input.chosenPicturesGone?.[image.id] !== undefined || reasons.includes('the size')
+    const laidOn: RowOverlay | undefined =
+      ask || made?.laid || made?.unwritten
+        ? {
+            ask,
+            ...(lettering && { lettering }),
+            ...(made?.unwritten && { unwritten: true as const }),
+            needsLaying: !held && (laid?.needsLaying ?? false),
+            oldLettering: !held && (laid?.oldLettering ?? false),
+          }
+        : undefined
     const row: ImageRow = {
       id: image.id,
       title: image.title,
@@ -2027,9 +2107,12 @@ export function summarizeImages(input: ImagesInput): {
           ? 'unknown'
           : !made
             ? 'none yet'
-            : reasons.length
-              ? 'out of date'
-              : 'chosen',
+            : laid?.waiting
+              ? 'waiting'
+              : reasons.length
+                ? 'out of date'
+                : 'chosen',
+      ...(laidOn && { laidOn }),
       reasons,
       changes: made ? outOfDateChanges(madeFrom, made) : [],
       look: {
@@ -2168,6 +2251,9 @@ export const StyleFieldBody = z.union([
   z.object({ look: z.string().nullable() }).strict(),
   z.object({ keepOut: z.string().nullable() }).strict(),
 ])
+
+/** What to lay: on which act's pictures (absent: every act's), and whether the old lettering too. */
+export const LayOnBody = z.object({ act: z.string().optional(), old: z.boolean() }).strict()
 
 /** The body of settling an image whose game description changed. */
 export const CompareBody = z.object({ choice: z.enum(['keep', 'game']) }).strict()

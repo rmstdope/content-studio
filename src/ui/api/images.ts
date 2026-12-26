@@ -7,6 +7,7 @@ import type { FineTuneAnswer, FineTuneRequest } from '../../services/imageFineTu
 import type { ImagePatchAnswer, PatchMakeRequest } from '../../services/imagePatches'
 import { takesAreBeingMade } from '../musicTakesText'
 import type { AreaBox, SavedEffects, SavedZoom, StyleField } from '../../core/images'
+import type { LayOnAnswer } from '../../services/imageTakes'
 import type { ImageEditResult } from '../../services/imageEdits'
 import type {
   ImageMakeRequest,
@@ -239,6 +240,34 @@ export function useBringAll() {
       return (await response.json()) as NonNullable<ImageTakesAnswer>
     },
     onSettled: () => client.invalidateQueries({ queryKey: ['image-notices'] }),
+  })
+}
+
+/**
+ * Writes the chosen pictures again with what is laid on them: with `old`, also those carrying a
+ * lettering that has since changed; `act` keeps it to one act. The project is read again after.
+ */
+export function useLayOn() {
+  const client = useQueryClient()
+  return useStudioMutation({
+    mutationFn: async (body: { act?: string; old: boolean }) => {
+      const response = await fetchStudio('/api/images/lettering', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!response.ok && response.status !== 409) {
+        throw new Error(`laying on the pictures answered ${response.status}`)
+      }
+      return (await response.json()) as NonNullable<LayOnAnswer>
+    },
+    onSettled: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['project'] }),
+        client.invalidateQueries({ queryKey: ['changes'] }),
+        client.invalidateQueries({ queryKey: ['image-takes'] }),
+      ])
+    },
   })
 }
 

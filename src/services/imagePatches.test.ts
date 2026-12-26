@@ -1189,6 +1189,35 @@ describe('the game version of a patch', () => {
 })
 
 describe('a chosen take of a patch reaches the game', () => {
+  const lettering = { file: 'steam/lettering.png', x: 0, y: 0, width: 1, height: 1 }
+  const named = { list: { ...inn, lettering } }
+
+  it('stays on its board, the game untouched, while the take was never written (as-325c)', async () => {
+    const unwritten = { inn: { ...lock.inn, unwritten: true } }
+    const { root, file, patches, work } = setup(named)
+    writeFileSync(join(root, LOCK), JSON.stringify(unwritten))
+    await patches.make(file, 'inn', 'door', { count: 1, area })
+    await work()
+    expect(await patches.choose(file, 'inn', 'door', 1)).toEqual({ ok: true })
+    expect(manifestOf(root)).toEqual(gameManifest)
+    expect(existsSync(join(root, GAME_PATCH))).toBe(false)
+    expect(JSON.parse(readFileSync(join(root, BOARD), 'utf8')).chosen).toEqual({ '3': 1 })
+    expect(await patches.unchoose(file, 'inn', 'door')).toEqual({ ok: true })
+    expect(manifestOf(root)).toEqual(gameManifest)
+    expect(JSON.parse(readFileSync(join(root, BOARD), 'utf8')).chosen).toEqual({})
+  })
+
+  it('reaches a game that has the take, though the name it now asks for is not on it (as-325c)', async () => {
+    const { root, file, patches, work } = setup(named)
+    await patches.make(file, 'inn', 'door', { count: 1, area })
+    await work()
+    expect(await patches.choose(file, 'inn', 'door', 1)).toEqual({ ok: true })
+    expect(Object.keys(manifestOf(root).inn.patches)).toEqual(['door'])
+    expect(await patches.unchoose(file, 'inn', 'door')).toEqual({ ok: true })
+    expect(manifestOf(root).inn.patches).toBeUndefined()
+    expect(existsSync(join(root, GAME_PATCH))).toBe(false)
+  })
+
   it('puts a transparent picture beside the image and lists it under the image by patch id', async () => {
     const { root, file, patches, work } = setup()
     await patches.make(file, 'inn', 'door', { count: 1, area })
