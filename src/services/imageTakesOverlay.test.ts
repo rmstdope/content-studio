@@ -279,6 +279,27 @@ describe('laying by itself', () => {
   })
 })
 
+describe('a picture whose listed size changed', () => {
+  it('is left for Bring all, never written at one size under the other', async () => {
+    const s = setup()
+    await s.made('icon')
+    await s.takes.choose(s.file, 'icon', 1)
+    writeFileSync(
+      join(s.root, 'tts/act1/images.json'),
+      JSON.stringify([header, { ...icon, width: 128, height: 128, disc: { colour: '#4d7336' } }]),
+    )
+    expect((await s.row('icon')).laidOn?.needsLaying).toBe(false)
+    expect(await s.takes.layOn(s.file, { old: false })).toEqual({ ok: true, laid: 0 })
+    expect(s.json(MANIFEST).icon.width).toBe(64)
+    expect(await s.takes.bringAll(s.file)).toEqual({ ok: true })
+    for (let i = 0; i < 400 && s.takes.lookRun(s.file)?.running; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    expect(s.json(MANIFEST).icon.width).toBe(128)
+    expect(s.pixel('web/images/icon.png', 0, 0)).toEqual([77, 115, 54])
+  })
+})
+
 describe('an icon', () => {
   it('is written and served in its disc on its colour, waiting for nothing', async () => {
     const s = setup()

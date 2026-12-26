@@ -77,7 +77,7 @@ function OutOfDateNotice({
           <Pieces pieces={outOfDatePieces(row.changes, actName, change)} />
         </strong>{' '}
         <span>
-          {ownList
+          {ownList || row.status === 'waiting'
             ? 'The chosen image stays until you choose another.'
             : 'The game shows the chosen image until you choose another.'}{' '}
           {canAccept

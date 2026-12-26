@@ -87,7 +87,6 @@ import {
   shownNow,
 } from './imagePatchGame'
 import { enlargeFor, gameStanding, type Upscaler } from './upscaler'
-import { laidState } from '../core/imageOverlay'
 import { layOnPicture } from './imageOverlay'
 import { decodePng, readablePng, encodePng, pngSize } from './png'
 import { choices, sorted } from './musicClips'
@@ -603,7 +602,7 @@ export function createImageTakes({
         return writeTogether(found.root, [[IMAGES_LOCK_FILE, formatImageLock(lock)]])
       }
       const kept = lock[id]
-      if (!entered && kept && laidState(ask, undefined, kept.laid, kept.unwritten).waiting) {
+      if (!entered && kept?.unwritten) {
         return { ok: true as const }
       }
       let next = entered

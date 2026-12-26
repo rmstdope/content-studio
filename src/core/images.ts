@@ -1481,6 +1481,8 @@ export interface RowOverlay {
   ask: OverlayAsk | null
   /** The lettering file now, for a picture that carries the name. */
   lettering?: LetteringState
+  /** The chosen take was never written into the game. */
+  unwritten?: true
   /** The chosen take can be written again by itself (`laidState`). */
   needsLaying: boolean
   /** The game's picture carries a lettering file that has since changed. */
@@ -1943,14 +1945,17 @@ export function summarizeImages(input: ImagesInput): {
     const laid =
       made?.take === undefined ? null : laidState(ask, lettering, made.laid, made.unwritten)
     // Nothing is offered for a chosen take whose pictures are not on this computer.
-    const gone = input.chosenPicturesGone?.[image.id] !== undefined
+    // Nor while the listed size is another than the take's: Bring all settles that, patches,
+    // areas and all.
+    const held = input.chosenPicturesGone?.[image.id] !== undefined || reasons.includes('the size')
     const laidOn: RowOverlay | undefined =
       ask || made?.laid || made?.unwritten
         ? {
             ask,
             ...(lettering && { lettering }),
-            needsLaying: !gone && (laid?.needsLaying ?? false),
-            oldLettering: !gone && (laid?.oldLettering ?? false),
+            ...(made?.unwritten && { unwritten: true as const }),
+            needsLaying: !held && (laid?.needsLaying ?? false),
+            oldLettering: !held && (laid?.oldLettering ?? false),
           }
         : undefined
     const row: ImageRow = {
