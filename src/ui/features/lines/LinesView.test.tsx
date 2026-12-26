@@ -240,3 +240,45 @@ describe('a line asked for in the address', () => {
     },
   )
 })
+
+describe('the lines page with no line asked for', () => {
+  it('keeps the search when the language is switched', async () => {
+    globalThis.fetch = ((input: string, init?: RequestInit) =>
+      realFetch(new URL(input, server.url), init)) as typeof fetch
+    try {
+      const { summary } = (await (await fetch('/api/project')).json()) as {
+        summary: ProjectSummary
+      }
+      const part = summary.parts.find((p) => p.id === 'act1')!
+      const container = document.createElement('div')
+      document.body.append(container)
+      const page = createRoot(container)
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const show = (language: string) =>
+        act(() =>
+          page.render(
+            createElement(
+              QueryClientProvider,
+              { client },
+              createElement(LinesView, { summary, part, language }),
+            ),
+          ),
+        )
+      const box = () => container.querySelector<HTMLInputElement>('.filters input')
+      await show('en')
+      await until(() => box() !== null)
+      // React reads the input through its own setter, so the value is set on the prototype's.
+      await act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box(), 'a1')
+        box()!.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await show('sv')
+      await until(() => box() !== null)
+      expect(box()!.value).toBe('a1')
+      await act(() => page.unmount())
+    } finally {
+      globalThis.fetch = realFetch
+      document.body.innerHTML = ''
+    }
+  })
+})

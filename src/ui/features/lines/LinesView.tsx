@@ -138,7 +138,8 @@ export function LinesView({
   useEffect(() => {
     setFilter(startsAt)
     setSpeaker('')
-    setSearch('')
+    // A search is kept across languages, but must not hide a line asked for.
+    if (asking) setSearch('')
   }, [active.id, asking])
   const [search, setSearch] = useState('')
   // The line whose take is compared with what Whisper heard, if any.

@@ -1260,6 +1260,11 @@ a.btn {
 .table tr.asked[tabindex] td:first-child {
   box-shadow: inset 3px 0 0 var(--accent);
 }
+/* It looks focused already, so having focus is told by an outline too. */
+.table tr.asked[tabindex]:focus-visible {
+  outline: 1px solid var(--line-strong);
+  outline-offset: -1px;
+}
 
 .table tr.playing td {
   background: var(--accent-soft-bg);
