@@ -23,7 +23,7 @@ import {
   type PatchTakeView,
   type PatchWorkView,
 } from '../../../core/imagePatches'
-import type { ImageRow } from '../../../core/images'
+import { isJpegPicture, type ImageRow } from '../../../core/images'
 import { EDIT_SETUP_LINE, editModel, type EditModelId } from '../../../core/imageModels'
 import { EditModelMenu } from './EditModelMenu'
 import {
@@ -49,6 +49,7 @@ import { useFocusWhenClosed } from '../../components/useFocusWhenClosed'
 import { off } from '../../off'
 import { sameArea } from '../../imagePatchArea'
 import {
+  gameCaption,
   areaNoPlaceText,
   backToAreaText,
   BRINGING_WHY,
@@ -242,7 +243,7 @@ export function PatchWorkbench({
   /** What the patch lies on top of; null for a patch straight on the image. */
   stack: PatchStack | null
   /** The image's takes and patches, for the question on a patch others lie on. */
-  imageRow: Pick<ImageRow, 'chosen' | 'patches'>
+  imageRow: Pick<ImageRow, 'chosen' | 'patches' | 'gameFile'>
   /** The title of a patch of the image by id. */
   titleOf: (id: string) => string
   view: ImagePatchesView
@@ -762,7 +763,11 @@ export function PatchWorkbench({
       </FitPicture>
       <span className="faint small">
         {game
-          ? `${view.game.width} × ${view.game.height}`
+          ? gameCaption(
+              view.game.width,
+              view.game.height,
+              !reshaped && notShown === null && isJpegPicture(imageRow),
+            )
           : modelCaption(take.width, take.height, take.cropped)}
       </span>
       {stack?.kind === 'on' && (

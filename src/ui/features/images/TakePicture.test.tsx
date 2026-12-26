@@ -40,7 +40,12 @@ const take = (n: number, state?: 'cut' | 'kept'): ImageTakeView => ({
 })
 
 /** A take's picture whose press is answered only when `answer` is called. */
-function show(first: ImageTakeView, current = false) {
+function show(
+  first: ImageTakeView,
+  current = false,
+  of: ImageRow = row,
+  showing: 'model' | 'game' = 'game',
+) {
   // The answer of each press, oldest first.
   const answers: ((body: object) => void)[] = []
   globalThis.fetch = (() =>
@@ -64,9 +69,9 @@ function show(first: ImageTakeView, current = false) {
           createElement(TakePicture, {
             id: 'inn',
             take: now,
-            row,
+            row: of,
             lookError: null,
-            showing: 'game',
+            showing,
             current,
           }),
         ),
@@ -142,5 +147,23 @@ describe("a take's picture while its worn edges are put back or cut off (as-ytjr
     await s.answer()
     s.render(take(2, 'kept'))
     expect(s.picture()!.getAttribute('src')).not.toBe(before)
+  })
+})
+
+describe('the caption of a picture the game gets as a JPEG (as-lnbi)', () => {
+  const jpeg = { ...row, gameFile: { file: 'steam/icon.JPG', exists: false } } as ImageRow
+  const png = { ...row, gameFile: { file: 'steam/icon.png', exists: false } } as ImageRow
+  const caption = (of: ImageRow, showing: 'model' | 'game', state?: 'cut') =>
+    show(take(1, state), false, of, showing).container.querySelector('.look-side')!.textContent
+
+  it('says JPEG after the game’s size, before what follows about worn edges', () => {
+    expect(caption(jpeg, 'game')).toContain('1920 × 1080 · JPEG')
+    expect(caption(jpeg, 'game', 'cut')).toContain('1920 × 1080 · JPEG · Worn edges cut off')
+  })
+
+  it('says nothing of it for the model’s picture or a PNG', () => {
+    expect(caption(jpeg, 'model')).not.toContain('JPEG')
+    expect(caption(png, 'game')).not.toContain('JPEG')
+    expect(caption(row, 'game')).not.toContain('JPEG')
   })
 })

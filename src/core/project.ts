@@ -451,7 +451,7 @@ const ImagesSchema = z.object({
       title: 'Motion renderer',
       description: "The game's module that moves an image as the game shows it.",
     }),
-  /** The folder the game's chosen images are written to, one `<id>.png` each. */
+  /** The folder the game's chosen images are written to, one `<id>.png` or `<id>.jpg` each. */
   clips: imagesPath.meta({
     title: 'Pictures folder',
     description: 'The folder the chosen pictures are written to.',

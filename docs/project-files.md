@@ -211,14 +211,14 @@ effects and scenes are the same in every language, so their paths never do.
 
 ### `images`
 
-| Field               | What it is                                                                                             | Default  |
-| ------------------- | ------------------------------------------------------------------------------------------------------ | -------- |
-| `from.part`         | Each part's images. An image several parts list is one image.                                          | required |
-| `from.lists`        | Lists of images of no part (`id`, `title`, `file`), each on a page of its own (below).                 | none     |
-| `model`             | The image model takes are made with: `klein`, `z-image-turbo` or `qwen-image`; a take can use another. | `klein`  |
-| `takeSize.longSide` | The longer side new takes are painted at, in pixels (256 to 2048). Takes already made keep their size. | `1024`   |
-| `motion`            | The game's motion renderer, a module in the project (see below). Read only.                            | none     |
-| `clips`, `manifest` | Where the chosen pictures go, one `<id>.png` each, and a chosen patch's `<id>.<patch>.png` beside it.  | required |
+| Field               | What it is                                                                                                                                                                     | Default  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| `from.part`         | Each part's images. An image several parts list is one image.                                                                                                                  | required |
+| `from.lists`        | Lists of images of no part (`id`, `title`, `file`), each on a page of its own (below).                                                                                         | none     |
+| `model`             | The image model takes are made with: `klein`, `z-image-turbo` or `qwen-image`; a take can use another.                                                                         | `klein`  |
+| `takeSize.longSide` | The longer side new takes are painted at, in pixels (256 to 2048). Takes already made keep their size.                                                                         | `1024`   |
+| `motion`            | The game's motion renderer, a module in the project (see below). Read only.                                                                                                    | none     |
+| `clips`, `manifest` | Where the chosen pictures go, one `<id>.png` each (`<id>.jpg`, a JPEG, where the game names the picture `.jpg` or `.jpeg`), and a chosen patch's `<id>.<patch>.png` beside it. | required |
 
 The look every image shares is the studio's own, in the images edits (below).
 
