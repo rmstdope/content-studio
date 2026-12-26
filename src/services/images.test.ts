@@ -90,6 +90,22 @@ describe('mfluxArguments of an edit', () => {
   })
 })
 
+describe('mfluxArguments of an edit with a picture to look like', () => {
+  it('gives it as the second picture of the one --image-paths', () => {
+    const { args } = mfluxArguments(
+      { ...request, editing: '/repo/25.png', like: '/repo/cat.png' },
+      '/tmp/x.png',
+    )
+    const at = args.indexOf('--image-paths')
+    expect(args.slice(at, at + 4)).toEqual([
+      '--image-paths',
+      '/repo/25.png',
+      '/repo/cat.png',
+      '--prompt',
+    ])
+  })
+})
+
 describe('mfluxArguments of a Qwen Image Edit take', () => {
   it('names the 2511 repository, its base, 8 bits, 40 steps and guidance 4, with its own command', () => {
     const edit = mfluxArguments(

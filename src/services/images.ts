@@ -32,6 +32,8 @@ export interface ImageRequest {
   model: ImageModelId | EditModelId
   /** The path of a picture to change, the prompt then being the instruction; none makes a new one. */
   editing?: string
+  /** The path of the picture what is painted should look like, given to an edit model beside `editing`. */
+  like?: string
 }
 
 /** One take as generated: a PNG, and the seed it was made from. */
@@ -151,7 +153,7 @@ export function mfluxArguments(request: ImageRequest, out: string): MfluxCommand
         ...(edit.quantize ? ['--quantize', String(edit.quantize)] : []),
         ...(edit.steps ? ['--steps', String(edit.steps)] : []),
         ...(edit.guidance ? ['--guidance', String(edit.guidance)] : []),
-        '--image-paths', request.editing,
+        '--image-paths', request.editing, ...(request.like ? [request.like] : []),
         '--prompt', request.prompt,
         '--width', String(request.width),
         '--height', String(request.height),
