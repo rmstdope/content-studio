@@ -63,9 +63,11 @@ export function effectsText(count: number, silent: number): string {
   return `${effects}, ${count === 1 ? 'silent' : count === 2 ? 'both silent' : 'all silent'}`
 }
 
-/** How many of a scene's effects cannot sound: no take chosen, or gone from the game. */
-export function silentCount(effects: readonly Pick<SceneEffectRow, 'silent' | 'goneEffect'>[]) {
-  return effects.filter((e) => e.silent || e.goneEffect).length
+/** How many of a scene's effects can never sound: no take, or gone effect, state or trigger. */
+export function silentCount(
+  effects: readonly Pick<SceneEffectRow, 'silent' | 'goneEffect' | 'goneState' | 'goneTrigger'>[],
+) {
+  return effects.filter((e) => e.silent || e.goneEffect || e.goneState || e.goneTrigger).length
 }
 
 /**

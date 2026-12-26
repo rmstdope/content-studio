@@ -144,13 +144,14 @@ function Walk({
   )
   const offered = useMemo(() => linesNaming(place.name, lines), [place.name, lines])
 
-  // Stepping away stops the line; leaving the page stops it too (the player's own cleanup).
+  // Stepping away, or choosing another language, stops the line and forgets it; leaving the page
+  // stops it too (the player's own cleanup).
   const { stop } = clip
   useEffect(() => {
     stop()
     setLastLine(null)
     setLineFailed(false)
-  }, [place.id, stop])
+  }, [place.id, language, stop])
   // A voice dips the place's sound under it.
   const { duck } = play
   const speaking = clip.playing !== null

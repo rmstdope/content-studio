@@ -68,9 +68,22 @@ describe('effectsText', () => {
 })
 
 describe('silentCount', () => {
-  it('counts an effect the game no longer has with those that have no take', () => {
-    const row = (silent: boolean, goneEffect: boolean) => ({ silent, goneEffect })
-    expect(silentCount([row(false, false), row(true, false), row(false, true)])).toBe(2)
+  it('counts every effect that can never sound: no take, or gone effect, state or trigger', () => {
+    const row = (over: Record<string, boolean> = {}) => ({
+      silent: false,
+      goneEffect: false,
+      goneState: false,
+      goneTrigger: false,
+      ...over,
+    })
+    const rows = [
+      row(),
+      row({ silent: true }),
+      row({ goneEffect: true }),
+      row({ goneState: true }),
+      row({ goneTrigger: true }),
+    ]
+    expect(silentCount(rows)).toBe(4)
   })
 })
 

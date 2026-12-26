@@ -2732,7 +2732,8 @@ of its saved state, so a reload or Back returns to the same place, silent.
 - **The row**: a panel with a cell each for ▶, Picture, Music, Scene and the line, each thing's own
   words linking to where it is made again. ▶ is greyed when entering the place makes no sound
   (`somethingSounds`: no music and no effect with a clip in the first state that needs no trigger);
-  an effect with no take or gone from the game is said to be silent (`silentCount`).
+  an effect with no take, or whose effect, state or trigger the game no longer has, is said to be
+  silent (`silentCount`).
 - **Keys** (`ui/walkKeys.ts`): Space plays and stops, L plays the next line or stops the one playing;
   neither acts in a field, a dialog or menu, and Space on a button or link is that control's. ← →
   are the pager's, with its focus rules and greyed ends; the walk does not go round or on into the

@@ -3939,7 +3939,7 @@ button.cue-chip[aria-expanded='true'] {
   overflow-wrap: break-word;
 }
 
-/* A greyed control keeps its place and look, takes focus, and does nothing when pressed. */
+/* A greyed control keeps its place, takes focus, and does nothing when pressed. */
 [aria-disabled='true'][data-why] {
   cursor: default;
 }
