@@ -16,7 +16,10 @@ const like = (image: Standing, state: PatchLike['state']): PatchLike => ({
   ...image,
 })
 
-/** Every sentence of the module, in every branch of it; a new export does not compile without one. */
+/**
+ * Every sentence of the module; a new export does not compile without one. The liked image's `gone`
+ * state is left out: an image the game no longer lists has no row, so it is never one of no act.
+ */
 const SENTENCES: Record<keyof typeof standing, (image: Standing) => (string | null)[]> = {
   standingLabel: (i) => [standing.standingLabel(i)],
   standingMark: (i) => [standing.standingMark(i)],
@@ -57,6 +60,9 @@ const SENTENCES: Record<keyof typeof standing, (image: Standing) => (string | nu
   stillInGameText: (i) => [standing.stillInGameText(i, 2, 0), standing.stillInGameText(i, 2, 1)],
   takeIsChosenText: (i) => [standing.takeIsChosenText(i)],
   noPictureText: (i) => [standing.noPictureText(i, 'Cat')],
+  takeUnknownText: (i) => [standing.takeUnknownText(i)],
+  choiceUnreadText: (i) => [standing.choiceUnreadText(i, 'inn', 'lock')],
+  notChosenText: (i) => [standing.notChosenText(i, 2, 'why')],
   likeSubline: (i) =>
     (['ready', 'none', 'missing', 'unknown'] as const).map((s) => standing.likeSubline(like(i, s))),
   likeNotice: (i) =>
@@ -116,6 +122,9 @@ function code(file: string): string {
     .replace(/\s+/g, ' ')
 }
 
+/** "In the game" with what stands round it; "in the game's folder" is something else. */
+const SAYS_IN_GAME = /.{0,60}\bin the game\b(?!['’]s\b).{0,30}/gi
+
 /** Sentences that say "in the game" and are not about where a picture of no act stands. */
 const ELSEWHERE = [
   // The image is listed nowhere any more, so it has no row to ask.
@@ -134,12 +143,17 @@ const ELSEWHERE = [
 ]
 
 describe('a new sentence about a picture', () => {
+  test('is found when quoted, the phrase last', () => {
+    expect("own ? 'chosen' : 'in the game'".match(SAYS_IN_GAME)).not.toBeNull()
+    expect("the game's lists, in the game's folder".match(SAYS_IN_GAME)).toBeNull()
+  })
+
   test('says "in the game" only through this module', () => {
     const stray = imageSources()
       .filter((file) => !file.endsWith('pictureStanding.ts'))
       .flatMap((file) => {
         const rest = ELSEWHERE.reduce((text, sentence) => text.replaceAll(sentence, ''), code(file))
-        const found = rest.match(/.{0,60}\bin the game\b(?!['’]).{0,30}/gi) ?? []
+        const found = rest.match(SAYS_IN_GAME) ?? []
         return found.map((text) => `${file.slice(file.indexOf('/src/') + 1)}: ${text}`)
       })
     expect(stray).toEqual([])

@@ -153,6 +153,18 @@ export const takeIsChosenText = (image: Standing) =>
 export const noPictureText = (image: Standing, title: string) =>
   `${title} has no ${image.ownList ? 'chosen picture' : 'picture in the game'} yet.`
 
+/** What stands for any claim about a picture while the images lock cannot be read. */
+export const takeUnknownText = (image: Standing) =>
+  `Which take ${image.ownList ? 'is chosen' : 'the game shows'} is not known until the images lock can be read; fix it, then reload.`
+
+/** Why a change of the chosen picture is refused while the manifest or the lock cannot be read. */
+export const choiceUnreadText = (image: Standing, id: string, unread: 'manifest' | 'lock') =>
+  `${image.ownList ? 'The picture' : "The game's picture"} for ${id} could not be changed: the images ${unread} could not be read. Nothing was changed.`
+
+/** Why choosing take `n` failed. */
+export const notChosenText = (image: Standing, n: number, why: string) =>
+  `Take ${n} could not be ${image.ownList ? 'finished' : "brought to the game's look"}: ${why}`
+
 /** The line under the title of the image a patch is to look like. */
 export function likeSubline(like: PatchLike): string {
   if (like.state === 'ready') return `Take ${like.take}, ${standingMark(like)}`

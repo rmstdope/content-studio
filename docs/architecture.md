@@ -1655,7 +1655,7 @@ Fine-tune only, with "Chosen" where an act's says "In the game". Nor do the word
 fine-tune (the line under the tabs, the green line, its History step, the refusal while it goes
 in) or of the Make tab's tick box ("What is written") mention the game, nor does why a take could not
 be chosen ("could not be finished") (as-6v26). The row says it (`ImageRow.ownList`), and every
-sentence that differs for it lives in `core/pictureStanding.ts`, which takes the row, so no panel
+sentence about where its picture stands lives in `core/pictureStanding.ts`, which takes the row, so no panel
 passes a flag (as-agp5); its test refuses "in the game" for a picture of no act, and in the image
 sources outside the module. An id listed there and anywhere
 else is a clash (`ImageConflict.apart`) whatever the entries say: dimmed in both, never made or

@@ -46,7 +46,12 @@ import {
   type LookRunView,
   type ImageTakeView,
 } from '../core/imageTakes'
-import { noPictureText, takeIsChosenText } from '../core/pictureStanding'
+import {
+  choiceUnreadText,
+  noPictureText,
+  notChosenText,
+  takeIsChosenText,
+} from '../core/pictureStanding'
 import { dropFromChains } from '../core/takeChains'
 import {
   ImageLockSchema,
@@ -702,7 +707,7 @@ export function createImageTakes({
         const unread = !manifest ? 'manifest' : 'lock'
         return {
           ok: false as const,
-          message: `The game's picture for ${id} could not be changed: the images ${unread} could not be read. Nothing was changed.`,
+          message: choiceUnreadText(found.row, id, unread),
         }
       }
       const entered = entry(lock[id])
@@ -1722,8 +1727,7 @@ export function createImageTakes({
     async choose(projectFile, id, n, replace = false) {
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return found
-      const notChosen = (why: string) =>
-        `Take ${n} could not be ${found.row.ownList ? 'finished' : "brought to the game's look"}: ${why}`
+      const notChosen = (why: string) => notChosenText(found.row, n, why)
       return engine.inTurn(found.projectFile, found.id, async (): Promise<ImageTakesAnswer> => {
         const place = found.row.place
         if (place) {

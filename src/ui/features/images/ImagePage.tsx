@@ -59,7 +59,6 @@ function OutOfDateNotice({
   change,
 }: {
   row: ImageRow
-  /** The image is of a list of no act. */
   /** The act's short name, for its style among the reasons. */
   actName: string
   /** A shared image's change of act style, by the acts' names. */

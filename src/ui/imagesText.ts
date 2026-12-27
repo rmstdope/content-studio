@@ -8,6 +8,7 @@ import {
 } from '../core/images'
 export type { ActStyleNames }
 import { CHOSEN_UNREADABLE } from '../core/chosenPicture'
+import { takeUnknownText } from '../core/pictureStanding'
 import { listPieces, type Change, type Piece } from '../core/whatChanged'
 import type { OnTopQuestion, SetAsideAsk, SetAsideQuestion } from '../core/imagePatches'
 import { shortTitle } from './format'
@@ -702,8 +703,7 @@ export const BRINGING_WHY =
 export const QUESTION_OPEN_WHY = 'Answer or cancel the question first.'
 
 /** What an image's page says in place of any claim about its take while the images lock cannot be read. */
-export const IMAGE_TAKE_UNKNOWN =
-  'Which take the game shows is not known until the images lock can be read; fix it, then reload.'
+export const IMAGE_TAKE_UNKNOWN = takeUnknownText({})
 
 /** Why a named area cannot be picked yet, by what its picture is doing; null when it can be. */
 export function areaRowWhy(

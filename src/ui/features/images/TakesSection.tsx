@@ -71,7 +71,6 @@ import {
   gameCaption,
   BRINGING_WHY,
   IMAGES_LOCK_WHY,
-  IMAGE_TAKE_UNKNOWN,
   WAITING_CAPTION,
   CHOOSE_SAVES_TO,
   imageMakeWhy,
@@ -109,6 +108,7 @@ import {
   lostCopyText,
   lostTakeAlt,
   standingLabel,
+  takeUnknownText,
   unchooseNote,
   writtenLabel,
 } from '../../../core/pictureStanding'
@@ -1313,7 +1313,7 @@ function LeftSide({
         <div className="take-row">{label}</div>
         <b>The images lock could not be read</b>
         <EmptyFrame {...size} />
-        <span className="faint small">{IMAGE_TAKE_UNKNOWN}</span>
+        <span className="faint small">{takeUnknownText(row)}</span>
       </div>
     )
   }
