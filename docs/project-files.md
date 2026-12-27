@@ -243,15 +243,16 @@ project names no renderer.
 the renderer's canvas, so what the renderer redraws covers a patch unless it draws the patch too.
 `setSource` hands it what to redraw: `image`, anything `drawImage` takes, `width` × `height` pixels
 (cut to the game's shape; these need not be the numbers `resize` was given for the picture), and
-`patches()`, which returns the patches laid over the picture now, in the order they are laid, each
-also something `drawImage` takes, cut to the same shape as `image`; draw each over the whole of
+`patches()`, which returns the patches laid over the picture now, in the order the game lists
+them, each also something `drawImage` takes, cut to the same shape as `image`; draw each over the whole of
 what you redraw, in that order. A patch that is switched off, or whose picture has not loaded, is
 not in the list. Call `patches()` in `draw` rather than keeping what it returned.
 
 `setSource` is called when the scene is made, if the picture has loaded by then, and again whenever
 the picture loads (another take, or the model's picture in place of the game's), a patch is laid or
 lifted, or a laid patch's picture loads. So a copy the renderer made of `image`, with or without
-patches, must be made again on each call. A paused canvas is drawn again after a patch changes.
+patches, must be made again on each call. `draw` can be called before the first `setSource`: draw
+nothing of the picture until then. A paused canvas is drawn again after a patch changes.
 
 The manifest lists each chosen image as `"cottage": { "file": "cottage.png", "width": 640, "height": 400 }`.
 When a take of one of its patches is chosen, the entry also has `patches`, keyed by patch id and
