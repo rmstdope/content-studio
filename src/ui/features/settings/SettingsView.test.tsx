@@ -437,4 +437,22 @@ describe('changing a setting', () => {
     )
     expect(saveButton(page).getAttribute('aria-disabled')).toBe('true')
   })
+
+  it('names the folder when what a value affects cannot be read (as-5ior)', async () => {
+    const page = await open()
+    const answer = globalThis.fetch
+    globalThis.fetch = (async (url: string, init?: RequestInit) =>
+      url.startsWith('/api/settings/effect')
+        ? Response.json(
+            { error: { cause: 'permission denied', file: 'audio/act1' } },
+            { status: 500 },
+          )
+        : answer(url, init)) as unknown as typeof fetch
+    await act(async () => change(page, TEMPERATURE).click())
+    await type(page, 'New temperature', '0.8')
+    await until(() => panel(page)!.querySelector('[role="alert"]'))
+    expect(panel(page)!.querySelector('[role="alert"]')!.textContent).toBe(
+      "Couldn't work out what this affects.audio/act1: permission denied",
+    )
+  })
 })
