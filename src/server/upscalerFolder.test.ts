@@ -56,9 +56,10 @@ async function toDownload(weights: boolean): Promise<string[] | undefined> {
     body: JSON.stringify({ count: 1 }),
   })
   await until(() => refused || !weights)
-  let notice: { download: string[] } | null = null
+  type Notice = { download: string[] } | null
+  let notice = null as Notice
   for (let i = 0; i < 200 && !notice; i++) {
-    notice = ((await get('/api/images/notices')) as { upscaleNotice: typeof notice }).upscaleNotice
+    notice = ((await get('/api/images/notices')) as { upscaleNotice: Notice }).upscaleNotice
     await new Promise((resolve) => setTimeout(resolve, 5))
   }
   return notice?.download

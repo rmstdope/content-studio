@@ -11,7 +11,7 @@ import { missingUpscaler } from './upscaler'
 
 describe('a service given no model folder', () => {
   it('finds nothing downloaded', async () => {
-    expect(hubDownload(undefined, 'org/name', { files: [] })).toBe('absent')
+    expect(hubDownload(undefined, 'org/name', { folders: [], besideWeights: [] })).toBe('absent')
     expect(createMfluxGenerator().installed('klein')).toBe(false)
     expect(createAceStepWorker().installed('balanced')).toBe(false)
     expect(createStableAudioWorker().installed('short')).toBe(false)
