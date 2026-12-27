@@ -154,16 +154,13 @@ async function readTakeLooks(
       }
     }
     const entry = chosen.read ? chosen.entries[id] : undefined
-    // A board that cannot be read is Bring all's own failure, not a take it does not list.
-    if (entry) {
-      const known = read === 'invalid' ? undefined : takes
+    // A board that cannot be read is Bring all's own failure, not a picture that is missing.
+    if (entry && read !== 'invalid') {
       // A lock that names no take names none the board lists.
       const lost =
-        entry.take !== undefined
-          ? (await chosenPicture(root, id, entry.take, known)).lost
-          : read === 'invalid'
-            ? null
-            : { why: 'unlisted' as const }
+        entry.take === undefined
+          ? { why: 'unlisted' as const }
+          : (await chosenPicture(root, id, entry.take, takes)).lost
       if (lost) chosenLost[id] = lost
     }
     for (const take of takes) {

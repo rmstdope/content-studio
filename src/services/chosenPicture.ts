@@ -15,6 +15,10 @@ export const IMAGE_BOARD_DIR = `${CACHE_DIR}/images`
 export interface ChosenPicture {
   /** The model's picture of the take, when its file is there and is a picture. */
   picture: { path: string; width: number; height: number } | null
+  /**
+   * How the chosen take is lost. An `unlisted` take may still have its `picture`: what paints on
+   * the file goes by `picture`, and what renders the take again from the board goes by this.
+   */
   lost: ChosenLost | null
 }
 

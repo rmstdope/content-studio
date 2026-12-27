@@ -795,13 +795,14 @@ describe('takes of a declared patch', () => {
       chosen: { known: true, take: null },
       patches: [{ id: 'door', takes: [] }, { id: 'sign' }],
     })
+    expect(await patches.view(file, 'inn')).not.toHaveProperty('chosenLost')
   })
 
   it("refuses, and says so, when the chosen take's picture is gone or cannot be read", async () => {
     const gone = setup({ picture: false })
     expect(await gone.patches.view(gone.file, 'inn')).toMatchObject({
       chosen: { known: true, take: null },
-      chosenLost: { take: 3 },
+      chosenLost: { take: 3, why: 'unlisted' },
     })
     expect(await gone.patches.make(gone.file, 'inn', 'door', { count: 1, area })).toEqual({
       ok: false,
@@ -811,7 +812,7 @@ describe('takes of a declared patch', () => {
     writeFileSync(join(bad.root, TAKE), 'not a picture')
     expect(await bad.patches.view(bad.file, 'inn')).toMatchObject({
       chosen: { known: true, take: null },
-      chosenLost: { take: 3 },
+      chosenLost: { take: 3, why: 'unlisted' },
     })
   })
 

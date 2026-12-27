@@ -379,7 +379,7 @@ export function createImagePatches({
     }
   }
 
-  /** The chosen take's picture and size, or null when it is lost (`chosenPicture`). */
+  /** The chosen take's picture and size, or null when its file is gone or no picture. */
   async function takePicture(image: Image, n: number) {
     return (await chosenPicture(image.root, image.id, n)).picture
   }

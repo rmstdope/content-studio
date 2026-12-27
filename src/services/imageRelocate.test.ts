@@ -99,7 +99,7 @@ describe('choosing a picture with a place of its own (as-rr9a)', () => {
     rmSync(s.at('content-studio/cache/image-takes/header/2.game.png'))
     expect(await s.takes.view(s.file, 'header')).toMatchObject({
       chosen: { known: true, take: null },
-      chosenLost: { take: 2 },
+      chosenLost: { take: 2, why: 'gone' },
     })
   })
 

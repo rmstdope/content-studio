@@ -80,7 +80,7 @@ async function render({
   pressed = null,
   chosenTake = 4,
   maker = { ok: true } as ImagePatchesView['maker'],
-  pictureGone = false,
+  lost = false,
   post = { status: 200, body: { ok: true } },
   models = { 'qwen-edit': 'whole', klein: 'whole' } as ImagePatchesView['models'],
   failedModels = [] as ImagePatchesView['remake']['failedModels'],
@@ -100,7 +100,7 @@ async function render({
   pressed?: RemakePressView | null
   chosenTake?: number | null
   maker?: ImagePatchesView['maker']
-  pictureGone?: boolean
+  lost?: boolean
   post?: { status: number; body: unknown }
   models?: ImagePatchesView['models']
   failedModels?: ImagePatchesView['remake']['failedModels']
@@ -118,7 +118,7 @@ async function render({
         game: { width: 400, height: 400 },
         lookError: null,
         lookKey: 'k',
-        ...(pictureGone && { chosenLost: { take: 3, why: 'gone' as const } }),
+        ...(lost && { chosenLost: { take: 3, why: 'gone' as const } }),
         maker,
         models,
         patches: work,
@@ -455,7 +455,7 @@ describe('the Remake patches line', () => {
     expect(isOff(button(off.host, 'Remake patches on this take'))).toBe(true)
     expect(lines(off.host)).toContain('FLUX.2 klein 4B is not on this computer')
     expect(lines(off.host)).toContain('3 patches to make again on take 4')
-    const gone = await render({ pictureGone: true })
+    const gone = await render({ lost: true })
     expect(isOff(button(gone.host, 'Remake patches on this take'))).toBe(true)
     expect(lines(gone.host)).toContain(
       "The chosen take's picture is missing or cannot be read, so it cannot be patched.",

@@ -116,9 +116,8 @@ function studio(listed: boolean) {
   return root
 }
 
-/** What the lists, takes, patches and fine-tune views say of `inn`'s chosen take. */
-async function fourViews(root: string) {
-  const file = join(root, 'content-studio.json')
+/** The image views of the project at `root`, with fakes for what they would make pictures with. */
+function viewsOf() {
   const generator: ImageGenerator = {
     ready: () => ({ ok: true }),
     installed: () => true,
@@ -128,6 +127,19 @@ async function fourViews(root: string) {
   const takes = createImageTakes({ ...deps, upscaler: createFakeUpscaler() })
   const patches = createImagePatches({ ...deps, upscaler: createFakeUpscaler() })
   const tunes = createImageFineTunes({ ...deps, takes, upscaler: createFakeUpscaler() })
+  return { takes, patches, tunes }
+}
+
+/** The numbers of the takes of `inn` that Make lists. */
+async function listedTakes(root: string) {
+  const view = await viewsOf().takes.view(join(root, 'content-studio.json'), 'inn')
+  return view && 'takes' in view ? view.takes.map((take) => take.n) : null
+}
+
+/** What the lists, takes, patches and fine-tune views say of `inn`'s chosen take. */
+async function fourViews(root: string) {
+  const file = join(root, 'content-studio.json')
+  const { takes, patches, tunes } = viewsOf()
   const opened = await openProject(file)
   if (!opened.ok) throw new Error('the project did not open')
   const lists = await readImages(root, opened.project, [])
@@ -169,6 +181,42 @@ describe('the four views of an image', () => {
     const root = studio(true)
     writeFileSync(join(root, TAKE), 'not a picture')
     expect(await fourViews(root)).toEqual(lost('gone'))
+  })
+
+  it('differ, as before, over a take the board does not list while its file is there', async () => {
+    const answer = { take: 3, why: 'unlisted' as const }
+    expect(await fourViews(studio(false))).toEqual({
+      lists: ['Inn'],
+      takes: answer,
+      patches: undefined,
+      tunes: 'take',
+    })
+  })
+
+  it('leave a damaged chosen take on Make while the game has no copy to show', async () => {
+    const root = studio(true)
+    writeFileSync(join(root, TAKE), 'not a picture')
+    rmSync(join(root, 'web/images/inn.png'))
+    const answer = { take: 3, why: 'gone' as const }
+    expect(await fourViews(root)).toEqual({
+      lists: ['Inn'],
+      takes: undefined,
+      patches: answer,
+      tunes: answer,
+    })
+    expect(await listedTakes(root)).toEqual([3])
+  })
+
+  it('leave the lists silent while the board cannot be read', async () => {
+    const root = studio(true)
+    writeFileSync(join(root, BOARD), 'not a board')
+    rmSync(join(root, TAKE))
+    const file = join(root, 'content-studio.json')
+    const opened = await openProject(file)
+    if (!opened.ok) throw new Error('the project did not open')
+    const lists = await readImages(root, opened.project, [])
+    expect(lists?.lookNotice).not.toBeNull()
+    expect(lists?.lookNotice?.needImageTake).toBeUndefined()
   })
 
   it('agree when the board does not list the take and its picture is gone', async () => {
