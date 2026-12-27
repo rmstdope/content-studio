@@ -37,7 +37,14 @@ import {
   type FishFactory,
 } from './auditions'
 import { designTakes, readDesigns } from './designStore'
-import { characterFile, readJson, writeOrRefuse, refusalAnswer, WriteRefused } from './files'
+import {
+  assertReadable,
+  characterFile,
+  readJson,
+  writeOrRefuse,
+  refusalAnswer,
+  WriteRefused,
+} from './files'
 import { NO_ELEVENLABS_KEY, type ElevenLabsFactory } from './elevenlabs'
 import { NO_KEY } from './fish'
 import { ruledOutIds, updateRuledOut } from './ruledOut'
@@ -98,6 +105,8 @@ export async function startAudition(
 ): Promise<SessionResult> {
   const name = await cacheNameFor(projectFile, characterId, language)
   return sessionWrites.run(key(projectFile, name), async () => {
+    // A saved audition that cannot be read is not written over.
+    await assertReadable(await sessionPath(projectFile, characterId, language))
     const found = await findCandidates(
       projectFile,
       characterId,
@@ -719,13 +728,18 @@ function isOlderSession(value: unknown): boolean {
   return typeof version === 'number' && version < 2
 }
 
-/** The saved session; none if there is no file, or it does not fit (an older version, a hand edit). */
+/**
+ * The saved session; none if there is no file, or it does not fit (an older version, a hand edit).
+ * One that may not be read throws, so that it is never taken for no audition.
+ */
 async function readSession(
   projectFile: string,
   characterId: string,
   language?: string,
 ): Promise<AuditionSession | null> {
-  const json = await readJson(await sessionPath(projectFile, characterId, language))
+  const path = await sessionPath(projectFile, characterId, language)
+  await assertReadable(path)
+  const json = await readJson(path)
   if (json.status !== 'ok') return null
   const parsed = AuditionSessionSchema.safeParse(json.value)
   return parsed.success && parsed.data.character === characterId ? parsed.data : null

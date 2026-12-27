@@ -184,6 +184,21 @@ describe('Settings with a project file the studio refuses', () => {
     )
   })
 
+  it('does not name the project file twice on the screen that says what to fix', async () => {
+    const { container, client } = await render('#/changes', refused)
+    globalThis.fetch = (() =>
+      Promise.resolve(
+        Response.json(
+          { error: { cause: 'permission denied', file: 'content-studio.json' } },
+          { status: 500 },
+        ),
+      )) as unknown as typeof fetch
+    await act(() => client.refetchQueries({ queryKey: ['project'] }))
+    await settle()
+    expect(container.textContent).toContain('The project file needs fixing')
+    expect(container.textContent).not.toContain('The project could not be read again')
+  })
+
   it('shows what to fix, as every page does, when the file can be read', async () => {
     const answer = { ok: true, file: {}, schema: {} }
     const { container } = await render('#/settings', refused, answer)

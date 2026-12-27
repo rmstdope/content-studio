@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { HeardSchema, emptyHeard, withHeard, type Heard, type HeardLine } from '../core/heard'
 import { resolveInRoot } from '../core/paths'
-import { characterFile, readCached, writeOrRefuse } from './files'
+import { assertReadable, characterFile, readCached, writeOrRefuse } from './files'
 import { inPartTurn } from './partFiles'
 import { readPart, type ProjectFailure } from './workspace'
 import { CACHE_DIR } from '../core/project'
@@ -57,8 +57,12 @@ export async function heardFor(
   })
 }
 
-/** What was kept for a part; nothing if there is no file, or it does not fit (a hand edit). */
+/**
+ * What was kept for a part; nothing if there is no file, or it does not fit (a hand edit). A file
+ * that may not be read throws.
+ */
 async function read(projectFile: string, name: string): Promise<Heard> {
+  await assertReadable(resolveInRoot(dirname(projectFile), characterFile(HEARD_DIR, name)))
   const { value } = await readCached(
     dirname(projectFile),
     HEARD_DIR,

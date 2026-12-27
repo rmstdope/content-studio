@@ -10,7 +10,7 @@ import {
   type RuledOut,
   type RuledOutVoice,
 } from '../core/ruledOut'
-import { characterFile, readJson, writeOrRefuse } from './files'
+import { assertReadable, characterFile, readJson, writeOrRefuse } from './files'
 import { createSerial } from './serial'
 import { cacheNameFor, knownCharacter, type ProjectFailure } from './workspace'
 import { CACHE_DIR } from '../core/project'
@@ -111,7 +111,10 @@ async function change(
   })
 }
 
-/** The saved voices; none if there is no file, or it does not fit (a hand edit, another version). */
+/**
+ * The saved voices; none if there is no file, or it does not fit (a hand edit, another version).
+ * A file that may not be read throws.
+ */
 async function read(
   projectFile: string,
   characterId: string,
@@ -119,6 +122,7 @@ async function read(
 ): Promise<RuledOut> {
   const name = await cacheNameFor(projectFile, characterId, language)
   const file = resolveInRoot(dirname(projectFile), characterFile(RULED_OUT_DIR, name))
+  await assertReadable(file)
   const json = await readJson(file)
   if (json.status !== 'ok') return emptyRuledOut(characterId)
   const parsed = RuledOutSchema.safeParse(json.value)
