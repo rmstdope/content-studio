@@ -22,10 +22,11 @@ export interface GameFacts {
    */
   take: Partial<Pick<ImageTakeView, 'look' | 'held' | 'edges'>> | undefined
   /**
-   * The image, for a picture of its own take: what is laid on it and its format change the
-   * picture. Null for a patch's take, which is never lettered nor a JPEG.
+   * The image, for a picture of its own take: what is laid on it, its format and the cut of the
+   * chosen take's worn edges change the picture. Null for a patch's take, which is never lettered
+   * nor a JPEG.
    */
-  row: Pick<ImageRow, 'laidOn' | 'looksOld' | 'gameFile' | 'place'> | null
+  row: Pick<ImageRow, 'laidOn' | 'looksOld' | 'gameFile' | 'place' | 'cut'> | null
   /** A page's own count that asks for the picture afresh. */
   again?: string | number
 }
@@ -53,6 +54,7 @@ export function gameAddress(url: string, { lookKey, n, take, row, again }: GameF
     row?.laidOn,
     row && isJpegPicture(row),
     row?.looksOld,
+    row?.cut,
     again,
   ]
   return `${url}?v=${tag(JSON.stringify(facts))}`

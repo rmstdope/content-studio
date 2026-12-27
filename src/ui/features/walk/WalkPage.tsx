@@ -417,7 +417,6 @@ function StripItem({
     >
       {picture && n !== null && !broken ? (
         <img
-          // The strip does not read the takes, so worn edges kept or cut do not show here.
           src={gameAddress(`/api/images/${encodeURIComponent(picture.id)}/takes/${n}/game`, {
             lookKey: picture.look.key,
             n,
