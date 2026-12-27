@@ -9,9 +9,10 @@ import type {
   PartChanges,
 } from '../../../core/changes'
 import type { ProjectSummary } from '../../../core/summary'
+import type { ChangesResult } from '../../../services/git'
 import { useChanges } from '../../api'
+import { Read } from '../../components/ReadFailedNotice'
 import { plural } from '../../format'
-import { orStudioStopped } from '../../studioStopped'
 
 const KIND: Record<ChangeKind, { label: string; color: string }> = {
   new: { label: 'New', color: 'var(--ok)' },
@@ -57,16 +58,19 @@ export function ChangesView({ summary }: { summary: ProjectSummary }) {
 }
 
 function ChangesBody({ summary }: { summary: ProjectSummary }) {
-  const changes = useChanges()
-  if (changes.isPending) return <p className="panel muted">Asking git…</p>
-  if (changes.isError) {
-    return (
-      <p className="panel muted">
-        {orStudioStopped(changes.error, `Could not ask git: ${changes.error.message}`)}
-      </p>
-    )
-  }
-  const answer = changes.data
+  return (
+    <Read
+      query={useChanges()}
+      what="The changes could not be read"
+      loading={<p className="panel muted">Asking git…</p>}
+    >
+      {(answer) => <Changed summary={summary} answer={answer} />}
+    </Read>
+  )
+}
+
+/** What git answered. */
+function Changed({ summary, answer }: { summary: ProjectSummary; answer: ChangesResult }) {
   if (!answer.ok) {
     return (
       <p className="panel muted">

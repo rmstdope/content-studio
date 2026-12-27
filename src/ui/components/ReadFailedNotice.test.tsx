@@ -4,11 +4,13 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { unregisterDom } from '../../../test/dom'
 import { ReadFailed } from '../api/core'
 import { StudioStopped, STUDIO_STOPPED } from '../studioStopped'
+import type { ReadState } from './ReadFailedNotice'
 
 GlobalRegistrator.register()
 const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
-const { ProjectUnreadFile, ReadFailedBox, ReadFailedLine } = await import('./ReadFailedNotice')
+const { ProjectUnreadFile, Read, ReadFailedBox, ReadFailedLine } =
+  await import('./ReadFailedNotice')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 afterAll(unregisterDom)
@@ -86,5 +88,29 @@ describe('the red line', () => {
   it('says only the studio line when it stopped', async () => {
     const host = await draw(createElement(ReadFailedLine, { what, error: new StudioStopped() }))
     expect(host.textContent).toBe(STUDIO_STOPPED)
+  })
+})
+
+describe('a failed read that is tried again', () => {
+  it('keeps its box until the try ends, and loses it when the read works', async () => {
+    const host = document.createElement('div')
+    const root = createRoot(host)
+    const render = (query: ReadState) =>
+      act(async () =>
+        root.render(
+          createElement(Read<string>, {
+            query: query as never,
+            what,
+            loading: 'Loading…',
+            children: (data: string) => data,
+          }),
+        ),
+      )
+    await render({ data: undefined, error, isFetching: false })
+    await render({ data: undefined, error: null, isFetching: true })
+    expect(host.querySelector('h2')?.textContent).toBe(what)
+    await render({ data: 'the takes', error: null, isFetching: false })
+    expect(host.textContent).toBe('the takes')
+    await act(() => root.unmount())
   })
 })

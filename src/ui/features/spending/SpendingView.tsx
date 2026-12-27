@@ -1,7 +1,8 @@
-import type { SpendingRow, SpendingSummary } from '../../../core/spending'
+import type { SpendingAnswer, SpendingRow, SpendingSummary } from '../../../core/spending'
 import type { ProjectSummary } from '../../../core/summary'
 import { languageText } from '../../../core/languages'
 import { useSpending } from '../../api'
+import { Read } from '../../components/ReadFailedNotice'
 import {
   actText,
   amountText,
@@ -11,7 +12,6 @@ import {
   totalsLabel,
   whenText,
 } from '../../spending'
-import { orStudioStopped } from '../../studioStopped'
 
 /**
  * What was spent: a total for everything and for each part (dollars, and ElevenLabs credits when
@@ -41,16 +41,19 @@ export function SpendingView({ summary }: { summary: ProjectSummary }) {
 }
 
 function SpendingBody({ summary }: { summary: ProjectSummary }) {
-  const spending = useSpending()
-  if (spending.isPending) return <p className="panel muted">Loading spending…</p>
-  if (spending.isError) {
-    return (
-      <p className="panel adopt-error">
-        {orStudioStopped(spending.error, `Couldn’t read what was spent: ${spending.error.message}`)}
-      </p>
-    )
-  }
-  const answer = spending.data
+  return (
+    <Read
+      query={useSpending()}
+      what="What was spent could not be read"
+      loading={<p className="panel muted">Loading spending…</p>}
+    >
+      {(answer) => <Spent summary={summary} answer={answer} />}
+    </Read>
+  )
+}
+
+/** What the spending record holds. */
+function Spent({ summary, answer }: { summary: ProjectSummary; answer: SpendingAnswer }) {
   if (!answer.ok) {
     return (
       <div className="spending-error" role="alert">

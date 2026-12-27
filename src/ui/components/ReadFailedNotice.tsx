@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, useRef, type ReactNode } from 'react'
 import { ReadFailed } from '../api/core'
 import { orStudioStopped, StudioStopped } from '../studioStopped'
 
@@ -66,6 +66,57 @@ export function ReadFailedLine({ what, error }: { what: string; error: Error }) 
         </>,
       )}
     </span>
+  )
+}
+
+/** What of a query says whether it failed. */
+export interface ReadState {
+  data: unknown
+  error: Error | null
+  isFetching: boolean
+}
+
+/**
+ * Why `query`'s latest read failed, or null. A read with nothing to show is tried again from
+ * nothing, which would take its box away and bring it back: the reason is kept until the try ends.
+ */
+export function useReadError(query: ReadState): Error | null {
+  const last = useRef<Error | null>(null)
+  if (query.error) last.current = query.error
+  else if (!query.isFetching || query.data !== undefined) last.current = null
+  return last.current
+}
+
+/**
+ * What `query` read, drawn by `children`, with the box (or, with `little`, the red line) for a
+ * read that failed: above what an earlier read gave, else in its place; `loading` until either.
+ */
+export function Read<T>({
+  query,
+  what,
+  loading,
+  little = false,
+  children,
+}: {
+  query: { data: T | undefined; error: Error | null; isFetching: boolean }
+  what: string
+  loading: ReactNode
+  little?: boolean
+  children: (data: T) => ReactNode
+}) {
+  const error = useReadError(query)
+  const { data } = query
+  if (data === undefined && !error) return loading
+  return (
+    <>
+      {error &&
+        (little ? (
+          <ReadFailedLine what={what} error={error} />
+        ) : (
+          <ReadFailedBox what={what} error={error} shown={data !== undefined} />
+        ))}
+      {data !== undefined && children(data)}
+    </>
   )
 }
 
