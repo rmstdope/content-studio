@@ -757,7 +757,8 @@ describe('an effect that loops', () => {
     const cards = [...container.querySelectorAll('.takes .take')]
     expect(cards).toHaveLength(2)
     for (const card of cards) {
-      expect(card.querySelector('.wave .seam')).not.toBeNull()
+      // Where the one-second blend of a 10 s loop begins.
+      expect(card.querySelector<HTMLElement>('.wave .seam')?.style.right).toBe('10%')
       expect(card.textContent).toContain('10 s')
       expect(card.textContent).not.toContain('10.0')
       expect(card.textContent).toContain('Hear the seam')
@@ -792,6 +793,14 @@ describe('an effect that loops', () => {
     const block = container.querySelector('[aria-label="In the game"]')!
     expect(block.textContent).toContain('Hear the seam')
     expect(block.querySelector('.wave .seam')).not.toBeNull()
+  })
+
+  it('marks no seam on a loop that goes quiet, which has no blend', () => {
+    const { container } = render(
+      looping({ status: 'not-chosen' }),
+      view({ takes: [loopTake(1, { quietAt: 6.2 })] }),
+    )
+    expect(container.querySelector('.wave .seam')).toBeNull()
   })
 
   it('shades the quiet part and says where the loop goes quiet, on the card and in the block', () => {

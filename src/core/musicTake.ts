@@ -21,7 +21,7 @@ export const MUSIC_MODEL = musicModel('balanced').recipe
 
 export { LOOP_EXTRA_SECONDS, STINGER_GENERATED_SECONDS, generatedSeconds }
 
-/** The seconds after a loop's cut that are crossfaded over its start. */
+/** The seconds at the end of a loop that are crossfaded into what leads up to its start. */
 export const SEAM_SECONDS = 4
 
 /** How long a stinger's ending fades out. */
@@ -68,12 +68,14 @@ export function loopFrames(frames: number): number {
 }
 
 /**
- * A loop from a take generated `LOOP_EXTRA_SECONDS` longer: cut at `seconds`, with the
- * `blendSeconds` (`SEAM_SECONDS`) after the cut crossfaded (equal power) over its start, so the end runs into
- * the beginning without a seam. Where the two sum past full scale the blend is held at it.
- * Given the brief's tempo `bpm` (a hint, not the truth), the cut moves to the bar line of the
- * take's own beat nearest the asked length, so the blended tail lines up with the start; a take
- * with no steady beat is cut as asked (§8.5, as-cuh2).
+ * A loop from a take generated `LOOP_EXTRA_SECONDS` longer. It is `seconds` long and starts
+ * `blendSeconds` (`SEAM_SECONDS`, at most half a short loop) into the take, on the take's own material: nothing of a later
+ * part is blended over its opening, which a cold start would play first. Its last `blendSeconds`
+ * crossfade (equal power) from the take running on into the stretch just before its start, so the
+ * end runs into the beginning without a seam. Where the two sum past full scale the blend is held
+ * at it. Given the brief's tempo `bpm` (a hint, not the truth), the length moves to the bar line of
+ * the take's own beat nearest the asked one, so the two blended stretches line up (§8.5, as-cuh2);
+ * a take with no steady beat is cut as asked.
  */
 export function shapeLoop(
   wav: Wav,
@@ -85,20 +87,21 @@ export function shapeLoop(
   const samples = samplesOf(wav)
   const aligned = bpm === undefined ? null : alignedLoopCut(wav, seconds, blendSeconds, bpm)
   const cut = loopFrames(aligned ?? Math.round(seconds * sampleRate))
-  const blend = Math.round(blendSeconds * sampleRate)
+  // At most half the loop: a longer blend would cover its opening.
+  const blend = Math.min(Math.round(blendSeconds * sampleRate), Math.floor(cut / 2))
   if (samples.length / channels < cut + blend) {
     throw new Error(`the take is too short to make a loop of ${seconds} seconds`)
   }
-  const out = samples.slice(0, cut * channels)
+  const out = samples.slice(blend * channels, (blend + cut) * channels)
   for (let frame = 0; frame < blend; frame++) {
     const angle = (frame / blend) * (Math.PI / 2)
     for (let channel = 0; channel < channels; channel++) {
-      const at = frame * channels + channel
-      const tail = samples[(cut + frame) * channels + channel]!
+      const leaving = samples[(cut + frame) * channels + channel]!
+      const coming = samples[frame * channels + channel]!
       // Equal power sums to up to 1.4 times either side: held at full scale, since a 16-bit
       // sample past it wraps round to the other sign, a loud crackle.
-      const blended = Math.round(tail * Math.cos(angle) + samples[at]! * Math.sin(angle))
-      out[at] = Math.max(-32768, Math.min(32767, blended))
+      const blended = Math.round(leaving * Math.cos(angle) + coming * Math.sin(angle))
+      out[(cut - blend + frame) * channels + channel] = Math.max(-32768, Math.min(32767, blended))
     }
   }
   return wavOf(wav.format, out)
@@ -155,17 +158,18 @@ export function peaks(wav: Wav, count: number): number[] {
 }
 
 /**
- * A loop's seam to listen to: its last `SEAM_SECONDS` followed by its first, which is what the
- * game plays as the loop comes round.
+ * A loop's seam to listen to, as the game plays it when the loop comes round: its last two
+ * `SEAM_SECONDS` (a run-in, then the blend) followed by its first `SEAM_SECONDS`.
  */
 export function seamWav(wav: Wav): Wav {
   const { channels, sampleRate, bitsPerSample } = wav.format
   const frame = (bitsPerSample / 8) * channels
   const frames = wav.data.length / frame
-  const edge = Math.min(frames, SEAM_SECONDS * sampleRate) * frame
-  const data = new Uint8Array(edge * 2)
-  data.set(wav.data.subarray(wav.data.length - edge), 0)
-  data.set(wav.data.subarray(0, edge), edge)
+  const before = Math.min(frames, 2 * SEAM_SECONDS * sampleRate) * frame
+  const after = Math.min(frames, SEAM_SECONDS * sampleRate) * frame
+  const data = new Uint8Array(before + after)
+  data.set(wav.data.subarray(wav.data.length - before), 0)
+  data.set(wav.data.subarray(0, after), before)
   return { format: wav.format, data }
 }
 

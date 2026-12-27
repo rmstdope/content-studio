@@ -41,8 +41,8 @@ function fitted(wav: Wav, seconds: number): Wav {
  * A loop from a take made at `loopRequestSeconds` (its trailing silence trimmed), `asked` seconds
  * long, cut to whole MP3 frames (`loopFrames`). A sound that ends before `seconds` is kept as it is, padded with silence, and says where
  * it goes quiet (`quietAt`): crossfading silence over the start would dip it. Otherwise the take is
- * cut where its sound ends, at most the seam after `asked`, and that stretch crossfaded over the
- * start, as a music loop's.
+ * cut where its sound ends, at most the seam after `asked`, and made a loop as a music take is
+ * (`shapeLoop`): it starts that stretch into the take, and its end crossfades into its start.
  */
 export function shapeEffectLoop(wav: Wav, asked: number): { wav: Wav; quietAt: number | null } {
   // Shortened to what an MP3 of it decodes whole in Safari (as-9k96); the seam follows.
@@ -52,7 +52,7 @@ export function shapeEffectLoop(wav: Wav, asked: number): { wav: Wav; quietAt: n
   if (sounded < seconds - FULL_TOLERANCE_SECONDS) {
     return { wav: fitted(wav, seconds), quietAt: Math.round(sounded * 1000) / 1000 }
   }
-  // Only the sound there is is blended: silence over the start would dip it.
+  // Only the sound there is is blended: silence in the blend would dip it.
   const blend = Math.min(effectSeamSeconds(seconds), sounded - seconds)
   if (blend < MIN_BLEND_SECONDS) return { wav: fitted(wav, seconds), quietAt: null }
   return { wav: shapeLoop(fitted(wav, seconds + blend), seconds, blend), quietAt: null }

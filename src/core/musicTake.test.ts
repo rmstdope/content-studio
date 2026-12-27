@@ -49,27 +49,49 @@ describe('shapeLoop', () => {
     expect(wavSeconds(shaped)).toBe(20)
   })
 
-  test('keeps the middle of the take and blends the 4 s after the cut over the start', () => {
-    // 0 until the cut, 10000 after it: the start must turn into 10000 where the tail is.
+  test('opens on the take’s own material, past the blend length, with nothing blended over it', () => {
+    // Each sample is its own position in the take.
+    const out = samplesOf(
+      shapeLoop(
+        make(30, (t) => t * RATE),
+        20,
+      ),
+    )
+    const blend = SEAM_SECONDS * RATE
+    expect(Array.from(out.subarray(0, out.length - blend))).toEqual(
+      Array.from({ length: out.length - blend }, (_, i) => blend + i),
+    )
+    // The end fades into what leads up to that first sample, so it runs on into it without a step.
+    expect(Math.abs(out[out.length - 1]! - (blend - 1))).toBeLessThan(15)
+  })
+
+  test('crossfades its last 4 s into the 4 s before its start', () => {
+    // The take runs at 10000 after the asked length and is silent before it.
     const source = make(30, (t) => (t < 20 ? 0 : 10000))
     const out = samplesOf(shapeLoop(source, 20))
-    expect(out[SEAM_SECONDS * RATE + 10]).toBe(0)
-    // Equal-power crossfade: the first sample is all tail, the last of the blend all head.
-    expect(out[0]).toBe(10000)
-    expect(out[SEAM_SECONDS * RATE - 1]).toBeLessThan(500)
-    // Halfway the two contribute, so it is neither pure head nor pure tail.
-    const middle = out[(SEAM_SECONDS * RATE) / 2]!
+    const blend = SEAM_SECONDS * RATE
+    const from = out.length - blend
+    expect(out[from - 1]).toBe(0)
+    // Equal-power crossfade: the blend begins all of the take running on, and ends all of its start.
+    expect(out[from]).toBe(10000)
+    expect(out[out.length - 1]).toBeLessThan(500)
+    const middle = out[from + blend / 2]!
     expect(middle).toBeGreaterThan(5000)
     expect(middle).toBeLessThan(9000)
   })
 
   test('keeps a loud blend in range instead of wrapping it round to the other sign', () => {
-    // ACE-Step peaks its takes at -1 dBFS (about 29200). Where head and tail are both that loud,
-    // the equal-power sum reaches about 1.4 times full scale, which a 16-bit sample cannot hold.
-    const source = make(30, () => 29000)
-    const out = samplesOf(shapeLoop(source, 20))
+    // ACE-Step peaks its takes at -1 dBFS (about 29200). Where both sides are that loud, the
+    // equal-power sum reaches about 1.4 times full scale, which a 16-bit sample cannot hold.
+    const out = samplesOf(
+      shapeLoop(
+        make(30, () => 29000),
+        20,
+      ),
+    )
+    const middle = out.length - (SEAM_SECONDS * RATE) / 2
     expect(Math.min(...out)).toBeGreaterThanOrEqual(29000)
-    expect(out[(SEAM_SECONDS * RATE) / 2]).toBe(32767)
+    expect(out[middle]).toBe(32767)
     const below = samplesOf(
       shapeLoop(
         make(30, () => -29000),
@@ -77,7 +99,18 @@ describe('shapeLoop', () => {
       ),
     )
     expect(Math.max(...below)).toBeLessThanOrEqual(-29000)
-    expect(below[(SEAM_SECONDS * RATE) / 2]).toBe(-32768)
+    expect(below[middle]).toBe(-32768)
+  })
+
+  test('blends at most half of a loop shorter than twice the blend, so it still opens unblended', () => {
+    const out = samplesOf(
+      shapeLoop(
+        make(30, (t) => t * RATE),
+        2,
+      ),
+    )
+    expect(out.length).toBe(200)
+    expect(Array.from(out.subarray(0, 100))).toEqual(Array.from({ length: 100 }, (_, i) => 100 + i))
   })
 
   test('refuses a take too short to close its loop', () => {
@@ -184,14 +217,16 @@ describe('peaks', () => {
 })
 
 describe('seamWav', () => {
-  test('is the last seconds of a loop followed by its first, as the game plays them', () => {
-    const wav = make(20, (t) => (t < 10 ? 1000 : 2000))
+  test('is a run-in, the blend and, round the wrap, the loop’s first seconds', () => {
+    const wav = make(20, (t) => t * RATE)
     const out = seamWav(wav)
-    expect(wavSeconds(out)).toBe(2 * SEAM_SECONDS)
+    expect(wavSeconds(out)).toBe(3 * SEAM_SECONDS)
     const samples = samplesOf(out)
-    expect(samples[0]).toBe(2000)
-    expect(samples[SEAM_SECONDS * RATE - 1]).toBe(2000)
-    expect(samples[SEAM_SECONDS * RATE]).toBe(1000)
+    const edge = SEAM_SECONDS * RATE
+    expect(samples[0]).toBe(2000 - 2 * edge)
+    expect(samples[2 * edge - 1]).toBe(1999)
+    expect(samples[2 * edge]).toBe(0)
+    expect(samples[3 * edge - 1]).toBe(edge - 1)
   })
 
   test('takes the whole of a loop shorter than the seam, twice', () => {

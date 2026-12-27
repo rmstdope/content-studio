@@ -364,3 +364,12 @@ describe('Un-choose', () => {
     )
   })
 })
+
+describe('a loop’s seam mark', () => {
+  it('stands where the last four seconds, its blend, begin, in the block and on a card', () => {
+    const page = render(row(), [take(1, { seconds: 80 }), take(3, { chosen: true, seconds: 40 })])
+    const mark = (within: Element) => within.querySelector<HTMLElement>('.wave .seam')?.style.right
+    expect(mark(page.block()!)).toBe('10%')
+    expect(mark(page.container.querySelector('.takes .take')!)).toBe('5%')
+  })
+})

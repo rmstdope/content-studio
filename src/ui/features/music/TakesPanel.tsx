@@ -17,6 +17,7 @@ import { useTakeOrder } from '../../takeOrder'
 import { MeasureChips, OrderSwitch, TakeMeasureNote } from './TakeMeasure'
 import {
   MAX_TAKES_AT_ONCE,
+  SEAM_SECONDS,
   type MakingView,
   type MusicTakesView,
   type TakeView,
@@ -781,7 +782,7 @@ function TakeCard({
             </button>
             <Wave
               peaks={take.peaks}
-              loop={kind === 'loop'}
+              seam={kind === 'loop' ? Math.min(0.5, SEAM_SECONDS / take.seconds) : undefined}
               cut={cutShares(take)}
               position={playing ? wavePosition(take, player.position) : undefined}
               fades={take.fades ? { fades: take.fades, seconds: playedSeconds(take) } : undefined}

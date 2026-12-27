@@ -3755,7 +3755,6 @@ button.cue-chip[aria-expanded='true'] {
   position: absolute;
   top: -4px;
   bottom: -4px;
-  right: 6%;
   width: 2px;
   background: var(--accent);
 }
