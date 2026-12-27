@@ -1,3 +1,4 @@
+import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { chosenOf, type Chosen } from '../../../core/lockRead'
 import { fieldOwnsKeys, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
 import { useAfterSaved } from '../../useAfterSaved'
@@ -251,6 +252,7 @@ export function TakesSection({
   const edgesPresses = useImageEdgesPresses(id)
   const client = useQueryClient()
   const view = query.data
+  const takesUnread = useReadError(query)
   const fullScreen = useFullScreenLook(active)
   // The size of the picture last loaded in full screen.
   const [lookLoaded, setLookLoaded] = useState<{
@@ -351,17 +353,20 @@ export function TakesSection({
       <>
         {null}
         {null}
+        {null}
         <div className="image-workbench">
           <div className="image-band" data-area="band">
             {prompt}
           </div>
-          <section className="panel image-stage-panel" data-area="stage">
-            {!view
-              ? query.isError
-                ? orStudioStopped(query.error, 'The takes could not be loaded.')
-                : 'Loading takes…'
-              : 'The takes could not be listed.'}
-          </section>
+          {!view && takesUnread ? (
+            <div data-area="stage">
+              <ReadFailedBox what="The takes could not be read" error={takesUnread} shown={false} />
+            </div>
+          ) : (
+            <section className="panel image-stage-panel" data-area="stage">
+              {!view ? 'Loading takes…' : 'The takes could not be listed.'}
+            </section>
+          )}
         </div>
       </>
     )
@@ -844,6 +849,9 @@ export function TakesSection({
             copyButton.current?.focus()
           }}
         />
+      )}
+      {takesUnread && (
+        <ReadFailedBox what="The takes could not be read" error={takesUnread} shown />
       )}
       <div className="image-workbench">
         <div className="image-band" data-area="band">

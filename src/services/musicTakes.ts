@@ -77,6 +77,8 @@ import {
   refuseUnwritable,
   writeOrRefuse,
   writeTogether,
+  assertFolderReadable,
+  assertReadable,
 } from './files'
 import { gpuQueue, holdGpu, GPU } from './gpu'
 import type { MusicGenerator } from './music'
@@ -846,9 +848,11 @@ export function createMusicTakes({
       const found = await resolve(projectFile, id)
       if (!found || !('inputs' in found)) return found
       const { root, inputs, folder } = found
+      await assertReadable(resolveInRoot(root, found.board))
       const read = await engine.read(projectFile, id, accessOf(found))
       if ('ok' in read) return read
       const { board, entries } = read
+      await assertFolderReadable(resolveInRoot(root, folder))
       const chosenTracks = await readChosen(root, found.music, [])
       const chosen = chosenTracks.read ? chosenTracks.entries[id]?.lock : undefined
       let inGame: number | null = null

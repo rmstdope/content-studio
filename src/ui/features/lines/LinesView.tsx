@@ -1,3 +1,4 @@
+import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { triedNote } from '../../takes'
 import { unspokenCueNote } from '../../cueTargets'
@@ -50,8 +51,7 @@ import { rowPieces } from '../../../core/whatChanged'
 import { Pieces } from '../../components/Pieces'
 import { clipsInTurn, playthroughButton } from '../../playthrough'
 import { LINE_KEYS, isTyping, lineKeyAction } from '../../lineKeys'
-import { FileAndReason } from '../../components/ReadFailedNotice'
-import { orStudioStopped, useClearedStoppedLines } from '../../studioStopped'
+import { useClearedStoppedLines } from '../../studioStopped'
 
 type Filter = 'all' | 'attention' | LineStatus | 'orphans' | 'notes'
 
@@ -155,6 +155,7 @@ export function LinesView({
   const [takesOf, setTakesOf] = useState<string | null>(null)
 
   const loaded = detail.data?.ok ? detail.data.part : null
+  const unread = useReadError(detail)
   const ownProblems = useBannerProblems('part', loaded?.problems ?? [])
   const lines = useMemo(() => {
     const words = search.trim().toLowerCase()
@@ -367,20 +368,17 @@ export function LinesView({
     return (
       <>
         {header}
-        <section className="panel muted">
-          {dialog === 'invalid'
-            ? 'The dialog file could not be read: see the part’s overview for what is wrong.'
-            : dialog !== 'ok'
-              ? 'This part has no dialog yet.'
-              : detail.isError
-                ? orStudioStopped(
-                    detail.error,
-                    <>
-                      Could not load the part: <FileAndReason error={detail.error} />
-                    </>,
-                  )
+        {dialog === 'ok' && unread ? (
+          <ReadFailedBox what="The part could not be read" error={unread} shown={false} />
+        ) : (
+          <section className="panel muted">
+            {dialog === 'invalid'
+              ? 'The dialog file could not be read: see the part’s overview for what is wrong.'
+              : dialog !== 'ok'
+                ? 'This part has no dialog yet.'
                 : 'Checking clips…'}
-        </section>
+          </section>
+        )}
       </>
     )
   }
@@ -404,6 +402,7 @@ export function LinesView({
   return (
     <>
       {header}
+      {unread && <ReadFailedBox what="The part could not be read" error={unread} shown />}
       {ownProblems.length > 0 && (
         <Problems title="Some of this part’s files could not be read" problems={ownProblems} />
       )}

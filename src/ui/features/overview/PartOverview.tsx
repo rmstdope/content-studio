@@ -1,3 +1,4 @@
+import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { useState } from 'react'
 import type { LineStatus } from '../../../core/planner'
 import { sharesVoiceWith, type PartSummary, type ProjectSummary } from '../../../core/summary'
@@ -22,8 +23,7 @@ import { off } from '../../off'
 import { refreshRunningWhy } from '../../linesText'
 import { routeHref } from '../../route'
 import { STALE_NAME, STATUS, reasonCounts } from '../../status'
-import { FileAndReason } from '../../components/ReadFailedNotice'
-import { orStudioStopped, STUDIO_STOPPED } from '../../studioStopped'
+import { STUDIO_STOPPED } from '../../studioStopped'
 
 /** One part: how its clips stand, and a card per character speaking in it. */
 export function PartOverview({
@@ -42,6 +42,7 @@ export function PartOverview({
   const hasDialog = part.dialog === 'ok'
   const detail = usePart(part.id, hasDialog || several, asked)
   const loaded = detail.data?.ok ? detail.data.part : null
+  const unread = useReadError(detail)
   const ownProblems = useBannerProblems('part', loaded?.problems ?? [])
   const toRecord = loaded ? loaded.counts.missing + loaded.counts.stale : 0
   const refresh = useRefreshDialog(part.id)
@@ -147,18 +148,14 @@ export function PartOverview({
           ) : noLanguageDialog ? (
             <NoLanguageDialog summary={summary} part={part} name={active.name} refresh={refresh} />
           ) : loaded ? (
-            <StatusPanel part={loaded} language={asked} />
+            <>
+              {unread && <ReadFailedBox what="The part could not be read" error={unread} shown />}
+              <StatusPanel part={loaded} language={asked} />
+            </>
+          ) : unread ? (
+            <ReadFailedBox what="The part could not be read" error={unread} shown={false} />
           ) : (
-            <section className="panel muted">
-              {detail.isError
-                ? orStudioStopped(
-                    detail.error,
-                    <>
-                      Could not load the part: <FileAndReason error={detail.error} />
-                    </>,
-                  )
-                : 'Checking clips…'}
-            </section>
+            <section className="panel muted">Checking clips…</section>
           )}
           {(several || !goneRecorded) && (
             <CastSection summary={summary} part={part} detail={loaded} language={asked} />

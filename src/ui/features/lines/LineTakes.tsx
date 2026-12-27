@@ -1,3 +1,4 @@
+import { Read } from '../../components/ReadFailedNotice'
 import { useEffect, useRef } from 'react'
 import { payWords } from '../../agreed'
 import { off } from '../../off'
@@ -8,7 +9,6 @@ import { Problems } from '../../components/Problems'
 import { percent, seconds } from '../../status'
 import { extraTakeWords } from '../../takes'
 import { containerKeys } from '../../components/containerKeys'
-import { orStudioStopped } from '../../studioStopped'
 
 /**
  * A line's extra takes, under its row: each played, compared by its score and length, and made
@@ -62,95 +62,108 @@ export function LineTakes({
   const playId = (id: string) => `take/${lineKey}/${id}`
   return (
     <div className="line-takes">
-      {list.isPending ? (
-        <span className="muted">Loading takes…</span>
-      ) : list.isError ? (
-        <span className="adopt-error">
-          {orStudioStopped(list.error, `Could not load the takes: ${list.error.message}`)}
-        </span>
-      ) : !list.data.ok ? (
-        <Problems title="The takes cannot be listed" problems={list.data.problems} />
-      ) : list.data.takes.length === 0 ? (
-        <span className="muted">{words.empty}</span>
-      ) : (
-        <ol className="take-list">
-          <li className="take-head muted" aria-hidden="true">
-            <span className="icon-btn" />
-            <span className="mono num">Length</span>
-            <span className="mono num">Heard</span>
-            <span className="mono num" title="How alike the take sounds to the cast voice">
-              Voice
-            </span>
-            <span
-              className="mono num"
-              title="How long the take is against the character's usual pace: 1× is usual"
-            >
-              Pace
-            </span>
-          </li>
-          {list.data.takes.map((t) => (
-            <li key={t.id} className={t.current ? undefined : 'stale'}>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={playing === playId(t.id) ? 'Stop' : 'Play the take'}
-                onClick={() => toggle(playId(t.id), lineTakeUrl(partId, lineKey, t.id, language))}
-              >
-                {playing === playId(t.id) ? <PauseIcon /> : <PlayIcon />}
-              </button>
-              <span className="mono num">{seconds(t.seconds)}</span>
-              <span className="mono num" title="Share of the words Whisper heard">
-                {percent(t.heard)}
-              </span>
-              <span
-                className={`mono num${t.alike !== null && t.alike < minAlike ? ' take-weak' : ''}`}
-                title="How alike the take sounds to the cast voice"
-              >
-                {percent(t.alike)}
-              </span>
-              <span
-                className={`mono num${t.pace !== null && (t.pace > paceLimit || t.pace < 1 / paceLimit) ? ' take-weak' : ''}`}
-                title="How long the take is against the character's usual pace: 1× is usual"
-              >
-                {t.pace === null ? '—' : `${t.pace.toFixed(1)}×`}
-              </span>
-              <span className="muted take-when">
-                {new Date(t.at).toLocaleString()}
-                {t.current ? '' : ' · made before the line changed'}
-              </span>
-              <span className="row-actions">
-                <button
-                  type="button"
-                  className="btn"
-                  {...off(
-                    takeUseWhy({ current: t.current, pending: use.isPending, changes: t.changes }),
-                  )}
-                  title={
-                    t.current &&
-                    !takeUseWhy({ current: t.current, pending: use.isPending, changes: t.changes })
-                      ? 'Make this take the line’s clip: encoded and written as a recording is'
-                      : undefined
-                  }
-                  onClick={() => use.mutate(t.id)}
+      <Read
+        query={list}
+        what="The takes could not be read"
+        little
+        loading={<span className="muted">Loading takes…</span>}
+      >
+        {(read) =>
+          !read.ok ? (
+            <Problems title="The takes cannot be listed" problems={read.problems} />
+          ) : read.takes.length === 0 ? (
+            <span className="muted">{words.empty}</span>
+          ) : (
+            <ol className="take-list">
+              <li className="take-head muted" aria-hidden="true">
+                <span className="icon-btn" />
+                <span className="mono num">Length</span>
+                <span className="mono num">Heard</span>
+                <span className="mono num" title="How alike the take sounds to the cast voice">
+                  Voice
+                </span>
+                <span
+                  className="mono num"
+                  title="How long the take is against the character's usual pace: 1× is usual"
                 >
-                  {use.isPending && use.variables === t.id ? 'Using…' : 'Use this take'}
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  {...off(drop.isPending && 'A take is being dropped. Wait for it to finish.')}
-                  onClick={() => {
-                    if (playing === playId(t.id)) toggle(playId(t.id), '')
-                    drop.mutate(t.id)
-                  }}
-                >
-                  Drop
-                </button>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
+                  Pace
+                </span>
+              </li>
+              {read.takes.map((t) => (
+                <li key={t.id} className={t.current ? undefined : 'stale'}>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={playing === playId(t.id) ? 'Stop' : 'Play the take'}
+                    onClick={() =>
+                      toggle(playId(t.id), lineTakeUrl(partId, lineKey, t.id, language))
+                    }
+                  >
+                    {playing === playId(t.id) ? <PauseIcon /> : <PlayIcon />}
+                  </button>
+                  <span className="mono num">{seconds(t.seconds)}</span>
+                  <span className="mono num" title="Share of the words Whisper heard">
+                    {percent(t.heard)}
+                  </span>
+                  <span
+                    className={`mono num${t.alike !== null && t.alike < minAlike ? ' take-weak' : ''}`}
+                    title="How alike the take sounds to the cast voice"
+                  >
+                    {percent(t.alike)}
+                  </span>
+                  <span
+                    className={`mono num${t.pace !== null && (t.pace > paceLimit || t.pace < 1 / paceLimit) ? ' take-weak' : ''}`}
+                    title="How long the take is against the character's usual pace: 1× is usual"
+                  >
+                    {t.pace === null ? '—' : `${t.pace.toFixed(1)}×`}
+                  </span>
+                  <span className="muted take-when">
+                    {new Date(t.at).toLocaleString()}
+                    {t.current ? '' : ' · made before the line changed'}
+                  </span>
+                  <span className="row-actions">
+                    <button
+                      type="button"
+                      className="btn"
+                      {...off(
+                        takeUseWhy({
+                          current: t.current,
+                          pending: use.isPending,
+                          changes: t.changes,
+                        }),
+                      )}
+                      title={
+                        t.current &&
+                        !takeUseWhy({
+                          current: t.current,
+                          pending: use.isPending,
+                          changes: t.changes,
+                        })
+                          ? 'Make this take the line’s clip: encoded and written as a recording is'
+                          : undefined
+                      }
+                      onClick={() => use.mutate(t.id)}
+                    >
+                      {use.isPending && use.variables === t.id ? 'Using…' : 'Use this take'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      {...off(drop.isPending && 'A take is being dropped. Wait for it to finish.')}
+                      onClick={() => {
+                        if (playing === playId(t.id)) toggle(playId(t.id), '')
+                        drop.mutate(t.id)
+                      }}
+                    >
+                      Drop
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )
+        }
+      </Read>
       <div
         className="row-actions take-actions"
         // Only while a price is asked: the idle row takes no focus, and no keys, of its own.

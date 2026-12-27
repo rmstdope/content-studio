@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { retiringTakes } from '../core/retirement'
 import { orStudioStopped, StudioStopped, useAgentChanges, useProject } from './api'
+import { ReadFailed } from './api/core'
 import { OpeningFailed, useOpening } from './api/openingProject'
 import { OpeningView } from './components/OpeningView'
 import { WhyTip } from './components/WhyTip'
 import type { Problem } from '../core/project'
 import { Problems } from './components/Problems'
-import { ReadFailedNotice } from './components/ReadFailedNotice'
+import { ProjectUnreadFile, ReadFailedNotice } from './components/ReadFailedNotice'
 import { ProblemScope, useBannerProblems } from './components/ProblemScope'
 import { RetirementNotice } from './components/RetirementNotice'
 import { Sidebar } from './components/Sidebar'
@@ -68,6 +69,7 @@ export function App() {
     project.error && !(project.error instanceof StudioStopped) ? (
       <ReadFailedNotice error={project.error} />
     ) : null
+  const unreadFile = project.error instanceof ReadFailed ? project.error.file : undefined
   const result = project.data
   if (!result.ok) {
     const fix = (
@@ -87,9 +89,11 @@ export function App() {
     )
     // Settings says itself why the file cannot be read; one that reads is fixed as everywhere.
     return route.view === 'settings' ? (
-      <main className="content">
-        <SettingsView unfit={fix} />
-      </main>
+      <ProjectUnreadFile.Provider value={unreadFile}>
+        <main className="content">
+          <SettingsView unfit={fix} />
+        </main>
+      </ProjectUnreadFile.Provider>
     ) : (
       fix
     )
@@ -104,74 +108,76 @@ export function App() {
     summary.parts[0]!
 
   return (
-    <div className="shell">
-      <WhyTip />
-      <Sidebar summary={summary} route={route} activePart={part.id} />
-      <main className="content">
-        {!notNow && (
-          <RetirementNotice
-            takes={retiring}
-            file={summary.projectFile}
-            now={new Date()}
-            onNotNow={() => setNotNow(true)}
-          />
-        )}
-        {unread}
-        <ProblemScope>
-          <ProjectProblems problems={summary.problems} />
-          {route.view === 'changes' ? (
-            <ChangesView summary={summary} />
-          ) : route.view === 'spending' ? (
-            <SpendingView summary={summary} />
-          ) : route.view === 'music' ? (
-            <MusicView summary={summary} route={route} />
-          ) : route.view === 'effects' ? (
-            <EffectsView summary={summary} route={route} />
-          ) : route.view === 'scenes' ? (
-            <ScenesView summary={summary} route={route} />
-          ) : route.view === 'walk' ? (
-            <WalkView summary={summary} route={route} />
-          ) : route.view === 'images' ? (
-            <ImagesView summary={summary} route={route} />
-          ) : route.view === 'setup' ? (
-            <SetupView section={route.section} />
-          ) : route.view === 'settings' ? (
-            <SettingsView section={route.section} />
-          ) : route.view === 'characters' ? (
-            <CharactersView summary={summary} asked={route.language} section={route.section} />
-          ) : route.view === 'character' ? (
-            <CharacterView
-              key={route.character}
-              summary={summary}
-              characterId={route.character}
-              asked={route.language}
-            />
-          ) : route.view === 'audition' ? (
-            <AuditionView
-              key={route.character}
-              summary={summary}
-              characterId={route.character}
-              asked={route.language}
-            />
-          ) : route.view === 'lines' ? (
-            <LinesView
-              key={part.id}
-              summary={summary}
-              part={part}
-              language={route.language}
-              line={route.line}
-            />
-          ) : (
-            <PartOverview
-              key={part.id}
-              summary={summary}
-              part={part}
-              language={route.view === 'part' ? route.language : undefined}
+    <ProjectUnreadFile.Provider value={unreadFile}>
+      <div className="shell">
+        <WhyTip />
+        <Sidebar summary={summary} route={route} activePart={part.id} />
+        <main className="content">
+          {!notNow && (
+            <RetirementNotice
+              takes={retiring}
+              file={summary.projectFile}
+              now={new Date()}
+              onNotNow={() => setNotNow(true)}
             />
           )}
-        </ProblemScope>
-      </main>
-    </div>
+          {unread}
+          <ProblemScope>
+            <ProjectProblems problems={summary.problems} />
+            {route.view === 'changes' ? (
+              <ChangesView summary={summary} />
+            ) : route.view === 'spending' ? (
+              <SpendingView summary={summary} />
+            ) : route.view === 'music' ? (
+              <MusicView summary={summary} route={route} />
+            ) : route.view === 'effects' ? (
+              <EffectsView summary={summary} route={route} />
+            ) : route.view === 'scenes' ? (
+              <ScenesView summary={summary} route={route} />
+            ) : route.view === 'walk' ? (
+              <WalkView summary={summary} route={route} />
+            ) : route.view === 'images' ? (
+              <ImagesView summary={summary} route={route} />
+            ) : route.view === 'setup' ? (
+              <SetupView section={route.section} />
+            ) : route.view === 'settings' ? (
+              <SettingsView section={route.section} />
+            ) : route.view === 'characters' ? (
+              <CharactersView summary={summary} asked={route.language} section={route.section} />
+            ) : route.view === 'character' ? (
+              <CharacterView
+                key={route.character}
+                summary={summary}
+                characterId={route.character}
+                asked={route.language}
+              />
+            ) : route.view === 'audition' ? (
+              <AuditionView
+                key={route.character}
+                summary={summary}
+                characterId={route.character}
+                asked={route.language}
+              />
+            ) : route.view === 'lines' ? (
+              <LinesView
+                key={part.id}
+                summary={summary}
+                part={part}
+                language={route.language}
+                line={route.line}
+              />
+            ) : (
+              <PartOverview
+                key={part.id}
+                summary={summary}
+                part={part}
+                language={route.view === 'part' ? route.language : undefined}
+              />
+            )}
+          </ProblemScope>
+        </main>
+      </div>
+    </ProjectUnreadFile.Provider>
   )
 }
 

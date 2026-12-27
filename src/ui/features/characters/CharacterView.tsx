@@ -28,6 +28,7 @@ import {
   takeUrl,
   useAuditionsGoingOn,
   useCharacterVoice,
+  useCleanedLines,
   useOtherVoiceTitles,
   usePart,
   useParts,
@@ -45,7 +46,7 @@ import { Failure } from '../../components/Failure'
 import { AlertIcon, HeadphonesIcon, PauseIcon, PlayIcon, SparkIcon } from '../../components/icons'
 import { Problems } from '../../components/Problems'
 import { StatusBar } from '../../components/StatusBar'
-import { LinesUnread } from '../../components/ReadFailedNotice'
+import { LinesUnread, ReadFailedBox, useFirstReadError } from '../../components/ReadFailedNotice'
 import { useClipPlayer } from '../../components/useClipPlayer'
 import { compact, plural, separatorBefore, shortTitle, tintFor, voiceLabel } from '../../format'
 import { routeHref } from '../../route'
@@ -69,7 +70,7 @@ import { CHANGING } from '../../voiceOffText'
 import { CleanUp } from './CleanUp'
 import { CloneVoice } from './CloneVoice'
 import { KeywordsEditor, PhraseEditor, SpeedEditor, StyleEditor } from './BriefEditors'
-import { orStudioStopped, STUDIO_STOPPED, StudioStopped } from '../../studioStopped'
+import { STUDIO_STOPPED, StudioStopped } from '../../studioStopped'
 
 /**
  * A character's page, the one place about it: its cast voice (Fish's details, its take and
@@ -102,6 +103,12 @@ export function CharacterView({
     Boolean(character) && several,
   )
   const sittingQuery = useSitting(characterId, Boolean(character), queried)
+  // The ruled-out voices and the clean-up are read with their panels' own language; said here, once.
+  const panelLanguage = several ? language : undefined
+  const ruledOut = useRuledOut(characterId, panelLanguage)
+  const cleaned = useCleanedLines(characterId, panelLanguage)
+  const auditionUnread = useFirstReadError(session, sittingQuery, ruledOut)
+  const voiceUnread = useFirstReadError(voice, cleaned)
   const sittingActions = useSittingActions(characterId, queried)
   // Which question is open: starting an audition on a paid model, or carrying one on.
   const [asking, setAsking] = useState<'start' | 'resume' | null>(null)
@@ -301,10 +308,13 @@ export function CharacterView({
           }}
         />
       )}
-      {session.isError && (
-        <span className="adopt-error">
-          {orStudioStopped(session.error, `Could not read the audition: ${session.error.message}`)}
-        </span>
+      {auditionUnread && (
+        <ReadFailedBox
+          what="The audition could not be read"
+          error={auditionUnread.error}
+          sayStopped
+          shown={auditionUnread.shown}
+        />
       )}
       {session.data && !session.data.ok && 'problems' in session.data && (
         <Problems title="The audition could not be read" problems={session.data.problems} />
@@ -336,10 +346,13 @@ export function CharacterView({
       )}
       <Failure title="The audition could not start" result={asking ? undefined : start.data} />
       {start.isError && <span className="adopt-error">{start.error.message}</span>}
-      {voice.isError && (
-        <span className="adopt-error">
-          {orStudioStopped(voice.error, `Could not load the voice: ${voice.error.message}`)}
-        </span>
+      {voiceUnread && (
+        <ReadFailedBox
+          what="The voice could not be read"
+          error={voiceUnread.error}
+          sayStopped
+          shown={voiceUnread.shown}
+        />
       )}
       {voice.data && !voice.data.ok && 'problems' in voice.data && (
         <Problems title="The cast could not be read" problems={voice.data.problems} />

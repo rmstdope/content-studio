@@ -203,7 +203,8 @@ describe('the states of the panel', () => {
     const { host } = await render(() => {
       throw new Error('the server went away')
     })
-    expect(text(host)).toBe('The takes could not be loaded.')
+    expect(text(host.querySelector('.read-failed h2'))).toBe('The takes could not be read')
+    expect(text(host)).toContain('the server went away')
   })
 
   it('says the studio line alone when the board is asked of no studio', async () => {

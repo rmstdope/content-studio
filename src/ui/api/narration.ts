@@ -1,11 +1,6 @@
 import type { AuditionSession } from '../../core/audition'
-import {
-  OpeningFailed,
-  readOpening,
-  readOrSayWhy,
-  readProject,
-  throwReadFailed,
-} from './openingProject'
+import { refetchIfFailed } from '../windowFocus'
+import { OpeningFailed, readOpening, readProject } from './openingProject'
 import { useClearedStoppedLines } from '../studioStopped'
 import type { FreedResult } from '../../services/elevenVoices'
 import {
@@ -73,6 +68,7 @@ import type {
 import {
   fetchStudio,
   getJson,
+  throwReadFailed,
   postJson,
   useRefreshRun,
   useRemakeChange,
@@ -186,7 +182,7 @@ function partQuery(partId: string, language?: string) {
   return {
     queryKey: language ? ['part', partId, language] : ['part', partId],
     queryFn: () =>
-      readOrSayWhy<NonNullable<PartResult>>(
+      getJson<NonNullable<PartResult>>(
         `/api/parts/${encodeURIComponent(partId)}${language ? `?language=${encodeURIComponent(language)}` : ''}`,
       ),
   }
@@ -412,7 +408,7 @@ export function useCharacterVoice(
       const data = query.state.data
       return data?.ok && !isAbout(data, voiceId) ? 0 : 10 * 60 * 1000
     },
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: refetchIfFailed,
   })
 }
 
@@ -435,7 +431,7 @@ export function useOtherVoiceTitles(
           inLanguage(`/api/characters/${encodeURIComponent(characterId)}/voice`, language),
         ),
       staleTime: 10 * 60 * 1000,
-      refetchOnWindowFocus: false,
+      refetchOnWindowFocus: refetchIfFailed,
     })),
     combine: (results) =>
       Object.fromEntries(voices.map((v, i) => [v.id, voiceTitleOf(results[i]?.data, v.id)])),
@@ -661,11 +657,10 @@ export function useCleanedLines(characterId: string, language?: string) {
       const level = query.state.data?.levelJob?.status
       return status === 'running' || status === 'stopping' || level === 'running' ? 1000 : false
     },
-    queryFn: async (): Promise<CleanedLines | null> => {
-      const response = await fetchStudio(
+    queryFn: async (): Promise<CleanedLines> => {
+      return getJson<CleanedLines>(
         inLanguage(`/api/characters/${encodeURIComponent(characterId)}/cleaned-lines`, language),
       )
-      return response.ok ? ((await response.json()) as CleanedLines) : null
     },
   })
 }
@@ -1419,10 +1414,7 @@ export function useRuledOut(characterId: string, language?: string) {
         `/api/characters/${encodeURIComponent(characterId)}/ruled-out`,
         language,
       )
-      const response = await fetchStudio(path)
-      if (!response.ok && response.status !== 409)
-        throw new Error(`${path} answered ${response.status}`)
-      return okRuledOut((await response.json()) as NonNullable<RuledOutResult>)
+      return okRuledOut(await getJson<NonNullable<RuledOutResult>>(path))
     },
   })
 }
@@ -1543,7 +1535,7 @@ export function useSetup(fresh = false) {
     queryKey: ['setup'],
     queryFn: () => getJson<SetupResult>('/api/setup'),
     staleTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: refetchIfFailed,
     refetchOnMount: fresh ? 'always' : true,
   })
 }
@@ -1729,14 +1721,7 @@ export type FreeableAnswer =
 export function useFreeableVoices() {
   return useQuery({
     queryKey: ['eleven-freeable'],
-    queryFn: async () => {
-      const response = await fetchStudio('/api/elevenlabs/voices/freeable')
-      // A 409 is an answer: what is in use cannot be read.
-      if (!response.ok && response.status !== 409) {
-        throw new Error(`the voices to free answered ${response.status}`)
-      }
-      return (await response.json()) as FreeableAnswer
-    },
+    queryFn: () => getJson<FreeableAnswer>('/api/elevenlabs/voices/freeable'),
   })
 }
 
@@ -1940,7 +1925,7 @@ export function usePlan(
       if (stage === 'final') params.set('stage', 'final')
       if (language) params.set('language', language)
       const query = params.size ? `?${params}` : ''
-      return readOrSayWhy<PlanAnswer>(`/api/parts/${encodeURIComponent(partId)}/plan${query}`)
+      return getJson<PlanAnswer>(`/api/parts/${encodeURIComponent(partId)}/plan${query}`)
     },
     // Ticking the retake box asks for another plan: keep showing the last one for the same scope
     // meanwhile (its buttons wait), but never another speaker's or stage's.
@@ -2011,7 +1996,7 @@ export function useJobActions(partId: string, language?: string) {
         body: JSON.stringify(options),
       })
       // A refusal (409) says why in text; a failure names the folder and why.
-      if (response.status === 500) return throwReadFailed(path, response)
+      if (response.status === 500) return throwReadFailed(response)
       const body = (await response.json()) as JobState | { error: string }
       if ('error' in body) throw new Error(body.error)
       if (!response.ok) throw new Error(`generating answered ${response.status}`)

@@ -1,3 +1,4 @@
+import { ReadFailed } from '../../api/core'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import {
   isCounted,
@@ -216,7 +217,10 @@ function effectFailure(
   answer: ReturnType<typeof useSettingEffect>['data'],
   error: Error | null,
 ): string | null {
-  if (error) return orStudioStopped(error, error.message) as string
+  if (error) {
+    const file = error instanceof ReadFailed ? error.file : undefined
+    return orStudioStopped(error, file ? `${file}: ${error.message}` : error.message) as string
+  }
   return answer && !answer.ok ? (answer.problems[0]?.message ?? '') : null
 }
 

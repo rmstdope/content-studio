@@ -8,9 +8,9 @@ import {
   type SettingsSection,
 } from '../../../core/settingsPage'
 import { useSettings } from '../../api'
+import { Read } from '../../components/ReadFailedNotice'
 import { arriveAt } from '../../arrive'
 import { routeHref } from '../../route'
-import { orStudioStopped } from '../../studioStopped'
 import { SettingEditor } from './SettingEditor'
 
 /** The file the page shows, by the name the studio looks for. */
@@ -37,24 +37,23 @@ export function SettingsView({ section, unfit }: { section?: string; unfit?: Rea
           </span>
         </div>
       </header>
-      {settings.isPending ? (
-        <p className="panel muted">Reading the project file…</p>
-      ) : settings.isLoadingError ? (
-        <p className="panel muted">
-          {orStudioStopped(
-            settings.error,
-            `Couldn't read the project file: ${settings.error.message}`,
-          )}
-        </p>
-      ) : !settings.data.ok ? (
-        <section className="settings-error" role="alert">
-          <strong>Couldn&apos;t read the project file.</strong>
-          <span>{settings.data.reason}</span>
-          <span className="mono small">{FILE}</span>
-        </section>
-      ) : (
-        <Cards file={settings.data.file} schema={settings.data.schema} to={section} />
-      )}
+      <Read
+        query={settings}
+        what="The project file could not be read"
+        loading={<p className="panel muted">Reading the project file…</p>}
+      >
+        {(read) =>
+          !read.ok ? (
+            <section className="settings-error" role="alert">
+              <strong>Couldn&apos;t read the project file.</strong>
+              <span>{read.reason}</span>
+              <span className="mono small">{FILE}</span>
+            </section>
+          ) : (
+            <Cards file={read.file} schema={read.schema} to={section} />
+          )
+        }
+      </Read>
     </>
   )
 }

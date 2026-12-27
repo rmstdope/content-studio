@@ -3,6 +3,11 @@ import { making as measuring, renderScene, startMeasure } from '../../services/s
 import type { RouteContext } from '../context'
 import { MeasureBody, SceneBody, WITHOUT_HEADER, badBody, notFound } from '../shared'
 
+/** Whether an error is a program that could not be started, which is no file of the game. */
+function isSpawnError(error: unknown): boolean {
+  return String((error as NodeJS.ErrnoException).syscall).startsWith('spawn')
+}
+
 /** The scenes routes. */
 export function scenesRoutes(c: RouteContext) {
   const { fromOwnPage, guard, projectFile, sceneAudio, sceneRender } = c
@@ -35,11 +40,15 @@ export function scenesRoutes(c: RouteContext) {
           request.params.id,
           state ?? undefined,
           { render: sceneRender },
-        ).catch((error: unknown) => ({
-          ok: false as const,
-          kind: 'failed' as const,
-          message: error instanceof Error ? error.message : String(error),
-        }))
+        ).catch((error: unknown) => {
+          // A file or folder that cannot be read is said by name, as for every read.
+          if ((error as NodeJS.ErrnoException).syscall && !isSpawnError(error)) throw error
+          return {
+            ok: false as const,
+            kind: 'failed' as const,
+            message: error instanceof Error ? error.message : String(error),
+          }
+        })
         if (result.ok) {
           // What the mix leaves out rides along as a header, for studio_fetch to say in words.
           const headers: Record<string, string> = { 'content-type': 'audio/wav' }

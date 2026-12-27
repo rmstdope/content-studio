@@ -80,7 +80,14 @@ import {
 import { resolveInRoot } from '../core/paths'
 import { IMAGES_LOCK_FILE, type Problem } from '../core/project'
 import { unshownPatches, type PatchBoard } from '../core/imagePatches'
-import { readResource, refusalAnswer, writeOrRefuse, writeTogether } from './files'
+import {
+  assertFolderReadable,
+  assertReadable,
+  readResource,
+  refusalAnswer,
+  writeOrRefuse,
+  writeTogether,
+} from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import {
   IMAGE_BOARD_DIR,
@@ -1522,9 +1529,11 @@ export function createImageTakes({
       if (!found || !('row' in found)) return found
       // Asked before the board is read: a run that ends meanwhile shows at the next read.
       const queued = queuedForLook(found.projectFile, id)
+      await assertReadable(resolveInRoot(found.root, found.board))
       const read = await engine.read(found.projectFile, id, accessOf(found))
       if ('ok' in read) return read
       const { board, entries, marked } = read
+      await assertFolderReadable(resolveInRoot(found.root, `${IMAGE_TAKES_DIR}/${id}`))
       const problems: Problem[] = []
       const lock = await lockNow(found, problems)
       const chosen = lock?.[id]?.take

@@ -1,6 +1,7 @@
+import type { HeardResult } from '../../../services/heard'
 import { useHeard } from '../../api'
+import { Read } from '../../components/ReadFailedNotice'
 import { markMissed } from '../../heard'
-import { orStudioStopped } from '../../studioStopped'
 
 /**
  * What Whisper heard of a line's take beside the text it was checked against (the line's, unless
@@ -17,15 +18,20 @@ export function HeardComparison({
   language?: string
 }) {
   const query = useHeard(partId, lineKey, language)
-  if (query.isPending) return <p className="muted heard-compare">Loading what Whisper heard…</p>
-  if (query.isError) {
-    return (
-      <p className="muted heard-compare">
-        {orStudioStopped(query.error, `Could not load what Whisper heard: ${query.error.message}`)}
-      </p>
-    )
-  }
-  const result = query.data
+  return (
+    <Read
+      query={query}
+      what="What Whisper heard could not be read"
+      little
+      loading={<p className="muted heard-compare">Loading what Whisper heard…</p>}
+    >
+      {(result) => <Compared result={result} />}
+    </Read>
+  )
+}
+
+/** The text beside what Whisper heard, or why there is nothing to compare. */
+function Compared({ result }: { result: NonNullable<HeardResult> }) {
   if (!result.ok) {
     return <p className="muted heard-compare">The part’s files need fixing first.</p>
   }

@@ -22,7 +22,7 @@ import type { ProjectFailure } from '../../services/workspace'
 import type { MotionRendererAnswer } from '../../core/motion'
 import { loadMotionModule, type MotionModule } from '../motionModule'
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
-import { fetchStudio, getJson, useRefreshRun, useStudioMutation } from './core'
+import { fetchStudio, getJson, useRefreshRun, useStudioMutation, ReadFailed } from './core'
 import { takesPoll, useTakeAction, type TakeMedium } from './takeHooks'
 
 /**
@@ -970,7 +970,11 @@ export function useMotionRenderer(enabled: boolean): { state: MotionState; retry
   const state: MotionState = query.isFetching
     ? { status: 'loading' }
     : query.isError
-      ? { status: 'failed', file: null, message: query.error.message }
+      ? {
+          status: 'failed',
+          file: (query.error instanceof ReadFailed && query.error.file) || null,
+          message: query.error.message,
+        }
       : (query.data ?? { status: 'loading' })
   return { state, retry: () => void query.refetch() }
 }

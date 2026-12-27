@@ -58,10 +58,38 @@ export async function fetchStudio(
   }
 }
 
-/** Reads a JSON answer of the studio's API, throwing when the answer is not a success. */
+/** What is said of a failed read the studio gave no reason for. */
+export const NO_REASON = 'The studio gave no reason. The terminal it runs in may say more.'
+
+/** A read the studio answered with a failure: why, and the folder or file where it gives one. */
+export class ReadFailed extends Error {
+  constructor(
+    message: string,
+    readonly file?: string,
+  ) {
+    super(message)
+  }
+}
+
+/** Throws `ReadFailed` for a failed answer, with the studio's cause and file where it gives them. */
+export async function throwReadFailed(response: Response): Promise<never> {
+  const body = (await response.json().catch(() => null)) as {
+    error?: string | { cause?: unknown; file?: unknown }
+  } | null
+  // A refused write says which file and why in a sentence of its own.
+  if (typeof body?.error === 'string') throw new ReadFailed(body.error)
+  const { cause, file } = body?.error ?? {}
+  if (typeof cause !== 'string') throw new ReadFailed(NO_REASON)
+  throw new ReadFailed(cause, typeof file === 'string' ? file : undefined)
+}
+
+/**
+ * Reads a JSON answer of the studio's API, the one place a failed read is read. A 409 is an answer
+ * (the reason it cannot be given is in the body); any other failure throws `ReadFailed`.
+ */
 export async function getJson<T>(path: string): Promise<T> {
   const response = await fetchStudio(path)
-  if (!response.ok) throw new Error(`${path} answered ${response.status}`)
+  if (!response.ok && response.status !== 409) return throwReadFailed(response)
   return (await response.json()) as T
 }
 
@@ -250,12 +278,7 @@ export function useSettingEffect(key: string, value: unknown, enabled: boolean) 
     queryKey: ['settings-effect', key, json],
     queryFn: async () => {
       const query = new URLSearchParams({ key, value: json })
-      const response = await fetchStudio(`/api/settings/effect?${query}`)
-      // A 409 is an answer: why it cannot be counted.
-      if (!response.ok && response.status !== 409) {
-        throw new Error(`counting answered ${response.status}`)
-      }
-      return (await response.json()) as EffectResult
+      return getJson<EffectResult>(`/api/settings/effect?${query}`)
     },
     enabled,
     gcTime: 0,

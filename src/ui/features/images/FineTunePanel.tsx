@@ -1,3 +1,4 @@
+import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { lookedCard, useFollowsLooked } from './useFollowsLooked'
 import { lostTakeText } from '../../../core/chosenPicture'
 import { fieldOwnsKeys, NOT_YET, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
@@ -66,7 +67,7 @@ import { progressOf } from '../../musicTakesText'
 import { off } from '../../off'
 import { Problems } from '../../components/Problems'
 import { EditModelMenu } from './EditModelMenu'
-import { orStudioStopped, unlessStopped } from '../../studioStopped'
+import { unlessStopped } from '../../studioStopped'
 import {
   cameAlongLine,
   pictureCaption,
@@ -212,6 +213,9 @@ export function FineTunePanel({
   const closeButton = useRef<HTMLButtonElement>(null)
   const choose = useChooseImageTake(row.id)
   const takesQuery = useImageTakes(row.id)
+  const tunesUnread = useReadError(query)
+  const takesUnread = useReadError(takesQuery)
+  const unread = tunesUnread ?? takesUnread
   const seen = useMarkFineTuneSeen(row.id)
   const jobOpen = useJobOpen()
   // While a fine-tune is being put in the game, nothing that would be lost can be done.
@@ -413,12 +417,8 @@ export function FineTunePanel({
   keys.current = () => {}
   if (query.data && !('picture' in query.data))
     return <Problems title="The takes could not be listed" problems={query.data.problems} />
-  if (!query.data && query.isError)
-    return (
-      <section className="panel">
-        {orStudioStopped(query.error, 'The takes could not be loaded.')}
-      </section>
-    )
+  if (!query.data && tunesUnread)
+    return <ReadFailedBox what="The takes could not be read" error={tunesUnread} shown={false} />
   if (!view)
     return (
       <section className="panel fine-tune" aria-label="Fine-tune the picture">
@@ -663,6 +663,7 @@ export function FineTunePanel({
   return (
     <section className="panel fine-tune" aria-label="Fine-tune the picture">
       <h2 className="sr-only">Fine-tune the picture</h2>
+      {unread && <ReadFailedBox what="The takes could not be read" error={unread} shown />}
       {cameHere && (
         <section className="notice notice-ok came-notice" aria-label="Fine-tune used" role="status">
           <div className="notice-text">

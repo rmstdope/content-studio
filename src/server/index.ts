@@ -1,4 +1,7 @@
+import { dirname } from 'node:path'
 import type { Encoder } from '../services/audio'
+import { WriteRefused } from '../services/files'
+import { readFailure } from '../services/opening'
 import { type ElevenLabsClient } from '../services/elevenlabs'
 import { type FishClient } from '../services/fish'
 import { type MusicGenerator } from '../services/music'
@@ -111,9 +114,17 @@ export function startServer(options: ServerOptions) {
     // Bun can only check against a path written inside this call.
     routes: routes as never,
     fetch: () => new Response('Not found', { status: 404 }),
+    // Whatever a route could not read is said here, by name and reason, for every page to show.
     error: (error) => {
       console.error(error)
-      return Response.json({ error: error.message }, { status: 500 })
+      // A refused write already says which file, in a sentence of its own.
+      if (error instanceof WriteRefused) {
+        return Response.json({ error: error.message }, { status: 500 })
+      }
+      return Response.json(
+        { error: readFailure(error, dirname(options.projectFile)) },
+        { status: 500 },
+      )
     },
   })
 

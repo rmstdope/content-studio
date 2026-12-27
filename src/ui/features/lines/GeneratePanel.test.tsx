@@ -361,8 +361,10 @@ describe('GeneratePanel, when a folder cannot be read', () => {
         ),
       ),
     )
-    await until(() => (container.textContent ?? '').includes('Could not plan'))
-    expect(container.textContent).toBe('Could not plan: audio/music: permission denied')
+    await until(() => (container.textContent ?? '').includes('could not be planned'))
+    expect(container.querySelector('h2')?.textContent).toBe('The recording could not be planned')
+    expect(container.textContent).toContain('audio/music: permission denied')
+    expect(container.textContent).not.toContain('answered')
     expect(container.querySelector('code')?.textContent).toBe('audio/music')
     await act(() => page.unmount())
   })

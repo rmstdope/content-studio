@@ -79,7 +79,8 @@ describe('an open project that can no longer be read', () => {
     expect(container.textContent).not.toContain(said)
 
     await readAgain(async () => new Response('', { status: 500 }))
-    expect(container.textContent).toContain('/api/project answered 500')
+    expect(container.textContent).toContain('The studio gave no reason.')
+    expect(container.textContent).not.toContain('answered')
 
     // The same on the page that says the project file needs fixing.
     await readAgain(async () =>

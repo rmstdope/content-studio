@@ -73,6 +73,29 @@ export async function listFiles(folder: string): Promise<Set<string>> {
   }
 }
 
+/**
+ * Throws when a folder cannot be entered: what is asked for in it would otherwise look as if it
+ * were not there. A folder that is not there yet is fine.
+ */
+export async function assertFolderReadable(folder: string): Promise<void> {
+  await listFiles(folder)
+}
+
+/**
+ * Throws when a file that is there may not be read, so that a page can say it could not be read
+ * where `readJson` would call it a problem of the file (as-5ior). Where its folder is what cannot
+ * be read, that is named. A file that is not there is fine.
+ */
+export async function assertReadable(file: string): Promise<void> {
+  try {
+    await access(file, constants.R_OK)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    await assertFolderReadable(dirname(file))
+    throw error
+  }
+}
+
 /** What a failed write's error code means, in words a user can act on. */
 const WRITE_FAILURES: Record<string, string> = {
   EACCES: 'permission denied',
