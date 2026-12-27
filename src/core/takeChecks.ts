@@ -153,17 +153,23 @@ function objectOf(answer: string): { raw: unknown; cut: boolean } | null {
 }
 
 /**
- * The finding in the model's answer, or null when there is no readable JSON object in it. An answer
- * cut off before its object closed still gives the lettering read before the cut.
+ * The finding in the model's answer, or null when there is no readable JSON object in it. Each key
+ * is read on its own: one in a shape that cannot be read is left out and the others stand. Null
+ * too when, of the keys the caller `uses`, one could not be read and none could; a key the answer
+ * leaves out is not unreadable. An answer cut off before its object closed still gives the
+ * lettering read before the cut.
  */
-export function parseFinding(answer: string): Finding | null {
+export function parseFinding(
+  answer: string,
+  uses: readonly (keyof Finding)[] = ['lettering', 'frame', 'fold', 'missing'],
+): Finding | null {
   const object = objectOf(answer)
   if (!object) return null
   const { raw, cut } = object
   // A model sometimes answers a yes or no as the word in quotes.
   const wordToBool = (v: unknown) =>
     typeof v === 'string' && /^(true|false)$/i.test(v.trim()) ? /^true$/i.test(v.trim()) : v
-  const yesNo = z.preprocess(wordToBool, z.boolean().nullable().optional())
+  const yesNo = z.preprocess(wordToBool, z.boolean().nullable())
   // Writing in several places comes as a list: each entry is read as a lone answer would be, and
   // words that mean none are dropped only when nothing else is there (a sign may well say "No").
   const isNone = (v: string) => /^(none|no|null|n\/a)?\.?$/i.test(v.trim())
@@ -179,20 +185,29 @@ export function parseFinding(answer: string): Finding | null {
     if (words.some((w) => !isNone(w))) return words.join(', ')
     return entries.includes(true)
   }
+  const unread = new Set<keyof Finding>()
+  const key = <S extends z.ZodType>(name: keyof Finding, schema: S) =>
+    schema.optional().catch(() => {
+      unread.add(name)
+      return undefined
+    })
   const read = z
     .object({
-      lettering: z
-        .preprocess(
+      lettering: key(
+        'lettering',
+        z.preprocess(
           (v) => listToAnswer(wordToBool(v)),
           z.union([z.string(), z.boolean(), z.null()]),
-        )
-        .optional(),
-      frame: yesNo,
-      fold: yesNo,
-      missing: z.array(z.string()).nullable().optional(),
+        ),
+      ),
+      frame: key('frame', yesNo),
+      fold: key('fold', yesNo),
+      missing: key('missing', z.array(z.string()).nullable()),
     })
     .safeParse(raw)
   if (!read.success) return null
+  // Nothing read of an answer that said something is not a take with nothing found.
+  if (uses.some((k) => unread.has(k)) && uses.every((k) => read.data[k] === undefined)) return null
   const { lettering, frame, fold, missing } = read.data
   const text = typeof lettering !== 'string' ? lettering : isNone(lettering) ? '' : lettering.trim()
   const things = (missing ?? []).map((m) => m.trim()).filter(Boolean)

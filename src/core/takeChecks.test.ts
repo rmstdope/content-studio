@@ -76,6 +76,38 @@ describe('parseFinding', () => {
     expect(parseFinding('{"lettering": ["NO", "ENTRY"]}')).toEqual({ lettering: 'NO, ENTRY' })
   })
 
+  // One key off its shape costs that key, not the answer.
+  const good = { lettering: 'INN', frame: true, fold: true, missing: ['the egg'] }
+  const offShape = [
+    ['lettering', { text: 'INN' }],
+    ['lettering', 3],
+    ['lettering', [['INN']]],
+    ['frame', 'yes'],
+    ['frame', 1],
+    ['fold', 'maybe'],
+    ['fold', []],
+    ['missing', 'the egg'],
+    ['missing', ['the egg', 3]],
+  ] as const
+  it.each(offShape)('keeps the other keys when %s is %p', (key, value) => {
+    const { [key]: _left, ...others } = good
+    expect(parseFinding(JSON.stringify({ ...good, [key]: value }))).toEqual(others)
+  })
+
+  it('gives null when none of the keys the caller uses could be read', () => {
+    const answer = '{"lettering":"INN","frame":"yes","fold":"no","missing":"the egg"}'
+    expect(parseFinding(answer, ['frame', 'fold', 'missing'])).toBeNull()
+    expect(parseFinding('{"lettering":3,"frame":false}', ['lettering'])).toBeNull()
+    expect(parseFinding('{"lettering":"INN","frame":"yes"}', ['lettering'])).toEqual({
+      lettering: 'INN',
+    })
+  })
+
+  it('counts a null beside an unreadable key as read, and takes an absent key as said', () => {
+    expect(parseFinding('{"lettering":3,"frame":null}')).toEqual({})
+    expect(parseFinding('{"frame":false}', ['lettering'])).toEqual({})
+  })
+
   it('gives null for an answer that is not one', () => {
     expect(parseFinding('I cannot tell')).toBeNull()
     expect(parseFinding('{"frame":"maybe"}')).toBeNull()
