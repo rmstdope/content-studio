@@ -503,7 +503,10 @@ export function createMusicTakes({
     const kept = await changeBoard(projectFile, found, (board) => {
       board.takes.forEach(give)
       return board.takes
-    }).catch(() => null)
+    }).catch((error: unknown) => {
+      console.error('keeping a take’s loudness figure failed', error)
+      return null
+    })
     // A board that cannot be written still says what was found.
     if (!Array.isArray(kept)) return takes.forEach(give)
     for (const take of takes) {

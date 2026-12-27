@@ -332,7 +332,8 @@ export function arcDbOf(wav: Wav): number | null {
 /**
  * What can be told of a take from its sound alone, with no library: where the last sound ends, the
  * share of clipped samples and, for a loop, how it ends against how it starts (`arcDbOf`) and how
- * much louder its last `blendSeconds` are than the `blendSeconds` before them. The stored loop ends with the take running on crossfaded into what
+ * much louder its last `blendSeconds` are than the `blendSeconds` before them. The stored loop ends
+ * with the take running on crossfaded into what
  * leads up to its start, so a blend that is far louder or quieter than what runs into it (a tail
  * that faded out, or went quiet) is a seam the ear catches as the loop comes round. A loop shorter
  * than twice that has no seam figure.

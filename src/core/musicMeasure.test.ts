@@ -308,8 +308,9 @@ describe('arcDbOf', () => {
     expect(arcDbOf(tone((t) => (t >= 10 && t < 30 ? 30000 : 8000)))).toBeCloseTo(0, 1)
   })
 
-  it('reads all channels together', () => {
-    const data = new Int16Array([1000, 1000, 0, 0, 0, 0, 2000, 2000])
+  it('reads all channels together, in whole frames', () => {
+    // Five stereo frames: a quarter is one whole frame, both channels of it.
+    const data = new Int16Array([1000, 0, 0, 0, 0, 0, 0, 0, 0, 2000])
     const stereo = { format: { ...FORMAT, channels: 2 }, data: new Uint8Array(data.buffer) }
     expect(arcDbOf(stereo)).toBeCloseTo(6.02, 1)
   })
