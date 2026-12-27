@@ -5,9 +5,10 @@ import {
   putLineTitle,
   putStepText,
   stillInGameText,
-} from '../../../core/imageFineTunes'
+} from '../../../core/pictureStanding'
 import { useCloseNotPut } from '../../api'
 import type { usePutting } from './ImageBusy'
+import { type ImageRow } from '../../../core/images'
 
 /** The studio's reason as a sentence, so the one after it does not run on. */
 function sentence(reason: string): string {
@@ -20,16 +21,13 @@ function sentence(reason: string): string {
  * appear, fail and finish.
  */
 export function PutLine({
-  imageId,
+  row,
   view,
   putting,
-  ownList,
 }: {
-  imageId: string
-  /** The image is of a list of no act. */
-  ownList?: true
+  row: ImageRow
 } & ReturnType<typeof usePutting>) {
-  const close = useCloseNotPut(imageId)
+  const close = useCloseNotPut(row.id)
   const notPut = putting ? undefined : view?.useFailed
   // The last one this page saw being put in, so that its finishing is announced.
   const watched = useRef<string | null>(null)
@@ -38,13 +36,13 @@ export function PutLine({
   }, [putting?.id])
   const used = view?.used
   const failed =
-    notPut && `${sentence(notPut.reason)} ${stillInGameText(notPut.n, notPut.base, ownList)}`
+    notPut && `${sentence(notPut.reason)} ${stillInGameText(row, notPut.n, notPut.base)}`
   const said = putting
-    ? putLineTitle(putting.n, ownList)
+    ? putLineTitle(row, putting.n)
     : notPut
-      ? `${notPutTitle(notPut.n, ownList)} ${failed}`
+      ? `${notPutTitle(row, notPut.n)} ${failed}`
       : used && used.id === watched.current
-        ? cameAlongLine(used.answer.take, used.answer.carried, used.answer.from, ownList)
+        ? cameAlongLine(row, used.answer.take, used.answer.carried, used.answer.from)
         : ''
   return (
     <>
@@ -55,15 +53,15 @@ export function PutLine({
         <section className="notice put-line put-line-working" aria-label="Fine-tune being put in">
           <span className="put-spinner" aria-hidden="true" />
           <div className="notice-text">
-            <strong>{putLineTitle(putting.n, ownList)}</strong>
-            <span>{putStepText(putting.step, ownList)}</span>
+            <strong>{putLineTitle(row, putting.n)}</strong>
+            <span>{putStepText(row, putting.step)}</span>
           </div>
         </section>
       )}
       {notPut && (
         <section className="notice notice-err put-line" aria-label="Fine-tune not put in">
           <div className="notice-text">
-            <strong>{notPutTitle(notPut.n, ownList)}</strong>
+            <strong>{notPutTitle(row, notPut.n)}</strong>
             <span>{failed}</span>
           </div>
           <div className="notice-actions">

@@ -5,7 +5,6 @@ import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import {
-  beingPutText,
   PICTURE_CHANGED,
   FineTuneBoardSchema,
   type FineTune,
@@ -63,6 +62,7 @@ import { createTakeEngine, markTake, type BoardAccess, type TakeEntry } from './
 import { recordTakeTime, takeFigures } from './takeTimes'
 import type { Upscaler } from './upscaler'
 import { openProject, type ProjectFailure } from './workspace'
+import { beingPutText } from '../core/pictureStanding'
 
 /** What a change to an image's fine-tunes answered: done, refused with a reason, or a file that cannot be used. */
 export type FineTuneAnswer =
@@ -229,8 +229,6 @@ export function createImageFineTunes({
         was: nameOf(row.actStyleChange.was),
       },
       inGame,
-      /** The image is of a list of no act: it is chosen, not put in the game. */
-      ownList: act.ownList,
       /** The longer side new takes are painted at, or undefined for the default. */
       longSide: opened.project.images.takeSize?.longSide,
       key: `${projectFile}\0${id}`,
@@ -243,7 +241,7 @@ export function createImageFineTunes({
   /** See `ImageFineTunes.refusal`; an image that cannot be read gets an act's words. */
   async function refusalOf(projectFile: string, id: string, n: number): Promise<string> {
     const image = await resolve(projectFile, id)
-    return beingPutText(n, !!image && !('ok' in image) && image.ownList)
+    return beingPutText(image && !('ok' in image) ? image.row : {}, n)
   }
   type Image = Exclude<Awaited<ReturnType<typeof resolve>>, ProjectFailure | null>
 
@@ -435,7 +433,7 @@ export function createImageFineTunes({
       const going = uses.putting.get(image.key)
       return {
         ok: false,
-        message: going ? beingPutText(going.n, image.ownList) : PICTURE_CHANGED,
+        message: going ? beingPutText(image.row, going.n) : PICTURE_CHANGED,
       }
     }
     const queued: Entry[] = []

@@ -16,13 +16,13 @@ import {
 import { isCropped, type Pixels, type Window } from '../core/imagePixels'
 import {
   earlierLike,
-  likeMakeOff,
   likeRemakeNone,
   WORDS_ONLY_REFUSAL,
   type LikeTake,
   type PatchLike,
   type PatchLikeRef,
 } from '../core/imagePatchLike'
+import { likeMakeOff } from '../core/pictureStanding'
 import { createKeptReader } from './keptRead'
 import { ImageBoardSchema, ImageManifestSchema, type ImageManifest } from '../core/imageTakes'
 import {
@@ -240,10 +240,7 @@ export function createImagePatches({
     if (!opened.project.images) return null
     const root = dirname(projectFile)
     const summary = await readImages(root, opened.project, [])
-    const rows =
-      summary?.acts.flatMap((act) =>
-        act.rows.map((r) => ({ ...r, ...(act.ownList && { ownList: true as const }) })),
-      ) ?? []
+    const rows = summary?.acts.flatMap((act) => act.rows) ?? []
     const row = rows.find((r) => r.id === id)
     if (!row) return null
     const style = await readStyleLook(root)

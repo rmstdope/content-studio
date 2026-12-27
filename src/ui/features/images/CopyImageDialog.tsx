@@ -10,6 +10,7 @@ import {
   type CopySource,
 } from '../../../core/imageCopy'
 import { ImagePickerDialog } from './ImagePickerDialog'
+import { standingMark } from '../../../core/pictureStanding'
 
 /**
  * The window that copies another image's picture into `title` as a take: `ImagePickerDialog` over
@@ -41,7 +42,7 @@ export function CopyImageDialog({
           <span className="faint small">{scaledLine(image.size)}</span>
         ) : (
           <span className="faint small">
-            Take {image.take} {image.ownList ? 'chosen' : 'in the game'}
+            Take {image.take} {standingMark(image)}
           </span>
         )
       }

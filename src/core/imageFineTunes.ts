@@ -72,30 +72,6 @@ export function fineTuneCaption(from: number | null, words: string): string {
 }
 
 /**
- * What the green line says after Choose: the new take is in the game, and the named areas and
- * chosen patches that came along, naming only what exists. `from` is the take it was made from,
- * null for the game's own image. A picture of a list of no act (`ownList`) is chosen, not in the
- * game, here and in the words below; nothing comes along with one.
- */
-export function cameAlongLine(
-  take: number,
-  carried: { areas: number; patches: number },
-  from: number | null,
-  ownList?: boolean,
-): string {
-  if (ownList) return `Take ${take} is chosen now.`
-  if (from === null) return `Take ${take} is in the game now, fine-tuned from the game's own image.`
-  const parts = [
-    carried.areas > 0 ? `${carried.areas} named area${carried.areas === 1 ? '' : 's'}` : null,
-    carried.patches > 0
-      ? `${carried.patches} chosen patch${carried.patches === 1 ? '' : 'es'}`
-      : null,
-  ].filter((p): p is string => p !== null)
-  if (parts.length === 0) return `Take ${take} is in the game now.`
-  return `Take ${take} is in the game now. Its ${parts.join(' and ')} came along from Take ${from}.`
-}
-
-/**
  * What an agent is told about counting a used fine-tune as up to date: that it was, or why it was
  * not. Null when nothing was behind.
  */
@@ -298,46 +274,6 @@ export interface FineTuneUsed {
 
 /** Why a press is refused when a fine-tune went into the game while it was being checked. */
 export const PICTURE_CHANGED = 'The picture changed while this was starting. Press it again.'
-
-/** Why a change to an image waits while a fine-tune is put in the game. */
-export function beingPutText(n: number, ownList?: boolean): string {
-  const doing = ownList ? 'chosen' : 'put in the game'
-  return `Fine-tune ${n} is being ${doing}. Wait for it to finish.`
-}
-
-/** The line's first sentence while a fine-tune is put in the game. */
-export function putLineTitle(n: number, ownList?: boolean): string {
-  if (ownList) return `Choosing Fine-tune ${n}…`
-  return `Putting Fine-tune ${n} in the game…`
-}
-
-/** The first sentence of the line when a fine-tune could not be put in. */
-export function notPutTitle(n: number, ownList?: boolean): string {
-  return `Fine-tune ${n} could not be ${ownList ? 'chosen' : 'put in the game'}.`
-}
-
-/** The line's second sentence: the step, then always what waits. */
-export function putStepText(step: PutStep, ownList?: boolean): string {
-  const now =
-    step.kind === 'saving'
-      ? 'Saving it as a new take.'
-      : step.kind === 'patch'
-        ? `Bringing patch ${step.patch} of ${step.of} along.`
-        : ownList
-          ? 'Making it the listed size.'
-          : 'Making it the size the game uses.'
-  return `${now} Making takes and changing this image wait until it is done.`
-}
-
-/** What a failure leaves in place. */
-export function stillInGameText(n: number, base: number, ownList?: boolean): string {
-  if (ownList) {
-    const kept = base === 0 ? 'Nothing has changed' : `Take ${base} is still chosen`
-    return `${kept}, and Fine-tune ${n} is still here.`
-  }
-  const what = base === 0 ? "The game's own image" : `Take ${base}`
-  return `${what} is still in the game, and Fine-tune ${n} is still here.`
-}
 
 /** `Fine-tune 3`, or `Fine-tunes 3, 4 and 5`. */
 function named(ns: readonly number[]): string {

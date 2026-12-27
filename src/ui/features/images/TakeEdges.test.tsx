@@ -74,7 +74,7 @@ function show(
               game: { width: 1920, height: 1080 },
               children: createElement('img'),
             })
-          : createElement(Caption, { take: now, text, showing }),
+          : createElement(Caption, { take: now, text, showing, row: {} }),
       ),
     ),
   )

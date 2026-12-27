@@ -84,38 +84,6 @@ export const likeWindowTitle = (patch: string) => `What should “${patch}” lo
 export const likeFooter = (title: string, take: number) =>
   `${title} · Take ${take}: new takes are painted to look like it.`
 
-/** The line under the image's title. */
-export function likeSubline(like: PatchLike): string {
-  if (like.state === 'ready') return `Take ${like.take}, ${like.ownList ? 'chosen' : 'in the game'}`
-  if (like.state === 'missing') return `Take ${like.take}, picture missing`
-  if (like.state === 'none') return like.ownList ? 'no take chosen' : 'no take in the game'
-  return like.state === 'gone' ? 'no longer in the game' : ''
-}
-
-/** The amber line under the picked image; null while there is nothing wrong with it. */
-export function likeNotice({ state, title, take, ownList }: PatchLike): string | null {
-  if (state === 'none') {
-    const has = ownList ? 'no chosen take' : 'no take in the game'
-    return `${title} has ${has} now. Choose one there, change the image, or remove it.`
-  }
-  if (state === 'missing') {
-    return `The picture of ${title}, Take ${take}, is missing or cannot be read. Choose another take there, change the image, or remove it.`
-  }
-  if (state === 'gone') return `The game no longer lists ${title}. Change the image, or remove it.`
-  return null
-}
-
-/** Why no takes can be made to look like the picked image; null when they can. */
-export function likeMakeOff({ state, title, ownList }: PatchLike): string | null {
-  const tail = 'so there is nothing to look like. Change the image, or remove it.'
-  if (state === 'none') {
-    return `${title} has ${ownList ? 'no chosen take' : 'no take in the game'}, ${tail}`
-  }
-  if (state === 'missing') return `The picture of ${title} is missing, ${tail}`
-  if (state === 'gone') return `The game no longer lists ${title}, ${tail}`
-  return null
-}
-
 /** Whether a take made to look like take `made` of the image is marked: another take is in the game now. */
 export function earlierLike(made: number, now: PatchLike): boolean {
   return now.take !== null && now.take !== made

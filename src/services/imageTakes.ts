@@ -46,6 +46,7 @@ import {
   type LookRunView,
   type ImageTakeView,
 } from '../core/imageTakes'
+import { noPictureText, takeIsChosenText } from '../core/pictureStanding'
 import { dropFromChains } from '../core/takeChains'
 import {
   ImageLockSchema,
@@ -500,8 +501,6 @@ export function createImageTakes({
       id,
       config: project.images,
       row,
-      /** The image is of a list of no act: nothing said of choosing it names the game. */
-      ownList: act.ownList,
       /** The ids the game's lists hold now. */
       listed: new Set(summary!.acts.flatMap((act) => act.rows.map((r) => r.id))),
       /** What the game calls an image, by its id. */
@@ -1681,7 +1680,7 @@ export function createImageTakes({
       if (!('row' in source)) return source
       const from = source.row.chosen.known ? source.row.chosen.take : null
       const title = source.row.title
-      if (from === null) return { ok: false, message: `${title} has no picture in the game yet.` }
+      if (from === null) return { ok: false, message: noPictureText(source.row, title) }
       const picture = await Bun.file(resolveInRoot(source.root, pictureOf(sourceId, from)))
         .bytes()
         .catch(() => null)
@@ -1724,7 +1723,7 @@ export function createImageTakes({
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return found
       const notChosen = (why: string) =>
-        `Take ${n} could not be ${found.ownList ? 'finished' : "brought to the game's look"}: ${why}`
+        `Take ${n} could not be ${found.row.ownList ? 'finished' : "brought to the game's look"}: ${why}`
       return engine.inTurn(found.projectFile, found.id, async (): Promise<ImageTakesAnswer> => {
         const place = found.row.place
         if (place) {
@@ -2152,7 +2151,7 @@ export function createImageTakes({
           const take = board.takes.find((t) => t.n === n)
           if (!take) return { ok: false, message: 'That take is not on the board.' }
           if (lock[id]?.take === n) {
-            return { ok: false, message: 'That take is the one in the game; choose another first.' }
+            return { ok: false, message: takeIsChosenText(found.row) }
           }
           board.takes = dropFromChains(board.takes, n, lock[id]?.take ?? null)
           return { dropped: take }

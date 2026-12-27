@@ -30,16 +30,18 @@ export function listName(list: { title: string; ownList?: true }): string {
 }
 
 /**
- * The line under the heading of an act, or of a list of no act (`ownList`): how many of its images
+ * The line under the heading of an act, or of a list of no act (`list`): how many of its images
  * are finished; without a count while that is not known.
  */
 export function finishedLine(
   name: string,
   total: number,
   finished: number | null,
-  ownList = false,
+  list: { ownList?: true | undefined } = {},
 ): string {
-  const lead = ownList ? `The images ${name} asks for.` : `The images the game asks for in ${name}.`
+  const lead = list.ownList
+    ? `The images ${name} asks for.`
+    : `The images the game asks for in ${name}.`
   return finished === null ? lead : `${lead} ${finished} of ${total} finished.`
 }
 
@@ -264,12 +266,6 @@ export function makeTakesText(count: number, hasTakes: boolean): string {
   return `Make ${count}${hasTakes ? ' more' : ''} ${count === 1 ? 'take' : 'takes'}`
 }
 
-/** What the Un-choose question says will happen. */
-export function unchooseNote(take: number, ownList = false): string {
-  const gone = ownList ? 'No picture here' : 'The game shows no image here'
-  return `${gone} until you choose another. Take ${take} stays among the takes.`
-}
-
 /** The title of the question asked before choosing, un-choosing or dropping a take. */
 export function setAsideTitle(ask: SetAsideAsk, from: number): string {
   return ask.kind === 'choose'
@@ -405,17 +401,6 @@ export function modelCaption(width: number, height: number, cropped: boolean): s
 /** The caption of the game's picture: its size, and that it is a JPEG when the game gets one (as-lnbi). */
 export function gameCaption(width: number, height: number, jpeg: boolean): string {
   return `${width} × ${height}${jpeg ? ' · JPEG' : ''}`
-}
-
-/** What follows the size under a take's picture when it has a worn rim (as-ytjr): the game's picture, or the model's with the game's edge marked. */
-export function edgesCaption(
-  state: 'cut' | 'kept',
-  showing: 'game' | 'model',
-  ownList?: boolean,
-): string {
-  if (state === 'kept') return 'Worn edges kept'
-  if (showing === 'game') return 'Worn edges cut off'
-  return ownList ? 'The dashed line is where it is cut' : "The dashed line is the game's edge"
 }
 
 /** The button under a take's picture that keeps its worn edges or cuts them off again. */

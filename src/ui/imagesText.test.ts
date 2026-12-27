@@ -29,7 +29,6 @@ import {
   outOfDatePieces,
   paletteText,
   takeCountText,
-  unchooseNote,
   makeAgainActLine,
   overlapActLine,
   overlapHeading,
@@ -56,6 +55,7 @@ import {
   setAsideTitle,
   unshownSentence,
 } from './imagesText'
+import { unchooseNote } from '../core/pictureStanding'
 import type { ConflictKind, ImageConflict } from '../core/images'
 import { piecesText, type Change, type Piece } from '../core/whatChanged'
 import type { SetAsideQuestion } from '../core/imagePatches'
@@ -132,10 +132,10 @@ describe('the image takes words', () => {
     expect(makeTakesText(1, true)).toBe('Make 1 more take')
   })
   it('asks what un-choosing does', () => {
-    expect(unchooseNote(2, true)).toBe(
+    expect(unchooseNote({ ownList: true }, 2)).toBe(
       'No picture here until you choose another. Take 2 stays among the takes.',
     )
-    expect(unchooseNote(2)).toBe(
+    expect(unchooseNote({}, 2)).toBe(
       'The game shows no image here until you choose another. Take 2 stays among the takes.',
     )
   })

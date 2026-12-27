@@ -1,10 +1,11 @@
 import { useRef } from 'react'
 import type { ImageTakeView } from '../../../core/imageTakes'
 import { useImageEdgesPresses, useSetImageEdges } from '../../api'
-import { edgesButton, edgesCaption, refusal } from '../../imagesText'
+import { edgesButton, refusal } from '../../imagesText'
 import { off } from '../../off'
 import { gameWindow } from '../../patchGameSpace'
 import type { Showing } from './TakePicture'
+import { edgesCaption, type Standing } from '../../../core/pictureStanding'
 
 /** What the button does while the game's version is made again. */
 const WAIT = 'Wait for the change that is on its way.'
@@ -45,8 +46,7 @@ export function TakeCaption(props: {
   text: string
   showing: Showing
   edges: EdgesPress
-  /** The image is of a list of no act. */
-  ownList?: true | undefined
+  row: Standing
 }) {
   // The model's picture of a take whose edges were kept shows its size alone: there is no cut to show.
   const shown =
@@ -60,13 +60,13 @@ function EdgesCaption({
   text,
   showing,
   edges: { pending, failure, press },
-  ownList,
+  row,
 }: {
   take: ImageTakeView
   text: string
   showing: Showing
   edges: EdgesPress
-  ownList?: true | undefined
+  row: Standing
 }) {
   const button = useRef<HTMLButtonElement>(null)
   const edges = take.edges!
@@ -74,7 +74,7 @@ function EdgesCaption({
     <div className="image-take-caption">
       <span className="faint small">
         {text ? `${text} · ` : ''}
-        {edgesCaption(edges.state, showing, ownList)}
+        {edgesCaption(row, edges.state, showing)}
       </span>
       <button
         type="button"

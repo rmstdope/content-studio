@@ -8,6 +8,7 @@ export const CopyImageBody = z.object({ from: z.string().min(1) }).strict()
 /** What `copySources` needs of an image row. */
 export interface CopySourceRow {
   id: string
+  ownList?: true
   title: string
   chosen: Chosen
   width: number
@@ -46,7 +47,6 @@ export function copySources(
   acts: readonly {
     id: string
     title: string
-    ownList?: true
     rows: readonly CopySourceRow[]
   }[],
   imageId: string,
@@ -69,7 +69,7 @@ export function copySources(
         size: `${r.width} × ${r.height}`,
         cropped,
         scaled: !cropped && (r.width !== into.width || r.height !== into.height),
-        ...(act.ownList && { ownList: true as const }),
+        ...(r.ownList && { ownList: true as const }),
       })
     }
     if (images.length) groups.push({ id: act.id, title: act.title, images })

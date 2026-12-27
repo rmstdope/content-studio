@@ -3,18 +3,20 @@ import type { ImageReason } from './images'
 import { describe, expect, test } from 'bun:test'
 import {
   acceptNote,
-  cameAlongLine,
   FineTuneBoardSchema,
   fineTuneCaption,
   MakeFineTunesBody,
   fineTuneHistory,
-  beingPutText,
   chooseNowQuestion,
+} from './imageFineTunes'
+import {
+  cameAlongLine,
+  beingPutText,
   notPutTitle,
   putLineTitle,
   putStepText,
   stillInGameText,
-} from './imageFineTunes'
+} from './pictureStanding'
 
 describe('fineTuneCaption', () => {
   test('names the take and the words', () => {
@@ -37,23 +39,23 @@ describe('fineTuneCaption', () => {
 
 describe('cameAlongLine', () => {
   test('names the areas and patches that came along', () => {
-    expect(cameAlongLine(4, { areas: 3, patches: 1 }, 3)).toBe(
+    expect(cameAlongLine({}, 4, { areas: 3, patches: 1 }, 3)).toBe(
       'Take 4 is in the game now. Its 3 named areas and 1 chosen patch came along from Take 3.',
     )
   })
   test('names only what exists', () => {
-    expect(cameAlongLine(4, { areas: 1, patches: 0 }, 3)).toBe(
+    expect(cameAlongLine({}, 4, { areas: 1, patches: 0 }, 3)).toBe(
       'Take 4 is in the game now. Its 1 named area came along from Take 3.',
     )
-    expect(cameAlongLine(4, { areas: 0, patches: 2 }, 3)).toBe(
+    expect(cameAlongLine({}, 4, { areas: 0, patches: 2 }, 3)).toBe(
       'Take 4 is in the game now. Its 2 chosen patches came along from Take 3.',
     )
   })
   test('says only what is in the game when nothing came along', () => {
-    expect(cameAlongLine(4, { areas: 0, patches: 0 }, 3)).toBe('Take 4 is in the game now.')
+    expect(cameAlongLine({}, 4, { areas: 0, patches: 0 }, 3)).toBe('Take 4 is in the game now.')
   })
   test("from the game's own image", () => {
-    expect(cameAlongLine(1, { areas: 0, patches: 0 }, null)).toBe(
+    expect(cameAlongLine({}, 1, { areas: 0, patches: 0 }, null)).toBe(
       "Take 1 is in the game now, fine-tuned from the game's own image.",
     )
   })
@@ -223,18 +225,18 @@ describe('acceptNote', () => {
 describe('the words while a fine-tune is put in the game', () => {
   test('name the step, then what waits', () => {
     const after = ' Making takes and changing this image wait until it is done.'
-    expect(putStepText({ kind: 'saving' })).toBe(`Saving it as a new take.${after}`)
-    expect(putStepText({ kind: 'patch', patch: 2, of: 3 })).toBe(
+    expect(putStepText({}, { kind: 'saving' })).toBe(`Saving it as a new take.${after}`)
+    expect(putStepText({}, { kind: 'patch', patch: 2, of: 3 })).toBe(
       `Bringing patch 2 of 3 along.${after}`,
     )
-    expect(putStepText({ kind: 'size' })).toBe(`Making it the size the game uses.${after}`)
-    expect(beingPutText(2)).toBe('Fine-tune 2 is being put in the game. Wait for it to finish.')
+    expect(putStepText({}, { kind: 'size' })).toBe(`Making it the size the game uses.${after}`)
+    expect(beingPutText({}, 2)).toBe('Fine-tune 2 is being put in the game. Wait for it to finish.')
   })
   test('say what is still in the game after a failure', () => {
-    expect(stillInGameText(2, 1)).toBe(
+    expect(stillInGameText({}, 2, 1)).toBe(
       'Take 1 is still in the game, and Fine-tune 2 is still here.',
     )
-    expect(stillInGameText(2, 0)).toBe(
+    expect(stillInGameText({}, 2, 0)).toBe(
       "The game's own image is still in the game, and Fine-tune 2 is still here.",
     )
   })
@@ -243,18 +245,19 @@ describe('the words while a fine-tune is put in the game', () => {
 describe('the words for a picture of a list of no act (as-6v26)', () => {
   test('say it is chosen, never that it is in the game', () => {
     const none = { areas: 0, patches: 0 }
-    expect(cameAlongLine(5, none, 3, true)).toBe('Take 5 is chosen now.')
-    expect(cameAlongLine(1, none, null, true)).toBe('Take 1 is chosen now.')
-    expect(putLineTitle(1, true)).toBe('Choosing Fine-tune 1…')
-    expect(notPutTitle(1, true)).toBe('Fine-tune 1 could not be chosen.')
-    expect(putStepText({ kind: 'size' }, true)).toBe(
+    const own = { ownList: true as const }
+    expect(cameAlongLine(own, 5, none, 3)).toBe('Take 5 is chosen now.')
+    expect(cameAlongLine(own, 1, none, null)).toBe('Take 1 is chosen now.')
+    expect(putLineTitle(own, 1)).toBe('Choosing Fine-tune 1…')
+    expect(notPutTitle(own, 1)).toBe('Fine-tune 1 could not be chosen.')
+    expect(putStepText(own, { kind: 'size' })).toBe(
       'Making it the listed size. Making takes and changing this image wait until it is done.',
     )
-    expect(beingPutText(2, true)).toBe('Fine-tune 2 is being chosen. Wait for it to finish.')
-    expect(stillInGameText(2, 1, true)).toBe(
+    expect(beingPutText(own, 2)).toBe('Fine-tune 2 is being chosen. Wait for it to finish.')
+    expect(stillInGameText(own, 2, 1)).toBe(
       'Take 1 is still chosen, and Fine-tune 2 is still here.',
     )
-    expect(stillInGameText(2, 0, true)).toBe('Nothing has changed, and Fine-tune 2 is still here.')
+    expect(stillInGameText(own, 2, 0)).toBe('Nothing has changed, and Fine-tune 2 is still here.')
   })
 })
 
