@@ -1102,15 +1102,18 @@ page in a narrow window.
 **Takes.** A take is the brief generated with a new seed, and shaped at once, so what is heard on
 the board is what the game will play:
 
-- a **loop** is generated 20 seconds longer than `seconds`, since every take closes as a song does
-  (in the spike, fading from 5 to 14 seconds before its end). The loop is `seconds` long and starts
-  4 seconds (at most half a short loop) into the take, on the take's own material at full level; its last 4 seconds crossfade
+- a **loop** is generated 35 seconds longer than `seconds` (`LOOP_EXTRA_SECONDS`) and starts 20
+  seconds (`LOOP_START_SECONDS`) into the take, since a take is written as a song: a quiet intro, a
+  build, a close. A loop cut from the take's first second ended at late-song intensity and came
+  round to the intro, dropping in energy each time (as-qjvk). The loop is `seconds` long, on the
+  take's own material at full level; its last 4 seconds (at most half a short loop) crossfade
   from the take running on into the 4 seconds before its start, so the end runs into the beginning
   without a seam and nothing of a later part is heard when it is played from the start (as-c6i4: it
   used to open on the blend, a few seconds of the take's climax that then settled). The crossfade is
   equal power, so where both sides are loud it sums past full scale (ACE-Step peaks a take at
   −1 dBFS): the blend is held at full scale there, never wrapped round to the other sign. A loop is
-  shaped when its take is made, so a take made before this keeps its blend at the start, also when
+  shaped when its take is made, so a take made before this keeps its old shape (a take from before as-c6i4 its blend at the
+  start, one from before as-qjvk its start 4 seconds into a take only 20 seconds longer), also when
   chosen again, and its seam mark (and seam figure, if not yet measured) does not describe it. The board plays a loop take around its seam (8 seconds up to its end, the blend
   last, then its first 4) as well as from the start;
 - a **stinger** is generated at ACE-Step's shortest, 10 seconds, and cut at its own end (its
@@ -1201,7 +1204,7 @@ decoded). The fix is the studio's, with the formats unchanged
 samples (`loopFrames`) so that its count modulo 1152 is 0 or above 576, before the seam crossfade, so the
 end padding stays under a frame; a loop already chosen keeps its length until its take is made again. A
 loop's length in the manifest is therefore up to 13 ms (576 samples at 44.1 kHz) under what was asked.
-A music loop is cut on a bar line (as-cuh2): `alignedLoopCut` (`core/musicBeat.ts`) finds the take's own beat (onset autocorrelation over 60-200 bpm, the brief's bpm only choosing among near-equal peaks, a bar taken as 4 beats), and moves the cut, within half a bar of the asked length, to where the 4 s of the take after it match the take's first 4 s best in their onsets, which are the two stretches blended at the loop's end, so they line up bar for bar (in music with nothing to tell one beat of a bar from another, on a beat line). `loopFrames` is applied after, moving it by at most 576 samples. A take with no steady beat (ambient) is cut as asked, and `shapeEffectLoop` passes no tempo and is unchanged. The loop's length is shown as it is, up to half a bar from the seconds asked. One-shots are not changed. As for narration,
+A music loop is cut on a bar line (as-cuh2): `alignedLoopCut` (`core/musicBeat.ts`) finds the take's own beat (onset autocorrelation over 60-200 bpm, the brief's bpm only choosing among near-equal peaks, a bar taken as 4 beats), and moves the cut, within half a bar of the asked length, to where the 4 s of the take after it match the 4 s before the loop's start best in their onsets, which are the two stretches blended at the loop's end, so they line up bar for bar (in music with nothing to tell one beat of a bar from another, on a beat line). `loopFrames` is applied after, moving it by at most 576 samples. A take with no steady beat (ambient) is cut as asked, and `shapeEffectLoop` passes no tempo and is unchanged. The loop's length is shown as it is, up to half a bar from the seconds asked. One-shots are not changed. As for narration,
 the encoder writes a hidden temporary file in the clips folder, renamed into place together with
 the manifest and lock update: the temporary file is renamed over the clip, the manifest written, the lock last, all in one turn per project. A failure of the encode, or of reading the manifest or lock, leaves everything as it was (Choose and Un-choose then say which of the two could not be read and that nothing was changed, the manifest first when both are broken, as-kvz); a write that fails after the rename (a full disk) leaves the new clip beside the old lock, and choosing again repairs it. A take is chosen and dropped in the track's board turn, so neither slips between the other's check and write, and a drop is refused while the lock cannot be read. **In the game** (as-7o1): what the game plays is shown on its own block between the Brief and Takes panels, and the Takes panel lists only the takes that are not chosen (a drop of the chosen one is still refused, 409). The block is one of three things, from the track row (`inTheGame` in `core/musicChoose.ts`; `TrackRow.gameFile` is the game's own file whether or not a take is chosen): the chosen take (green, "chosen", play, waveform, length, Hear the seam, **Un-choose**), the game's own file when none is chosen (green, "The game's own file" and its path, no Un-choose; amber and "The file is not there." when it is not on disk), or a dashed "Nothing plays here yet", also on a brand-new track. While the music lock cannot be read, what a track plays is not known (`CurrentMusic` `unknown`, as-77u): the block is amber, "The music lock could not be read", with no Un-choose (an Un-choose pressed before the lock broke is refused, 409, and its red "Take N could not be un-chosen: the music lock could not be read. Nothing was changed." stays under that amber block after the page re-reads, with focus on the block), and the list's Plays cell says "Not known", never the game's own file, since the lock is what says a take is chosen (as-x73): the same holds elsewhere: every track's Status chip says "not known" (amber) and the list's line says which are chosen is not known instead of counting; the Takes panel (`MusicTakesView.chosen` not known) lists every take, the chosen one among them, with Choose and Drop disabled and one amber line saying why once there is a take card. A chosen take whose clip is gone turns the block amber ("music file missing") with Un-choose and **Choose again**, which writes the file again. **Un-choose** asks first, since it deletes the take's music file from the game, then (`POST /api/music/tracks/:id/unchoose`, in the board's turn and the project's choice turn) writes the manifest without the entry, sets the clip aside under a hidden name and, last, writes the lock without it, deleting the clip only then (`takeOut` in `services/takeOut.ts`, shared with sound effects, images and image patches, as-kxib); a write that fails puts back what was already changed, so the track stays chosen and "Nothing was changed." is true, and if that put-back fails too the red line says so ("…, and the game’s files could not be put back.", `gameChanged`) instead (as-z8i5); a write the disk refuses (a read-only folder, a full disk) is said as "the game’s file could not be written", never the system's error and a temporary file's path (as-8ql); the take stays on the board, to be chosen or dropped, and the game goes back to its own file or plays nothing. The game's own file is never un-chosen, written or deleted. A track with no chosen take is refused (409). Clips are served only as plain files in the music clips folder (`GET /api/music/clips/<track>.mp3`: no folders, links, hidden files or the manifest). **Red failure lines** (as-usv): a track's page shows at most one, the line of the action pressed last (Choose, Choose again, Drop, Trim silence, Undo trim, Save fades, Remove fades, Un-choose once confirmed, Make more takes, Stop, Accept, Move once confirmed). The Takes panel holds the last pressed action's key (`ui/features/music/trackActions.tsx`, a context for the cards, the In the game block, the Fades editor and the Move dialog); each line shows only while its key is the last, so opening or cancelling an editor or a question clears nothing, and the lines never outlive the page.
 
@@ -1306,10 +1309,10 @@ list dismissed without a pick shows the full label until then.
 **Stable Audio Open** (as-ui4) adds two models of another generator: **Short** (Stable Audio Open
 1.0, about 47 s of music at most) and **Shortest** (Stable Audio Open Small, about 11 s). Each
 `MusicModel` has a `family` and a `longest` piece in seconds; a loop is generated
-`LOOP_EXTRA_SECONDS` (20) longer than it plays, so Short makes loops up to 27 s and Shortest none, and
+`LOOP_EXTRA_SECONDS` (35) longer than it plays, so Short makes loops up to 12 s and Shortest none, and
 every stinger (at most 10 s, generated at 10) fits both. `canMake`/`lengthReason` (`core/musicModels.ts`)
 decide it: a track's menu greys a model that cannot make its length with the reason ("makes loops up
-to 27 s · this one is 1:30", which wins over "not on this computer"), the track's line says why when the
+to 12 s · this one is 1:30", which wins over "not on this computer"), the track's line says why when the
 picked model, Setup's included, cannot make it and the make button is disabled until another is picked, and
 `make` refuses it too. Setup's menu greys nothing and, while a Stable Audio model is the default,
 says how many of the project's loops (`modelsView`'s `loops`) are longer. The menus are two groups,
@@ -1565,7 +1568,7 @@ id, nothing is cast and its card says a design from an earlier session may need 
 
 **Music.** One more family, `elevenlabs`,
 with one model, _Eleven Music_ (id `eleven`, recipe `eleven-music-v2.5`, `longest` 600 s, so loops
-up to 580 s, no folders, no download, about a minute a take until measured), in its own menu group,
+up to 565 s, no folders, no download, about a minute a take until measured), in its own menu group,
 "ElevenLabs · in the cloud, paid". A take is `POST /v1/music` with `model_id` `music_v2_5`, the
 brief (with the tempo and key added as `, 84 BPM, D major`, untouched by the wording of
 §8.5) as `prompt`, `music_length_ms` from
@@ -1587,11 +1590,11 @@ read by an older studio.
   one at a time), beside local takes and Whisper. The router is a table from family to generator,
   and a take made in the cloud stops no local worker.
 - **Price.** A music model has a price a minute (`perMinute`: Eleven Music $0.15, ElevenLabs' API
-  price; null for the free ones), and a take costs it for the whole take, the 20 seconds a loop is
-  made longer included (`takePrice`). A track's menu entry says "about 1 min and $0.28 a take",
+  price; null for the free ones), and a take costs it for the whole take, the 35 seconds a loop is
+  made longer included (`takePrice`). A track's menu entry says "about 1 min and $0.24 a take",
   Setup's menu "about 1 min a take, $0.15 a minute of music" with "$0.15 a minute" beside it, and
   the make button the price of all N takes, N times a take's as the menu shows it ("Make 2 more
-  takes · $0.56"; the count menu lists each total, "3 takes · $0.84"), and Try again a failed paid take's ("Try again · $0.28"). Takes are not confirmed;
+  takes · $0.48"; the count menu lists each total, "3 takes · $0.72"), and Try again a failed paid take's ("Try again · $0.24"). Takes are not confirmed;
   each is logged in the spending record. Stop aborts the request; ElevenLabs may still
   bill a take stopped while being made, which Stop's title says while a paid take is being made.
 
