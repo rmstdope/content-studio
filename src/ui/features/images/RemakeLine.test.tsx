@@ -704,29 +704,38 @@ describe('the Remake patches line while the studio is stopped', () => {
   }
 })
 
-// What stands last above the chips gives them their distance, so it is read with the real
-// stylesheet in the page: a rule that loses the cascade is no distance (as-os1u).
-describe('the distance from the Patches line to the chips', () => {
+// The panel sets the distance between its parts once, so what can stand last above the chips need
+// not be named. Read with the real stylesheet in the page: a rule that loses the cascade is no
+// distance (as-os1u, as-1vwd).
+describe('the distance between the parts of the Patches panel', () => {
   const css = readFileSync(new URL('../../styles.css', import.meta.url), 'utf8')
   const old = (id: string) => patch(id, { chosenOn: [4], paintedEarlier: 3 })
   const carried = (id: string) =>
     idle(id, { takes: [{ ...takeOf(1), carried: true }], chosen: chosenOf(true, 1) })
   const two = { patches: [old('bread'), old('door')], work: [carried('bread'), carried('door')] }
-  const above = (host: Element) => {
+  const spaced = (host: Element) => {
     const style = document.createElement('style')
     style.textContent = css
     document.head.append(style)
     cleanups.push(() => style.remove())
-    const last = host.querySelector('.patches-layout')!.previousElementSibling!
-    return getComputedStyle(last).marginBottom
+    const panel = host.querySelector('.game-patches')!
+    const { display, flexDirection, gap } = getComputedStyle(panel)
+    expect({ display, flexDirection, gap }).toEqual({
+      display: 'flex',
+      flexDirection: 'column',
+      gap: '12px',
+    })
+    // The gap is the whole distance: no part adds a margin of its own to it.
+    const margins = [...panel.children].map((part) => getComputedStyle(part).marginBottom)
+    expect(margins.filter((margin) => margin && margin !== '0' && margin !== '0px')).toEqual([])
   }
 
-  it('is there with only Keep on the line', async () => {
+  it('is set by the panel with only Keep on the line', async () => {
     const { host } = await render({
       patches: [old('door')],
       work: [idle('door', { takes: [{ ...takeOf(1), carried: true }, takeOf(2)] })],
     })
-    expect(above(host)).toBe('12px')
+    spaced(host)
   })
 
   it.each([
@@ -734,7 +743,7 @@ describe('the distance from the Patches line to the chips', () => {
     ['made', press({ made: 6 })],
   ])('is the same while the takes are %s', async (_, pressed) => {
     const { host } = await render({ ...two, pressed })
-    expect(above(host)).toBe('12px')
+    spaced(host)
   })
 
   it('is the same under why Keep was not saved', async () => {
@@ -747,13 +756,13 @@ describe('the distance from the Patches line to the chips', () => {
     expect(host.querySelector('.patches-layout')!.previousElementSibling!.textContent).toContain(
       'Not saved:',
     )
-    expect(above(host)).toBe('12px')
+    spaced(host)
   })
 
   it('is the same under the line that only says which patches are left out', async () => {
     const { host } = await render({ earlier: {} })
     expect(host.querySelector('.remake-leftout')).toBeTruthy()
-    expect(above(host)).toBe('12px')
+    spaced(host)
   })
 
   // The overlap warning stands above the line, or above the chips when there is none (as-sw7a).
@@ -768,12 +777,8 @@ describe('the distance from the Patches line to the chips', () => {
       earlier: {},
       chosenTake: rows[0]!.paintedEarlier ? 4 : null,
     })
-    above(host)
-    const warning = host.querySelector('section[aria-label="Overlapping patches"]')!
-    expect(warning.nextElementSibling!.className).toContain(
-      rows[0]!.paintedEarlier ? 'remake' : 'patches-layout',
-    )
-    expect(getComputedStyle(warning).marginBottom).toBe('12px')
+    expect(host.querySelector('section[aria-label="Overlapping patches"]')).toBeTruthy()
+    spaced(host)
   })
 })
 
