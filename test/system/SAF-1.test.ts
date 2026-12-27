@@ -188,9 +188,16 @@ async function settled<T>(
 /** A take list with its take made and nothing left in the making. */
 interface Takes {
   making?: unknown[]
-  takes?: { file: string; n: number }[]
+  takes?: { file: string; n: number; measure?: { state: string } }[]
 }
-const made = (view: Takes) => !view.making?.length && Boolean(view.takes?.length)
+/**
+ * Every take made, and measured where the studio measures it: measuring writes the take's board in
+ * the background, and a snapshot taken meanwhile meets its temporary file.
+ */
+const made = (view: Takes) =>
+  !view.making?.length &&
+  Boolean(view.takes?.length) &&
+  view.takes!.every((take) => !['waiting', 'measuring'].includes(take.measure?.state ?? ''))
 
 describe('SAF-1: the studio writes only the named files and its own folder, and never git', () => {
   const walked = studioOnRepository()
