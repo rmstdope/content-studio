@@ -860,6 +860,13 @@ describe('what the stage does for the renderer', () => {
     const before = calls().draws
     await click(switchFor(host, 'Market stall'))
     expect(calls().draws).toBeGreaterThan(before)
+    // The patch's picture lands while paused: painted again, now with the patch to lay.
+    const switched = calls().draws
+    const patch = host.querySelectorAll<HTMLImageElement>('.movement-pic')[1]!
+    Object.defineProperty(patch, 'naturalWidth', { value: 320 })
+    Object.defineProperty(patch, 'naturalHeight', { value: 200 })
+    await act(async () => patch.dispatchEvent(new Event('load', { bubbles: true })))
+    expect(calls().draws).toBeGreaterThan(switched)
     const laid = calls().draws
     await click(switchFor(host, 'Market stall'))
     expect(calls().draws).toBeGreaterThan(laid)
