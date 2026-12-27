@@ -1121,7 +1121,8 @@ the board is what the game will play:
   RetroQuest, all 60 s and each as shaped then (its first 4 seconds blended, so only what follows
   was read). The time until a 4-second average is, and stays, within 2 dB of the second half's
   median was at most 4 s for half of them, 12 s for three quarters, 22 s for 85 %, 26 s for 90 %
-  and 30 s for 95 %. A take closes as a song does, fading from 5 to 14 seconds before its end (the
+  and 30 s for 95 %, so starting at 20 s still leaves about one loop in six or seven opening below
+  its own level, which is what picking the start per take is for. A take closes as a song does, fading from 5 to 14 seconds before its end (the
   spike), so 35 seconds more leaves 20 before the loop and 15 after it. Not measured: takes made
   35 s longer (their close, and how long they take), so each model's time per take is the figure
   from before;
@@ -2728,7 +2729,9 @@ follow the brief or description as it is now, and join the same list. The rules 
 and `model`. The service reads the source's WAV at the press, so dropping or moving the source
 afterwards does not stop the takes, and hands each generator request `like: { wav, strength }`:
 the sound as made (trim, fades and level not applied) at the length a take is now asked at (a
-loop wraps round, a one-shot is followed by silence or cut, `likeSource`). The worker adapters write
+loop wraps round, a one-shot is followed by silence or cut, `likeSource`; a music loop's first sample
+is laid `LOOP_START_SECONDS` in, where the new take's loop is cut from, so the source's opening and
+join fall on the new loop's). The worker adapters write
 it to a temporary file (`services/startingSound.ts`) and send `init_audio` and `init_strength`.
 
 **What is kept.** The source gets a `uid` on its board the first time a take is made from it, and

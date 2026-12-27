@@ -100,15 +100,19 @@ export function cantStartEntry(name: string): string {
 
 /**
  * The starting sound at the length a new take is asked at, so it can follow a length changed since:
- * a loop wraps round, as it plays; anything else is followed by silence, or cut.
+ * a loop wraps round, as it plays; anything else is followed by silence, or cut. A loop's first
+ * sample is laid `leadSeconds` in, its end leading up to it, for a take that is cut from there.
  */
-export function likeSource(wav: Wav, seconds: number, loops: boolean): Wav {
+export function likeSource(wav: Wav, seconds: number, loops: boolean, leadSeconds = 0): Wav {
   const frame = (wav.format.bitsPerSample / 8) * wav.format.channels
   const data = new Uint8Array(Math.round(seconds * wav.format.sampleRate) * frame)
   if (!loops) data.set(wav.data.subarray(0, data.length))
   else if (wav.data.length) {
-    for (let at = 0; at < data.length; at += wav.data.length) {
-      data.set(wav.data.subarray(0, data.length - at), at)
+    const lead = Math.round(leadSeconds * wav.format.sampleRate) * frame
+    const skip = (wav.data.length - (lead % wav.data.length)) % wav.data.length
+    for (let at = -skip; at < data.length; at += wav.data.length) {
+      const from = Math.max(0, -at)
+      data.set(wav.data.subarray(from, data.length - at), at + from)
     }
   }
   return { format: wav.format, data }

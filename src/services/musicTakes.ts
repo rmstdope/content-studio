@@ -21,6 +21,7 @@ import {
 import { chosenOf } from '../core/lockRead'
 import { changedStyle } from '../core/musicChoose'
 import {
+  LOOP_START_SECONDS,
   DEFAULT_MUSIC_MODEL,
   MUSIC_MODELS,
   modelLine,
@@ -168,9 +169,13 @@ export type TrimResult =
   | ProjectFailure
   | null
 
-/** A source take's sound at the length a take of the track is now generated at. */
+/**
+ * A source take's sound at the length a take of the track is now generated at, a loop's opening
+ * where the new take's loop will be cut from.
+ */
 function startingSound(source: Uint8Array, { kind, seconds }: Inputs): Uint8Array {
-  return writeWav(likeSource(readWav(source), generatedSeconds(kind, seconds), kind === 'loop'))
+  const length = generatedSeconds(kind, seconds)
+  return writeWav(likeSource(readWav(source), length, kind === 'loop', LOOP_START_SECONDS))
 }
 
 /** A track's takes as the page shows them, a project failure, or null for an unknown track. */

@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tooLongLine } from '../core/fades'
-import { wavSeconds } from '../core/musicTake'
+import { shapeTake, wavSeconds } from '../core/musicTake'
 import { readWav, writeWav } from '../core/wav'
 import {
   projectJson,
@@ -2367,6 +2367,12 @@ describe('more takes like one of the takes (as-lijm)', () => {
     expect(request.like!.strength).toBe(0.6)
     // A loop of 30 s wrapped round to the 65 s it is generated at.
     expect(wavSeconds(readWav(request.like!.wav))).toBe(65)
+    // Given back unchanged, the take shaped from it opens where its source does.
+    const source = readFileSync(
+      join(at.root, 'content-studio/cache/music-takes/hall', at.source.file),
+    )
+    const back = readWav(shapeTake(request.like!.wav, 'loop', 30))
+    expect(back.data.subarray(0, 2000)).toEqual(readWav(source).data.subarray(0, 2000))
     expect(view.takes[1]).toMatchObject({
       n: 2,
       like: { n: 1, closeness: 'close', state: 'here', file: at.source.file },

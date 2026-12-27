@@ -50,7 +50,7 @@ describe('SPD-2: the Spending page shows what has been spent, dollars and credit
         { id: 'a', speaker: 'narrator', text: NARRATOR },
         { id: 'g', speaker: 'guide', text: GUIDE },
       ],
-      // Played for 40 seconds, a loop is made 35 longer: a minute, which is what is billed.
+      // Played for 25 seconds, a loop is made 35 longer: a minute, which is what is billed.
       'tts/act1/music.json': [{ id: 'hall', title: 'Hall', text: 'Warm lute', seconds: 25 }],
     },
     { elevenlabs: eleven.client, music: createFakeMusic(0) },

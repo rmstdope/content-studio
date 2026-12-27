@@ -192,6 +192,16 @@ describe('shapeLoop on a beat', () => {
     expect(Math.abs(seconds - 20)).toBeLessThanOrEqual(bar / 2)
   })
 
+  test('is cut on a bar from a later start too, opening there', () => {
+    const bar = 4 * beat
+    const out = shapeLoop(clicks(60), 20, SEAM_SECONDS, 120, 20)
+    const seconds = wavSeconds(out)
+    expect(Math.abs(seconds / bar - Math.round(seconds / bar))).toBeLessThan(0.08 / bar)
+    expect(samplesOf(out).subarray(0, rate)).toEqual(
+      samplesOf(clicks(60)).subarray(20 * rate, 21 * rate),
+    )
+  })
+
   test('is cut exactly as asked without a tempo', () => {
     expect(wavSeconds(shapeLoop(clicks(40), 20))).toBe(20)
   })
