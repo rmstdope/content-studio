@@ -452,8 +452,8 @@ export function MovementPanel({
         if (!effect.spot || (effect.spot === was?.spot && effect.mark === was?.mark)) {
           return [type, effect]
         }
-        const { lost: _lost, ...rest } = effect
-        return [type, { ...rest, of: areaSpace(row) }]
+        const { lost: _lost, cut: _cut, ...rest } = effect
+        return [type, { ...rest, of: areaSpace(row), ...(row.cut && { cut: row.cut }) }]
       }),
     )
     latest.current = found

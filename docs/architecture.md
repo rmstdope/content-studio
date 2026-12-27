@@ -2014,6 +2014,9 @@ maps between the two). That window is how the take's game version was really mad
 rim found on its picture: a look key with `e: 1`, the lock's for the take in the game, else the
 take's own (`sizeOfTake`; a publish reads the entry it is about to write). So a picture from before
 the cut keeps its boxes and spots where they are, in the page and the manifest, until Bring all.
+A changed spot is saved with the size and cut the page sends it with (`of`, `cut`; `effectsToSave`),
+so one drawn on a page not yet told of a new cut stays on the picture it was drawn on (as-wwyw); a
+save with neither is measured on the picture as it is now.
 Bring all publishes the take in the game once its version is made, even when another take of the
 image cannot be brought, and puts that version back when the publish is refused, so the version the
 pages draw and the game's picture do not part.

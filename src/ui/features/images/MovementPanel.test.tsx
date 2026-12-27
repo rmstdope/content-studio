@@ -2163,6 +2163,24 @@ describe('the spot line of an effect', () => {
     expect(puts.at(-1)!.effects.dust!.lost).toBeUndefined()
   })
 
+  it('sends the cut of the picture a shape is drawn on, and none for a whole one (as-wwyw)', async () => {
+    sizeOverlay()
+    const cut = { x: 8, y: 5, width: 304, height: 190 }
+    for (const now of [cut, null]) {
+      const { host, puts } = await render({
+        cut: now,
+        effects: { dust: { ...saved({ amount: 1 }), lost: true, ...(!now && { cut }) } },
+      })
+      await click(linkIn(rowOf(host, 'Dust'), 'Draw your own'))
+      await tap(host, 0.25, 0.5)
+      await tap(host, 0.5, 0.5)
+      await tap(host, 0.5, 0.75)
+      await tap(host, 0.25, 0.5)
+      expect(puts.at(-1)!.effects.dust!.cut).toEqual(now ?? undefined)
+      host.remove()
+    }
+  })
+
   it('keeps the spot when a slider moves or Reset is pressed', async () => {
     const { host, puts } = await render({
       effects: { dust: { ...saved({ amount: 2, size: 1, speed: 1 }), spot: [POND] } },
