@@ -1,4 +1,5 @@
 import { basename, dirname } from 'node:path'
+import { assertReadable } from '../services/files'
 import { z } from 'zod'
 import {
   setClean,
@@ -78,6 +79,23 @@ import {
   type RouteRequest,
 } from './shared'
 import type { ServerOptions } from './index'
+
+/**
+ * Whether a request is a read that needs the project file, so that one that may not be read fails
+ * here, by name, for every page. A change answers in its own words, the opening has its own screen,
+ * which names the file, and a job and the polls of what the studio is doing answer from memory.
+ */
+function needsProjectFile(request: Request): boolean {
+  if (request.method !== 'GET') return false
+  const { pathname } = new URL(request.url)
+  return (
+    pathname.startsWith('/api/') &&
+    pathname !== '/api/project/opening' &&
+    pathname !== '/api/agent-changes' &&
+    !pathname.endsWith('/making') &&
+    !pathname.startsWith('/api/jobs/')
+  )
+}
 
 /**
  * Everything the routes share: the studio's generators and queues, its counters of what is going
@@ -829,9 +847,11 @@ export function createContext({
   const guard =
     <R extends Request = RouteRequest>(handler: (request: R) => Response | Promise<Response>) =>
     (request: R) =>
-      hosts().includes(request.headers.get('host')?.toLowerCase() ?? '')
-        ? handler(request)
-        : forbidden('requests must be addressed to the studio itself')
+      !hosts().includes(request.headers.get('host')?.toLowerCase() ?? '')
+        ? forbidden('requests must be addressed to the studio itself')
+        : needsProjectFile(request)
+          ? assertReadable(projectFile).then(() => handler(request))
+          : handler(request)
 
   /** Only changes sent by the studio's own page reach `handler`. A browser sends Origin with every POST. */
   const fromOwnPage = <R extends Request = RouteRequest>(

@@ -37,7 +37,14 @@ import {
   type FishFactory,
 } from './auditions'
 import { designTakes, readDesigns } from './designStore'
-import { characterFile, readJson, writeOrRefuse, refusalAnswer, WriteRefused } from './files'
+import {
+  assertReadable,
+  characterFile,
+  readJson,
+  writeOrRefuse,
+  refusalAnswer,
+  WriteRefused,
+} from './files'
 import { NO_ELEVENLABS_KEY, type ElevenLabsFactory } from './elevenlabs'
 import { NO_KEY } from './fish'
 import { ruledOutIds, updateRuledOut } from './ruledOut'
@@ -98,6 +105,8 @@ export async function startAudition(
 ): Promise<SessionResult> {
   const name = await cacheNameFor(projectFile, characterId, language)
   return sessionWrites.run(key(projectFile, name), async () => {
+    // A saved audition that cannot be read is not written over.
+    await assertReadable(await sessionPath(projectFile, characterId, language))
     const found = await findCandidates(
       projectFile,
       characterId,
@@ -343,14 +352,17 @@ async function moreFromLibrary(
   if (!client) return { ok: false, reason: 'no-key', message: NO_ELEVENLABS_KEY }
   const character = summary.characters.find((c) => c.id === characterId)!
   const castIds = new Set(Object.values(character.languages).map((l) => l.voice))
+  // Read before the `try`: a file of the studio's that cannot be read is not ElevenLabs' failure.
+  const ruledOut = await ruledOutIds(projectFile, characterId, language)
+  const { added } = await readAddedVoices(projectFile)
   let found: Candidate[]
   try {
     found = await searchLibrary(client, snapshot.keywords, {
       language: searchLanguage(project, language),
       exclude: new Set([
-        ...(await ruledOutIds(projectFile, characterId, language)),
+        ...ruledOut,
         // A voice the studio added is on the board, or cast, as the voice it became.
-        ...(await readAddedVoices(projectFile)).added
+        ...added
           .filter((a) => seen(snapshot, a.voice) || castIds.has(a.voice))
           .map((a) => a.library),
       ]),
@@ -499,6 +511,8 @@ export async function castVoice(
     const shown = session.voices[winner]
     let id = winner
     if (shown?.library && saveAs) {
+      // Not ElevenLabs' failure either: see `moreFromLibrary`.
+      await readAddedVoices(projectFile)
       try {
         id = await saveAs(shown)
       } catch (error) {
@@ -719,13 +733,18 @@ function isOlderSession(value: unknown): boolean {
   return typeof version === 'number' && version < 2
 }
 
-/** The saved session; none if there is no file, or it does not fit (an older version, a hand edit). */
+/**
+ * The saved session; none if there is no file, or it does not fit (an older version, a hand edit).
+ * One that may not be read throws, so that it is never taken for no audition.
+ */
 async function readSession(
   projectFile: string,
   characterId: string,
   language?: string,
 ): Promise<AuditionSession | null> {
-  const json = await readJson(await sessionPath(projectFile, characterId, language))
+  const path = await sessionPath(projectFile, characterId, language)
+  await assertReadable(path)
+  const json = await readJson(path)
   if (json.status !== 'ok') return null
   const parsed = AuditionSessionSchema.safeParse(json.value)
   return parsed.success && parsed.data.character === characterId ? parsed.data : null

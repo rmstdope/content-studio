@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DesignsSchema, emptyDesigns, type Designs } from '../core/designs'
 import { resolveInRoot } from '../core/paths'
-import { characterFile, readJson, writeOrRefuse } from './files'
+import { assertReadable, characterFile, readJson, writeOrRefuse } from './files'
 import { createSerial } from './serial'
 import { TAKES_DIR } from './takes'
 import { cacheNameFor } from './workspace'
@@ -33,7 +33,7 @@ export function designPreviewPath(id: string): string {
 
 /**
  * The designs kept for a character in a language (the source language's when none is named);
- * none if there is no file, or it does not fit.
+ * none if there is no file, or it does not fit. A file that may not be read throws.
  */
 export async function readDesigns(
   projectFile: string,
@@ -42,6 +42,7 @@ export async function readDesigns(
 ): Promise<Designs> {
   const name = await cacheNameFor(projectFile, characterId, language)
   const file = resolveInRoot(dirname(projectFile), characterFile(DESIGNS_DIR, name))
+  await assertReadable(file)
   const json = await readJson(file)
   if (json.status !== 'ok') return emptyDesigns(characterId)
   const parsed = DesignsSchema.safeParse(json.value)

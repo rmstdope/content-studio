@@ -9,7 +9,7 @@ import { resolveInRoot } from '../core/paths'
 import type { Voice } from '../core/voiceSearch'
 import { elevenVoice, providerId } from '../core/voices'
 import { ElevenLabsError, NO_ELEVENLABS_KEY, type ElevenLabsClient } from './elevenlabs'
-import { readJson, writeOrRefuse } from './files'
+import { assertReadable, readJson, writeOrRefuse } from './files'
 import { createSerial } from './serial'
 import { CACHE_DIR } from '../core/project'
 
@@ -19,9 +19,14 @@ export const ELEVEN_VOICES_FILE = `${CACHE_DIR}/eleven-voices.json`
 /** Additions to a project's voices, one at a time, so a library voice is added once. */
 const writes = createSerial()
 
-/** The voices the studio added from ElevenLabs' library; none if there is no file, or it does not fit. */
+/**
+ * The voices the studio added from ElevenLabs' library; none if there is no file, or it does not
+ * fit. A file that may not be read throws, so that it is never written over.
+ */
 export async function readAddedVoices(projectFile: string): Promise<ElevenVoices> {
-  const json = await readJson(resolveInRoot(dirname(projectFile), ELEVEN_VOICES_FILE))
+  const file = resolveInRoot(dirname(projectFile), ELEVEN_VOICES_FILE)
+  await assertReadable(file)
+  const json = await readJson(file)
   const parsed = json.status === 'ok' ? ElevenVoicesSchema.safeParse(json.value) : null
   return parsed?.success ? parsed.data : { version: 1, added: [] }
 }

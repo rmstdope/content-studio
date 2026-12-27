@@ -871,6 +871,8 @@ export function narrationRoutes(c: RouteContext) {
         const onBoard = credits
           ? await boardVoice(projectFile, id, voice, languageOf(request))
           : undefined
+        // Read here: a take's failure is told as the provider's, and this one is not.
+        if (onBoard?.library) await readAddedVoices(projectFile)
         const result = await whileGoing('character', id, () =>
           recordTake(
             projectFile,

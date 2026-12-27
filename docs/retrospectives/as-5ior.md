@@ -24,3 +24,21 @@ the code does today, proven by a test that fails: here `chmod 000` on that one f
 read back, never "any 500 is well formed".
 
 **Seen before.** None found.
+
+## Making every folder unreadable at once hid the reads that answered empty
+
+**What happened.** Verification failed the delivery (#1002): an unreadable audition, designs,
+ruled-out list or heard file still answered 200 and empty, and Start audition wrote over the
+audition. The server test made all folders unreadable together, so the project read failed first
+and those reads were never reached; its file-by-file table listed only the files the review had
+named. Rework by Storm, #1007.
+
+**Why.** Each cached file is read by its own function, and several treat any failed `readJson` as
+"nothing kept". Nothing listed them.
+
+**Cost.** A failed verification and a second pull request.
+
+**Prevent by.** A test or plan about an unreadable file takes its list from the code (every
+`CACHE_DIR` constant and `readJson` caller), one row per file, each unreadable alone.
+
+**Seen before.** The section above (as-5ior).

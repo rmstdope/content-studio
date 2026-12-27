@@ -17,7 +17,7 @@ import type { Line } from '../core/resources'
 import { createBudget, type Budget, type SpendProblem } from '../core/spend'
 import type { FishFactory } from './auditions'
 import { ffmpegEncoder, type Encoder } from './audio'
-import { characterFile, listFiles, readJson, writeTogether } from './files'
+import { assertReadable, characterFile, listFiles, readJson, writeTogether } from './files'
 import type { Limiter } from './limit'
 import {
   alikeOf,
@@ -325,6 +325,7 @@ async function readTakes(root: string, name: string, key: string): Promise<LineT
   const takes: LineTake[] = []
   for (const name of await listFiles(folder)) {
     if (!name.endsWith('.json')) continue
+    await assertReadable(join(folder, name))
     const json = await readJson(join(folder, name))
     if (json.status !== 'ok') continue
     const parsed = LineTakeSchema.safeParse(json.value)

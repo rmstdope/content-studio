@@ -119,6 +119,8 @@ export async function findCandidates(
         ? fish.getVoice(id)
         : Promise.resolve(unknownVoice(id, name))
     ).catch(() => null)
+  // Read before the `try`: a file of the studio's that cannot be read is not Fish's failure.
+  const ruledOut = await ruledOutIds(projectFile, characterId, seen.language)
   try {
     const current = own?.voice ? await lookUp(own.voice, own.voiceName) : null
     const others = await otherVoices(lookUp, character, seen.language)
@@ -126,7 +128,7 @@ export async function findCandidates(
     const exclude = new Set([
       ...(own?.voice ? [own.voice] : []),
       ...others.map((v) => v.id),
-      ...(await ruledOutIds(projectFile, characterId, seen.language)),
+      ...ruledOut,
       ...(options.exclude ?? []),
     ])
     const found =
