@@ -1,11 +1,11 @@
 /** A plan, part or job that fails on a folder that cannot be read says which and why (as-cx6m). */
 import { afterAll, describe, expect, it } from 'bun:test'
-import { chmodSync, cpSync, mkdirSync, mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, cpSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { startServer } from './index'
+import { tempDir } from '../../test/tempDirs'
 
-const root = mkdtempSync(join(tmpdir(), 'content-studio-test-'))
+const root = tempDir()
 cpSync(join(import.meta.dir, '../../test/fixtures/sample'), root, { recursive: true })
 const server = startServer({
   projectFile: join(root, 'content-studio.json'),

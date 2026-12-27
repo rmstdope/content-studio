@@ -1,14 +1,14 @@
 /** Every read of the API names the folder or file that cannot be read, and why (as-5ior). */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, cpSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createContext } from './context'
 import { startServer, studioRoutes } from './index'
+import { tempDir } from '../../test/tempDirs'
 
 /** A studio on its own copy of the sample project. */
 function sample() {
-  const root = mkdtempSync(join(tmpdir(), 'content-studio-test-'))
+  const root = tempDir()
   cpSync(join(import.meta.dir, '../../test/fixtures/sample'), root, { recursive: true })
   const options = { projectFile: join(root, 'content-studio.json'), port: 0, elevenlabs: null }
   return { root, options, server: startServer(options) }
