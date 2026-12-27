@@ -57,6 +57,21 @@ describe('loopWindow on a beat', () => {
     expect(loopWindow(take, 20, 4, 120)!.start / RATE).toBeGreaterThanOrEqual(14)
   })
 
+  test('judges, on a beat too, the length the loop is cut to', () => {
+    const rate = 44100
+    const format = { channels: 1, sampleRate: rate, bitsPerSample: 16 }
+    for (const bpm of [97, 113, 118, 131]) {
+      const samples = new Int16Array(30 * rate)
+      samples.forEach((_, i) => {
+        const into = (i / rate) % (60 / bpm)
+        samples[i] = into > 0.06 ? 0 : Math.round(12000 * Math.sin(2 * Math.PI * 800 * into))
+      })
+      const take = { format, data: new Uint8Array(samples.buffer) }
+      const window = loopWindow(take, 10, 4, bpm)!
+      expect(loopFrames(window.length)).toBe(window.length)
+    }
+  })
+
   test('of equal windows takes the length nearest the one asked', () => {
     // Every beat alike, so any whole number of beats runs into the start as well as any other.
     const take = make(48, (t) => {
