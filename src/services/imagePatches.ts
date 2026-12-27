@@ -326,6 +326,8 @@ export function createImagePatches({
     if (!other.chosen.known) return { ...known, state: 'unknown', take: null }
     const take = other.chosen.take
     if (take === null) return { ...known, state: 'none', take }
+    // Asked before decoding, whose answer is kept by time and size: neither changes with permission.
+    await assertPictureReadable(image.root, ref.image, take)
     const whole = await decodes(image.root, likePicture(ref.image, take))
     return { ...known, state: whole ? 'ready' : 'missing', take }
   }

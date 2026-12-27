@@ -245,6 +245,27 @@ describe('a chosen picture that may not be read (as-8tt5)', () => {
     return { notice: lists!.lookNotice, looksOld: row.looksOld, takesOld: row.takesOld }
   }
 
+  /** `inn` with take 3 chosen, and a sign on `yard` that is to look like it. */
+  function liked() {
+    const root = studio(true)
+    const size = { width: 320, height: 200 }
+    const sign = { id: 'sign', title: 'Sign', text: 'a sign' }
+    writeFileSync(
+      join(root, 'tts/act1/images.json'),
+      JSON.stringify([
+        { id: 'inn', title: 'Inn', text: 'a low inn', ...size },
+        { id: 'yard', title: 'Yard', text: 'a yard', ...size, patches: [sign] },
+      ]),
+    )
+    writeFileSync(
+      join(root, 'content-studio/images/edits.json'),
+      JSON.stringify({
+        images: { yard: { patches: { sign: { like: { image: 'inn', title: 'Inn' } } } } },
+      }),
+    )
+    return root
+  }
+
   for (const [name, path] of [
     ['the takes folder', 'content-studio/cache/image-takes'],
     ['the image’s takes folder', 'content-studio/cache/image-takes/inn'],
@@ -260,6 +281,17 @@ describe('a chosen picture that may not be read (as-8tt5)', () => {
       expect(await listsOf(root)).toEqual(readable)
     })
 
+    it(`is not said to be missing where a patch is to look like it: ${name}`, async () => {
+      const root = liked()
+      const file = join(root, 'content-studio.json')
+      const { patches } = viewsOf()
+      await withoutPermission(join(root, path), async () => {
+        await expect(patches.view(file, 'yard')).rejects.toThrow('EACCES')
+      })
+      const view = await patches.view(file, 'yard')
+      expect(view && 'patches' in view && view.patches[0]!.like?.state).toBe('ready')
+    })
+
     it(`makes the panels say it could not be read: ${name}`, async () => {
       const root = studio(true)
       const file = join(root, 'content-studio.json')
@@ -268,6 +300,8 @@ describe('a chosen picture that may not be read (as-8tt5)', () => {
         await expect(takes.view(file, 'inn')).rejects.toThrow('EACCES')
         await expect(patches.view(file, 'inn')).rejects.toThrow('EACCES')
         await expect(tunes.view(file, 'inn')).rejects.toThrow('EACCES')
+        const change = { count: 1, words: 'Add a cat', area: null }
+        await expect(tunes.make(file, 'inn', change)).rejects.toThrow('EACCES')
       })
     })
   }
