@@ -65,8 +65,10 @@ export interface MusicGenerator {
 export const MUSIC_WORKER = join(import.meta.dir, '../../worker/music.py')
 
 /** The folders of a model's that are not in `checkpoints`. */
-export function missingFolders(checkpoints: string, model: MusicModelId): string[] {
-  return musicModel(model).folders.filter((folder) => !existsSync(join(checkpoints, folder)))
+export function missingFolders(checkpoints: string | undefined, model: MusicModelId): string[] {
+  return musicModel(model).folders.filter(
+    (folder) => checkpoints === undefined || !existsSync(join(checkpoints, folder)),
+  )
 }
 
 /** A path with the home folder written as `~`, as a person would name it. */
@@ -75,20 +77,13 @@ export function withHome(path: string): string {
   return path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path
 }
 
-/** Where ACE-Step's models are looked for: `ACESTEP_CHECKPOINTS`, else a folder in the user's cache. */
-export function aceStepCheckpoints(
-  environment: Record<string, string | undefined> = process.env,
-): string {
-  return environment.ACESTEP_CHECKPOINTS ?? join(homedir(), '.cache', 'ace-step', 'checkpoints')
-}
-
 /**
  * Whether ACE-Step can run here, and the first thing that stops it if not: Apple silicon, uv,
  * the folders of `model` (the project's, by default Balanced) in `checkpoints`.
  */
 export function aceStepReady(
   machine: Machine,
-  checkpoints: string,
+  checkpoints: string | undefined,
   model: MusicModelId = DEFAULT_MUSIC_MODEL,
 ): MusicReady {
   if (!(machine.platform === 'darwin' && machine.arch === 'arm64')) {
@@ -112,8 +107,8 @@ export function aceStepReady(
   const { name, folders, download } = musicModel(model)
   return {
     ok: false,
-    message: `The project's music model, ${name}, is not on this computer: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} missing from ${withHome(checkpoints)}.`,
-    fix: `Put the models ${folders.join(' and ')}${download ? ` (${download})` : ''} in ${checkpoints}, or set ACESTEP_CHECKPOINTS to the folder that holds them.`,
+    message: `The project's music model, ${name}, is not on this computer: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} missing from ${withHome(checkpoints ?? 'the models folder')}.`,
+    fix: `Put the models ${folders.join(' and ')}${download ? ` (${download})` : ''} in ${checkpoints ?? 'the models folder'}, or set ACESTEP_CHECKPOINTS to the folder that holds them.`,
   }
 }
 
@@ -151,22 +146,22 @@ export function createMusicRouter(generators: Record<MusicFamily, MusicGenerator
 export function createAceStepWorker({
   command = ['uv', 'run', '--quiet', '--script', MUSIC_WORKER],
   timeoutMs = 30 * 60_000,
-  environment = process.env,
+  checkpoints,
   machine = { which: (c) => Bun.which(c) !== null, platform: process.platform, arch: process.arch },
-  ready = (model) => aceStepReady(machine, aceStepCheckpoints(environment), model),
+  ready = (model) => aceStepReady(machine, checkpoints, model),
 }: {
   command?: string[]
   timeoutMs?: number
-  environment?: Record<string, string | undefined>
+  /** The folder of ACE-Step's models; left out, none are downloaded. */
+  checkpoints?: string
   machine?: Machine
   ready?: (model: MusicModelId) => MusicReady
 } = {}): MusicGenerator {
-  const checkpoints = aceStepCheckpoints(environment)
   const worker = createLineWorker({
     name: 'The music generator',
     command,
     timeoutMs,
-    env: { ACESTEP_CHECKPOINTS: checkpoints },
+    env: checkpoints === undefined ? {} : { ACESTEP_CHECKPOINTS: checkpoints },
     couldNotStart: (why) =>
       `The music generator could not start (${why}). It needs uv and Apple silicon.`,
     killed:
@@ -183,6 +178,8 @@ export function createAceStepWorker({
       signal?.addEventListener('abort', stop, { once: true })
       try {
         if (signal?.aborted) throw new Error('The music generator was stopped.')
+        // Else the worker would take the folder this process's environment names, or fail.
+        if (checkpoints === undefined) throw new Error('No folder of ACE-Step models is named.')
         const answer = await withStartingSound(like, (told) =>
           worker.request({
             ...request,

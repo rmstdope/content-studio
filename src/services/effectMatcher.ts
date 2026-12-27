@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { MATCH_DOWNLOAD, MATCH_REPO } from '../core/effectMatch'
 import { LOCAL_MODELS } from '../core/localModels'
-import { hubDownload, HUB_DIR } from './hubCache'
+import { hubDownload } from './hubCache'
 import { createLineWorker } from './lineWorker'
 
 /** Tells how close a sound effect take is to its description. Behind an interface, so tests use a fake. */
@@ -25,7 +25,7 @@ export const MATCH_WORKER = join(import.meta.dir, '../../worker/match_take.py')
 export function createWorkerMatcher({
   command = ['uv', 'run', '--quiet', '--script', MATCH_WORKER],
   timeoutMs = 10 * 60_000,
-  hubDir = HUB_DIR,
+  hubDir,
   hasUv = () => Bun.which('uv') !== null,
 }: {
   command?: string[]
@@ -69,7 +69,7 @@ export function createWorkerMatcher({
 }
 
 /** The process's one matcher, kept across `--dev` reloads. */
-export function sharedMatcher(): EffectMatcher {
+export function sharedMatcher(hubDir: string): EffectMatcher {
   const state = globalThis as { contentStudioMatcher?: EffectMatcher }
-  return (state.contentStudioMatcher ??= createWorkerMatcher())
+  return (state.contentStudioMatcher ??= createWorkerMatcher({ hubDir }))
 }

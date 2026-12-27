@@ -21,13 +21,10 @@ describe('server, the sound effects', () => {
     'tts/effects.json': [{ id: 'coins', text: 'Coins spill', seconds: 0.5 }],
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(effectsRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => studio.stop(true))
   const send = (method: string, path: string, body?: unknown, origin = studio.url.origin) =>
@@ -102,13 +99,10 @@ describe('server, sound effect takes', () => {
     ],
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(effectsRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     effects: createFakeEffects(5),
   })
   afterAll(() => studio.stop(true))
@@ -340,13 +334,10 @@ describe('server, trimming a sound effect take', () => {
     'tts/effects.json': [{ id: 'coins', text: 'Coins spill on stone', seconds: 2 }],
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     effects: {
       download: () => 'whole',
       ready: () => ({ ok: true }),

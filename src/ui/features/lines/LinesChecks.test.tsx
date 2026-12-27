@@ -32,7 +32,6 @@ const server = startServer({
   projectFile,
   port: 0,
   fish: null,
-  transcriber: null,
   elevenlabs: null,
 })
 const realFetch = globalThis.fetch

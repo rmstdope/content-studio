@@ -236,13 +236,10 @@ describe('an agent recording a batch that removes orphaned clips', () => {
     'audio/act1/gone.mp3': 'x',
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => studio.stop(true))
   const mcp = client(studio.url)

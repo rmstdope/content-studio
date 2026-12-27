@@ -22,9 +22,8 @@ const musicSection = {
   manifest: 'web/public/audio/music/generated/manifest.json',
 }
 const credit = async (): Promise<CreditResult> => ({ ok: true, credit: 3 })
-/** The trailing arguments of `checkSetup` that say the checking model and the measuring tools are here. */
+/** The arguments of `checkSetup` after the model folders that say the checking model and the measuring tools are here. */
 const WITH_TOOLS = [
-  undefined,
   undefined,
   undefined,
   undefined,
@@ -239,7 +238,8 @@ describe('checkSetup, requests at once', () => {
         join(root, 'content-studio.json'),
         credit,
         mac,
-        { ACESTEP_CHECKPOINTS: join(root, 'models') },
+        {},
+        { aceStep: join(root, 'models') },
         ...WITH_TOOLS,
       )
       if (!result.ok) throw new Error('expected checks')
@@ -263,7 +263,8 @@ describe('checkSetup, requests at once', () => {
       join(root, 'content-studio.json'),
       credit,
       mac,
-      { ACESTEP_CHECKPOINTS: join(root, 'models') },
+      {},
+      { aceStep: join(root, 'models') },
       ...WITH_TOOLS,
     )
     if (!result.ok) throw new Error('expected checks')
@@ -291,8 +292,8 @@ describe('checkSetup, requests at once', () => {
         join(root, 'content-studio.json'),
         credit,
         mac,
-        { ACESTEP_CHECKPOINTS: join(root, 'models') },
-        join(root, 'stable'),
+        {},
+        { aceStep: join(root, 'models'), stableAudio: join(root, 'stable') },
       )
       if (!result.ok) throw new Error('expected checks')
       return result.checks.find((c) => c.id === 'stableAudio')
@@ -370,7 +371,6 @@ describe('checkSetup of the image models', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       () => false,
     )
     if (!result.ok) throw new Error('expected checks')
@@ -404,7 +404,6 @@ describe('checkSetup of the image models', () => {
         undefined,
         undefined,
         undefined,
-        undefined,
         () => true,
         () => meterReady,
       )
@@ -430,7 +429,6 @@ describe('checkSetup of the image models', () => {
         {},
         undefined,
         noAccount,
-        undefined,
         undefined,
         undefined,
         undefined,
@@ -593,10 +591,10 @@ describe('checkSetup: the sound-effect models', () => {
     const root = tempRepo({ 'content-studio.json': projectJson() })
     const folder = join(root, 'stable')
     const hub = join(root, 'hub')
-    expect(effectDownload('open-1', hub, folder)).toBe('absent')
+    expect(effectDownload('open-1', { hub, stableAudio: folder })).toBe('absent')
     mkdirSync(join(folder, 'stable-audio-open-1.0'), { recursive: true })
-    expect(effectDownload('open-1', hub, folder)).toBe('whole')
-    expect(effectDownload('small-sfx', hub, folder)).toBe('absent')
+    expect(effectDownload('open-1', { hub, stableAudio: folder })).toBe('whole')
+    expect(effectDownload('small-sfx', { hub, stableAudio: folder })).toBe('absent')
   })
 
   it('shows a failed effect remembered across a restart, naming its effect, and writes nothing to the project', async () => {
@@ -651,13 +649,12 @@ describe('checkSetup and the upscaler', () => {
       credit,
       mac,
       {},
-      undefined,
+      { upscaler: join(root, 'upscaler') },
       undefined,
       { ready: () => ({ ok: true }), installed: () => true },
       undefined,
       undefined,
       undefined,
-      join(root, 'upscaler'),
       () => true,
     )
     if (!result.ok) throw new Error('expected checks')

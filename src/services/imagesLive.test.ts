@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'bun:test'
 import { IMAGE_MODEL_IDS } from '../core/imageModels'
+import { homedir } from 'node:os'
+import { thisComputersFolders } from './modelFolders'
 import { createMfluxGenerator, mfluxReady } from './images'
+
+const folders = thisComputersFolders(process.env, homedir())
 
 // Live: makes one 512×288 take with each model through the real mflux, which downloads the weights
 // the first time (15 GB and 31 GB). Opt in with CONTENT_STUDIO_LIVE_IMAGES=1, on a Mac with mflux.
@@ -16,7 +20,7 @@ describe.skipIf(!live)('createMfluxGenerator, with real mflux (macOS)', () => {
     it(
       `makes a PNG of the size asked with ${model}`,
       async () => {
-        const take = await createMfluxGenerator().generate({
+        const take = await createMfluxGenerator({ hubDir: folders.hub }).generate({
           prompt: 'a stone cellar lit by one candle, gouache',
           width: 512,
           height: 288,

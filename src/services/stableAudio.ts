@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { musicModel, type MusicModelId } from '../core/musicModels'
 import { musicPrompt } from '../core/requestWording'
@@ -10,23 +10,25 @@ import { withHome, type MusicGenerator, type MusicReady } from './music'
 import type { Machine } from './setup'
 import { withStartingSound } from './startingSound'
 
-/**
- * Where Stable Audio Open's models are looked for: a folder of its own in the user's cache, one
- * named folder per model. Fixed, with no setting that could move it, and the studio never reads
- * a token or a licence answer from anywhere.
- */
-export const STABLE_AUDIO_DIR = join(homedir(), '.cache', 'stable-audio')
-
 /** The worker script, run with uv (which installs stable-audio-tools the first time). */
 export const STABLE_AUDIO_WORKER = join(import.meta.dir, '../../worker/stable_audio.py')
 
-/** The folders of a model that are not in `dir`. */
-export function missingStableAudio(dir: string, model: MusicModelId): string[] {
-  return musicModel(model).folders.filter((folder) => !existsSync(join(dir, folder)))
+/**
+ * The folders of a model that are not in `dir`, the models' own folder, one named folder per
+ * model. The studio never reads a token or a licence answer from anywhere. All, with no `dir`.
+ */
+export function missingStableAudio(dir: string | undefined, model: MusicModelId): string[] {
+  return musicModel(model).folders.filter(
+    (folder) => dir === undefined || !existsSync(join(dir, folder)),
+  )
 }
 
 /** Whether a Stable Audio model can run here, and the first thing that stops it if not. */
-export function stableAudioReady(machine: Machine, dir: string, model: MusicModelId): MusicReady {
+export function stableAudioReady(
+  machine: Machine,
+  dir: string | undefined,
+  model: MusicModelId,
+): MusicReady {
   if (!(machine.platform === 'darwin' && machine.arch === 'arm64')) {
     return {
       ok: false,
@@ -43,10 +45,11 @@ export function stableAudioReady(machine: Machine, dir: string, model: MusicMode
   }
   const missing = missingStableAudio(dir, model)
   if (!missing.length) return { ok: true }
+  const where = withHome(dir ?? 'the models folder')
   return {
     ok: false,
-    message: `${musicModel(model).name} is not on this computer: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} missing from ${withHome(dir)}.`,
-    fix: `See Setup for how to download ${missing.join(' and ')} into ${withHome(dir)}.`,
+    message: `${musicModel(model).name} is not on this computer: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} missing from ${where}.`,
+    fix: `See Setup for how to download ${missing.join(' and ')} into ${where}.`,
   }
 }
 
@@ -59,7 +62,7 @@ export function stableAudioReady(machine: Machine, dir: string, model: MusicMode
 export function createStableAudioWorker({
   command = ['uv', 'run', '--quiet', '--script', STABLE_AUDIO_WORKER],
   timeoutMs = 30 * 60_000,
-  dir = STABLE_AUDIO_DIR,
+  dir,
   machine = { which: (c) => Bun.which(c) !== null, platform: process.platform, arch: process.arch },
   ready = (model) => stableAudioReady(machine, dir, model),
 }: {
@@ -90,6 +93,7 @@ export function createStableAudioWorker({
       signal?.addEventListener('abort', stop, { once: true })
       try {
         if (signal?.aborted) throw new Error('The music generator was stopped.')
+        if (dir === undefined) throw new Error('No folder of Stable Audio models is named.')
         const answer = await withStartingSound(like, (told) =>
           worker.request({
             ...request,

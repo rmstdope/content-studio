@@ -3,6 +3,7 @@ import { type ElevenLabsClient } from '../services/elevenlabs'
 import { type FishClient } from '../services/fish'
 import { type MusicGenerator } from '../services/music'
 import { type EffectGenerator } from '../services/effects'
+import type { ModelFolders } from '../services/modelFolders'
 import { type ImageGenerator } from '../services/images'
 import type { Upscaler } from '../services/upscaler'
 import type { TakeChecker } from '../services/takeChecker'
@@ -39,27 +40,31 @@ export interface ServerOptions {
   sceneRender?: SceneRender
   /** What a scene's loudness is measured with (tests); ffmpeg by default. */
   sceneAudio?: SceneAudio
-  /** The take checker to use (tests: null for none); by default a Whisper worker, started on use. */
-  transcriber?: Transcriber | null
-  /** The voice printer to use (tests: null for none, which a null `transcriber` also means); by default a worker, started on use. */
-  voicePrinter?: VoicePrinter | null
-  /** The music generator to use (tests); by default an ACE-Step worker, started on use. */
+  // The local workers and model folders: a studio has none it is not given. The production
+  // start gives the real ones (`localWorkers`).
+  /** The take checker of recordings; left out, none. */
+  transcriber?: Transcriber
+  /** The voice printer of recordings; left out, none. */
+  voicePrinter?: VoicePrinter
+  /** The music generator; left out, none. */
   music?: MusicGenerator
   /** The ElevenLabs client to use (tests); by default one is made from the project's API key. */
   elevenlabs?: ElevenLabsClient | null
-  /** The image generator to use (tests); by default mflux, or a stand-in when `CONTENT_STUDIO_FAKE_IMAGES=1`. */
+  /** The image generator; left out, none. */
   images?: ImageGenerator
-  /** The upscaler of the game's pictures (tests); by default Real-ESRGAN, or a stand-in when `CONTENT_STUDIO_FAKE_IMAGES=1`. */
+  /** The upscaler of the game's pictures; left out, none. */
   upscaler?: Upscaler
-  /** The checker of image takes (tests); by default the checking model's worker, or a stand-in when `CONTENT_STUDIO_FAKE_IMAGES=1`. */
+  /** The checker of image takes; left out, none. */
   checker?: TakeChecker
-  /** The meter of music takes (tests: null for none); by default the measuring worker, or a stand-in when `CONTENT_STUDIO_FAKE_MUSIC=1`. */
-  meter?: MusicMeter | null
-  /** The matcher of sound effect takes (tests: null for none); by default the matching worker, or a stand-in when `CONTENT_STUDIO_FAKE_EFFECTS=1`. */
-  matcher?: EffectMatcher | null
-  /** The sound effects generator to use (tests); by default the Small SFX worker, or a stand-in when `CONTENT_STUDIO_FAKE_EFFECTS=1`. */
+  /** The meter of music takes; left out, none. */
+  meter?: MusicMeter
+  /** The matcher of sound effect takes; left out, none. */
+  matcher?: EffectMatcher
+  /** The sound effects generator; left out, none. */
   effects?: EffectGenerator
-  /** What Setup looks at for tools, keys and model folders (tests); by default this computer. */
+  /** Where the models' weights are looked for; a folder left out holds none. */
+  folders?: ModelFolders
+  /** What Setup looks at for tools and keys (tests); by default this computer. */
   computer?: Computer
 }
 

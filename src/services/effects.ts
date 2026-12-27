@@ -8,9 +8,9 @@ import { effectModel, type EffectModelId } from '../core/effectModels'
 import { readWav, trimTrailingSilence, writeWav } from '../core/wav'
 import { effectPrompt } from '../core/requestWording'
 import { createLineWorker } from './lineWorker'
-import { HUB_DIR, hubDownload } from './hubCache'
+import { hubDownload } from './hubCache'
+import type { ModelFolders } from './modelFolders'
 import type { MusicGenerator } from './music'
-import { STABLE_AUDIO_DIR } from './stableAudio'
 import { withStartingSound, type StartingSound } from './startingSound'
 
 /** The worker script, run with uv (which installs Stability's `stable-audio-3` library the first time). */
@@ -139,7 +139,7 @@ export function createOpenEffects(music: MusicGenerator): ModelEffects {
 export function createEffectsWorker({
   command = ['uv', 'run', '--quiet', '--script', EFFECTS_WORKER],
   timeoutMs = 10 * 60_000,
-  hubDir = HUB_DIR,
+  hubDir,
 }: {
   command?: string[]
   timeoutMs?: number
@@ -195,16 +195,17 @@ export function createEffectsWorker({
 }
 
 /**
- * How much of a model's weights are on this computer: Small SFX's in the Hugging Face cache
- * (`hubDir`), Open 1.0's as a folder of the Stable Audio folder (`stableAudioDir`), which is whole
+ * How much of a model's weights are in `folders`: Small SFX's in the Hugging Face cache
+ * (`hub`), Open 1.0's as a folder of the Stable Audio folder (`stableAudio`), which is whole
  * or absent, since a folder can't be told whole from half.
  */
 export function effectDownload(
   model: EffectModelId,
-  hubDir: string = HUB_DIR,
-  stableAudioDir: string = STABLE_AUDIO_DIR,
+  { hub, stableAudio }: ModelFolders = {},
 ): ImageDownload {
   const { source, repo, needs } = effectModel(model)
-  if (source.kind === 'hub') return hubDownload(hubDir, repo, needs)
-  return existsSync(join(stableAudioDir, source.folder)) ? 'whole' : 'absent'
+  if (source.kind === 'hub') return hubDownload(hub, repo, needs)
+  return stableAudio !== undefined && existsSync(join(stableAudio, source.folder))
+    ? 'whole'
+    : 'absent'
 }

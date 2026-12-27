@@ -9,13 +9,10 @@ describe('server, the settings of the project file', () => {
   const root = tempRepo({ 'content-studio.json': projectJson({ author: 'me' }) })
   const file = join(root, 'content-studio.json')
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: file,
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const read = async () => (await fetch(new URL('/api/settings', server.url))).json()
@@ -55,13 +52,10 @@ describe('server, changing one setting', () => {
   const text = JSON.stringify(projectJson({ author: 'me' }), null, 4).replace(/\n/g, '\r\n')
   writeFileSync(file, `${text}\r\n`)
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: file,
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const KEY = 'narration.generate.fish.temperature'

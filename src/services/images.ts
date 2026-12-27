@@ -16,7 +16,7 @@ import {
 } from '../core/imageModels'
 import { freeGpu, gpuQueue, holdGpu, GPU } from './gpu'
 import { quietLines } from './lineWorker'
-import { HUB_DIR, hubDownload } from './hubCache'
+import { hubDownload } from './hubCache'
 import { killGroup, stopWithStudio } from './stopWithStudio'
 import type { Serial } from './serial'
 import type { Machine } from './setup'
@@ -90,7 +90,7 @@ export class ImageToolError extends Error {
 
 /** How much of an image model's download is in the Hugging Face cache `hubDir` (see `hubDownload`). */
 export function imageModelDownload(
-  hubDir: string,
+  hubDir: string | undefined,
   model: ImageModelId | EditModelId,
 ): ImageDownload {
   const { repo, needs } = isEditModel(model)
@@ -100,7 +100,10 @@ export function imageModelDownload(
 }
 
 /** Whether a model's whole download is in the Hugging Face cache `hubDir`. */
-export function imageModelInstalled(hubDir: string, model: ImageModelId | EditModelId): boolean {
+export function imageModelInstalled(
+  hubDir: string | undefined,
+  model: ImageModelId | EditModelId,
+): boolean {
   return imageModelDownload(hubDir, model) === 'whole'
 }
 
@@ -196,13 +199,13 @@ export function createMfluxGenerator({
   build = mfluxCommandLine,
   machine = { which: (c) => Bun.which(c) !== null, platform: process.platform, arch: process.arch },
   timeoutMs = 30 * 60_000,
-  hubDir = HUB_DIR,
+  hubDir,
   log = (line: string) => console.error(line),
 }: {
   build?: (c: MfluxCommand) => { command: string[]; out: string }
   machine?: Machine
   timeoutMs?: number
-  /** The folder of the Hugging Face downloads (tests). */
+  /** The folder of the Hugging Face downloads; left out, no model is downloaded. */
   hubDir?: string
   /** Where mflux's own error output goes when a take fails: the server's log (tests). */
   log?: (line: string) => void

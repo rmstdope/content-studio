@@ -38,13 +38,10 @@ describe('the images routes', () => {
     },
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(imagesRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     checker: createFakeChecker(),
   })
   afterAll(() => studio.stop(true))
@@ -304,11 +301,8 @@ describe('the image takes routes', () => {
     },
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
-    transcriber: null,
     upscaler: createFakeUpscaler(),
     checker: createFakeChecker(),
     images: {
@@ -493,11 +487,8 @@ describe('the image takes routes', () => {
 
   it('answers 409 when images cannot be made at all', async () => {
     const none = startServer({
-      meter: null,
-      matcher: null,
       projectFile: join(root, 'content-studio.json'),
       port: 0,
-      transcriber: null,
       checker: createFakeChecker(),
       upscaler: createFakeUpscaler(),
       images: {
@@ -585,11 +576,8 @@ describe('the image fine-tune routes', () => {
   mkdirSync(join(root, 'content-studio/cache/image-takes/inn'), { recursive: true })
   writeFileSync(join(root, 'content-studio/cache/image-takes/inn/3.png'), fakePng(256, 256, 1))
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
-    transcriber: null,
     checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
@@ -690,11 +678,8 @@ describe('the image patch routes', () => {
   mkdirSync(join(root, 'content-studio/cache/image-takes/inn'), { recursive: true })
   writeFileSync(join(root, 'content-studio/cache/image-takes/inn/3.png'), fakePng(256, 256, 1))
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
-    transcriber: null,
     checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
@@ -771,11 +756,8 @@ describe('the image model routes', () => {
   })
   const asked: string[] = []
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
-    transcriber: null,
     checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
@@ -856,13 +838,10 @@ describe('the motion renderer route', () => {
       'export const EFFECT_TYPES = []\nexport const createMotionScene = () => ({})\n',
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(motionRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     checker: createFakeChecker(),
   })
   afterAll(() => studio.stop(true))
@@ -870,13 +849,10 @@ describe('the motion renderer route', () => {
   it('says the project names none when it does not', async () => {
     const plain = tempRepo({ 'content-studio.json': projectJson() })
     const bare = startServer({
-      meter: null,
-      matcher: null,
       projectFile: join(plain, 'content-studio.json'),
       port: 0,
       fish,
       encode,
-      transcriber: null,
       checker: createFakeChecker(),
     })
     const answer = await (await fetch(new URL('/api/images/motion', bare.url))).json()
@@ -918,11 +894,8 @@ describe('the image copy route', () => {
     },
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
-    transcriber: null,
     checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
@@ -1010,13 +983,10 @@ describe('the images routes while a fine-tune is put in the game (as-bypv)', () 
   let enlarging = false
   const upscaler = createFakeUpscaler()
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     checker: createFakeChecker(),
     upscaler: {
       upscale: async (...args) => {
@@ -1113,13 +1083,10 @@ describe('refreshing a list of no part (as-pann)', () => {
     'content-studio/narration/cast.json': { speakers: {} },
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => studio.stop(true))
   const refresh = (id: string, origin = studio.url.origin) =>
@@ -1158,13 +1125,10 @@ describe('where a list’s pictures are saved (as-rr9a)', () => {
     'content-studio/narration/cast.json': { speakers: {} },
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => studio.stop(true))
   const post = (path: string, body: object = {}, origin = studio.url.origin) =>

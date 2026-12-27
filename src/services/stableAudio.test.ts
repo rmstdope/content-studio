@@ -1,26 +1,15 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { wavSeconds } from '../core/musicTake'
 import { readWav } from '../core/wav'
-import {
-  STABLE_AUDIO_DIR,
-  createStableAudioWorker,
-  missingStableAudio,
-  stableAudioReady,
-} from './stableAudio'
+import { createStableAudioWorker, missingStableAudio, stableAudioReady } from './stableAudio'
 
 const mac = { which: () => true, platform: 'darwin', arch: 'arm64' }
 const dir = mkdtempSync(join(tmpdir(), 'content-studio-stable-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 const fake = join(import.meta.dir, '../../test/fixtures/fake-acestep.ts')
-
-describe('where the models are looked for', () => {
-  it('is a folder of its own in the home folder’s cache, set by no environment variable', () => {
-    expect(STABLE_AUDIO_DIR).toBe(join(homedir(), '.cache', 'stable-audio'))
-  })
-})
 
 describe('stableAudioReady', () => {
   it('says what is missing, in the order it can be fixed', () => {

@@ -1,5 +1,4 @@
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { judgeHubDownload, type HubCacheView, type HubNeeds } from '../core/hubDownload'
 import type { ImageDownload } from '../core/imageModels'
@@ -10,9 +9,6 @@ export function hubDirOf(env: Record<string, string | undefined>, home: string):
   if (env.HF_HOME) return join(env.HF_HOME, 'hub')
   return join(home, '.cache', 'huggingface', 'hub')
 }
-
-/** Where the Hugging Face downloads are on this computer. */
-export const HUB_DIR = hubDirOf(process.env, homedir())
 
 /** The JSON of a file, or `undefined` when it cannot be read or parsed. */
 function readJson(path: string): unknown {
@@ -114,6 +110,11 @@ export function readHubCache(hubDir: string, repo: string): HubCacheView | undef
 }
 
 /** How much of a repository's download is in the Hugging Face cache `hubDir`, judged against what the model `needs`. */
-export function hubDownload(hubDir: string, repo: string, needs: HubNeeds): ImageDownload {
+export function hubDownload(
+  hubDir: string | undefined,
+  repo: string,
+  needs: HubNeeds,
+): ImageDownload {
+  if (hubDir === undefined) return 'absent'
   return judgeHubDownload(readHubCache(hubDir, repo), needs)
 }

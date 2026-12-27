@@ -32,8 +32,6 @@ describe('server, accepting a weak line', () => {
     close() {},
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile,
     port: 0,
     fish,
@@ -72,13 +70,10 @@ describe.skipIf(!canRefuseWrites)('server, a save nothing answers', () => {
     'audio/act1/a.mp3': 'ID3-not-really-audio',
   })
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(ownRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
 
@@ -103,13 +98,10 @@ describe('server, words that sound the same', () => {
     'content-studio/narration/cast.json': { speakers: { narrator: { voice: 'v1' } } },
   })
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(ownRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const patch = (body: unknown, origin: string | null = server.url.origin) =>
@@ -164,8 +156,6 @@ describe('server, a character per language', () => {
   }
   const asked: (string | undefined)[] = []
   const languageServer = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(languageRoot, 'content-studio.json'),
     port: 0,
     fish: {
@@ -179,7 +169,6 @@ describe('server, a character per language', () => {
       },
     },
     encode,
-    transcriber: null,
   })
   afterAll(() => languageServer.stop(true))
   const call = (method: string, path: string, body?: unknown) =>
@@ -248,12 +237,9 @@ describe('server, without an API key', () => {
     'tts/act1/script.json': [{ id: 'a', speaker: 'narrator', text: 'Once.' }],
   })
   const other = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(keyless, 'content-studio.json'),
     port: 0,
     fish: null,
-    transcriber: null,
   })
   afterAll(() => other.stop(true))
 
@@ -275,15 +261,12 @@ describe('server, without an API key', () => {
 
   it('says when Fish cannot tell the credit', async () => {
     const down = startServer({
-      meter: null,
-      matcher: null,
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       fish: {
         ...fish,
         credit: () => Promise.reject(new Error('Fish Audio answered 401: invalid key')),
       },
-      transcriber: null,
     })
     try {
       const body = await (await fetch(new URL('/api/credit', down.url))).json()
@@ -317,13 +300,10 @@ describe('server, generating a part', () => {
     'audio/act1/old.mp3': 'old',
   })
   const gen = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(genRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => gen.stop(true))
   const at = (path: string) => new URL(path, gen.url)
@@ -431,13 +411,10 @@ describe('server, refreshing and generating', () => {
     },
   }
   const busy = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(busyRoot, 'content-studio.json'),
     port: 0,
     fish: heldFish,
     encode,
-    transcriber: null,
   })
   afterAll(() => busy.stop(true))
   const at = (path: string) => new URL(path, busy.url)
@@ -485,13 +462,10 @@ describe('server, generating a part whose dialog is gone', () => {
     'audio/act1/a.mp3': 'clip',
   })
   const gone = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(goneRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => gone.stop(true))
 
@@ -526,13 +500,10 @@ describe('server, generating only what was shown', () => {
     'audio/act1/unseen.mp3': 'x',
   })
   const shown = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(shownRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => shown.stop(true))
   const at = (path: string) => new URL(path, shown.url)
@@ -575,13 +546,10 @@ describe('server, takes not checked', () => {
     'tts/act1/script.json': [{ id: 'a', speaker: 'narrator', text: 'Once.' }],
   })
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(plainRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
 
@@ -613,8 +581,6 @@ describe.skipIf(!Bun.which('ffmpeg'))('server, measuring clips', () => {
     close() {},
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile,
     port: 0,
     fish,
@@ -736,13 +702,10 @@ describe('server, a paid draft model', () => {
     },
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(paidRoot, 'content-studio.json'),
     port: 0,
     fish: account,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const at = (path: string) => new URL(path, server.url)
@@ -911,13 +874,10 @@ describe('server, paid recording and what changes meanwhile', () => {
     },
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile,
     port: 0,
     fish: held,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const at = (path: string) => new URL(path, server.url)
@@ -1119,13 +1079,10 @@ describe('server, a paid job refused for a refresh', () => {
     },
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish: account,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const at = (path: string) => new URL(path, server.url)
@@ -1189,13 +1146,10 @@ describe('server, the final recording', () => {
     },
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish: account,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const at = (path: string) => new URL(path, server.url)
@@ -1279,13 +1233,10 @@ describe('server, a final stage without a final model', () => {
     'tts/act1/script.json': [{ id: 'a', speaker: 'narrator', text: 'Once.' }],
   })
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
 
@@ -1328,13 +1279,10 @@ describe('server, a paid audition', () => {
     },
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(paidRoot, 'content-studio.json'),
     port: 0,
     fish: account,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const at = (path: string) => new URL(path, server.url)
@@ -1498,13 +1446,10 @@ describe('server, a paid audition ended with takes queued', () => {
     },
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish: account,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const at = (path: string) => new URL(path, server.url)
@@ -1557,13 +1502,10 @@ describe('server, a paid audition with a take in flight', () => {
     },
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish: account,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const at = (path: string) => new URL(path, server.url)
@@ -1607,13 +1549,10 @@ describe('server, a part in another language', () => {
     'audio/act1/sv/manifest.json': { a: { file: 'a.mp3' } },
   })
   const swedish = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(many, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => swedish.stop(true))
   const get = (path: string) => fetch(new URL(path, swedish.url))
@@ -1667,8 +1606,6 @@ describe('server, generating per language', () => {
   })
   const spoken: string[] = []
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(languageRoot, 'content-studio.json'),
     port: 0,
     fish: {
@@ -1679,7 +1616,6 @@ describe('server, generating per language', () => {
       },
     },
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const at = (path: string) => new URL(path, server.url)
@@ -1814,13 +1750,10 @@ describe('server, a character save that cannot be written', () => {
     'tts/act1/script.json': [{ id: 'a', speaker: 'narrator', text: 'Once.' }],
   })
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(ownRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
 
@@ -1866,13 +1799,10 @@ describe('server, checking voices', () => {
     close() {},
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile,
     port: 0,
     fish,
     encode,
-    transcriber: null,
     voicePrinter: printer,
   })
   afterAll(() => server.stop(true))

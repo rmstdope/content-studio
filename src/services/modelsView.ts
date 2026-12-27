@@ -18,7 +18,7 @@ import type { ElevenTts } from '../core/project'
 import { sentPieces, spokenPieces } from '../core/spoken'
 import { providerOf } from '../core/voices'
 import { createEffectHealth, type EffectHealthStore } from './effectHealth'
-import { effectDownload, type EffectGenerator } from './effects'
+import type { EffectGenerator } from './effects'
 import { createImageHealth, type ImageHealthStore } from './imageHealth'
 import { downloadOf, type ImageGenerator } from './images'
 import { readMusic } from './musicLists'
@@ -79,7 +79,7 @@ export async function modelsView(
   installed: (model: MusicModelId) => boolean | Promise<boolean> = () => true,
   images: Pick<ImageGenerator, 'installed' | 'download'> = { installed: () => true },
   health: Pick<ImageHealthStore, 'read'> = createImageHealth(),
-  effects: Pick<EffectGenerator, 'download'> = { download: (model) => effectDownload(model) },
+  effects: Pick<EffectGenerator, 'download'> = { download: () => 'absent' },
   effectHealth: Pick<EffectHealthStore, 'read'> = createEffectHealth(),
 ): Promise<ModelsView> {
   const opened = await openProject(projectFile)

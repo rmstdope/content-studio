@@ -10,13 +10,18 @@ import { loadWorkspace, type LoadResult } from './workspace'
 export async function openingEvents(
   projectFile: string,
   emit: (event: OpeningEvent<LoadResult>) => void,
+  upscalerDir?: string,
 ): Promise<void> {
   let at: Extract<OpeningEvent, { type: 'at' }> | null = null
   try {
-    const loaded = await loadWorkspace(projectFile, (event) => {
-      if (event.type === 'at') at = event
-      emit(event)
-    })
+    const loaded = await loadWorkspace(
+      projectFile,
+      (event) => {
+        if (event.type === 'at') at = event
+        emit(event)
+      },
+      upscalerDir,
+    )
     const result = loaded.ok ? { ok: true as const, summary: loaded.summary } : loaded
     emit({ type: 'loaded', result })
   } catch (error) {
