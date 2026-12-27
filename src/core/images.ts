@@ -6,6 +6,7 @@ import {
   boxNow,
   MIN_AREA_SIZE,
   sameWindow as sameCut,
+  sameSize,
   savedHere,
   spotNow,
 } from './areaSpace'
@@ -1097,7 +1098,7 @@ export function rebaseSpots(
         !spot ||
         effect.anotherTake ||
         (of && savedHere(of, space, effect.cut, take.trim)) ||
-        (!of && !cutChanged && !savedHere(areaSpace(take.madeFor), space, effect.cut, take.trim))
+        (!of && !cutChanged && !sameSize(areaSpace(take.madeFor), space))
       ) {
         return [type, effect]
       }

@@ -412,6 +412,12 @@ describe('effects and the cut of their take (as-2pnx)', () => {
     expect(effectsToSave(shown, shown, stored, size, cut)).toEqual(stored)
   })
 
+  it('leaves a spot of another take lost on a cut take, and shows it on a whole one', () => {
+    const marked = { dust: { on: true, settings: {}, spot, of: size, anotherTake: true as const } }
+    expect(effectsNow(marked, size, { ...take, trim: cut }, size).dust!.lost).toBe(true)
+    expect(effectsNow(marked, size, take, size).dust!.spot).toEqual(spot)
+  })
+
   it('reads a spot saved on the whole picture through the cut, and stamps what it shows', () => {
     const now = effectsNow(saved.images.inn.effects, size, { ...take, trim: cut }, size).dust!
     expect(now.cut).toEqual(cut)

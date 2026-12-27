@@ -126,7 +126,7 @@ export function sameWindow(a?: Window | null, b?: Window | null): boolean {
 }
 
 /** Whether two sizes are the same. */
-function sameSize(a: LookSize, b: LookSize): boolean {
+export function sameSize(a: LookSize, b: LookSize): boolean {
   return a.width === b.width && a.height === b.height
 }
 
