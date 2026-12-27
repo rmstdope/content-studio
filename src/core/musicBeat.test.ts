@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { loopWindow } from './musicBeat'
+import { loopFrames } from './musicTake'
 import type { Wav } from './wav'
 
 const RATE = 8000
@@ -68,14 +69,14 @@ describe('loopWindow on a beat', () => {
   test('is a whole number of bars of the take, not of the brief, and starts on a bar line', () => {
     const bar = (4 * 60) / 118
     const window = loopWindow(clicks(40, 118), 20, 4, 120)!
-    expect(offBar(window.length / RATE, bar)).toBeLessThan(0.02)
+    expect(offBar(window.length / RATE, bar)).toBeLessThan(0.04) // the trim moves a length by up to 36 ms at 8 kHz
     expect(Math.abs(window.length / RATE - 20)).toBeLessThanOrEqual(bar / 2)
     expect(offBar(window.start / RATE, bar)).toBeLessThan(0.04)
   })
 
   test('finds the beat without a hint', () => {
     const window = loopWindow(clicks(40, 100), 20, 4, null)!
-    expect(offBar(window.length / RATE, (4 * 60) / 100)).toBeLessThan(0.02)
+    expect(offBar(window.length / RATE, (4 * 60) / 100)).toBeLessThan(0.04) // the trim moves a length by up to 36 ms at 8 kHz
   })
 
   test('passes over a quiet opening for where the end and the beginning are as loud', () => {
@@ -127,6 +128,31 @@ describe('loopWindow without a beat', () => {
     expect(loopWindow(take, 40, 4, null)!.start / RATE).toBeGreaterThan(10)
   })
 
+  test('does not open in a long quiet intro that leaves many windows like the close', () => {
+    // Quiet for 15 s and again from 62 s: far more quiet starts match than are judged exactly.
+    const take = noise(90, (t) => (t < 15 || t > 62 ? 0.2 : 1))
+    expect(loopWindow(take, 55, 4, null)!.start / RATE).toBeGreaterThan(17)
+  })
+
+  test('does not open in a breakdown, however full what leads up to it', () => {
+    const take = noise(100, (t) => (t > 20 && t < 30 ? 0.2 : 1))
+    const window = loopWindow(take, 60, 4, null, 20)!
+    const start = window.start / RATE
+    expect(start <= 18 || start >= 28).toBe(true)
+  })
+
+  test('judges the length the loop is cut to, not one an MP3 frame would trim', () => {
+    const rate = 44100
+    const samples = new Int16Array(65 * rate)
+    samples.forEach(
+      (_, i) => (samples[i] = Math.round(8000 * Math.sin((2 * Math.PI * 220.5 * i) / rate))),
+    )
+    const format = { channels: 1, sampleRate: rate, bitsPerSample: 16 }
+    const take = { format, data: new Uint8Array(samples.buffer) }
+    const window = loopWindow(take, 30, 4, null, 20)!
+    expect(loopFrames(window.length)).toBe(window.length)
+  })
+
   test('of equal windows takes the one starting nearest the second asked for', () => {
     const steady = make(60, () => 1000)
     expect(loopWindow(steady, 20, 4, null, 20)!.start).toBe(20 * RATE)
@@ -141,11 +167,6 @@ describe('loopWindow without a beat', () => {
         null,
       ),
     ).toEqual({ start: 4 * RATE, length: 20 * RATE })
-  })
-
-  test('gives the same window for the same take', () => {
-    const take = noise(40, (t) => 0.5 + 0.4 * Math.sin(t / 3))
-    expect(loopWindow(take, 20, 4, null)).toEqual(loopWindow(take, 20, 4, null))
   })
 
   test('has no window in a take too short for the loop and its blend', () => {

@@ -1,4 +1,5 @@
 import { TEMPO_FOLDS } from './musicMeasure'
+import { loopFrames, nearestUntrimmed } from './loopFrames'
 import type { Wav } from './wav'
 
 /** The envelope's step in seconds: the finest the cut can be placed by. */
@@ -244,6 +245,17 @@ function barLines(flux: Float64Array, bar: number, from: number, to: number): nu
   return lines
 }
 
+/**
+ * The lengths in steps, from `from` to `to`, that are a whole number of bars, give or take the
+ * smear: a loop a beat off its bars stumbles each time round, though its beats still line up.
+ */
+function barLengths(bar: number, from: number, to: number): number[] {
+  const lengths: number[] = []
+  for (let cut = from; cut <= to; cut++)
+    if (Math.abs(cut - Math.round(cut / bar) * bar) <= SMEAR) lengths.push(cut)
+  return lengths
+}
+
 /** A loop's place in its take, in frames. */
 export interface LoopWindow {
   start: number
@@ -256,10 +268,11 @@ export interface LoopWindow {
  * smallest difference in loudness and beat (`blendGap`, and what the two stretches' onsets are
  * off by). Of windows as good as each other it is the one starting nearest `preferSeconds`, then
  * the one nearest the asked length, then the earliest, so the same take always gives the same loop.
- * A window opening at the take's own level comes before one opening below it, as in a quiet intro,
- * however well that one matches. With a steady beat (`bpm`, the brief's, only helps choose between
- * a beat and its doubles) the start is on a bar line of the take and the length within half a bar
- * of the asked one. Without one the length is as asked. Null when no window fits.
+ * A window where the take is at its own level both after the start and before it comes before one
+ * where it is not, as in a quiet intro or a breakdown, however well that one matches. With a steady
+ * beat (`bpm`, the brief's, only helps choose between a beat and its doubles) the start is on a bar
+ * line of the take and the length whole bars within half a bar of the asked one. Without one the
+ * length is as asked. Either is a length `loopFrames` keeps. Null when no window fits.
  */
 export function loopWindow(
   wav: Wav,
@@ -287,7 +300,11 @@ export function loopWindow(
   const startFrame = (step: number) => Math.max(blendFrames, step * hop)
 
   const body = bodyLevel(sums, blend) - BODY_SLACK_DB
-  const full = (step: number) => decibelsOf((sums[step]! - sums[step - blend]!) / blend) >= body
+  /** Whether the take is at its own level both where the loop opens and in what leads up to it. */
+  const full = (step: number) =>
+    [step - blend, step].every(
+      (from) => decibelsOf((sums[from + blend]! - sums[from]!) / blend) >= body,
+    )
   /** A place for the loop: `miss` is what its beats are off by, `score` what it is judged by. */
   const windows: (LoopWindow & { miss: number; score: number; full: boolean })[] = []
   const offer = (window: LoopWindow, step: number, cut: number, miss: number) =>
@@ -303,11 +320,15 @@ export function loopWindow(
     const bar = lag * BEATS_PER_BAR
     const half = Math.floor(bar / 2)
     const last = levels.length - (asked - half)
-    for (const step of barLines(flux, exactBar(flux, bar), first, last)) {
-      for (let cut = Math.max(blend, asked - half); cut <= asked + half; cut++) {
+    const exact = exactBar(flux, bar)
+    const cuts = barLengths(exact, Math.max(blend, asked - half), asked + half)
+    for (const step of barLines(flux, exact, first, last)) {
+      for (const cut of cuts) {
         if (startFrame(step) + cut * hop > frames || step + cut > levels.length) break
         const aligned = match(flux, step - blend, step + cut - blend, blend)
-        offer({ start: startFrame(step), length: cut * hop }, step, cut, ONSET_DB * (1 - aligned))
+        const window = { start: startFrame(step), length: nearestUntrimmed(cut * hop) }
+        if (window.start + window.length > frames) break
+        offer(window, step, cut, ONSET_DB * (1 - aligned))
       }
     }
   }
@@ -315,22 +336,21 @@ export function loopWindow(
     const every = Math.max(1, Math.round(FREE_START_SECONDS / HOP_SECONDS))
     for (let step = first; startFrame(step) + length <= frames; step += every) {
       if (step + asked > levels.length) break
-      offer({ start: startFrame(step), length }, step, asked, 0)
+      offer({ start: startFrame(step), length: loopFrames(length) }, step, asked, 0)
     }
   }
 
   const prefer = preferSeconds * sampleRate
   const off = (w: LoopWindow) => Math.abs(w.start - prefer)
   const stretched = (w: LoopWindow) => Math.abs(w.length - length)
-  // Only the likeliest are judged sample by sample: that is too slow to do for them all.
   const rough = (score: number) => Math.round(score / TIE_DB)
-  const closest = [...windows]
+  // Only the likeliest are judged sample by sample: that is too slow to do for them all.
+  const opening = (windows.some((w) => w.full) ? windows.filter((w) => w.full) : windows)
     .sort((x, y) => rough(x.score) - rough(y.score) || off(x) - off(y))
     .slice(0, EXACT_WINDOWS)
     .sort((x, y) => x.start - y.start || x.length - y.length)
-  for (const window of closest)
+  for (const window of opening)
     window.score = blendGap(samples, channels, window, blendFrames) + window.miss
-  const opening = closest.some((w) => w.full) ? closest.filter((w) => w.full) : closest
   const least = opening.reduce((low, w) => Math.min(low, w.score), Infinity)
   // Sorting is stable: of equals in both, the earliest and shortest stays first.
   const best = opening

@@ -11,6 +11,7 @@ import {
 import { FadesSchema, type Fades } from './fades'
 import { StyleWordsSchema } from './musicStyle'
 import { CLOSENESS, LikeSchema, type LikeView } from './moreLike'
+import { loopFrames } from './loopFrames'
 import { loopWindow } from './musicBeat'
 import { MeasureSchema, type MeasureView } from './musicMeasure'
 import { TrimSchema } from './musicTrim'
@@ -20,7 +21,13 @@ import type { Chosen } from './lockRead'
 /** What a take made before models were chosen records, and what the take fingerprint begins with. */
 export const MUSIC_MODEL = musicModel('balanced').recipe
 
-export { LOOP_EXTRA_SECONDS, LOOP_START_SECONDS, STINGER_GENERATED_SECONDS, generatedSeconds }
+export {
+  loopFrames,
+  LOOP_EXTRA_SECONDS,
+  LOOP_START_SECONDS,
+  STINGER_GENERATED_SECONDS,
+  generatedSeconds,
+}
 
 /** The seconds at the end of a loop that are crossfaded into what leads up to its start. */
 export const SEAM_SECONDS = 4
@@ -53,32 +60,16 @@ export function wavSeconds(wav: Wav): number {
   return wav.data.length / frame / wav.format.sampleRate
 }
 
-/** The samples in an MP3 frame. */
-const MP3_FRAME = 1152
-
-/**
- * The number of samples a loop of `frames` is made, at most half an MP3 frame fewer. LAME pads the
- * end of the file to a whole frame, and when that padding is a whole frame or more (the loop's
- * count modulo 1152 is 1 to 576) Safari drops audio from the end and leaves silence (§8.5, as-9k96).
- * A count that is a whole number of frames, or has more than 576 over, is kept; one shorter than a
- * frame is too.
- */
-export function loopFrames(frames: number): number {
-  const over = frames % MP3_FRAME
-  return frames >= MP3_FRAME && over > 0 && over <= MP3_FRAME / 2 ? frames - over : frames
-}
-
 /**
  * A loop of `seconds` from a take generated `LOOP_EXTRA_SECONDS` longer. Its last `blendSeconds`
  * (`SEAM_SECONDS`, at most half a short loop) crossfade (equal power) from the take running on into
  * the stretch just before its start, so the end runs into the beginning without a seam, and it
  * opens on the take's own material: nothing of a later part is blended over its opening, which a
- * cold start would play first. Where the two sum past full scale the blend is held at it. Without
- * `bpm` (a sound effect) it is as long as asked. Given the
- * brief's tempo, or null for none (music), the start and length are chosen from the take's spare
- * (`loopWindow`, §8.5): where the end and the beginning match best, and of equals the one
- * starting nearest `startSeconds` (a music loop's is `LOOP_START_SECONDS`). Without `bpm` it
- * starts `startSeconds` into the take.
+ * cold start would play first. Where the two sum past full scale the blend is held at it. Given the
+ * brief's tempo `bpm` (a hint, not the truth), or null for none (music), the start and length are
+ * chosen from the take's spare (`loopWindow`, §8.5): where the end and the beginning match best,
+ * and of equals the one starting nearest `startSeconds` (a music loop's is `LOOP_START_SECONDS`).
+ * Without `bpm` (a sound effect) it starts `startSeconds` into the take and is as long as asked.
  */
 export function shapeLoop(
   wav: Wav,
