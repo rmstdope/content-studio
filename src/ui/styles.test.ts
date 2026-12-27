@@ -1,3 +1,4 @@
+import { Glob } from 'bun'
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 
@@ -105,6 +106,8 @@ const sectionNames = [
   'Sound effects',
   'Scenes',
   'Walk through',
+  'Changes',
+  'Spending',
   'Setup',
   'Settings',
   'End of the sections',
@@ -117,72 +120,162 @@ function afterTheSections(source: string): string {
   return at < 0 ? source : source.slice(at + end.length).trim()
 }
 
-/**
- * The class prefixes that name one feature, by the section its rules go in. A class is a prefix's
- * when it is the word itself or starts with it and a hyphen.
- */
-const featurePrefixes: Record<string, string[]> = {
-  Music: ['music'],
-  Images: [
-    'image',
-    'images',
-    'patch',
-    'patches',
-    'named-area',
-    'named-areas',
-    'game-patch',
-    'game-patches',
-    'job-tab',
-    'job-tabs',
-    'fine',
-    'history',
-  ],
-  'Sound effects': ['effect', 'effects'],
-  Scenes: ['scene', 'scenes'],
-  'Walk through': ['walk'],
-  Setup: ['setup'],
-  Settings: ['setting', 'settings'],
+/** The section each folder of `features/` puts its rules in. */
+const sectionOfFolder: Record<string, string> = {
+  audition: 'Narration',
+  characters: 'Narration',
+  lines: 'Narration',
+  overview: 'Narration',
+  music: 'Music',
+  images: 'Images',
+  effects: 'Sound effects',
+  scenes: 'Scenes',
+  walk: 'Walk through',
+  changes: 'Changes',
+  spending: 'Spending',
+  setup: 'Setup',
+  settings: 'Settings',
 }
 
-/** Classes that carry one feature's prefix but that several features draw with. */
-const sharedClasses = new Set([
-  'music-play',
-  'music-stop',
-  'music-notice',
-  'music-example',
-  'music-orphans',
-  'music-orphan-action',
-  'music-id',
-  'music-track-link',
-  'music-subnav',
-  'scene-level',
-  'setup-problems',
-  'setup-fix',
-])
-
-/** The feature whose prefix a selector carries in one of its classes, or undefined. */
-function featureOf(selector: string): string | undefined {
-  const classes = [...selector.replace(/:not\([^)]*\)/g, '').matchAll(/\.([a-z][\w-]*)/gi)]
-    .map((match) => match[1] ?? '')
-    .filter((name) => !sharedClasses.has(name))
-  return Object.keys(featurePrefixes).find((section) =>
-    classes.some((name) =>
-      featurePrefixes[section]?.some((word) => name === word || name.startsWith(`${word}-`)),
-    ),
+/** The UI's source files that are not tests, by their path from `src/ui/`. */
+function uiSources(): Record<string, string> {
+  const root = new URL('./', import.meta.url).pathname
+  return Object.fromEntries(
+    [...new Glob('**/*.{ts,tsx}').scanSync(root)]
+      .filter((path) => !/\.test\.tsx?$/.test(path))
+      .map((path) => [path, readFileSync(`${root}${path}`, 'utf8')]),
   )
 }
 
+/** A string that could be a list of class names: lower-case words and nothing else. */
+const classList = /^\s*[a-z][a-z0-9-]*(\s+[a-z][a-z0-9-]*)*\s*$/
+
 /**
- * The rules above the sections that belong to one feature by their prefix, as `scope | selector`
- * keys. A list shared by two features, or with a selector of none, is a shared rule.
+ * The expressions in `code` that give an element its classes (`className: …`, `titleClass: …`,
+ * `classList.add(…)`), each up to the comma or bracket that ends it.
  */
-function strayFeatureRules(source: string): string[] {
-  const above = source.slice(0, marker(source, sectionNames[0] ?? ''))
-  return ruleKeys(above).filter((key) => {
-    const list = key.slice(key.indexOf(' | ') + 3).split(/,(?![^(]*\))/)
-    const owners = new Set(list.map(featureOf))
-    return owners.size === 1 && !owners.has(undefined)
+function classExpressions(code: string): string[] {
+  return [...code.matchAll(/\b\w*[cC]lass(?:Name)?\s*(?::|=(?!=))|\bclassList\.\w+\(/g)].map(
+    (match) => {
+      const from = match.index + match[0].length
+      let depth = 0
+      let quote = ''
+      let at = from
+      for (; at < code.length; at++) {
+        const char = code[at] ?? ''
+        if (quote) {
+          if (char === '\\') at++
+          else if (char === quote) quote = ''
+        } else if (`"'\``.includes(char)) quote = char
+        else if ('([{'.includes(char)) depth++
+        else if (')]}'.includes(char)) {
+          if (!depth--) break
+        } else if (!depth && (char === ',' || char === ';')) break
+      }
+      return code.slice(from, at)
+    },
+  )
+}
+
+/** The strings written in quotes in `code` that could be lists of class names. */
+const quotedLists = (code: string): string[] =>
+  [...code.matchAll(/(["'])((?:\\.|(?!\1).)*)\1/g)]
+    .map((match) => match[2] ?? '')
+    .filter((text) => classList.test(text))
+
+/**
+ * The class names in the template literals of `code` that hold at least `least` words beside their
+ * `${…}` parts, and the starts of the names they build (`match-${word}`).
+ */
+function templates(code: string, least: number): { names: string[]; starts: string[] } {
+  const names: string[] = []
+  const starts: string[] = []
+  for (const [, template = ''] of code.matchAll(/`((?:\\.|[^`\\])*)`/g)) {
+    const parts = template.split(/\$\{[^}]*\}/)
+    const words = parts.join(' ').trim().split(/\s+/).filter(Boolean)
+    if (words.length < least || !words.every((word) => classList.test(word))) continue
+    parts.forEach((part, at) => {
+      const found = part.split(/\s+/).filter(Boolean)
+      const last = at < parts.length - 1 && part.endsWith('-') ? found.pop() : undefined
+      if (last) starts.push(last)
+      names.push(...found)
+    })
+  }
+  return { names, starts }
+}
+
+/**
+ * The class names a source file names, and the starts of the names it builds. What gives an element
+ * its classes counts whole. Elsewhere only a string with a hyphen counts, or a template of two
+ * words, so a class chosen in a variable is found and a state such as `'playing'` is not taken for
+ * the class of that name. A bare word kept in a variable is what this cannot see.
+ */
+function namedClasses(source: string): { names: string[]; starts: string[] } {
+  // Transpiled first: comments go, and JSX text and attributes become ordinary strings.
+  const code = new Bun.Transpiler({ loader: 'tsx', autoImportJSX: true }).transformSync(source)
+  const given = classExpressions(code)
+  // A lone `effect-${id}` outside them is an element's id or a key, not a class.
+  const built = [...given.map((expression) => templates(expression, 1)), templates(code, 2)]
+  const lists = [
+    ...given.flatMap(quotedLists),
+    ...quotedLists(code).filter((text) => text.includes('-')),
+  ]
+  return {
+    names: [
+      ...lists.flatMap((text) => text.trim().split(/\s+/)),
+      ...built.flatMap((template) => template.names),
+    ],
+    starts: built.flatMap((template) => template.starts),
+  }
+}
+
+/**
+ * The section a class belongs in by where `sources` names it, or undefined when it is shared:
+ * named under the folders of two sections or outside `features/`, or named nowhere.
+ */
+function classHomes(sources: Record<string, string>): (name: string) => string | undefined {
+  // The API's hooks draw nothing: a query key that reads like a class is not one.
+  const drawing = Object.entries(sources).filter(([path]) => !/^api(\/|\.ts$)/.test(path))
+  const files = drawing.map(([path, source]) => {
+    const folder = /^features\/([^/]+)\//.exec(path)?.[1]
+    const { names, starts } = namedClasses(source)
+    return { home: sectionOfFolder[folder ?? ''], names: new Set(names), starts }
   })
+  return (name) => {
+    const homes = new Set(
+      files
+        .filter((f) => f.names.has(name) || f.starts.some((start) => name.startsWith(start)))
+        .map((f) => f.home),
+    )
+    return homes.size === 1 ? [...homes][0] : undefined
+  }
+}
+
+/** The section of the first of a selector's classes that one feature uses, or undefined. */
+function featureOf(selector: string, homeOf: ReturnType<typeof classHomes>): string | undefined {
+  return [...selector.replace(/:not\([^)]*\)/g, '').matchAll(/\.([a-z][\w-]*)/gi)]
+    .map((match) => homeOf(match[1] ?? ''))
+    .find((home) => home !== undefined)
+}
+
+/**
+ * The rules that belong to one feature and stand outside its section, above the sections or in
+ * another one, as `section: scope | selector`. A list shared by two features, or with a selector
+ * of none, is a shared rule.
+ */
+function strayFeatureRules(source: string, homeOf: ReturnType<typeof classHomes>): string[] {
+  const starts = sectionNames.map((name) => ({ name, at: marker(source, name) }))
+  const chunks = [{ name: '', at: 0 }, ...starts.filter((chunk) => chunk.at >= 0)]
+  return chunks.flatMap(({ name, at }, index) =>
+    ruleKeys(source.slice(at, chunks[index + 1]?.at))
+      .filter((key) => {
+        const list = key.slice(key.indexOf(' | ') + 3).split(/,(?![^(]*\))/)
+        const owners = new Set(list.map((selector) => featureOf(selector, homeOf)))
+        const [owner] = owners
+        return owners.size === 1 && owner !== undefined && owner !== name
+      })
+      .map((key) => `${name || 'above the sections'}: ${key}`),
+  )
 }
 
 describe('the stylesheet’s feature sections', () => {
@@ -196,43 +289,80 @@ describe('the stylesheet’s feature sections', () => {
     expect(afterTheSections(`${css}\n.new-rule {\n  margin: 0;\n}\n`)).toContain('.new-rule')
   })
 
-  it('has no rule of one feature’s prefix above the sections', () => {
-    expect(strayFeatureRules(css)).toEqual([])
+  it('has no rule of one feature outside that feature’s section', () => {
+    expect(strayFeatureRules(css, classHomes(uiSources()))).toEqual([])
   })
 
-  it('knows one feature’s prefix from a shared rule', () => {
-    const above = (rules: string) => strayFeatureRules(`${rules}\n/* ===== Narration ===== */\n`)
-    for (const selector of [
-      '.image-new',
-      '.images-new td',
-      '.table .patch-new',
-      '.music-new:hover',
-      '.effects-new, .effect-other',
-      '.scenes-new',
-      '.setup-new',
-    ]) {
-      expect(above(`${selector} {\n  margin: 0;\n}`)).toHaveLength(1)
+  it('has a section for every folder of features', () => {
+    const folders = [...new Set(Object.keys(uiSources()).map((path) => path.split('/')))]
+      .filter(([top, , file]) => top === 'features' && file)
+      .map(([, folder = '']) => folder)
+    for (const folder of folders) {
+      expect({ folder, section: sectionNames.includes(sectionOfFolder[folder] ?? '') }).toEqual({
+        folder,
+        section: true,
+      })
     }
-    expect(above('@media (max-width: 1px) {\n  .image-new {\n    margin: 0;\n  }\n}')).toHaveLength(
-      1,
-    )
-    for (const selector of [
-      '.imagery',
-      '.btn',
-      '.music-play',
-      '.effects-new td, .music-new td',
-      '.effects-new td, .btn',
-      '.btn:not(.image-new)',
-    ]) {
-      expect(above(`${selector} {\n  margin: 0;\n}`)).toEqual([])
+  })
+
+  it('knows a class’s feature from the files that name it', () => {
+    const homeOf = classHomes({
+      'features/images/A.tsx': `
+        export const A = ({ on, kind }: { on: boolean; kind: string }) => (
+          <div className={on ? 'take-check on' : 'put-line'}>
+            <span className={\`chg chg-\${kind}\`} id={\`effect-\${kind}\`}>A table</span>
+          </div>
+        )`,
+      'features/images/b.ts': `export const name = () => ['style-tick'].join(' ') // 'btn'`,
+      'features/images/c.tsx': `export const C = () => <p className="tried">{'playing'}</p>`,
+      'features/scenes/d.ts': `export const state = 'tried'`,
+      'features/music/e.tsx': `export const E = ({ on }: { on: boolean }) => (
+          <p className={\`dest\${on ? ' sel' : ''}\`} />
+        )`,
+      'api/f.ts': `export const key = ['put-line', 'style-off']`,
+      'features/music/C.tsx': `export const C = () => <p className="style-off shared-one">btn</p>`,
+      'features/effects/D.tsx': `export const D = () => <p className="shared-one">effect-level</p>`,
+      'components/E.tsx': `export const E = () => <button className="btn take-check-shell" />`,
+    })
+    for (const name of ['take-check', 'put-line', 'chg', 'chg-new', 'style-tick']) {
+      expect({ name, home: homeOf(name) }).toEqual({ name, home: 'Images' })
     }
+    // A bare word is a class only where classes are given: a state of the same name is not one.
+    expect(homeOf('tried')).toBe('Images')
+    expect(homeOf('playing')).toBeUndefined()
+    // A template that gives classes counts with one word; a query key in `api/` draws nothing.
+    expect(homeOf('dest')).toBe('Music')
+    expect(homeOf('style-off')).toBe('Music')
+    expect(homeOf('effect-level')).toBe('Sound effects')
+    expect(homeOf('effect-panel')).toBeUndefined()
+    for (const name of ['shared-one', 'take-check-shell', 'named-nowhere']) {
+      expect({ name, home: homeOf(name) }).toEqual({ name, home: undefined })
+    }
+  })
+
+  it('knows a stray rule from a shared one', () => {
+    const homes: Record<string, string> = { new: 'Images', tune: 'Music' }
+    const strays = (above: string, images = '') =>
+      strayFeatureRules(
+        `${above}\n/* ===== Narration ===== */\n/* ===== Images ===== */\n${images}\n`,
+        (name) => homes[name],
+      )
+    for (const selector of ['.new', '.new td', '.table .new', '.new:hover', '.new, .btn .new']) {
+      expect(strays(`${selector} {\n  margin: 0;\n}`)).toHaveLength(1)
+    }
+    expect(strays('@media (max-width: 1px) {\n  .new {\n    margin: 0;\n  }\n}')).toHaveLength(1)
+    for (const selector of ['.btn', '.new td, .tune td', '.new td, .btn', '.btn:not(.new)']) {
+      expect(strays(`${selector} {\n  margin: 0;\n}`)).toEqual([])
+    }
+    expect(strays('', '.new {\n  margin: 0;\n}')).toEqual([])
+    expect(strays('', '.tune {\n  margin: 0;\n}')).toEqual(['Images:  | .tune'])
   })
 
   it('keeps a feature’s rules in its section', () => {
     const homes: Record<string, string[]> = {
       Narration: ['.clean-up', '.clean-ask', '.level'],
       Images: ['.movement', '.spot-bar', '.copy-modal'],
-      'Sound effects': ['.effect-level', '.wave i.over'],
+      'Sound effects': ['.effect-level'],
     }
     for (const [name, selectors] of Object.entries(homes)) {
       const from = marker(css, name)
@@ -243,5 +373,11 @@ describe('the stylesheet’s feature sections', () => {
         expect({ selector, inSection: at > from && at < to }).toEqual({ selector, inSection: true })
       }
     }
+  })
+
+  // A menu behind its face (`.mmenu .menu-face select`) is unseen; Setup's rules come after that one.
+  it('greys a model menu without showing the one behind a face', () => {
+    expect(ruleKeys(css)).toContain(" | .mmenu > select[aria-disabled='true']")
+    expect(ruleKeys(css)).not.toContain(" | .mmenu select[aria-disabled='true']")
   })
 })

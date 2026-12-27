@@ -43,6 +43,8 @@ describe('a panel changes layout by its own width', () => {
         '@media (max-width: 600px)',
         '@media (max-width: 600px)',
         '@media (min-width: 1100px)',
+        // The shell's and the scenes' moving parts in one, the fine-tune line's ring in Images'.
+        '@media (prefers-reduced-motion: reduce)',
         '@media (prefers-reduced-motion: reduce)',
       ].sort(),
     )
