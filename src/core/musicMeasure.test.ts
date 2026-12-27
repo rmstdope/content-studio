@@ -272,8 +272,13 @@ describe('measureWav', () => {
     expect(Math.abs(measureWav(w, { kind: 'loop', blendSeconds: 4 }).seamDb!)).toBeLessThan(3)
   })
 
-  it('finds a rough seam whose start is far quieter than its end', () => {
+  it('finds a rough seam whose blend is far quieter than what leads into it', () => {
+    const w = wav(12, (t) => tone(t) * (t < 8 ? 1 : 0.05))
+    expect(measureWav(w, { kind: 'loop', blendSeconds: 4 }).seamDb!).toBeLessThan(-6)
+  })
+
+  it('takes a quiet opening for no seam: the blend is at the end', () => {
     const w = wav(12, (t) => tone(t) * (t < 4 ? 0.05 : 1))
-    expect(Math.abs(measureWav(w, { kind: 'loop', blendSeconds: 4 }).seamDb!)).toBeGreaterThan(6)
+    expect(Math.abs(measureWav(w, { kind: 'loop', blendSeconds: 4 }).seamDb!)).toBeLessThan(3)
   })
 })

@@ -107,8 +107,8 @@ function beatLag(flux: Float64Array, bpm: number | null): number | null {
 }
 
 /**
- * The length, in frames, to cut a loop of `seconds` at so that the `blendSeconds` after the cut
- * line up with the start bar for bar: found from the take's own beat (`bpm`, the brief's, only
+ * The length, in frames, to make a loop of `seconds` so that the `blendSeconds` of the take after
+ * it line up bar for bar with the take's first ones, which `shapeLoop` crossfades them into: found from the take's own beat (`bpm`, the brief's, only
  * helps choose between a beat and its doubles), within half a bar of the asked length. Null when
  * the take has no steady beat, or is too short for the cut and its blend: it is cut as asked then.
  */

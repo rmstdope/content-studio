@@ -2,6 +2,7 @@ import { EFFECTS_LOCK_UNREAD, EFFECTS_PENDING, effectFadesOpenWhy } from '../../
 import { off } from '../../off'
 import { useRef, useState, type ReactNode } from 'react'
 import { effectSeconds, type EffectRow } from '../../../core/effects'
+import { effectSeamSeconds } from '../../../core/effectLoop'
 import {
   effectFadable,
   effectFadesOf,
@@ -379,7 +380,7 @@ export function Playback({
         </button>
         <Wave
           peaks={take.peaks}
-          loop={take.loops}
+          seam={take.loops ? effectSeamSeconds(take.seconds) / take.seconds : undefined}
           quiet={quiet}
           level={level}
           peak={take.peak}

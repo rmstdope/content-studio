@@ -58,7 +58,7 @@ export const MeasureSchema = z.object({
   endsAt: z.number(),
   /** The share of samples at full scale, 0 to 1. */
   clipShare: z.number(),
-  /** How much louder a loop's first seconds (the crossfade) are than its last, in decibels. */
+  /** How much louder a loop's last seconds (the crossfade) are than those before them, in decibels. */
   seamDb: z.number().nullable(),
   brief: MeasureBriefSchema,
 })
@@ -293,10 +293,11 @@ function rms(samples: Int16Array, from: number, to: number): number {
 
 /**
  * What can be told of a take from its sound alone, with no library: where the last sound ends, the
- * share of clipped samples and, for a loop, how much louder its first `blendSeconds` are than its
- * last. The stored loop begins with the part of the take after the cut crossfaded in, so a start
- * that is far louder or quieter than the end (a tail that faded out, or went quiet) is a seam the
- * ear catches as the loop comes round. A loop shorter than twice that has no seam figure.
+ * share of clipped samples and, for a loop, how much louder its last `blendSeconds` are than the
+ * `blendSeconds` before them. The stored loop ends with the take running on crossfaded into what
+ * leads up to its start, so a blend that is far louder or quieter than what runs into it (a tail
+ * that faded out, or went quiet) is a seam the ear catches as the loop comes round. A loop shorter
+ * than twice that has no seam figure.
  */
 export function measureWav(
   wav: Wav,
@@ -316,12 +317,12 @@ export function measureWav(
   let seamDb: number | null = null
   const blend = Math.round(blendSeconds * sampleRate) * channels
   if (kind === 'loop' && samples.length >= 2 * blend) {
-    const head = rms(samples, 0, blend)
-    const tail = rms(samples, samples.length - blend, samples.length)
+    const mixed = rms(samples, samples.length - blend, samples.length)
+    const runIn = rms(samples, samples.length - 2 * blend, samples.length - blend)
     seamDb =
-      head === 0 && tail === 0
+      mixed === 0 && runIn === 0
         ? 0
-        : Math.max(-60, Math.min(60, 20 * Math.log10(Math.max(head, 1) / Math.max(tail, 1))))
+        : Math.max(-60, Math.min(60, 20 * Math.log10(Math.max(mixed, 1) / Math.max(runIn, 1))))
   }
   return { endsAt, clipShare: samples.length ? clipped / samples.length : 0, seamDb }
 }

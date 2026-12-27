@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { TrackRow } from '../../../core/music'
 import { envelopePoints, fadesLine, heardAs, type Fades } from '../../../core/fades'
 import { inTheGame, unchooseFailure, unchooseQuestion } from '../../../core/musicChoose'
-import type { MusicTakesView, TakeView } from '../../../core/musicTake'
+import { SEAM_SECONDS, type MusicTakesView, type TakeView } from '../../../core/musicTake'
 import { StudioStopped, useChooseTake, useUnchooseTake } from '../../api'
 import { closeFadesFirst, WAIT_FOR_CHANGE } from '../../musicTakesText'
 import { off } from '../../off'
@@ -29,13 +29,13 @@ import type { LikeSlots } from '../../components/MoreLike'
 type Player = ReturnType<typeof useClipPlayer>
 
 /**
- * A take's waveform, with the seam of a loop marked and, while it plays, a line where it is
+ * A take's waveform, with the seam of a loop marked (where its closing blend begins) and, while it plays, a line where it is
  * (`position`, 0 to 1, asked each frame; back at the start as a loop comes round). `quiet` shades
  * the tail where a loop's sound has stopped.
  */
 export function Wave({
   peaks,
-  loop,
+  seam,
   position,
   quiet,
   cut,
@@ -44,7 +44,8 @@ export function Wave({
   peak: peakOfSound = 1,
 }: {
   peaks: number[]
-  loop: boolean
+  /** For a loop, the share of the waveform, from its end, that is crossfaded into its start, 0 to 1. */
+  seam?: number
   position?: () => number | null
   /** The share of the waveform, from its end, where the sound has stopped (shaded), 0 to 1. */
   quiet?: number
@@ -109,7 +110,12 @@ export function Wave({
           <polyline points={envelopePoints(fades.fades, fades.seconds)} />
         </svg>
       )}
-      {loop && <span className="seam" />}
+      {seam !== undefined && (
+        <span
+          className="seam"
+          style={{ right: `${Math.min(100, Math.round(seam * 1000) / 10)}%` }}
+        />
+      )}
       {position && <span className="playhead" ref={head} />}
     </div>
   )
@@ -442,7 +448,7 @@ function Playback({
         </button>
         <Wave
           peaks={take.peaks}
-          loop={kind === 'loop'}
+          seam={kind === 'loop' ? SEAM_SECONDS / take.seconds : undefined}
           cut={cutShares(take)}
           position={playing ? wavePosition(take, player.position) : undefined}
           fades={take.fades ? { fades: take.fades, seconds: playedSeconds(take) } : undefined}

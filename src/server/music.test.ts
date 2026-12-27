@@ -306,7 +306,11 @@ describe('server, a track’s takes', () => {
     )
     const seam = await fetch(takes(`hall/takes/${view.takes[0].file}?seam=1`))
     const heard = readWav(new Uint8Array(await seam.arrayBuffer()))
-    expect(heard.data.length / 2 / heard.format.sampleRate).toBe(8)
+    // All of so short a loop, then its first 4 s.
+    const loop = view.takes[0].seconds
+    expect(loop).toBeGreaterThan(4)
+    expect(loop).toBeLessThan(8)
+    expect(heard.data.length / 2 / heard.format.sampleRate).toBeCloseTo(loop + 4, 3)
     expect((await fetch(takes('hall/takes/x.wav'))).status).toBe(404)
   })
 

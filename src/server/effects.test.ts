@@ -264,7 +264,7 @@ describe('server, sound effect takes', () => {
     expect(await (await fetch(new URL('/api/effects/batch', studio.url))).json()).toBeNull()
   })
 
-  it('makes a looping take the length asked and serves its seam: the last 4 seconds, then the first 4', async () => {
+  it('makes a looping take the length asked and serves its seam: the last 8 seconds, then the first 4', async () => {
     expect((await send('POST', '/api/effects/wind/takes', { count: 1 })).status).toBe(200)
     const made = await settled('wind')
     expect(made.takes[0]).toMatchObject({ loops: true, seconds: 6, quietAt: null })
@@ -274,7 +274,8 @@ describe('server, sound effect takes', () => {
     expect(seam.status).toBe(200)
     expect(seam.headers.get('content-type')).toBe('audio/wav')
     const heard = readWav(new Uint8Array(await seam.arrayBuffer()))
-    expect(heard.data.length / 2 / heard.format.sampleRate).toBe(8)
+    // All 6 s of so short a loop, then its first 4.
+    expect(heard.data.length / 2 / heard.format.sampleRate).toBe(10)
     const plain = await fetch(new URL(`/api/effects/wind/takes/${made.takes[0].file}`, studio.url))
     expect(readWav(new Uint8Array(await plain.arrayBuffer())).data.length / 2 / 8000).toBe(6)
     const project = await (await fetch(new URL('/api/project', studio.url))).json()

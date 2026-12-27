@@ -36,6 +36,18 @@ describe('the seam and what the model is asked for', () => {
 })
 
 describe('shapeEffectLoop', () => {
+  it('opens on the take’s own material, with the crossfade at its end', () => {
+    // Each sample is its own position in the take.
+    const out = samplesOf(
+      shapeEffectLoop(
+        make(12, (t) => t * RATE),
+        10,
+      ).wav,
+    )
+    expect(Array.from(out.subarray(0, 900))).toEqual(Array.from({ length: 900 }, (_, i) => 100 + i))
+    expect(Math.abs(out[out.length - 1]! - 99)).toBeLessThan(20)
+  })
+
   it('cuts a take that sounds all the way at the length and crossfades its end into its start', () => {
     const source = make(12, () => 1000)
     const { wav, quietAt } = shapeEffectLoop(source, 10)
@@ -43,8 +55,8 @@ describe('shapeEffectLoop', () => {
     expect(wavSeconds(wav)).toBe(10)
     const out = samplesOf(wav)
     // Constant level through the blend: equal power of two equal signals peaks at 1.41x.
-    expect(out[0]).toBeGreaterThan(900)
-    expect(out[out.length - 1]).toBe(1000)
+    expect(out[0]).toBe(1000)
+    expect(Math.max(...out.subarray(900))).toBeGreaterThan(1400)
   })
 
   it('pads a take that stops before the length with silence, and says where it goes quiet', () => {
