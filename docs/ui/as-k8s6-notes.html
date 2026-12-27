@@ -1,0 +1,590 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Which lines become small? · Small notes are the same small size on every page</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .nx {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 Geist,
+          system-ui,
+          -apple-system,
+          sans-serif;
+        padding: 20px;
+        border-radius: 14px;
+      }
+      .nx * {
+        box-sizing: border-box;
+      }
+      .nx .cols {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+      @media (max-width: 760px) {
+        .nx {
+          padding: 12px;
+        }
+        .nx .cols {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .nx .cap {
+        font-size: 14px;
+        color: #7aa7ff;
+        margin: 0;
+        font-weight: 600;
+      }
+      .nx .col {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-width: 0;
+      }
+      .nx .p {
+        background: #10121a;
+        border: 1px solid rgb(255 255 255/8%);
+        border-radius: 18px;
+        padding: 16px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+      }
+      .nx .where {
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #8a91a0;
+      }
+      .nx b {
+        font-weight: 600;
+      }
+      .nx .muted {
+        color: #8a91a0;
+      }
+      .nx .warn {
+        color: #ffc24b;
+      }
+      .nx .s12 {
+        font-size: 12px;
+      }
+      .nx .s14 {
+        font-size: 14px;
+      }
+      .nx .mono {
+        font-family: 'Geist Mono', ui-monospace, Menlo, monospace;
+      }
+      .nx ol {
+        margin: 0;
+        padding-left: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .nx code {
+        display: block;
+        margin-top: 6px;
+        font:
+          12px 'Geist Mono',
+          ui-monospace,
+          Menlo,
+          monospace;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: #0d0f14;
+        border: 1px solid rgb(255 255 255/7%);
+        overflow-wrap: anywhere;
+      }
+      .nx .btn {
+        align-self: flex-start;
+        font-size: 13px;
+        font-weight: 500;
+        border: 1px solid rgb(255 255 255/8%);
+        background: rgb(255 255 255/3.5%);
+        border-radius: 11px;
+        padding: 8px 14px;
+      }
+      .nx .off {
+        opacity: 0.45;
+      }
+      .nx .tip {
+        align-self: flex-start;
+        max-width: 280px;
+        padding: 6px 8px;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 8px;
+        background: #191c24;
+        color: #c7ccd6;
+      }
+      .nx .err {
+        background: #2e1720;
+        border: 1px solid #6a2a3a;
+        color: #ff94a8;
+        border-radius: 12px;
+        padding: 14px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        overflow-wrap: anywhere;
+      }
+      .nx .box {
+        background: #2d2412;
+        border: 1px solid #ffc24b;
+        color: #ffc24b;
+        border-radius: 12px;
+        padding: 10px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Small notes are the same small size on every page</div>
+        <h1 class="ux-heading">Which lines become small?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Every note is small<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Small, except what must be acted on
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Every note is small<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">
+            Amber warnings and the steps on Setup are a little harder to read; colour and place make
+            them stand out.
+          </p>
+          <p class="ux-why">
+            Recommended: One size for every note, matching the small notes already beside them.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="nx">
+            <div class="cols">
+              <div class="col">
+                <p class="cap">Today</p>
+                <div class="p">
+                  <span class="where">A track · Takes</span><b>Takes</b>
+                  <span class="warn s14"
+                    >Takes aren’t measured against the brief: the measuring tools aren’t on this
+                    computer. Setup says how to get them.</span
+                  >
+                  <span class="btn off">Make 3 more takes</span>
+                  <span class="tip s14"
+                    >Takes are being made for this track. Change this when they are done, or
+                    Stop.</span
+                  >
+                </div>
+                <div class="p">
+                  <span class="where">Setup</span><b>Music generator (ACE-Step)</b>
+                  <span class="muted"
+                    >The tools that measure takes against their brief are not on this
+                    computer.</span
+                  >
+                  <ol class="s14">
+                    <li>Download the voice classifier, once:<code>the command to copy</code></li>
+                  </ol>
+                  <span class="muted s12">Then press Check again.</span>
+                </div>
+                <div class="p">
+                  <span class="where">Music · Style</span>
+                  <div class="box">
+                    <b>1 track plays a take made before this style.</b>
+                    <span class="muted s12"
+                      >The game keeps playing it. Make new takes to hear the style, or Accept to
+                      count it as up to date.</span
+                    >
+                    <u class="s14">Harbour at dusk</u>
+                  </div>
+                </div>
+                <div class="p">
+                  <span class="where">Settings</span>
+                  <div class="err">
+                    <b>Couldn’t read the project file.</b><span>What is wrong with it.</span
+                    ><span class="mono s14">content-studio.json</span>
+                  </div>
+                </div>
+              </div>
+              <div class="col">
+                <p class="cap">After</p>
+                <div class="p">
+                  <span class="where">A track · Takes</span><b>Takes</b>
+                  <span class="warn s12"
+                    >Takes aren’t measured against the brief: the measuring tools aren’t on this
+                    computer. Setup says how to get them.</span
+                  >
+                  <span class="btn off">Make 3 more takes</span>
+                  <span class="tip s12"
+                    >Takes are being made for this track. Change this when they are done, or
+                    Stop.</span
+                  >
+                </div>
+                <div class="p">
+                  <span class="where">Setup</span><b>Music generator (ACE-Step)</b>
+                  <span class="muted"
+                    >The tools that measure takes against their brief are not on this
+                    computer.</span
+                  >
+                  <ol class="s12">
+                    <li>Download the voice classifier, once:<code>the command to copy</code></li>
+                  </ol>
+                  <span class="muted s12">Then press Check again.</span>
+                </div>
+                <div class="p">
+                  <span class="where">Music · Style</span>
+                  <div class="box">
+                    <b>1 track plays a take made before this style.</b>
+                    <span class="muted s12"
+                      >The game keeps playing it. Make new takes to hear the style, or Accept to
+                      count it as up to date.</span
+                    >
+                    <u class="s12">Harbour at dusk</u>
+                  </div>
+                </div>
+                <div class="p">
+                  <span class="where">Settings</span>
+                  <div class="err">
+                    <b>Couldn’t read the project file.</b><span>What is wrong with it.</span
+                    ><span class="mono s12">content-studio.json</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Small, except what must be acted on</h2>
+          <p class="ux-cost">
+            Two sizes to keep apart: amber warnings and the steps on Setup stay full size,
+            everything else shrinks.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="nx">
+            <div class="cols">
+              <div class="col">
+                <p class="cap">Today</p>
+                <div class="p">
+                  <span class="where">A track · Takes</span><b>Takes</b>
+                  <span class="warn s14"
+                    >Takes aren’t measured against the brief: the measuring tools aren’t on this
+                    computer. Setup says how to get them.</span
+                  >
+                  <span class="btn off">Make 3 more takes</span>
+                  <span class="tip s14"
+                    >Takes are being made for this track. Change this when they are done, or
+                    Stop.</span
+                  >
+                </div>
+                <div class="p">
+                  <span class="where">Setup</span><b>Music generator (ACE-Step)</b>
+                  <span class="muted"
+                    >The tools that measure takes against their brief are not on this
+                    computer.</span
+                  >
+                  <ol class="s14">
+                    <li>Download the voice classifier, once:<code>the command to copy</code></li>
+                  </ol>
+                  <span class="muted s12">Then press Check again.</span>
+                </div>
+                <div class="p">
+                  <span class="where">Music · Style</span>
+                  <div class="box">
+                    <b>1 track plays a take made before this style.</b>
+                    <span class="muted s12"
+                      >The game keeps playing it. Make new takes to hear the style, or Accept to
+                      count it as up to date.</span
+                    >
+                    <u class="s14">Harbour at dusk</u>
+                  </div>
+                </div>
+                <div class="p">
+                  <span class="where">Settings</span>
+                  <div class="err">
+                    <b>Couldn’t read the project file.</b><span>What is wrong with it.</span
+                    ><span class="mono s14">content-studio.json</span>
+                  </div>
+                </div>
+              </div>
+              <div class="col">
+                <p class="cap">After</p>
+                <div class="p">
+                  <span class="where">A track · Takes</span><b>Takes</b>
+                  <span class="warn s14"
+                    >Takes aren’t measured against the brief: the measuring tools aren’t on this
+                    computer. Setup says how to get them.</span
+                  >
+                  <span class="btn off">Make 3 more takes</span>
+                  <span class="tip s12"
+                    >Takes are being made for this track. Change this when they are done, or
+                    Stop.</span
+                  >
+                </div>
+                <div class="p">
+                  <span class="where">Setup</span><b>Music generator (ACE-Step)</b>
+                  <span class="muted"
+                    >The tools that measure takes against their brief are not on this
+                    computer.</span
+                  >
+                  <ol class="s14">
+                    <li>Download the voice classifier, once:<code>the command to copy</code></li>
+                  </ol>
+                  <span class="muted s12">Then press Check again.</span>
+                </div>
+                <div class="p">
+                  <span class="where">Music · Style</span>
+                  <div class="box">
+                    <b>1 track plays a take made before this style.</b>
+                    <span class="muted s12"
+                      >The game keeps playing it. Make new takes to hear the style, or Accept to
+                      count it as up to date.</span
+                    >
+                    <u class="s12">Harbour at dusk</u>
+                  </div>
+                </div>
+                <div class="p">
+                  <span class="where">Settings</span>
+                  <div class="err">
+                    <b>Couldn’t read the project file.</b><span>What is wrong with it.</span
+                    ><span class="mono s12">content-studio.json</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
