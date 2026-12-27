@@ -883,7 +883,7 @@ export function createImagePatches({
             width: picture.width,
             height: picture.height,
             cropped: isCropped(picture, image.row),
-            ...(trim && { trim }),
+            trim,
           },
         ),
         game: { width: image.row.width, height: image.row.height },
@@ -947,9 +947,11 @@ export function createImagePatches({
             null,
         })),
         image.row,
-        picture,
         // A named area is measured on the game's picture, cut when the take's worn edges are.
-        image.base === null ? null : await trimOfBoardTake(image.root, id, image.base),
+        {
+          ...picture,
+          trim: image.base === null ? null : await trimOfBoardTake(image.root, id, image.base),
+        },
       )
       if (plan.make.length === 0) {
         return { ok: false, message: 'None of the patches has an area to make it from.' }

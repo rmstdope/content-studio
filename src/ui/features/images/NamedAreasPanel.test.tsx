@@ -49,7 +49,7 @@ const placedAt = (id: string, box: AreaBox, over: Partial<AreaRow> = {}) =>
   area(id, { placed: true, box, ...over })
 
 const view = ({
-  take = { n: 2, width: 1024, height: 640, cropped: false },
+  take = { n: 2, width: 1024, height: 640, cropped: false, trim: null },
   lockUnread = false,
   ...over
 }: Partial<Omit<ImagePatchesView, 'chosen'>> & {
@@ -1318,7 +1318,13 @@ describe('the pinned bar and the full-width picture (as-uucl.4)', () => {
       { width: 1536, height: 1024 },
       { width: 320, height: 200 },
     ]) {
-      const take = { n: 2, width: size.width * 2, height: size.height * 2, cropped: false }
+      const take = {
+        n: 2,
+        width: size.width * 2,
+        height: size.height * 2,
+        cropped: false,
+        trim: null,
+      }
       const { stage } = await render([area('a')], { size, answer: view({ take }) })
       expect(stage!.style.aspectRatio).toBe(`${size.width} / ${size.height}`)
       expect(stage!.classList.contains('fit-shape')).toBe(false)
@@ -1337,7 +1343,7 @@ describe('the pinned bar and the full-width picture (as-uucl.4)', () => {
     it(`draws ${what} at the size Fine-tune and Patches draw it, with no bar to clear (as-5068)`, async () => {
       const { stage } = await render([area('a')], {
         size: game,
-        answer: view({ take: { n: 2, width, height, cropped: false } }),
+        answer: view({ take: { n: 2, width, height, cropped: false, trim: null } }),
       })
       expect(drawnSize(stage!)).toEqual([...cut])
     })
@@ -1346,7 +1352,7 @@ describe('the pinned bar and the full-width picture (as-uucl.4)', () => {
   it('draws a portrait picture shorter by the pinned bar’s height (as-zkky)', async () => {
     const { host, stage } = await render([area('a')], {
       size: { width: 816, height: 1024 },
-      answer: view({ take: { n: 2, width: 816, height: 1024, cropped: false } }),
+      answer: view({ take: { n: 2, width: 816, height: 1024, cropped: false, trim: null } }),
     })
     const bar = host.querySelector<HTMLElement>('.named-areas-bar')!
     bar.getBoundingClientRect = () => ({ top: 0, bottom: 100, height: 100 }) as DOMRect
@@ -1373,7 +1379,7 @@ describe('the pinned bar and the full-width picture (as-uucl.4)', () => {
     // Until there is a take, as wide as one of the image's own size, whatever the rule makes of it.
     const own = await render([area('a')], {
       size,
-      answer: view({ take: { n: 2, ...size, cropped: false } }),
+      answer: view({ take: { n: 2, ...size, cropped: false, trim: null } }),
     })
     const width = (box: HTMLElement) => [
       box.style.getPropertyValue('--picture-ratio'),

@@ -8,7 +8,14 @@ import { EDIT_MODEL_IDS, type EditModelId, type ImageDownload } from './imageMod
 import { marginScale } from './takeLongSide'
 import type { AreaBox, AreaRow, ImageRow, PatchRow } from './images'
 import type { Look, LookSize } from './imageLook'
-import { bringToLook, cropWindow, type Pixels, type Window } from './imagePixels'
+import {
+  bringToLook,
+  cropWindow,
+  gameWindow,
+  type CutPicture,
+  type Pixels,
+  type Window,
+} from './imagePixels'
 
 /**
  * How many pixels of a default take a mark computed from a named area reaches beyond the area on
@@ -195,8 +202,8 @@ export interface PatchedTake {
   width: number
   height: number
   cropped: boolean
-  /** The part of its picture the game's version is cut from when its worn edges are cut off; absent when they are not. */
-  trim?: Window
+  /** The part of its picture the game's version is cut from when its worn edges are cut off; null when they are not. */
+  trim: Window | null
 }
 
 /** The patches of an image as the page shows them: those made on the take the game shows. */
@@ -843,19 +850,17 @@ export function scaleArea(
 
 /**
  * The mark a named area gives a patch on a take: the area (a box in the game's pixels, `areaSpace`
- * of the image's size, scaled to the take's), grown on every side by `PATCH_FEATHER` (scaled to the take) so the model sees the whole thing with a
+ * of the image's size, scaled to the part of the take the game's picture is cut from, `gameWindow`), grown on every side by `PATCH_FEATHER` (scaled to the take) so the model sees the whole thing with a
  * margin and the lower bar for a change covers it, and stopping at the picture's edges. Null when
  * the result cannot be patched.
  */
 export function markFromArea(
   box: AreaBox,
   image: { width: number; height: number },
-  take: { width: number; height: number },
-  trim?: Window | null,
+  take: CutPicture,
 ): PatchArea | null {
   const space = areaSpace(image)
-  // The game's picture is the take's cut (worn edges off) when it is cut: boxes are measured on that.
-  const on = trim ?? { x: 0, y: 0, width: take.width, height: take.height }
+  const on = gameWindow(take, image)
   const sx = on.width / space.width
   const sy = on.height / space.height
   const margin = Math.round(PATCH_FEATHER * marginScale(take))
@@ -1143,16 +1148,13 @@ export interface RemakePlan {
 export function planRemake(
   candidates: readonly RemakeCandidate[],
   image: { width: number; height: number },
-  take: { width: number; height: number },
-  trim?: Window | null,
+  take: CutPicture,
 ): RemakePlan {
   const plan: RemakePlan = { make: [], leftOut: [] }
   const fits = (area: PatchArea | null) => (area && !checkPatchArea(area, take) ? area : null)
   for (const c of candidates) {
     const area =
-      fits(c.mark) ??
-      (c.tie?.box ? markFromArea(c.tie.box, image, take, trim) : null) ??
-      fits(c.earlier)
+      fits(c.mark) ?? (c.tie?.box ? markFromArea(c.tie.box, image, take) : null) ?? fits(c.earlier)
     if (area) plan.make.push({ id: c.id, title: c.title, area })
     else plan.leftOut.push({ id: c.id, title: c.title })
   }

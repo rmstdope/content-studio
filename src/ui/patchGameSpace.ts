@@ -1,5 +1,5 @@
 import type { PatchArea } from '../core/imagePatches'
-import { cropWindow } from '../core/imagePixels'
+import { gameWindow, type CutPicture } from '../core/imagePixels'
 
 /** The picture the large view draws: its size in pixels, and where a marked area of the model's picture falls on it. */
 export interface PatchSpace {
@@ -17,28 +17,11 @@ export function modelSpace(take: { width: number; height: number }): PatchSpace 
 }
 
 /**
- * The part of the model's picture the game's picture is made from: cropped to the game's shape,
- * from what the cut worn edges leave when `trim` is given (as-2pnx).
- */
-export function gameWindow(
-  take: { width: number; height: number },
-  game: { width: number; height: number },
-  trim?: { x: number; y: number; width: number; height: number } | null,
-): { x: number; y: number; width: number; height: number } {
-  const inner = cropWindow(trim ?? take, game)
-  return trim ? { ...inner, x: trim.x + inner.x, y: trim.y + inner.y } : inner
-}
-
-/**
  * What the game gets: the model's picture cropped to the game's shape and scaled to its size, so
  * an area lands in the same place of the scene, and one outside the cropped edges falls outside.
  */
-export function gameSpace(
-  take: { width: number; height: number },
-  game: { width: number; height: number },
-  trim?: { x: number; y: number; width: number; height: number } | null,
-): PatchSpace {
-  const window = gameWindow(take, game, trim)
+export function gameSpace(take: CutPicture, game: { width: number; height: number }): PatchSpace {
+  const window = gameWindow(take, game)
   const sx = game.width / window.width
   const sy = game.height / window.height
   return {

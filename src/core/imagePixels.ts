@@ -89,6 +89,22 @@ export interface Window {
   height: number
 }
 
+/** A take's own picture: its size, and the cut of its worn edges (null: not cut). */
+export interface CutPicture extends LookSize {
+  trim: Window | null
+}
+
+/**
+ * The part of a take's own picture that a picture of size `size` is cut from: cropped to its shape,
+ * from what the cut worn edges leave when they are cut (as-2pnx). Everything placed on the game's
+ * picture (named areas, effect spots, patch marks) is measured on this.
+ */
+export function gameWindow(take: CutPicture, size: LookSize): Window {
+  const base = take.trim ?? { x: 0, y: 0, width: take.width, height: take.height }
+  const inner = cropWindow(base, size)
+  return { x: base.x + inner.x, y: base.y + inner.y, width: inner.width, height: inner.height }
+}
+
 /**
  * The context an edit is given around the marked area: at least this many pixels of a default take
  * (more on a larger picture), or half the area's side.

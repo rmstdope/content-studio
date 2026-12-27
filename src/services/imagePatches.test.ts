@@ -1451,7 +1451,7 @@ describe('the chosen take as the patches page reads it (as-ytjr)', () => {
     expect((await chosen()).take.trim).toEqual(trim)
     board.takes[1].edges = 'kept'
     writeFileSync(join(root, IMAGE_BOARD), JSON.stringify(board))
-    expect((await chosen()).take.trim).toBeUndefined()
+    expect((await chosen()).take.trim).toBeNull()
   })
 
   it('names the look its take is brought to, so that the pictures are asked for again', async () => {

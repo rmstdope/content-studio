@@ -222,7 +222,7 @@ export function setImageEffects(
       applyEffects(
         edits,
         id,
-        effectsToSave(effects, row.effects, edits.images[id]?.effects ?? {}, row, row.cut),
+        effectsToSave(effects, row.effects, edits.images[id]?.effects ?? {}, row, row.cut ?? null),
       ),
     // An image with no manifest entry yet gets its effects when a take is chosen.
     (project) => passToGame(projectFile, project, id),

@@ -5,6 +5,7 @@ import {
   bringToLook,
   cropPixels,
   cropWindow,
+  gameWindow,
   markedFit,
   editWindow,
   fitToSize,
@@ -329,5 +330,28 @@ describe('the loops over every pixel', () => {
       Object.defineProperty(globalThis, 'Math', real)
     }
     expect(reads).toBe(0)
+  })
+})
+
+describe('the window of a take the game’s picture is cut from', () => {
+  const size = { width: 320, height: 200 }
+
+  it('is the middle of the whole picture in the game’s shape when nothing is cut off', () => {
+    expect(gameWindow({ width: 400, height: 300, trim: null }, size)).toEqual({
+      x: 0,
+      y: 25,
+      width: 400,
+      height: 250,
+    })
+  })
+
+  it('is measured inside what the cut worn edges leave', () => {
+    const trim = { x: 20, y: 20, width: 360, height: 260 }
+    expect(gameWindow({ width: 400, height: 300, trim }, size)).toEqual({
+      x: 20,
+      y: 37,
+      width: 360,
+      height: 225,
+    })
   })
 })

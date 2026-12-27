@@ -58,7 +58,7 @@ describe('areaFromDrag', () => {
   })
 
   describe('on the game picture, which crops the take', () => {
-    const space = gameSpace(take, { width: 640, height: 400 })
+    const space = gameSpace({ ...take, trim: null }, { width: 640, height: 400 })
     const shown = { left: 0, top: 0, width: 640, height: 400 }
     const drag = (start: { x: number; y: number }, end: { x: number; y: number }) =>
       areaFromDrag(start, end, shown, space, space.unplace, take)

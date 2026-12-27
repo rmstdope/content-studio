@@ -222,7 +222,7 @@ async function sizeOfTake(
     width,
     height,
     madeFor: { width: madeFrom.width, height: madeFrom.height },
-    ...(trim && { trim }),
+    trim,
   }
 }
 

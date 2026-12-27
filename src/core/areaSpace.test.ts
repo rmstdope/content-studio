@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { areaSpace, boxNow, spotNow } from './areaSpace'
+import { markFromArea, PATCH_FEATHER } from './imagePatches'
+import { gameWindow } from './imagePixels'
 import { effectsNow, effectsToSave, rebaseSpots } from './images'
 
 describe('the pixels named areas are measured in', () => {
@@ -23,7 +25,7 @@ describe('the pixels named areas are measured in', () => {
 describe('a saved box when the game lists another size', () => {
   const of = { width: 320, height: 200 }
   const box = { x: 40, y: 60, width: 60, height: 40, of }
-  const take = { width: 1024, height: 640 }
+  const take = { width: 1024, height: 640, trim: null }
 
   it('is scaled with a picture of the same shape', () => {
     expect(boxNow(box, { width: 640, height: 400 }, take)).toEqual({
@@ -101,11 +103,11 @@ describe('a saved box when the game lists another size', () => {
 
 describe('a saved box that reaches into a worn edge that is cut off', () => {
   const image = { width: 320, height: 200 }
-  const take = { width: 320, height: 200 }
+  const take = { width: 320, height: 200, trim: null }
   // A rim of 16 px on every side: what is left is scaled up to the picture.
   const cut = { x: 16, y: 10, width: 288, height: 180 }
   const at = (box: { x: number; y: number; width: number; height: number }) =>
-    boxNow({ ...box, of: image }, image, take, undefined, cut)
+    boxNow({ ...box, of: image }, image, { ...take, trim: cut })
 
   it('is trimmed to the new edge while more than half of it is left', () => {
     // 25 of 40 px wide lie on the kept picture.
@@ -145,20 +147,26 @@ describe('a saved box that reaches into a worn edge that is cut off', () => {
     const rim = { x: 64, y: 36, width: 1792, height: 1008 }
     // Exactly 63 of its 126 px are left, though the edges round to more than half.
     const half = { x: 1, y: 400, width: 126, height: 100, of: full }
-    expect(boxNow(half, full, full, undefined, rim)).toBeNull()
+    expect(boxNow(half, full, { ...full, trim: rim })).toBeNull()
     // 52% is left, though the edges round to under half.
     const small = { width: 320, height: 200 }
     const large = { width: 1024, height: 640 }
     const twenty = { x: 20, y: 20, width: 984, height: 600 }
     const low = { x: 100, y: 0, width: 40, height: 13, of: small }
-    expect(boxNow(low, small, large, undefined, twenty)).not.toBeNull()
+    expect(boxNow(low, small, { ...large, trim: twenty })).not.toBeNull()
   })
 
   it('brings its point to the nearest place on the new edge, or leaves it where it is', () => {
     const box = { x: 1, y: 100, width: 40, height: 45 }
-    const off = boxNow({ ...box, point: { x: 4, y: 136 }, of: image }, image, take, undefined, cut)
+    const off = boxNow({ ...box, point: { x: 4, y: 136 }, of: image }, image, {
+      ...take,
+      trim: cut,
+    })
     expect(off!.point).toEqual({ x: 0, y: 140 })
-    const on = boxNow({ ...box, point: { x: 30, y: 136 }, of: image }, image, take, undefined, cut)
+    const on = boxNow({ ...box, point: { x: 30, y: 136 }, of: image }, image, {
+      ...take,
+      trim: cut,
+    })
     expect(on!.point).toEqual({ x: 16, y: 140 })
     expect(at(box)).not.toHaveProperty('point')
   })
@@ -166,7 +174,7 @@ describe('a saved box that reaches into a worn edge that is cut off', () => {
   it('stays lost when another listed shape is what cuts into it', () => {
     const wide = { width: 320, height: 120 }
     const low = { x: 40, y: 130, width: 60, height: 40, of: image }
-    expect(boxNow(low, wide, take, undefined, cut)).toBeNull()
+    expect(boxNow(low, wide, { ...take, trim: cut })).toBeNull()
   })
 
   it('is trimmed too when it was marked on the cut picture and the kept one shows less there', () => {
@@ -174,7 +182,7 @@ describe('a saved box that reaches into a worn edge that is cut off', () => {
     const tall = { width: 320, height: 240 }
     const bottom = { x: 0, y: 0, width: 320, height: 200 }
     const marked = { x: 100, y: 0, width: 40, height: 60, of: image, cut: bottom }
-    expect(boxNow(marked, image, tall, undefined, null)).toEqual({
+    expect(boxNow(marked, image, { ...tall, trim: null })).toEqual({
       x: 100,
       y: 0,
       width: 40,
@@ -184,7 +192,7 @@ describe('a saved box that reaches into a worn edge that is cut off', () => {
 })
 
 describe('a saved spot when the game lists another size', () => {
-  const take = { width: 1024, height: 640 }
+  const take = { width: 1024, height: 640, trim: null }
   const spot: [number, number][][] = [
     [
       [0.25, 0.75],
@@ -229,7 +237,7 @@ describe('a saved spot when the game lists another size', () => {
 })
 
 describe('rebaseSpots, for before another take is chosen', () => {
-  const take = { width: 1024, height: 640, madeFor: { width: 320, height: 200 } }
+  const take = { width: 1024, height: 640, madeFor: { width: 320, height: 200 }, trim: null }
   const size = { width: 320, height: 200 }
   const spot: [number, number][][] = [
     [
@@ -301,21 +309,21 @@ describe('rebaseSpots, for before another take is chosen', () => {
     }
     const shown = { embers: { on: true, settings: {}, lost: true as const } }
     const sent = { embers: { on: true, settings: {} } }
-    expect(effectsToSave(sent, shown, stored, size)).toEqual(stored)
+    expect(effectsToSave(sent, shown, stored, size, null)).toEqual(stored)
     const drawn = { embers: { on: true, settings: {}, spot } }
-    expect(effectsToSave(drawn, shown, stored, size).embers!.anotherTake).toBeUndefined()
+    expect(effectsToSave(drawn, shown, stored, size, null).embers!.anotherTake).toBeUndefined()
   })
 })
 
 describe('a saved box when the worn edges of its take are cut or kept (as-2pnx)', () => {
   const image = { width: 320, height: 200 }
-  const take = { width: 400, height: 250 }
+  const take = { width: 400, height: 250, trim: null }
   // A 10-pixel rim on every side of the take's own picture.
   const cut = { x: 10, y: 10, width: 380, height: 230 }
   const on = { x: 100, y: 80, width: 60, height: 40, of: image }
 
   it('keeps a box on the same thing when the edges are cut afterwards', () => {
-    const now = boxNow(on, image, take, undefined, cut)
+    const now = boxNow(on, image, { ...take, trim: cut })
     expect(now).not.toBeNull()
     // The thing is at 125 of the take; the game's picture now starts at 16 (the cut, narrowed to the game's shape) and is 368 wide.
     expect(now!.x).toBe(Math.round(((125 - 16) / 368) * 320))
@@ -323,9 +331,9 @@ describe('a saved box when the worn edges of its take are cut or kept (as-2pnx)'
 
   it('puts a box marked on the cut picture back where it was when the edges are kept', () => {
     const marked = { ...on, cut }
-    const kept = boxNow(marked, image, take, undefined, null)
+    const kept = boxNow(marked, image, take)
     expect(kept).not.toBeNull()
-    expect(boxNow(marked, image, take, undefined, cut)).toEqual({
+    expect(boxNow(marked, image, { ...take, trim: cut })).toEqual({
       x: 100,
       y: 80,
       width: 60,
@@ -335,8 +343,8 @@ describe('a saved box when the worn edges of its take are cut or kept (as-2pnx)'
 
   it('is to be placed again when its thing lies on the rim that was cut off, and comes back with it', () => {
     const rim = { x: 0, y: 0, width: 6, height: 40, of: image }
-    expect(boxNow(rim, image, take, undefined, cut)).toBeNull()
-    expect(boxNow(rim, image, take, undefined, null)).toEqual({
+    expect(boxNow(rim, image, { ...take, trim: cut })).toBeNull()
+    expect(boxNow(rim, image, take)).toEqual({
       x: 0,
       y: 0,
       width: 6,
@@ -345,11 +353,11 @@ describe('a saved box when the worn edges of its take are cut or kept (as-2pnx)'
   })
 
   it('cannot be told without the take’s picture when the cut changed', () => {
-    expect(boxNow(on, image, undefined, undefined, cut)).toBeNull()
+    expect(boxNow({ ...on, cut }, image)).toBeNull()
   })
 
   it('is unchanged while no take is cut', () => {
-    expect(boxNow(on, image, take, undefined, null)).toEqual({
+    expect(boxNow(on, image, take)).toEqual({
       x: 100,
       y: 80,
       width: 60,
@@ -365,7 +373,7 @@ describe('a saved box when the worn edges of its take are cut or kept (as-2pnx)'
         [0.6, 0.6],
       ],
     ] as [number, number][][]
-    const moved = spotNow({ spot, of: image }, image, take, undefined, cut)
+    const moved = spotNow({ spot, of: image }, image, { ...take, trim: cut })
     expect(moved).not.toBeNull()
     expect(moved!.spot[0]![0]![0]).toBeCloseTo((0.5 * 400 - 10) / 380, 3)
     const onRim = [
@@ -375,14 +383,14 @@ describe('a saved box when the worn edges of its take are cut or kept (as-2pnx)'
         [0.01, 0.6],
       ],
     ] as [number, number][][]
-    expect(spotNow({ spot: onRim, of: image }, image, take, undefined, cut)).toBeNull()
-    expect(spotNow({ spot: onRim, of: image }, image, take, undefined, null)).not.toBeNull()
+    expect(spotNow({ spot: onRim, of: image }, image, { ...take, trim: cut })).toBeNull()
+    expect(spotNow({ spot: onRim, of: image }, image, take)).not.toBeNull()
   })
 })
 
 describe('effects and the cut of their take (as-2pnx)', () => {
   const size = { width: 320, height: 200 }
-  const take = { width: 400, height: 250, madeFor: size }
+  const take = { width: 400, height: 250, madeFor: size, trim: null }
   const cut = { x: 10, y: 10, width: 380, height: 230 }
   const spot: [number, number][][] = [
     [
@@ -398,14 +406,20 @@ describe('effects and the cut of their take (as-2pnx)', () => {
   it('stamps a spot drawn on the cut picture, and keeps the stamp of one left as it was', () => {
     const drawn = { dust: { on: true, settings: {}, spot } }
     expect(effectsToSave(drawn, {}, {}, size, cut).dust!.cut).toEqual(cut)
-    expect(effectsToSave(drawn, {}, {}, size).dust!.cut).toBeUndefined()
+    expect(effectsToSave(drawn, {}, {}, size, null).dust!.cut).toBeUndefined()
     const stored = { dust: { on: true, settings: {}, spot, of: size, cut } }
     const shown = { dust: { ...stored.dust } }
     expect(effectsToSave(shown, shown, stored, size, cut)).toEqual(stored)
   })
 
+  it('leaves a spot of another take lost on a cut take, and shows it on a whole one', () => {
+    const marked = { dust: { on: true, settings: {}, spot, of: size, anotherTake: true as const } }
+    expect(effectsNow(marked, size, { ...take, trim: cut }, size).dust!.lost).toBe(true)
+    expect(effectsNow(marked, size, take, size).dust!.spot).toEqual(spot)
+  })
+
   it('reads a spot saved on the whole picture through the cut, and stamps what it shows', () => {
-    const now = effectsNow(saved.images.inn.effects, size, take, size, cut).dust!
+    const now = effectsNow(saved.images.inn.effects, size, { ...take, trim: cut }, size).dust!
     expect(now.cut).toEqual(cut)
     expect(now.spot![0]![0]![0]).toBeCloseTo((0.4 * 400 - 10) / 380, 2)
   })
@@ -418,5 +432,53 @@ describe('effects and the cut of their take (as-2pnx)', () => {
       images: { inn: { effects: { dust: { ...saved.images.inn.effects.dust, cut } } } },
     }
     expect(rebaseSpots(same, 'inn', { ...take, trim: cut }, size)).toBe(same)
+  })
+})
+
+describe('an area, a spot and a patch mark on a cut take', () => {
+  const image = { width: 320, height: 200 }
+  // Another shape than the image, so the crop to it matters as well as the cut.
+  const take = { width: 400, height: 300, trim: { x: 20, y: 20, width: 360, height: 260 } }
+
+  it('land on the same thing', () => {
+    const window = gameWindow(take, image)
+    /** The thing, in the take’s own pixels. */
+    const thing = { x: 110, y: 55, width: 180, height: 90 }
+    const on = {
+      x: ((thing.x - window.x) * image.width) / window.width,
+      y: ((thing.y - window.y) * image.height) / window.height,
+      width: (thing.width * image.width) / window.width,
+      height: (thing.height * image.height) / window.height,
+    }
+    // Saved on the picture before its edges were cut, where the thing stands there.
+    const whole = gameWindow({ ...take, trim: null }, image)
+    const before = {
+      x: ((thing.x - whole.x) * image.width) / whole.width,
+      y: ((thing.y - whole.y) * image.height) / whole.height,
+      width: (thing.width * image.width) / whole.width,
+      height: (thing.height * image.height) / whole.height,
+      of: image,
+    }
+    expect(boxNow(before, image, take)).toEqual(on)
+    const corner = (x: number, y: number, size: typeof image): [number, number] => [
+      x / size.width,
+      y / size.height,
+    ]
+    const shape = [
+      corner(before.x, before.y, image),
+      corner(before.x + before.width, before.y, image),
+      corner(before.x + before.width, before.y + before.height, image),
+    ]
+    const moved = spotNow({ spot: [shape], of: image }, image, take)!.spot[0]!
+    expect(moved[0]![0]).toBeCloseTo(on.x / image.width)
+    expect(moved[0]![1]).toBeCloseTo(on.y / image.height)
+    expect(moved[2]![0]).toBeCloseTo((on.x + on.width) / image.width)
+    expect(moved[2]![1]).toBeCloseTo((on.y + on.height) / image.height)
+    expect(markFromArea(on, image, take)).toEqual({
+      x: thing.x - PATCH_FEATHER,
+      y: thing.y - PATCH_FEATHER,
+      width: thing.width + 2 * PATCH_FEATHER,
+      height: thing.height + 2 * PATCH_FEATHER,
+    })
   })
 })
