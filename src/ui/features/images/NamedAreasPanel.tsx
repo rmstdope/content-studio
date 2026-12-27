@@ -1,4 +1,5 @@
 import { useJobOpen } from './ImageJobTabs'
+import { CHOSEN_UNREADABLE } from '../../../core/chosenPicture'
 import { useImageBusy } from './ImageBusy'
 import { GameBox, GameWait, PatchGaps, useGameLook } from './GameLook'
 import { gameWords, patchMarkText, type GameGap, type GameState } from '../../gameLook'
@@ -282,7 +283,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
     ? 'loading'
     : !view
       ? 'gone'
-      : view.pictureGone || unreadable === take?.n
+      : view.chosenLost || unreadable === take?.n
         ? 'gone'
         : take
           ? 'ready'
@@ -769,8 +770,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
           >
             {state === 'unknown' && IMAGE_TAKE_UNKNOWN}
             {state === 'none' && 'Choose a take to mark the areas on it.'}
-            {state === 'gone' &&
-              "The chosen take's picture is missing or cannot be read, so the areas cannot be marked on it."}
+            {state === 'gone' && `${CHOSEN_UNREADABLE}, so the areas cannot be marked on it.`}
           </FitPicture>
         )}
       </div>

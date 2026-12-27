@@ -35,6 +35,8 @@ import { resolveInRoot } from '../core/paths'
 import { defaultPlace, wantedPlace } from '../core/imagePlaces'
 import { readPlaceDisk } from './placeDisk'
 import { readJson, readResource } from './files'
+import { chosenPicture, IMAGE_BOARD_DIR, IMAGE_TAKES_DIR } from './chosenPicture'
+import type { ChosenLost } from '../core/chosenPicture'
 import { lookAhead, saveRims, trimOfTake } from './wornTrim'
 import { isCutKey } from '../core/imageLook'
 import type { CutTakeLook } from '../core/images'
@@ -46,11 +48,7 @@ import { missingUpscaler, UPSCALER_DIR } from './upscaler'
 import { lostFromGame, lostPicture, patchEngineId, shownNow } from './imagePatchGame'
 import { readWithMarks } from './takeEngine'
 
-/** Where an image's takes are cached, one folder per image, `<n>.png` the model's picture and `<n>.game.png` the game's version. */
-export const IMAGE_TAKES_DIR = `${CACHE_DIR}/image-takes`
-
-/** Where an image's board is saved: one file per image (an id is a slug, so a safe file name). */
-export const IMAGE_BOARD_DIR = `${CACHE_DIR}/images`
+export { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR }
 
 /** An image's board, with the takes of it being brought to the look. */
 function readImageBoard(root: string, id: string) {
@@ -96,9 +94,8 @@ export async function readStyleLook(
  * (on the image's `chosen` take) whatever its pictures. A take never brought that needs the upscaler for the listed size is in `waiting`
  * instead, as the weights it needs. One being brought now is in neither, unless the weights it
  * needs are `missing`. `gone` has, for each patch take the game shows whose patch picture is gone,
- * the patch whose picture it is and what the take's game version was brought to. `chosenGone` says
- * of an image whether its chosen take can be rendered again: `gone` when the take is on the board
- * and its picture is not there, `unlisted` when the board has no such take.
+ * the patch whose picture it is and what the take's game version was brought to. `chosenLost` has
+ * the images whose chosen take cannot be rendered again (`chosenPicture`).
  */
 async function readTakeLooks(
   root: string,
@@ -111,9 +108,9 @@ async function readTakeLooks(
   chosenCut: Record<string, number>
   waiting: Record<string, UpscaleFactor[]>
   gone: Record<string, { patch: string; look: string | null }[]>
-  chosenGone: Record<string, 'gone' | 'unlisted'>
+  chosenLost: Record<string, Pick<ChosenLost, 'why'>>
 }> {
-  const chosenGone: Record<string, 'gone' | 'unlisted'> = {}
+  const chosenLost: Record<string, Pick<ChosenLost, 'why'>> = {}
   const gone: Record<string, { patch: string; look: string | null }[]> = {}
   const looks: Record<string, (string | null | CutTakeLook)[]> = {}
   const chosenCut: Record<string, number> = {}
@@ -157,16 +154,21 @@ async function readTakeLooks(
       }
     }
     const entry = chosen.read ? chosen.entries[id] : undefined
-    // A board that cannot be read is Bring all's own failure, not a picture that is missing.
-    if (entry && read !== 'invalid' && !takes.some((t) => t.n === entry.take)) {
-      chosenGone[id] = 'unlisted'
+    // A board that cannot be read is Bring all's own failure, not a take it does not list.
+    if (entry) {
+      const known = read === 'invalid' ? undefined : takes
+      // A lock that names no take names none the board lists.
+      const lost =
+        entry.take !== undefined
+          ? (await chosenPicture(root, id, entry.take, known)).lost
+          : read === 'invalid'
+            ? null
+            : { why: 'unlisted' as const }
+      if (lost) chosenLost[id] = lost
     }
     for (const take of takes) {
       const picture = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.n}.png`)
-      if (!(await Bun.file(picture).exists())) {
-        if (take.n === entry?.take) chosenGone[id] = 'gone'
-        continue
-      }
+      if (!(await Bun.file(picture).exists())) continue
       // A version that is gone counts as never brought, so Bring all makes it again.
       const game = resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take.n}.game.png`)
       const cut = (await trimOfTake(root, id, take)) !== null
@@ -179,7 +181,7 @@ async function readTakeLooks(
       )
     }
   }
-  return { looks, chosenCut, waiting, gone, chosenGone }
+  return { looks, chosenCut, waiting, gone, chosenLost }
 }
 
 /**
@@ -499,7 +501,7 @@ async function summaryNow(
     chosenCut: {},
     waiting: {},
     gone: {},
-    chosenGone: {},
+    chosenLost: {},
   }
   const choices: Awaited<ReturnType<typeof readPatchChoices>> = {
     patchChoices: {},
@@ -558,7 +560,7 @@ async function summaryNow(
     chosenCut: takes.chosenCut,
     takeWaiting: takes.waiting,
     patchPicturesGone: takes.gone,
-    chosenPicturesGone: takes.chosenGone,
+    chosenLost: takes.chosenLost,
     upscalerMissing,
     editsInvalid: edits.styleBroken,
     parts: project.parts,

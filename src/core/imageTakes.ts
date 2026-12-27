@@ -1,4 +1,5 @@
 import type { Chosen } from './lockRead'
+import type { ChosenLost } from './chosenPicture'
 import type { Window } from './imagePixels'
 import { z } from 'zod'
 import type { ImagesSummary } from './images'
@@ -320,11 +321,11 @@ export interface ImageTakesView {
    */
   chosen: Chosen
   /**
-   * The take in the game whose own picture is gone, so it is not listed, while the game still has
-   * its copy (which `…/current` serves). Also told of a picture of a list of no act whose saved
-   * file is gone too (its `place.gone`), where there is no copy to show.
+   * The chosen take whose own picture is lost, so it is not listed, while the game still has its
+   * copy (which `…/current` serves). Also told of a picture of a list of no act whose saved file
+   * is gone too (its `place.gone`), where there is no copy to show.
    */
-  inGameWithoutTake?: number
+  chosenLost?: ChosenLost
 }
 
 /** What is being made for an image, for the act's list. */

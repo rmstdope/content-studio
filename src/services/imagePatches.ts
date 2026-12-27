@@ -1,4 +1,6 @@
 import { keyOnBase, trimOfBoardTake } from './wornTrim'
+import { CHOSEN_UNPATCHABLE } from '../core/chosenPicture'
+import { chosenPicture } from './chosenPicture'
 import { chosenOf } from '../core/lockRead'
 import { rm } from 'node:fs/promises'
 import { timeKeyOfEdit } from '../core/takeTimes'
@@ -367,13 +369,6 @@ export function createImagePatches({
     return { like: { image: now.image, title: now.title, take: now.take! }, bytes }
   }
 
-  /** The image take's picture and size, or null when it is not there or is no picture. */
-  async function takePicture(image: Image, n: number) {
-    const file = `${IMAGE_TAKES_DIR}/${image.id}/${n}.png`
-    const size = await pictureSize(image.root, file)
-    return size && { path: resolveInRoot(image.root, file), ...size }
-  }
-
   /** The size of a picture, read from its header; null when it is not there or is no picture. */
   async function pictureSize(root: string, file: string) {
     try {
@@ -382,6 +377,11 @@ export function createImagePatches({
     } catch {
       return null
     }
+  }
+
+  /** The chosen take's picture and size, or null when it is lost (`chosenPicture`). */
+  async function takePicture(image: Image, n: number) {
+    return (await chosenPicture(image.root, image.id, n)).picture
   }
 
   /** Why takes cannot be made on this computer, or null when they can. */
@@ -568,7 +568,7 @@ export function createImagePatches({
     if (!picture) {
       return {
         ok: false,
-        message: "The chosen take's picture is missing or cannot be read, so it cannot be patched.",
+        message: CHOSEN_UNPATCHABLE,
       }
     }
     if ('count' in request) {
@@ -596,7 +596,7 @@ export function createImagePatches({
     } catch {
       return {
         ok: false,
-        message: "The chosen take's picture is missing or cannot be read, so it cannot be patched.",
+        message: CHOSEN_UNPATCHABLE,
       }
     }
     const base = found.base
@@ -860,7 +860,8 @@ export function createImagePatches({
       if (fresh && !(await pressOf(image).then((p) => !!p && 'running' in p && p.running))) {
         presses.delete(`${projectFile}\0${id}`)
       }
-      const picture = image.base === null ? null : await takePicture(image, image.base)
+      const answer = image.base === null ? null : await chosenPicture(image.root, id, image.base)
+      const picture = answer?.picture ?? null
       const got = await workOf(image)
       if ('ok' in got) return got
       const press = await pressOf(image)
@@ -890,7 +891,7 @@ export function createImagePatches({
         // What the pictures on this take are brought to, so their addresses change with the cut.
         lookKey:
           image.row.look.key && (await keyOnBase(image.root, id, image.base, image.row.look.key)),
-        pictureGone: image.base !== null && picture === null,
+        ...(answer && !picture && answer.lost && { chosenLost: answer.lost }),
         maker: problem === null ? { ok: true } : { ok: false, message: problem },
         models: downloads,
         patches: got.work,
@@ -917,8 +918,7 @@ export function createImagePatches({
       if (!picture) {
         return {
           ok: false,
-          message:
-            "The chosen take's picture is missing or cannot be read, so it cannot be patched.",
+          message: CHOSEN_UNPATCHABLE,
         }
       }
       // A patch goes by its own image: one whose image has no picture gets no takes.

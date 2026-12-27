@@ -118,7 +118,7 @@ async function render({
         game: { width: 400, height: 400 },
         lookError: null,
         lookKey: 'k',
-        pictureGone,
+        ...(pictureGone && { chosenLost: { take: 3, why: 'gone' as const } }),
         maker,
         models,
         patches: work,

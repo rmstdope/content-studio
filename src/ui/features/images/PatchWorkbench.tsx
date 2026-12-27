@@ -1,4 +1,5 @@
 import { useFollowsLooked } from './useFollowsLooked'
+import { CHOSEN_UNPATCHABLE } from '../../../core/chosenPicture'
 import { fieldOwnsKeys, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
 import { useImageBusy } from './ImageBusy'
 import { WholeMarkLink } from './WholeMarkLink'
@@ -359,8 +360,8 @@ export function PatchWorkbench({
         <h3 className="patch-title">{title}</h3>
         {words}
         <span className="muted small">
-          {view.pictureGone
-            ? "The chosen take's picture is missing or cannot be read, so it cannot be patched."
+          {view.chosenLost
+            ? CHOSEN_UNPATCHABLE
             : !view.chosen.known
               ? IMAGE_TAKE_UNKNOWN
               : 'Choose a take of the image first. Patches are painted onto the take the game shows.'}

@@ -548,15 +548,15 @@ describe('choosing', () => {
       if (!v || !('takes' in v)) throw new Error('no view')
       return v
     }
-    expect((await view()).inGameWithoutTake).toBeUndefined()
+    expect((await view()).chosenLost).toBeUndefined()
     rmSync(join(root, 'content-studio/cache/image-takes/inn/2.png'))
     expect(await view()).toMatchObject({
       chosen: { known: true, take: null },
-      inGameWithoutTake: 2,
+      chosenLost: { take: 2, why: 'gone' },
     })
     // With the game's copy gone too, the game shows no take.
     rmSync(join(root, 'web/images/inn.png'))
-    expect((await view()).inGameWithoutTake).toBeUndefined()
+    expect((await view()).chosenLost).toBeUndefined()
   })
 
   it('notes on the board which take was last in the game, choosing and un-choosing', async () => {

@@ -61,7 +61,6 @@ const view = ({
   game: { width: 640, height: 400 },
   lookError: null,
   lookKey: 'k',
-  pictureGone: false,
   remake: { earlier: {}, press: null, failedModels: [] },
   maker: { ok: true },
   models: { 'qwen-edit': 'whole', klein: 'whole' },
@@ -346,7 +345,7 @@ describe('the named areas panel', () => {
     it('says the picture is missing, and keeps the boxes already placed in the list', async () => {
       const box = { x: 10, y: 10, width: 20, height: 20 }
       const { host } = await render([placedAt('a', box)], {
-        answer: view({ take: null, pictureGone: true }),
+        answer: view({ take: null, chosenLost: { take: 3, why: 'gone' } }),
       })
       expect(host.querySelector('.named-area-empty')!.textContent).toBe(
         "The chosen take's picture is missing or cannot be read, so the areas cannot be marked on it.",
@@ -357,7 +356,7 @@ describe('the named areas panel', () => {
 
     it('says why at the top of its box, so a tall picture’s box shows the words unscrolled', async () => {
       const { host } = await render([area('a')], {
-        answer: view({ take: null, pictureGone: true }),
+        answer: view({ take: null, chosenLost: { take: 3, why: 'gone' } }),
         size: { width: 1024, height: 1536 },
       })
       const empty = host.querySelector<HTMLElement>('.named-area-empty')!

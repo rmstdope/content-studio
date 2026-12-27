@@ -7,6 +7,7 @@ import {
   type MissingParts,
 } from '../core/images'
 export type { ActStyleNames }
+import { CHOSEN_UNREADABLE } from '../core/chosenPicture'
 import { listPieces, type Change, type Piece } from '../core/whatChanged'
 import type { OnTopQuestion, SetAsideAsk, SetAsideQuestion } from '../core/imagePatches'
 import { shortTitle } from './format'
@@ -725,8 +726,7 @@ export function areaRowWhy(
 ): string | null {
   if (state === 'unknown') return IMAGE_TAKE_UNKNOWN
   if (state === 'loading') return 'The picture is still loading. Pick an area when it has.'
-  if (state === 'gone')
-    return "The chosen take's picture is missing or cannot be read, so areas cannot be placed on it."
+  if (state === 'gone') return `${CHOSEN_UNREADABLE}, so areas cannot be placed on it.`
   if (state === 'none')
     return 'Choose a take of the image first. Areas are placed on the take the game shows.'
   return null
