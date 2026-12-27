@@ -729,8 +729,8 @@ export function createImageTakes({
         refusalAnswer('bringing the patches to the look failed', (sentence) => sentence),
       )
       if (failure !== null) {
-        const said = typeof failure === 'string' ? failure : failure.message
-        const why = said === 'missing' ? "the take's picture is missing" : said
+        const raw = typeof failure === 'string' ? failure : failure.message
+        const why = raw === 'missing' ? "the take's picture is missing" : raw
         const said = place.patchesSaid ?? ((reason) => `${reason}.`)
         return { ok: false, message: said(why.replace(/\.$/, '')) }
       }
