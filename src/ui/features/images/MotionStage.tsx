@@ -1,4 +1,11 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import type { SpotMark, SpotShape } from '../../../core/images'
 import type { ZoomLook } from '../../../core/zoom'
 import type { MotionModule, MotionScene } from '../../motionModule'
@@ -59,6 +66,16 @@ export function MotionStage({
   onPatchMissing?: (src: string) => void
 }) {
   const picture = useRef<HTMLImageElement>(null)
+  /** The laid patches' pictures on the page, by patch id. */
+  const laid = useRef(new Map<string, HTMLImageElement>())
+  /** How many times a laid patch's picture has loaded: the scene is handed the picture anew each time. */
+  const [patchLoads, setPatchLoads] = useState(0)
+  const order = useRef(layers.patches)
+  order.current = layers.patches
+  /** The laid patches' pictures, in the order they are laid. */
+  const patchPictures = useRef(() =>
+    order.current.flatMap((patch) => laid.current.get(patch.id) ?? []),
+  )
   return (
     <div
       className="movement-zoom"
@@ -86,10 +103,15 @@ export function MotionStage({
       {layers.patches.map((patch) => (
         <img
           key={patch.id}
+          ref={(image) => {
+            if (image) laid.current.set(patch.id, image)
+            else laid.current.delete(patch.id)
+          }}
           className="movement-pic"
           src={patch.src}
           alt={patch.title}
           draggable={false}
+          onLoad={() => setPatchLoads((loads) => loads + 1)}
           onError={() => onPatchMissing?.(patch.src)}
         />
       ))}
@@ -98,6 +120,8 @@ export function MotionStage({
           layers={layers}
           module={module}
           picture={picture}
+          patches={patchPictures.current}
+          laid={`${layers.patches.map((patch) => patch.src).join('\n')}\n${patchLoads}`}
           effects={effects}
           paused={paused}
           running={running}
@@ -116,6 +140,8 @@ function EffectCanvas({
   layers,
   module,
   picture,
+  patches,
+  laid,
   effects,
   paused,
   running,
@@ -124,6 +150,10 @@ function EffectCanvas({
   module: MotionModule
   /** The picture the scene may redraw. */
   picture: RefObject<HTMLImageElement | null>
+  /** The laid patches' pictures now, in order. */
+  patches: () => HTMLImageElement[]
+  /** Which patches are laid and how often one's picture has loaded: a change hands the scene the picture anew. */
+  laid: string
   effects: StageEffect[]
   paused: boolean
   running: boolean
@@ -171,7 +201,7 @@ function EffectCanvas({
     feed.current = () => {
       const image = picture.current
       if (image?.complete && image.naturalWidth > 0) {
-        made.setSource?.(rendererSource(image, layers.size))
+        made.setSource?.(rendererSource(image, layers.size, undefined, patches))
       }
     }
     fit.current()
@@ -218,6 +248,18 @@ function EffectCanvas({
   // The frame loop runs only while the stage is on show and not paused.
   const going = running && !paused
   goingRef.current = going
+
+  // A patch is laid or lifted, or a laid one's picture has loaded: the scene is handed the picture
+  // anew, so a copy it keeps of what it redraws is made again; a paused canvas is painted at once.
+  const firstLaid = useRef(true)
+  useEffect(() => {
+    if (firstLaid.current) {
+      firstLaid.current = false
+      return
+    }
+    feed.current()
+    if (!goingRef.current) paintNow.current()
+  }, [laid])
   useEffect(() => {
     const element = canvas.current
     if (!element || !going) return
