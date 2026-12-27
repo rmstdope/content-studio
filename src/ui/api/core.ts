@@ -14,6 +14,7 @@ import type { SettingsAnswer } from '../../services/settingsView'
 import { type Figures } from '../../core/takeTimes'
 import { useEffect, useRef } from 'react'
 import {
+  ActionFailed,
   STUDIO_STOPPED,
   studioAction,
   StudioStopped,
@@ -36,6 +37,22 @@ export function useStudioMutation<TData = unknown, TVariables = void, TContext =
 }
 
 /**
+ * Throws `ActionFailed` when a failed action's answer names a file: a refused write's own sentence,
+ * or the file and why. An answer that names none is left to the caller.
+ */
+async function throwActionFailed(response: Response): Promise<void> {
+  const body = (await response
+    .clone()
+    .json()
+    .catch(() => null)) as { error?: string | { cause?: unknown; file?: unknown } } | null
+  if (typeof body?.error === 'string') throw new ActionFailed(body.error)
+  const { cause, file } = body?.error ?? {}
+  if (typeof cause === 'string' && typeof file === 'string') {
+    throw new ActionFailed(`${file}: ${cause}`)
+  }
+}
+
+/**
  * `fetch` to the studio, which every request of the page goes through: one that reaches no studio
  * (`fetch` rejects with a TypeError) throws `StudioStopped`, not the browser's words.
  */
@@ -49,6 +66,7 @@ export async function fetchStudio(
   try {
     const response = await fetch(path, init)
     if (action) studioAction()
+    if (action && response.status === 500) await throwActionFailed(response)
     return response
   } catch (error) {
     if (!(error instanceof TypeError)) throw error

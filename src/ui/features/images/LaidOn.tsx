@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { ActionFailed } from '../../studioStopped'
 import type { ImageRow, ImagesAct, ImagesSummary } from '../../../core/images'
 import { useLayOn } from '../../api'
 import {
@@ -162,7 +163,8 @@ export function LayWaiting({ images }: { images: ImagesSummary }) {
     asked.current = signature
     mutate({ old: false })
   }, [signature, mutate])
-  const failed = lay.data && !lay.data.ok && 'message' in lay.data ? lay.data.message : null
+  const refused = lay.data && !lay.data.ok && 'message' in lay.data ? lay.data.message : null
+  const failed = refused ?? (lay.error instanceof ActionFailed ? lay.error.message : null)
   // A failure is only news while something still waits to be written.
   return failed && signature !== null ? (
     <p className="notice notice-err" role="alert">

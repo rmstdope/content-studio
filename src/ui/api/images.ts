@@ -915,6 +915,7 @@ export function useImageEdgesPresses(imageId: string) {
       n: (mutation.state.variables as { n: number } | undefined)?.n,
       pending: mutation.state.status === 'pending',
       answer: mutation.state.data as ImageTakesAnswer | undefined,
+      error: mutation.state.error,
     }),
   })
   return (n: number) => presses.findLast((press) => press.n === n)

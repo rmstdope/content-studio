@@ -323,3 +323,9 @@ describe('the style a take was made from', () => {
     expect(MusicLockSchema.parse(JSON.parse(formatMusicLock(lock)))).toEqual(lock)
   })
 })
+
+describe('a reason that opens with a path (as-xiai)', () => {
+  it('keeps the path as it is written', () => {
+    expect(unchooseFailure(3, 'Assets/music: permission denied')).toContain('Assets/music:')
+  })
+})

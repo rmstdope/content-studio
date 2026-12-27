@@ -1,3 +1,4 @@
+import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { useEffect, useRef, useState } from 'react'
 import { draftOf, fixHeading, toMix, type SceneDraft } from '../../../core/sceneEdit'
 import { expectedFigures, shiftStates, type SceneMeasure } from '../../../core/sceneLoudness'
@@ -281,6 +282,7 @@ export function ScenesPage({
                   saveButton.current?.focus()
                 }}
               />
+              <ActionFailedLine errors={[loudness.error]} />
               <SceneDetail
                 key={scene.id}
                 scene={scene}

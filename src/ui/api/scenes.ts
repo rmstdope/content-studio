@@ -100,5 +100,5 @@ export function useSceneLoudness(partId: string) {
     asking.current = true
     start.mutate(open)
   }
-  return { running, start: press, refused: start.data ?? null }
+  return { running, start: press, refused: start.data ?? null, error: start.error }
 }

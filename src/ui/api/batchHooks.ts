@@ -75,7 +75,7 @@ export class MakeAllRefused extends Error {}
 export function notStartedLine(reason: unknown): string {
   if (reason instanceof MakeAllRefused || reason instanceof StudioStopped) return reason.message
   if (typeof reason === 'string') return reason
-  return 'The takes could not be started. Nothing was made; try again.'
+  return orStudioStopped(reason, 'The takes could not be started. Nothing was made; try again.')
 }
 
 /** The red line when Stop all failed: that the studio is not running, or that the takes go on. */

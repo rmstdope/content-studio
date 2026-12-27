@@ -1,3 +1,4 @@
+import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { useEffect, useRef } from 'react'
 import type { ImageTakeView } from '../../../core/imageTakes'
 import { checkFailedLine, findLine } from '../../../core/takeChecks'
@@ -51,6 +52,7 @@ export function TakeCheckNote({ id, take }: { id: string; take: ImageTakeView })
         >
           Check again
         </button>
+        <ActionFailedLine errors={[again.error]} />
       </div>
     )
   }
@@ -59,21 +61,24 @@ export function TakeCheckNote({ id, take }: { id: string; take: ImageTakeView })
   }
   if (check.waved) {
     return (
-      <p className="faint small take-check">
-        You said this take is fine.{' '}
-        <button
-          type="button"
-          ref={undo}
-          className="patch-back"
-          {...off(wave.isPending && WAIT)}
-          onClick={() => {
-            goTo.current = 'wave'
-            wave.mutate({ n: take.n, waved: false }, { onSettled: clearUnlessDone })
-          }}
-        >
-          Undo
-        </button>
-      </p>
+      <>
+        <p className="faint small take-check">
+          You said this take is fine.{' '}
+          <button
+            type="button"
+            ref={undo}
+            className="patch-back"
+            {...off(wave.isPending && WAIT)}
+            onClick={() => {
+              goTo.current = 'wave'
+              wave.mutate({ n: take.n, waved: false }, { onSettled: clearUnlessDone })
+            }}
+          >
+            Undo
+          </button>
+        </p>
+        <ActionFailedLine errors={[wave.error]} />
+      </>
     )
   }
   return (
@@ -101,6 +106,7 @@ export function TakeCheckNote({ id, take }: { id: string; take: ImageTakeView })
         </button>
         <span className="faint small">The mark goes away for this take.</span>
       </div>
+      <ActionFailedLine errors={[wave.error]} />
     </div>
   )
 }

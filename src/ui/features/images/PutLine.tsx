@@ -1,3 +1,4 @@
+import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { useEffect, useRef } from 'react'
 import {
   cameAlongLine,
@@ -63,6 +64,7 @@ export function PutLine({
           <div className="notice-text">
             <strong>{notPutTitle(row, notPut.n)}</strong>
             <span>{failed}</span>
+            <ActionFailedLine errors={[close.error]} />
           </div>
           <div className="notice-actions">
             <button type="button" className="btn btn-ghost" onClick={() => close.mutate()}>

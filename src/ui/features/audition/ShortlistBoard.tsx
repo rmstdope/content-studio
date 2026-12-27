@@ -1,3 +1,4 @@
+import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { designGroups, quoted } from '../../../core/design'
 import type { AuditionSession } from '../../../core/audition'
@@ -387,6 +388,10 @@ export function ShortlistBoard({
           Stop audition…
         </button>
       </div>
+
+      <ActionFailedLine
+        errors={[sittingActions.end.error, sittingActions.add.error, sittingActions.resume.error]}
+      />
 
       {money && ((paid && sitting) || credits) && (
         // The meters stay at the top as the board scrolls; the taller credits bar below does not.

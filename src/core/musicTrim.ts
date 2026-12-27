@@ -108,7 +108,9 @@ export function trimFailure(
   how: { inGame: boolean; undo: boolean; gameChanged?: boolean },
 ): string {
   const plain = reason.replace(/\.$/, '')
-  const said = plain.charAt(0).toLowerCase() + plain.slice(1)
+  // A reason that opens with a path keeps it as it is written.
+  const path = /^\S*[/.]\S*:/.test(plain)
+  const said = path ? plain : plain.charAt(0).toLowerCase() + plain.slice(1)
   const word = how.undo ? 'untrimmed' : 'trimmed'
   const after = !how.inGame
     ? 'The take is as it was.'

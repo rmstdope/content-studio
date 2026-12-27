@@ -307,6 +307,8 @@ export function unchooseQuestion(take: number, gameFile: string | null): string 
  */
 export function unchooseFailure(take: number, reason: string, gameChanged = false): string {
   const plain = reason.replace(/\.$/, '')
-  const said = plain.charAt(0).toLowerCase() + plain.slice(1)
+  // A reason that opens with a path keeps it as it is written.
+  const path = /^\S*[/.]\S*:/.test(plain)
+  const said = path ? plain : plain.charAt(0).toLowerCase() + plain.slice(1)
   return `Take ${take} could not be un-chosen: ${said}.${gameChanged ? '' : ' Nothing was changed.'}`
 }
