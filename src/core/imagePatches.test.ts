@@ -616,7 +616,9 @@ describe('the patch board and what is asked of it', () => {
 describe('the mark a named area gives a patch', () => {
   const size = { width: 320, height: 200 }
   it('grows the area by the feather on every side', () => {
-    expect(markFromArea({ x: 100, y: 80, width: 50, height: 40 }, size, size)).toEqual({
+    expect(
+      markFromArea({ x: 100, y: 80, width: 50, height: 40 }, size, { ...size, trim: null }),
+    ).toEqual({
       x: 100 - PATCH_FEATHER,
       y: 80 - PATCH_FEATHER,
       width: 50 + 2 * PATCH_FEATHER,
@@ -625,12 +627,14 @@ describe('the mark a named area gives a patch', () => {
   })
   it('is in the same place on a picture written larger than the game’s pixels', () => {
     const box = { x: 600, y: 300, width: 200, height: 100 }
-    const take = { width: 1920, height: 1088 }
+    const take = { width: 1920, height: 1088, trim: null }
     const inGame = markFromArea(box, { width: 1920, height: 1080 }, take)
     expect(markFromArea(box, { width: 3840, height: 2160 }, take)).toEqual(inGame)
   })
   it('stops at the picture’s edges', () => {
-    expect(markFromArea({ x: 0, y: 150, width: 300, height: 50 }, size, size)).toEqual({
+    expect(
+      markFromArea({ x: 0, y: 150, width: 300, height: 50 }, size, { ...size, trim: null }),
+    ).toEqual({
       x: 0,
       y: 150 - PATCH_FEATHER,
       width: 320,
@@ -638,11 +642,14 @@ describe('the mark a named area gives a patch', () => {
     })
   })
   it('is large enough to make even from a very small area', () => {
-    const mark = markFromArea({ x: 100, y: 100, width: 4, height: 4 }, size, size)!
+    const mark = markFromArea({ x: 100, y: 100, width: 4, height: 4 }, size, {
+      ...size,
+      trim: null,
+    })!
     expect(checkPatchArea(mark, size)).toBeNull()
   })
   it('reaches further on a take painted larger than 1024, in step with it', () => {
-    const take = { width: 1920, height: 1200 }
+    const take = { width: 1920, height: 1200, trim: null }
     const margin = (PATCH_FEATHER * 1920) / 1024
     expect(markFromArea({ x: 100, y: 80, width: 50, height: 40 }, size, take)).toEqual({
       x: 600 - margin,
@@ -653,7 +660,11 @@ describe('the mark a named area gives a patch', () => {
   })
   it('scales the area to a take of another size first', () => {
     expect(
-      markFromArea({ x: 10, y: 10, width: 20, height: 20 }, size, { width: 640, height: 400 }),
+      markFromArea({ x: 10, y: 10, width: 20, height: 20 }, size, {
+        width: 640,
+        height: 400,
+        trim: null,
+      }),
     ).toEqual({ x: 0, y: 0, width: 20 * 2 + 20 + PATCH_FEATHER, height: 40 + 20 + PATCH_FEATHER })
   })
 })
@@ -1009,7 +1020,7 @@ describe('remakeCovered', () => {
 
 describe('planRemake', () => {
   const image = { width: 640, height: 400 }
-  const take = { width: 1024, height: 640 }
+  const take = { width: 1024, height: 640, trim: null }
   const mark = { x: 10, y: 10, width: 100, height: 100 }
   const earlier = { x: 200, y: 200, width: 80, height: 80 }
   const base = { title: 'Bread taken', mark: null, tie: null, earlier: null }
@@ -1419,8 +1430,8 @@ describe('a named area’s mark on a take whose worn edges are cut off (as-2pnx)
     const take = { width: 400, height: 250 }
     const trim = { x: 20, y: 10, width: 340, height: 230 }
     const box = { x: 160, y: 100, width: 40, height: 20 }
-    const plain = markFromArea(box, image, take)!
-    const cut = markFromArea(box, image, take, trim)!
+    const plain = markFromArea(box, image, { ...take, trim: null })!
+    const cut = markFromArea(box, image, { ...take, trim })!
     // 160 of 320 is 170 of a 340-wide cut, from 20: 190 of the take, against 200 whole.
     expect(cut.x).toBe(plain.x - 10)
   })
@@ -1433,8 +1444,8 @@ describe('remaking a patch from a named area on a cut take (as-2pnx)', () => {
     const trim = { x: 20, y: 10, width: 340, height: 230 }
     const tie = { box: { x: 160, y: 100, width: 40, height: 20 } } as never
     const candidate = { id: 'p', title: 'P', mark: null, tie, earlier: null }
-    const plain = planRemake([candidate], image, take).make[0]!.area
-    const cut = planRemake([candidate], image, take, trim).make[0]!.area
+    const plain = planRemake([candidate], image, { ...take, trim: null }).make[0]!.area
+    const cut = planRemake([candidate], image, { ...take, trim }).make[0]!.area
     expect(cut.x).toBe(plain.x - 10)
   })
 })

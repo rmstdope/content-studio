@@ -9,15 +9,15 @@ describe('where a marked area falls', () => {
   })
 
   it('moves and scales with the picture the game gets from a take of the same shape', () => {
-    const space = gameSpace({ width: 1024, height: 640 }, { width: 640, height: 400 })
+    const space = gameSpace({ width: 1024, height: 640, trim: null }, { width: 640, height: 400 })
     expect(space).toMatchObject({ width: 640, height: 400 })
     expect(space.place(area)).toEqual({ x: 120, y: 40, width: 200, height: 200 })
   })
 
   it('turns an area drawn on the game’s picture back into one of the model’s', () => {
-    const space = gameSpace({ width: 1024, height: 640 }, { width: 640, height: 400 })
+    const space = gameSpace({ width: 1024, height: 640, trim: null }, { width: 640, height: 400 })
     expect(space.unplace({ x: 120, y: 40, width: 200, height: 200 })).toEqual(area)
-    const square = gameSpace({ width: 1024, height: 640 }, { width: 100, height: 100 })
+    const square = gameSpace({ width: 1024, height: 640, trim: null }, { width: 100, height: 100 })
     expect(square.unplace({ x: 0, y: 0, width: 100, height: 100 })).toEqual({
       x: 192,
       y: 0,
@@ -28,7 +28,7 @@ describe('where a marked area falls', () => {
 
   it('shifts by the edges cut off when the model’s picture has another shape', () => {
     // 1024 × 640 into a square: 192 cut off each side, 640 left across 100 pixels
-    const space = gameSpace({ width: 1024, height: 640 }, { width: 100, height: 100 })
+    const space = gameSpace({ width: 1024, height: 640, trim: null }, { width: 100, height: 100 })
     expect(space.place({ x: 192, y: 0, width: 640, height: 640 })).toEqual({
       x: 0,
       y: 0,
@@ -44,7 +44,7 @@ describe('the game’s picture of a take whose worn edges are cut off (as-2pnx)'
     const take = { width: 400, height: 250 }
     const game = { width: 320, height: 200 }
     const trim = { x: 20, y: 10, width: 360, height: 225 }
-    const space = gameSpace(take, game, trim)
+    const space = gameSpace({ ...take, trim }, game)
     expect(space.place({ x: 20, y: 10, width: 36, height: 22.5 })).toEqual({
       x: 0,
       y: 0,

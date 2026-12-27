@@ -627,7 +627,7 @@ export function createImageTakes({
     const size = take === undefined ? undefined : await takeSizeOf(root, row.id, take, inGame)
     if (!size) return row.effects
     const { edits } = await readImageEdits(root)
-    return effectsNow(edits.images[row.id]?.effects ?? {}, row, size, size.madeFor, size.trim)
+    return effectsNow(edits.images[row.id]?.effects ?? {}, row, size, size.madeFor)
   }
 
   /** The image whose chosen picture is saved as `file`, when it is not `id`'s own. */

@@ -90,7 +90,7 @@ type ViewOver = Partial<Omit<ImagePatchesView, 'chosen'>> & {
 const view = (
   patches: PatchWorkView[],
   {
-    take = { n: 3, width: 1024, height: 576, cropped: false },
+    take = { n: 3, width: 1024, height: 576, cropped: false, trim: null },
     lockUnread = false,
     ...over
   }: ViewOver = {},
@@ -1187,7 +1187,7 @@ describe('marking the whole picture on a patch (as-bt1m.2)', () => {
   it('never warns that it is too small', async () => {
     const { host } = await render([patchRow('a')], () =>
       view([work('a')], {
-        take: { n: 3, width: 40, height: 600, cropped: false },
+        take: { n: 3, width: 40, height: 600, cropped: false, trim: null },
         game: { width: 40, height: 600 },
       }),
     )
@@ -1353,6 +1353,18 @@ describe('a patch tied to a named area', () => {
     expect(text(host)).not.toContain(HINT)
     expect(isOff(button(host, 'Make 2 takes')!)).toBe(false)
     expect(button(host, 'Back to “Bucket”')).toBeUndefined()
+  })
+
+  it('measures the mark on the picture the game gets from a cut take (as-8svs)', async () => {
+    const trim = { x: 20, y: 20, width: 900, height: 540 }
+    const take = { n: 3, width: 1024, height: 576, cropped: false, trim }
+    const { host, sent } = await render(tied(), () => view([work('a')], { take }), undefined, {
+      areas: [bucket],
+    })
+    await open(host)
+    await act(async () => button(host, 'Make 2 takes')!.click())
+    // The 900 × 506 of the cut in the image's shape, from (20, 37), with the feather round it.
+    expect(sent[0]!.body).toMatchObject({ area: { x: 84, y: 101, width: 224, height: 180 } })
   })
 
   it('makes takes of the grown mark', async () => {
@@ -1595,7 +1607,7 @@ describe('what the game gets', () => {
       one(
         {},
         {
-          take: { n: 3, width: 1024, height: 640, cropped: true },
+          take: { n: 3, width: 1024, height: 640, cropped: true, trim: null },
           game: { width: 640, height: 400 },
         },
       ),
@@ -1631,7 +1643,7 @@ describe('what the game gets', () => {
       one(
         {},
         {
-          take: { n: 3, width: 1024, height: 576, cropped: true },
+          take: { n: 3, width: 1024, height: 576, cropped: true, trim: null },
           game: { width: 640, height: 400 },
         },
       ),
@@ -2114,7 +2126,7 @@ describe('the three parts of an open patch', () => {
     it(`draws ${what} at the size Fine-tune and Named areas draw it (as-5068)`, async () => {
       const { host } = await render([patchRow('a')], () =>
         view([work('a', { takes: [takeOf(1)] })], {
-          take: { n: 3, width, height, cropped: false },
+          take: { n: 3, width, height, cropped: false, trim: null },
           game,
         }),
       )
@@ -2132,7 +2144,7 @@ describe('the three parts of an open patch', () => {
     it(`shows ${what} in the game’s shape, with no measured frame (as-uucl.3)`, async () => {
       const { host } = await render([patchRow('a')], () =>
         view([work('a', { takes: [takeOf(1), takeOf(2, { chosen: true })] })], {
-          take: { n: 3, ...size, cropped: false },
+          take: { n: 3, ...size, cropped: false, trim: null },
           game: { width: 320, height: 200 },
         }),
       )
@@ -2146,7 +2158,7 @@ describe('the three parts of an open patch', () => {
   it('shows the game’s shape, or the take’s once What the game gets is unticked, as wide either way (as-fuaz)', async () => {
     const { host } = await render([patchRow('a')], () =>
       view([work('a', { takes: [takeOf(1)] })], {
-        take: { n: 3, width: 816, height: 1024, cropped: true },
+        take: { n: 3, width: 816, height: 1024, cropped: true, trim: null },
         game: { width: 160, height: 200 },
       }),
     )
@@ -2166,7 +2178,7 @@ describe('the three parts of an open patch', () => {
   it('gives the placeholder the box the picture will take (as-uucl.3)', async () => {
     const { host } = await render([patchRow('a')], () =>
       view([work('a', { takes: [takeOf(1, { look: 'bringing' })] })], {
-        take: { n: 3, width: 1024, height: 640, cropped: false },
+        take: { n: 3, width: 1024, height: 640, cropped: false, trim: null },
         game: { width: 320, height: 200 },
       }),
     )
@@ -3031,7 +3043,7 @@ describe('a patch that is to look like another image', () => {
       await settle()
     }
     expect(text(host)).toContain('Choose a take of the image first.')
-    await answers({ n: 3, width: 1024, height: 576, cropped: false })
+    await answers({ n: 3, width: 1024, height: 576, cropped: false, trim: null })
     expect(thumbs(host)).toHaveLength(1)
     await answers(null)
     expect(text(host)).toContain('Choose a take of the image first.')

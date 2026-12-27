@@ -1,8 +1,15 @@
 import type { Change } from './whatChanged'
 import { z } from 'zod'
 import { PatchLikeRefSchema, type PatchLikeRef } from './imagePatchLike'
-import { areaSpace, boxNow, MIN_AREA_SIZE, sameWindow as sameCut, spotNow } from './areaSpace'
-import type { Window } from './imagePixels'
+import {
+  areaSpace,
+  boxNow,
+  MIN_AREA_SIZE,
+  sameWindow as sameCut,
+  savedHere,
+  spotNow,
+} from './areaSpace'
+import type { CutPicture, Window } from './imagePixels'
 import type { LookSize } from './imageLook'
 import {
   DiscAskSchema,
@@ -505,21 +512,19 @@ export type RowEffects = Record<string, z.infer<typeof EffectEditSchema> & { los
 export function effectsNow(
   effects: SavedEffects,
   image: LookSize,
-  take?: LookSize,
+  take?: CutPicture,
   madeFor?: LookSize,
-  now?: Window | null,
 ): RowEffects {
+  const now = take?.trim
   return Object.fromEntries(
     Object.entries(effects).map(([type, effect]) => {
       const { spot, mark, of, cut, anotherTake, ...rest } = effect
       if (!spot) return [type, effect]
-      const moved = spotNow(
-        { spot, mark, of, cut },
-        image,
-        anotherTake ? undefined : take,
-        madeFor,
-        now,
-      )
+      // A spot of another take is judged on the listed size alone, and never fits a cut picture.
+      const moved =
+        anotherTake && now
+          ? null
+          : spotNow({ spot, mark, of, cut }, image, anotherTake ? undefined : take, madeFor)
       return [
         type,
         moved
@@ -541,7 +546,7 @@ export function effectsToSave(
   shown: RowEffects,
   stored: SavedEffects,
   size: LookSize,
-  cut?: Window | null,
+  cut: Window | null,
 ): SavedEffects {
   return Object.fromEntries(
     Object.entries(sent).map(([type, effect]) => {
@@ -1083,7 +1088,6 @@ export function rebaseSpots(
   const effects = edits.images[id]?.effects
   if (!effects) return edits
   const space = areaSpace(size)
-  const same = (a: LookSize) => a.width === space.width && a.height === space.height
   let changed = false
   const rebased = Object.fromEntries(
     Object.entries(effects).map(([type, effect]) => {
@@ -1092,12 +1096,12 @@ export function rebaseSpots(
       if (
         !spot ||
         effect.anotherTake ||
-        (of && same(of) && !cutChanged) ||
-        (!of && !same(areaSpace(take.madeFor)) && !cutChanged)
+        (of && savedHere(of, space, effect.cut, take.trim)) ||
+        (!of && !cutChanged && !savedHere(areaSpace(take.madeFor), space, effect.cut, take.trim))
       ) {
         return [type, effect]
       }
-      const now = spotNow({ spot, mark, of, cut: effect.cut }, size, take, take.madeFor, take.trim)
+      const now = spotNow({ spot, mark, of, cut: effect.cut }, size, take, take.madeFor)
       changed = true
       const { cut: _was, ...bare } = effect
       return [
@@ -1864,12 +1868,8 @@ export interface ImagesInput {
 }
 
 /** A take's own picture size, and the listed size it was made for. */
-export interface TakeSize {
-  width: number
-  height: number
+export interface TakeSize extends CutPicture {
   madeFor: { width: number; height: number }
-  /** The part of its picture the game's version is cut from when its worn edges are cut off; absent or null when they are not. */
-  trim?: Window | null
 }
 
 /** A list of no act's shared folder and the lines of what cannot be saved. */
@@ -2167,13 +2167,7 @@ export function summarizeImages(input: ImagesInput): {
         const onPicture = (saved: StoredAreaBox, n: number | null) => {
           const size = n === null ? undefined : input.takeSizes?.[image.id]?.[n]
           // With no board here, the lock still says what the take in the game was made for.
-          return boxNow(
-            saved,
-            image,
-            size,
-            size?.madeFor ?? (n === take ? made : undefined),
-            size?.trim,
-          )
+          return boxNow(saved, image, size, size?.madeFor ?? (n === take ? made : undefined))
         }
         let gone = false
         for (const [key, byArea] of Object.entries(own?.takeAreas ?? {})) {
@@ -2201,7 +2195,7 @@ export function summarizeImages(input: ImagesInput): {
           !box &&
           !!saved &&
           !!takeSize?.trim &&
-          boxNow(saved, image, takeSize, takeSize.madeFor, saved.cut ?? null) !== null
+          boxNow(saved, image, { ...takeSize, trim: saved.cut ?? null }, takeSize.madeFor) !== null
         return {
           ...area,
           ...(onCutEdge && { onCutEdge: true as const }),
@@ -2221,7 +2215,6 @@ export function summarizeImages(input: ImagesInput): {
         image,
         input.takeSizes?.[image.id]?.[made?.take ?? -1],
         input.takeSizes?.[image.id]?.[made?.take ?? -1]?.madeFor ?? made,
-        input.takeSizes?.[image.id]?.[made?.take ?? -1]?.trim,
       ),
       cut: input.takeSizes?.[image.id]?.[made?.take ?? -1]?.trim ?? null,
       zoom: own?.zoom,

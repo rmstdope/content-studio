@@ -3,7 +3,7 @@ import type { ImageTakeView } from '../../../core/imageTakes'
 import { useImageEdgesPresses, useSetImageEdges } from '../../api'
 import { edgesButton, edgesCaption, refusal } from '../../imagesText'
 import { off } from '../../off'
-import { gameWindow } from '../../patchGameSpace'
+import { gameWindow } from '../../../core/imagePixels'
 import type { Showing } from './TakePicture'
 
 /** What the button does while the game's version is made again. */
@@ -108,7 +108,7 @@ export function GameEdge({
   children: React.ReactNode
 }) {
   if (take.edges?.state !== 'cut') return <>{children}</>
-  const w = gameWindow(take, game, take.edges.window)
+  const w = gameWindow({ ...take, trim: take.edges.window }, game)
   const pct = (n: number, of: number) => `${(n / of) * 100}%`
   return (
     <div className="image-edge-frame" style={{ maxWidth: take.width }}>

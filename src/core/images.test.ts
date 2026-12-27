@@ -2397,7 +2397,7 @@ describe('the effects to save, over what the edits keep', () => {
 
   it('keeps a spot sent back as it was shown as it was saved', () => {
     const sent = { embers: { ...embers, on: false, spot: triangle(0.65), of: tall } }
-    expect(effectsToSave(sent, shown, stored, tall)).toEqual({
+    expect(effectsToSave(sent, shown, stored, tall, null)).toEqual({
       embers: { ...stored.embers, on: false },
     })
   })
@@ -2409,6 +2409,7 @@ describe('the effects to save, over what the edits keep', () => {
         shown,
         stored,
         tall,
+        null,
       ).embers!.of
     expect(save(low)).toEqual(low)
     expect(save()).toEqual(tall)
@@ -2416,8 +2417,8 @@ describe('the effects to save, over what the edits keep', () => {
 
   it('keeps the size of a spot from a page not yet told of the new one', () => {
     const lost = { embers: { ...embers, lost: true as const } }
-    expect(effectsToSave(stored, lost, stored, tall)).toEqual(stored)
-    expect(effectsToSave(stored, shown, stored, tall)).toEqual(stored)
+    expect(effectsToSave(stored, lost, stored, tall, null)).toEqual(stored)
+    expect(effectsToSave(stored, shown, stored, tall, null)).toEqual(stored)
   })
 })
 
