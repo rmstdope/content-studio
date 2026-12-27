@@ -240,6 +240,7 @@ describe('checking takes', () => {
     })
     const first = await reopened.view(file, 'inn')
     expect(first && 'takes' in first && first.takes[0]!.check).toEqual({ state: 'waiting' })
+    expect(first && 'takes' in first && first.busy).toBe(true)
     for (let i = 0; i < 200; i++) {
       const view = await reopened.view(file, 'inn')
       if (view && 'takes' in view && view.takes[0]!.check?.state === 'found') break

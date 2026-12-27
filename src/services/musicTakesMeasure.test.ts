@@ -175,6 +175,7 @@ describe('measuring the takes of a track', () => {
     const later = setup(meter, first.root)
     const view = await later.view('hall')
     expect(view.takes.map((t) => t.measure?.state)).toEqual(['waiting', 'waiting', 'waiting'])
+    expect(view.busy).toBe(true)
     const done = await later.settled('hall')
     expect(done.takes.map((t) => t.measure?.state)).toEqual(['measured', 'measured', 'measured'])
     expect(paths).toHaveLength(3)
