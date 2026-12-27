@@ -61,10 +61,7 @@ async function syncNow(
   const config = project.images
   if (!config) return { ok: true }
   const problems: Problem[] = []
-  // A manifest that cannot be read is answered in words, after a refresh or a choice that is done.
-  const read = await readResource(root, config.manifest, ImageManifestSchema, problems).catch(
-    () => 'invalid' as const,
-  )
+  const read = await readResource(root, config.manifest, ImageManifestSchema, problems)
   if (read === 'invalid') {
     return {
       ok: false,

@@ -1,4 +1,7 @@
 import { basename, dirname } from 'node:path'
+import { resolveInRoot } from '../../core/paths'
+import { assertReadable } from '../../services/files'
+import { SPENDING_FILE } from '../../services/spending'
 import { characterVoice, setPronunciations } from '../../services/auditions'
 import { providerOf, VOICE_ID } from '../../core/voices'
 import { type ElevenLabsClient } from '../../services/elevenlabs'
@@ -593,6 +596,8 @@ export function narrationRoutes(c: RouteContext) {
     },
     '/api/spending': {
       GET: guard(async () => {
+        // Said as a record that could not be read, not as a damaged one (as-5ior).
+        await assertReadable(resolveInRoot(dirname(projectFile), SPENDING_FILE))
         const [project, { running, saved }] = await Promise.all([
           loadProject(projectFile),
           spendLog.read(),

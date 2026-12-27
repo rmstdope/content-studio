@@ -55,7 +55,13 @@ import { createTakeChecks } from './takeChecks'
 import type { EffectMatcher } from './effectMatcher'
 import { matchOf, takesMade } from '../core/effectMatch'
 import { createTakeEngine, takePath, type BoardAccess, type TakeEntry } from './takeEngine'
-import { assertFolderReadable, refusalAnswer, refusalSentence, writeOrRefuse } from './files'
+import {
+  assertFolderReadable,
+  assertReadable,
+  refusalAnswer,
+  refusalSentence,
+  writeOrRefuse,
+} from './files'
 import type { CommitResult } from './musicClips'
 import { createSerial, type Serial } from './serial'
 import { MAKE_ALL_TAKES, type EffectBatch } from '../core/effectsMakeAll'
@@ -671,6 +677,7 @@ export function createEffectTakes({
       const found = await resolve(projectFile, id)
       if (!found || !('inputs' in found)) return found
       const { root, folder } = found
+      await assertReadable(resolveInRoot(root, boardFile(found.id)))
       // A save is over, the model's failure cleared included, before the take it put on the board
       // can be seen.
       const read = await engine.read(projectFile, id, accessOf(found))

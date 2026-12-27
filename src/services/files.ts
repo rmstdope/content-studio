@@ -20,11 +20,7 @@ import { orderLockEntry } from '../core/resources'
 export type JsonRead =
   { status: 'ok'; value: unknown } | { status: 'missing' } | { status: 'invalid'; message: string }
 
-/**
- * A JSON file's value; 'missing' if there is no file, 'invalid' with a message if it is not JSON.
- * A file there is no permission to read throws: it is not damaged, and is said as one that could
- * not be read (as-5ior).
- */
+/** A JSON file's value; 'missing' if there is no file, 'invalid' with a message if it is not JSON. */
 export async function readJson(file: string): Promise<JsonRead> {
   let text: string
   try {
@@ -32,12 +28,7 @@ export async function readJson(file: string): Promise<JsonRead> {
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT') return { status: 'missing' }
-    if (code === 'EACCES' || code === 'EPERM') {
-      // Where the folder is what cannot be read, it is the one named.
-      await assertFolderReadable(dirname(file))
-      throw error
-    }
-    // Something else than a file where one should be is a problem to show.
+    // A file that is there but cannot be read (a folder, no permission) is a problem to show.
     return { status: 'invalid', message: `could not be read (${code ?? (error as Error).message})` }
   }
   try {
@@ -88,6 +79,21 @@ export async function listFiles(folder: string): Promise<Set<string>> {
  */
 export async function assertFolderReadable(folder: string): Promise<void> {
   await listFiles(folder)
+}
+
+/**
+ * Throws when a file that is there may not be read, so that a page can say it could not be read
+ * where `readJson` would call it a problem of the file (as-5ior). Where its folder is what cannot
+ * be read, that is named. A file that is not there is fine.
+ */
+export async function assertReadable(file: string): Promise<void> {
+  try {
+    await access(file, constants.R_OK)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    await assertFolderReadable(dirname(file))
+    throw error
+  }
 }
 
 /** What a failed write's error code means, in words a user can act on. */

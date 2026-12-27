@@ -70,6 +70,11 @@ const NEVER_MEET_THEM = [
   '/api/images/take-times',
   // The sample is no git repository, which is what the page says first.
   '/api/changes',
+  // A checklist and notices, which say what they can and stay quiet about the rest.
+  '/api/setup',
+  '/api/elevenlabs/voices/freeable',
+  '/api/images/notices',
+  '/api/effects/models',
   '/api/music/model-state',
 ]
 
@@ -115,6 +120,7 @@ const ONE_PAGE: [string, string][] = [
   ['content-studio/cache/image-takes', '/api/images/silver-stag-inn/takes'],
   ['content-studio/cache/images/silver-stag-inn.json', '/api/images/silver-stag-inn/takes'],
   ['content-studio/cache/image-fine-tunes', '/api/images/silver-stag-inn/fine-tunes'],
+  ['content-studio/cache/image-patches', '/api/images/silver-stag-inn/patches'],
 ]
 
 describe('a file only one page reads', () => {
@@ -139,6 +145,48 @@ describe('a file only one page reads', () => {
     } finally {
       chmodSync(full, 0o755)
       rmSync(full, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('a cached file that the whole project reads', () => {
+  const own = sample()
+  afterAll(() => own.server.stop(true))
+  const take = () =>
+    fetch(new URL('/api/take-fade', own.server.url), {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', origin: own.server.url.origin },
+      body: JSON.stringify({ seconds: 0.2 }),
+    })
+
+  it.each(['content-studio/cache/settings.json', 'content-studio/cache/worn-rims.json'])(
+    '%s that cannot be read leaves the project open, and nothing is kept once it can be',
+    async (file) => {
+      const full = join(own.root, file)
+      mkdirSync(dirname(full), { recursive: true })
+      writeFileSync(full, '{}')
+      chmodSync(full, 0o000)
+      try {
+        expect((await fetch(new URL('/api/project', own.server.url))).status).toBe(200)
+      } finally {
+        chmodSync(full, 0o644)
+      }
+      expect((await fetch(new URL('/api/project', own.server.url))).status).toBe(200)
+      rmSync(full)
+    },
+  )
+
+  it('leaves a save saying its reason', async () => {
+    const full = join(own.root, 'content-studio/cache/settings.json')
+    mkdirSync(dirname(full), { recursive: true })
+    writeFileSync(full, '{}')
+    chmodSync(full, 0o000)
+    try {
+      const response = await take()
+      expect(response.status).toBe(409)
+      expect(await response.text()).toContain('could not be read (EACCES)')
+    } finally {
+      chmodSync(full, 0o644)
     }
   })
 })

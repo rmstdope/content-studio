@@ -78,6 +78,7 @@ import {
   writeOrRefuse,
   writeTogether,
   assertFolderReadable,
+  assertReadable,
 } from './files'
 import { gpuQueue, holdGpu, GPU } from './gpu'
 import type { MusicGenerator } from './music'
@@ -847,6 +848,7 @@ export function createMusicTakes({
       const found = await resolve(projectFile, id)
       if (!found || !('inputs' in found)) return found
       const { root, inputs, folder } = found
+      await assertReadable(resolveInRoot(root, found.board))
       const read = await engine.read(projectFile, id, accessOf(found))
       if ('ok' in read) return read
       const { board, entries } = read

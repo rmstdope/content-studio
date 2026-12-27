@@ -82,6 +82,7 @@ import { IMAGES_LOCK_FILE, type Problem } from '../core/project'
 import { unshownPatches, type PatchBoard } from '../core/imagePatches'
 import {
   assertFolderReadable,
+  assertReadable,
   readResource,
   refusalAnswer,
   writeOrRefuse,
@@ -1528,6 +1529,7 @@ export function createImageTakes({
       if (!found || !('row' in found)) return found
       // Asked before the board is read: a run that ends meanwhile shows at the next read.
       const queued = queuedForLook(found.projectFile, id)
+      await assertReadable(resolveInRoot(found.root, found.board))
       const read = await engine.read(found.projectFile, id, accessOf(found))
       if ('ok' in read) return read
       const { board, entries, marked } = read

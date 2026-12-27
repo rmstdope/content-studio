@@ -41,9 +41,9 @@ import {
   scaleArea,
 } from '../core/imagePatches'
 import { ImageLockSchema, type PatchRow } from '../core/images'
-import { IMAGES_LOCK_FILE } from '../core/project'
+import { CACHE_DIR, IMAGES_LOCK_FILE } from '../core/project'
 import { resolveInRoot } from '../core/paths'
-import { readResource, refusalAnswer, writeOrRefuse } from './files'
+import { assertFolderReadable, readResource, refusalAnswer, writeOrRefuse } from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
 import {
@@ -859,6 +859,9 @@ export function createImagePatches({
       }
       const answer = image.base === null ? null : await chosenPicture(image.root, id, image.base)
       const picture = answer?.picture ?? null
+      await assertFolderReadable(
+        resolveInRoot(image.root, `${CACHE_DIR}/image-patches/${image.id}`),
+      )
       const got = await workOf(image)
       if ('ok' in got) return got
       const press = await pressOf(image)

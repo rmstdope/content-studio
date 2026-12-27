@@ -36,7 +36,7 @@ import { takeSize } from '../core/imageTakes'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, type Problem } from '../core/project'
 import { timeKeyOfEdit } from '../core/takeTimes'
-import { readResource, refusalAnswer, writeOrRefuse } from './files'
+import { assertReadable, readResource, refusalAnswer, writeOrRefuse } from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import { IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
 import { chosenPicture } from './chosenPicture'
@@ -501,6 +501,7 @@ export function createImageFineTunes({
       const used = uses.used.get(key)
       const image = await resolve(projectFile, id)
       if (!image || 'ok' in image) return image
+      await assertReadable(resolveInRoot(image.root, image.board))
       const read = await engine.read(
         image.projectFile,
         image.id,
