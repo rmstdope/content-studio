@@ -1,0 +1,989 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Which mark shows the selected take, everywhere? · One way of showing which take is selected
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .w {
+        background: #10121a;
+        color: #eceef3;
+        font:
+          14px Geist,
+          system-ui,
+          sans-serif;
+        padding: 18px;
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      .w * {
+        box-sizing: border-box;
+      }
+      .w h3 {
+        margin: 0 0 4px;
+        font-size: 15px;
+      }
+      .w p {
+        margin: 0 0 8px;
+        color: #a9b0bd;
+        font-size: 13px;
+      }
+      .w .strip {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 4px;
+        margin: 0 -4px;
+      }
+      .w .t {
+        flex: none;
+        width: 140px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 4px;
+        border: 1px solid rgb(255 255 255/7%);
+        border-radius: 8px;
+        font-size: 12px;
+        color: #c7ccd6;
+      }
+      .w .p {
+        width: 176px;
+        padding: 5px;
+        background: #191c24;
+        border-radius: 9px;
+      }
+      .w .t svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 4px;
+      }
+      .w .l {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .w .l span:first-child {
+        flex: 1;
+      }
+      .w .chip {
+        flex: none;
+        font-size: 11.5px;
+        padding: 2px 9px;
+        border-radius: 99px;
+        background: #10291f;
+        color: #5be3ae;
+      }
+      .w .chip.q {
+        background: rgb(255 255 255/6%);
+        color: #a9b0bd;
+      }
+      .w .chip.n {
+        background: #2a1b12;
+        color: #ff9a6b;
+        border: 1px solid #5a3218;
+      }
+      .w .f {
+        color: #8a91a0;
+        font-size: 12px;
+      }
+      .w .chosen {
+        border-color: #3ddc97;
+        box-shadow: 0 0 0 1px #3ddc97;
+      }
+      .w .rows {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-width: 220px;
+        padding: 4px;
+        margin: -4px;
+      }
+      .w .r {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        padding: 8px 10px;
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/7%);
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .w .r .chip {
+        align-self: flex-start;
+      }
+      .w .r i {
+        font:
+          12px 'Geist Mono',
+          ui-monospace,
+          monospace;
+        color: #a9b0bd;
+      }
+      .w .pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .w .k {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/7%);
+        border-radius: 99px;
+        font-size: 14px;
+      }
+      .w .k:before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 3px;
+        background: #8a91a0;
+      }
+      .w .k.d:before {
+        background: #3ddc97;
+      }
+      .w .key {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px 26px;
+      }
+      .w .key > div {
+        width: 150px;
+      }
+      .w .key .cap {
+        margin: 8px 0 0;
+        font-size: 13px;
+        color: #eceef3;
+      }
+      .w .cols {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px 40px;
+      }
+      .w .cols > div {
+        min-width: 0;
+        flex: 0 1 240px;
+      }
+      .w .tint.sel {
+        border-color: #ff6b2c;
+        background: #2a1b12;
+      }
+      .w .tint.kb {
+        outline: 2px solid #ff6b2c;
+        outline-offset: -2px;
+      }
+      .w .ring.sel {
+        outline: 2px solid #ff6b2c;
+        outline-offset: 1px;
+      }
+      .w .ring.kb {
+        outline: 2px solid #ff6b2c;
+        outline-offset: 2px;
+      }
+      .w .both.sel {
+        outline: 2px solid #ff6b2c;
+        outline-offset: 1px;
+        background: #2a1b12;
+      }
+      .w .both.kb {
+        outline: 2px solid #ff6b2c;
+        outline-offset: 2px;
+      }
+      .w .thin.sel {
+        border-color: #ff6b2c;
+      }
+      .w .thin.kb {
+        outline: 2px solid #ff6b2c;
+        outline-offset: -2px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">One way of showing which take is selected</div>
+        <h1 class="ux-heading">Which mark shows the selected take, everywhere?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Tinted card, thin border<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Ring round the card
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="C"
+            id="ux-tab-C"
+            aria-controls="ux-panel-C"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            C — Ring and tint
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Tinted card, thin border<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">quieter than today&#39;s ring on Patches and Fine-tune</p>
+          <p class="ux-why">
+            Recommended: selected and &quot;keyboard is here&quot; always look different, and
+            nothing is drawn outside the card, so nothing can be cut off
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div>
+              <h3>How to read it</h3>
+              <div class="key">
+                <div>
+                  <div class="t tint sel">
+                    <svg viewBox="0 0 140 84" aria-hidden="true">
+                      <rect width="140" height="84" fill="#2b3a67" />
+                      <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                      <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                      <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                      <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                    </svg>
+                    <div class="l"><span>Take 2</span></div>
+                  </div>
+                  <p class="cap">Selected</p>
+                </div>
+                <div>
+                  <div class="t tint sel kb">
+                    <svg viewBox="0 0 140 84" aria-hidden="true">
+                      <rect width="140" height="84" fill="#2b3a67" />
+                      <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                      <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                      <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                      <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                    </svg>
+                    <div class="l"><span>Take 2</span></div>
+                  </div>
+                  <p class="cap">Selected, and the keyboard is on it</p>
+                </div>
+                <div>
+                  <div class="t tint kb">
+                    <svg viewBox="0 0 140 84" aria-hidden="true">
+                      <rect width="140" height="84" fill="#4a2f5c" />
+                      <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                      <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                      <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                      <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                    </svg>
+                    <div class="l"><span>Take 3</span></div>
+                  </div>
+                  <p class="cap">Not selected, but the keyboard is on it</p>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>Make</h3>
+              <p>Take 1 is the chosen one, green as today. Take 2 is compared with it.</p>
+              <div class="strip">
+                <div class="t chosen">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#1f4d5c" />
+                    <circle cx="70" cy="24" r="10" fill="#ffe3b0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#3b3a24" />
+                    <rect x="70" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M66 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 1</span><span class="chip">Chosen</span></div>
+                </div>
+                <div class="t tint sel">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#2b3a67" />
+                    <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                    <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 2</span></div>
+                </div>
+                <div class="t tint">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#4a2f5c" />
+                    <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                    <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 3</span><span class="chip n">new</span></div>
+                </div>
+                <div class="t tint">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#5c3340" />
+                    <circle cx="112" cy="24" r="10" fill="#ffc56b" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2a2433" />
+                    <rect x="76" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M72 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 4</span></div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>Patches</h3>
+              <p>The selected take first in the strip, where the edge is closest.</p>
+              <div class="strip">
+                <div class="t p tint sel">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#2b3a67" />
+                    <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                    <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 1</span><span class="chip">Chosen</span></div>
+                  <span class="f">GPT Image</span>
+                </div>
+                <div class="t p tint">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#4a2f5c" />
+                    <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                    <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 2</span></div>
+                  <span class="f">GPT Image</span>
+                </div>
+                <div class="t p tint">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#1f4d5c" />
+                    <circle cx="70" cy="24" r="10" fill="#ffe3b0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#3b3a24" />
+                    <rect x="70" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M66 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 3</span><span class="chip n">new</span></div>
+                  <span class="f">GPT Image</span>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>Fine-tune</h3>
+              <p>After stepping with the arrow keys: selected, and the keyboard is on it.</p>
+              <div class="strip">
+                <div class="t p tint">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#1f4d5c" />
+                    <circle cx="70" cy="24" r="10" fill="#ffe3b0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#3b3a24" />
+                    <rect x="70" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M66 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Fine-tune 1</span></div>
+                </div>
+                <div class="t p tint sel kb">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#5c3340" />
+                    <circle cx="112" cy="24" r="10" fill="#ffc56b" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2a2433" />
+                    <rect x="76" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M72 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Fine-tune 2</span><span class="chip n">new</span></div>
+                </div>
+                <div class="t p tint">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#4a2f5c" />
+                    <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                    <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Fine-tune 3</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Ring round the card</h2>
+          <p class="ux-cost">
+            when the keyboard is on another take, two takes wear almost the same ring
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div>
+              <h3>How to read it</h3>
+              <div class="key">
+                <div>
+                  <div class="t ring sel">
+                    <svg viewBox="0 0 140 84" aria-hidden="true">
+                      <rect width="140" height="84" fill="#2b3a67" />
+                      <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                      <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                      <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                      <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                    </svg>
+                    <div class="l"><span>Take 2</span></div>
+                  </div>
+                  <p class="cap">Selected</p>
+                </div>
+                <div>
+                  <div class="t ring sel kb">
+                    <svg viewBox="0 0 140 84" aria-hidden="true">
+                      <rect width="140" height="84" fill="#2b3a67" />
+                      <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                      <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                      <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                      <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                    </svg>
+                    <div class="l"><span>Take 2</span></div>
+                  </div>
+                  <p class="cap">Selected, and the keyboard is on it</p>
+                </div>
+                <div>
+                  <div class="t ring kb">
+                    <svg viewBox="0 0 140 84" aria-hidden="true">
+                      <rect width="140" height="84" fill="#4a2f5c" />
+                      <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                      <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                      <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                      <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                    </svg>
+                    <div class="l"><span>Take 3</span></div>
+                  </div>
+                  <p class="cap">Not selected, but the keyboard is on it</p>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>Make</h3>
+              <p>Take 1 is the chosen one, green as today. Take 2 is compared with it.</p>
+              <div class="strip">
+                <div class="t chosen">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#1f4d5c" />
+                    <circle cx="70" cy="24" r="10" fill="#ffe3b0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#3b3a24" />
+                    <rect x="70" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M66 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 1</span><span class="chip">Chosen</span></div>
+                </div>
+                <div class="t ring sel">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#2b3a67" />
+                    <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                    <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 2</span></div>
+                </div>
+                <div class="t ring">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#4a2f5c" />
+                    <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                    <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 3</span><span class="chip n">new</span></div>
+                </div>
+                <div class="t ring">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#5c3340" />
+                    <circle cx="112" cy="24" r="10" fill="#ffc56b" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2a2433" />
+                    <rect x="76" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M72 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 4</span></div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>Patches</h3>
+              <p>The selected take first in the strip, where the edge is closest.</p>
+              <div class="strip">
+                <div class="t p ring sel">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#2b3a67" />
+                    <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                    <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 1</span><span class="chip">Chosen</span></div>
+                  <span class="f">GPT Image</span>
+                </div>
+                <div class="t p ring">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#4a2f5c" />
+                    <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                    <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 2</span></div>
+                  <span class="f">GPT Image</span>
+                </div>
+                <div class="t p ring">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#1f4d5c" />
+                    <circle cx="70" cy="24" r="10" fill="#ffe3b0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#3b3a24" />
+                    <rect x="70" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M66 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 3</span><span class="chip n">new</span></div>
+                  <span class="f">GPT Image</span>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>Fine-tune</h3>
+              <p>After stepping with the arrow keys: selected, and the keyboard is on it.</p>
+              <div class="strip">
+                <div class="t p ring">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#1f4d5c" />
+                    <circle cx="70" cy="24" r="10" fill="#ffe3b0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#3b3a24" />
+                    <rect x="70" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M66 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Fine-tune 1</span></div>
+                </div>
+                <div class="t p ring sel kb">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#5c3340" />
+                    <circle cx="112" cy="24" r="10" fill="#ffc56b" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2a2433" />
+                    <rect x="76" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M72 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Fine-tune 2</span><span class="chip n">new</span></div>
+                </div>
+                <div class="t p ring">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#4a2f5c" />
+                    <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                    <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Fine-tune 3</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">C — Ring and tint</h2>
+          <p class="ux-cost">
+            the strongest mark, but the selected take barely changes when the keyboard reaches it
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="w">
+            <div>
+              <h3>How to read it</h3>
+              <div class="key">
+                <div>
+                  <div class="t both sel">
+                    <svg viewBox="0 0 140 84" aria-hidden="true">
+                      <rect width="140" height="84" fill="#2b3a67" />
+                      <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                      <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                      <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                      <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                    </svg>
+                    <div class="l"><span>Take 2</span></div>
+                  </div>
+                  <p class="cap">Selected</p>
+                </div>
+                <div>
+                  <div class="t both sel kb">
+                    <svg viewBox="0 0 140 84" aria-hidden="true">
+                      <rect width="140" height="84" fill="#2b3a67" />
+                      <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                      <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                      <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                      <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                    </svg>
+                    <div class="l"><span>Take 2</span></div>
+                  </div>
+                  <p class="cap">Selected, and the keyboard is on it</p>
+                </div>
+                <div>
+                  <div class="t both kb">
+                    <svg viewBox="0 0 140 84" aria-hidden="true">
+                      <rect width="140" height="84" fill="#4a2f5c" />
+                      <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                      <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                      <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                      <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                    </svg>
+                    <div class="l"><span>Take 3</span></div>
+                  </div>
+                  <p class="cap">Not selected, but the keyboard is on it</p>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>Make</h3>
+              <p>Take 1 is the chosen one, green as today. Take 2 is compared with it.</p>
+              <div class="strip">
+                <div class="t chosen">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#1f4d5c" />
+                    <circle cx="70" cy="24" r="10" fill="#ffe3b0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#3b3a24" />
+                    <rect x="70" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M66 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 1</span><span class="chip">Chosen</span></div>
+                </div>
+                <div class="t both sel">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#2b3a67" />
+                    <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                    <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 2</span></div>
+                </div>
+                <div class="t both">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#4a2f5c" />
+                    <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                    <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 3</span><span class="chip n">new</span></div>
+                </div>
+                <div class="t both">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#5c3340" />
+                    <circle cx="112" cy="24" r="10" fill="#ffc56b" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2a2433" />
+                    <rect x="76" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M72 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 4</span></div>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>Patches</h3>
+              <p>The selected take first in the strip, where the edge is closest.</p>
+              <div class="strip">
+                <div class="t p both sel">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#2b3a67" />
+                    <circle cx="100" cy="24" r="10" fill="#e8b04a" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#23422f" />
+                    <rect x="58" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M54 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 1</span><span class="chip">Chosen</span></div>
+                  <span class="f">GPT Image</span>
+                </div>
+                <div class="t p both">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#4a2f5c" />
+                    <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                    <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 2</span></div>
+                  <span class="f">GPT Image</span>
+                </div>
+                <div class="t p both">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#1f4d5c" />
+                    <circle cx="70" cy="24" r="10" fill="#ffe3b0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#3b3a24" />
+                    <rect x="70" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M66 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Take 3</span><span class="chip n">new</span></div>
+                  <span class="f">GPT Image</span>
+                </div>
+              </div>
+            </div>
+            <div>
+              <h3>Fine-tune</h3>
+              <p>After stepping with the arrow keys: selected, and the keyboard is on it.</p>
+              <div class="strip">
+                <div class="t p both">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#1f4d5c" />
+                    <circle cx="70" cy="24" r="10" fill="#ffe3b0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#3b3a24" />
+                    <rect x="70" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M66 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Fine-tune 1</span></div>
+                </div>
+                <div class="t p both sel kb">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#5c3340" />
+                    <circle cx="112" cy="24" r="10" fill="#ffc56b" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2a2433" />
+                    <rect x="76" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M72 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Fine-tune 2</span><span class="chip n">new</span></div>
+                </div>
+                <div class="t p both">
+                  <svg viewBox="0 0 140 84" aria-hidden="true">
+                    <rect width="140" height="84" fill="#4a2f5c" />
+                    <circle cx="34" cy="24" r="10" fill="#f0d9a0" />
+                    <path d="M0 58L34 34L62 56L96 28L140 62V84H0Z" fill="#2c3550" />
+                    <rect x="64" y="50" width="18" height="24" fill="#8a6b4a" />
+                    <path d="M60 50h26l-13-12z" fill="#5a3a2a" />
+                  </svg>
+                  <div class="l"><span>Fine-tune 3</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
