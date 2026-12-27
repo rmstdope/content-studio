@@ -3190,7 +3190,9 @@ Images' and scenes' routes are described with them:
 - Services and the server API are tested against temporary repositories on disk, made with
   `tempRepo` and `projectJson` in `test/helpers.ts`, never against a real consumer. The folders
   `tempRepo` and `tempDir` (`test/tempDirs.ts`) make are removed by the run (`test/cleanup.ts`,
-  preloaded by `bunfig.toml`).
+  preloaded by `bunfig.toml`). `bun run test` (`scripts/run-tests.ts`) also gives the whole run a
+  temporary folder of its own and removes it afterwards, which takes a folder that work left
+  running has made again; a plain `bun test` can leave such a one.
   `test/fixtures/sample` is the sample project `bun run dev` opens.
 - CI takes ffmpeg and ffprobe from one pinned build, downloaded and checksummed by
   `scripts/ci-ffmpeg.sh` and kept in the Actions cache under that file's hash; a step before the tests

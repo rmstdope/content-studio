@@ -43,8 +43,8 @@ freely; once it is pinned down, capture it in a test before fixing it.
   another, and a component test takes its DOM down with `unregisterDom` (`test/dom.ts`).
 - `src/services/` and `src/server/` are tested against temporary repositories made with
   `test/helpers.ts` (`tempRepo`, `projectJson`), never against a real consumer.
-- A test's temporary folder comes from `tempRepo`, or `tempDir` (`test/tempDirs.ts`) when it starts
-  empty: the run removes those.
+- A test makes a `content-studio-test-` folder with `tempRepo`, or `tempDir` (`test/tempDirs.ts`)
+  when it starts empty: the run removes those.
 - Calls to Fish Audio, ElevenLabs, Whisper and the local models go behind interfaces with fakes in
   tests; live tests are opt-in.
 

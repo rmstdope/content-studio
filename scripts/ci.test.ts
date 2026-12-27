@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { testCommand } from './run-tests'
 
 const repo = join(import.meta.dir, '..')
 const read = (path: string) => readFileSync(join(repo, path), 'utf8')
@@ -26,7 +27,8 @@ describe('the tests', () => {
   it('run side by side in worker processes, all of them', () => {
     // No file pattern and no shard that would leave some out. The longer time limit is for a test
     // that waits on ffmpeg or a server while every other core is busy.
-    expect(scripts.test).toBe('bun test --parallel --timeout=20000')
+    expect(scripts.test).toBe('bun scripts/run-tests.ts')
+    expect(testCommand).toEqual(['test', '--parallel', '--timeout=20000'])
     expect(scripts.check).toEndWith('&& bun run test')
   })
 
