@@ -15,6 +15,6 @@ describe('the notes in an In the game block', () => {
   })
 
   it('are 12px like the take cards notes', () => {
-    expect(rule(css, '.take .small,\n.track-in-game .small')).toContain('font-size: 12px')
+    expect(rule(css, '.small')).toContain('font-size: 12px')
   })
 })

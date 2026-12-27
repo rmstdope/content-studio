@@ -149,11 +149,16 @@ a {
   color: var(--faint);
 }
 
-/* A small secondary note, wherever it stands */
+/* A small note is 12px wherever it stands: a part of a page sizes none of its own. `!important`,
+   or an element rule (`.listen-box > span`) or a later `font:` would win over one class. */
+.small {
+  font-size: 12px !important;
+}
+
+/* A small secondary note is faint too */
 .faint.small,
 .muted.small {
   color: var(--faint);
-  font-size: 12px;
 }
 
 .label {
@@ -2645,10 +2650,6 @@ button.cue-chip[aria-expanded='true'] {
 .track-in-game .faint {
   color: var(--faint);
 }
-.take .small,
-.track-in-game .small {
-  font-size: 12px;
-}
 .mshort {
   display: block;
   font-size: 12px;
@@ -3961,7 +3962,6 @@ button.cue-chip[aria-expanded='true'] {
   background: none;
   color: var(--accent-soft-ink);
   font: inherit;
-  font-size: 12.5px;
   cursor: pointer;
 }
 .like-origin:hover {
@@ -6145,7 +6145,7 @@ textarea[aria-disabled='true'][data-why] {
     0 0 0 3px var(--shade-55);
   cursor: grab;
 }
-.area-point.small {
+.area-point.dot {
   width: 9px;
   height: 9px;
   margin: -4.5px 0 0 -4.5px;
