@@ -2120,6 +2120,7 @@ describe('the spot line of an effect', () => {
     options.cut = now
     options.effects = { dust: { ...moved, ...(now && { cut: now }) } }
     await setOpen(true)
+    expect(calls().setEffects.at(-1)).toMatchObject([{ spot: at(0.386) }])
     await click(switchFor(host, 'Dust'))
     expect(puts.at(-1)!.effects.dust!.spot).toEqual(at(0.386))
   })
