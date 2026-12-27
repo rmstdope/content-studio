@@ -540,8 +540,9 @@ export function effectsNow(
 /**
  * The effects to save when the pages send `sent` for an image showing `shown`, over what the edits
  * keep: a spot left as it was shown stays as it was saved, one drawn or changed is measured on the
- * size sent with it (`of`; none: the picture as listed, `size`), and one that no longer fits is
- * kept until another is drawn over it.
+ * size sent with it (`of`; none: the picture as listed, `size`) and on the cut sent with that (none:
+ * the whole picture; with no size either, the picture as it is cut now, `cut`), and one that no
+ * longer fits is kept until another is drawn over it.
  */
 export function effectsToSave(
   sent: SavedEffects,
@@ -553,7 +554,7 @@ export function effectsToSave(
   return Object.fromEntries(
     Object.entries(sent).map(([type, effect]) => {
       // `anotherTake` is the studio's to keep (`rebaseSpots`): a spot drawn now is of this take.
-      const { spot, mark, of, cut: _cut, anotherTake: _old, ...rest } = effect
+      const { spot, mark, of, cut: sentCut, anotherTake: _old, ...rest } = effect
       const was = stored[type]
       const before = shown[type]
       const kept = was?.spot && {
@@ -569,12 +570,15 @@ export function effectsToSave(
         before?.spot &&
         was?.of &&
         JSON.stringify([spot, mark, of]) === JSON.stringify([before.spot, before.mark, before.of])
-      // The page says what size its fractions are of: it may not have heard of a new one yet.
+      // The page says what size and cut its fractions are of: it may not have heard of new ones yet.
+      const drawnOn = of || sentCut ? sentCut : cut
       return [
         type,
         {
           ...rest,
-          ...(unchanged ? kept : { ...drawn, of: of ?? areaSpace(size), ...(cut && { cut }) }),
+          ...(unchanged
+            ? kept
+            : { ...drawn, of: of ?? areaSpace(size), ...(drawnOn && { cut: drawnOn }) }),
         },
       ]
     }),

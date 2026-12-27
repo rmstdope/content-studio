@@ -2415,6 +2415,28 @@ describe('the effects to save, over what the edits keep', () => {
     expect(save()).toEqual(tall)
   })
 
+  const rim = { x: 8, y: 5, width: 304, height: 190 }
+  const rimmed = { x: 4, y: 3, width: 312, height: 194 }
+  const drawnOn = (
+    sent: { of?: { width: number; height: number }; cut?: typeof rim },
+    now: typeof rim | null,
+  ) => {
+    const spot = { ...embers, spot: triangle(0.2), ...sent }
+    return effectsToSave({ embers: spot }, shown, stored, tall, now).embers!.cut
+  }
+
+  it('keeps the cut a changed spot was drawn on, though the cut has changed since (as-wwyw)', () => {
+    expect(drawnOn({ of: tall, cut: rim }, null)).toEqual(rim)
+    expect(drawnOn({ of: tall, cut: rim }, rimmed)).toEqual(rim)
+    // Its size with no cut: drawn on the whole picture.
+    expect(drawnOn({ of: tall }, rim)).toBeUndefined()
+  })
+
+  it('takes a changed spot sent with no size as drawn on the picture as it is cut now', () => {
+    expect(drawnOn({}, rim)).toEqual(rim)
+    expect(drawnOn({ cut: rimmed }, rim)).toEqual(rimmed)
+  })
+
   it('keeps the size of a spot from a page not yet told of the new one', () => {
     const lost = { embers: { ...embers, lost: true as const } }
     expect(effectsToSave(stored, lost, stored, tall, null)).toEqual(stored)

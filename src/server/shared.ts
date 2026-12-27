@@ -124,7 +124,7 @@ export const AreaBoxBody = z.object({
 export const EffectsBody = z.object({
   effects: z.record(z.string(), EffectEditSchema).meta({
     description:
-      'the whole set, by effect type; spot and mark are fractions of the picture; empty takes them all away',
+      'the whole set, by effect type; spot and mark are fractions of the picture, of the size `of` cut to `cut` (`of` with no `cut`: the whole picture; neither: the picture as it is now); empty takes them all away',
   }),
 })
 
