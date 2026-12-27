@@ -184,25 +184,16 @@ const quotedLists = (code: string): string[] =>
     .filter((text) => classList.test(text))
 
 /**
- * The class names a source file names, and the starts of the names it builds beside another class
- * (`match-word match-${word}`). A string that gives an element its classes counts whole. Any other
- * string counts only when it holds a hyphen, so a class chosen in a variable is found and a state
- * such as `'playing'` is not taken for the class of that name.
+ * The class names in the template literals of `code` that hold at least `least` words beside their
+ * `${…}` parts, and the starts of the names they build (`match-${word}`).
  */
-function namedClasses(source: string): { names: string[]; starts: string[] } {
-  // Transpiled first: comments go, and JSX text and attributes become ordinary strings.
-  const code = new Bun.Transpiler({ loader: 'tsx', autoImportJSX: true }).transformSync(source)
-  const lists = [
-    ...classExpressions(code).flatMap(quotedLists),
-    ...quotedLists(code).filter((text) => text.includes('-')),
-  ]
-  const names = lists.flatMap((text) => text.trim().split(/\s+/))
+function templates(code: string, least: number): { names: string[]; starts: string[] } {
+  const names: string[] = []
   const starts: string[] = []
   for (const [, template = ''] of code.matchAll(/`((?:\\.|[^`\\])*)`/g)) {
     const parts = template.split(/\$\{[^}]*\}/)
-    const words = parts.join(' ').trim().split(/\s+/)
-    // A lone `effect-${id}` is an element's id or a key, not a class.
-    if (words.length < 2 || !words.every((word) => classList.test(word))) continue
+    const words = parts.join(' ').trim().split(/\s+/).filter(Boolean)
+    if (words.length < least || !words.every((word) => classList.test(word))) continue
     parts.forEach((part, at) => {
       const found = part.split(/\s+/).filter(Boolean)
       const last = at < parts.length - 1 && part.endsWith('-') ? found.pop() : undefined
@@ -214,11 +205,38 @@ function namedClasses(source: string): { names: string[]; starts: string[] } {
 }
 
 /**
+ * The class names a source file names, and the starts of the names it builds. What gives an element
+ * its classes counts whole. Elsewhere only a string with a hyphen counts, or a template of two
+ * words, so a class chosen in a variable is found and a state such as `'playing'` is not taken for
+ * the class of that name. A bare word kept in a variable is what this cannot see.
+ */
+function namedClasses(source: string): { names: string[]; starts: string[] } {
+  // Transpiled first: comments go, and JSX text and attributes become ordinary strings.
+  const code = new Bun.Transpiler({ loader: 'tsx', autoImportJSX: true }).transformSync(source)
+  const given = classExpressions(code)
+  // A lone `effect-${id}` outside them is an element's id or a key, not a class.
+  const built = [...given.map((expression) => templates(expression, 1)), templates(code, 2)]
+  const lists = [
+    ...given.flatMap(quotedLists),
+    ...quotedLists(code).filter((text) => text.includes('-')),
+  ]
+  return {
+    names: [
+      ...lists.flatMap((text) => text.trim().split(/\s+/)),
+      ...built.flatMap((template) => template.names),
+    ],
+    starts: built.flatMap((template) => template.starts),
+  }
+}
+
+/**
  * The section a class belongs in by where `sources` names it, or undefined when it is shared:
  * named under the folders of two sections or outside `features/`, or named nowhere.
  */
 function classHomes(sources: Record<string, string>): (name: string) => string | undefined {
-  const files = Object.entries(sources).map(([path, source]) => {
+  // The API's hooks draw nothing: a query key that reads like a class is not one.
+  const drawing = Object.entries(sources).filter(([path]) => !/^api(\/|\.ts$)/.test(path))
+  const files = drawing.map(([path, source]) => {
     const folder = /^features\/([^/]+)\//.exec(path)?.[1]
     const { names, starts } = namedClasses(source)
     return { home: sectionOfFolder[folder ?? ''], names: new Set(names), starts }
@@ -298,6 +316,10 @@ describe('the stylesheet’s feature sections', () => {
       'features/images/b.ts': `export const name = () => ['style-tick'].join(' ') // 'btn'`,
       'features/images/c.tsx': `export const C = () => <p className="tried">{'playing'}</p>`,
       'features/scenes/d.ts': `export const state = 'tried'`,
+      'features/music/e.tsx': `export const E = ({ on }: { on: boolean }) => (
+          <p className={\`dest\${on ? ' sel' : ''}\`} />
+        )`,
+      'api/f.ts': `export const key = ['put-line', 'style-off']`,
       'features/music/C.tsx': `export const C = () => <p className="style-off shared-one">btn</p>`,
       'features/effects/D.tsx': `export const D = () => <p className="shared-one">effect-level</p>`,
       'components/E.tsx': `export const E = () => <button className="btn take-check-shell" />`,
@@ -308,6 +330,8 @@ describe('the stylesheet’s feature sections', () => {
     // A bare word is a class only where classes are given: a state of the same name is not one.
     expect(homeOf('tried')).toBe('Images')
     expect(homeOf('playing')).toBeUndefined()
+    // A template that gives classes counts with one word; a query key in `api/` draws nothing.
+    expect(homeOf('dest')).toBe('Music')
     expect(homeOf('style-off')).toBe('Music')
     expect(homeOf('effect-level')).toBe('Sound effects')
     expect(homeOf('effect-panel')).toBeUndefined()
