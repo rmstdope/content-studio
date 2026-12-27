@@ -101,11 +101,17 @@ describe('loopWindow on a beat', () => {
   })
 
   test('is whole bars of the brief’s tempo under a stronger pulse every beat and a half', () => {
-    // A steady beat at 100 bpm, and over it a louder hit every 0.9 s: two thirds of the tempo.
-    const take = pulses(48, [
-      [0.6, 9000],
-      [0.9, 15000],
-    ])
+    // A beat at 100 bpm, and over it three louder hits in each bar, a beat and a half apart (3+3+2).
+    const take = make(48, (t) => {
+      const at = Math.round(t * RATE)
+      const burst = (since: number, accent: number) => {
+        const into = since / RATE
+        return into > 0.06 ? 0 : accent * Math.sin(2 * Math.PI * 800 * into) * (1 - into / 0.06)
+      }
+      const inBar = at % (2.4 * RATE)
+      const syncopated = inBar < 1.8 * RATE ? inBar % (0.9 * RATE) : inBar - 1.8 * RATE
+      return burst(at % (0.6 * RATE), 2000) + burst(syncopated, 15000) + burst(inBar, 8000)
+    })
     const bar = (4 * 60) / 100
     const window = loopWindow(take, 20, 4, 100)!
     expect(offBar(window.length / RATE, bar)).toBeLessThan(0.04)
@@ -133,6 +139,24 @@ describe('loopWindow on a beat', () => {
     const window = loopWindow(take, 22, 4, 100)!
     expect(offBar(window.length / RATE, (4 * 60) / 150)).toBeLessThan(0.04)
   })
+
+  test.each([
+    { own: 150, brief: 100, asked: 22 },
+    { own: 150, brief: 100, asked: 26 },
+    { own: 80, brief: 160, asked: 20 },
+  ])(
+    'keeps a take at $own bpm on its own bars, briefed at $brief, $asked s asked',
+    ({ own, brief, asked }) => {
+      // Eighths nearly as loud as the beat, so the brief's tempo matches well too: only the bar tells.
+      const take = pulses(60, [
+        [60 / own, 9000],
+        [30 / own, 7000],
+        [240 / own, 6000],
+      ])
+      const window = loopWindow(take, asked, 4, brief)!
+      expect(offBar(window.length / RATE, 240 / own)).toBeLessThan(0.04)
+    },
+  )
 
   test('finds the beat without a hint', () => {
     const window = loopWindow(clicks(40, 100), 20, 4, null)!
