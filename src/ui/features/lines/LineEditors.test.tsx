@@ -1,15 +1,15 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { cpSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ProjectSummary } from '../../../core/summary'
 import { tempRepo } from '../../../../test/helpers'
 import { startServer } from '../../../server/index'
 import { unregisterDom } from '../../../../test/dom'
+import { copySample } from '../../../../test/sample'
 
 // The studio itself, on a copy of the sample: the two editors in a line's row are the page's own.
 const root = tempRepo({})
-cpSync(join(import.meta.dir, '../../../../test/fixtures/sample'), root, { recursive: true })
+copySample(root)
 const server = startServer({
   projectFile: join(root, 'content-studio.json'),
   port: 0,
