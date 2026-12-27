@@ -566,12 +566,13 @@ export function effectsToSave(
       }
       if (!spot) return [type, before?.lost ? { ...rest, ...kept } : rest]
       const drawn = { spot, ...(mark && { mark }) }
+      // The page says what size and cut its fractions are of: it may not have heard of new ones yet.
+      const drawnOn = of || sentCut ? sentCut : cut
       const unchanged =
         before?.spot &&
         was?.of &&
+        sameCut(drawnOn ?? undefined, before.cut) &&
         JSON.stringify([spot, mark, of]) === JSON.stringify([before.spot, before.mark, before.of])
-      // The page says what size and cut its fractions are of: it may not have heard of new ones yet.
-      const drawnOn = of || sentCut ? sentCut : cut
       return [
         type,
         {

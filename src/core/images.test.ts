@@ -2437,6 +2437,20 @@ describe('the effects to save, over what the edits keep', () => {
     expect(drawnOn({ cut: rimmed }, rim)).toEqual(rimmed)
   })
 
+  it('counts a spot shown with these fractions on another cut as changed (as-wwyw)', () => {
+    const onRim = { embers: { ...shown.embers, cut: rim } }
+    const save = (sent: { cut?: typeof rim }) =>
+      effectsToSave(
+        { embers: { ...embers, spot: triangle(0.65), of: tall, ...sent } },
+        onRim,
+        { embers: { ...stored.embers, cut: rim } },
+        tall,
+        rim,
+      ).embers!
+    expect(save({})).toEqual({ ...embers, spot: triangle(0.65), of: tall })
+    expect(save({ cut: rim })).toEqual({ ...stored.embers, cut: rim })
+  })
+
   it('keeps the size of a spot from a page not yet told of the new one', () => {
     const lost = { embers: { ...embers, lost: true as const } }
     expect(effectsToSave(stored, lost, stored, tall, null)).toEqual(stored)
