@@ -1,3 +1,4 @@
+import { ReadFailedLine, useReadError } from '../../components/ReadFailedNotice'
 import { useEffect, useRef, useState } from 'react'
 import {
   DESIGN_COUNT,
@@ -19,7 +20,6 @@ import { Confirm } from '../../components/Confirm'
 import { planLeftLine } from '../../sitting'
 import { off } from '../../off'
 import { containerKeys } from '../../components/containerKeys'
-import { orStudioStopped } from '../../studioStopped'
 
 /** Why the design box waits while voices are being designed. */
 const DESIGNING = 'Voices are being designed. Wait for them to finish.'
@@ -52,6 +52,10 @@ export function DesignVoice({
   onClose: () => void
 }) {
   const designs = useDesigns(characterId, language)
+  const designsUnread = useReadError(designs)
+  const unreadLine = designsUnread && (
+    <ReadFailedLine what="What the previews would say could not be read" error={designsUnread} />
+  )
   const credit = useCredit()
   const design = useDesignVoices(characterId, language)
   const [typed, setTyped] = useState<string | null>(null)
@@ -172,6 +176,8 @@ export function DesignVoice({
             )}
           </span>
         )}
+        {/* Said once: the question where ElevenLabs cannot go on says it itself. */}
+        {!(confirming && eleven) && unreadLine}
         <div className="design-actions">
           <button
             className="btn btn-primary"
@@ -202,14 +208,7 @@ export function DesignVoice({
         (elevenState === 'cannot' ? (
           <Confirm
             title="ElevenLabs can’t design voices now"
-            effects={[
-              designs.isError
-                ? orStudioStopped(
-                    designs.error,
-                    `What the previews would say couldn’t be read: ${designs.error.message}`,
-                  )
-                : 'There is no audition phrase to design with; write one first.',
-            ]}
+            effects={[unreadLine || 'There is no audition phrase to design with; write one first.']}
             back="Cancel"
             onBack={() => setConfirming(false)}
           >
