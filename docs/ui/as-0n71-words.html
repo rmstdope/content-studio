@@ -1,0 +1,1959 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>What does the mark say? · A mark for loops that get louder or quieter</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .ms {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        padding: 18px;
+        border-radius: 14px;
+      }
+      .ms .panel {
+        padding: 18px 20px;
+        border-radius: 20px;
+        background: rgb(255 255 255/3.5%);
+        border: 1px solid rgb(255 255 255/8%);
+      }
+      .ms .head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .ms h3 {
+        margin: 0;
+        font-size: 20px;
+        flex: 1;
+      }
+      .ms .seg {
+        display: inline-flex;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 10px;
+        overflow: hidden;
+        font-size: 12px;
+      }
+      .ms .seg span {
+        padding: 6px 10px;
+        color: #a9b0bd;
+      }
+      .ms .seg .on {
+        background: #20242e;
+        color: #eceef3;
+      }
+      .ms .lab {
+        font-size: 12px;
+        color: #8a91a0;
+      }
+      .ms .takes {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      @media (max-width: 700px) {
+        .ms .takes {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .ms .take {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .ms .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .ms .grow {
+        flex: 1;
+      }
+      .ms .faint {
+        color: #8a91a0;
+        font-size: 12px;
+      }
+      .ms .chip {
+        font-size: 11.5px;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: #2d2412;
+        color: #ffc24b;
+        white-space: nowrap;
+      }
+      .ms .chip.ok {
+        background: #10291f;
+        color: #5be3ae;
+      }
+      .ms .play {
+        width: 28px;
+        height: 28px;
+        border-radius: 99px;
+        border: 1px solid rgb(255 255 255/11%);
+        background: #10121a;
+        color: #eceef3;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        flex: none;
+      }
+      .ms .wave {
+        flex: 1;
+        height: 28px;
+        border-radius: 6px;
+        background: repeating-linear-gradient(90deg, #5e6575 0 2px, transparent 2px 5px);
+        opacity: 0.7;
+        min-width: 40px;
+      }
+      .ms .btn {
+        font-size: 12px;
+        min-height: 28px;
+        padding: 0 8px;
+        border-radius: 8px;
+        border: 1px solid rgb(255 255 255/11%);
+        background: #20242e;
+        color: #eceef3;
+        display: inline-flex;
+        align-items: center;
+      }
+      .ms .ghost {
+        background: transparent;
+        border-color: transparent;
+        color: #c7ccd6;
+      }
+      .ms .end {
+        margin-left: auto;
+        display: inline-flex;
+        gap: 6px;
+      }
+      .ms .warn {
+        color: #ffc24b;
+      }
+      .ms .facts {
+        font-size: 12px;
+        color: #8a91a0;
+      }
+      .ms .facts b {
+        font-weight: 500;
+        color: #ffc24b;
+      }
+
+      .ms .svgw {
+        flex: 1;
+        min-width: 40px;
+        height: 32px;
+        display: block;
+      }
+      .ms .takes {
+        align-items: start;
+      }
+      .ms button.btn,
+      .ms button.play {
+        font-family: inherit;
+        cursor: pointer;
+      }
+      .ms .note {
+        margin: 0 0 10px;
+        color: #a9b0bd;
+        font-size: 13px;
+      }
+      .ms .cutline {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #ffc24b;
+        font-size: 12.5px;
+        margin: 12px 0;
+      }
+      .ms .cutline::before,
+      .ms .cutline::after {
+        content: '';
+        flex: 1;
+        border-top: 2px dashed #ffc24b;
+      }
+      .ms .hear {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .ms .link {
+        color: #8fb8ff;
+        text-decoration: underline;
+        font-size: 12px;
+      }
+      .ms .stack {
+        display: grid;
+        gap: 14px;
+      }
+      .ms .cap {
+        color: #a9b0bd;
+        font-size: 13px;
+        margin: 0 0 4px;
+      }
+      .ms .phone {
+        max-width: 300px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">A mark for loops that get louder or quieter</div>
+        <h1 class="ux-heading">What does the mark say?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — ends louder / ends quieter<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — builds / fades
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="C"
+            id="ux-tab-C"
+            aria-controls="ux-panel-C"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            C — +12 dB / −11 dB
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — ends louder / ends quieter<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">a little longer than the other marks</p>
+          <p class="ux-why">
+            Recommended: it is true of every take it lands on, and it says why the loop jumps when
+            it comes round
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="panel">
+              <div class="head">
+                <h3>Takes</h3>
+                <span class="lab">Order</span
+                ><span class="seg"
+                  ><span class="on">By number</span><span>Best fit first</span></span
+                >
+              </div>
+              <div class="takes">
+                <div class="take">
+                  <div class="row"><b class="grow">Take 1</b></div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · smooth seam · even
+                    loudness</span
+                  >
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="4.3" width="2" height="24.1" />
+                      <rect x="3" y="2.1" width="2" height="28.3" />
+                      <rect x="6" y="1.0" width="2" height="30.6" />
+                      <rect x="9" y="1.3" width="2" height="30.0" />
+                      <rect x="12" y="1.5" width="2" height="29.7" />
+                      <rect x="15" y="1.5" width="2" height="29.7" />
+                      <rect x="18" y="4.0" width="2" height="24.6" />
+                      <rect x="21" y="3.3" width="2" height="26.0" />
+                      <rect x="24" y="3.4" width="2" height="25.8" />
+                      <rect x="27" y="3.3" width="2" height="26.0" />
+                      <rect x="30" y="3.6" width="2" height="25.4" />
+                      <rect x="33" y="3.7" width="2" height="25.2" />
+                      <rect x="36" y="3.5" width="2" height="25.5" />
+                      <rect x="39" y="4.6" width="2" height="23.4" />
+                      <rect x="42" y="3.5" width="2" height="25.5" />
+                      <rect x="45" y="3.9" width="2" height="24.9" />
+                      <rect x="48" y="3.6" width="2" height="25.4" />
+                      <rect x="51" y="3.8" width="2" height="25.0" />
+                      <rect x="54" y="5.4" width="2" height="21.9" />
+                      <rect x="57" y="4.0" width="2" height="24.7" />
+                      <rect x="60" y="3.5" width="2" height="25.6" />
+                      <rect x="63" y="4.2" width="2" height="24.2" />
+                      <rect x="66" y="3.5" width="2" height="25.6" />
+                      <rect x="69" y="3.5" width="2" height="25.6" />
+                      <rect x="72" y="4.0" width="2" height="24.7" />
+                      <rect x="75" y="4.0" width="2" height="24.6" />
+                      <rect x="78" y="3.7" width="2" height="25.1" />
+                      <rect x="81" y="3.9" width="2" height="24.8" />
+                      <rect x="84" y="4.4" width="2" height="23.8" />
+                      <rect x="87" y="3.2" width="2" height="26.2" />
+                      <rect x="90" y="4.2" width="2" height="24.2" />
+                      <rect x="93" y="4.3" width="2" height="24.0" />
+                      <rect x="96" y="3.7" width="2" height="25.1" />
+                      <rect x="99" y="4.2" width="2" height="24.2" />
+                      <rect x="102" y="4.3" width="2" height="23.9" />
+                      <rect x="105" y="3.8" width="2" height="25.0" />
+                      <rect x="108" y="3.9" width="2" height="24.8" />
+                      <rect x="111" y="3.8" width="2" height="25.0" />
+                      <rect x="114" y="3.4" width="2" height="25.9" />
+                      <rect x="117" y="4.0" width="2" height="24.5" />
+                      <rect x="120" y="3.2" width="2" height="26.1" />
+                      <rect x="123" y="4.4" width="2" height="23.9" />
+                      <rect x="126" y="3.9" width="2" height="24.8" />
+                      <rect x="129" y="3.8" width="2" height="25.0" />
+                      <rect x="132" y="3.7" width="2" height="25.2" />
+                      <rect x="135" y="4.3" width="2" height="24.0" />
+                      <rect x="138" y="3.6" width="2" height="25.5" />
+                      <rect x="141" y="3.9" width="2" height="24.8" />
+                      <rect x="144" y="4.7" width="2" height="23.3" />
+                      <rect x="147" y="4.8" width="2" height="23.1" />
+                      <rect x="150" y="3.6" width="2" height="25.5" />
+                      <rect x="153" y="3.8" width="2" height="24.9" />
+                      <rect x="156" y="3.5" width="2" height="25.7" />
+                      <rect x="159" y="3.6" width="2" height="25.4" />
+                      <rect x="162" y="4.3" width="2" height="23.9" />
+                      <rect x="165" y="4.4" width="2" height="23.8" />
+                      <rect x="168" y="4.4" width="2" height="23.7" />
+                      <rect x="171" y="3.6" width="2" height="25.4" />
+                      <rect x="174" y="3.9" width="2" height="24.8" />
+                      <rect x="177" y="3.7" width="2" height="25.1" />
+                      <rect x="180" y="3.5" width="2" height="25.6" />
+                      <rect x="183" y="3.8" width="2" height="25.1" />
+                      <rect x="186" y="4.0" width="2" height="24.7" />
+                      <rect x="189" y="4.8" width="2" height="23.0" />
+                      <rect x="192" y="4.2" width="2" height="24.2" />
+                      <rect x="195" y="2.8" width="2" height="27.0" />
+                      <rect x="198" y="3.6" width="2" height="25.4" />
+                      <rect x="201" y="4.5" width="2" height="23.6" />
+                      <rect x="204" y="3.4" width="2" height="25.9" />
+                      <rect x="207" y="4.3" width="2" height="24.0" />
+                      <rect x="210" y="4.8" width="2" height="23.1" />
+                      <rect x="213" y="3.9" width="2" height="24.8" />
+                      <rect x="216" y="3.6" width="2" height="25.5" />
+                      <rect x="219" y="3.9" width="2" height="24.7" />
+                      <rect x="222" y="4.0" width="2" height="24.7" />
+                      <rect x="225" y="4.0" width="2" height="24.5" />
+                      <rect x="228" y="4.2" width="2" height="24.3" />
+                      <rect x="231" y="4.1" width="2" height="24.4" />
+                      <rect x="234" y="3.7" width="2" height="25.2" />
+                      <rect x="237" y="3.9" width="2" height="24.8" />
+                      <rect x="240" y="3.7" width="2" height="25.2" />
+                      <rect x="243" y="4.7" width="2" height="23.2" />
+                      <rect x="246" y="3.7" width="2" height="25.1" />
+                      <rect x="249" y="3.1" width="2" height="26.4" />
+                      <rect x="252" y="3.9" width="2" height="24.7" />
+                      <rect x="255" y="5.0" width="2" height="22.7" />
+                      <rect x="258" y="3.5" width="2" height="25.6" />
+                      <rect x="261" y="3.7" width="2" height="25.2" />
+                      <rect x="264" y="3.9" width="2" height="24.8" />
+                      <rect x="267" y="3.7" width="2" height="25.2" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+                <div class="take">
+                  <div class="row">
+                    <b class="grow">Take 2</b><span class="chip">ends louder</span>
+                  </div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · smooth seam · ends 12
+                    dB louder than it starts</span
+                  >
+                  <div class="row">
+                    <span class="btn">Not a problem</span
+                    ><span class="faint">The marks go away for this take.</span>
+                  </div>
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="10.8" width="2" height="11.1" />
+                      <rect x="3" y="10.0" width="2" height="12.6" />
+                      <rect x="6" y="9.7" width="2" height="13.3" />
+                      <rect x="9" y="11.6" width="2" height="9.4" />
+                      <rect x="12" y="13.9" width="2" height="4.8" />
+                      <rect x="15" y="14.1" width="2" height="4.5" />
+                      <rect x="18" y="12.2" width="2" height="8.1" />
+                      <rect x="21" y="11.1" width="2" height="10.4" />
+                      <rect x="24" y="13.0" width="2" height="6.7" />
+                      <rect x="27" y="14.3" width="2" height="4.1" />
+                      <rect x="30" y="14.8" width="2" height="2.9" />
+                      <rect x="33" y="13.4" width="2" height="5.9" />
+                      <rect x="36" y="10.4" width="2" height="11.8" />
+                      <rect x="39" y="11.0" width="2" height="10.6" />
+                      <rect x="42" y="12.5" width="2" height="7.6" />
+                      <rect x="45" y="13.4" width="2" height="5.7" />
+                      <rect x="48" y="14.7" width="2" height="3.2" />
+                      <rect x="51" y="10.7" width="2" height="11.2" />
+                      <rect x="54" y="10.3" width="2" height="11.9" />
+                      <rect x="57" y="12.0" width="2" height="8.5" />
+                      <rect x="60" y="13.3" width="2" height="6.0" />
+                      <rect x="63" y="14.9" width="2" height="2.8" />
+                      <rect x="66" y="15.0" width="2" height="2.5" />
+                      <rect x="69" y="5.4" width="2" height="21.8" />
+                      <rect x="72" y="7.1" width="2" height="18.4" />
+                      <rect x="75" y="6.9" width="2" height="18.8" />
+                      <rect x="78" y="7.9" width="2" height="16.8" />
+                      <rect x="81" y="8.1" width="2" height="16.4" />
+                      <rect x="84" y="6.6" width="2" height="19.4" />
+                      <rect x="87" y="5.7" width="2" height="21.2" />
+                      <rect x="90" y="9.2" width="2" height="14.1" />
+                      <rect x="93" y="9.0" width="2" height="14.6" />
+                      <rect x="96" y="10.8" width="2" height="11.1" />
+                      <rect x="99" y="12.0" width="2" height="8.6" />
+                      <rect x="102" y="9.5" width="2" height="13.6" />
+                      <rect x="105" y="7.7" width="2" height="17.1" />
+                      <rect x="108" y="7.3" width="2" height="18.1" />
+                      <rect x="111" y="7.4" width="2" height="17.8" />
+                      <rect x="114" y="4.6" width="2" height="23.4" />
+                      <rect x="117" y="6.9" width="2" height="18.8" />
+                      <rect x="120" y="6.4" width="2" height="19.9" />
+                      <rect x="123" y="7.2" width="2" height="18.1" />
+                      <rect x="126" y="8.0" width="2" height="16.7" />
+                      <rect x="129" y="10.5" width="2" height="11.6" />
+                      <rect x="132" y="11.4" width="2" height="9.8" />
+                      <rect x="135" y="7.7" width="2" height="17.3" />
+                      <rect x="138" y="5.0" width="2" height="22.6" />
+                      <rect x="141" y="3.2" width="2" height="26.2" />
+                      <rect x="144" y="2.4" width="2" height="27.9" />
+                      <rect x="147" y="2.9" width="2" height="26.8" />
+                      <rect x="150" y="1.9" width="2" height="28.8" />
+                      <rect x="153" y="4.1" width="2" height="24.4" />
+                      <rect x="156" y="2.5" width="2" height="27.5" />
+                      <rect x="159" y="1.0" width="2" height="30.6" />
+                      <rect x="162" y="1.5" width="2" height="29.7" />
+                      <rect x="165" y="1.6" width="2" height="29.3" />
+                      <rect x="168" y="1.9" width="2" height="28.7" />
+                      <rect x="171" y="4.3" width="2" height="23.9" />
+                      <rect x="174" y="1.5" width="2" height="29.6" />
+                      <rect x="177" y="1.6" width="2" height="29.3" />
+                      <rect x="180" y="2.4" width="2" height="27.8" />
+                      <rect x="183" y="1.8" width="2" height="29.0" />
+                      <rect x="186" y="4.2" width="2" height="24.2" />
+                      <rect x="189" y="6.1" width="2" height="20.4" />
+                      <rect x="192" y="5.8" width="2" height="21.0" />
+                      <rect x="195" y="7.3" width="2" height="17.9" />
+                      <rect x="198" y="6.6" width="2" height="19.4" />
+                      <rect x="201" y="6.3" width="2" height="20.0" />
+                      <rect x="204" y="1.3" width="2" height="30.0" />
+                      <rect x="207" y="1.0" width="2" height="30.5" />
+                      <rect x="210" y="1.0" width="2" height="30.5" />
+                      <rect x="213" y="1.1" width="2" height="30.4" />
+                      <rect x="216" y="1.3" width="2" height="29.9" />
+                      <rect x="219" y="1.0" width="2" height="30.6" />
+                      <rect x="222" y="1.2" width="2" height="30.2" />
+                      <rect x="225" y="1.3" width="2" height="29.9" />
+                      <rect x="228" y="3.4" width="2" height="25.7" />
+                      <rect x="231" y="1.5" width="2" height="29.7" />
+                      <rect x="234" y="2.6" width="2" height="27.4" />
+                      <rect x="237" y="2.4" width="2" height="27.9" />
+                      <rect x="240" y="2.7" width="2" height="27.1" />
+                      <rect x="243" y="6.7" width="2" height="19.3" />
+                      <rect x="246" y="6.6" width="2" height="19.4" />
+                      <rect x="249" y="8.5" width="2" height="15.7" />
+                      <rect x="252" y="9.2" width="2" height="14.2" />
+                      <rect x="255" y="10.0" width="2" height="12.7" />
+                      <rect x="258" y="9.8" width="2" height="13.1" />
+                      <rect x="261" y="11.7" width="2" height="9.2" />
+                      <rect x="264" y="13.1" width="2" height="6.5" />
+                      <rect x="267" y="11.6" width="2" height="9.3" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+                <div class="take">
+                  <div class="row">
+                    <b class="grow">Take 3</b><span class="chip">rough seam</span
+                    ><span class="chip">ends quieter</span>
+                  </div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · rough seam · ends 11
+                    dB quieter than it starts</span
+                  >
+                  <div class="row">
+                    <span class="btn">Not a problem</span
+                    ><span class="faint">The marks go away for this take.</span>
+                  </div>
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="13.2" width="2" height="6.1" />
+                      <rect x="3" y="10.7" width="2" height="11.3" />
+                      <rect x="6" y="7.7" width="2" height="17.3" />
+                      <rect x="9" y="7.7" width="2" height="17.3" />
+                      <rect x="12" y="11.0" width="2" height="10.7" />
+                      <rect x="15" y="3.4" width="2" height="25.8" />
+                      <rect x="18" y="11.1" width="2" height="10.4" />
+                      <rect x="21" y="12.7" width="2" height="7.3" />
+                      <rect x="24" y="14.4" width="2" height="3.9" />
+                      <rect x="27" y="2.7" width="2" height="27.2" />
+                      <rect x="30" y="4.5" width="2" height="23.6" />
+                      <rect x="33" y="4.5" width="2" height="23.5" />
+                      <rect x="36" y="2.0" width="2" height="28.6" />
+                      <rect x="39" y="8.4" width="2" height="15.9" />
+                      <rect x="42" y="2.5" width="2" height="27.7" />
+                      <rect x="45" y="11.3" width="2" height="10.0" />
+                      <rect x="48" y="12.7" width="2" height="7.2" />
+                      <rect x="51" y="14.5" width="2" height="3.7" />
+                      <rect x="54" y="2.0" width="2" height="28.6" />
+                      <rect x="57" y="10.1" width="2" height="12.5" />
+                      <rect x="60" y="3.5" width="2" height="25.6" />
+                      <rect x="63" y="11.1" width="2" height="10.4" />
+                      <rect x="66" y="13.0" width="2" height="6.7" />
+                      <rect x="69" y="2.9" width="2" height="26.8" />
+                      <rect x="72" y="12.5" width="2" height="7.5" />
+                      <rect x="75" y="2.5" width="2" height="27.7" />
+                      <rect x="78" y="9.6" width="2" height="13.5" />
+                      <rect x="81" y="3.3" width="2" height="26.0" />
+                      <rect x="84" y="2.7" width="2" height="27.1" />
+                      <rect x="87" y="3.2" width="2" height="26.2" />
+                      <rect x="90" y="6.2" width="2" height="20.2" />
+                      <rect x="93" y="10.3" width="2" height="11.9" />
+                      <rect x="96" y="2.2" width="2" height="28.3" />
+                      <rect x="99" y="12.6" width="2" height="7.3" />
+                      <rect x="102" y="3.8" width="2" height="25.1" />
+                      <rect x="105" y="10.5" width="2" height="11.5" />
+                      <rect x="108" y="2.3" width="2" height="28.1" />
+                      <rect x="111" y="8.3" width="2" height="15.9" />
+                      <rect x="114" y="1.0" width="2" height="30.5" />
+                      <rect x="117" y="9.3" width="2" height="14.0" />
+                      <rect x="120" y="12.6" width="2" height="7.3" />
+                      <rect x="123" y="1.0" width="2" height="30.6" />
+                      <rect x="126" y="12.1" width="2" height="8.3" />
+                      <rect x="129" y="2.2" width="2" height="28.1" />
+                      <rect x="132" y="9.6" width="2" height="13.4" />
+                      <rect x="135" y="1.3" width="2" height="29.9" />
+                      <rect x="138" y="8.9" width="2" height="14.8" />
+                      <rect x="141" y="11.9" width="2" height="8.8" />
+                      <rect x="144" y="14.2" width="2" height="4.3" />
+                      <rect x="147" y="14.8" width="2" height="3.0" />
+                      <rect x="150" y="9.8" width="2" height="13.1" />
+                      <rect x="153" y="13.3" width="2" height="5.9" />
+                      <rect x="156" y="12.3" width="2" height="7.9" />
+                      <rect x="159" y="13.6" width="2" height="5.3" />
+                      <rect x="162" y="14.0" width="2" height="4.6" />
+                      <rect x="165" y="13.8" width="2" height="4.9" />
+                      <rect x="168" y="13.8" width="2" height="5.0" />
+                      <rect x="171" y="13.6" width="2" height="5.4" />
+                      <rect x="174" y="13.9" width="2" height="4.8" />
+                      <rect x="177" y="13.7" width="2" height="5.2" />
+                      <rect x="180" y="13.7" width="2" height="5.1" />
+                      <rect x="183" y="14.0" width="2" height="4.6" />
+                      <rect x="186" y="13.4" width="2" height="5.7" />
+                      <rect x="189" y="13.6" width="2" height="5.5" />
+                      <rect x="192" y="13.7" width="2" height="5.1" />
+                      <rect x="195" y="13.5" width="2" height="5.5" />
+                      <rect x="198" y="13.7" width="2" height="5.1" />
+                      <rect x="201" y="13.7" width="2" height="5.2" />
+                      <rect x="204" y="13.6" width="2" height="5.4" />
+                      <rect x="207" y="13.5" width="2" height="5.6" />
+                      <rect x="210" y="13.7" width="2" height="5.2" />
+                      <rect x="213" y="13.6" width="2" height="5.3" />
+                      <rect x="216" y="13.7" width="2" height="5.2" />
+                      <rect x="219" y="13.8" width="2" height="5.0" />
+                      <rect x="222" y="13.7" width="2" height="5.2" />
+                      <rect x="225" y="13.6" width="2" height="5.3" />
+                      <rect x="228" y="13.5" width="2" height="5.6" />
+                      <rect x="231" y="13.8" width="2" height="5.1" />
+                      <rect x="234" y="13.9" width="2" height="4.7" />
+                      <rect x="237" y="13.7" width="2" height="5.2" />
+                      <rect x="240" y="13.8" width="2" height="5.1" />
+                      <rect x="243" y="13.8" width="2" height="5.0" />
+                      <rect x="246" y="13.8" width="2" height="5.0" />
+                      <rect x="249" y="13.4" width="2" height="5.7" />
+                      <rect x="252" y="13.7" width="2" height="5.2" />
+                      <rect x="255" y="13.6" width="2" height="5.4" />
+                      <rect x="258" y="13.7" width="2" height="5.2" />
+                      <rect x="261" y="14.0" width="2" height="4.7" />
+                      <rect x="264" y="14.0" width="2" height="4.6" />
+                      <rect x="267" y="13.8" width="2" height="4.9" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+                <div class="take">
+                  <div class="row"><b class="grow">Take 4</b></div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · smooth seam · ends 12
+                    dB louder than it starts</span
+                  ><span class="faint"
+                    >You said this take is fine. <span class="link">Undo</span></span
+                  >
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="10.8" width="2" height="11.1" />
+                      <rect x="3" y="10.0" width="2" height="12.6" />
+                      <rect x="6" y="9.7" width="2" height="13.3" />
+                      <rect x="9" y="11.6" width="2" height="9.4" />
+                      <rect x="12" y="13.9" width="2" height="4.8" />
+                      <rect x="15" y="14.1" width="2" height="4.5" />
+                      <rect x="18" y="12.2" width="2" height="8.1" />
+                      <rect x="21" y="11.1" width="2" height="10.4" />
+                      <rect x="24" y="13.0" width="2" height="6.7" />
+                      <rect x="27" y="14.3" width="2" height="4.1" />
+                      <rect x="30" y="14.8" width="2" height="2.9" />
+                      <rect x="33" y="13.4" width="2" height="5.9" />
+                      <rect x="36" y="10.4" width="2" height="11.8" />
+                      <rect x="39" y="11.0" width="2" height="10.6" />
+                      <rect x="42" y="12.5" width="2" height="7.6" />
+                      <rect x="45" y="13.4" width="2" height="5.7" />
+                      <rect x="48" y="14.7" width="2" height="3.2" />
+                      <rect x="51" y="10.7" width="2" height="11.2" />
+                      <rect x="54" y="10.3" width="2" height="11.9" />
+                      <rect x="57" y="12.0" width="2" height="8.5" />
+                      <rect x="60" y="13.3" width="2" height="6.0" />
+                      <rect x="63" y="14.9" width="2" height="2.8" />
+                      <rect x="66" y="15.0" width="2" height="2.5" />
+                      <rect x="69" y="5.4" width="2" height="21.8" />
+                      <rect x="72" y="7.1" width="2" height="18.4" />
+                      <rect x="75" y="6.9" width="2" height="18.8" />
+                      <rect x="78" y="7.9" width="2" height="16.8" />
+                      <rect x="81" y="8.1" width="2" height="16.4" />
+                      <rect x="84" y="6.6" width="2" height="19.4" />
+                      <rect x="87" y="5.7" width="2" height="21.2" />
+                      <rect x="90" y="9.2" width="2" height="14.1" />
+                      <rect x="93" y="9.0" width="2" height="14.6" />
+                      <rect x="96" y="10.8" width="2" height="11.1" />
+                      <rect x="99" y="12.0" width="2" height="8.6" />
+                      <rect x="102" y="9.5" width="2" height="13.6" />
+                      <rect x="105" y="7.7" width="2" height="17.1" />
+                      <rect x="108" y="7.3" width="2" height="18.1" />
+                      <rect x="111" y="7.4" width="2" height="17.8" />
+                      <rect x="114" y="4.6" width="2" height="23.4" />
+                      <rect x="117" y="6.9" width="2" height="18.8" />
+                      <rect x="120" y="6.4" width="2" height="19.9" />
+                      <rect x="123" y="7.2" width="2" height="18.1" />
+                      <rect x="126" y="8.0" width="2" height="16.7" />
+                      <rect x="129" y="10.5" width="2" height="11.6" />
+                      <rect x="132" y="11.4" width="2" height="9.8" />
+                      <rect x="135" y="7.7" width="2" height="17.3" />
+                      <rect x="138" y="5.0" width="2" height="22.6" />
+                      <rect x="141" y="3.2" width="2" height="26.2" />
+                      <rect x="144" y="2.4" width="2" height="27.9" />
+                      <rect x="147" y="2.9" width="2" height="26.8" />
+                      <rect x="150" y="1.9" width="2" height="28.8" />
+                      <rect x="153" y="4.1" width="2" height="24.4" />
+                      <rect x="156" y="2.5" width="2" height="27.5" />
+                      <rect x="159" y="1.0" width="2" height="30.6" />
+                      <rect x="162" y="1.5" width="2" height="29.7" />
+                      <rect x="165" y="1.6" width="2" height="29.3" />
+                      <rect x="168" y="1.9" width="2" height="28.7" />
+                      <rect x="171" y="4.3" width="2" height="23.9" />
+                      <rect x="174" y="1.5" width="2" height="29.6" />
+                      <rect x="177" y="1.6" width="2" height="29.3" />
+                      <rect x="180" y="2.4" width="2" height="27.8" />
+                      <rect x="183" y="1.8" width="2" height="29.0" />
+                      <rect x="186" y="4.2" width="2" height="24.2" />
+                      <rect x="189" y="6.1" width="2" height="20.4" />
+                      <rect x="192" y="5.8" width="2" height="21.0" />
+                      <rect x="195" y="7.3" width="2" height="17.9" />
+                      <rect x="198" y="6.6" width="2" height="19.4" />
+                      <rect x="201" y="6.3" width="2" height="20.0" />
+                      <rect x="204" y="1.3" width="2" height="30.0" />
+                      <rect x="207" y="1.0" width="2" height="30.5" />
+                      <rect x="210" y="1.0" width="2" height="30.5" />
+                      <rect x="213" y="1.1" width="2" height="30.4" />
+                      <rect x="216" y="1.3" width="2" height="29.9" />
+                      <rect x="219" y="1.0" width="2" height="30.6" />
+                      <rect x="222" y="1.2" width="2" height="30.2" />
+                      <rect x="225" y="1.3" width="2" height="29.9" />
+                      <rect x="228" y="3.4" width="2" height="25.7" />
+                      <rect x="231" y="1.5" width="2" height="29.7" />
+                      <rect x="234" y="2.6" width="2" height="27.4" />
+                      <rect x="237" y="2.4" width="2" height="27.9" />
+                      <rect x="240" y="2.7" width="2" height="27.1" />
+                      <rect x="243" y="6.7" width="2" height="19.3" />
+                      <rect x="246" y="6.6" width="2" height="19.4" />
+                      <rect x="249" y="8.5" width="2" height="15.7" />
+                      <rect x="252" y="9.2" width="2" height="14.2" />
+                      <rect x="255" y="10.0" width="2" height="12.7" />
+                      <rect x="258" y="9.8" width="2" height="13.1" />
+                      <rect x="261" y="11.7" width="2" height="9.2" />
+                      <rect x="264" y="13.1" width="2" height="6.5" />
+                      <rect x="267" y="11.6" width="2" height="9.3" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — builds / fades</h2>
+          <p class="ux-cost">
+            shortest, but “fades” already means the fades a user sets on a take, and a few takes
+            jump at the end rather than build
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="panel">
+              <div class="head">
+                <h3>Takes</h3>
+                <span class="lab">Order</span
+                ><span class="seg"
+                  ><span class="on">By number</span><span>Best fit first</span></span
+                >
+              </div>
+              <div class="takes">
+                <div class="take">
+                  <div class="row"><b class="grow">Take 1</b></div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · smooth seam · even
+                    loudness</span
+                  >
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="4.3" width="2" height="24.1" />
+                      <rect x="3" y="2.1" width="2" height="28.3" />
+                      <rect x="6" y="1.0" width="2" height="30.6" />
+                      <rect x="9" y="1.3" width="2" height="30.0" />
+                      <rect x="12" y="1.5" width="2" height="29.7" />
+                      <rect x="15" y="1.5" width="2" height="29.7" />
+                      <rect x="18" y="4.0" width="2" height="24.6" />
+                      <rect x="21" y="3.3" width="2" height="26.0" />
+                      <rect x="24" y="3.4" width="2" height="25.8" />
+                      <rect x="27" y="3.3" width="2" height="26.0" />
+                      <rect x="30" y="3.6" width="2" height="25.4" />
+                      <rect x="33" y="3.7" width="2" height="25.2" />
+                      <rect x="36" y="3.5" width="2" height="25.5" />
+                      <rect x="39" y="4.6" width="2" height="23.4" />
+                      <rect x="42" y="3.5" width="2" height="25.5" />
+                      <rect x="45" y="3.9" width="2" height="24.9" />
+                      <rect x="48" y="3.6" width="2" height="25.4" />
+                      <rect x="51" y="3.8" width="2" height="25.0" />
+                      <rect x="54" y="5.4" width="2" height="21.9" />
+                      <rect x="57" y="4.0" width="2" height="24.7" />
+                      <rect x="60" y="3.5" width="2" height="25.6" />
+                      <rect x="63" y="4.2" width="2" height="24.2" />
+                      <rect x="66" y="3.5" width="2" height="25.6" />
+                      <rect x="69" y="3.5" width="2" height="25.6" />
+                      <rect x="72" y="4.0" width="2" height="24.7" />
+                      <rect x="75" y="4.0" width="2" height="24.6" />
+                      <rect x="78" y="3.7" width="2" height="25.1" />
+                      <rect x="81" y="3.9" width="2" height="24.8" />
+                      <rect x="84" y="4.4" width="2" height="23.8" />
+                      <rect x="87" y="3.2" width="2" height="26.2" />
+                      <rect x="90" y="4.2" width="2" height="24.2" />
+                      <rect x="93" y="4.3" width="2" height="24.0" />
+                      <rect x="96" y="3.7" width="2" height="25.1" />
+                      <rect x="99" y="4.2" width="2" height="24.2" />
+                      <rect x="102" y="4.3" width="2" height="23.9" />
+                      <rect x="105" y="3.8" width="2" height="25.0" />
+                      <rect x="108" y="3.9" width="2" height="24.8" />
+                      <rect x="111" y="3.8" width="2" height="25.0" />
+                      <rect x="114" y="3.4" width="2" height="25.9" />
+                      <rect x="117" y="4.0" width="2" height="24.5" />
+                      <rect x="120" y="3.2" width="2" height="26.1" />
+                      <rect x="123" y="4.4" width="2" height="23.9" />
+                      <rect x="126" y="3.9" width="2" height="24.8" />
+                      <rect x="129" y="3.8" width="2" height="25.0" />
+                      <rect x="132" y="3.7" width="2" height="25.2" />
+                      <rect x="135" y="4.3" width="2" height="24.0" />
+                      <rect x="138" y="3.6" width="2" height="25.5" />
+                      <rect x="141" y="3.9" width="2" height="24.8" />
+                      <rect x="144" y="4.7" width="2" height="23.3" />
+                      <rect x="147" y="4.8" width="2" height="23.1" />
+                      <rect x="150" y="3.6" width="2" height="25.5" />
+                      <rect x="153" y="3.8" width="2" height="24.9" />
+                      <rect x="156" y="3.5" width="2" height="25.7" />
+                      <rect x="159" y="3.6" width="2" height="25.4" />
+                      <rect x="162" y="4.3" width="2" height="23.9" />
+                      <rect x="165" y="4.4" width="2" height="23.8" />
+                      <rect x="168" y="4.4" width="2" height="23.7" />
+                      <rect x="171" y="3.6" width="2" height="25.4" />
+                      <rect x="174" y="3.9" width="2" height="24.8" />
+                      <rect x="177" y="3.7" width="2" height="25.1" />
+                      <rect x="180" y="3.5" width="2" height="25.6" />
+                      <rect x="183" y="3.8" width="2" height="25.1" />
+                      <rect x="186" y="4.0" width="2" height="24.7" />
+                      <rect x="189" y="4.8" width="2" height="23.0" />
+                      <rect x="192" y="4.2" width="2" height="24.2" />
+                      <rect x="195" y="2.8" width="2" height="27.0" />
+                      <rect x="198" y="3.6" width="2" height="25.4" />
+                      <rect x="201" y="4.5" width="2" height="23.6" />
+                      <rect x="204" y="3.4" width="2" height="25.9" />
+                      <rect x="207" y="4.3" width="2" height="24.0" />
+                      <rect x="210" y="4.8" width="2" height="23.1" />
+                      <rect x="213" y="3.9" width="2" height="24.8" />
+                      <rect x="216" y="3.6" width="2" height="25.5" />
+                      <rect x="219" y="3.9" width="2" height="24.7" />
+                      <rect x="222" y="4.0" width="2" height="24.7" />
+                      <rect x="225" y="4.0" width="2" height="24.5" />
+                      <rect x="228" y="4.2" width="2" height="24.3" />
+                      <rect x="231" y="4.1" width="2" height="24.4" />
+                      <rect x="234" y="3.7" width="2" height="25.2" />
+                      <rect x="237" y="3.9" width="2" height="24.8" />
+                      <rect x="240" y="3.7" width="2" height="25.2" />
+                      <rect x="243" y="4.7" width="2" height="23.2" />
+                      <rect x="246" y="3.7" width="2" height="25.1" />
+                      <rect x="249" y="3.1" width="2" height="26.4" />
+                      <rect x="252" y="3.9" width="2" height="24.7" />
+                      <rect x="255" y="5.0" width="2" height="22.7" />
+                      <rect x="258" y="3.5" width="2" height="25.6" />
+                      <rect x="261" y="3.7" width="2" height="25.2" />
+                      <rect x="264" y="3.9" width="2" height="24.8" />
+                      <rect x="267" y="3.7" width="2" height="25.2" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+                <div class="take">
+                  <div class="row"><b class="grow">Take 2</b><span class="chip">builds</span></div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · smooth seam · builds
+                    by 12 dB</span
+                  >
+                  <div class="row">
+                    <span class="btn">Not a problem</span
+                    ><span class="faint">The marks go away for this take.</span>
+                  </div>
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="10.8" width="2" height="11.1" />
+                      <rect x="3" y="10.0" width="2" height="12.6" />
+                      <rect x="6" y="9.7" width="2" height="13.3" />
+                      <rect x="9" y="11.6" width="2" height="9.4" />
+                      <rect x="12" y="13.9" width="2" height="4.8" />
+                      <rect x="15" y="14.1" width="2" height="4.5" />
+                      <rect x="18" y="12.2" width="2" height="8.1" />
+                      <rect x="21" y="11.1" width="2" height="10.4" />
+                      <rect x="24" y="13.0" width="2" height="6.7" />
+                      <rect x="27" y="14.3" width="2" height="4.1" />
+                      <rect x="30" y="14.8" width="2" height="2.9" />
+                      <rect x="33" y="13.4" width="2" height="5.9" />
+                      <rect x="36" y="10.4" width="2" height="11.8" />
+                      <rect x="39" y="11.0" width="2" height="10.6" />
+                      <rect x="42" y="12.5" width="2" height="7.6" />
+                      <rect x="45" y="13.4" width="2" height="5.7" />
+                      <rect x="48" y="14.7" width="2" height="3.2" />
+                      <rect x="51" y="10.7" width="2" height="11.2" />
+                      <rect x="54" y="10.3" width="2" height="11.9" />
+                      <rect x="57" y="12.0" width="2" height="8.5" />
+                      <rect x="60" y="13.3" width="2" height="6.0" />
+                      <rect x="63" y="14.9" width="2" height="2.8" />
+                      <rect x="66" y="15.0" width="2" height="2.5" />
+                      <rect x="69" y="5.4" width="2" height="21.8" />
+                      <rect x="72" y="7.1" width="2" height="18.4" />
+                      <rect x="75" y="6.9" width="2" height="18.8" />
+                      <rect x="78" y="7.9" width="2" height="16.8" />
+                      <rect x="81" y="8.1" width="2" height="16.4" />
+                      <rect x="84" y="6.6" width="2" height="19.4" />
+                      <rect x="87" y="5.7" width="2" height="21.2" />
+                      <rect x="90" y="9.2" width="2" height="14.1" />
+                      <rect x="93" y="9.0" width="2" height="14.6" />
+                      <rect x="96" y="10.8" width="2" height="11.1" />
+                      <rect x="99" y="12.0" width="2" height="8.6" />
+                      <rect x="102" y="9.5" width="2" height="13.6" />
+                      <rect x="105" y="7.7" width="2" height="17.1" />
+                      <rect x="108" y="7.3" width="2" height="18.1" />
+                      <rect x="111" y="7.4" width="2" height="17.8" />
+                      <rect x="114" y="4.6" width="2" height="23.4" />
+                      <rect x="117" y="6.9" width="2" height="18.8" />
+                      <rect x="120" y="6.4" width="2" height="19.9" />
+                      <rect x="123" y="7.2" width="2" height="18.1" />
+                      <rect x="126" y="8.0" width="2" height="16.7" />
+                      <rect x="129" y="10.5" width="2" height="11.6" />
+                      <rect x="132" y="11.4" width="2" height="9.8" />
+                      <rect x="135" y="7.7" width="2" height="17.3" />
+                      <rect x="138" y="5.0" width="2" height="22.6" />
+                      <rect x="141" y="3.2" width="2" height="26.2" />
+                      <rect x="144" y="2.4" width="2" height="27.9" />
+                      <rect x="147" y="2.9" width="2" height="26.8" />
+                      <rect x="150" y="1.9" width="2" height="28.8" />
+                      <rect x="153" y="4.1" width="2" height="24.4" />
+                      <rect x="156" y="2.5" width="2" height="27.5" />
+                      <rect x="159" y="1.0" width="2" height="30.6" />
+                      <rect x="162" y="1.5" width="2" height="29.7" />
+                      <rect x="165" y="1.6" width="2" height="29.3" />
+                      <rect x="168" y="1.9" width="2" height="28.7" />
+                      <rect x="171" y="4.3" width="2" height="23.9" />
+                      <rect x="174" y="1.5" width="2" height="29.6" />
+                      <rect x="177" y="1.6" width="2" height="29.3" />
+                      <rect x="180" y="2.4" width="2" height="27.8" />
+                      <rect x="183" y="1.8" width="2" height="29.0" />
+                      <rect x="186" y="4.2" width="2" height="24.2" />
+                      <rect x="189" y="6.1" width="2" height="20.4" />
+                      <rect x="192" y="5.8" width="2" height="21.0" />
+                      <rect x="195" y="7.3" width="2" height="17.9" />
+                      <rect x="198" y="6.6" width="2" height="19.4" />
+                      <rect x="201" y="6.3" width="2" height="20.0" />
+                      <rect x="204" y="1.3" width="2" height="30.0" />
+                      <rect x="207" y="1.0" width="2" height="30.5" />
+                      <rect x="210" y="1.0" width="2" height="30.5" />
+                      <rect x="213" y="1.1" width="2" height="30.4" />
+                      <rect x="216" y="1.3" width="2" height="29.9" />
+                      <rect x="219" y="1.0" width="2" height="30.6" />
+                      <rect x="222" y="1.2" width="2" height="30.2" />
+                      <rect x="225" y="1.3" width="2" height="29.9" />
+                      <rect x="228" y="3.4" width="2" height="25.7" />
+                      <rect x="231" y="1.5" width="2" height="29.7" />
+                      <rect x="234" y="2.6" width="2" height="27.4" />
+                      <rect x="237" y="2.4" width="2" height="27.9" />
+                      <rect x="240" y="2.7" width="2" height="27.1" />
+                      <rect x="243" y="6.7" width="2" height="19.3" />
+                      <rect x="246" y="6.6" width="2" height="19.4" />
+                      <rect x="249" y="8.5" width="2" height="15.7" />
+                      <rect x="252" y="9.2" width="2" height="14.2" />
+                      <rect x="255" y="10.0" width="2" height="12.7" />
+                      <rect x="258" y="9.8" width="2" height="13.1" />
+                      <rect x="261" y="11.7" width="2" height="9.2" />
+                      <rect x="264" y="13.1" width="2" height="6.5" />
+                      <rect x="267" y="11.6" width="2" height="9.3" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+                <div class="take">
+                  <div class="row">
+                    <b class="grow">Take 3</b><span class="chip">rough seam</span
+                    ><span class="chip">fades</span>
+                  </div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · rough seam · fades by
+                    11 dB</span
+                  >
+                  <div class="row">
+                    <span class="btn">Not a problem</span
+                    ><span class="faint">The marks go away for this take.</span>
+                  </div>
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="13.2" width="2" height="6.1" />
+                      <rect x="3" y="10.7" width="2" height="11.3" />
+                      <rect x="6" y="7.7" width="2" height="17.3" />
+                      <rect x="9" y="7.7" width="2" height="17.3" />
+                      <rect x="12" y="11.0" width="2" height="10.7" />
+                      <rect x="15" y="3.4" width="2" height="25.8" />
+                      <rect x="18" y="11.1" width="2" height="10.4" />
+                      <rect x="21" y="12.7" width="2" height="7.3" />
+                      <rect x="24" y="14.4" width="2" height="3.9" />
+                      <rect x="27" y="2.7" width="2" height="27.2" />
+                      <rect x="30" y="4.5" width="2" height="23.6" />
+                      <rect x="33" y="4.5" width="2" height="23.5" />
+                      <rect x="36" y="2.0" width="2" height="28.6" />
+                      <rect x="39" y="8.4" width="2" height="15.9" />
+                      <rect x="42" y="2.5" width="2" height="27.7" />
+                      <rect x="45" y="11.3" width="2" height="10.0" />
+                      <rect x="48" y="12.7" width="2" height="7.2" />
+                      <rect x="51" y="14.5" width="2" height="3.7" />
+                      <rect x="54" y="2.0" width="2" height="28.6" />
+                      <rect x="57" y="10.1" width="2" height="12.5" />
+                      <rect x="60" y="3.5" width="2" height="25.6" />
+                      <rect x="63" y="11.1" width="2" height="10.4" />
+                      <rect x="66" y="13.0" width="2" height="6.7" />
+                      <rect x="69" y="2.9" width="2" height="26.8" />
+                      <rect x="72" y="12.5" width="2" height="7.5" />
+                      <rect x="75" y="2.5" width="2" height="27.7" />
+                      <rect x="78" y="9.6" width="2" height="13.5" />
+                      <rect x="81" y="3.3" width="2" height="26.0" />
+                      <rect x="84" y="2.7" width="2" height="27.1" />
+                      <rect x="87" y="3.2" width="2" height="26.2" />
+                      <rect x="90" y="6.2" width="2" height="20.2" />
+                      <rect x="93" y="10.3" width="2" height="11.9" />
+                      <rect x="96" y="2.2" width="2" height="28.3" />
+                      <rect x="99" y="12.6" width="2" height="7.3" />
+                      <rect x="102" y="3.8" width="2" height="25.1" />
+                      <rect x="105" y="10.5" width="2" height="11.5" />
+                      <rect x="108" y="2.3" width="2" height="28.1" />
+                      <rect x="111" y="8.3" width="2" height="15.9" />
+                      <rect x="114" y="1.0" width="2" height="30.5" />
+                      <rect x="117" y="9.3" width="2" height="14.0" />
+                      <rect x="120" y="12.6" width="2" height="7.3" />
+                      <rect x="123" y="1.0" width="2" height="30.6" />
+                      <rect x="126" y="12.1" width="2" height="8.3" />
+                      <rect x="129" y="2.2" width="2" height="28.1" />
+                      <rect x="132" y="9.6" width="2" height="13.4" />
+                      <rect x="135" y="1.3" width="2" height="29.9" />
+                      <rect x="138" y="8.9" width="2" height="14.8" />
+                      <rect x="141" y="11.9" width="2" height="8.8" />
+                      <rect x="144" y="14.2" width="2" height="4.3" />
+                      <rect x="147" y="14.8" width="2" height="3.0" />
+                      <rect x="150" y="9.8" width="2" height="13.1" />
+                      <rect x="153" y="13.3" width="2" height="5.9" />
+                      <rect x="156" y="12.3" width="2" height="7.9" />
+                      <rect x="159" y="13.6" width="2" height="5.3" />
+                      <rect x="162" y="14.0" width="2" height="4.6" />
+                      <rect x="165" y="13.8" width="2" height="4.9" />
+                      <rect x="168" y="13.8" width="2" height="5.0" />
+                      <rect x="171" y="13.6" width="2" height="5.4" />
+                      <rect x="174" y="13.9" width="2" height="4.8" />
+                      <rect x="177" y="13.7" width="2" height="5.2" />
+                      <rect x="180" y="13.7" width="2" height="5.1" />
+                      <rect x="183" y="14.0" width="2" height="4.6" />
+                      <rect x="186" y="13.4" width="2" height="5.7" />
+                      <rect x="189" y="13.6" width="2" height="5.5" />
+                      <rect x="192" y="13.7" width="2" height="5.1" />
+                      <rect x="195" y="13.5" width="2" height="5.5" />
+                      <rect x="198" y="13.7" width="2" height="5.1" />
+                      <rect x="201" y="13.7" width="2" height="5.2" />
+                      <rect x="204" y="13.6" width="2" height="5.4" />
+                      <rect x="207" y="13.5" width="2" height="5.6" />
+                      <rect x="210" y="13.7" width="2" height="5.2" />
+                      <rect x="213" y="13.6" width="2" height="5.3" />
+                      <rect x="216" y="13.7" width="2" height="5.2" />
+                      <rect x="219" y="13.8" width="2" height="5.0" />
+                      <rect x="222" y="13.7" width="2" height="5.2" />
+                      <rect x="225" y="13.6" width="2" height="5.3" />
+                      <rect x="228" y="13.5" width="2" height="5.6" />
+                      <rect x="231" y="13.8" width="2" height="5.1" />
+                      <rect x="234" y="13.9" width="2" height="4.7" />
+                      <rect x="237" y="13.7" width="2" height="5.2" />
+                      <rect x="240" y="13.8" width="2" height="5.1" />
+                      <rect x="243" y="13.8" width="2" height="5.0" />
+                      <rect x="246" y="13.8" width="2" height="5.0" />
+                      <rect x="249" y="13.4" width="2" height="5.7" />
+                      <rect x="252" y="13.7" width="2" height="5.2" />
+                      <rect x="255" y="13.6" width="2" height="5.4" />
+                      <rect x="258" y="13.7" width="2" height="5.2" />
+                      <rect x="261" y="14.0" width="2" height="4.7" />
+                      <rect x="264" y="14.0" width="2" height="4.6" />
+                      <rect x="267" y="13.8" width="2" height="4.9" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+                <div class="take">
+                  <div class="row"><b class="grow">Take 4</b></div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · smooth seam · builds
+                    by 12 dB</span
+                  ><span class="faint"
+                    >You said this take is fine. <span class="link">Undo</span></span
+                  >
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="10.8" width="2" height="11.1" />
+                      <rect x="3" y="10.0" width="2" height="12.6" />
+                      <rect x="6" y="9.7" width="2" height="13.3" />
+                      <rect x="9" y="11.6" width="2" height="9.4" />
+                      <rect x="12" y="13.9" width="2" height="4.8" />
+                      <rect x="15" y="14.1" width="2" height="4.5" />
+                      <rect x="18" y="12.2" width="2" height="8.1" />
+                      <rect x="21" y="11.1" width="2" height="10.4" />
+                      <rect x="24" y="13.0" width="2" height="6.7" />
+                      <rect x="27" y="14.3" width="2" height="4.1" />
+                      <rect x="30" y="14.8" width="2" height="2.9" />
+                      <rect x="33" y="13.4" width="2" height="5.9" />
+                      <rect x="36" y="10.4" width="2" height="11.8" />
+                      <rect x="39" y="11.0" width="2" height="10.6" />
+                      <rect x="42" y="12.5" width="2" height="7.6" />
+                      <rect x="45" y="13.4" width="2" height="5.7" />
+                      <rect x="48" y="14.7" width="2" height="3.2" />
+                      <rect x="51" y="10.7" width="2" height="11.2" />
+                      <rect x="54" y="10.3" width="2" height="11.9" />
+                      <rect x="57" y="12.0" width="2" height="8.5" />
+                      <rect x="60" y="13.3" width="2" height="6.0" />
+                      <rect x="63" y="14.9" width="2" height="2.8" />
+                      <rect x="66" y="15.0" width="2" height="2.5" />
+                      <rect x="69" y="5.4" width="2" height="21.8" />
+                      <rect x="72" y="7.1" width="2" height="18.4" />
+                      <rect x="75" y="6.9" width="2" height="18.8" />
+                      <rect x="78" y="7.9" width="2" height="16.8" />
+                      <rect x="81" y="8.1" width="2" height="16.4" />
+                      <rect x="84" y="6.6" width="2" height="19.4" />
+                      <rect x="87" y="5.7" width="2" height="21.2" />
+                      <rect x="90" y="9.2" width="2" height="14.1" />
+                      <rect x="93" y="9.0" width="2" height="14.6" />
+                      <rect x="96" y="10.8" width="2" height="11.1" />
+                      <rect x="99" y="12.0" width="2" height="8.6" />
+                      <rect x="102" y="9.5" width="2" height="13.6" />
+                      <rect x="105" y="7.7" width="2" height="17.1" />
+                      <rect x="108" y="7.3" width="2" height="18.1" />
+                      <rect x="111" y="7.4" width="2" height="17.8" />
+                      <rect x="114" y="4.6" width="2" height="23.4" />
+                      <rect x="117" y="6.9" width="2" height="18.8" />
+                      <rect x="120" y="6.4" width="2" height="19.9" />
+                      <rect x="123" y="7.2" width="2" height="18.1" />
+                      <rect x="126" y="8.0" width="2" height="16.7" />
+                      <rect x="129" y="10.5" width="2" height="11.6" />
+                      <rect x="132" y="11.4" width="2" height="9.8" />
+                      <rect x="135" y="7.7" width="2" height="17.3" />
+                      <rect x="138" y="5.0" width="2" height="22.6" />
+                      <rect x="141" y="3.2" width="2" height="26.2" />
+                      <rect x="144" y="2.4" width="2" height="27.9" />
+                      <rect x="147" y="2.9" width="2" height="26.8" />
+                      <rect x="150" y="1.9" width="2" height="28.8" />
+                      <rect x="153" y="4.1" width="2" height="24.4" />
+                      <rect x="156" y="2.5" width="2" height="27.5" />
+                      <rect x="159" y="1.0" width="2" height="30.6" />
+                      <rect x="162" y="1.5" width="2" height="29.7" />
+                      <rect x="165" y="1.6" width="2" height="29.3" />
+                      <rect x="168" y="1.9" width="2" height="28.7" />
+                      <rect x="171" y="4.3" width="2" height="23.9" />
+                      <rect x="174" y="1.5" width="2" height="29.6" />
+                      <rect x="177" y="1.6" width="2" height="29.3" />
+                      <rect x="180" y="2.4" width="2" height="27.8" />
+                      <rect x="183" y="1.8" width="2" height="29.0" />
+                      <rect x="186" y="4.2" width="2" height="24.2" />
+                      <rect x="189" y="6.1" width="2" height="20.4" />
+                      <rect x="192" y="5.8" width="2" height="21.0" />
+                      <rect x="195" y="7.3" width="2" height="17.9" />
+                      <rect x="198" y="6.6" width="2" height="19.4" />
+                      <rect x="201" y="6.3" width="2" height="20.0" />
+                      <rect x="204" y="1.3" width="2" height="30.0" />
+                      <rect x="207" y="1.0" width="2" height="30.5" />
+                      <rect x="210" y="1.0" width="2" height="30.5" />
+                      <rect x="213" y="1.1" width="2" height="30.4" />
+                      <rect x="216" y="1.3" width="2" height="29.9" />
+                      <rect x="219" y="1.0" width="2" height="30.6" />
+                      <rect x="222" y="1.2" width="2" height="30.2" />
+                      <rect x="225" y="1.3" width="2" height="29.9" />
+                      <rect x="228" y="3.4" width="2" height="25.7" />
+                      <rect x="231" y="1.5" width="2" height="29.7" />
+                      <rect x="234" y="2.6" width="2" height="27.4" />
+                      <rect x="237" y="2.4" width="2" height="27.9" />
+                      <rect x="240" y="2.7" width="2" height="27.1" />
+                      <rect x="243" y="6.7" width="2" height="19.3" />
+                      <rect x="246" y="6.6" width="2" height="19.4" />
+                      <rect x="249" y="8.5" width="2" height="15.7" />
+                      <rect x="252" y="9.2" width="2" height="14.2" />
+                      <rect x="255" y="10.0" width="2" height="12.7" />
+                      <rect x="258" y="9.8" width="2" height="13.1" />
+                      <rect x="261" y="11.7" width="2" height="9.2" />
+                      <rect x="264" y="13.1" width="2" height="6.5" />
+                      <rect x="267" y="11.6" width="2" height="9.3" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">C — +12 dB / −11 dB</h2>
+          <p class="ux-cost">says how much at a glance, but not what the number is about</p>
+        </div>
+        <div class="ux-draw">
+          <div class="ms">
+            <div class="panel">
+              <div class="head">
+                <h3>Takes</h3>
+                <span class="lab">Order</span
+                ><span class="seg"
+                  ><span class="on">By number</span><span>Best fit first</span></span
+                >
+              </div>
+              <div class="takes">
+                <div class="take">
+                  <div class="row"><b class="grow">Take 1</b></div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · smooth seam · 1 dB
+                    louder by the end</span
+                  >
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="4.3" width="2" height="24.1" />
+                      <rect x="3" y="2.1" width="2" height="28.3" />
+                      <rect x="6" y="1.0" width="2" height="30.6" />
+                      <rect x="9" y="1.3" width="2" height="30.0" />
+                      <rect x="12" y="1.5" width="2" height="29.7" />
+                      <rect x="15" y="1.5" width="2" height="29.7" />
+                      <rect x="18" y="4.0" width="2" height="24.6" />
+                      <rect x="21" y="3.3" width="2" height="26.0" />
+                      <rect x="24" y="3.4" width="2" height="25.8" />
+                      <rect x="27" y="3.3" width="2" height="26.0" />
+                      <rect x="30" y="3.6" width="2" height="25.4" />
+                      <rect x="33" y="3.7" width="2" height="25.2" />
+                      <rect x="36" y="3.5" width="2" height="25.5" />
+                      <rect x="39" y="4.6" width="2" height="23.4" />
+                      <rect x="42" y="3.5" width="2" height="25.5" />
+                      <rect x="45" y="3.9" width="2" height="24.9" />
+                      <rect x="48" y="3.6" width="2" height="25.4" />
+                      <rect x="51" y="3.8" width="2" height="25.0" />
+                      <rect x="54" y="5.4" width="2" height="21.9" />
+                      <rect x="57" y="4.0" width="2" height="24.7" />
+                      <rect x="60" y="3.5" width="2" height="25.6" />
+                      <rect x="63" y="4.2" width="2" height="24.2" />
+                      <rect x="66" y="3.5" width="2" height="25.6" />
+                      <rect x="69" y="3.5" width="2" height="25.6" />
+                      <rect x="72" y="4.0" width="2" height="24.7" />
+                      <rect x="75" y="4.0" width="2" height="24.6" />
+                      <rect x="78" y="3.7" width="2" height="25.1" />
+                      <rect x="81" y="3.9" width="2" height="24.8" />
+                      <rect x="84" y="4.4" width="2" height="23.8" />
+                      <rect x="87" y="3.2" width="2" height="26.2" />
+                      <rect x="90" y="4.2" width="2" height="24.2" />
+                      <rect x="93" y="4.3" width="2" height="24.0" />
+                      <rect x="96" y="3.7" width="2" height="25.1" />
+                      <rect x="99" y="4.2" width="2" height="24.2" />
+                      <rect x="102" y="4.3" width="2" height="23.9" />
+                      <rect x="105" y="3.8" width="2" height="25.0" />
+                      <rect x="108" y="3.9" width="2" height="24.8" />
+                      <rect x="111" y="3.8" width="2" height="25.0" />
+                      <rect x="114" y="3.4" width="2" height="25.9" />
+                      <rect x="117" y="4.0" width="2" height="24.5" />
+                      <rect x="120" y="3.2" width="2" height="26.1" />
+                      <rect x="123" y="4.4" width="2" height="23.9" />
+                      <rect x="126" y="3.9" width="2" height="24.8" />
+                      <rect x="129" y="3.8" width="2" height="25.0" />
+                      <rect x="132" y="3.7" width="2" height="25.2" />
+                      <rect x="135" y="4.3" width="2" height="24.0" />
+                      <rect x="138" y="3.6" width="2" height="25.5" />
+                      <rect x="141" y="3.9" width="2" height="24.8" />
+                      <rect x="144" y="4.7" width="2" height="23.3" />
+                      <rect x="147" y="4.8" width="2" height="23.1" />
+                      <rect x="150" y="3.6" width="2" height="25.5" />
+                      <rect x="153" y="3.8" width="2" height="24.9" />
+                      <rect x="156" y="3.5" width="2" height="25.7" />
+                      <rect x="159" y="3.6" width="2" height="25.4" />
+                      <rect x="162" y="4.3" width="2" height="23.9" />
+                      <rect x="165" y="4.4" width="2" height="23.8" />
+                      <rect x="168" y="4.4" width="2" height="23.7" />
+                      <rect x="171" y="3.6" width="2" height="25.4" />
+                      <rect x="174" y="3.9" width="2" height="24.8" />
+                      <rect x="177" y="3.7" width="2" height="25.1" />
+                      <rect x="180" y="3.5" width="2" height="25.6" />
+                      <rect x="183" y="3.8" width="2" height="25.1" />
+                      <rect x="186" y="4.0" width="2" height="24.7" />
+                      <rect x="189" y="4.8" width="2" height="23.0" />
+                      <rect x="192" y="4.2" width="2" height="24.2" />
+                      <rect x="195" y="2.8" width="2" height="27.0" />
+                      <rect x="198" y="3.6" width="2" height="25.4" />
+                      <rect x="201" y="4.5" width="2" height="23.6" />
+                      <rect x="204" y="3.4" width="2" height="25.9" />
+                      <rect x="207" y="4.3" width="2" height="24.0" />
+                      <rect x="210" y="4.8" width="2" height="23.1" />
+                      <rect x="213" y="3.9" width="2" height="24.8" />
+                      <rect x="216" y="3.6" width="2" height="25.5" />
+                      <rect x="219" y="3.9" width="2" height="24.7" />
+                      <rect x="222" y="4.0" width="2" height="24.7" />
+                      <rect x="225" y="4.0" width="2" height="24.5" />
+                      <rect x="228" y="4.2" width="2" height="24.3" />
+                      <rect x="231" y="4.1" width="2" height="24.4" />
+                      <rect x="234" y="3.7" width="2" height="25.2" />
+                      <rect x="237" y="3.9" width="2" height="24.8" />
+                      <rect x="240" y="3.7" width="2" height="25.2" />
+                      <rect x="243" y="4.7" width="2" height="23.2" />
+                      <rect x="246" y="3.7" width="2" height="25.1" />
+                      <rect x="249" y="3.1" width="2" height="26.4" />
+                      <rect x="252" y="3.9" width="2" height="24.7" />
+                      <rect x="255" y="5.0" width="2" height="22.7" />
+                      <rect x="258" y="3.5" width="2" height="25.6" />
+                      <rect x="261" y="3.7" width="2" height="25.2" />
+                      <rect x="264" y="3.9" width="2" height="24.8" />
+                      <rect x="267" y="3.7" width="2" height="25.2" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+                <div class="take">
+                  <div class="row"><b class="grow">Take 2</b><span class="chip">+12 dB</span></div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · smooth seam · 12 dB
+                    louder by the end</span
+                  >
+                  <div class="row">
+                    <span class="btn">Not a problem</span
+                    ><span class="faint">The marks go away for this take.</span>
+                  </div>
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="10.8" width="2" height="11.1" />
+                      <rect x="3" y="10.0" width="2" height="12.6" />
+                      <rect x="6" y="9.7" width="2" height="13.3" />
+                      <rect x="9" y="11.6" width="2" height="9.4" />
+                      <rect x="12" y="13.9" width="2" height="4.8" />
+                      <rect x="15" y="14.1" width="2" height="4.5" />
+                      <rect x="18" y="12.2" width="2" height="8.1" />
+                      <rect x="21" y="11.1" width="2" height="10.4" />
+                      <rect x="24" y="13.0" width="2" height="6.7" />
+                      <rect x="27" y="14.3" width="2" height="4.1" />
+                      <rect x="30" y="14.8" width="2" height="2.9" />
+                      <rect x="33" y="13.4" width="2" height="5.9" />
+                      <rect x="36" y="10.4" width="2" height="11.8" />
+                      <rect x="39" y="11.0" width="2" height="10.6" />
+                      <rect x="42" y="12.5" width="2" height="7.6" />
+                      <rect x="45" y="13.4" width="2" height="5.7" />
+                      <rect x="48" y="14.7" width="2" height="3.2" />
+                      <rect x="51" y="10.7" width="2" height="11.2" />
+                      <rect x="54" y="10.3" width="2" height="11.9" />
+                      <rect x="57" y="12.0" width="2" height="8.5" />
+                      <rect x="60" y="13.3" width="2" height="6.0" />
+                      <rect x="63" y="14.9" width="2" height="2.8" />
+                      <rect x="66" y="15.0" width="2" height="2.5" />
+                      <rect x="69" y="5.4" width="2" height="21.8" />
+                      <rect x="72" y="7.1" width="2" height="18.4" />
+                      <rect x="75" y="6.9" width="2" height="18.8" />
+                      <rect x="78" y="7.9" width="2" height="16.8" />
+                      <rect x="81" y="8.1" width="2" height="16.4" />
+                      <rect x="84" y="6.6" width="2" height="19.4" />
+                      <rect x="87" y="5.7" width="2" height="21.2" />
+                      <rect x="90" y="9.2" width="2" height="14.1" />
+                      <rect x="93" y="9.0" width="2" height="14.6" />
+                      <rect x="96" y="10.8" width="2" height="11.1" />
+                      <rect x="99" y="12.0" width="2" height="8.6" />
+                      <rect x="102" y="9.5" width="2" height="13.6" />
+                      <rect x="105" y="7.7" width="2" height="17.1" />
+                      <rect x="108" y="7.3" width="2" height="18.1" />
+                      <rect x="111" y="7.4" width="2" height="17.8" />
+                      <rect x="114" y="4.6" width="2" height="23.4" />
+                      <rect x="117" y="6.9" width="2" height="18.8" />
+                      <rect x="120" y="6.4" width="2" height="19.9" />
+                      <rect x="123" y="7.2" width="2" height="18.1" />
+                      <rect x="126" y="8.0" width="2" height="16.7" />
+                      <rect x="129" y="10.5" width="2" height="11.6" />
+                      <rect x="132" y="11.4" width="2" height="9.8" />
+                      <rect x="135" y="7.7" width="2" height="17.3" />
+                      <rect x="138" y="5.0" width="2" height="22.6" />
+                      <rect x="141" y="3.2" width="2" height="26.2" />
+                      <rect x="144" y="2.4" width="2" height="27.9" />
+                      <rect x="147" y="2.9" width="2" height="26.8" />
+                      <rect x="150" y="1.9" width="2" height="28.8" />
+                      <rect x="153" y="4.1" width="2" height="24.4" />
+                      <rect x="156" y="2.5" width="2" height="27.5" />
+                      <rect x="159" y="1.0" width="2" height="30.6" />
+                      <rect x="162" y="1.5" width="2" height="29.7" />
+                      <rect x="165" y="1.6" width="2" height="29.3" />
+                      <rect x="168" y="1.9" width="2" height="28.7" />
+                      <rect x="171" y="4.3" width="2" height="23.9" />
+                      <rect x="174" y="1.5" width="2" height="29.6" />
+                      <rect x="177" y="1.6" width="2" height="29.3" />
+                      <rect x="180" y="2.4" width="2" height="27.8" />
+                      <rect x="183" y="1.8" width="2" height="29.0" />
+                      <rect x="186" y="4.2" width="2" height="24.2" />
+                      <rect x="189" y="6.1" width="2" height="20.4" />
+                      <rect x="192" y="5.8" width="2" height="21.0" />
+                      <rect x="195" y="7.3" width="2" height="17.9" />
+                      <rect x="198" y="6.6" width="2" height="19.4" />
+                      <rect x="201" y="6.3" width="2" height="20.0" />
+                      <rect x="204" y="1.3" width="2" height="30.0" />
+                      <rect x="207" y="1.0" width="2" height="30.5" />
+                      <rect x="210" y="1.0" width="2" height="30.5" />
+                      <rect x="213" y="1.1" width="2" height="30.4" />
+                      <rect x="216" y="1.3" width="2" height="29.9" />
+                      <rect x="219" y="1.0" width="2" height="30.6" />
+                      <rect x="222" y="1.2" width="2" height="30.2" />
+                      <rect x="225" y="1.3" width="2" height="29.9" />
+                      <rect x="228" y="3.4" width="2" height="25.7" />
+                      <rect x="231" y="1.5" width="2" height="29.7" />
+                      <rect x="234" y="2.6" width="2" height="27.4" />
+                      <rect x="237" y="2.4" width="2" height="27.9" />
+                      <rect x="240" y="2.7" width="2" height="27.1" />
+                      <rect x="243" y="6.7" width="2" height="19.3" />
+                      <rect x="246" y="6.6" width="2" height="19.4" />
+                      <rect x="249" y="8.5" width="2" height="15.7" />
+                      <rect x="252" y="9.2" width="2" height="14.2" />
+                      <rect x="255" y="10.0" width="2" height="12.7" />
+                      <rect x="258" y="9.8" width="2" height="13.1" />
+                      <rect x="261" y="11.7" width="2" height="9.2" />
+                      <rect x="264" y="13.1" width="2" height="6.5" />
+                      <rect x="267" y="11.6" width="2" height="9.3" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+                <div class="take">
+                  <div class="row">
+                    <b class="grow">Take 3</b><span class="chip">rough seam</span
+                    ><span class="chip">−11 dB</span>
+                  </div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · rough seam · 11 dB
+                    quieter by the end</span
+                  >
+                  <div class="row">
+                    <span class="btn">Not a problem</span
+                    ><span class="faint">The marks go away for this take.</span>
+                  </div>
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="13.2" width="2" height="6.1" />
+                      <rect x="3" y="10.7" width="2" height="11.3" />
+                      <rect x="6" y="7.7" width="2" height="17.3" />
+                      <rect x="9" y="7.7" width="2" height="17.3" />
+                      <rect x="12" y="11.0" width="2" height="10.7" />
+                      <rect x="15" y="3.4" width="2" height="25.8" />
+                      <rect x="18" y="11.1" width="2" height="10.4" />
+                      <rect x="21" y="12.7" width="2" height="7.3" />
+                      <rect x="24" y="14.4" width="2" height="3.9" />
+                      <rect x="27" y="2.7" width="2" height="27.2" />
+                      <rect x="30" y="4.5" width="2" height="23.6" />
+                      <rect x="33" y="4.5" width="2" height="23.5" />
+                      <rect x="36" y="2.0" width="2" height="28.6" />
+                      <rect x="39" y="8.4" width="2" height="15.9" />
+                      <rect x="42" y="2.5" width="2" height="27.7" />
+                      <rect x="45" y="11.3" width="2" height="10.0" />
+                      <rect x="48" y="12.7" width="2" height="7.2" />
+                      <rect x="51" y="14.5" width="2" height="3.7" />
+                      <rect x="54" y="2.0" width="2" height="28.6" />
+                      <rect x="57" y="10.1" width="2" height="12.5" />
+                      <rect x="60" y="3.5" width="2" height="25.6" />
+                      <rect x="63" y="11.1" width="2" height="10.4" />
+                      <rect x="66" y="13.0" width="2" height="6.7" />
+                      <rect x="69" y="2.9" width="2" height="26.8" />
+                      <rect x="72" y="12.5" width="2" height="7.5" />
+                      <rect x="75" y="2.5" width="2" height="27.7" />
+                      <rect x="78" y="9.6" width="2" height="13.5" />
+                      <rect x="81" y="3.3" width="2" height="26.0" />
+                      <rect x="84" y="2.7" width="2" height="27.1" />
+                      <rect x="87" y="3.2" width="2" height="26.2" />
+                      <rect x="90" y="6.2" width="2" height="20.2" />
+                      <rect x="93" y="10.3" width="2" height="11.9" />
+                      <rect x="96" y="2.2" width="2" height="28.3" />
+                      <rect x="99" y="12.6" width="2" height="7.3" />
+                      <rect x="102" y="3.8" width="2" height="25.1" />
+                      <rect x="105" y="10.5" width="2" height="11.5" />
+                      <rect x="108" y="2.3" width="2" height="28.1" />
+                      <rect x="111" y="8.3" width="2" height="15.9" />
+                      <rect x="114" y="1.0" width="2" height="30.5" />
+                      <rect x="117" y="9.3" width="2" height="14.0" />
+                      <rect x="120" y="12.6" width="2" height="7.3" />
+                      <rect x="123" y="1.0" width="2" height="30.6" />
+                      <rect x="126" y="12.1" width="2" height="8.3" />
+                      <rect x="129" y="2.2" width="2" height="28.1" />
+                      <rect x="132" y="9.6" width="2" height="13.4" />
+                      <rect x="135" y="1.3" width="2" height="29.9" />
+                      <rect x="138" y="8.9" width="2" height="14.8" />
+                      <rect x="141" y="11.9" width="2" height="8.8" />
+                      <rect x="144" y="14.2" width="2" height="4.3" />
+                      <rect x="147" y="14.8" width="2" height="3.0" />
+                      <rect x="150" y="9.8" width="2" height="13.1" />
+                      <rect x="153" y="13.3" width="2" height="5.9" />
+                      <rect x="156" y="12.3" width="2" height="7.9" />
+                      <rect x="159" y="13.6" width="2" height="5.3" />
+                      <rect x="162" y="14.0" width="2" height="4.6" />
+                      <rect x="165" y="13.8" width="2" height="4.9" />
+                      <rect x="168" y="13.8" width="2" height="5.0" />
+                      <rect x="171" y="13.6" width="2" height="5.4" />
+                      <rect x="174" y="13.9" width="2" height="4.8" />
+                      <rect x="177" y="13.7" width="2" height="5.2" />
+                      <rect x="180" y="13.7" width="2" height="5.1" />
+                      <rect x="183" y="14.0" width="2" height="4.6" />
+                      <rect x="186" y="13.4" width="2" height="5.7" />
+                      <rect x="189" y="13.6" width="2" height="5.5" />
+                      <rect x="192" y="13.7" width="2" height="5.1" />
+                      <rect x="195" y="13.5" width="2" height="5.5" />
+                      <rect x="198" y="13.7" width="2" height="5.1" />
+                      <rect x="201" y="13.7" width="2" height="5.2" />
+                      <rect x="204" y="13.6" width="2" height="5.4" />
+                      <rect x="207" y="13.5" width="2" height="5.6" />
+                      <rect x="210" y="13.7" width="2" height="5.2" />
+                      <rect x="213" y="13.6" width="2" height="5.3" />
+                      <rect x="216" y="13.7" width="2" height="5.2" />
+                      <rect x="219" y="13.8" width="2" height="5.0" />
+                      <rect x="222" y="13.7" width="2" height="5.2" />
+                      <rect x="225" y="13.6" width="2" height="5.3" />
+                      <rect x="228" y="13.5" width="2" height="5.6" />
+                      <rect x="231" y="13.8" width="2" height="5.1" />
+                      <rect x="234" y="13.9" width="2" height="4.7" />
+                      <rect x="237" y="13.7" width="2" height="5.2" />
+                      <rect x="240" y="13.8" width="2" height="5.1" />
+                      <rect x="243" y="13.8" width="2" height="5.0" />
+                      <rect x="246" y="13.8" width="2" height="5.0" />
+                      <rect x="249" y="13.4" width="2" height="5.7" />
+                      <rect x="252" y="13.7" width="2" height="5.2" />
+                      <rect x="255" y="13.6" width="2" height="5.4" />
+                      <rect x="258" y="13.7" width="2" height="5.2" />
+                      <rect x="261" y="14.0" width="2" height="4.7" />
+                      <rect x="264" y="14.0" width="2" height="4.6" />
+                      <rect x="267" y="13.8" width="2" height="4.9" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+                <div class="take">
+                  <div class="row"><b class="grow">Take 4</b></div>
+                  <span class="faint">Balanced</span
+                  ><span class="facts"
+                    >84 bpm · D major · no voice · full length · no clipping · smooth seam · 12 dB
+                    louder by the end</span
+                  ><span class="faint"
+                    >You said this take is fine. <span class="link">Undo</span></span
+                  >
+                  <div class="row">
+                    <span class="play">▶</span
+                    ><svg
+                      class="svgw"
+                      viewBox="0 0 270 32"
+                      preserveAspectRatio="none"
+                      fill="#7d8597"
+                      aria-hidden="true"
+                    >
+                      <rect x="0" y="10.8" width="2" height="11.1" />
+                      <rect x="3" y="10.0" width="2" height="12.6" />
+                      <rect x="6" y="9.7" width="2" height="13.3" />
+                      <rect x="9" y="11.6" width="2" height="9.4" />
+                      <rect x="12" y="13.9" width="2" height="4.8" />
+                      <rect x="15" y="14.1" width="2" height="4.5" />
+                      <rect x="18" y="12.2" width="2" height="8.1" />
+                      <rect x="21" y="11.1" width="2" height="10.4" />
+                      <rect x="24" y="13.0" width="2" height="6.7" />
+                      <rect x="27" y="14.3" width="2" height="4.1" />
+                      <rect x="30" y="14.8" width="2" height="2.9" />
+                      <rect x="33" y="13.4" width="2" height="5.9" />
+                      <rect x="36" y="10.4" width="2" height="11.8" />
+                      <rect x="39" y="11.0" width="2" height="10.6" />
+                      <rect x="42" y="12.5" width="2" height="7.6" />
+                      <rect x="45" y="13.4" width="2" height="5.7" />
+                      <rect x="48" y="14.7" width="2" height="3.2" />
+                      <rect x="51" y="10.7" width="2" height="11.2" />
+                      <rect x="54" y="10.3" width="2" height="11.9" />
+                      <rect x="57" y="12.0" width="2" height="8.5" />
+                      <rect x="60" y="13.3" width="2" height="6.0" />
+                      <rect x="63" y="14.9" width="2" height="2.8" />
+                      <rect x="66" y="15.0" width="2" height="2.5" />
+                      <rect x="69" y="5.4" width="2" height="21.8" />
+                      <rect x="72" y="7.1" width="2" height="18.4" />
+                      <rect x="75" y="6.9" width="2" height="18.8" />
+                      <rect x="78" y="7.9" width="2" height="16.8" />
+                      <rect x="81" y="8.1" width="2" height="16.4" />
+                      <rect x="84" y="6.6" width="2" height="19.4" />
+                      <rect x="87" y="5.7" width="2" height="21.2" />
+                      <rect x="90" y="9.2" width="2" height="14.1" />
+                      <rect x="93" y="9.0" width="2" height="14.6" />
+                      <rect x="96" y="10.8" width="2" height="11.1" />
+                      <rect x="99" y="12.0" width="2" height="8.6" />
+                      <rect x="102" y="9.5" width="2" height="13.6" />
+                      <rect x="105" y="7.7" width="2" height="17.1" />
+                      <rect x="108" y="7.3" width="2" height="18.1" />
+                      <rect x="111" y="7.4" width="2" height="17.8" />
+                      <rect x="114" y="4.6" width="2" height="23.4" />
+                      <rect x="117" y="6.9" width="2" height="18.8" />
+                      <rect x="120" y="6.4" width="2" height="19.9" />
+                      <rect x="123" y="7.2" width="2" height="18.1" />
+                      <rect x="126" y="8.0" width="2" height="16.7" />
+                      <rect x="129" y="10.5" width="2" height="11.6" />
+                      <rect x="132" y="11.4" width="2" height="9.8" />
+                      <rect x="135" y="7.7" width="2" height="17.3" />
+                      <rect x="138" y="5.0" width="2" height="22.6" />
+                      <rect x="141" y="3.2" width="2" height="26.2" />
+                      <rect x="144" y="2.4" width="2" height="27.9" />
+                      <rect x="147" y="2.9" width="2" height="26.8" />
+                      <rect x="150" y="1.9" width="2" height="28.8" />
+                      <rect x="153" y="4.1" width="2" height="24.4" />
+                      <rect x="156" y="2.5" width="2" height="27.5" />
+                      <rect x="159" y="1.0" width="2" height="30.6" />
+                      <rect x="162" y="1.5" width="2" height="29.7" />
+                      <rect x="165" y="1.6" width="2" height="29.3" />
+                      <rect x="168" y="1.9" width="2" height="28.7" />
+                      <rect x="171" y="4.3" width="2" height="23.9" />
+                      <rect x="174" y="1.5" width="2" height="29.6" />
+                      <rect x="177" y="1.6" width="2" height="29.3" />
+                      <rect x="180" y="2.4" width="2" height="27.8" />
+                      <rect x="183" y="1.8" width="2" height="29.0" />
+                      <rect x="186" y="4.2" width="2" height="24.2" />
+                      <rect x="189" y="6.1" width="2" height="20.4" />
+                      <rect x="192" y="5.8" width="2" height="21.0" />
+                      <rect x="195" y="7.3" width="2" height="17.9" />
+                      <rect x="198" y="6.6" width="2" height="19.4" />
+                      <rect x="201" y="6.3" width="2" height="20.0" />
+                      <rect x="204" y="1.3" width="2" height="30.0" />
+                      <rect x="207" y="1.0" width="2" height="30.5" />
+                      <rect x="210" y="1.0" width="2" height="30.5" />
+                      <rect x="213" y="1.1" width="2" height="30.4" />
+                      <rect x="216" y="1.3" width="2" height="29.9" />
+                      <rect x="219" y="1.0" width="2" height="30.6" />
+                      <rect x="222" y="1.2" width="2" height="30.2" />
+                      <rect x="225" y="1.3" width="2" height="29.9" />
+                      <rect x="228" y="3.4" width="2" height="25.7" />
+                      <rect x="231" y="1.5" width="2" height="29.7" />
+                      <rect x="234" y="2.6" width="2" height="27.4" />
+                      <rect x="237" y="2.4" width="2" height="27.9" />
+                      <rect x="240" y="2.7" width="2" height="27.1" />
+                      <rect x="243" y="6.7" width="2" height="19.3" />
+                      <rect x="246" y="6.6" width="2" height="19.4" />
+                      <rect x="249" y="8.5" width="2" height="15.7" />
+                      <rect x="252" y="9.2" width="2" height="14.2" />
+                      <rect x="255" y="10.0" width="2" height="12.7" />
+                      <rect x="258" y="9.8" width="2" height="13.1" />
+                      <rect x="261" y="11.7" width="2" height="9.2" />
+                      <rect x="264" y="13.1" width="2" height="6.5" />
+                      <rect x="267" y="11.6" width="2" height="9.3" /></svg
+                    ><span class="faint">1:00</span>
+                  </div>
+                  <div class="row">
+                    <span class="btn">Hear the seam</span
+                    ><span class="end"
+                      ><span class="btn ghost">Move…</span><span class="btn ghost">Drop</span
+                      ><span class="btn">Choose</span></span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
