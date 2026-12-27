@@ -12,8 +12,17 @@ export const MUSIC_MODEL_IDS = [
 /** One of the music models the studio can make takes with. */
 export type MusicModelId = (typeof MUSIC_MODEL_IDS)[number]
 
-/** How much longer than it plays a loop is generated, since every take closes as a song does. */
-export const LOOP_EXTRA_SECONDS = 20
+/**
+ * How much longer than it plays a loop is generated: every take opens on a quiet intro, which the
+ * loop starts past (`LOOP_START_SECONDS`), and closes as a song does, which it ends before.
+ */
+export const LOOP_EXTRA_SECONDS = 35
+
+/**
+ * How far into its take a loop starts: past the intro, so its first and last seconds are about
+ * equally intense (§8.5).
+ */
+export const LOOP_START_SECONDS = 20
 
 /** ACE-Step's shortest take, which every stinger is generated at. */
 export const STINGER_GENERATED_SECONDS = 10
@@ -208,7 +217,7 @@ export function cents(amount: number): string {
 
 /**
  * What one take of this track costs with the model, in US dollars: everything it is asked to make
- * (a loop's 20 seconds more included), at its price a minute; null for a free model.
+ * (a loop's 35 seconds more included), at its price a minute; null for a free model.
  */
 export function takePrice(id: MusicModelId, track: TrackLength): number | null {
   const { perMinute } = musicModel(id)

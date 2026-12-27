@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   LOOP_EXTRA_SECONDS,
+  LOOP_START_SECONDS,
   MUSIC_MODEL_IDS,
   STINGER_GENERATED_SECONDS,
   generatedSeconds,
@@ -19,7 +20,7 @@ import type { Chosen } from './lockRead'
 /** What a take made before models were chosen records, and what the take fingerprint begins with. */
 export const MUSIC_MODEL = musicModel('balanced').recipe
 
-export { LOOP_EXTRA_SECONDS, STINGER_GENERATED_SECONDS, generatedSeconds }
+export { LOOP_EXTRA_SECONDS, LOOP_START_SECONDS, STINGER_GENERATED_SECONDS, generatedSeconds }
 
 /** The seconds at the end of a loop that are crossfaded into what leads up to its start. */
 export const SEAM_SECONDS = 4
@@ -68,24 +69,32 @@ export function loopFrames(frames: number): number {
 }
 
 /**
- * A loop from a take generated `LOOP_EXTRA_SECONDS` longer. It is `seconds` long and starts
- * `blendSeconds` (`SEAM_SECONDS`, at most half a short loop) into the take, on the take's own material: nothing of a later
+ * A loop from a take generated longer than it plays. It is `seconds` long and starts
+ * `startSeconds` into the take (at least, and by default, the blend's length: a music loop takes
+ * `LOOP_START_SECONDS`, past the take's intro), on the take's own material: nothing of another
  * part is blended over its opening, which a cold start would play first. Its last `blendSeconds`
- * crossfade (equal power) from the take running on into the stretch just before its start, so the
- * end runs into the beginning without a seam. Where the two sum past full scale the blend is held
- * at it. Given the brief's tempo `bpm` (a hint, not the truth), the length moves to the bar line of
- * the take's own beat nearest the asked one, so the two blended stretches line up (§8.5, as-cuh2);
- * a take with no steady beat is cut as asked.
+ * (`SEAM_SECONDS`, at most half a short loop) crossfade (equal power) from the take running on into
+ * the stretch just before its start, so the end runs into the beginning without a seam. Where the
+ * two sum past full scale the blend is held at it. Given the brief's tempo `bpm` (a hint, not the
+ * truth), the length moves to the bar line of the take's own beat nearest the asked one, so the two
+ * blended stretches line up (§8.5, as-cuh2); a take with no steady beat is cut as asked.
  */
 export function shapeLoop(
   wav: Wav,
   seconds: number,
   blendSeconds = SEAM_SECONDS,
   bpm?: number | null,
+  startSeconds = blendSeconds,
 ): Wav {
-  const { channels, sampleRate } = wav.format
-  const samples = samplesOf(wav)
-  const aligned = bpm === undefined ? null : alignedLoopCut(wav, seconds, blendSeconds, bpm)
+  const { channels, sampleRate, bitsPerSample } = wav.format
+  // What is before the stretch the end fades into is no part of the loop, nor of its beat.
+  const lead = Math.max(0, Math.round((startSeconds - blendSeconds) * sampleRate))
+  const rest = {
+    format: wav.format,
+    data: wav.data.subarray(lead * channels * (bitsPerSample / 8)),
+  }
+  const samples = samplesOf(rest)
+  const aligned = bpm === undefined ? null : alignedLoopCut(rest, seconds, blendSeconds, bpm)
   const cut = loopFrames(aligned ?? Math.round(seconds * sampleRate))
   // At most half the loop: a longer blend would cover its opening.
   const blend = Math.min(Math.round(blendSeconds * sampleRate), Math.floor(cut / 2))
@@ -182,7 +191,9 @@ export function shapeTake(
 ): Uint8Array {
   const wav = readWav(bytes)
   return writeWav(
-    kind === 'loop' ? shapeLoop(wav, seconds, SEAM_SECONDS, bpm) : shapeStinger(wav, seconds),
+    kind === 'loop'
+      ? shapeLoop(wav, seconds, SEAM_SECONDS, bpm, LOOP_START_SECONDS)
+      : shapeStinger(wav, seconds),
   )
 }
 

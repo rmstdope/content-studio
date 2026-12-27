@@ -201,7 +201,7 @@ describe('server, what music takes cost', () => {
     const spending = await (await fetch(new URL('/api/spending', studio.url))).json()
     expect(spending).toMatchObject({ ok: true, takes: 1, count: 0 })
     expect(spending.rows).toMatchObject([
-      { kind: 'music', part: 'act1', track: 'Hall', model: 'eleven', seconds: 25, state: 'done' },
+      { kind: 'music', part: 'act1', track: 'Hall', model: 'eleven', seconds: 40, state: 'done' },
     ])
     // No stinger cost anything: no Stingers tile.
     expect(spending.acts.map((a: { part: string }) => a.part)).not.toContain('stingers')

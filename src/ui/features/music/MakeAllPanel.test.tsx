@@ -375,8 +375,8 @@ describe('Make takes for every track with no chosen take', () => {
     const page = render(four, { model: { model: 'eleven', ready: true, message: null } })
     await page.press('Make 4 takes each')
     expect(page.text()).toContain('ElevenLabs bills each take.')
-    // Two 30 s loops: (30+20) s at $0.15 a minute is 13 cents a take, eight takes.
-    expect(page.button('Make 8 takes · $1.04')).toBeDefined()
+    // Two 30 s loops: (30+35) s at $0.15 a minute is 16 cents a take, eight takes.
+    expect(page.button('Make 8 takes · $1.28')).toBeDefined()
   })
 
   it('names tracks too long for the model, and those already making takes', async () => {

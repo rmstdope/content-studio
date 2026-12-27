@@ -4,12 +4,14 @@ import {
   MakeTakesBody,
   MusicBoardSchema,
   LOOP_EXTRA_SECONDS,
+  LOOP_START_SECONDS,
   SEAM_SECONDS,
   generatedSeconds,
   loopFrames,
   peaks,
   seamWav,
   shapeLoop,
+  shapeTake,
   shapeStinger,
   wavSeconds,
 } from './musicTake'
@@ -34,8 +36,8 @@ function samplesOf(wav: Wav): Int16Array {
 }
 
 describe('generatedSeconds', () => {
-  test('a loop is made 20 seconds longer than it plays, a stinger at the shortest', () => {
-    expect(generatedSeconds('loop', 80)).toBe(80 + LOOP_EXTRA_SECONDS)
+  test('a loop is made 35 seconds longer than it plays, a stinger at the shortest', () => {
+    expect(generatedSeconds('loop', 80)).toBe(115)
     expect(generatedSeconds('stinger', 6)).toBe(10)
   })
 })
@@ -113,6 +115,36 @@ describe('shapeLoop', () => {
     expect(Array.from(out.subarray(0, 100))).toEqual(Array.from({ length: 100 }, (_, i) => 100 + i))
   })
 
+  test('starts where told, past the blend, with the end fading into what leads up to it', () => {
+    const out = samplesOf(
+      shapeLoop(
+        make(60, (t) => t * RATE),
+        20,
+        SEAM_SECONDS,
+        undefined,
+        15,
+      ),
+    )
+    const blend = SEAM_SECONDS * RATE
+    expect(out.length).toBe(20 * RATE)
+    expect(Array.from(out.subarray(0, out.length - blend))).toEqual(
+      Array.from({ length: out.length - blend }, (_, i) => 15 * RATE + i),
+    )
+    expect(Math.abs(out[out.length - 1]! - (15 * RATE - 1))).toBeLessThan(15)
+  })
+
+  test('refuses a take too short for a later start', () => {
+    expect(() =>
+      shapeLoop(
+        make(34, () => 1),
+        20,
+        SEAM_SECONDS,
+        undefined,
+        15,
+      ),
+    ).toThrow('too short')
+  })
+
   test('refuses a take too short to close its loop', () => {
     expect(() =>
       shapeLoop(
@@ -120,6 +152,14 @@ describe('shapeLoop', () => {
         20,
       ),
     ).toThrow('too short')
+  })
+})
+
+describe('shapeTake', () => {
+  test('starts a loop past the take’s intro', () => {
+    const take = writeWav(make(20 + LOOP_EXTRA_SECONDS, (t) => t * RATE))
+    const out = samplesOf(readWav(shapeTake(take, 'loop', 20)))
+    expect(out[0]).toBe(LOOP_START_SECONDS * RATE)
   })
 })
 
