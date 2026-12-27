@@ -52,6 +52,7 @@ const view = (over: Partial<EffectTakesView> = {}): EffectTakesView => ({
   takes: [],
   making: [],
   failed: [],
+  busy: false,
   chosen: chosenAmong(over.takes ?? []),
   ...over,
 })

@@ -65,11 +65,13 @@ const noTakes: MusicTakesView = {
   takes: [],
   making: [],
   failed: [],
+  busy: false,
   chosen: { known: true, take: null },
 }
 
 const oneFailed: Partial<MusicTakesView> = {
   failed: [{ n: 1, message: 'It broke.', model: 'Balanced · XL turbo · 4B', modelId: 'balanced' }],
+  busy: false,
 }
 
 const take: TakeView = {

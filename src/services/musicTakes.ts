@@ -927,6 +927,9 @@ export function createMusicTakes({
         takes,
         making,
         failed,
+        busy:
+          making.length > 0 ||
+          takes.some((t) => t.measure?.state === 'waiting' || t.measure?.state === 'measuring'),
         chosen: chosenOf(chosenTracks.read, inGame),
       }
     },

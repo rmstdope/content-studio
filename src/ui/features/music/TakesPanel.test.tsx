@@ -50,6 +50,7 @@ function stopButton(making: MakingView[], takes: MusicTakesView['takes'] = []) {
     takes,
     making,
     failed: [],
+    busy: false,
     chosen: { known: true, take: null },
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
@@ -159,6 +160,7 @@ async function pressMake(count: number, answer: () => Promise<Response>) {
     })),
     making: [],
     failed: [],
+    busy: false,
     chosen: { known: true, take: null },
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
@@ -296,6 +298,7 @@ async function withTake(kind: 'loop' | 'stinger') {
     ],
     making: [],
     failed: [],
+    busy: false,
     chosen: { known: true, take: null },
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })
@@ -362,6 +365,7 @@ describe('accepting what changed since the take was chosen', () => {
       takes: [],
       making: [],
       failed: [],
+      busy: false,
       chosen: { known: true, take: null },
     }
     const calls: string[] = []

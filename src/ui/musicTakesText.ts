@@ -23,11 +23,6 @@ export function failureLine(message: string, otherTakes: boolean): string {
   return otherTakes ? `${message} Your other takes are kept.` : message
 }
 
-/** Whether any take waits or is being made, which the page polls for. */
-export function takesAreBeingMade(making: readonly unknown[]): boolean {
-  return making.length > 0
-}
-
 /** A track's status on its list while takes are made: how many, and about how long is left. */
 export function makingStatusText({ takes, left }: MakingSummary): string {
   const minutes = Math.max(1, Math.ceil(left / 60))

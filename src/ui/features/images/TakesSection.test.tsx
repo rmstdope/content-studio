@@ -100,6 +100,7 @@ const view = ({
   takes: [],
   making: [],
   failed: [],
+  busy: false,
   chosen: chosenAmong(over.takes ?? [], lockUnread),
   lookError: null,
   ...over,
@@ -1383,6 +1384,7 @@ describe('the Takes section’s model menu', () => {
     installed: download === 'whole',
     download,
     failed,
+    busy: false,
   })
   const modelMenu = (s: { container: HTMLElement }) =>
     s.container.querySelector<HTMLSelectElement>('select[aria-label="Model for new takes"]')!

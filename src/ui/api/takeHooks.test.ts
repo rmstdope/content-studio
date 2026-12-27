@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test'
-import { sendTake, takeActions, takeQueryKeys } from './takeHooks'
+import { sendTake, takeActions, takeQueryKeys, takesPoll } from './takeHooks'
 
 describe('takeActions', () => {
   const actions = takeActions()
@@ -116,5 +116,16 @@ describe('sendTake', () => {
       ['image-making'],
       ['image-patches', 'i1'],
     ])
+  })
+})
+
+describe('takesPoll', () => {
+  const read = (data: { busy: boolean } | { ok: false } | undefined) => ({ state: { data } })
+
+  it('asks again each second while the view says it is busy, and only then', () => {
+    expect(takesPoll(read({ busy: true }))).toBe(1000)
+    expect(takesPoll(read({ busy: false }))).toBe(false)
+    expect(takesPoll(read({ ok: false }))).toBe(false)
+    expect(takesPoll(read(undefined))).toBe(false)
   })
 })

@@ -64,6 +64,7 @@ const view = (takes: TakeView[]): MusicTakesView => ({
   takes,
   making: [],
   failed: [],
+  busy: false,
   chosen: chosenAmong(takes),
 })
 

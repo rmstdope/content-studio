@@ -56,6 +56,7 @@ const view = (over: Partial<EffectTakesView> = {}): EffectTakesView => ({
   takes: [],
   making: [],
   failed: [],
+  busy: false,
   chosen: chosenAmong(over.takes ?? []),
   ...over,
 })
@@ -298,7 +299,7 @@ describe('takes put in order by the matching model', () => {
     const done = view({ takes: [take(1, scored(0.4))], asked: 4, batches: 1 })
     let asked = 0
     const { text } = render(
-      view({ takes: [take(1, { state: 'comparing' })], asked: 4, batches: 1 }),
+      view({ takes: [take(1, { state: 'comparing' })], asked: 4, batches: 1, busy: true }),
       (url) => {
         if (!url.endsWith('/takes')) return Response.json({ ok: false, problems: [] })
         asked++

@@ -88,6 +88,7 @@ const view = (takes: TakeView[], over: Partial<MusicTakesView> = {}): MusicTakes
   takes,
   making: [],
   failed: [],
+  busy: false,
   chosen: chosenAmong(takes),
   ...over,
 })

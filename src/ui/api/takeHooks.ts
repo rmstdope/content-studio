@@ -2,6 +2,20 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { Fades } from '../../core/fades'
 import { fetchStudio, useStudioMutation } from './core'
 
+/** How often a takes view is read again while it says it is busy. */
+const TAKES_POLL_MS = 1000
+
+/**
+ * The one rule for when a takes query of any medium asks again: while its view says `busy` (never
+ * for a project failure, or before the first read). The service decides what busy covers.
+ */
+export function takesPoll(query: {
+  state: { data: { busy: boolean } | { ok: false } | undefined }
+}): number | false {
+  const view = query.state.data
+  return view && 'busy' in view && view.busy ? TAKES_POLL_MS : false
+}
+
 /** One request to a medium's take routes: its path is relative to the address of the track, effect or image. */
 type TakeRequest = { method: string; path: string; body?: unknown }
 

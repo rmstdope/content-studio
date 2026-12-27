@@ -67,6 +67,7 @@ function render(
     models: ALL.map((id) => ({ id, installed: true })),
     making: [],
     failed: [],
+    busy: false,
     chosen: chosenAmong(over.takes),
     ...over,
   }

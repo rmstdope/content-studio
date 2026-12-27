@@ -625,6 +625,7 @@ describe("an effect's page", () => {
       takes: [],
       making: [],
       failed: [],
+      busy: false,
       chosen: { known: true, take: null },
     }
     const oneFailed = { failed: [{ n: 1, message: 'It broke.' }] }

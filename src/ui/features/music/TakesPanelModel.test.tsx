@@ -67,6 +67,7 @@ const view = (over: Partial<MusicTakesView> = {}): MusicTakesView => ({
   ],
   making: [],
   failed: [],
+  busy: false,
   chosen: { known: true, take: null },
   ...over,
 })
@@ -286,6 +287,7 @@ describe('the model menu on a track’s Takes panel', () => {
         failed: [
           { n: 2, message: 'out of memory', model: 'Careful · XL sft · 4B', modelId: 'careful' },
         ],
+        busy: false,
       }),
     )
     await click(page.button('Try again'))

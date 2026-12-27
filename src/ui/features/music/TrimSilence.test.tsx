@@ -69,6 +69,7 @@ const view = (takes: TakeView[], kind: 'loop' | 'stinger' = 'stinger'): MusicTak
   takes,
   making: [],
   failed: [],
+  busy: false,
   chosen: chosenAmong(takes),
 })
 const trimmed = { start: 1.2, end: 3, seconds: 5.8 }

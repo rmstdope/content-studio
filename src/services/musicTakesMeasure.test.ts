@@ -117,6 +117,30 @@ describe('measuring the takes of a track', () => {
     })
   })
 
+  it('says the view is busy while a take is being made or measured, and not after', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const meter: MusicMeter = {
+      ready: () => ({ ok: true }),
+      async analyse() {
+        await held
+        return D_MAJOR
+      },
+    }
+    const { file, takes, view, settled } = setup(meter)
+    await takes.make(file, 'hall', { count: 1 })
+    let v = await view('hall')
+    expect(v.busy).toBe(true)
+    for (let i = 0; i < 300 && (v.making.length || !v.takes.length); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      v = await view('hall')
+    }
+    expect(v.making).toEqual([])
+    expect(v.busy).toBe(true)
+    release()
+    expect((await settled('hall')).busy).toBe(false)
+  })
+
   it('marks what misses: tempo, key and a voice', async () => {
     const { meter } = meterOf([{ bpm: 100, key: 'F major', voice: true }])
     const { file, takes, settled } = setup(meter)
