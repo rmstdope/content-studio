@@ -1,4 +1,4 @@
-import { TEMPO_FOLDS } from './musicMeasure'
+import { TEMPO_FOLDS, TEMPO_TOLERANCE } from './musicMeasure'
 import { loopFrames, nearestUntrimmed } from './loopFrames'
 import type { Wav } from './wav'
 
@@ -14,6 +14,9 @@ const BEATS_PER_BAR = 4
 
 /** How much of the beat's best match another peak must have to be preferred by the brief's tempo. */
 const NEAR_BEST = 0.9
+
+/** The share of the beat's best match a peak at the brief's own tempo needs to be the beat. */
+const BRIEF_SHARE = 0.6
 
 /** The share of the onsets' energy the beat's autocorrelation must hold for the beat to count as steady. */
 const STEADY = 0.3
@@ -96,30 +99,69 @@ function match(a: Float64Array, from: number, to: number, length: number): numbe
   return head > 0 && tail > 0 ? both / Math.sqrt(head * tail) : 0
 }
 
-/** The lag, in steps, of the take's beat; null when none is steady. `bpm` only chooses among near-equal peaks. */
+/** The mean product of the onsets with themselves `lag` steps on: how well the take repeats there. */
+function selfMatch(flux: Float64Array, lag: number): number {
+  let sum = 0
+  for (let i = 0; i + lag < flux.length; i++) sum += flux[i]! * flux[i + lag]!
+  return sum / (flux.length - lag)
+}
+
+/** The lag within a few steps of `bar` that the take repeats best at. */
+function barPeak(flux: Float64Array, bar: number): number {
+  let best = bar
+  for (let lag = bar - BEATS_PER_BAR; lag <= bar + BEATS_PER_BAR; lag++)
+    if (selfMatch(flux, lag) > selfMatch(flux, best)) best = lag
+  return best
+}
+
+/**
+ * The lag, in steps, of the take's beat; null when none is steady. A steady peak at the brief's own
+ * tempo `bpm`, also outside the range looked at, is the beat though another matches better (beats
+ * and a half line up often, and a loop cut to their bars stumbles, as-0898), when it matches well
+ * enough and either it and that other beat are whole beats of one another or the take repeats at
+ * least as well a bar of it on as a bar of the other. Else `bpm` only chooses among near-equal peaks, folded.
+ */
 function beatLag(flux: Float64Array, bpm: number | null): number | null {
   const minLag = Math.max(1, Math.floor(60 / MAX_BPM / HOP_SECONDS))
   const maxLag = Math.ceil(60 / MIN_BPM / HOP_SECONDS)
   if (flux.length < maxLag * 4) return null
   const energy = flux.reduce((sum, v) => sum + v * v, 0) / flux.length
   if (energy <= 0) return null
+  const asked = bpm !== null && bpm > 0 ? 60 / bpm / HOP_SECONDS : null
+  const ownFrom = asked === null ? 1 : Math.ceil(asked / (1 + TEMPO_TOLERANCE))
+  const ownTo = asked === null ? 0 : Math.floor(asked / (1 - TEMPO_TOLERANCE))
   const score: number[] = []
-  for (let lag = 0; lag <= maxLag + 1; lag++) {
-    let sum = 0
-    for (let i = 0; i + lag < flux.length; i++) sum += flux[i]! * flux[i + lag]!
-    score[lag] = sum / (flux.length - lag) / energy
+  for (let lag = 0; lag <= Math.max(maxLag, ownTo) + 1; lag++) {
+    score[lag] = selfMatch(flux, lag) / energy
   }
-  const peaks: number[] = []
-  for (let lag = minLag; lag <= maxLag; lag++) {
-    if (score[lag]! >= score[lag - 1]! && score[lag]! >= score[lag + 1]!) peaks.push(lag)
+  const peaksIn = (from: number, to: number) => {
+    const peaks: number[] = []
+    for (let lag = from; lag <= to; lag++) {
+      if (score[lag]! >= score[lag - 1]! && score[lag]! >= score[lag + 1]!) peaks.push(lag)
+    }
+    return peaks
   }
-  const best = Math.max(...peaks.map((lag) => score[lag]!), 0)
+  const strongest = (lags: number[]) => Math.max(...lags.map((lag) => score[lag]!), 0)
+  const near = (lags: number[]) => lags.filter((lag) => score[lag]! >= strongest(lags) * NEAR_BEST)
+  const peaks = peaksIn(minLag, maxLag)
+  const own = peaksIn(ownFrom, ownTo)
+  const best = Math.max(strongest(peaks), strongest(own))
   if (best < STEADY) return null
-  const near = peaks.filter((lag) => score[lag]! >= best * NEAR_BEST)
-  if (bpm === null || bpm <= 0) return near[0]!
-  const off = (lag: number) =>
-    Math.min(...TEMPO_FOLDS.map((fold) => Math.abs(((60 / (lag * HOP_SECONDS)) * fold) / bpm - 1)))
-  return near.reduce((a, b) => (off(b) < off(a) ? b : a))
+  if (asked === null) return near(peaks)[0]!
+  const nearest = (lags: number[], folds: number[]) => {
+    const off = (lag: number) =>
+      Math.min(...folds.map((fold) => Math.abs((asked / lag) * fold - 1)))
+    return lags.reduce((a, b) => (off(b) < off(a) ? b : a))
+  }
+  const other = peaks.length ? nearest(near(peaks), TEMPO_FOLDS) : null
+  if (!own.length || strongest(own) < Math.max(STEADY, best * BRIEF_SHARE)) return other
+  const lag = nearest(near(own), [1])
+  if (other === null) return lag
+  // Whole beats of one another: the bar cannot tell which is the beat, so the brief does.
+  const ratio = Math.max(lag, other) / Math.min(lag, other)
+  const whole = Math.abs(ratio - Math.round(ratio)) <= TEMPO_TOLERANCE * Math.round(ratio)
+  const bar = (beat: number) => selfMatch(flux, barPeak(flux, beat * BEATS_PER_BAR))
+  return whole || bar(lag) >= bar(other) ? lag : other
 }
 
 /** The mean square of all channels in each step, summed from the start: `sums[b] - sums[a]` is steps a to b. */
@@ -212,15 +254,10 @@ function bodyLevel(sums: Float64Array, length: number): number {
 
 /** The take's bar in steps, to a fraction of a step: the peak of the onsets' autocorrelation by `bar`. */
 function exactBar(flux: Float64Array, bar: number): number {
-  const score = (lag: number) => {
-    let sum = 0
-    for (let i = 0; i + lag < flux.length; i++) sum += flux[i]! * flux[i + lag]!
-    return sum / (flux.length - lag)
-  }
-  let best = bar
-  for (let lag = bar - BEATS_PER_BAR; lag <= bar + BEATS_PER_BAR; lag++)
-    if (score(lag) > score(best)) best = lag
-  const [before, at, after] = [score(best - 1), score(best), score(best + 1)]
+  const best = barPeak(flux, bar)
+  const before = selfMatch(flux, best - 1)
+  const at = selfMatch(flux, best)
+  const after = selfMatch(flux, best + 1)
   const curve = before - 2 * at + after
   return curve < 0 ? best + Math.max(-0.5, Math.min(0.5, (before - after) / (2 * curve))) : best
 }
@@ -270,9 +307,9 @@ export interface LoopWindow {
  * the one nearest the asked length, then the earliest, so the same take always gives the same loop.
  * A window where the take is at its own level both after the start and before it comes before one
  * where it is not, as in a quiet intro or a breakdown, however well that one matches. With a steady
- * beat (`bpm`, the brief's, only helps choose between a beat and its doubles) the start is on a bar
- * line of the take and the length whole bars within half a bar of the asked one. Without one the
- * length is as asked. Either is a length `loopFrames` keeps. Null when no window fits.
+ * beat (`beatLag`, which the brief's `bpm` guides) the start is on a bar line of the take and the
+ * length whole bars within half a bar of the asked one. Without one the length is as asked. Either
+ * is a length `loopFrames` keeps. Null when no window fits.
  */
 export function loopWindow(
   wav: Wav,
