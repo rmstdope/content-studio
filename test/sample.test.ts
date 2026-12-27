@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ELEVENLABS_KEY, FISH_KEY } from '../src/services/env'
 import { tempRepo } from './helpers'
+import { LIVE_ELEVENLABS_KEY, withholdKeys } from './keys'
 import { copySample } from './sample'
 import { tempDir } from './tempDirs'
 
@@ -28,9 +29,33 @@ describe('copySample', () => {
   it('is the only way a test copies the sample', () => {
     const files = [...new Bun.Glob('{src,test}/**/*.{ts,tsx}').scanSync(ROOT)]
     const copying = files.filter((file) =>
-      /cpSync\([^\n]*fixtures\/sample/.test(readFileSync(join(ROOT, file), 'utf8')),
+      /cpSync\(\s*(join\(\s*import\.meta\.dir,\s*)?['"][^'"]*fixtures\/sample/.test(
+        readFileSync(join(ROOT, file), 'utf8'),
+      ),
     )
     expect(copying).toEqual([])
+  })
+})
+
+describe('withholdKeys', () => {
+  const developers = () => ({ [FISH_KEY]: 'fish', [ELEVENLABS_KEY]: 'eleven' })
+
+  it('takes both keys out of the environment', () => {
+    const environment: Record<string, string | undefined> = developers()
+    withholdKeys(environment)
+    expect(environment).toEqual({})
+  })
+
+  it('keeps the ElevenLabs key for the live test alone, when that is opted in to', () => {
+    const environment: Record<string, string | undefined> = {
+      ...developers(),
+      CONTENT_STUDIO_LIVE_ELEVENLABS: '1',
+    }
+    withholdKeys(environment)
+    expect(environment).toEqual({
+      CONTENT_STUDIO_LIVE_ELEVENLABS: '1',
+      [LIVE_ELEVENLABS_KEY]: 'eleven',
+    })
   })
 })
 

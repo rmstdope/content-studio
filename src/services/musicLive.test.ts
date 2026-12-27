@@ -6,6 +6,7 @@ import { readWav } from '../core/wav'
 import { aceStepReady, createAceStepWorker } from './music'
 import { createStableAudioWorker, stableAudioReady } from './stableAudio'
 import { createElevenMusic } from './elevenMusic'
+import { LIVE_ELEVENLABS_KEY } from '../../test/keys'
 
 const folders = thisComputersFolders(process.env, homedir())
 
@@ -79,8 +80,9 @@ for (const model of ['short', 'shortest'] as const) {
 }
 
 // Live, and paid: makes one 10-second stinger with Eleven Music. Opt in with
-// CONTENT_STUDIO_LIVE_ELEVENLABS=1 and ELEVENLABS_API_KEY in the environment, on a paid plan.
-const elevenKey = process.env.ELEVENLABS_API_KEY ?? null
+// CONTENT_STUDIO_LIVE_ELEVENLABS=1 and ELEVENLABS_API_KEY in the environment, on a paid plan. The
+// test run takes the key out of the environment and keeps it here for this test (`test/keys.ts`).
+const elevenKey = process.env[LIVE_ELEVENLABS_KEY] ?? null
 const liveEleven = process.env.CONTENT_STUDIO_LIVE_ELEVENLABS === '1' && elevenKey !== null
 describe.skipIf(!liveEleven)('createElevenMusic, with real ElevenLabs', () => {
   it(

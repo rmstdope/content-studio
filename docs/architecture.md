@@ -3194,6 +3194,10 @@ Images' and scenes' routes are described with them:
   temporary folder of its own and removes it afterwards, which takes a folder that work left
   running has made again; a plain `bun test` can leave such a one.
   `test/fixtures/sample` is the sample project `bun run dev` opens.
+  A test copies it with `copySample` (`test/sample.ts`), which leaves its env files behind, and the
+  same preload takes both API keys out of the run's environment (`test/keys.ts`; an opted-in live
+  ElevenLabs run keeps its key where only that test reads it), so no other test can use a
+  developer's key.
 - CI takes ffmpeg and ffprobe from one pinned build, downloaded and checksummed by
   `scripts/ci-ffmpeg.sh` and kept in the Actions cache under that file's hash; a step before the tests
   fails when they are not on the path, because the tests that need them would skip.

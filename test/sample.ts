@@ -2,7 +2,7 @@ import { cpSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 /** The sample project `bun run dev` runs on. */
-export const SAMPLE = join(import.meta.dir, 'fixtures/sample')
+const SAMPLE = join(import.meta.dir, 'fixtures/sample')
 
 /** An env file: where a developer who runs the sample keeps their API keys. */
 const ENV_FILE = /^\.env(\..*)?$/

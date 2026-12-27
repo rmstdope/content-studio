@@ -1,5 +1,5 @@
 import { afterAll } from 'bun:test'
-import { ELEVENLABS_KEY, FISH_KEY } from '../src/services/env'
+import { withholdKeys } from './keys'
 import { removeTempDirs } from './tempDirs'
 
 // Preloaded into every test run (bunfig.toml). The hook runs after the test files' own `afterAll`:
@@ -8,5 +8,4 @@ afterAll(removeTempDirs)
 
 // A key exported in the developer's shell, or read by Bun from an env file in the folder the run
 // started in, would win over a test project's own: no test uses it.
-delete process.env[FISH_KEY]
-delete process.env[ELEVENLABS_KEY]
+withholdKeys(process.env)
