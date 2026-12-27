@@ -29,6 +29,12 @@ describe('the mark of the card you are on', () => {
       expect(rule(card)).toContain('border: 1px solid')
   })
 
+  it('keeps the “new” chip a pill, though the tint is its own colour', () => {
+    expect(rule(`${marked} .chip-new`)).toContain(
+      'box-shadow: inset 0 0 0 1px var(--accent-soft-line);',
+    )
+  })
+
   it('has one ring for the keyboard, laid inside the card’s edge', () => {
     // As far in as the ring is wide, so a strip that scrolls cuts none of it off.
     expect(rule(focused)).toContain('outline: 2px solid var(--accent);')

@@ -5980,6 +5980,11 @@ textarea[aria-disabled='true'][data-why] {
   background: var(--accent-soft-bg);
   border-color: var(--accent-soft-line);
 }
+/* On a marked card the tint is the chip's own colour: a line inside keeps it a pill, at the same
+   size (as-u870). */
+.mark-card[data-marked='true'] .chip-new {
+  box-shadow: inset 0 0 0 1px var(--accent-soft-line);
+}
 
 /* The patches the game asks for on an image's page (as-bo8.1) */
 .game-patches {

@@ -835,6 +835,8 @@ describe('keys inside a patch', () => {
     focus.focus()
     await key(focus, 'ArrowRight')
     expect(heading(host)).toBe('Looking at Take 3 FLUX.2 klein')
+    // The mark steps too, and only one take wears it (as-u870).
+    expect(thumbs(host).map((t) => t.dataset.marked)).toEqual([undefined, undefined, 'true'])
     await key(focus, 'ArrowRight')
     expect(heading(host)).toBe('Looking at Take 3 FLUX.2 klein')
     await key(focus, 'ArrowLeft')

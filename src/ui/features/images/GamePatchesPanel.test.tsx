@@ -258,6 +258,7 @@ describe('GamePatchesPanel', () => {
     const { host } = await render([patch('bread-taken'), patch('door-ajar')])
     await act(async () => pickButtons(host)[1]!.click())
     expect(pickButtons(host).map((r) => r.getAttribute('aria-current'))).toEqual([null, 'true'])
+    expect(pickButtons(host).map((r) => r.dataset.marked)).toEqual([undefined, 'true'])
     expect(host.querySelectorAll('textarea').length).toBe(1)
     expect(host.querySelector('textarea')!.value).toBe('Game words of door-ajar')
     expect(text(host.querySelector('label'))).toBe('What should change')

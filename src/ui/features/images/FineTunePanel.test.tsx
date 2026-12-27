@@ -670,6 +670,8 @@ describe('looking at, dropping and using fine-tunes', () => {
     await act(async () => pick.click())
     await key(pick, 'ArrowRight')
     expect(text(host)).toContain('with Fine-tune 3 over it')
+    // The mark steps too, and only one card wears it (as-u870).
+    expect(cards(host).map((c) => c.dataset.marked)).toEqual([undefined, undefined, 'true'])
     await key(pick, 'ArrowLeft')
     await key(pick, 'ArrowLeft')
     expect(text(host)).toContain('with Fine-tune 1 over it')
