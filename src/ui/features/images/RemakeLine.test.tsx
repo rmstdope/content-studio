@@ -726,7 +726,10 @@ describe('the distance between the parts of the Patches panel', () => {
       gap: '12px',
     })
     // The gap is the whole distance: no part adds a margin of its own to it.
-    const margins = [...panel.children].map((part) => getComputedStyle(part).marginBottom)
+    const margins = [...panel.children].flatMap((part) => {
+      const { marginTop, marginBottom } = getComputedStyle(part)
+      return [marginTop, marginBottom]
+    })
     expect(margins.filter((margin) => margin && margin !== '0' && margin !== '0px')).toEqual([])
   }
 
@@ -778,6 +781,8 @@ describe('the distance between the parts of the Patches panel', () => {
       chosenTake: rows[0]!.paintedEarlier ? 4 : null,
     })
     expect(host.querySelector('section[aria-label="Overlapping patches"]')).toBeTruthy()
+    // The two cases are two states: with the line, and without one.
+    expect(host.querySelector('.remake') !== null).toBe(rows[0]!.paintedEarlier !== undefined)
     spaced(host)
   })
 })
