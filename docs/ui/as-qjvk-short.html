@@ -1,0 +1,709 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      What should the Short model do with loops? · Music loops that keep their energy each time
+      round
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .app {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 Geist,
+          Inter,
+          system-ui,
+          sans-serif;
+        padding: 20px;
+        border-radius: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .app * {
+        box-sizing: border-box;
+      }
+      .cap {
+        color: #8a91a0;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin: 6px 0 -6px;
+      }
+      .pn {
+        background: #10121a;
+        border: 1px solid rgb(255 255 255/8%);
+        border-radius: 20px;
+        padding: 18px 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .pn h2 {
+        font-size: 20px;
+        margin: 0;
+        color: #eceef3;
+      }
+      .hd {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .hd h2 {
+        flex: 1 0 auto;
+      }
+      .sel {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 9px;
+        min-height: 36px;
+        padding: 7px 12px;
+        font-size: 13px;
+        min-width: 0;
+      }
+      .sel:after {
+        content: '  ▾';
+        color: #8a91a0;
+      }
+      .mk {
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        color: #1a0a02;
+        font-weight: 600;
+        border-radius: 11px;
+        min-height: 36px;
+        padding: 8px 14px;
+        font-size: 13px;
+      }
+      .mk.no {
+        opacity: 0.45;
+      }
+      .ls {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 9px;
+        padding: 6px 0;
+        font-size: 13px;
+      }
+      .ls div {
+        padding: 4px 14px 4px 26px;
+      }
+      .ls .g {
+        padding-left: 12px;
+        color: #8a91a0;
+        font-weight: 600;
+      }
+      .ls .no {
+        color: #626978;
+      }
+      .wl {
+        color: #ffc24b;
+        font-size: 12px;
+      }
+      .ft {
+        color: #8a91a0;
+        font-size: 12px;
+      }
+      .mu {
+        color: #a9b0bd;
+      }
+      .ok {
+        color: #3ddc97;
+      }
+      .new {
+        outline: 1.5px dashed #7aa7ff;
+        outline-offset: 1px;
+        border-radius: 4px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 120px 1fr;
+        gap: 8px;
+      }
+      .tks {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .tk {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+      }
+      .tk.in {
+        background: #0f1a16;
+        border-color: #1f5a40;
+      }
+      .tr {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .tr b {
+        flex: 1;
+      }
+      .wv {
+        display: flex;
+        align-items: center;
+        gap: 1px;
+        flex: 1;
+        height: 36px;
+        position: relative;
+        min-width: 0;
+      }
+      .wv i {
+        flex: 1;
+        background: #8a91a0;
+        border-radius: 1px;
+      }
+      .wv u {
+        position: absolute;
+        right: 6%;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: #ff6b2c;
+      }
+      .pl {
+        width: 28px;
+        height: 28px;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 99px;
+        display: grid;
+        place-items: center;
+        font-size: 10px;
+      }
+      .bt {
+        border: 1px solid rgb(255 255 255/8%);
+        background: rgb(255 255 255/3.5%);
+        border-radius: 9px;
+        padding: 4px 9px;
+        font-size: 12px;
+      }
+      .chip {
+        background: #10291f;
+        color: #5be3ae;
+        border-radius: 99px;
+        padding: 2px 9px;
+        font-size: 12px;
+      }
+      .gl {
+        color: #5be3ae;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+      .key {
+        font-size: 12px;
+        color: #8a91a0;
+      }
+      @media (max-width: 700px) {
+        .app {
+          padding: 10px;
+        }
+        .pn {
+          padding: 14px;
+        }
+        .tks,
+        .row {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .sel {
+          flex: 1 1 100%;
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Music loops that keep their energy each time round</div>
+        <h1 class="ux-heading">What should the Short model do with loops?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Shorter loops, up to 12 s<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Still up to 27 s, with a warning
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="C"
+            id="ux-tab-C"
+            aria-controls="ux-panel-C"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            C — No loops at all
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Shorter loops, up to 12 s<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">Loops of 13 to 27 seconds need another model</p>
+          <p class="ux-why">
+            Recommended: Every new loop behaves the same way, whichever model made it
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="app">
+            <span class="key"
+              >Dashed blue marks what is new. Lengths and prices are for takes made 35 seconds
+              longer than the loop. The times are today's: they are measured again with the longer
+              takes, and may go up a little.</span
+            >
+            <div class="cap">Setup, with Short picked for the whole project</div>
+            <div class="pn">
+              <div class="row">
+                <b>Music</b>
+                <div style="display: flex; flex-direction: column; gap: 7px">
+                  <span class="mu"
+                    >Loops and stingers, made on this computer. A track's takes can use
+                    another.</span
+                  >
+                  <div class="hd">
+                    <span class="sel">Short · Stable Audio Open 1.0 — about 100 s a take</span
+                    ><span class="ok">Free</span>
+                  </div>
+                  <span class="ft"
+                    ><span class="new">Short makes stingers, and loops up to 12 s.</span> 68 loops
+                    are longer: their takes will need another model, picked on their page.</span
+                  >
+                </div>
+              </div>
+            </div>
+            <div class="cap">A loop of 0:20, with Short picked</div>
+            <div class="pn">
+              <div class="hd">
+                <h2>Takes</h2>
+                <span class="sel">Short — makes loops up to 12 s</span
+                ><span class="sel">2 takes</span><span class="mk no">Make 2 more takes</span>
+              </div>
+              <span class="wl"
+                ><span class="new"
+                  >Short makes loops up to 12 s, and this one is 0:20. Pick another model for these
+                  takes.</span
+                ></span
+              >
+            </div>
+            <div class="cap">A loop of 1:00, with the menu open</div>
+            <div class="pn">
+              <div class="hd">
+                <h2>Takes</h2>
+                <span class="sel"
+                  >Eleven Music — about 1 min and <span class="new">$0.24</span> a take</span
+                ><span class="sel">2 takes</span><span class="mk">Make 2 more takes · $0.48</span>
+              </div>
+              <div class="ls">
+                <div class="g">ACE-Step · any length</div>
+                <div>Balanced · XL turbo · 4B — about 3 min a take</div>
+                <div>Quick · XL turbo · 1.7B — about 1¼ min a take</div>
+                <div>Quickest · Turbo · 1.7B — about 1 min a take</div>
+                <div>Careful · XL sft · 4B — about 7 min a take</div>
+                <div class="g">Stable Audio · short music only</div>
+                <div class="no">
+                  Short · Stable Audio Open 1.0 — <span class="new">makes loops up to 12 s</span> ·
+                  this one is 1:00
+                </div>
+                <div class="no">
+                  Shortest · Stable Audio Open Small — makes no loops · this one is 1:00
+                </div>
+                <div class="g">ElevenLabs · in the cloud, paid</div>
+                <div>
+                  Eleven Music · ElevenLabs, in the cloud — about 1 min and
+                  <span class="new">$0.24</span> a take
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Still up to 27 s, with a warning</h2>
+          <p class="ux-cost">
+            Short&#39;s longer loops keep dropping back to the intro, and there is one more rule to
+            know
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="app">
+            <span class="key"
+              >Dashed blue marks what is new. Lengths and prices are for takes made 35 seconds
+              longer than the loop. The times are today's: they are measured again with the longer
+              takes, and may go up a little.</span
+            >
+            <div class="cap">Setup, with Short picked for the whole project</div>
+            <div class="pn">
+              <div class="row">
+                <b>Music</b>
+                <div style="display: flex; flex-direction: column; gap: 7px">
+                  <span class="mu"
+                    >Loops and stingers, made on this computer. A track's takes can use
+                    another.</span
+                  >
+                  <div class="hd">
+                    <span class="sel">Short · Stable Audio Open 1.0 — about 100 s a take</span
+                    ><span class="ok">Free</span>
+                  </div>
+                  <span class="ft"
+                    >Short makes stingers, and loops up to 27 s.
+                    <span class="new">Loops over 12 s start at the quiet intro.</span> 68 loops are
+                    longer: their takes will need another model, picked on their page.</span
+                  >
+                </div>
+              </div>
+            </div>
+            <div class="cap">A loop of 0:20, with Short picked</div>
+            <div class="pn">
+              <div class="hd">
+                <h2>Takes</h2>
+                <span class="sel">Short — about 100 s a take</span><span class="sel">2 takes</span
+                ><span class="mk">Make 2 more takes</span>
+              </div>
+              <span class="ft"
+                ><span class="new">Short's loops over 12 s start at the quiet intro.</span></span
+              >
+            </div>
+            <div class="cap">A loop of 1:00, with the menu open</div>
+            <div class="pn">
+              <div class="hd">
+                <h2>Takes</h2>
+                <span class="sel"
+                  >Eleven Music — about 1 min and <span class="new">$0.24</span> a take</span
+                ><span class="sel">2 takes</span><span class="mk">Make 2 more takes · $0.48</span>
+              </div>
+              <div class="ls">
+                <div class="g">ACE-Step · any length</div>
+                <div>Balanced · XL turbo · 4B — about 3 min a take</div>
+                <div>Quick · XL turbo · 1.7B — about 1¼ min a take</div>
+                <div>Quickest · Turbo · 1.7B — about 1 min a take</div>
+                <div>Careful · XL sft · 4B — about 7 min a take</div>
+                <div class="g">Stable Audio · short music only</div>
+                <div class="no">
+                  Short · Stable Audio Open 1.0 — makes loops up to 27 s · this one is 1:00
+                </div>
+                <div class="no">
+                  Shortest · Stable Audio Open Small — makes no loops · this one is 1:00
+                </div>
+                <div class="g">ElevenLabs · in the cloud, paid</div>
+                <div>
+                  Eleven Music · ElevenLabs, in the cloud — about 1 min and
+                  <span class="new">$0.24</span> a take
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">C — No loops at all</h2>
+          <p class="ux-cost">Even a 10-second loop needs another model</p>
+        </div>
+        <div class="ux-draw">
+          <div class="app">
+            <span class="key"
+              >Dashed blue marks what is new. Lengths and prices are for takes made 35 seconds
+              longer than the loop. The times are today's: they are measured again with the longer
+              takes, and may go up a little.</span
+            >
+            <div class="cap">Setup, with Short picked for the whole project</div>
+            <div class="pn">
+              <div class="row">
+                <b>Music</b>
+                <div style="display: flex; flex-direction: column; gap: 7px">
+                  <span class="mu"
+                    >Loops and stingers, made on this computer. A track's takes can use
+                    another.</span
+                  >
+                  <div class="hd">
+                    <span class="sel">Short · Stable Audio Open 1.0 — about 100 s a take</span
+                    ><span class="ok">Free</span>
+                  </div>
+                  <span class="ft"
+                    ><span class="new">Short makes stingers, and no loops.</span> 68 loops will need
+                    another model, picked on their page.</span
+                  >
+                </div>
+              </div>
+            </div>
+            <div class="cap">A loop of 0:20, with Short picked</div>
+            <div class="pn">
+              <div class="hd">
+                <h2>Takes</h2>
+                <span class="sel">Short — makes no loops</span><span class="sel">2 takes</span
+                ><span class="mk no">Make 2 more takes</span>
+              </div>
+              <span class="wl"
+                ><span class="new"
+                  >Short makes no loops, and this one is 0:20. Pick another model for these
+                  takes.</span
+                ></span
+              >
+            </div>
+            <div class="cap">A loop of 1:00, with the menu open</div>
+            <div class="pn">
+              <div class="hd">
+                <h2>Takes</h2>
+                <span class="sel"
+                  >Eleven Music — about 1 min and <span class="new">$0.24</span> a take</span
+                ><span class="sel">2 takes</span><span class="mk">Make 2 more takes · $0.48</span>
+              </div>
+              <div class="ls">
+                <div class="g">ACE-Step · any length</div>
+                <div>Balanced · XL turbo · 4B — about 3 min a take</div>
+                <div>Quick · XL turbo · 1.7B — about 1¼ min a take</div>
+                <div>Quickest · Turbo · 1.7B — about 1 min a take</div>
+                <div>Careful · XL sft · 4B — about 7 min a take</div>
+                <div class="g">Stable Audio · short music only</div>
+                <div class="no">
+                  Short · Stable Audio Open 1.0 — <span class="new">makes no loops</span> · this one
+                  is 1:00
+                </div>
+                <div class="no">
+                  Shortest · Stable Audio Open Small — makes no loops · this one is 1:00
+                </div>
+                <div class="g">ElevenLabs · in the cloud, paid</div>
+                <div>
+                  Eleven Music · ElevenLabs, in the cloud — about 1 min and
+                  <span class="new">$0.24</span> a take
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
