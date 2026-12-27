@@ -1,0 +1,690 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      How is it worded? · Every page names the folder or file it could not read, and why
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 Geist,
+          system-ui,
+          -apple-system,
+          sans-serif;
+        border-radius: 14px;
+        overflow: hidden;
+        display: flex;
+        border: 1px solid #2a2d38;
+        margin: 0 0 22px;
+        text-align: left;
+      }
+      .cs * {
+        box-sizing: border-box;
+      }
+      .cs .sb {
+        flex: 0 0 150px;
+        background: #0a0b12;
+        border-right: 1px solid #1c1e27;
+        padding: 16px 12px;
+        font-size: 13px;
+        color: #a9b0bd;
+      }
+      .cs .sb b {
+        display: block;
+        color: #eceef3;
+        margin-bottom: 16px;
+      }
+      .cs .sb span {
+        display: block;
+        padding: 6px 8px;
+        border-radius: 8px;
+      }
+      .cs .sb .on {
+        background: #1a1d26;
+        color: #eceef3;
+      }
+      .cs .pg {
+        flex: 1;
+        min-width: 0;
+        padding: 20px 24px 26px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .cs .cr {
+        font-size: 12.5px;
+        color: #8a91a0;
+      }
+      .cs .t {
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        margin: 4px 0;
+        color: #eceef3;
+      }
+      .cs .mu {
+        color: #a9b0bd;
+        font-size: 13px;
+      }
+      .cs .pn {
+        padding: 18px 20px;
+        border-radius: 18px;
+        background: #0f1015;
+        border: 1px solid #1c1e25;
+      }
+      .cs .bx {
+        padding: 16px 18px;
+        border-radius: 18px;
+        background: #1f1a10;
+        border: 1px solid #5a4418;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .cs .bx strong {
+        font-size: 15px;
+        font-weight: 600;
+        color: #eceef3;
+      }
+      .cs .bx div {
+        font-size: 13px;
+        color: #c7ccd6;
+        line-height: 1.5;
+      }
+      .cs code {
+        font-family: ui-monospace, Menlo, monospace;
+        font-size: 12px;
+        color: #eceef3;
+        background: none;
+        padding: 0;
+        overflow-wrap: anywhere;
+      }
+      .cs .er {
+        color: #ff94a8;
+        font-size: 13px;
+      }
+      .cs .er code {
+        color: #ff94a8;
+      }
+      .cs .bt {
+        align-self: flex-start;
+        font-size: 13px;
+        font-weight: 500;
+        padding: 8px 14px;
+        border-radius: 11px;
+        border: 1px solid #2a2d36;
+        background: #12141a;
+        color: #eceef3;
+      }
+      .cs .tl {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .cs .tl > div {
+        flex: 1 1 130px;
+        padding: 14px 16px;
+        border-radius: 14px;
+        background: #0f1015;
+        border: 1px solid #1c1e25;
+        font-size: 12.5px;
+        color: #a9b0bd;
+      }
+      .cs .tl b {
+        display: block;
+        font-size: 20px;
+        color: #eceef3;
+      }
+      .cs .rw {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        justify-content: space-between;
+        padding: 9px 0;
+        border-top: 1px solid #181b22;
+        font-size: 13px;
+        color: #c7ccd6;
+      }
+      .cs .st {
+        font-size: 15px;
+        font-weight: 600;
+        color: #eceef3;
+      }
+      .cap {
+        margin: 0 0 8px;
+        font:
+          600 14px system-ui,
+          sans-serif;
+      }
+      @media (max-width: 640px) {
+        .cs .sb {
+          display: none;
+        }
+        .cs .pg {
+          padding: 16px 14px 20px;
+        }
+      }
+    </style>
+    <style>
+      .cs .li {
+        border-top: 1px solid #181b22;
+        padding: 10px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .cs .gr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        gap: 6px 16px;
+        align-items: start;
+        padding: 10px 0;
+        border-top: 1px solid #181b22;
+        font-size: 13px;
+      }
+      .wt {
+        width: 100%;
+        border-collapse: collapse;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        margin: 0 0 22px;
+      }
+      .wt td,
+      .wt th {
+        text-align: left;
+        padding: 7px 10px 7px 0;
+        border-bottom: 1px solid #ddd;
+        vertical-align: top;
+      }
+      .nt {
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        margin: 0 0 8px;
+        color: #444;
+      }
+      @media (max-width: 640px) {
+        .cs .gr {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Every page names the folder or file it could not read, and why</div>
+        <h1 class="ux-heading">How is it worded?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — “… could not be read”<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — “Couldn’t read …”
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — “… could not be read”<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">A little more formal.</p>
+          <p class="ux-why">
+            Recommended: The boxes the studio already has say it this way, so they all read alike.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <p class="cap">The heading, place by place</p>
+          <table class="wt">
+            <tr>
+              <th>Where</th>
+              <th>Heading</th>
+            </tr>
+            <tr>
+              <td>Settings</td>
+              <td>The project file could not be read</td>
+            </tr>
+            <tr>
+              <td>Setup</td>
+              <td>The setup could not be checked</td>
+            </tr>
+            <tr>
+              <td>Changes</td>
+              <td>The changes could not be read</td>
+            </tr>
+            <tr>
+              <td>Spending</td>
+              <td>What was spent could not be read</td>
+            </tr>
+            <tr>
+              <td>Audition, and a character’s page</td>
+              <td>The audition could not be read</td>
+            </tr>
+            <tr>
+              <td>A character’s voice</td>
+              <td>The voice could not be read</td>
+            </tr>
+            <tr>
+              <td>Takes: music, images, sound effects, patches, fine-tunes, a line</td>
+              <td>The takes could not be read</td>
+            </tr>
+            <tr>
+              <td>An act’s page, and Lines</td>
+              <td>The part could not be read</td>
+            </tr>
+            <tr>
+              <td>Lines, the panel that plans a recording</td>
+              <td>The recording could not be planned</td>
+            </tr>
+            <tr>
+              <td>What Whisper heard of a take</td>
+              <td>What Whisper heard could not be read</td>
+            </tr>
+            <tr>
+              <td>Designing a voice</td>
+              <td>What the previews would say could not be read</td>
+            </tr>
+          </table>
+          <p class="cap">Nothing to show yet</p>
+          <div class="cs">
+            <div class="pg">
+              <div class="bx">
+                <strong>The takes could not be read</strong>
+                <div><code>content-studio/cache/music-takes</code>: permission denied</div>
+                <div>The studio reads it again when you come back to this window.</div>
+              </div>
+            </div>
+          </div>
+          <p class="cap">Already open</p>
+          <div class="cs">
+            <div class="pg">
+              <div class="bx">
+                <strong>The takes could not be read again</strong>
+                <div><code>content-studio/cache/music-takes</code>: permission denied</div>
+                <div>What you see is from the last time it could be read.</div>
+              </div>
+              <div class="pn">
+                <div class="st">Takes</div>
+                <div class="rw"><span>Take 3</span><span>1:31</span><span>Play · Choose</span></div>
+                <div class="rw"><span>Take 2</span><span>1:29</span><span>Play · Choose</span></div>
+              </div>
+            </div>
+          </div>
+          <p class="cap">A long folder name</p>
+          <div class="cs">
+            <div class="pg">
+              <div class="bx">
+                <strong>The takes could not be read</strong>
+                <div>
+                  <code
+                    >content-studio/cache/music-takes/the-harbour-at-night-with-the-storm-coming-in/previous-versions</code
+                  >: permission denied
+                </div>
+                <div>The studio reads it again when you come back to this window.</div>
+              </div>
+            </div>
+          </div>
+          <p class="cap">No folder or reason known</p>
+          <div class="cs">
+            <div class="pg">
+              <div class="bx">
+                <strong>The takes could not be read</strong>
+                <div>The studio gave no reason. The terminal it runs in may say more.</div>
+                <div>The studio reads it again when you come back to this window.</div>
+              </div>
+            </div>
+          </div>
+          <p class="cap">The studio itself has stopped (as today)</p>
+          <div class="cs">
+            <div class="pg">
+              <div class="pn mu">
+                The studio is not running. Start content-studio again in the terminal.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — “Couldn’t read …”</h2>
+          <p class="ux-cost">
+            Friendlier, but the boxes that are there today would still say it the other way.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <p class="cap">The heading, place by place</p>
+          <table class="wt">
+            <tr>
+              <th>Where</th>
+              <th>Heading</th>
+            </tr>
+            <tr>
+              <td>Settings</td>
+              <td>Couldn’t read the project file</td>
+            </tr>
+            <tr>
+              <td>Setup</td>
+              <td>Couldn’t check the setup</td>
+            </tr>
+            <tr>
+              <td>Changes</td>
+              <td>Couldn’t read the changes</td>
+            </tr>
+            <tr>
+              <td>Spending</td>
+              <td>Couldn’t read what was spent</td>
+            </tr>
+            <tr>
+              <td>Audition, and a character’s page</td>
+              <td>Couldn’t read the audition</td>
+            </tr>
+            <tr>
+              <td>A character’s voice</td>
+              <td>Couldn’t read the voice</td>
+            </tr>
+            <tr>
+              <td>Takes: music, images, sound effects, patches, fine-tunes, a line</td>
+              <td>Couldn’t read the takes</td>
+            </tr>
+            <tr>
+              <td>An act’s page, and Lines</td>
+              <td>Couldn’t read the part</td>
+            </tr>
+            <tr>
+              <td>Lines, the panel that plans a recording</td>
+              <td>Couldn’t plan the recording</td>
+            </tr>
+            <tr>
+              <td>What Whisper heard of a take</td>
+              <td>Couldn’t read what Whisper heard</td>
+            </tr>
+            <tr>
+              <td>Designing a voice</td>
+              <td>Couldn’t read what the previews would say</td>
+            </tr>
+          </table>
+          <p class="cap">Nothing to show yet</p>
+          <div class="cs">
+            <div class="pg">
+              <div class="bx">
+                <strong>Couldn’t read the takes</strong>
+                <div><code>content-studio/cache/music-takes</code>: permission denied</div>
+                <div>The studio reads it again when you come back to this window.</div>
+              </div>
+            </div>
+          </div>
+          <p class="cap">Already open</p>
+          <div class="cs">
+            <div class="pg">
+              <div class="bx">
+                <strong>Couldn’t read the takes again</strong>
+                <div><code>content-studio/cache/music-takes</code>: permission denied</div>
+                <div>What you see is from the last time it could be read.</div>
+              </div>
+              <div class="pn">
+                <div class="st">Takes</div>
+                <div class="rw"><span>Take 3</span><span>1:31</span><span>Play · Choose</span></div>
+                <div class="rw"><span>Take 2</span><span>1:29</span><span>Play · Choose</span></div>
+              </div>
+            </div>
+          </div>
+          <p class="cap">A long folder name</p>
+          <div class="cs">
+            <div class="pg">
+              <div class="bx">
+                <strong>Couldn’t read the takes</strong>
+                <div>
+                  <code
+                    >content-studio/cache/music-takes/the-harbour-at-night-with-the-storm-coming-in/previous-versions</code
+                  >: permission denied
+                </div>
+                <div>The studio reads it again when you come back to this window.</div>
+              </div>
+            </div>
+          </div>
+          <p class="cap">No folder or reason known</p>
+          <div class="cs">
+            <div class="pg">
+              <div class="bx">
+                <strong>Couldn’t read the takes</strong>
+                <div>The studio gave no reason. The terminal it runs in may say more.</div>
+                <div>The studio reads it again when you come back to this window.</div>
+              </div>
+            </div>
+          </div>
+          <p class="cap">The studio itself has stopped (as today)</p>
+          <div class="cs">
+            <div class="pg">
+              <div class="pn mu">
+                The studio is not running. Start content-studio again in the terminal.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
