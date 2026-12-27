@@ -61,6 +61,9 @@ async function render(
     if (path.split('?')[0] === '/api/images/inn/patches') {
       // null: the patches never finish loading
       if (view === null) return new Promise<Response>(() => {})
+      if (view.fails) {
+        return Response.json({ error: { cause: 'permission denied' } }, { status: 500 })
+      }
       const { lockUnread = false, patches: works = [], ...rest } = view as ViewOver
       return Response.json({
         ok: true,
@@ -645,5 +648,14 @@ describe('a mark kept while the chosen take changes size', () => {
     Object.assign(view, { chosen: chosenSize(2, 512) })
     await reread()
     expect(line()).toStartWith('The whole picture is marked.')
+  })
+})
+
+describe('patches that cannot be read', () => {
+  it('have the box in place of the panel (as-5ior)', async () => {
+    const { host } = await render([patch('sign')], undefined, { fails: true })
+    expect(host.querySelector('.read-failed h2')?.textContent).toBe('The takes could not be read')
+    expect(host.textContent).toContain('permission denied')
+    expect(host.querySelector('.game-patches')).toBeNull()
   })
 })

@@ -92,7 +92,6 @@ export function RuledOutPanel({
             Forget all ruled-out voices
           </button>
         ))}
-      {ruledOut.isError && <span className="adopt-error">{ruledOut.error.message}</span>}
       {allow.isError && <span className="adopt-error">{allow.error.message}</span>}
     </div>
   )

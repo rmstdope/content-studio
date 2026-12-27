@@ -28,6 +28,8 @@ for (const path of [
   '/api/auditions/narrator/sitting?language=en',
   '/api/characters/narrator/voice?language=en',
   '/api/parts/act1?language=en',
+  '/api/characters/narrator/cleaned-lines?language=en',
+  '/api/characters/narrator/ruled-out?language=en',
   '/api/parts/act1/plan?stage=draft&language=en',
   '/api/music/tracks/lantern-hall/takes',
   '/api/effects/door-creak/takes',
@@ -36,7 +38,7 @@ for (const path of [
   '/api/images/silver-stag-inn/fine-tunes',
 ]) {
   const response = await fetch(new URL(path, server.url))
-  answers.set(path, await response.json())
+  answers.set(path.split('?')[0]!, await response.json())
 }
 server.stop(true)
 
@@ -66,7 +68,7 @@ async function open(hash: string, failing: string, fromStart: boolean) {
     if (broken && path.split('?')[0] === failing) {
       return Response.json({ error: { cause: 'permission denied', file: FILE } }, { status: 500 })
     }
-    const answer = answers.get(path) ?? answers.get(path.split('?')[0]!)
+    const answer = answers.get(path.split('?')[0]!)
     return answer === undefined ? new Response('', { status: 404 }) : Response.json(answer)
   }) as unknown as typeof fetch
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -98,6 +100,8 @@ const boxes = (container: HTMLElement) =>
   [...container.querySelectorAll('.read-failed h2')].map((h) => h.textContent)
 
 const TAKES = 'The takes could not be read'
+const AUDITION = 'The audition could not be read'
+const PART = 'The part could not be read'
 
 /** Each page's address, the read that fails, the box's heading and something its content holds. */
 const PAGES: [string, string, string, string][] = [
@@ -108,6 +112,24 @@ const PAGES: [string, string, string, string][] = [
   ['#/music/tracks/lantern-hall', '/api/music/tracks/lantern-hall/takes', TAKES, 'Make'],
   ['#/effects/items/door-creak', '/api/effects/door-creak/takes', TAKES, 'Make'],
   ['#/images/items/silver-stag-inn', '/api/images/silver-stag-inn/takes', TAKES, 'Make'],
+  ['#/characters/narrator/audition', '/api/auditions/narrator', AUDITION, 'Audition for'],
+  ['#/characters/narrator/audition', '/api/auditions/narrator/sitting', AUDITION, 'Audition for'],
+  ['#/characters/narrator', '/api/auditions/narrator', AUDITION, 'Hear it in the game'],
+  ['#/characters/narrator', '/api/characters/narrator/ruled-out', AUDITION, 'Hear it in the game'],
+  [
+    '#/characters/narrator',
+    '/api/characters/narrator/voice',
+    'The voice could not be read',
+    'Hear it in the game',
+  ],
+  ['#/parts/act1', '/api/parts/act1', PART, 'The Lantern'],
+  ['#/parts/act1/lines', '/api/parts/act1', PART, 'The Lantern'],
+  [
+    '#/parts/act1/lines',
+    '/api/parts/act1/plan',
+    'The recording could not be planned',
+    'The Lantern',
+  ],
 ]
 
 describe.each(PAGES)('%s, when %s fails', (hash, path, heading, content) => {

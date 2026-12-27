@@ -58,9 +58,10 @@ async function openUnreadable(
 
 describe('an act whose clips folder cannot be read', () => {
   it.each(['#/parts/act1', '#/parts/act1/lines'])('%s names the folder and why', async (hash) => {
-    const said = 'Could not load the part: audio/narration/act1/en: permission denied'
+    const said = 'The part could not be read'
     const { container, unmount } = await openUnreadable(hash, said)
     expect(container.textContent).toContain(said)
+    expect(container.textContent).toContain('audio/narration/act1/en: permission denied')
     expect(container.textContent).not.toContain('answered')
     await unmount()
   })

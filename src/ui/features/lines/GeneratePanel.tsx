@@ -1,3 +1,4 @@
+import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { useEffect, useState } from 'react'
 import type { StaleReason } from '../../../core/fingerprint'
 import { displayName } from '../../../core/summary'
@@ -12,7 +13,6 @@ import { REASON } from '../../status'
 import { off } from '../../off'
 import { cancelRunWhy, generateWhy } from '../../linesText'
 import { useBannerProblems } from '../../components/ProblemScope'
-import { orStudioStopped } from '../../studioStopped'
 
 /** How a job of each kind is told: while it runs, a line in it, and a line done. */
 const WORDS: Record<JobKind, { running: string; doing: string; done: string }> = {
@@ -48,6 +48,7 @@ export function GeneratePanel({
   const [stage, setStage] = useState<'draft' | 'final'>('draft')
   const hasFinal = models.finalStep
   const plan = usePlan(partId, speaker, retakeWeak, hasFinal ? stage : 'draft', language?.id)
+  const planUnread = useReadError(plan)
   // Its problems are listed unless a banner above already shows them.
   const unshown = useBannerProblems(
     'generation',
@@ -168,18 +169,13 @@ export function GeneratePanel({
     )
   }
 
-  if (plan.isPending) return <section className="panel muted">Planning…</section>
-  if (plan.isError)
-    return (
-      <section className="panel muted">
-        {orStudioStopped(
-          plan.error,
-          <>
-            Could not plan: <FileAndReason error={plan.error} />
-          </>,
-        )}
-      </section>
+  if (!plan.data) {
+    return planUnread ? (
+      <ReadFailedBox what="The recording could not be planned" error={planUnread} shown={false} />
+    ) : (
+      <section className="panel muted">Planning…</section>
     )
+  }
   const answer = plan.data
   if (!answer.ok) {
     if (unshown.length === 0) {
@@ -206,222 +202,228 @@ export function GeneratePanel({
   const reasons = (Object.entries(p.stale) as [StaleReason, number][]).sort((a, b) => b[1] - a[1])
 
   return (
-    <section className="panel generate" aria-label="Generation plan">
-      <div className="generate-head">
-        <div>
-          <span className="label">
-            {generateLabel(
-              stage === 'final' && hasFinal ? 'Final recording' : 'Generate',
-              language?.name ?? null,
-              speaker ? displayName(speaker) : null,
+    <>
+      {planUnread && (
+        <ReadFailedBox what="The recording could not be planned" error={planUnread} shown />
+      )}
+      <section className="panel generate" aria-label="Generation plan">
+        <div className="generate-head">
+          <div>
+            <span className="label">
+              {generateLabel(
+                stage === 'final' && hasFinal ? 'Final recording' : 'Generate',
+                language?.name ?? null,
+                speaker ? displayName(speaker) : null,
+              )}
+            </span>
+            <strong>{planHeadline(p)}</strong>
+          </div>
+          <div className="header-actions">
+            {confirming && (
+              <button className="btn" type="button" onClick={() => setConfirming(false)}>
+                Cancel
+              </button>
             )}
-          </span>
-          <strong>{planHeadline(p)}</strong>
-        </div>
-        <div className="header-actions">
-          {confirming && (
-            <button className="btn" type="button" onClick={() => setConfirming(false)}>
-              Cancel
-            </button>
-          )}
-          <button
-            className="btn btn-primary"
-            type="button"
-            {...off(generateWhy({ nothing, waiting, starting: start.isPending }))}
-            title={
-              paid
-                ? agreedCredits
-                  ? fishPaid
-                    ? 'The most this can cost on your Fish account and take of your ElevenLabs plan: every line, every take'
-                    : 'The most this can take of your ElevenLabs plan: every line, every take'
-                  : 'The most this can cost on your Fish account: every line, every take'
-                : undefined
-            }
-            onClick={() => {
-              // A paid plan asks once more, naming the most it can cost; that is what is agreed.
-              if (paid && !confirming) return setConfirming(true)
-              setConfirming(false)
-              start.mutate(
-                {
-                  kind: 'record',
-                  stage: hasFinal ? stage : 'draft',
-                  retakeWeak,
-                  speaker,
-                  keys: p.keys,
-                  orphans: removeOrphans ? p.orphans : [],
-                  confirmedCost: fishPaid ? agreed : undefined,
-                  confirmedCredits: agreedCredits ? agreedCredits : undefined,
-                },
-                {
-                  onSuccess: (started) => {
-                    setShownJob(started.id)
-                    setRemoveOrphans(false)
+            <button
+              className="btn btn-primary"
+              type="button"
+              {...off(generateWhy({ nothing, waiting, starting: start.isPending }))}
+              title={
+                paid
+                  ? agreedCredits
+                    ? fishPaid
+                      ? 'The most this can cost on your Fish account and take of your ElevenLabs plan: every line, every take'
+                      : 'The most this can take of your ElevenLabs plan: every line, every take'
+                    : 'The most this can cost on your Fish account: every line, every take'
+                  : undefined
+              }
+              onClick={() => {
+                // A paid plan asks once more, naming the most it can cost; that is what is agreed.
+                if (paid && !confirming) return setConfirming(true)
+                setConfirming(false)
+                start.mutate(
+                  {
+                    kind: 'record',
+                    stage: hasFinal ? stage : 'draft',
+                    retakeWeak,
+                    speaker,
+                    keys: p.keys,
+                    orphans: removeOrphans ? p.orphans : [],
+                    confirmedCost: fishPaid ? agreed : undefined,
+                    confirmedCredits: agreedCredits ? agreedCredits : undefined,
                   },
-                },
-              )
-            }}
-          >
-            {start.isPending
-              ? 'Starting…'
-              : confirming
-                ? planPayWords(agreed, agreedCredits)
-                : 'Generate'}
-          </button>
+                  {
+                    onSuccess: (started) => {
+                      setShownJob(started.id)
+                      setRemoveOrphans(false)
+                    },
+                  },
+                )
+              }}
+            >
+              {start.isPending
+                ? 'Starting…'
+                : confirming
+                  ? planPayWords(agreed, agreedCredits)
+                  : 'Generate'}
+            </button>
+          </div>
         </div>
-      </div>
-      {hasFinal && (
-        <div className="stage-switch" role="radiogroup" aria-label="Which recording">
-          {(['draft', 'final'] as const).map((which) => (
-            <label key={which} className={stage === which ? 'on' : ''}>
-              <input
-                type="radio"
-                name={`stage-${partId}`}
-                checked={stage === which}
-                onChange={() => setStage(which)}
-              />
-              {which === 'draft' ? 'Draft' : 'Final'} <span className="mono">{models[which]}</span>
-            </label>
-          ))}
-        </div>
-      )}
-      {stage === 'final' && hasFinal && (
-        <span className="muted">
-          {models.both
-            ? 'The final recording records every line whose clip was not made with its voice’s final model yet;'
-            : `The final recording records every line whose clip was not made with ${models.final} yet;`}{' '}
-          draft plans leave final clips alone.
-        </span>
-      )}
-      {(p.missing > 0 || reasons.length > 0 || p.drafted > 0 || p.untracked > 0) && (
-        <ul className="plan-list">
-          {p.missing > 0 && <li>{plural(p.missing, 'missing line')}</li>}
-          {p.drafted > 0 && <li>{plural(p.drafted, 'drafted line')}, recorded again</li>}
-          {p.untracked > 0 && (
-            <li>{plural(p.untracked, 'clip')} made before the studio, recorded again</li>
-          )}
-          {reasons.map(([reason, n]) => (
-            <li key={reason}>
-              {plural(n, 'line')}: {REASON[reason]}
-            </li>
-          ))}
-        </ul>
-      )}
-      {p.weak.length > 0 && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={retakeWeak}
-            onChange={(e) => setRetakeWeak(e.target.checked)}
-          />
-          Also retake {plural(p.weak.length, 'weak line')} (too few words heard, or not like their
-          cast voice or pace)
-        </label>
-      )}
-      {p.checked && p.unmeasured.length > 0 && (
-        <div className="measure">
-          <span className="muted">
-            {plural(p.unmeasured.length, 'clip')} never checked by Whisper. Measuring finds their
-            word timings and weak lines, without new audio.
-          </span>
-          <button
-            className="btn"
-            type="button"
-            {...off(generateWhy({ nothing: false, waiting, starting: start.isPending }))}
-            onClick={() =>
-              start.mutate(
-                { kind: 'measure', speaker, keys: p.unmeasured, orphans: [] },
-                { onSuccess: (started) => setShownJob(started.id) },
-              )
-            }
-          >
-            Measure {plural(p.unmeasured.length, 'clip')}
-          </button>
-        </div>
-      )}
-      {p.unvoiced.length > 0 && (
-        <div className="measure">
-          <span className="muted">
-            {plural(p.unvoiced.length, 'line')} whose voice was never checked. Checking compares
-            each with its cast voice, without new audio.
-          </span>
-          <button
-            className="btn"
-            type="button"
-            {...off(generateWhy({ nothing: false, waiting, starting: start.isPending }))}
-            onClick={() =>
-              start.mutate(
-                { kind: 'voice', speaker, keys: p.unvoiced, orphans: [] },
-                { onSuccess: (started) => setShownJob(started.id) },
-              )
-            }
-          >
-            Check {plural(p.unvoiced.length, 'voice')}
-          </button>
-        </div>
-      )}
-      {p.checked && p.recheck.length > 0 && (
-        <div className="measure">
-          <span className="muted">
-            {plural(p.recheck.length, 'weak line')}, final ones included. Checking again checks
-            their voice, pace and words with today's rules, without new audio; lines that pass are
-            weak no longer.
-          </span>
-          <button
-            className="btn"
-            type="button"
-            {...off(generateWhy({ nothing: false, waiting, starting: start.isPending }))}
-            onClick={() =>
-              start.mutate(
-                { kind: 'check', speaker, keys: p.recheck, orphans: [] },
-                { onSuccess: (started) => setShownJob(started.id) },
-              )
-            }
-          >
-            Check {plural(p.recheck.length, 'weak line')} again
-          </button>
-        </div>
-      )}
-      {p.uncast.length > 0 && (
-        <span className="cast-note">
-          {castNote(language?.name ?? null, p.uncast.map(displayName))}
-        </span>
-      )}
-      {p.untranslated > 0 && <span className="muted">{translatedNote(p.untranslated)}</span>}
-      {p.orphans.length > 0 && (
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={removeOrphans}
-            onChange={(e) => setRemoveOrphans(e.target.checked)}
-          />
-          Also remove {plural(p.orphans.length, 'orphaned clip')} (their lines left the dialog)
-        </label>
-      )}
-      {p.eleven && (
-        <span className="muted plan-facts">
-          {elevenPlanFacts(p.eleven, answer.elevenAccount, answer.elevenHeld)}
-        </span>
-      )}
-      <span className="muted plan-facts">
-        {fishLines && (
-          <>
-            {p.model} · {formatBytes(p.bytes)} of text ·{' '}
-            {p.cost === null ? 'price unknown' : p.cost ? aboutDollars(p.cost) : 'free'} ·{' '}
-          </>
+        {hasFinal && (
+          <div className="stage-switch" role="radiogroup" aria-label="Which recording">
+            {(['draft', 'final'] as const).map((which) => (
+              <label key={which} className={stage === which ? 'on' : ''}>
+                <input
+                  type="radio"
+                  name={`stage-${partId}`}
+                  checked={stage === which}
+                  onChange={() => setStage(which)}
+                />
+                {which === 'draft' ? 'Draft' : 'Final'}{' '}
+                <span className="mono">{models[which]}</span>
+              </label>
+            ))}
+          </div>
         )}
-        {p.checked
-          ? `each take checked for its words with Whisper${language ? ` in ${language.name}` : ''}, its voice and its pace, up to ${plural(p.takes, 'take')} a line${
-              p.cost ? ` (at most ${aboutDollars(p.cost * p.takes)})` : ''
-            } · `
-          : 'takes not checked · '}
-        files are written in place; commit them when you are happy
-      </span>
-      {start.isError && (
-        <span className="adopt-error">
-          <FileAndReason error={start.error} />
+        {stage === 'final' && hasFinal && (
+          <span className="muted">
+            {models.both
+              ? 'The final recording records every line whose clip was not made with its voice’s final model yet;'
+              : `The final recording records every line whose clip was not made with ${models.final} yet;`}{' '}
+            draft plans leave final clips alone.
+          </span>
+        )}
+        {(p.missing > 0 || reasons.length > 0 || p.drafted > 0 || p.untracked > 0) && (
+          <ul className="plan-list">
+            {p.missing > 0 && <li>{plural(p.missing, 'missing line')}</li>}
+            {p.drafted > 0 && <li>{plural(p.drafted, 'drafted line')}, recorded again</li>}
+            {p.untracked > 0 && (
+              <li>{plural(p.untracked, 'clip')} made before the studio, recorded again</li>
+            )}
+            {reasons.map(([reason, n]) => (
+              <li key={reason}>
+                {plural(n, 'line')}: {REASON[reason]}
+              </li>
+            ))}
+          </ul>
+        )}
+        {p.weak.length > 0 && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={retakeWeak}
+              onChange={(e) => setRetakeWeak(e.target.checked)}
+            />
+            Also retake {plural(p.weak.length, 'weak line')} (too few words heard, or not like their
+            cast voice or pace)
+          </label>
+        )}
+        {p.checked && p.unmeasured.length > 0 && (
+          <div className="measure">
+            <span className="muted">
+              {plural(p.unmeasured.length, 'clip')} never checked by Whisper. Measuring finds their
+              word timings and weak lines, without new audio.
+            </span>
+            <button
+              className="btn"
+              type="button"
+              {...off(generateWhy({ nothing: false, waiting, starting: start.isPending }))}
+              onClick={() =>
+                start.mutate(
+                  { kind: 'measure', speaker, keys: p.unmeasured, orphans: [] },
+                  { onSuccess: (started) => setShownJob(started.id) },
+                )
+              }
+            >
+              Measure {plural(p.unmeasured.length, 'clip')}
+            </button>
+          </div>
+        )}
+        {p.unvoiced.length > 0 && (
+          <div className="measure">
+            <span className="muted">
+              {plural(p.unvoiced.length, 'line')} whose voice was never checked. Checking compares
+              each with its cast voice, without new audio.
+            </span>
+            <button
+              className="btn"
+              type="button"
+              {...off(generateWhy({ nothing: false, waiting, starting: start.isPending }))}
+              onClick={() =>
+                start.mutate(
+                  { kind: 'voice', speaker, keys: p.unvoiced, orphans: [] },
+                  { onSuccess: (started) => setShownJob(started.id) },
+                )
+              }
+            >
+              Check {plural(p.unvoiced.length, 'voice')}
+            </button>
+          </div>
+        )}
+        {p.checked && p.recheck.length > 0 && (
+          <div className="measure">
+            <span className="muted">
+              {plural(p.recheck.length, 'weak line')}, final ones included. Checking again checks
+              their voice, pace and words with today's rules, without new audio; lines that pass are
+              weak no longer.
+            </span>
+            <button
+              className="btn"
+              type="button"
+              {...off(generateWhy({ nothing: false, waiting, starting: start.isPending }))}
+              onClick={() =>
+                start.mutate(
+                  { kind: 'check', speaker, keys: p.recheck, orphans: [] },
+                  { onSuccess: (started) => setShownJob(started.id) },
+                )
+              }
+            >
+              Check {plural(p.recheck.length, 'weak line')} again
+            </button>
+          </div>
+        )}
+        {p.uncast.length > 0 && (
+          <span className="cast-note">
+            {castNote(language?.name ?? null, p.uncast.map(displayName))}
+          </span>
+        )}
+        {p.untranslated > 0 && <span className="muted">{translatedNote(p.untranslated)}</span>}
+        {p.orphans.length > 0 && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={removeOrphans}
+              onChange={(e) => setRemoveOrphans(e.target.checked)}
+            />
+            Also remove {plural(p.orphans.length, 'orphaned clip')} (their lines left the dialog)
+          </label>
+        )}
+        {p.eleven && (
+          <span className="muted plan-facts">
+            {elevenPlanFacts(p.eleven, answer.elevenAccount, answer.elevenHeld)}
+          </span>
+        )}
+        <span className="muted plan-facts">
+          {fishLines && (
+            <>
+              {p.model} · {formatBytes(p.bytes)} of text ·{' '}
+              {p.cost === null ? 'price unknown' : p.cost ? aboutDollars(p.cost) : 'free'} ·{' '}
+            </>
+          )}
+          {p.checked
+            ? `each take checked for its words with Whisper${language ? ` in ${language.name}` : ''}, its voice and its pace, up to ${plural(p.takes, 'take')} a line${
+                p.cost ? ` (at most ${aboutDollars(p.cost * p.takes)})` : ''
+              } · `
+            : 'takes not checked · '}
+          files are written in place; commit them when you are happy
         </span>
-      )}
-    </section>
+        {start.isError && (
+          <span className="adopt-error">
+            <FileAndReason error={start.error} />
+          </span>
+        )}
+      </section>
+    </>
   )
 }
 

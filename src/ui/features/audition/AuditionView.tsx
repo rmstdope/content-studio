@@ -1,3 +1,4 @@
+import { ReadFailedBox, useFirstReadError } from '../../components/ReadFailedNotice'
 import { useState } from 'react'
 import type { ProjectSummary } from '../../../core/summary'
 import {
@@ -8,7 +9,7 @@ import {
   queryLanguage,
 } from '../../castLanguages'
 import type { CastResult } from '../../../services/sessions'
-import { useCast, useParts, useSession, useSessionAction, useSitting } from '../../api'
+import { useCast, useRuledOut, useParts, useSession, useSessionAction, useSitting } from '../../api'
 import { CheckIcon } from '../../components/icons'
 import { Failure } from '../../components/Failure'
 import { useClipPlayer } from '../../components/useClipPlayer'
@@ -19,7 +20,6 @@ import { PhraseEditor, StyleEditor } from '../characters/BriefEditors'
 import { ShortlistBoard } from './ShortlistBoard'
 import { SittingBox } from './SittingBox'
 import { off } from '../../off'
-import { orStudioStopped } from '../../studioStopped'
 
 /**
  * A character's audition: the board while one is in progress, with the phrase and style the takes
@@ -45,12 +45,19 @@ export function AuditionView({
   const start = useSessionAction(characterId, queried)
   const cast = useCast(characterId, queried)
   const sittingQuery = useSitting(characterId, Boolean(character), queried)
+  const ruledOut = useRuledOut(characterId, several ? language : undefined)
+  // All one read of the audition: said once, above the board or in its place.
+  const failed = useFirstReadError(sessionQuery, sittingQuery, ruledOut)
   const [asking, setAsking] = useState(false)
   const parts = character?.languages[language]?.appearances ?? []
   const loadedParts = useParts(
     parts.map((a) => a.part),
     queried,
   )
+  const partFailed = loadedParts.find((q) => q.error)
+  const unread =
+    failed ??
+    (partFailed?.error ? { error: partFailed.error, shown: partFailed.data !== undefined } : null)
   const lineTexts = [
     ...new Set(
       loadedParts.flatMap((query) =>
@@ -153,14 +160,14 @@ export function AuditionView({
               language={inLanguage?.id}
             />
           )}
-          {sessionQuery.isError ? (
-            <p className="panel muted">
-              {orStudioStopped(
-                sessionQuery.error,
-                `Could not load the audition: ${sessionQuery.error.message}`,
-              )}
-            </p>
-          ) : board ? (
+          {unread && (
+            <ReadFailedBox
+              what="The audition could not be read"
+              error={unread.error}
+              shown={unread.shown}
+            />
+          )}
+          {sessionQuery.error && !sessionQuery.data ? null : board ? (
             <ShortlistBoard
               characterId={character.id}
               character={character}

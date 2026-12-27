@@ -93,6 +93,19 @@ export function useReadError(query: ReadState): Error | null {
 }
 
 /**
+ * The first of `queries` that failed, for one box over several reads of the same thing: why, and
+ * whether that read has something from before to show.
+ */
+export function useFirstReadError(
+  ...queries: ReadState[]
+): { error: Error; shown: boolean } | null {
+  // Each is followed, so that a query keeps its reason whichever is first.
+  const failed = queries.map((query) => ({ query, error: useReadError(query) }))
+  const first = failed.find(({ error }) => error !== null)
+  return first ? { error: first.error!, shown: first.query.data !== undefined } : null
+}
+
+/**
  * What `query` read, drawn by `children`, with the box (or, with `little`, the red line) for a
  * read that failed: above what an earlier read gave, else in its place; `loading` until either.
  */
