@@ -50,7 +50,14 @@ import {
   type Trim,
 } from '../core/musicTrim'
 import { readWav, writeWav } from '../core/wav'
-import { measureView, measureWav, type Measure, type MeasureView } from '../core/musicMeasure'
+import {
+  arcDbOf,
+  judge,
+  measureView,
+  measureWav,
+  type Measure,
+  type MeasureView,
+} from '../core/musicMeasure'
 import { createTakeChecks } from './takeChecks'
 import type { MusicMeter } from './musicMeter'
 import { ffmpegEncoder, type Encoder } from './audio'
@@ -468,6 +475,49 @@ export function createMusicTakes({
   })
 
   /**
+   * Measures the loudness change (`arcDb`) of the loops among `takes` measured before it was, from
+   * their sound alone, keeps it on the board and brings `takes` up to date. A take waved away whose
+   * new figure marks it shows its marks again. A sound that cannot be read leaves its take as it was.
+   */
+  async function measureArcs(projectFile: string, found: Found, takes: BoardTake[]): Promise<void> {
+    const figures = new Map<number, { hash: string; arcDb: number | null }>()
+    for (const take of takes) {
+      if (take.measure?.brief.kind !== 'loop' || take.measure.arcDb !== undefined) continue
+      try {
+        const path = takePath(found.root, found.folder, fileOf(take)).file
+        const arcDb = arcDbOf(readWav(new Uint8Array(await Bun.file(path).arrayBuffer())))
+        figures.set(take.n, { hash: take.hash, arcDb })
+      } catch {
+        // Tried again the next time the track is opened.
+      }
+    }
+    if (!figures.size) return
+    /** Gives `take` its figure, unless it has one by now. */
+    const give = (take: BoardTake) => {
+      const figure = figures.get(take.n)
+      if (!figure || figure.hash !== take.hash) return
+      if (!take.measure || take.measure.arcDb !== undefined) return
+      take.measure = { ...take.measure, arcDb: figure.arcDb }
+      if (judge(take.measure).includes('arc')) delete take.waved
+    }
+    const kept = await changeBoard(projectFile, found, (board) => {
+      board.takes.forEach(give)
+      return board.takes
+    }).catch((error: unknown) => {
+      console.error('keeping a take’s loudness figure failed', error)
+      return null
+    })
+    // A board that cannot be written still says what was found.
+    if (!Array.isArray(kept)) return takes.forEach(give)
+    for (const take of takes) {
+      const now = kept.find((t) => t.n === take.n && t.hash === take.hash)
+      if (!now) continue
+      take.measure = now.measure
+      take.waved = now.waved
+    }
+  }
+
+  /**
    * How a take measures, for its view; none while the measuring tools are missing. A take with no
    * result and no place on the list yet (made before measuring existed) is put on it.
    */
@@ -812,6 +862,7 @@ export function createMusicTakes({
       )
       const meterOff = meter?.ready()
       const measuring = meter !== undefined && meterOff?.ok === true
+      if (measuring) await measureArcs(projectFile, found, listed)
       for (const take of listed) {
         const path = takePath(root, folder, fileOf(take)).file
         const trimmable = inputs.kind === 'stinger' && !take.trim ? await scan(path) : null

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { writeWav } from '../core/wav'
 import { canRefuseWrites, projectJson, refusingWrites, tempRepo } from '../../test/helpers'
@@ -17,18 +17,22 @@ const music = {
   manifest: 'audio/music/manifest.json',
 }
 
-/** A generator whose takes are a steady tone of the length asked (1000 samples a second). */
-const generator: MusicGenerator = {
+/** A generator whose takes are a tone of the length asked, as loud at each second as `loud` says. */
+const generatorOf = (loud: (second: number) => number): MusicGenerator => ({
   ready: () => ({ ok: true }),
   installed: () => true,
   async generate(request) {
     const samples = new Int16Array(request.seconds * 1000)
-    samples.forEach((_, i) => (samples[i] = Math.round(8000 * Math.sin(i / 20))))
+    samples.forEach((_, i) => (samples[i] = Math.round(loud(i / 1000) * Math.sin(i / 20))))
     const format = { channels: 1, sampleRate: 1000, bitsPerSample: 16 }
     return { wav: writeWav({ format, data: new Uint8Array(samples.buffer) }), seed: request.seed }
   },
   close() {},
-}
+})
+
+/** Takes that stay as loud all through, and ones that get much louder after 15 seconds. */
+const generator = generatorOf(() => 8000)
+const rising = generatorOf((second) => (second < 15 ? 2000 : 8000))
 
 const encode: Encoder = async (_wav, out) => {
   mkdirSync(dirname(out), { recursive: true })
@@ -50,7 +54,7 @@ function meterOf(answers: (Analysis | Error)[], ready = true) {
   return { meter, paths }
 }
 
-function setup(meter?: MusicMeter, existing?: string) {
+function setup(meter?: MusicMeter, existing?: string, sound = generator) {
   const root =
     existing ??
     tempRepo({
@@ -64,7 +68,7 @@ function setup(meter?: MusicMeter, existing?: string) {
   const file = join(root, 'content-studio.json')
   let seed = 1
   const takes = createMusicTakes({
-    generator,
+    generator: sound,
     encode,
     queue: createSerial(),
     meter,
@@ -104,7 +108,8 @@ describe('measuring the takes of a track', () => {
     expect(view.takes[0]!.measure).toEqual({
       state: 'measured',
       chips: [],
-      facts: '85 bpm · D major · no voice · full length · no clipping · smooth seam',
+      facts:
+        '85 bpm · D major · no voice · full length · no clipping · smooth seam · even loudness',
       fit: 0,
       waved: false,
       marked: false,
@@ -122,7 +127,7 @@ describe('measuring the takes of a track', () => {
       fit: 3,
     })
     expect(measure && 'facts' in measure && measure.facts).toBe(
-      '100 bpm, brief 84 · F major, brief D major · a voice · full length · no clipping · smooth seam',
+      '100 bpm, brief 84 · F major, brief D major · a voice · full length · no clipping · smooth seam · even loudness',
     )
   })
 
@@ -278,4 +283,86 @@ describe('measuring the takes of a track', () => {
       expect(answer).toMatchObject({ state: 'failed' })
     },
   )
+})
+
+describe('a loop measured before its loudness was', () => {
+  type Stored = { takes: { measure: { arcDb?: number | null }; waved?: true }[] }
+  const boardPath = (root: string, id: string) =>
+    join(root, `content-studio/cache/music/${id}.json`)
+  const stored = (root: string, id: string) =>
+    JSON.parse(readFileSync(boardPath(root, id), 'utf8')) as Stored
+
+  /** A measured take of `id`, stored as it was before the loudness was measured. */
+  async function older(sound: MusicGenerator, { id = 'hall', waved = false } = {}) {
+    const made = setup(meterOf([D_MAJOR]).meter, undefined, sound)
+    await made.takes.make(made.file, id, { count: 1 })
+    const name = (await made.settled(id)).takes[0]!.file
+    if (waved) await made.takes.wave(made.file, id, name, true)
+    const board = stored(made.root, id)
+    delete board.takes[0]!.measure.arcDb
+    // Waved on other marks, which the studio only takes with a mark to wave: as stored.
+    if (waved) board.takes[0]!.waved = true
+    writeFileSync(boardPath(made.root, id), JSON.stringify(board))
+    const meter = meterOf([D_MAJOR])
+    return { ...setup(meter.meter, made.root), paths: meter.paths, name }
+  }
+
+  const facts = (view: MusicTakesView) => {
+    const measure = view.takes[0]!.measure
+    return measure?.state === 'measured' ? measure.facts : measure?.state
+  }
+
+  it('is measured for it when its track is opened, without the tools running again', async () => {
+    const { root, view, paths } = await older(rising)
+    const opened = await view('hall')
+    expect(opened.takes[0]!.measure).toMatchObject({ chips: ['ends louder'], fit: 1 })
+    expect(facts(opened)).toMatch(/· ends \d+ dB louder than it starts$/)
+    expect(stored(root, 'hall').takes[0]!.measure.arcDb).toBeGreaterThan(6)
+    expect(paths).toEqual([])
+  })
+
+  it('shows every mark of a take waved away before, once this one is found', async () => {
+    const { root, view } = await older(rising, { waved: true })
+    expect((await view('hall')).takes[0]!.measure).toMatchObject({
+      chips: ['ends louder'],
+      waved: false,
+      marked: true,
+    })
+    expect(stored(root, 'hall').takes[0]!.waved).toBeUndefined()
+  })
+
+  it('can be waved away again, and stays so', async () => {
+    const { file, takes, view, name } = await older(rising, { waved: true })
+    await view('hall')
+    expect(await takes.wave(file, 'hall', name, true)).toEqual({ ok: true })
+    expect((await view('hall')).takes[0]!.measure).toMatchObject({ chips: [], waved: true })
+  })
+
+  it('leaves a waved take as it was when the loudness is even', async () => {
+    const { root, view } = await older(generator, { waved: true })
+    expect(facts(await view('hall'))).toEndWith('· even loudness')
+    expect(stored(root, 'hall').takes[0]!.waved).toBe(true)
+  })
+
+  it('keeps what it showed before when its sound cannot be read, with no error', async () => {
+    const { root, view, name } = await older(rising)
+    writeFileSync(join(root, 'content-studio/cache/music-takes/hall', name), 'not a sound')
+    const opened = await view('hall')
+    expect(opened.takes[0]!.measure).toMatchObject({ state: 'measured', chips: [] })
+    expect(facts(opened)).toEndWith('· smooth seam')
+  })
+
+  it.skipIf(!canRefuseWrites)('says it even when the board cannot be written', async () => {
+    const { root, view } = await older(rising, { waved: true })
+    const { answer } = await refusingWrites(join(root, 'content-studio/cache/music'), () =>
+      view('hall'),
+    )
+    expect(answer.takes[0]!.measure).toMatchObject({ chips: ['ends louder'], waved: false })
+  })
+
+  it('leaves a stinger alone', async () => {
+    const { root, view } = await older(rising, { id: 'victory' })
+    expect(facts(await view('victory'))).toEndWith('no clipping')
+    expect(stored(root, 'victory').takes[0]!.measure.arcDb).toBeUndefined()
+  })
 })
