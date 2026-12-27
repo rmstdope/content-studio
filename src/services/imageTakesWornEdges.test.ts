@@ -48,17 +48,23 @@ function setup(
   extra: object = {},
   checked = false,
   upscaler: Upscaler = createFakeUpscaler(),
+  /** The file the picture is saved to, when it is in a list of no act. */
+  saveTo?: string,
 ) {
+  const list = saveTo
+    ? { lists: [{ id: 'steam', title: 'Steam', file: 'tts/steam/images.json' }] }
+    : {}
   const root = tempRepo({
     'content-studio.json': projectJson({
       images: {
-        from: { part: 'tts/{part}/images.json' },
+        from: { part: 'tts/{part}/images.json', ...list },
         clips: 'web/images',
         manifest: 'web/images/manifest.json',
         takeSize: { longSide: 256 },
       },
     }),
-    'tts/act1/images.json': [{ ...inn, ...extra }],
+    'tts/act1/images.json': saveTo ? [] : [{ ...inn, ...extra }],
+    ...(saveTo && { 'tts/steam/images.json': [{ ...inn, ...extra, saveTo }] }),
     [EDITS]: { style: { look: 'painted', keepOut: 'text', palette: [] }, images: {} },
   })
   const generator: ImageGenerator = {
@@ -662,8 +668,8 @@ describe('the patches of a take whose edges are kept or cut off', () => {
   })
 
   /** A take with a rim, a patch painted on it and chosen, and both in the game unless told not to. */
-  async function patched(chosen = true, upscaler?: Upscaler) {
-    const s = setup(0.04, words, false, upscaler)
+  async function patched(chosen = true, upscaler?: Upscaler, extra: object = {}) {
+    const s = setup(0.04, { ...words, ...extra }, false, upscaler)
     await s.made()
     const picture = join(s.root, patchPictureOf('inn', 'bread', 1))
     mkdirSync(join(picture, '..'), { recursive: true })
@@ -706,6 +712,7 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     madeBeforeTheCut(s)
     const old = await s.fresh()
     writeFileSync(join(s.root, STORED), old)
+    mkdirSync(join(s.root, 'web/images'), { recursive: true })
     writeFileSync(join(s.root, IN_GAME), old)
     const board = JSON.parse(s.read(PATCH_BOARD))
     board.takes[0].look = uncut
@@ -714,6 +721,77 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     writeFileSync(join(s.root, TAKE_GAME), encodePng(picture(320, 200, 0.04)))
     return old
   }
+
+  const LETTERING = 'steam/lettering.png'
+  const lettering = { file: LETTERING, x: 0, y: 0, width: 0.1, height: 0.1 }
+
+  /** A name to lay on the picture: a small red square. */
+  const supplyLettering = (root: string) => {
+    mkdirSync(join(root, 'steam'), { recursive: true })
+    writeFileSync(join(root, LETTERING), encodeTransparentPng(picture_(256, 160)))
+  }
+
+  /** A patched picture that waits for its lettering, from before the cut, its game version gone. */
+  async function waiting() {
+    const s = await patched(true, undefined, { lettering })
+    const old = await beforeTheCut(s)
+    rmSync(join(s.root, TAKE_GAME))
+    supplyLettering(s.root)
+    return { ...s, old }
+  }
+
+  it('are made again when lay on renders the picture anew (as-6qbm)', async () => {
+    const s = await waiting()
+    expect(await s.takes.layOn(s.file, { old: false })).toEqual({ ok: true, laid: 1 })
+    const cut = await s.fresh()
+    expect(cut.equals(s.old)).toBe(false)
+    expect(s.bytes(IN_GAME).equals(cut)).toBe(true)
+    expect(s.bytes(STORED).equals(cut)).toBe(true)
+    expect(s.patchTake().look).toBe(cutKey(uncut))
+    expect(s.board().takes[0].look).toBe(cutKey(uncut))
+    expect(JSON.parse(s.read(LOCK)).inn.inputs.look.edges).toBe('cut')
+  })
+
+  it('refuse a lay on when one cannot be made, changing nothing (as-6qbm)', async () => {
+    const s = await waiting()
+    writeFileSync(join(s.root, patchPictureOf('inn', 'bread', 1)), 'not a picture')
+    const board = s.board()
+    const patchBoard = JSON.parse(s.read(PATCH_BOARD))
+    const stored = s.bytes(STORED)
+    const lock = s.read(LOCK)
+    expect(await s.takes.layOn(s.file, { old: false })).toEqual({
+      ok: false,
+      message: expect.stringMatching(/^Inn: its patch "Bread taken" could not be made: .*[^.]\.$/),
+    })
+    expect(s.board()).toEqual(board)
+    expect(JSON.parse(s.read(PATCH_BOARD))).toEqual(patchBoard)
+    expect(s.bytes(STORED).equals(stored)).toBe(true)
+    expect(s.read(LOCK)).toBe(lock)
+    expect(existsSync(join(s.root, TAKE_GAME))).toBe(false)
+  })
+
+  it('are left alone by a lay on of a picture still in an old look (as-6qbm)', async () => {
+    const s = await patched(true, undefined, { lettering })
+    const stored = s.bytes(STORED)
+    const style = { look: 'painted', keepOut: 'text', palette: ['#102030'] }
+    writeFileSync(join(s.root, EDITS), JSON.stringify({ style, images: {} }))
+    supplyLettering(s.root)
+    expect(await s.takes.layOn(s.file, { old: false })).toEqual({ ok: true, laid: 1 })
+    expect(s.bytes(STORED).equals(stored)).toBe(true)
+  })
+
+  it('are made again by Bring all', async () => {
+    const s = await patched()
+    const old = await beforeTheCut(s)
+    expect(await s.takes.bringAll(s.file)).toEqual({ ok: true })
+    for (let i = 0; i < 500 && s.takes.lookRun(s.file)?.running; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    const cut = await s.fresh()
+    expect(cut.equals(old)).toBe(false)
+    expect(s.bytes(IN_GAME).equals(cut)).toBe(true)
+    expect(s.bytes(STORED).equals(cut)).toBe(true)
+  })
 
   it('are made again when a take with the old look is chosen, so they stay on their things', async () => {
     const s = await patched()
@@ -986,5 +1064,20 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     expect(await s.takes.setEdges(s.file, 'inn', 1, true)).toMatchObject({ ok: false })
     expect(JSON.parse(s.read(PATCH_BOARD))).toEqual(JSON.parse(patchBoard))
     expect(s.bytes(STORED).equals(stored)).toBe(true)
+  })
+})
+
+describe('a picture in a list of no act saved again (as-6qbm)', () => {
+  // Such a picture has no patches; what it shares with the other ways is that the cut is noted.
+  it('says it is cut, on the take and in the lock, when rendering it anew found its rim', async () => {
+    const s = setup(0.04, {}, false, createFakeUpscaler(), 'steam/inn.png')
+    await s.made()
+    expect(await s.takes.choose(s.file, 'inn', 1)).toEqual({ ok: true })
+    madeBeforeTheCut(s)
+    rmSync(join(s.root, 'steam/inn.png'))
+    rmSync(join(s.root, 'content-studio/cache/image-takes/inn/1.game.png'))
+    expect(await s.takes.place(s.file, 'inn', false)).toEqual({ ok: true })
+    expect(JSON.parse(s.board().takes[0].look).e).toBe(1)
+    expect(JSON.parse(s.read(LOCK)).inn.inputs.look.edges).toBe('cut')
   })
 })

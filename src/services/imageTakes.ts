@@ -672,15 +672,30 @@ export function createImageTakes({
     return null
   }
 
+  /** A take's picture on its way to the game, with the take it is of and the board that is on. */
+  interface Picture {
+    png: Uint8Array
+    board: ImageBoard
+    take: ImageBoardTake
+  }
+
   /**
-   * Makes the game show `png` for the image: the picture in the clips folder, the manifest entry
-   * (the listed size) and last the lock entry. `entry` makes the lock's chosen entry from the
-   * previous one, or returns null when there is nothing to change. Nothing is written when the
-   * manifest or the lock cannot be read.
+   * Makes the game show `picture` for the image: its patches first, then the picture in the clips
+   * folder, the manifest entry (the listed size) and last the lock entry. This is the one way a
+   * take's picture gets there, so the patches are brought here and no caller can leave them off
+   * their things (as-6qbm): those painted on the take, when its picture is in the look of now (an
+   * old-look one keeps the patches it has: a new look is Bring all's). One the game would get that
+   * cannot be made refuses the picture. `null` writes the listing again with no picture.
+   *
+   * The caller holds the image's board's turn.
+   *
+   * `entry` makes the lock's chosen entry from the previous one, or returns null when there is
+   * nothing to change. Nothing but the patches and the take's note on the board is written when the
+   * manifest or the lock cannot be read; a caller that refuses then puts those back (`takeAsItIs`).
    */
   async function publish(
     found: Found,
-    png: Uint8Array | null,
+    picture: Picture | null,
     entry: (previous: ChosenEntry | undefined) => ChosenEntry | null,
     /**
      * For a list of no act's picture: `moving` writes it where the game wants it, not where it is
@@ -691,10 +706,37 @@ export function createImageTakes({
       /** The user has agreed that the file there is replaced. */
       replacing?: boolean
       said?: (target: string, reason: string) => string
+      /** Words the refusal of a picture whose patch cannot be made. */
+      patchesSaid?: (why: string) => string
+      /**
+       * Bring all's: every take's patches are brought, not only those going to the game, and one
+       * that cannot be made is answered beside the picture going in, not instead of it.
+       */
+      everyPatch?: boolean
     } = {},
-  ): Promise<{ ok: true } | { ok: false; message: string }> {
+  ): Promise<{ ok: true; patchFailure: string | null } | { ok: false; message: string }> {
     const { id } = found
-    return choices().run(`image-choice\0${found.projectFile}`, async () => {
+    const inTheGame = found.row.chosen.known ? (found.row.chosen.take ?? undefined) : undefined
+    const key = found.row.look.key
+    let patchFailure: string | null = null
+    if (picture) await noteOnBoard(found, picture)
+    if (key && place.everyPatch) {
+      patchFailure = await bringPatches(found, key, inTheGame)
+    } else if (key && picture && picture.take.look === takeKey(key, picture.take)) {
+      const { n } = picture.take
+      const failure = await bringPatches(found, key, inTheGame, n, n).catch(
+        // A patch's board that cannot be written.
+        refusalAnswer('bringing the patches to the look failed', (sentence) => sentence),
+      )
+      if (failure !== null) {
+        const said = typeof failure === 'string' ? failure : failure.message
+        const why = said === 'missing' ? "the take's picture is missing" : said
+        const said = place.patchesSaid ?? ((reason) => `${reason}.`)
+        return { ok: false, message: said(why.replace(/\.$/, '')) }
+      }
+    }
+    const png = picture?.png ?? null
+    const answer = await choices().run(`image-choice\0${found.projectFile}`, async () => {
       const problems: Problem[] = []
       const manifest = await manifestNow(found, problems)
       const lock = await lockNow(found, problems)
@@ -894,6 +936,19 @@ export function createImageTakes({
       }
       return write()
     })
+    return answer.ok ? { ok: true, patchFailure } : answer
+  }
+
+  /**
+   * Writes `board` when it says otherwise than the one on disk of how `take` is brought (its look
+   * and cut): the patches and the listing read the cut from there. The caller holds the board's turn.
+   */
+  async function noteOnBoard(found: Found, { board, take }: Picture): Promise<void> {
+    const how = (of: ImageBoardTake | undefined) => JSON.stringify([of?.look, of?.trim, of?.edges])
+    const stored = await readBoard(found)
+    if ('ok' in stored) return
+    if (how(stored.takes.find((t) => t.n === take.n)) === how(take)) return
+    await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
   }
 
   /**
@@ -921,8 +976,8 @@ export function createImageTakes({
   /**
    * The game's version of take `n`: the model's stored picture brought to the look, written beside
    * it. Returns the PNG, or the sentence saying why it could not be made ('missing' when the model's
-   * picture is gone). It changes no board. A write that is refused is a `WriteRefused`, which the
-   * caller answers.
+   * picture is gone). It writes no board: the cut and the look are noted on `own`. A write that is
+   * refused is a `WriteRefused`, which the caller answers.
    */
   async function renderGame(
     found: Found,
@@ -949,6 +1004,9 @@ export function createImageTakes({
       return { error: describeFailure(error) }
     }
     await writeOrRefuse(found.root, gameOf(found.id, n), png)
+    // Noted on the caller's take, so a picture brought anew is never taken for one in an old look.
+    const key = found.row.look.key
+    if (own && key) own.look = takeKey(key, own)
     return png
   }
 
@@ -1261,7 +1319,6 @@ export function createImageTakes({
               chosenFailed ||= take.n === chosen?.take
               continue
             }
-            take.look = takeKey(key, take)
             if (take.n === chosen?.take) chosenPng = made
           }
           // Whatever stops it before it is published, the take in the game is put back.
@@ -1270,26 +1327,30 @@ export function createImageTakes({
             // Another take's failure does not hold back the one in the game: its stored version is
             // what the pages draw, so it is published as soon as it is made.
             if (chosenFailed || (failure && !chosenPng)) return failure
-            const patchFailure = await bringPatches(found, key, chosen?.take)
             const chosenTake = board.takes.find((t) => t.n === chosen?.take)
             const chosenKey = chosenTake ? takeKey(key, chosenTake) : key
-            if (chosen && chosen.look !== chosenKey) {
-              if (!chosenPng) return 'missing'
-              const answer = await publish(found, chosenPng, (previous) =>
-                // The look holds the size the picture now has, so a changed size is settled with it.
-                previous && previous.look !== chosenKey ? { ...previous, look: chosenKey } : null,
-              )
-              if (!answer.ok) {
-                await restore?.()
-                return answer.message
-              }
-            } else if (chosen) {
-              // The patches in the game are written again from their new versions, and the picture
-              // too when the game has renamed its file since (as-lnbi).
-              const answer = await publish(found, chosenPng, () => null)
-              if (!answer.ok) return answer.message
+            const stale = !!chosen && chosen.look !== chosenKey
+            if (!chosen || (stale && !chosenPng)) {
+              const patchFailure = await bringPatches(found, key, chosen?.take)
+              return chosen ? 'missing' : (failure ?? patchFailure)
             }
-            return failure ?? patchFailure
+            // The patches in the game are written again from their new versions, and the picture
+            // too when its look is old or the game has renamed its file since (as-lnbi).
+            const answer = await publish(
+              found,
+              chosenPng && chosenTake ? { png: chosenPng, board, take: chosenTake } : null,
+              (previous) =>
+                // The look holds the size the picture now has, so a changed size is settled with it.
+                stale && previous && previous.look !== chosenKey
+                  ? { ...previous, look: chosenKey }
+                  : null,
+              { everyPatch: true },
+            )
+            if (!answer.ok) {
+              if (stale) await restore?.()
+              return answer.message
+            }
+            return failure ?? answer.patchFailure
           } catch (error) {
             const published = (await lockNow(found, []))?.[id]?.look
             if (published === chosen?.look) await restore?.()
@@ -1314,6 +1375,7 @@ export function createImageTakes({
       const lock = await lockNow(found, [])
       const take = board.takes.find((t) => t.n === lock?.[id]?.take)
       if (!take) return 'the chosen take is gone'
+      const restore = await takeAsItIs(found, board, take)
       let png = await readablePng(resolveInRoot(found.root, gameOf(id, take.n)))
       if (!png) {
         const key = found.row.look.key
@@ -1325,14 +1387,14 @@ export function createImageTakes({
         if ('ok' in made) return made.message
         if ('error' in made) return made.error
         png = made
-        take.look = takeKey(key, take)
-        await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
       }
       const look = take.look
-      const answer = await publish(found, png, (previous) =>
+      const answer = await publish(found, { png, board, take }, (previous) =>
         previous?.take === take.n ? { ...previous, ...(look !== undefined && { look }) } : null,
       )
-      return answer.ok ? null : answer.message
+      if (answer.ok) return null
+      await restore()
+      return answer.message
     })
   }
 
@@ -1736,6 +1798,7 @@ export function createImageTakes({
         // The game gets the take brought to the look: the stored version, or made now when its look is old.
         const rimNoted = await lookForRim(found.root, id, take)
         const wanted = takeKey(key, take)
+        const remade = take.look !== wanted || rimNoted
         const stored =
           take.look === wanted ? await readablePng(resolveInRoot(found.root, gameOf(id, n))) : null
         const png =
@@ -1760,7 +1823,6 @@ export function createImageTakes({
           await restore()
           return answer
         }
-        const remade = take.look !== wanted || rimNoted
         try {
           // The boxes of no take yet belong to the take in the game, else to the one chosen now.
           const was = found.row.chosen.known ? found.row.chosen.take : null
@@ -1769,26 +1831,9 @@ export function createImageTakes({
           if (adopted && !adopted.ok) return await putBack(notAdopted(adopted))
           const unsaved = await saveAccept(found, board, (await lockNow(found, []))?.[id])
           if (unsaved) return await putBack(unsaved)
-          // Written before the patches are made: they read how the take is cut from the board.
-          if (remade) {
-            take.look = wanted
-            await writeOrRefuse(found.root, found.board, `${JSON.stringify(board, null, 2)}\n`)
-          }
-          // The patches painted on the take come to the look with it, so they stay on their things.
-          const failure = await bringPatches(found, key, was ?? undefined, n, n).catch(
-            refusalAnswer('bringing the patches to the look failed', (sentence) => sentence),
-          )
-          if (failure !== null) {
-            const said = typeof failure === 'string' ? failure : failure.message
-            const why = said === 'missing' ? "the take's picture is missing" : said
-            return await putBack({
-              ok: false as const,
-              message: notChosen(`${why.replace(/\.$/, '')}.`),
-            })
-          }
           const answer = await publish(
             found,
-            png,
+            { png, board, take },
             (previous) =>
               !found.row.place && previous?.take === n && previous.look === wanted
                 ? null
@@ -1806,6 +1851,7 @@ export function createImageTakes({
               replacing: replace,
               said: (target, reason) =>
                 `Take ${n} could not be saved to ${target}: ${reason}. Nothing was changed.`,
+              patchesSaid: (why) => notChosen(`${why}.`),
             },
           )
           if (!answer.ok) return await putBack(answer)
@@ -1855,9 +1901,8 @@ export function createImageTakes({
         if (!take) return { ok: false, message: 'That take’s picture is gone.' }
         if (!key)
           return { ok: false, message: found.row.look.error ?? "The game's look cannot be used." }
-        const wanted = takeKey(key, take)
         const png =
-          (take.look === wanted
+          (take.look === takeKey(key, take)
             ? await readablePng(resolveInRoot(found.root, gameOf(id, take.n)))
             : null) ?? (await renderGame(found, take.n, take))
         if ('error' in png) {
@@ -1866,15 +1911,17 @@ export function createImageTakes({
             message: png.error === 'missing' ? 'That take’s picture is gone.' : `${png.error}`,
           }
         }
+        // Asked after it is made: a take rendered now may have had its rim found just now.
+        const wanted = takeKey(key, take)
         if ((await layOnPicture(found.root, found.row.laidOn?.ask ?? null, png)) === 'waiting') {
           return {
             ok: false,
             message: `${title} could not be saved to ${target}: it waits for its lettering. Nothing was changed.`,
           }
         }
-        return publish(
+        const answer = await publish(
           found,
-          png,
+          { png, board, take },
           (previous) => (previous ? { ...previous, look: wanted } : null),
           {
             moving: true,
@@ -1882,6 +1929,7 @@ export function createImageTakes({
               `${title} could not be saved to ${to}: ${reason}. Nothing was changed.`,
           },
         )
+        return answer.ok ? { ok: true } : answer
       })
     },
 
@@ -1995,7 +2043,7 @@ export function createImageTakes({
           }
           if (chosen === n) {
             // The boxes, spots and patches are read again through the take as it is cut now.
-            const answer = await publish(found, png, (previous) =>
+            const answer = await publish(found, { png, board, take }, (previous) =>
               previous ? { ...previous, look: wanted } : null,
             )
             if (!answer.ok) {
