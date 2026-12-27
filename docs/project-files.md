@@ -236,8 +236,22 @@ browser on an image's Movement tab, so an image moves as the game shows it. The 
 (each `type` once, each `default` between `min` and `max`; `spot` is no longer read, `placement` says where the game puts the effect when no spot is given: a list of shapes in the same form as a `spot` below, `"whole"` for the whole picture, `"fixed"` when the game cannot place the effect anywhere else, or absent when the renderer does not say; the Movement tab shows it on every effect's row, starts a shape drawn in the studio from a copy of it, and, for `"fixed"`, offers no drawing and neither plays nor exports a shape drawn earlier), and `createMotionScene()`, which returns
 a scene: `resize(width, height, { width, height })` (the canvas, and the picture's own size),
 `setEffects(specs, instant)` with `specs` of `{ kind, settings?, spot?, mark? }` (`mark`, with a `spot`, is `[x, y]` as fractions of the picture: where the effect's light comes from, for glints, clouds or a glow; absent, the middle of the shapes; `spot` as in the manifest below: the shapes, each a list of `[x, y]` corners as fractions of the picture, that the effect is placed on, as the game places it; how far the effect reaches from them is the renderer's, so smoke may drift past its shapes where fire stays inside them; the studio does not clip the canvas itself, so a renderer that ignores `spot` plays the effect over the whole picture; it ignores a `kind` the renderer does not have, since the studio keeps exporting an effect whose type the renderer dropped until the user presses Remove), `step(ms)`, `draw(ctx)` and
-`isEmpty()`, and optionally `setSource({ image, width, height })`, called once the picture has loaded, for effects that redraw the picture. The studio draws the slow zoom itself. A module that resolves, through a symlink, to a file outside the project (a linked package store) is refused. Without `motion` the Movement tab says the
+`isEmpty()`, and optionally `setSource({ image, width, height, patches })`, for effects that redraw the picture (see below). The studio draws the slow zoom itself. A module that resolves, through a symlink, to a file outside the project (a linked package store) is refused. Without `motion` the Movement tab says the
 project names no renderer.
+
+**Redrawing the picture, and its patches.** The studio draws the picture and its laid patches under
+the renderer's canvas, so what the renderer redraws covers a patch unless it draws the patch too.
+`setSource` hands it what to redraw: `image`, anything `drawImage` takes, `width` × `height` pixels
+(cut to the game's shape; these need not be the numbers `resize` was given for the picture), and
+`patches()`, which returns the patches laid over the picture now, in the order they are laid, each
+also something `drawImage` takes, cut to the same shape as `image`; draw each over the whole of
+what you redraw, in that order. A patch that is switched off, or whose picture has not loaded, is
+not in the list. Call `patches()` in `draw` rather than keeping what it returned.
+
+`setSource` is called when the scene is made, if the picture has loaded by then, and again whenever
+the picture loads (another take, or the model's picture in place of the game's), a patch is laid or
+lifted, or a laid patch's picture loads. So a copy the renderer made of `image`, with or without
+patches, must be made again on each call. A paused canvas is drawn again after a patch changes.
 
 The manifest lists each chosen image as `"cottage": { "file": "cottage.png", "width": 640, "height": 400 }`.
 When a take of one of its patches is chosen, the entry also has `patches`, keyed by patch id and
