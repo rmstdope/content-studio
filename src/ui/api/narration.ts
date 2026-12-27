@@ -1721,9 +1721,7 @@ export type FreeableAnswer =
 export function useFreeableVoices() {
   return useQuery({
     queryKey: ['eleven-freeable'],
-    queryFn: async () => {
-      return getJson<FreeableAnswer>('/api/elevenlabs/voices/freeable')
-    },
+    queryFn: () => getJson<FreeableAnswer>('/api/elevenlabs/voices/freeable'),
   })
 }
 

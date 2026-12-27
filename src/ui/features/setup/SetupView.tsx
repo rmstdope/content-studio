@@ -3,7 +3,7 @@ import { useModelsView, useSetFishTier, useSetup } from '../../api'
 import { ModelsPanel } from './ModelsPanel'
 import { PlayingPanel } from './PlayingPanel'
 import { AlertIcon, CheckIcon } from '../../components/icons'
-import { Read } from '../../components/ReadFailedNotice'
+import { ReadFailedBox, useFirstReadError } from '../../components/ReadFailedNotice'
 import { dollars } from '../../format'
 import { SETTINGS_FILE } from '../../../core/settings'
 import { off } from '../../off'
@@ -23,6 +23,8 @@ const STATE: Record<SetupCheck['state'], string> = {
 export function SetupView({ section }: { section?: 'models' | 'voice' }) {
   const setup = useSetup(true)
   const models = useModelsView()
+  // The models' read is part of the check: either failing is said once.
+  const unread = useFirstReadError(setup, models)
   return (
     <>
       <header className="page-header">
@@ -45,32 +47,29 @@ export function SetupView({ section }: { section?: 'models' | 'voice' }) {
           </button>
         </div>
       </header>
-      {/* The models' read is part of the check: either failing is said once. */}
-      <Read
-        query={{
-          data: setup.data,
-          error: setup.error ?? models.error,
-          isFetching: setup.isFetching || models.isFetching,
-        }}
-        what="The setup could not be checked"
-        loading={<p className="panel muted">Checking…</p>}
-      >
-        {(checked) =>
-          !checked.ok ? (
-            <p className="panel muted">The project file cannot be read; fix it first.</p>
-          ) : (
-            <>
-              <ModelsPanel section={section} />
-              <PlayingPanel />
-              <ul className="setup-list">
-                {checked.checks.map((check) => (
-                  <SetupCheckRow key={check.id} check={check} />
-                ))}
-              </ul>
-            </>
-          )
-        }
-      </Read>
+      {unread && (
+        <ReadFailedBox
+          what="The setup could not be checked"
+          error={unread.error}
+          shown={unread.shown}
+          sayStopped
+        />
+      )}
+      {!setup.data ? (
+        !unread && <p className="panel muted">Checking…</p>
+      ) : !setup.data.ok ? (
+        <p className="panel muted">The project file cannot be read; fix it first.</p>
+      ) : (
+        <>
+          <ModelsPanel section={section} />
+          <PlayingPanel />
+          <ul className="setup-list">
+            {setup.data.checks.map((check) => (
+              <SetupCheckRow key={check.id} check={check} />
+            ))}
+          </ul>
+        </>
+      )}
     </>
   )
 }

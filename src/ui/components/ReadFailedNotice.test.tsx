@@ -9,7 +9,7 @@ import type { ReadState } from './ReadFailedNotice'
 GlobalRegistrator.register()
 const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
-const { ProjectUnreadFile, Read, ReadFailedBox, ReadFailedLine } =
+const { ProjectUnreadFile, Read, ReadFailedBox, ReadFailedLine, useFirstReadError } =
   await import('./ReadFailedNotice')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -126,5 +126,21 @@ describe('a failed read that is tried again', () => {
     await render({ data: 'the takes', error: null, isFetching: false })
     expect(host.textContent).toBe('the takes')
     await act(() => root.unmount())
+  })
+})
+
+describe('one box over several reads', () => {
+  function First({ queries }: { queries: ReadState[] }) {
+    const first = useFirstReadError(...queries)
+    return createElement('p', null, first && `${first.error.message} ${first.shown}`)
+  }
+
+  it('says the failure with nothing to show before one over what is shown', async () => {
+    const queries = [
+      { data: 1, error: new Error('again'), isFetching: false },
+      { data: undefined, error: new Error('never read'), isFetching: false },
+    ]
+    const host = await draw(createElement(First, { queries }))
+    expect(host.textContent).toBe('never read false')
   })
 })

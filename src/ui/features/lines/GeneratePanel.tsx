@@ -204,7 +204,12 @@ export function GeneratePanel({
   return (
     <>
       {planUnread && (
-        <ReadFailedBox what="The recording could not be planned" error={planUnread} shown />
+        <ReadFailedBox
+          what="The recording could not be planned"
+          error={planUnread}
+          shown
+          sayStopped
+        />
       )}
       <section className="panel generate" aria-label="Generation plan">
         <div className="generate-head">

@@ -31,12 +31,17 @@ describe('a read that fails', () => {
 
   it.each([
     ['no body', new Response('', { status: 500 })],
-    ['a bare message', Response.json({ error: 'boom' }, { status: 500 })],
     ['a missing route', new Response('Not found', { status: 404 })],
   ])('with %s says the studio gave no reason, never a route or status', async (_, response) => {
     answers(response)
     const error = (await failure()) as ReadFailed
     expect([error.message, error.file]).toEqual([NO_REASON, undefined])
+  })
+
+  it('says the sentence of a refused write as it is', async () => {
+    const sentence = 'content-studio/cache/a.json could not be written: permission denied'
+    answers(Response.json({ error: sentence }, { status: 500 }))
+    expect(((await failure()) as ReadFailed).message).toBe(sentence)
   })
 
   it('takes a 409 as an answer, which says why in its body', async () => {

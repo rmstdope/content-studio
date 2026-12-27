@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startServer } from '../server'
 import { unregisterDom } from '../../test/dom'
+import { STUDIO_STOPPED } from './studioStopped'
 
 const root = mkdtempSync(join(tmpdir(), 'content-studio-test-'))
 cpSync(join(import.meta.dir, '../../test/fixtures/sample'), root, { recursive: true })
@@ -64,7 +65,9 @@ const FILE = 'content-studio/cache/unreadable'
 async function open(hash: string, failing: string, fromStart: boolean) {
   window.location.hash = hash
   let broken = fromStart
+  let stopped = false
   globalThis.fetch = (async (path: string) => {
+    if (stopped) throw new TypeError('failed')
     if (broken && path.split('?')[0] === failing) {
       return Response.json({ error: { cause: 'permission denied', file: FILE } }, { status: 500 })
     }
@@ -83,13 +86,21 @@ async function open(hash: string, failing: string, fromStart: boolean) {
     for (let i = 0; i < 5; i++) await act(() => new Promise<void>((r) => setTimeout(r, 10)))
   }
   await settle()
+  const readAgain = async () => {
+    await act(() => client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'project' }))
+    await settle()
+  }
   return {
     container,
+    /** The studio stops, and what was read is read again. */
+    async stop() {
+      stopped = true
+      await readAgain()
+    },
     /** Every read of `failing` fails from now on, and what was read is read again. */
     async fail() {
       broken = true
-      await act(() => client.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'project' }))
-      await settle()
+      await readAgain()
     },
     unmount: () => act(() => reactRoot.unmount()),
   }
@@ -148,6 +159,29 @@ describe.each(PAGES)('%s, when %s fails', (hash, path, heading, content) => {
     await page.fail()
     expect(boxes(page.container)).toEqual([`${heading} again`])
     expect(page.container.textContent).toContain(content)
+    await page.unmount()
+  })
+})
+
+describe('#/setup, when only the models cannot be read', () => {
+  it('claims nothing was read before', async () => {
+    const page = await open('#/setup', '/api/models', true)
+    expect(boxes(page.container)).toEqual(['The setup could not be checked'])
+    expect(page.container.textContent).toContain('when you come back to this window')
+    await page.unmount()
+  })
+})
+
+describe.each([
+  ['#/characters/narrator/audition', '/api/auditions/narrator'],
+  ['#/characters/narrator', '/api/characters/narrator/voice'],
+  ['#/parts/act1/lines', '/api/parts/act1/plan'],
+])('%s, when the studio stops under what is shown', (hash, path) => {
+  it('says so in its one line', async () => {
+    const page = await open(hash, path, false)
+    await page.stop()
+    expect(page.container.textContent).toContain(STUDIO_STOPPED)
+    expect(boxes(page.container)).toEqual([])
     await page.unmount()
   })
 })

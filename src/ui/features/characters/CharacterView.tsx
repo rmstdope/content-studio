@@ -312,6 +312,7 @@ export function CharacterView({
         <ReadFailedBox
           what="The audition could not be read"
           error={auditionUnread.error}
+          sayStopped
           shown={auditionUnread.shown}
         />
       )}
@@ -349,6 +350,7 @@ export function CharacterView({
         <ReadFailedBox
           what="The voice could not be read"
           error={voiceUnread.error}
+          sayStopped
           shown={voiceUnread.shown}
         />
       )}

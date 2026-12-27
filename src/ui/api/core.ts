@@ -74,8 +74,10 @@ export class ReadFailed extends Error {
 /** Throws `ReadFailed` for a failed answer, with the studio's cause and file where it gives them. */
 export async function throwReadFailed(response: Response): Promise<never> {
   const body = (await response.json().catch(() => null)) as {
-    error?: { cause?: unknown; file?: unknown }
+    error?: string | { cause?: unknown; file?: unknown }
   } | null
+  // A refused write says which file and why in a sentence of its own.
+  if (typeof body?.error === 'string') throw new ReadFailed(body.error)
   const { cause, file } = body?.error ?? {}
   if (typeof cause !== 'string') throw new ReadFailed(NO_REASON)
   throw new ReadFailed(cause, typeof file === 'string' ? file : undefined)

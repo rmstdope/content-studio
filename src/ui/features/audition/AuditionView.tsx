@@ -1,4 +1,4 @@
-import { ReadFailedBox, useFirstReadError } from '../../components/ReadFailedNotice'
+import { ReadFailedBox, useFirstReadError, useReadError } from '../../components/ReadFailedNotice'
 import { useState } from 'react'
 import type { ProjectSummary } from '../../../core/summary'
 import {
@@ -46,8 +46,6 @@ export function AuditionView({
   const cast = useCast(characterId, queried)
   const sittingQuery = useSitting(characterId, Boolean(character), queried)
   const ruledOut = useRuledOut(characterId, several ? language : undefined)
-  // All one read of the audition: said once, above the board or in its place.
-  const failed = useFirstReadError(sessionQuery, sittingQuery, ruledOut)
   const [asking, setAsking] = useState(false)
   const parts = character?.languages[language]?.appearances ?? []
   const loadedParts = useParts(
@@ -55,9 +53,13 @@ export function AuditionView({
     queried,
   )
   const partFailed = loadedParts.find((q) => q.error)
-  const unread =
-    failed ??
-    (partFailed?.error ? { error: partFailed.error, shown: partFailed.data !== undefined } : null)
+  const sessionUnread = useReadError(sessionQuery)
+  // All one read of the audition: said once, above the board or in its place.
+  const unread = useFirstReadError(sessionQuery, sittingQuery, ruledOut, {
+    data: partFailed?.data,
+    error: partFailed?.error ?? null,
+    isFetching: loadedParts.some((q) => q.isFetching),
+  })
   const lineTexts = [
     ...new Set(
       loadedParts.flatMap((query) =>
@@ -165,9 +167,10 @@ export function AuditionView({
               what="The audition could not be read"
               error={unread.error}
               shown={unread.shown}
+              sayStopped
             />
           )}
-          {sessionQuery.error && !sessionQuery.data ? null : board ? (
+          {sessionUnread && !sessionQuery.data ? null : board ? (
             <ShortlistBoard
               characterId={character.id}
               character={character}
