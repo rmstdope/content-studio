@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'bun:test'
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { applyOpening, barPercent, initialOpening, type OpeningEvent } from '../core/opening'
 import { projectJson, tempRepo } from '../../test/helpers'
+import { tempDir } from '../../test/tempDirs'
 import { openingEvents } from './opening'
 import { loadProject } from './workspace'
 
 /** A copy of the sample project, its project file changed by `change`. */
 function sample(change: (project: Record<string, unknown>) => void = () => {}): string {
-  const root = mkdtempSync(join(tmpdir(), 'content-studio-test-'))
+  const root = tempDir()
   cpSync(join(import.meta.dir, '../../test/fixtures/sample'), root, { recursive: true })
   const file = join(root, 'content-studio.json')
   const project = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
