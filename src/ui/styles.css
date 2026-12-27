@@ -5988,10 +5988,10 @@ textarea[aria-disabled='true'][data-why] {
 
 /* The patches the game asks for on an image's page (as-bo8.1) */
 .game-patches {
+  display: flex;
+  flex-direction: column;
+  /* The one distance between the panel's parts: none adds a margin of its own (as-1vwd). */
   gap: 12px;
-}
-.game-patches p {
-  margin: 0;
 }
 .game-patch-mark {
   margin-left: auto;
@@ -6640,7 +6640,6 @@ textarea[aria-disabled='true'][data-why] {
 .remake {
   flex-direction: column;
   align-items: stretch;
-  margin-bottom: 12px;
 }
 .remake-line {
   padding: 10px 12px;
@@ -6670,16 +6669,6 @@ textarea[aria-disabled='true'][data-why] {
 }
 .remake-leftout {
   overflow-wrap: anywhere;
-}
-/* What stands last above the chips keeps the line's distance from them. Named through the panel, or
-   `.game-patches p` takes the margin away. */
-.game-patches .remake-leftout,
-.game-patches .keep-failed {
-  margin: 0 0 12px;
-}
-/* The overlap warning keeps the same distance from the line, or from the chips without one. */
-.game-patches > .notice {
-  margin-bottom: 12px;
 }
 .confirm-heading {
   margin: 0;
