@@ -114,6 +114,7 @@ type RowOver = Partial<ImageRow> & { chosenTake?: number | null }
 /** The row's fields a test's words stand for. */
 const rowFields = ({ chosenTake, ...fields }: RowOver): Partial<ImageRow> => ({
   chosen: chosenOf(true, chosenTake ?? null),
+  look: { line: '', key: 'k', error: null },
   ...fields,
 })
 

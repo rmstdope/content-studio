@@ -78,7 +78,7 @@ import {
   takeCountText,
 } from '../../imagesText'
 import { gameSpace, modelSpace, type PatchSpace } from '../../patchGameSpace'
-import { gameWaitText, tag } from './TakePicture'
+import { gameWaitText } from './TakePicture'
 import { otherShape } from '../../gameLook'
 import { GameWait } from './GameLook'
 import { failureLine, progressOf } from '../../musicTakesText'
@@ -243,7 +243,10 @@ export function PatchWorkbench({
   /** What the patch lies on top of; null for a patch straight on the image. */
   stack: PatchStack | null
   /** The image's takes and patches, for the question on a patch others lie on. */
-  imageRow: Pick<ImageRow, 'chosen' | 'patches' | 'gameFile' | 'place'>
+  imageRow: Pick<
+    ImageRow,
+    'chosen' | 'patches' | 'gameFile' | 'place' | 'look' | 'laidOn' | 'looksOld'
+  >
   /** The title of a patch of the image by id. */
   titleOf: (id: string) => string
   view: ImagePatchesView
@@ -379,7 +382,6 @@ export function PatchWorkbench({
   const baseGone = game ? otherShape(imageTake) : null
   // Until the takes have answered, it is not known whether the picture is of the shape listed now.
   const baseUnknown = game && takesView.isPending
-  const baseOld = imageTake?.look === 'old' || imageTake?.held === 'old'
   // The same for the patches underneath, which are laid over it.
   const lowerGone =
     game && stack?.kind === 'on'
@@ -393,22 +395,29 @@ export function PatchWorkbench({
     base:
       game && (baseUnknown || baseGone || lowerGone)
         ? null
-        : takeSource(imageId, take.n, game, view.lookKey, baseOld, isJpegPicture(imageRow)),
+        : takeSource(imageId, take.n, game, {
+            lookKey: imageRow.look.key,
+            take: imageTake,
+            row: imageRow,
+          }),
     lower:
       stack?.kind === 'on'
         ? stack.under.map((u) => {
-            const look = view.patches
-              .find((p) => p.id === u.id)
-              ?.takes.find((t) => t.n === u.n)?.look
-            const at = tag(`${view.lookKey ?? ''}${look ?? ''}${take.n}`)
-            return patchTakeSource(imageId, u.id, u.n, game, at)
+            const under = view.patches.find((p) => p.id === u.id)?.takes.find((t) => t.n === u.n)
+            return patchTakeSource(imageId, u.id, u.n, game, {
+              lookKey: view.lookKey,
+              take: under,
+            })
           })
         : [],
     patch: (n, look) =>
       game &&
       (look === 'bringing' || look === 'missing' || otherShape(takes.find((t) => t.n === n)))
         ? null
-        : patchTakeSource(imageId, patchId, n, game, tag(`${view.lookKey ?? ''}${look}${n}`)),
+        : patchTakeSource(imageId, patchId, n, game, {
+            lookKey: view.lookKey,
+            take: takes.find((t) => t.n === n),
+          }),
   }
   // A mark that is not the person's own starts from the named area, so it follows the area.
   const fromArea = tie?.box ? markFromArea(tie.box, imageSize, take) : null
@@ -631,7 +640,7 @@ export function PatchWorkbench({
                     // Its own element per picture, so one that was hidden does not hide the next.
                     key={`${shown.like.image}/${shown.like.take}`}
                     className="patch-like-picture patch-like-picture-small"
-                    src={takeSource(shown.like.image, shown.like.take, false, null, false)}
+                    src={takeSource(shown.like.image, shown.like.take, false)}
                     alt=""
                     // A take dropped there since has no picture to show; the words say which it was.
                     onError={(event) => (event.currentTarget.hidden = true)}

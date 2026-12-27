@@ -1,5 +1,6 @@
 import type { ImageTakeView } from '../core/imageTakes'
-import { tag } from './features/images/TakePicture'
+import type { ImageRow } from '../core/images'
+import { gameAddress } from './features/images/gamePicture'
 
 /** Why the game has no picture of a take to show. */
 export type GameGap = 'bringing' | 'upscaler' | 'never' | 'lost' | 'reshaped'
@@ -24,8 +25,8 @@ export function otherShape(
  * Where take `n`'s game picture stands. `base` is the take's route (its picture is `<base>/game`),
  * `take` what the view says of it (undefined: it says nothing, so the picture is asked for and
  * loading it tells), `unreadable` the pictures that failed to load and `epoch` a count that makes
- * them asked for afresh. The address changes with the look, with the worn edges cut or kept, and between an old picture and the
- * new one, but not while an old one is being brought again, so it stays up until the new one lands.
+ * them asked for afresh. `row` is the image for its own take, absent for a patch's. The address is
+ * `gameAddress`'s.
  */
 export function gameState(
   base: string,
@@ -36,14 +37,13 @@ export function gameState(
     lookError,
     unreadable,
     epoch,
-    jpeg = false,
+    row,
   }: {
     lookKey: string | null
     lookError: string | null
     unreadable: ReadonlySet<string>
     epoch: number
-    /** The picture is served as a JPEG (as-lnbi): a patch never is. */
-    jpeg?: boolean
+    row?: ImageRow
   },
 ): GameState {
   if (lookError !== null) return { kind: 'style', text: lookError }
@@ -54,11 +54,7 @@ export function gameState(
   const gone = otherShape(take)
   if (gone) return gone
   const old = take?.look === 'old' || take?.held === 'old'
-  const edges = take?.edges?.state ?? ''
-  const version = tag(
-    `${lookKey ?? ''}/${n}/${old ? 'old' : 'now'}/${edges}/${epoch}${jpeg ? '/jpg' : ''}`,
-  )
-  const src = `${base}/game?v=${version}`
+  const src = gameAddress(`${base}/game`, { lookKey, n, take, row, again: epoch })
   return unreadable.has(src) ? { kind: 'lost' } : { kind: 'shown', src, old }
 }
 

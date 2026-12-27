@@ -154,6 +154,7 @@ async function render({
                 chosen: chosenOf(true, chosenTake),
                 areas: [],
                 patches: rowPatches,
+                look: { line: '', key: 'k', error: null },
               } as unknown as ImageRow,
             }),
           ),

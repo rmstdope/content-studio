@@ -2,25 +2,17 @@ import { useState } from 'react'
 import { isJpegPicture, type ImageRow } from '../../../core/images'
 import type { ImageTakeView } from '../../../core/imageTakes'
 import { gameCaption, modelCaption } from '../../imagesText'
+import { gameAddress } from './gamePicture'
 import { NameSlot } from './LaidOn'
 import { GameEdge, TakeCaption, useEdgesPress } from './TakeEdges'
 
 /** Which of a take's pictures the Takes section shows: what the model made, or what the game gets. */
 export type Showing = 'model' | 'game'
 
-/** A short stable tag of some text, to tell a picture's address from its address under another look. */
-export function tag(text: string): string {
-  let hash = 0
-  for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  return hash.toString(36)
-}
-
 /**
  * Where a take's game's version is, or null while it has none to show (being brought to the look,
- * never brought to it, or the style cannot be used). The look, whether its worn edges are cut or
- * kept and the count of saved choices are in the address: the picture at it changes with them, and
- * a browser keeps what it loaded at an address. `current` is the picture the game has now, for the
- * chosen take.
+ * never brought to it, or the style cannot be used). `current` is the picture the game has now, for
+ * the chosen take; `saved` counts the choices saved on this page, which write it again.
  */
 export function gameSource(
   id: string,
@@ -31,14 +23,10 @@ export function gameSource(
   saved = 0,
 ): string | null {
   const base = `/api/images/${encodeURIComponent(id)}`
-  const edges = take.edges?.state ?? ''
-  const laid = row.laidOn ? JSON.stringify(row.laidOn) : ''
-  const version = tag(
-    `${row.look.key ?? ''}${take.look}${edges}${row.looksOld}${laid}${isJpegPicture(row)}${take.n}/${saved}`,
-  )
-  if (current) return `${base}/current?v=${version}`
+  const facts = { lookKey: row.look.key, n: take.n, take, row, again: saved }
+  if (current) return gameAddress(`${base}/current`, facts)
   if (lookError || take.look === 'bringing' || take.look === 'missing') return null
-  return `${base}/takes/${take.n}/game?v=${version}`
+  return gameAddress(`${base}/takes/${take.n}/game`, facts)
 }
 
 /** Where a take's own picture, what the model made, is. */
