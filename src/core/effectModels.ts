@@ -1,4 +1,5 @@
-import { MFLUX_NEEDS, WEIGHTS_ONLY_NEEDS, type HubNeeds } from './hubDownload'
+import { LOCAL_MODELS } from './localModels'
+import { WEIGHTS_ONLY_NEEDS, type HubNeeds } from './hubDownload'
 import type { ImageDownload } from './imageModels'
 
 /** The ids of the sound-effect models the studio makes takes with. */
@@ -37,9 +38,8 @@ export const EFFECT_MODELS: Record<EffectModelId, EffectModel> = {
     id: 'small-sfx',
     name: 'Stable Audio 3 Small SFX',
     short: 'Small SFX',
-    repo: 'stabilityai/stable-audio-3-small-sfx',
-    // Judged as before this field existed: by the same files the listing names for the image models.
-    needs: MFLUX_NEEDS,
+    repo: LOCAL_MODELS.effects.repo,
+    needs: LOCAL_MODELS.effects.needs,
     gigabytes: 6.5,
     seconds: 2,
     source: { kind: 'hub' },

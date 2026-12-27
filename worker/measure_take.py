@@ -4,12 +4,11 @@
 # ///
 """Content Studio's music measurer: the tempo, the key and whether a voice is heard in a take.
 
-Reads one JSON request per line on stdin: {"id", "path": "take.wav", "model": "<Hugging Face repository
-of an AudioSet classifier>"}. Writes one JSON answer per line on stdout: {"id", "bpm", "key", "voice"}
+Reads one JSON request per line on stdin: {"id", "path": "take.wav"}. Writes one JSON answer per line on stdout: {"id", "bpm", "key", "voice"}
 or {"id", "error"}. `bpm` is a number or null, `key` is "D major" or null when it cannot be told, and
 `voice` is true when singing or speech scores 0.5 or more in any 10-second window. Libraries: librosa
 (ISC) for tempo and key; the Audio Spectrogram Transformer (BSD-3-Clause) for voice. The classifier
-is loaded once, on the first request. Anything the libraries print goes to stderr.
+(`meter` in models.json) is loaded from disk once, on the first request. Anything the libraries print goes to stderr.
 """
 
 import json
@@ -22,7 +21,8 @@ answers = os.fdopen(os.dup(1), "w")
 os.dup2(2, 1)
 sys.stdout = sys.stderr
 
-import librosa  # noqa: E402  (after the redirect)
+import local_models  # noqa: E402  (offline before the model libraries)
+import librosa  # noqa: E402
 import numpy as np  # noqa: E402
 import torch  # noqa: E402
 from transformers import AutoFeatureExtractor, AutoModelForAudioClassification  # noqa: E402
@@ -33,7 +33,6 @@ MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.
 MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
 VOICE_WORDS = ("singing", "speech", "vocal", "choir", "chant", "humming", "rapping", "yodel")
 WINDOW = 10 * 16000
-loaded: dict = {}
 
 
 def answer(payload: dict) -> None:
@@ -57,13 +56,15 @@ def tempo_and_key(samples: np.ndarray, rate: int) -> tuple[float | None, str | N
     return (bpm if bpm > 0 else None), name
 
 
-def voice(path: str, repo: str) -> bool:
-    if repo not in loaded:
-        loaded[repo] = (
-            AutoFeatureExtractor.from_pretrained(repo),
-            AutoModelForAudioClassification.from_pretrained(repo).eval(),
-        )
-    extractor, model = loaded[repo]
+def read(repo: str) -> tuple:
+    return (
+        AutoFeatureExtractor.from_pretrained(repo),
+        AutoModelForAudioClassification.from_pretrained(repo).eval(),
+    )
+
+
+def voice(path: str) -> bool:
+    extractor, model = local_models.load("meter", read)
     samples, _ = librosa.load(path, sr=16000, mono=True)
     ids = [i for i, label in model.config.id2label.items() if any(w in label.lower() for w in VOICE_WORDS)]
     for start in range(0, max(1, len(samples)), WINDOW):
@@ -81,7 +82,7 @@ def voice(path: str, repo: str) -> bool:
 def measure(request: dict) -> dict:
     samples, rate = librosa.load(request["path"], sr=22050, mono=True)
     bpm, key = tempo_and_key(samples, rate)
-    return {"bpm": bpm, "key": key, "voice": voice(request["path"], request["model"])}
+    return {"bpm": bpm, "key": key, "voice": voice(request["path"])}
 
 
 for line in sys.stdin:

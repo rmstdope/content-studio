@@ -14,7 +14,6 @@ for await (const line of console) {
         bpm: slow ? 100 : 85,
         key: slow ? 'F major' : 'D major',
         voice: r.path.includes('voice'),
-        model: r.model,
       }),
     )
   }

@@ -4,9 +4,8 @@
 # ///
 """Content Studio's take checker: a small vision model that looks at a picture and answers a question.
 
-Reads one JSON request per line on stdin: {"id", "model": "<Hugging Face repository>", "image":
-"x.png", "prompt"}. Writes one JSON answer per line on stdout: {"id", "text"} or {"id", "error"}.
-The model is loaded once, on the first request. Anything the libraries print goes to stderr.
+Reads one JSON request per line on stdin: {"id", "image": "x.png", "prompt"}. Writes one JSON answer per line on stdout: {"id", "text"} or {"id", "error"}.
+The model (`checker` in models.json) is loaded from disk once, on the first request. Anything the libraries print goes to stderr.
 """
 
 import json
@@ -19,11 +18,10 @@ answers = os.fdopen(os.dup(1), "w")
 os.dup2(2, 1)
 sys.stdout = sys.stderr
 
-from mlx_vlm import generate, load  # noqa: E402  (after the redirect)
+import local_models  # noqa: E402  (offline before the model libraries)
+from mlx_vlm import generate, load  # noqa: E402
 from mlx_vlm.prompt_utils import apply_chat_template  # noqa: E402
 from mlx_vlm.utils import load_config  # noqa: E402
-
-loaded: dict = {}
 
 
 def answer(payload: dict) -> None:
@@ -31,12 +29,13 @@ def answer(payload: dict) -> None:
     answers.flush()
 
 
+def read(repo: str) -> tuple:
+    model, processor = load(repo)
+    return model, processor, load_config(repo)
+
+
 def look(request: dict) -> str:
-    repo = request["model"]
-    if repo not in loaded:
-        model, processor = load(repo)
-        loaded[repo] = (model, processor, load_config(repo))
-    model, processor, config = loaded[repo]
+    model, processor, config = local_models.load("checker", read)
     prompt = apply_chat_template(processor, config, request["prompt"], num_images=1)
     result = generate(model, processor, prompt, image=[request["image"]], max_tokens=400, temperature=0.0, verbose=False)
     return result if isinstance(result, str) else result.text

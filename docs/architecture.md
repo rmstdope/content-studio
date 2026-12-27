@@ -165,7 +165,9 @@ content-studio/
 ├── worker/                 long-lived Python workers run with uv, JSON lines on stdin/stdout:
 │                           transcribe.py (mlx-whisper), music.py (ACE-Step), stable_audio.py
 │                           (Stable Audio Open), effects.py (Stable Audio 3 Small SFX),
-│                           upscale.py (Real-ESRGAN), voice.py (SpeechBrain ECAPA-TDNN speaker prints)
+│                           upscale.py (Real-ESRGAN), voice.py (SpeechBrain ECAPA-TDNN speaker prints),
+│                           measure_take.py, match_take.py, check_take.py; models.json (the local
+│                           models the person downloads) and local_models.py (their loader)
 ├── scripts/schema.ts       writes schema/content-studio.schema.json (`bun run schema`)
 ├── schema/                 the project file's JSON Schema, from core/projectSchema.ts
 ├── test/                   helpers.ts (tempRepo, projectJson, fakes), fixtures/ (the sample project
@@ -2227,8 +2229,23 @@ model stops before the length asked. The effects page (§8.10) calls it.
 as the image models' are, not the studio's own folder: a half-finished download there would
 otherwise show as Ready. The user downloads them once with `hf download` and a read token passed
 on the command line (the repository is gated); the studio never asks for or keeps the token. The
-worker runs with `HF_HUB_OFFLINE=1`, so it never downloads: what Setup judged whole is what loads. Whole,
+worker loads through `worker/local_models.py`, offline (below), so it never downloads: what Setup judged whole is what loads. Whole,
 interrupted and absent downloads are told apart by `hubDownload` (`src/services/hubCache.ts`). Reading the cache (`readHubCache`) and judging it (`judgeHubDownload`, pure, in `src/core/hubDownload.ts`) are apart, and the judging is tested as a table of cache states: a new state of a half-finished download is one row of it.
+
+**One table for the models the person downloads** (as-krc7; `worker/models.json`,
+`worker/local_models.py`, typed for TypeScript by `src/core/localModels.ts`). The music meter's
+classifier, the effects' matching model, the image checking model and Small SFX each have their
+repository and what of it must be on this computer (`needs`, a `HubNeeds`) there and nowhere else.
+The studio's download checks judge by it, and the four workers load by it through `local_models`,
+which takes the Hugging Face libraries offline (`HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`) before
+any is imported, so none of them fetches anything; a needed file that is missing is said by Setup
+instead. `needs.files` names the files a worker cannot load without, and
+`src/core/localModels.test.ts` checks the table against each repository's recorded file list
+(`test/fixtures/hub-listings/`; record it again when a repository or its row changes). A new model
+of this kind is a row, a recorded list and a loader call. The models a worker fetches on first use,
+which the studio says to the person (Whisper, the voice prints, Stable Audio's t5-base), are not in
+the table, nor are those loaded from a folder or a file path (ACE-Step, Stable Audio Open, the
+upscaler) or run by mflux (`core/imageModels.ts`).
 
 **Two models** (as-5wc.5; `src/core/effectModels.ts`): Small SFX (`small-sfx`, about 2 s a take, CPU)
 and **Stable Audio Open 1.0** (`open-1`, about 100 s a take, GPU). Open 1.0 runs on the music's

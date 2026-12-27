@@ -1,0 +1,50 @@
+{
+  "meter": {
+    "repo": "MIT/ast-finetuned-audioset-10-10-0.4593",
+    "needs": {
+      "besideWeights": [".safetensors", ".json"],
+      "folders": [],
+      "files": ["config.json", "model.safetensors", "preprocessor_config.json"]
+    }
+  },
+  "matcher": {
+    "repo": "laion/clap-htsat-unfused",
+    "needs": {
+      "besideWeights": [],
+      "folders": [],
+      "weights": [".safetensors", ".bin"],
+      "files": ["config.json", "preprocessor_config.json", "tokenizer.json"]
+    }
+  },
+  "checker": {
+    "repo": "mlx-community/Qwen2.5-VL-7B-Instruct-4bit",
+    "needs": {
+      "besideWeights": [".safetensors", ".json"],
+      "folders": ["tokenizer"],
+      "files": [
+        "chat_template.json",
+        "config.json",
+        "model.safetensors.index.json",
+        "preprocessor_config.json",
+        "tokenizer.json",
+        "tokenizer_config.json"
+      ]
+    }
+  },
+  "effects": {
+    "repo": "stabilityai/stable-audio-3-small-sfx",
+    "needs": {
+      "besideWeights": [".safetensors", ".json"],
+      "folders": ["tokenizer"],
+      "files": [
+        "model.safetensors",
+        "model_config.json",
+        "t5gemma-b-b-ul2/config.json",
+        "t5gemma-b-b-ul2/model.safetensors",
+        "t5gemma-b-b-ul2/special_tokens_map.json",
+        "t5gemma-b-b-ul2/tokenizer.json",
+        "t5gemma-b-b-ul2/tokenizer_config.json"
+      ]
+    }
+  }
+}

@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import { readWav, type Wav } from './wav'
+import { LOCAL_MODELS } from './localModels'
 
 /** The classifier that hears a voice: the Audio Spectrogram Transformer on AudioSet (BSD-3-Clause). */
-export const METER_REPO = 'MIT/ast-finetuned-audioset-10-10-0.4593'
+export const METER_REPO = LOCAL_MODELS.meter.repo
 
 /** The command that downloads the classifier, once. */
 export const METER_DOWNLOAD = `uvx --from huggingface_hub hf download ${METER_REPO}`

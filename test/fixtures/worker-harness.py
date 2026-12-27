@@ -1,0 +1,65 @@
+"""Runs a worker of worker/ with stand-ins for its model libraries, for localWorkers.test.ts.
+
+Usage: worker-harness.py <worker.py> <log>. The worker reads its requests from stdin as usual. Each
+import of a stand-in library is logged with HF_HUB_OFFLINE as it stood then, and each model load
+with what was asked for, one JSON object per line of <log>.
+"""
+
+import importlib.abc
+import importlib.machinery
+import json
+import os
+import runpy
+import sys
+from unittest.mock import MagicMock
+
+worker, log = sys.argv[1], sys.argv[2]
+LIBRARIES = {"librosa", "numpy", "torch", "soundfile", "transformers", "mlx_vlm", "stable_audio_3"}
+LOADERS = {"from_pretrained", "load", "load_config"}
+
+
+def record(entry: dict) -> None:
+    with open(log, "a") as file:
+        file.write(json.dumps(entry) + "\n")
+
+
+class Stub(MagicMock):
+    def _get_child_mock(self, **kwargs):
+        child = Stub(**kwargs)
+        name = kwargs.get("name")
+        owner = self.__dict__.get("path", "")
+        child.__dict__["path"] = f"{owner}.{name}" if name and name != "()" else owner
+        if name in LOADERS and not owner.startswith("librosa"):
+
+            def load(what, *args, **options):
+                record({"load": child.__dict__["path"], "what": what})
+                return (MagicMock(), MagicMock()) if owner == "mlx_vlm" else Stub()
+
+            child.side_effect = load
+        # librosa's answers that a worker unpacks into two.
+        if name in {"load", "beat_track"} and owner.startswith("librosa"):
+            child.side_effect = lambda *args, **options: (Stub(), Stub())
+        return child
+
+
+class Stand(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+    def find_spec(self, name, path=None, target=None):
+        if name.split(".")[0] in LIBRARIES:
+            return importlib.machinery.ModuleSpec(name, self, is_package=True)
+        return None
+
+    def create_module(self, spec):
+        if "." not in spec.name:
+            record({"import": spec.name, "offline": os.environ.get("HF_HUB_OFFLINE")})
+        module = Stub()
+        module.__dict__["path"] = spec.name
+        module.__path__ = []
+        return module
+
+    def exec_module(self, module):
+        pass
+
+
+sys.meta_path.insert(0, Stand())
+sys.path.insert(0, os.path.dirname(os.path.abspath(worker)))
+runpy.run_path(worker, run_name="__main__")

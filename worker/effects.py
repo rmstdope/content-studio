@@ -15,8 +15,9 @@ Reads one JSON request per line on stdin: {"id": "...", "prompt": "a door creak"
 "init_audio": "like.wav", "init_strength": 0.4 (the noise added to it, 0 to 1). Writes one JSON answer per line on stdout: {"id": "...",
 "seed": 123} after writing the take to `out` as a 16-bit WAV (44.1 kHz stereo; it often ends
 before `seconds`, in silence the studio trims), or {"id": "...", "error": "..."}. Anything the
-libraries print goes to stderr, so stdout carries only answers. The weights are read from the
-Hugging Face cache (downloaded once by the user with their token); the worker reads no token.
+libraries print goes to stderr, so stdout carries only answers. The weights (`effects` in models.json) are read from the
+Hugging Face cache (downloaded once by the user with their token); the worker reads no token and
+never fetches.
 """
 
 import json
@@ -29,7 +30,7 @@ answers = os.fdopen(os.dup(1), "w")
 os.dup2(2, 1)
 sys.stdout = sys.stderr
 
-model = None
+import local_models  # noqa: E402  (offline before the model library)
 
 
 def answer(payload: dict) -> None:
@@ -37,14 +38,11 @@ def answer(payload: dict) -> None:
     answers.flush()
 
 
-def load():
-    """Small SFX on the CPU, read on the first request."""
-    global model
-    if model is None:
-        from stable_audio_3 import StableAudioModel
+def read(_repo: str):
+    """Small SFX on the CPU. The library takes its own name for the table's repository."""
+    from stable_audio_3 import StableAudioModel
 
-        model = StableAudioModel.from_pretrained("small-sfx", device="cpu")
-    return model
+    return StableAudioModel.from_pretrained("small-sfx", device="cpu")
 
 
 def make(request: dict) -> int:
@@ -52,7 +50,7 @@ def make(request: dict) -> int:
     import soundfile
     import torch
 
-    net = load()
+    net = local_models.load("effects", read)
     seed = int(request["seed"])
     start = {}
     if request.get("init_audio"):

@@ -1,8 +1,9 @@
 import { z } from 'zod'
 import type { EffectModelId } from './effectModels'
+import { LOCAL_MODELS } from './localModels'
 
 /** The model that compares a sound with words: CLAP, music and audio (Apache-2.0, commercial use allowed). */
-export const MATCH_REPO = 'laion/clap-htsat-unfused'
+export const MATCH_REPO = LOCAL_MODELS.matcher.repo
 
 /** The command that downloads the matching model, once. */
 export const MATCH_DOWNLOAD = `uvx --from huggingface_hub hf download ${MATCH_REPO}`

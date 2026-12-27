@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { LOCAL_MODELS } from './localModels'
 
 /**
  * What the check found on a take: lettering (its text when the model could read it, else `true`),
@@ -30,7 +31,7 @@ export type CheckView =
   | { state: 'found'; finds: Find[]; waved: boolean }
 
 /** The checking model: Qwen2.5-VL-7B-Instruct, 4-bit for MLX (Apache-2.0, 5.6 GB on disk). */
-export const CHECKER_REPO = 'mlx-community/Qwen2.5-VL-7B-Instruct-4bit'
+export const CHECKER_REPO = LOCAL_MODELS.checker.repo
 
 /** The command that downloads the checking model, once. */
 export const CHECKER_DOWNLOAD = `uvx --from huggingface_hub hf download ${CHECKER_REPO}`
