@@ -79,6 +79,8 @@ interface Options {
   title?: string
   /** The height the game lists for the image (default 200). */
   height?: number
+  /** The worn edges cut off the take in the game; none when left out. */
+  cut?: ImageRow['cut']
   /** The effects the image has saved. */
   effects?: ImageRow['effects']
   /** The slow zoom the image has saved. */
@@ -175,6 +177,7 @@ async function render(options: Options = {}) {
       title: options.title ?? 'The Inn',
       width: 320,
       height: options.height ?? 200,
+      cut: options.cut ?? null,
       chosen: chosenOf(true, options.chosenTake === undefined ? 3 : options.chosenTake),
       gameFile: options.gameFile ?? null,
       patches: (options.patches ?? []).map((p) => ({ id: p.id, title: p.title })),
@@ -2093,6 +2096,33 @@ describe('the spot line of an effect', () => {
       spot: at(0.5),
       of: { width: 320, height: 120 },
     })
+  })
+
+  const RIM = { x: 8, y: 5, width: 304, height: 190 }
+  it.each([
+    ['kept', RIM, null],
+    ['cut off', null, RIM],
+  ])('takes the effects anew when the worn edges are %s on Make', async (_what, was, now) => {
+    const at = (x: number) => [
+      [
+        [x, 0.5],
+        [0.5, 0.5],
+        [0.5, 0.6],
+      ] as [number, number][],
+    ]
+    const moved = { ...saved({ amount: 1 }), spot: at(0.386), of: { width: 320, height: 200 } }
+    const options: Options = {
+      cut: was,
+      effects: { dust: { ...moved, spot: at(0.348), ...(was && { cut: was }) } },
+    }
+    const { host, puts, setOpen } = await render(options)
+    await setOpen(false)
+    options.cut = now
+    options.effects = { dust: { ...moved, ...(now && { cut: now }) } }
+    await setOpen(true)
+    expect(calls().setEffects.at(-1)).toMatchObject([{ spot: at(0.386) }])
+    await click(switchFor(host, 'Dust'))
+    expect(puts.at(-1)!.effects.dust!.spot).toEqual(at(0.386))
   })
 
   it('offers no Undo of a shape taken away before the game listed another size', async () => {
