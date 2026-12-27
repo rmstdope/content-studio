@@ -311,6 +311,11 @@ export interface ImageTakesView {
   takes: ImageTakeView[]
   making: ImageMakingView[]
   failed: ImageFailedView[]
+  /**
+   * Whether anything is still running for these takes (takes being made, brought to the look or checked): the
+   * page asks for them again while it is (`takesPoll`). A new background job on takes adds itself here.
+   */
+  busy: boolean
   /** Why the takes cannot be brought to the game's look (the style); null when they can. */
   lookError: string | null
   /**

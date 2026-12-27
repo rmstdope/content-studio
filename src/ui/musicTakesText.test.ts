@@ -6,7 +6,6 @@ import {
   failureLine,
   makingStatusText,
   progressOf,
-  takesAreBeingMade,
   timeLeftText,
 } from './musicTakesText'
 
@@ -127,24 +126,6 @@ describe('failureLine', () => {
     expect(failureLine('The music generator stopped: out of memory.', false)).toBe(
       'The music generator stopped: out of memory.',
     )
-  })
-})
-
-describe('takesAreBeingMade', () => {
-  it('is true while any take waits or is made', () => {
-    expect(takesAreBeingMade([])).toBe(false)
-    expect(
-      takesAreBeingMade([
-        {
-          n: 1,
-          state: 'waiting',
-          elapsed: 0,
-          model: 'Balanced · XL turbo · 4B',
-          expected: 180,
-          paid: false,
-        },
-      ]),
-    ).toBe(true)
   })
 })
 

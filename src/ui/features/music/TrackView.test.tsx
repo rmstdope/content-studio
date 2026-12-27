@@ -65,6 +65,7 @@ const noTakes: MusicTakesView = {
   takes: [],
   making: [],
   failed: [],
+  busy: false,
   chosen: { known: true, take: null },
 }
 

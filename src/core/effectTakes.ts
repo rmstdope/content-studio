@@ -425,6 +425,11 @@ export interface EffectTakesView extends EffectModelsView {
   making: EffectMakingView[]
   failed: EffectFailedView[]
   /**
+   * Whether anything is still running for these takes (takes being made or compared): the
+   * page asks for them again while it is (`takesPoll`). A new background job on takes adds itself here.
+   */
+  busy: boolean
+  /**
    * The number of the chosen take among those listed here (its file is there and its fingerprint
    * matches); not known while the effects lock cannot be read, when nothing can be chosen, dropped
    * or un-chosen. A null take is not by itself "none chosen": the lock may name a take that is not

@@ -1535,6 +1535,14 @@ export function createImageTakes({
         takes,
         making,
         failed,
+        busy:
+          making.length > 0 ||
+          takes.some(
+            (t) =>
+              t.look === 'bringing' ||
+              t.check?.state === 'waiting' ||
+              t.check?.state === 'checking',
+          ),
         chosen: chosenOf(lock !== null, inGame),
         lookError: found.row.look.error,
       }

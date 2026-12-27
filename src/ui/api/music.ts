@@ -2,7 +2,6 @@ import type { Fades } from '../../core/fades'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { BriefChange } from '../../core/music'
 import type { MusicMakingSummary, MusicTakesView } from '../../core/musicTake'
-import { takesAreBeingMade } from '../musicTakesText'
 import type {
   MakeAllResult,
   ModelStateResult,
@@ -26,7 +25,7 @@ import type { ProjectFailure } from '../../services/workspace'
 
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
 import { fetchStudio, getJson, useRefreshRun, useStudioMutation } from './core'
-import { useTakeAction, type TakeMedium } from './takeHooks'
+import { takesPoll, useTakeAction, type TakeMedium } from './takeHooks'
 
 /**
  * Saves the project's music model in the project file (`was` is the one the page showed), then
@@ -121,7 +120,7 @@ const musicTakeMedium: TakeMedium = {
   makingKey: 'music-making',
 }
 
-/** A track's takes as its page shows them; polled while any is being made. */
+/** A track's takes as its page shows them; polled while anything runs for them (`takesPoll`). */
 export function useMusicTakes(trackId: string) {
   return useQuery({
     queryKey: ['music-takes', trackId],
@@ -129,10 +128,7 @@ export function useMusicTakes(trackId: string) {
       getJson<MusicTakesView | ProjectFailure>(
         `/api/music/tracks/${encodeURIComponent(trackId)}/takes`,
       ),
-    refetchInterval: (query) => {
-      const view = query.state.data
-      return view && 'making' in view && takesAreBeingMade(view.making) ? 3000 : false
-    },
+    refetchInterval: takesPoll,
   })
 }
 

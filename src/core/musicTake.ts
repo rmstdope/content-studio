@@ -269,6 +269,11 @@ export interface MusicTakesView {
   making: MakingView[]
   failed: FailedView[]
   /**
+   * Whether anything is still running for these takes (takes being made or measured): the
+   * page asks for them again while it is (`takesPoll`). A new background job on takes adds itself here.
+   */
+  busy: boolean
+  /**
    * The number of the chosen take among those listed here (its file is there and its fingerprint
    * matches); not known while the music lock cannot be read, when none can be chosen or dropped.
    * A null take is not by itself "none chosen": the lock may name a take that is not listed.

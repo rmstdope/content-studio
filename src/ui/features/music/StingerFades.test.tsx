@@ -62,6 +62,7 @@ function render(kind: 'loop' | 'stinger', takes: TakeView[], lockUnread = false)
     takes,
     making: [],
     failed: [],
+    busy: false,
     chosen: chosenAmong(takes, lockUnread),
   }
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, enabled: false } } })

@@ -207,6 +207,7 @@ const noTakes: ImageTakesView = {
   takes: [],
   making: [],
   failed: [],
+  busy: false,
   chosen: { known: true, take: null },
   lookError: null,
 }

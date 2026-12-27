@@ -18,7 +18,7 @@ import type { ProjectFailure } from '../../services/workspace'
 
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
 import { fetchStudio, getJson, useRefreshRun, useStudioMutation } from './core'
-import { useTakeAction, type TakeMedium } from './takeHooks'
+import { takesPoll, useTakeAction, type TakeMedium } from './takeHooks'
 
 /**
  * Saves the project's sound-effects model in the project file (`was` is the one the page showed), then
@@ -114,23 +114,13 @@ export function useForgetEffect(id: string) {
   }))
 }
 
-/**
- * A sound effect's takes as its page shows them; polled while any is being made or compared with
- * the description (after a new description, or a batch's last take, nothing is being made).
- */
+/** A sound effect's takes as its page shows them; polled while anything runs for them (`takesPoll`). */
 export function useEffectTakes(id: string) {
   return useQuery({
     queryKey: ['effect-takes', id],
     queryFn: () =>
       getJson<EffectTakesView | ProjectFailure>(`/api/effects/${encodeURIComponent(id)}/takes`),
-    refetchInterval: (query) => {
-      const view = query.state.data
-      const busy =
-        view &&
-        'making' in view &&
-        (view.making.length > 0 || view.takes.some((take) => take.match?.state === 'comparing'))
-      return busy ? 1000 : false
-    },
+    refetchInterval: takesPoll,
   })
 }
 

@@ -127,6 +127,35 @@ describe('checking takes', () => {
     expect(seen.at(-1)).toBe('checking')
   })
 
+  it('says the view is busy while a take is being made or checked, and not after', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const checker: TakeChecker = {
+      ready: () => ({ ok: true }),
+      async check() {
+        await held
+        return {}
+      },
+    }
+    const { takes, file, settled } = setup('a low inn', checker)
+    await takes.make(file, 'inn', { count: 1 })
+    const read = async () => {
+      const view = await takes.view(file, 'inn')
+      if (!view || !('takes' in view)) throw new Error('no view')
+      return view
+    }
+    let view = await read()
+    expect(view.busy).toBe(true)
+    for (let i = 0; i < 300 && view.takes[0]?.check?.state !== 'checking'; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      view = await read()
+    }
+    expect(view.making).toEqual([])
+    expect(view.busy).toBe(true)
+    release()
+    expect((await settled()).busy).toBe(false)
+  })
+
   it('shows a failed check with its reason, and checks again on asking', async () => {
     let fail = true
     const checker: TakeChecker = {
@@ -211,6 +240,7 @@ describe('checking takes', () => {
     })
     const first = await reopened.view(file, 'inn')
     expect(first && 'takes' in first && first.takes[0]!.check).toEqual({ state: 'waiting' })
+    expect(first && 'takes' in first && first.busy).toBe(true)
     for (let i = 0; i < 200; i++) {
       const view = await reopened.view(file, 'inn')
       if (view && 'takes' in view && view.takes[0]!.check?.state === 'found') break

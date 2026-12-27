@@ -1435,8 +1435,11 @@ describe('the game’s look', () => {
     const marks = (globalThis as unknown as Record<string, Map<string, Set<number>>>)
       .contentStudioImageTakesMarks!
     marks.set(`${s.file}\0inn`, new Set([1]))
-    expect((await takesOf(s)).takes.map((t) => t.look)).toEqual(['bringing', 'ready'])
+    const view = await takesOf(s)
+    expect(view.takes.map((t) => t.look)).toEqual(['bringing', 'ready'])
+    expect(view.busy).toBe(true)
     marks.delete(`${s.file}\0inn`)
+    expect((await takesOf(s)).busy).toBe(false)
   })
 
   it('never shows a take as of an old look when it is brought to the look while the page reads', async () => {

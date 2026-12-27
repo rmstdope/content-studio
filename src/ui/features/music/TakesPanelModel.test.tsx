@@ -67,6 +67,7 @@ const view = (over: Partial<MusicTakesView> = {}): MusicTakesView => ({
   ],
   making: [],
   failed: [],
+  busy: false,
   chosen: { known: true, take: null },
   ...over,
 })

@@ -750,6 +750,7 @@ export function createEffectTakes({
         takes,
         making,
         failed,
+        busy: making.length > 0 || takes.some((t) => t.match?.state === 'comparing'),
         chosen: chosenOf(chosenEffects.read, inGame),
         asked: board.asked ?? listed.length,
         batches: board.batches ?? 0,

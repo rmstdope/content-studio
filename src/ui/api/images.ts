@@ -6,7 +6,6 @@ import type { ImageMakingSummary, ImageNotices, ImageTakesView } from '../../cor
 import type { EditModelId } from '../../core/imageModels'
 import type { FineTuneAnswer, FineTuneRequest } from '../../services/imageFineTunes'
 import type { ImagePatchAnswer, PatchMakeRequest } from '../../services/imagePatches'
-import { takesAreBeingMade } from '../musicTakesText'
 import type { AreaBox, SavedEffects, SavedZoom, StyleField } from '../../core/images'
 import type { LayOnAnswer } from '../../services/imageTakes'
 import type { ImageEditResult } from '../../services/imageEdits'
@@ -24,7 +23,7 @@ import type { MotionRendererAnswer } from '../../core/motion'
 import { loadMotionModule, type MotionModule } from '../motionModule'
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
 import { fetchStudio, getJson, useRefreshRun, useStudioMutation } from './core'
-import { useTakeAction, type TakeMedium } from './takeHooks'
+import { takesPoll, useTakeAction, type TakeMedium } from './takeHooks'
 
 /**
  * Saves the project's image model in the project file (`was` is the one the page showed), then
@@ -199,7 +198,7 @@ export function useSetStyleField(field: StyleField) {
   }))
 }
 
-/** An image's takes as its page shows them; polled while any is being made. */
+/** An image's takes as its page shows them; polled while anything runs for them (`takesPoll`). */
 export function useImageTakes(imageId: string) {
   const client = useQueryClient()
   return useQuery({
@@ -212,19 +211,7 @@ export function useImageTakes(imageId: string) {
       void client.invalidateQueries({ queryKey: ['image-take-times'] })
       return view
     },
-    refetchInterval: (query) => {
-      const view = query.state.data
-      if (view && 'takes' in view && view.takes.some((t) => t.look === 'bringing')) return 1000
-      // Takes still waiting to be checked or being checked: their marks arrive on their own.
-      if (
-        view &&
-        'takes' in view &&
-        view.takes.some((t) => t.check?.state === 'waiting' || t.check?.state === 'checking')
-      ) {
-        return 2000
-      }
-      return view && 'making' in view && takesAreBeingMade(view.making) ? 3000 : false
-    },
+    refetchInterval: takesPoll,
   })
 }
 

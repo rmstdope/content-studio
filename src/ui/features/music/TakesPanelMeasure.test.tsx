@@ -70,6 +70,7 @@ function show(view: Partial<MusicTakesView>, row: Partial<TrackRow> = {}) {
     takes: [],
     making: [],
     failed: [],
+    busy: false,
     chosen: { known: true, take: null },
     ...view,
   }
@@ -178,5 +179,53 @@ describe('the chosen take in the game', () => {
     ])
     expect(game.querySelector('.take-measure')?.textContent).toContain('facts 2')
     expect(game.textContent).toContain('Not a problem')
+  })
+})
+
+describe('a measuring that ends', () => {
+  it('shows on the page without a reload', async () => {
+    const realFetch = globalThis.fetch
+    cleanups.push(() => (globalThis.fetch = realFetch))
+    const view = (measure: MeasureView, busy: boolean): MusicTakesView => ({
+      ok: true,
+      kind: 'loop',
+      generator: { ok: true },
+      defaultModel: 'balanced',
+      models: [{ id: 'balanced', installed: true }],
+      takes: [take(1, measure)],
+      making: [],
+      failed: [],
+      busy,
+      chosen: { known: true, take: null },
+    })
+    let reads = 0
+    globalThis.fetch = (async (url: string) => {
+      if (!String(url).endsWith('/tracks/hall/takes')) return Response.json({})
+      return Response.json(
+        reads++ === 0 ? view({ state: 'measuring' }, true) : view(measured(1), false),
+      )
+    }) as unknown as typeof fetch
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    cleanups.push(() => act(() => root.unmount()))
+    act(() =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(TakesPanel, { track, lists: [] }),
+        ),
+      ),
+    )
+    const until = async (text: string) => {
+      for (let i = 0; i < 300 && !container.textContent!.includes(text); i++) {
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 10)))
+      }
+      expect(container.textContent).toContain(text)
+    }
+    await until('Measuring…')
+    await until('facts 1')
   })
 })

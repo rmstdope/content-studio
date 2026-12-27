@@ -100,6 +100,7 @@ const view = ({
   takes: [],
   making: [],
   failed: [],
+  busy: false,
   chosen: chosenAmong(over.takes ?? [], lockUnread),
   lookError: null,
   ...over,

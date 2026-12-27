@@ -92,6 +92,36 @@ describe('effect takes put in order by the matching model', () => {
     expect(calls.map((c) => c.text)).toEqual(Array(6).fill('Coins spill on stone'))
   })
 
+  it('says the view is busy while a take is being compared, and not after', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const { matcher } = fakeMatcher()
+    const slow: EffectMatcher = {
+      ...matcher,
+      async score(path, text) {
+        await held
+        return matcher.score(path, text)
+      },
+    }
+    const { file, takes, settled } = setup(slow, 'open-1')
+    await takes.make(file, 'coins', { count: 1 })
+    const read = async () => {
+      const view = await takes.view(file, 'coins')
+      if (!view || !('ok' in view) || !view.ok) throw new Error('expected a view')
+      return view
+    }
+    let view = await read()
+    expect(view.busy).toBe(true)
+    for (let i = 0; i < 300 && (view.making.length || !view.takes.length); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      view = await read()
+    }
+    expect(view.making).toEqual([])
+    expect(view.busy).toBe(true)
+    release()
+    expect((await settled()).busy).toBe(false)
+  })
+
   it('makes only what is asked on Open 1.0', async () => {
     const { matcher } = fakeMatcher()
     const { file, takes, settled } = setup(matcher)
