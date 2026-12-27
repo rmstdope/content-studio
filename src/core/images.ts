@@ -1844,6 +1844,8 @@ export interface ImagesInput {
    * or the take `unlisted` on the board (which matters only where the game's picture is old).
    */
   chosenLost?: Record<string, Pick<ChosenLost, 'why'>>
+  /** By image id: the images whose pictures there is no permission to read, so nothing is said of their look. */
+  unreadable?: Record<string, true>
   /**
    * By image id, patch id, then take of the image: the take the patch's chosen take there was
    * really painted on, where a fine-tune changed the picture under it and that is unanswered.
@@ -2046,8 +2048,9 @@ export function summarizeImages(input: ImagesInput): {
     const reasons = made ? outOfDateReasons(madeFrom, made) : []
     const cutKeyNow = key === null ? null : cutKey(key)
     const chosenCut = made?.take !== undefined && input.chosenCut?.[image.id] === made.take
+    const unreadable = input.unreadable?.[image.id] === true
     const thens: { then: string | null; now: string }[] =
-      key === null || cutKeyNow === null
+      unreadable || key === null || cutKeyNow === null
         ? []
         : [
             ...(made ? [{ then: made.look ?? null, now: chosenCut ? cutKeyNow : key }] : []),
@@ -2069,7 +2072,10 @@ export function summarizeImages(input: ImagesInput): {
     if (stale.length) oldIds.add(image.id)
     // The game's picture is old only when the chosen take is; another take alone does not make it so.
     const pictureOld =
-      key !== null && made !== undefined && (made.look ?? null) !== (chosenCut ? cutKeyNow : key)
+      !unreadable &&
+      key !== null &&
+      made !== undefined &&
+      (made.look ?? null) !== (chosenCut ? cutKeyNow : key)
     if (pictureOld) pictureIds.add(image.id)
     const lostWhy = input.chosenLost?.[image.id]?.why
     if (stale.length && (lostWhy === 'gone' || (lostWhy === 'unlisted' && pictureOld))) {
@@ -2094,7 +2100,8 @@ export function summarizeImages(input: ImagesInput): {
     // Nothing is offered for a chosen take whose pictures are not on this computer.
     // Nor while the listed size is another than the take's: Bring all settles that, patches,
     // areas and all.
-    const held = input.chosenLost?.[image.id] !== undefined || reasons.includes('the size')
+    const held =
+      unreadable || input.chosenLost?.[image.id] !== undefined || reasons.includes('the size')
     const laidOn: RowOverlay | undefined =
       ask || made?.laid || made?.unwritten
         ? {

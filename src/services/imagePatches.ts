@@ -1,6 +1,6 @@
 import { keyOnBase, trimOfBoardTake } from './wornTrim'
 import { CHOSEN_UNPATCHABLE } from '../core/chosenPicture'
-import { chosenPicture } from './chosenPicture'
+import { assertPictureReadable, chosenPicture } from './chosenPicture'
 import { chosenOf } from '../core/lockRead'
 import { rm } from 'node:fs/promises'
 import { timeKeyOfEdit } from '../core/takeTimes'
@@ -857,6 +857,7 @@ export function createImagePatches({
       if (fresh && !(await pressOf(image).then((p) => !!p && 'running' in p && p.running))) {
         presses.delete(`${projectFile}\0${id}`)
       }
+      if (image.base !== null) await assertPictureReadable(image.root, id, image.base)
       const answer = image.base === null ? null : await chosenPicture(image.root, id, image.base)
       const picture = answer?.picture ?? null
       await assertFolderReadable(

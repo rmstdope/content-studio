@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { chosenPicture } from './chosenPicture'
@@ -224,4 +224,51 @@ describe('the four views of an image', () => {
     rmSync(join(root, TAKE))
     expect(await fourViews(root)).toEqual(lost('unlisted'))
   })
+})
+
+describe('a chosen picture that may not be read (as-8tt5)', () => {
+  /** Runs `check` while `path` may not be read. */
+  async function withoutPermission(path: string, check: () => Promise<void>) {
+    chmodSync(path, 0o000)
+    try {
+      await check()
+    } finally {
+      chmodSync(path, 0o755)
+    }
+  }
+
+  async function listsOf(root: string) {
+    const opened = await openProject(join(root, 'content-studio.json'))
+    if (!opened.ok) throw new Error('the project did not open')
+    const lists = await readImages(root, opened.project, [])
+    const row = lists!.acts[0]!.rows[0]!
+    return { notice: lists!.lookNotice, looksOld: row.looksOld, takesOld: row.takesOld }
+  }
+
+  for (const [name, path] of [
+    ['the takes folder', 'content-studio/cache/image-takes'],
+    ['the image’s takes folder', 'content-studio/cache/image-takes/inn'],
+    ['the picture itself', TAKE],
+  ] as const) {
+    it(`is neither missing nor an old look to the lists: ${name}`, async () => {
+      const root = studio(true)
+      const readable = await listsOf(root)
+      expect(readable.looksOld).toBe(true)
+      await withoutPermission(join(root, path), async () => {
+        expect(await listsOf(root)).toEqual({ notice: null, looksOld: false, takesOld: false })
+      })
+      expect(await listsOf(root)).toEqual(readable)
+    })
+
+    it(`makes the panels say it could not be read: ${name}`, async () => {
+      const root = studio(true)
+      const file = join(root, 'content-studio.json')
+      await withoutPermission(join(root, path), async () => {
+        const { takes, patches, tunes } = viewsOf()
+        await expect(takes.view(file, 'inn')).rejects.toThrow('EACCES')
+        await expect(patches.view(file, 'inn')).rejects.toThrow('EACCES')
+        await expect(tunes.view(file, 'inn')).rejects.toThrow('EACCES')
+      })
+    })
+  }
 })

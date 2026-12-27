@@ -2,7 +2,7 @@ import type { ChosenLost } from '../core/chosenPicture'
 import { ImageBoardSchema } from '../core/imageTakes'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR } from '../core/project'
-import { readResource } from './files'
+import { assertFolderReadable, assertReadable, readResource } from './files'
 import { pngSize } from './png'
 
 /** Where an image's takes are cached, one folder per image, `<n>.png` the model's picture and `<n>.game.png` the game's version. */
@@ -38,6 +38,29 @@ export async function chosenPicture(
   const unlisted = listed !== null && !listed.some((t) => t.n === take)
   const why = unlisted ? 'unlisted' : picture ? null : 'gone'
   return { picture, lost: why && { take, why } }
+}
+
+/**
+ * Throws when the picture of take `take` of image `id`, or a folder over it, is there and may not
+ * be read: a panel then says it could not be read, never that the picture is missing.
+ */
+export function assertPictureReadable(root: string, id: string, take: number): Promise<void> {
+  return assertReadable(resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}/${take}.png`))
+}
+
+/**
+ * Whether there is no permission to read the takes of image `id`, or the picture of its chosen take
+ * `take`: what cannot be seen then is neither missing nor of an old look.
+ */
+export async function picturesUnreadable(root: string, id: string, take?: number) {
+  try {
+    await assertFolderReadable(resolveInRoot(root, `${IMAGE_TAKES_DIR}/${id}`))
+    if (take !== undefined) await assertPictureReadable(root, id, take)
+    return false
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException
+    return code === 'EACCES' || code === 'EPERM'
+  }
 }
 
 /** The takes on the image's board: none without a board, null when it cannot be read. */
