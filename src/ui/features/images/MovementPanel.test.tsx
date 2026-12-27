@@ -822,6 +822,56 @@ describe('what the stage does for the renderer', () => {
     expect(calls().sources.at(-1)).toMatchObject({ width: 320, height: 200 })
   })
 
+  it('hands the scene the laid patches with the picture, so an effect that redraws it keeps them', async () => {
+    const { host } = await render({ patches: [{ id: 'stall', title: 'Market stall', take: 1 }] })
+    const loaded = async (image: HTMLImageElement) => {
+      Object.defineProperty(image, 'complete', { value: true })
+      Object.defineProperty(image, 'naturalWidth', { value: 320 })
+      Object.defineProperty(image, 'naturalHeight', { value: 200 })
+      await act(async () => image.dispatchEvent(new Event('load', { bubbles: true })))
+    }
+    await loaded(host.querySelector<HTMLImageElement>('.movement-pic')!)
+    const laid = () =>
+      (calls().sources.at(-1) as { patches: () => HTMLImageElement[] })
+        .patches()
+        .map((image) => image.getAttribute('src'))
+    expect(laid()).toEqual([])
+    await click(switchFor(host, 'Market stall'))
+    const patch = host.querySelectorAll<HTMLImageElement>('.movement-pic')[1]!
+    // Not yet loaded: nothing to lay.
+    expect(laid()).toEqual([])
+    const before = calls().sources.length
+    await loaded(patch)
+    // The scene is handed the picture anew, so a copy it kept is made again with the patch.
+    expect(calls().sources.length).toBeGreaterThan(before)
+    expect(laid()[0]).toStartWith('/api/images/inn/patches/stall/takes/1')
+    await click(switchFor(host, 'Market stall'))
+    expect(laid()).toEqual([])
+  })
+
+  it('paints a paused picture again when a patch is laid or lifted', async () => {
+    const realContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = (() => ({ setTransform() {} })) as never
+    cleanups.push(() => {
+      HTMLCanvasElement.prototype.getContext = realContext
+    })
+    const { host } = await render({ patches: [{ id: 'stall', title: 'Market stall', take: 1 }] })
+    await click(button(host, '❚❚ Pause'))
+    const before = calls().draws
+    await click(switchFor(host, 'Market stall'))
+    expect(calls().draws).toBeGreaterThan(before)
+    // The patch's picture lands while paused: painted again, now with the patch to lay.
+    const switched = calls().draws
+    const patch = host.querySelectorAll<HTMLImageElement>('.movement-pic')[1]!
+    Object.defineProperty(patch, 'naturalWidth', { value: 320 })
+    Object.defineProperty(patch, 'naturalHeight', { value: 200 })
+    await act(async () => patch.dispatchEvent(new Event('load', { bubbles: true })))
+    expect(calls().draws).toBeGreaterThan(switched)
+    const laid = calls().draws
+    await click(switchFor(host, 'Market stall'))
+    expect(calls().draws).toBeGreaterThan(laid)
+  })
+
   it('paints a paused picture again when the canvas changes size, which clears it', async () => {
     let resized: () => void = () => {}
     const real = globalThis.ResizeObserver
