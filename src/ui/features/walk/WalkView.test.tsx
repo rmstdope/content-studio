@@ -536,6 +536,13 @@ describe('an act with no places', () => {
 })
 
 describe('the picture', () => {
+  it('asks for the strip’s picture at a versioned address too (as-gexo)', async () => {
+    const { page } = render(at('act1-store'), withImages(1))
+    await flush()
+    const thumb = page.querySelector<HTMLImageElement>('.walk-thumb img')!
+    expect(thumb.getAttribute('src')).toStartWith('/api/images/act1-store/takes/1/game?v=')
+  })
+
   it('shows the chosen take in the game’s version, still when the game names no renderer', async () => {
     const { page } = render(at('act1-store'), withImages(1))
     await flush()

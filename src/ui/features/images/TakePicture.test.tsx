@@ -10,7 +10,6 @@ const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
 const { TakePicture, gameSource } = await import('./TakePicture')
-const { takeSource } = await import('./patchPictures')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -103,9 +102,6 @@ describe("a take's address once the game renames the picture (as-lnbi)", () => {
       const at = (of: ImageRow) => gameSource('inn', take(2), of, null, current)
       expect(at(jpeg)).not.toBe(at(row))
     }
-    expect(takeSource('inn', 2, true, 'k', false, true)).not.toBe(
-      takeSource('inn', 2, true, 'k', false),
-    )
   })
 })
 

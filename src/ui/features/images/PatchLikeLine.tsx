@@ -110,7 +110,7 @@ export function PatchLikeLine({
             {like.state === 'ready' ? (
               <img
                 className="patch-like-picture"
-                src={takeSource(like.image, like.take!, false, null, false)}
+                src={takeSource(like.image, like.take!, false)}
                 alt=""
               />
             ) : (

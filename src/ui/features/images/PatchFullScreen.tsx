@@ -7,7 +7,7 @@ import {
   type PatchArea,
   type PatchTakeView,
 } from '../../../core/imagePatches'
-import { isJpegPicture, type ImageRow, type PatchRow } from '../../../core/images'
+import type { ImageRow, PatchRow } from '../../../core/images'
 import { useChoosePatchTakeOfAny, useImageTakes, useMarkPatchTakeSeenOfAny } from '../../api'
 import { Confirm } from '../../components/Confirm'
 import { Overlay } from '../../components/Overlay'
@@ -39,7 +39,7 @@ import {
   type FullSpot,
 } from './patchFull'
 import { patchTakeSource, takeSource } from './patchPictures'
-import { gameWaitText, tag } from './TakePicture'
+import { gameWaitText } from './TakePicture'
 import { useDragFloat } from './useDragFloat'
 import { LookBox, LookMessage } from './useFullScreenLook'
 import { placedMark } from './useWorkbenchMark'
@@ -248,8 +248,8 @@ export function PatchFullScreen({
     : drawOrder(patches).flatMap((p) => {
         const t = p.views.find((v) => v.n === shownTake(p, state))
         if (!state.on[p.id] || !t || leftOut(t)) return []
-        const version = tag(`${view.lookKey ?? ''}${t.look}${t.n}`)
-        return [{ patch: p.id, take: t, src: patchTakeSource(row.id, p.id, t.n, game, version) }]
+        const facts = { lookKey: view.lookKey, take: t }
+        return [{ patch: p.id, take: t, src: patchTakeSource(row.id, p.id, t.n, game, facts) }]
       })
 
   // A take laid over the picture once is no longer "new".
@@ -275,7 +275,6 @@ export function PatchFullScreen({
         : null
   // Until the takes have answered, it is not known whether the picture is of the shape listed now.
   const unknown = game && takesView.isPending
-  const oldBase = imageTake?.look === 'old' || imageTake?.held === 'old'
   const tie = tieOf(row, picked.row)
   const area =
     shown?.area ?? marks[picked.id] ?? (tie?.box ? markFromArea(tie.box, row, take) : null) ?? null
@@ -394,7 +393,11 @@ export function PatchFullScreen({
             >
               <img
                 className="patch-take"
-                src={takeSource(row.id, take.n, game, view.lookKey, oldBase, isJpegPicture(row))}
+                src={takeSource(row.id, take.n, game, {
+                  lookKey: row.look.key,
+                  take: imageTake,
+                  row,
+                })}
                 alt="The chosen take of the image"
                 draggable={false}
               />

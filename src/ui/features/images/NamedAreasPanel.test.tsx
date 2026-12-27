@@ -96,6 +96,8 @@ const patchView = (patch: ListedPatch): ImagePatchesView['patches'][number] => (
 })
 
 interface Options {
+  /** More of the image's row. */
+  row?: Partial<ImageRow>
   answer?: ImagePatchesView | (() => Promise<Response>)
   saved?: { status: number; body: unknown }
   /** Patches the game lists on the image, with their takes on its chosen take. */
@@ -161,6 +163,7 @@ async function render(areas: AreaRow[], options: Options = {}) {
       areas: now,
       chosen: chosenOf(true, chosenTake),
       look: { line: '', key: 'k', error: null },
+      ...options.row,
       patches: (options.patches ?? []).map((p) => ({ id: p.id, title: p.title })),
     } as ImageRow
     await act(async () => {
@@ -1469,6 +1472,14 @@ describe('what the game gets, on Named areas', () => {
   const gaps = (host: HTMLElement) => [...host.querySelectorAll('.game-gap')].map(text)
   const showPatch = (host: HTMLElement) =>
     click(host.querySelector<HTMLInputElement>('.named-area-switch:not(.game-box) input')!)
+
+  it('asks for the game’s picture again when what is laid on it changes (as-gexo)', async () => {
+    const src = async (row: Partial<ImageRow>) =>
+      sources((await render([door], { chosenTake: 2, row })).host)[0]
+    const plain = await src({})
+    const laid = { ask: { kind: 'disc', colour: '#fff' } } as ImageRow['laidOn']
+    expect(await src({ laidOn: laid })).not.toBe(plain)
+  })
 
   it('shows the game’s picture until the box is unticked, with the box kept in place', async () => {
     const { host } = await render([door], { chosenTake: 2, patches: [stall] })

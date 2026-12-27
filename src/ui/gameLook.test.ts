@@ -6,6 +6,7 @@ const opts: Parameters<typeof gameState>[3] = {
   lookError: null,
   unreadable: new Set<string>(),
   epoch: 0,
+  row: null,
 }
 const state = (
   take: Parameters<typeof gameState>[2],
@@ -18,12 +19,6 @@ describe('where a take’s game picture stands', () => {
     const window = { x: 1, y: 1, width: 10, height: 10 }
     expect(srcOf(state({ look: 'ready', edges: { state: 'cut', window } }))).not.toBe(
       srcOf(state({ look: 'ready', edges: { state: 'kept', window } })),
-    )
-  })
-
-  it('has another address for a JPEG picture, so the browser asks again (as-lnbi)', () => {
-    expect(srcOf(state({ look: 'ready' }, { jpeg: true }))).not.toBe(
-      srcOf(state({ look: 'ready' })),
     )
   })
 

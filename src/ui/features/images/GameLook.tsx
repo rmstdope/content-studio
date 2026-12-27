@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { isJpegPicture, type ImageRow } from '../../../core/images'
+import type { ImageRow } from '../../../core/images'
 import { useImagePatches, useImageTakes } from '../../api'
 import { gameState, gameWords, patchGapText, type GameGap, type GameState } from '../../gameLook'
 import { handFocusOn } from './handFocusOn'
@@ -39,7 +39,7 @@ export function useGameLook(row: ImageRow, n: number | null) {
               ...opts,
               lookKey: row.look.key,
               lookError: takes.lookError,
-              jpeg: isJpegPicture(row),
+              row,
             },
           )
 
@@ -52,7 +52,7 @@ export function useGameLook(row: ImageRow, n: number | null) {
       `${base}/patches/${encodeURIComponent(id)}/takes/${m}`,
       m,
       work!.takes.find((t) => t.n === m),
-      { ...opts, lookKey: patches.lookKey, lookError: null },
+      { ...opts, lookKey: patches.lookKey, lookError: null, row: null },
     )
   }
 

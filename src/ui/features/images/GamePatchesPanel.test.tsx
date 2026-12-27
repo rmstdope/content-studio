@@ -98,6 +98,7 @@ async function render(
               row: {
                 id: 'inn',
                 patches,
+                look: { line: '', key: 'k', error: null },
                 ...shape,
                 chosen: chosenOf(shape.status !== 'unknown', shape.chosenTake ?? null),
               } as ImageRow,

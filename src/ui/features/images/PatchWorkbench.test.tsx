@@ -114,6 +114,7 @@ type RowOver = Partial<ImageRow> & { chosenTake?: number | null }
 /** The row's fields a test's words stand for. */
 const rowFields = ({ chosenTake, ...fields }: RowOver): Partial<ImageRow> => ({
   chosen: chosenOf(true, chosenTake ?? null),
+  look: { line: '', key: 'k', error: null },
   ...fields,
 })
 
@@ -1565,6 +1566,29 @@ describe('what the game gets', () => {
     expect(caption(host)).toBe('1024 × 576')
   })
 
+  it('asks for the picture again when what is laid on it or its edges change (as-gexo)', async () => {
+    const window = { x: 1, y: 1, width: 10, height: 10 }
+    const src = async (row: object, state: 'cut' | 'kept') => {
+      const { host } = await render(
+        [patchRow('a')],
+        one({ takes: [takeOf(1, { chosen: true })] }),
+        undefined,
+        row,
+        true,
+        () => ({
+          takes: [{ n: 3, look: 'ready', edges: { state, window } }],
+          making: [],
+          lookError: null,
+        }),
+      )
+      await open(host)
+      return host.querySelector('img.patch-take')!.getAttribute('src')
+    }
+    const plain = await src({}, 'cut')
+    expect(await src({ laidOn: { ask: { kind: 'disc', colour: '#fff' } } }, 'cut')).not.toBe(plain)
+    expect(await src({}, 'kept')).not.toBe(plain)
+  })
+
   it('says the picture under a patch is a JPEG when the game names it one (as-lnbi)', async () => {
     const { host } = await render(
       [patchRow('a')],
@@ -2537,6 +2561,27 @@ describe('the Patches tab’s picture in full screen (as-mrxj)', () => {
     ])
   const chooses = (sent: { method: string; path: string; body: unknown }[]) =>
     sent.filter((r) => r.method !== 'GET' && !r.path.endsWith('/seen'))
+
+  it('asks for the picture again when what is laid on it or its edges change (as-gexo)', async () => {
+    const window = { x: 1, y: 1, width: 10, height: 10 }
+    const src = async (row: object, state: 'cut' | 'kept') => {
+      const { host } = await render(three, boards, undefined, row, true, () => ({
+        takes: [{ n: 3, look: 'ready', edges: { state, window } }],
+        making: [],
+        lookError: null,
+      }))
+      await open(host)
+      const f = await full()
+      const src = f.overlay()!.querySelector('img')!.getAttribute('src')
+      await f.press('f')
+      cleanups.splice(0).forEach((c) => c())
+      return src
+    }
+    const plain = await src({}, 'cut')
+    expect(plain).toStartWith('/api/images/inn/takes/3/game?v=')
+    expect(await src({ laidOn: { ask: { kind: 'disc', colour: '#fff' } } }, 'cut')).not.toBe(plain)
+    expect(await src({}, 'kept')).not.toBe(plain)
+  })
 
   it('opens with the tab’s patch picked and every chosen patch laid over the picture', async () => {
     const { host } = await render(three, boards, undefined, { title: 'The inn at night' })

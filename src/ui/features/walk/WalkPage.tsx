@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ImageRow } from '../../../core/images'
+import { gameAddress } from '../images/gamePicture'
 import { draftOf } from '../../../core/sceneEdit'
 import type { SceneAct } from '../../../core/scenes'
 import type { ProjectSummary } from '../../../core/summary'
@@ -416,7 +417,13 @@ function StripItem({
     >
       {picture && n !== null && !broken ? (
         <img
-          src={`/api/images/${encodeURIComponent(picture.id)}/takes/${n}/game`}
+          // The strip does not read the takes, so worn edges kept or cut do not show here.
+          src={gameAddress(`/api/images/${encodeURIComponent(picture.id)}/takes/${n}/game`, {
+            lookKey: picture.look.key,
+            n,
+            take: undefined,
+            row: picture,
+          })}
           alt=""
           loading="lazy"
           onError={() => setBroken(true)}
