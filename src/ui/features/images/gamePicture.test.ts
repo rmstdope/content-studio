@@ -30,6 +30,7 @@ const pages = {
 const changes: [string, ImageRow, Facts][] = [
   ['the look', { ...row, look: { ...row.look, key: 'other' } }, take],
   ['the worn edges', row, { ...take, edges: cut }],
+  ['the chosen take’s cut', { ...row, cut: { x: 1, y: 1, width: 10, height: 10 } }, take],
   [
     'the lettering laid on',
     { ...row, laidOn: { ask: { kind: 'disc', colour: '#fff' } } } as ImageRow,
