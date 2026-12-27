@@ -572,7 +572,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
           ))}
         {/* After the handles, so a point on a corner or a side is pressed, not the handle. */}
         <i
-          className={`area-point${smallPoint ? ' dot' : ''}${handles && isSelected && tiny(box) ? ' tiny' : ''}`}
+          className={`area-point${smallPoint ? ' point-small' : ''}${handles && isSelected && tiny(box) ? ' tiny' : ''}`}
           style={pointStyle(box)}
           data-point-of={area.id}
           {...(isSelected

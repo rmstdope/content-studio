@@ -6145,7 +6145,7 @@ textarea[aria-disabled='true'][data-why] {
     0 0 0 3px var(--shade-55);
   cursor: grab;
 }
-.area-point.dot {
+.area-point.point-small {
   width: 9px;
   height: 9px;
   margin: -4.5px 0 0 -4.5px;
