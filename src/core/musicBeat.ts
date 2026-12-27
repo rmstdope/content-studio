@@ -26,6 +26,18 @@ const SMEAR = 3
 /** The least a take's rises must be, as a share of its level, for it to have a beat. */
 const MIN_RISE = 0.05
 
+/** The seconds between the starts looked at in a take with no steady beat. */
+const FREE_START_SECONDS = 0.1
+
+/** The decibels a whole mismatch of the two blended stretches' onsets counts as. */
+const ONSET_DB = 6
+
+/** Windows whose scores are this many decibels apart or less are as good as each other. */
+const TIE_DB = 0.1
+
+/** How far below the take's own level, in decibels, a loop's opening still counts as at it. */
+const BODY_SLACK_DB = 2
+
 /** The mean absolute sample of all channels, per step: how loud each step is. */
 function envelope(wav: Wav, hop: number): Float64Array {
   const { channels } = wav.format
@@ -65,14 +77,14 @@ function onsets(envelope: Float64Array): Float64Array {
   return smooth.map((value) => value - mean)
 }
 
-/** How alike `a[0..length)` and `a[lag..lag+length)` are, -1 to 1. */
-function match(a: Float64Array, lag: number, length: number): number {
+/** How alike `a[from..from+length)` and `a[to..to+length)` are, -1 to 1. */
+function match(a: Float64Array, from: number, to: number, length: number): number {
   let both = 0
   let head = 0
   let tail = 0
   for (let i = 0; i < length; i++) {
-    const x = a[i]!
-    const y = a[lag + i]!
+    const x = a[from + i]!
+    const y = a[to + i]!
     both += x * y
     head += x * x
     tail += y * y
@@ -106,40 +118,173 @@ function beatLag(flux: Float64Array, bpm: number | null): number | null {
   return near.reduce((a, b) => (off(b) < off(a) ? b : a))
 }
 
+/** The mean square of all channels in each step, summed from the start: `sums[b] - sums[a]` is steps a to b. */
+function powerSums(wav: Wav, hop: number, steps: number): Float64Array {
+  const { channels } = wav.format
+  const data = wav.data
+  const samples = new Int16Array(
+    data.buffer.slice(data.byteOffset, data.byteOffset + data.length - (data.length % 2)),
+  )
+  const sums = new Float64Array(steps + 1)
+  for (let step = 0; step < steps; step++) {
+    let sum = 0
+    for (let at = step * hop * channels; at < (step + 1) * hop * channels; at++)
+      sum += samples[at]! * samples[at]!
+    sums[step + 1] = sums[step]! + sum / (hop * channels)
+  }
+  return sums
+}
+
+/** A mean square in decibels; silence is held at a floor. */
+const decibelsOf = (power: number) => 10 * Math.log10(Math.max(power, 1))
+
 /**
- * The length, in frames, to make a loop of `seconds` so that the `blendSeconds` of the take after
- * it line up bar for bar with the first ones of the audio given, which `shapeLoop` crossfades them into:
- * found from the take's own beat (`bpm`, the brief's, only helps choose between a beat and its
- * doubles), within half a bar of the asked length. Null when the take has no steady beat, or is
- * too short for the cut and its blend: it is cut as asked then.
+ * How far, in decibels, the end of the loop is from running into its beginning, for a loop of
+ * `length` steps starting at step `start`: the level difference of the two stretches blended (the
+ * `blend` steps before the start and the `blend` steps ending the loop, running on), and how much
+ * louder or quieter their blend is than what runs into it.
  */
-export function alignedLoopCut(
+function levelGap(sums: Float64Array, start: number, length: number, blend: number): number {
+  const coming = start - blend
+  const leaving = start + length - blend
+  const mean = (from: number) => (sums[from + blend]! - sums[from]!) / blend
+  const apart = Math.abs(decibelsOf(mean(coming)) - decibelsOf(mean(leaving)))
+  if (length < 2 * blend) return apart
+  let mixed = 0
+  for (let i = 0; i < blend; i++) {
+    const angle = (i / blend) * (Math.PI / 2)
+    const out = sums[leaving + i + 1]! - sums[leaving + i]!
+    const back = sums[coming + i + 1]! - sums[coming + i]!
+    mixed += out * Math.cos(angle) ** 2 + back * Math.sin(angle) ** 2
+  }
+  return apart + Math.abs(decibelsOf(mixed / blend) - decibelsOf(mean(leaving - blend)))
+}
+
+/** The take's own level in decibels: the median of its stretches of `length` steps. */
+function bodyLevel(sums: Float64Array, length: number): number {
+  const means: number[] = []
+  for (let from = 0; from + length < sums.length; from += Math.max(1, Math.floor(length / 4)))
+    means.push((sums[from + length]! - sums[from]!) / length)
+  means.sort((a, b) => a - b)
+  return decibelsOf(means[Math.floor(means.length / 2)] ?? 0)
+}
+
+/** The take's bar in steps, to a fraction of a step: the peak of the onsets' autocorrelation by `bar`. */
+function exactBar(flux: Float64Array, bar: number): number {
+  const score = (lag: number) => {
+    let sum = 0
+    for (let i = 0; i + lag < flux.length; i++) sum += flux[i]! * flux[i + lag]!
+    return sum / (flux.length - lag)
+  }
+  let best = bar
+  for (let lag = bar - BEATS_PER_BAR; lag <= bar + BEATS_PER_BAR; lag++)
+    if (score(lag) > score(best)) best = lag
+  const [before, at, after] = [score(best - 1), score(best), score(best + 1)]
+  const curve = before - 2 * at + after
+  return curve < 0 ? best + Math.max(-0.5, Math.min(0.5, (before - after) / (2 * curve))) : best
+}
+
+/** The steps, from `from` to `to`, that the take's bar lines fall on: where its strongest rises are. */
+function barLines(flux: Float64Array, bar: number, from: number, to: number): number[] {
+  let phase = 0
+  let most = -Infinity
+  for (let offset = 0; offset < Math.round(bar); offset++) {
+    let sum = 0
+    for (let at = offset; at < flux.length - 0.5; at += bar) sum += flux[Math.round(at)]!
+    if (sum > most + 1e-9) {
+      most = sum
+      phase = offset
+    }
+  }
+  const lines: number[] = []
+  for (let at = phase; Math.round(at) <= to; at += bar) {
+    // A line a smear short of the first place is that place's.
+    if (Math.round(at) >= from - SMEAR) lines.push(Math.max(from, Math.round(at)))
+  }
+  return lines
+}
+
+/** A loop's place in its take, in frames. */
+export interface LoopWindow {
+  start: number
+  length: number
+}
+
+/**
+ * Where in the take to cut a loop of `seconds` whose first `blendSeconds` before its start
+ * `shapeLoop` crossfades its end into: the window whose end runs into its beginning with the
+ * smallest difference in loudness and beat. Of windows as good as each other it is the one starting
+ * nearest `preferSeconds`, then the one nearest the asked length, then the earliest, so the same take always gives the same
+ * loop. A window opening at the take's own level comes before one opening below it, as in a quiet
+ * intro, however well that one matches. With a steady beat (`bpm`, the brief's, only helps choose between a
+ * beat and its doubles) the start is on a bar line of the take, the length within half a bar of the
+ * asked one, and windows whose two blended stretches line up in their onsets come first. Without
+ * one the length is as asked and loudness alone chooses the start. Null when no window fits.
+ */
+export function loopWindow(
   wav: Wav,
   seconds: number,
   blendSeconds: number,
   bpm: number | null,
-): number | null {
+  preferSeconds = blendSeconds,
+): LoopWindow | null {
   const { sampleRate } = wav.format
   const hop = Math.max(1, Math.round(sampleRate * HOP_SECONDS))
-  const flux = onsets(envelope(wav, hop))
+  const levels = envelope(wav, hop)
+  const flux = onsets(levels)
+  const sums = powerSums(wav, hop, levels.length)
+  const frames = Math.floor(wav.data.length / (2 * wav.format.channels))
+  const length = Math.round(seconds * sampleRate)
+  const blendFrames = Math.min(Math.round(blendSeconds * sampleRate), Math.floor(length / 2))
+  const asked = Math.floor(length / hop)
+  const blend = Math.max(1, Math.floor(blendFrames / hop))
+  const first = Math.ceil(blendFrames / hop)
+  const startFrame = (step: number) => Math.max(blendFrames, step * hop)
+
+  const body = bodyLevel(sums, blend) - BODY_SLACK_DB
+  const full = (step: number) => decibelsOf((sums[step]! - sums[step - blend]!) / blend) >= body
+  const windows: (LoopWindow & { score: number; full: boolean })[] = []
+
   const lag = beatLag(flux, bpm)
-  if (lag === null) return null
-  const bar = lag * BEATS_PER_BAR
-  const asked = Math.round((seconds * sampleRate) / hop)
-  const blend = Math.round((blendSeconds * sampleRate) / hop)
-  let bestCut = -1
-  let bestScore = SEAM_MATCH
-  for (
-    let cut = Math.max(1, asked - Math.floor(bar / 2));
-    cut <= asked + Math.floor(bar / 2);
-    cut++
-  ) {
-    if (cut + blend > flux.length) break
-    const score = match(flux, cut, blend)
-    if (score > bestScore + 1e-9) {
-      bestScore = score
-      bestCut = cut
+  if (lag !== null) {
+    const bar = lag * BEATS_PER_BAR
+    const half = Math.floor(bar / 2)
+    const last = levels.length - (asked - half)
+    for (const step of barLines(flux, exactBar(flux, bar), first, last)) {
+      for (let cut = Math.max(blend, asked - half); cut <= asked + half; cut++) {
+        if (startFrame(step) + cut * hop > frames || step + cut > levels.length) break
+        const aligned = match(flux, step - blend, step + cut - blend, blend)
+        if (aligned <= SEAM_MATCH) continue
+        windows.push({
+          start: startFrame(step),
+          length: cut * hop,
+          score: levelGap(sums, step, cut, blend) + ONSET_DB * (1 - aligned),
+          full: full(step),
+        })
+      }
     }
   }
-  return bestCut < 0 ? null : bestCut * hop
+  if (!windows.length) {
+    const every = Math.max(1, Math.round(FREE_START_SECONDS / HOP_SECONDS))
+    for (let step = first; startFrame(step) + length <= frames; step += every) {
+      if (step + asked > levels.length) break
+      windows.push({
+        start: startFrame(step),
+        length,
+        score: levelGap(sums, step, asked, blend),
+        full: full(step),
+      })
+    }
+  }
+
+  const opening = windows.some((w) => w.full) ? windows.filter((w) => w.full) : windows
+  const least = opening.reduce((low, w) => Math.min(low, w.score), Infinity)
+  const prefer = preferSeconds * sampleRate
+  const off = (w: LoopWindow) => Math.abs(w.start - prefer)
+  const stretched = (w: LoopWindow) => Math.abs(w.length - length)
+  // Sorting is stable: of equals in both, the earliest and shortest stays first.
+  const best = opening
+    .filter((w) => w.score <= least + TIE_DB)
+    .sort((x, y) => off(x) - off(y) || stretched(x) - stretched(y))[0]
+  return best ? { start: best.start, length: best.length } : null
 }

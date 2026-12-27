@@ -11,7 +11,7 @@ import {
 import { FadesSchema, type Fades } from './fades'
 import { StyleWordsSchema } from './musicStyle'
 import { CLOSENESS, LikeSchema, type LikeView } from './moreLike'
-import { alignedLoopCut } from './musicBeat'
+import { loopWindow } from './musicBeat'
 import { MeasureSchema, type MeasureView } from './musicMeasure'
 import { TrimSchema } from './musicTrim'
 import { readWav, writeWav, type Wav } from './wav'
@@ -69,15 +69,16 @@ export function loopFrames(frames: number): number {
 }
 
 /**
- * A loop from a take generated longer than it plays. It is `seconds` long and starts
- * `startSeconds` into the take (at least, and by default, the blend's length: a music loop takes
- * `LOOP_START_SECONDS`, past the take's intro), on the take's own material: nothing of another
- * part is blended over its opening, which a cold start would play first. Its last `blendSeconds`
+ * A loop of `seconds` from a take generated `LOOP_EXTRA_SECONDS` longer. Its last `blendSeconds`
  * (`SEAM_SECONDS`, at most half a short loop) crossfade (equal power) from the take running on into
- * the stretch just before its start, so the end runs into the beginning without a seam. Where the
- * two sum past full scale the blend is held at it. Given the brief's tempo `bpm` (a hint, not the
- * truth), the length moves to the bar line of the take's own beat nearest the asked one, so the two
- * blended stretches line up (§8.5, as-cuh2); a take with no steady beat is cut as asked.
+ * the stretch just before its start, so the end runs into the beginning without a seam, and it
+ * opens on the take's own material: nothing of a later part is blended over its opening, which a
+ * cold start would play first. Where the two sum past full scale the blend is held at it. Without
+ * `bpm` (a sound effect) it is as long as asked. Given the
+ * brief's tempo, or null for none (music), the start and length are chosen from the take's spare
+ * (`loopWindow`, §8.5): where the end and the beginning match best, and of equals the one
+ * starting nearest `startSeconds` (a music loop's is `LOOP_START_SECONDS`). Without `bpm` it
+ * starts `startSeconds` into the take.
  */
 export function shapeLoop(
   wav: Wav,
@@ -86,27 +87,24 @@ export function shapeLoop(
   bpm?: number | null,
   startSeconds = blendSeconds,
 ): Wav {
-  const { channels, sampleRate, bitsPerSample } = wav.format
-  // What is before the stretch the end fades into is no part of the loop, nor of its beat.
-  const lead = Math.max(0, Math.round((startSeconds - blendSeconds) * sampleRate))
-  const rest = {
-    format: wav.format,
-    data: wav.data.subarray(lead * channels * (bitsPerSample / 8)),
-  }
-  const samples = samplesOf(rest)
-  const aligned = bpm === undefined ? null : alignedLoopCut(rest, seconds, blendSeconds, bpm)
-  const cut = loopFrames(aligned ?? Math.round(seconds * sampleRate))
+  const { channels, sampleRate } = wav.format
+  const samples = samplesOf(wav)
+  const window =
+    bpm === undefined ? null : loopWindow(wav, seconds, blendSeconds, bpm, startSeconds)
+  const cut = loopFrames(window?.length ?? Math.round(seconds * sampleRate))
   // At most half the loop: a longer blend would cover its opening.
   const blend = Math.min(Math.round(blendSeconds * sampleRate), Math.floor(cut / 2))
-  if (samples.length / channels < cut + blend) {
+  const lead = Math.max(0, Math.round((startSeconds - blendSeconds) * sampleRate))
+  const start = window?.start ?? lead + blend
+  if (samples.length / channels < start + cut) {
     throw new Error(`the take is too short to make a loop of ${seconds} seconds`)
   }
-  const out = samples.slice(blend * channels, (blend + cut) * channels)
+  const out = samples.slice(start * channels, (start + cut) * channels)
   for (let frame = 0; frame < blend; frame++) {
     const angle = (frame / blend) * (Math.PI / 2)
     for (let channel = 0; channel < channels; channel++) {
-      const leaving = samples[(cut + frame) * channels + channel]!
-      const coming = samples[frame * channels + channel]!
+      const leaving = samples[(start + cut - blend + frame) * channels + channel]!
+      const coming = samples[(start - blend + frame) * channels + channel]!
       // Equal power sums to up to 1.4 times either side: held at full scale, since a 16-bit
       // sample past it wraps round to the other sign, a loud crackle.
       const blended = Math.round(leaving * Math.cos(angle) + coming * Math.sin(angle))

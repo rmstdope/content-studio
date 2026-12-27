@@ -157,9 +157,10 @@ describe('shapeLoop', () => {
 
 describe('shapeTake', () => {
   test('starts a loop past the take’s intro', () => {
-    const take = writeWav(make(20 + LOOP_EXTRA_SECONDS, (t) => t * RATE))
+    // Quiet for 8 s, then steady (rising too little to tell windows apart, enough to tell samples).
+    const take = writeWav(make(20 + LOOP_EXTRA_SECONDS, (t) => (t < 8 ? 100 : 1000 + t)))
     const out = samplesOf(readWav(shapeTake(take, 'loop', 20)))
-    expect(out[0]).toBe(LOOP_START_SECONDS * RATE)
+    expect(out[0]).toBe(1000 + LOOP_START_SECONDS)
   })
 })
 
@@ -192,14 +193,15 @@ describe('shapeLoop on a beat', () => {
     expect(Math.abs(seconds - 20)).toBeLessThanOrEqual(bar / 2)
   })
 
-  test('is cut on a bar from a later start too, opening there', () => {
+  test('of equal bars opens on the one nearest the start asked for', () => {
     const bar = 4 * beat
     const out = shapeLoop(clicks(60), 20, SEAM_SECONDS, 120, 20)
     const seconds = wavSeconds(out)
     expect(Math.abs(seconds / bar - Math.round(seconds / bar))).toBeLessThan(0.08 / bar)
-    expect(samplesOf(out).subarray(0, rate)).toEqual(
-      samplesOf(clicks(60)).subarray(20 * rate, 21 * rate),
-    )
+    // The bar line nearest 20 s is the tenth, at 20.3 s.
+    const opening = samplesOf(out).findIndex((sample) => Math.abs(sample) > 10000) / rate
+    expect(opening % beat).toBeLessThan(0.05)
+    expect(wavSeconds(out)).toBeLessThan(21)
   })
 
   test('is cut exactly as asked without a tempo', () => {
@@ -209,6 +211,13 @@ describe('shapeLoop on a beat', () => {
   test('is cut as asked when the take has no beat', () => {
     const steady = make(40, () => 1000)
     expect(wavSeconds(shapeLoop(steady, 20, SEAM_SECONDS, 120))).toBe(20)
+  })
+
+  test('starts where the take has its best window, not at the blend', () => {
+    // Quiet for 8 s, then steady: the loop begins with full-level sound before and after it.
+    const stepped = make(48, (t) => (t < 8 ? 100 : 1000))
+    expect(samplesOf(shapeLoop(stepped, 20, SEAM_SECONDS, null))[0]).toBe(1000)
+    expect(samplesOf(shapeLoop(stepped, 20))[0]).toBe(100)
   })
 })
 
