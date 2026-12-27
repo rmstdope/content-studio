@@ -1115,7 +1115,17 @@ the board is what the game will play:
   shaped when its take is made, so a take made before this keeps its old shape (a take from before as-c6i4 its blend at the
   start, one from before as-qjvk its start 4 seconds into a take only 20 seconds longer), also when
   chosen again, and its seam mark (and seam figure, if not yet measured) does not describe it. The board plays a loop take around its seam (8 seconds up to its end, the blend
-  last, then its first 4) as well as from the start;
+  last, then its first 4) as well as from the start.
+
+  **What 35 and 20 were chosen from** (as-qjvk, 2026-12-27): 141 loop takes then stored for
+  RetroQuest, all 60 s and each as shaped then (its first 4 seconds blended, so only what follows
+  was read). The time until a 4-second average is, and stays, within 2 dB of the second half's
+  median was at most 4 s for half of them, 12 s for three quarters, 22 s for 85 %, 26 s for 90 %
+  and 30 s for 95 %. A take closes as a song does, fading from 5 to 14 seconds before its end (the
+  spike), so 35 seconds more leaves 20 before the loop and 15 after it. Not measured: takes made
+  35 s longer (their close, and how long they take), so each model's time per take is the figure
+  from before;
+
 - a **stinger** is generated at ACE-Step's shortest, 10 seconds, and cut at its own end (its
   trailing silence trimmed) or at `seconds`, whichever comes first, with a short fade-out (a
   fanfare asked for at 10 seconds ends after about 6).
