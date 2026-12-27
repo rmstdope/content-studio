@@ -172,7 +172,7 @@ function summary(
 }
 
 /** The summary with the images of act I: the store's picture with the chosen take, the forest's with none. */
-function withImages(chosenStore: number | null): ProjectSummary {
+function withImages(chosenStore: number | null, cut: object | null = null): ProjectSummary {
   const base = summary()
   const row = (id: string, take: number | null) => ({
     id,
@@ -183,6 +183,7 @@ function withImages(chosenStore: number | null): ProjectSummary {
     effects: {},
     chosen: { known: true, take },
     look: { line: '', key: 'k', error: null },
+    cut,
   })
   return {
     ...base,
@@ -541,6 +542,16 @@ describe('the picture', () => {
     await flush()
     const thumb = page.querySelector<HTMLImageElement>('.walk-thumb img')!
     expect(thumb.getAttribute('src')).toStartWith('/api/images/act1-store/takes/1/game?v=')
+  })
+
+  it('asks for the strip’s picture again once its worn edges are kept or cut off (as-ph80)', async () => {
+    const thumb = async (cut: object | null) => {
+      const { page } = render(at('act1-store'), withImages(1, cut))
+      await flush()
+      return page.querySelector('.walk-thumb img')!.getAttribute('src')
+    }
+    const cut = await thumb({ x: 1, y: 1, width: 10, height: 10 })
+    expect(cut).not.toBe(await thumb(null))
   })
 
   it('shows the chosen take in the game’s version, still when the game names no renderer', async () => {
