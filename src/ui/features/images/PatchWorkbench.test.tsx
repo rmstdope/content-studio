@@ -407,6 +407,12 @@ describe('an open patch with no takes', () => {
     expect(thumbs[0]!.classList.contains('patch-thumb-flagged')).toBe(true)
     expect(thumbs[2]!.classList.contains('patch-thumb-flagged')).toBe(false)
     await act(async () => (thumbs[1] as HTMLElement).click())
+    expect(thumbs.map((t) => t.classList.contains('mark-card'))).toEqual([true, true, true])
+    expect(thumbs.map((t) => (t as HTMLElement).dataset.marked)).toEqual([
+      undefined,
+      'true',
+      undefined,
+    ])
     const row = host.querySelector('.patch-row')!
     expect(text(row.querySelector('.change-badge'))).toBe('Changed nothing')
     expect(text(row)).toContain('The model left the marked area as it was. Try a bigger mark.')

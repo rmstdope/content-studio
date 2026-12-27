@@ -1,4 +1,4 @@
-import { lookedCard, useFocusFollowsLooked } from './useFocusFollowsLooked'
+import { lookedCard, useFollowsLooked } from './useFollowsLooked'
 import { fieldOwnsKeys, NOT_YET, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
 import { paintedEarlierOf } from '../../../core/imagePatches'
 import { usedEarlierButton, usedEarlierSentence } from '../../remakeText'
@@ -68,7 +68,6 @@ import { progressOf } from '../../musicTakesText'
 import { off } from '../../off'
 import { Problems } from '../../components/Problems'
 import { EditModelMenu } from './EditModelMenu'
-import { keepTakeInView } from '../../scrollWithin'
 import { orStudioStopped, unlessStopped } from '../../studioStopped'
 
 /** How many fine-tunes one press can make. */
@@ -391,10 +390,7 @@ export function FineTunePanel({
       seen.mutate(shown.n)
     }
   })
-  useEffect(() => {
-    keepTakeInView(lookingAt === null ? undefined : cards.current.get(lookingAt))
-  }, [lookingAt])
-  useFocusFollowsLooked(cards, lookingAt)
+  useFollowsLooked(cards, lookingAt)
   // The words box grows with its words, so none are out of view; a height dragged taller stays.
   useLayoutEffect(() => {
     const box = wordsBox.current
@@ -1010,8 +1006,8 @@ export function FineTunePanel({
                 tune ? (
                   <div
                     key={n}
-                    className={`patch-thumb fine-card${tune.changed ? ' patch-thumb-flagged' : ''}`}
-                    data-looking={n === lookingAt ? 'true' : undefined}
+                    className={`patch-thumb fine-card mark-card${tune.changed ? ' patch-thumb-flagged' : ''}`}
+                    data-marked={n === lookingAt ? 'true' : undefined}
                   >
                     <button
                       type="button"

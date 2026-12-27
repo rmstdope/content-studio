@@ -371,6 +371,8 @@ describe('comparing takes', () => {
     )
     const thumbs = [...s.container.querySelectorAll('[data-strip] button')]
     expect(thumbs.map((t) => t.textContent)).toEqual(['Take 1earlier words', 'Take 3'])
+    // The chosen take keeps its own border and never wears the mark (as-u870).
+    expect(s.container.querySelector('[data-chosen]')!.classList.contains('mark-card')).toBe(false)
     expect(s.left()).toBe('Take 2')
   })
 
@@ -406,11 +408,16 @@ describe('comparing takes', () => {
   it('a press on the strip, or ← and →, puts a take on the right', async () => {
     const s = await show(view({ takes: three }))
     const thumbs = () => [...s.container.querySelectorAll<HTMLButtonElement>('[data-strip] button')]
+    /** Which of the strip's buttons wear the mark, among those that can (as-u870). */
+    const marked = () =>
+      thumbs().map((t) => t.classList.contains('mark-card') && t.dataset.marked === 'true')
     await s.click(thumbs()[0]!)
     expect(s.right()).toBe('Take 1')
     expect(thumbs()[0]!.getAttribute('aria-pressed')).toBe('true')
+    expect(marked()).toEqual([true, false, false])
     await s.key('ArrowRight')
     expect(s.right()).toBe('Take 2')
+    expect(marked()).toEqual([false, true, false])
     await s.key('ArrowLeft')
     await s.key('ArrowLeft')
     expect(s.right()).toBe('Take 1')
@@ -2610,6 +2617,13 @@ describe('a take that could not be made', () => {
     expect(tile.textContent).toBe(`!Take 5Could not be made${reason}Try again`)
     expect([...tile.querySelectorAll('button')].map(labelOf)).toEqual(['Try again'])
     expect(tile.querySelector('[role="progressbar"]')).toBeNull()
+    // Neither a failed take nor one being made is ever marked (as-u870).
+    expect(strip(s).map((e) => e.classList.contains('mark-card'))).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ])
   })
 
   it('is told there only: no box above the page, and no word of the other takes', async () => {

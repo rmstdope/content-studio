@@ -467,7 +467,8 @@ export function GamePatchesPanel({
       <li key={p.id}>
         <button
           id={patchRowId(p.id)}
-          className={list ? 'patch-pick patch-pick-row' : 'patch-pick pchip'}
+          className={`patch-pick mark-card ${list ? 'patch-pick-row' : 'pchip'}`}
+          data-marked={p.id === openId ? 'true' : undefined}
           type="button"
           title={list ? undefined : p.id}
           aria-current={p.id === openId ? 'true' : undefined}
