@@ -151,7 +151,8 @@ content-studio/
 │   │                       images', effects', patches' and fine-tunes' takes share: the entries being made, the board's turns, Stop); scenes.ts and
 │   │                       sceneLoudness.ts; refresh.ts (the game's commands), git.ts, setup.ts, settingsView.ts
 │   ├── server/             Bun.serve (index.ts: composes the routes, the static UI); context.ts (what
-│   │                       the routes share: generators, queues, guards); shared.ts (request bodies and the small helpers the routes share);
+│   │                       the routes share: generators, queues, guards); localWorkers.ts (this computer's local
+│   │                       workers and model folders); shared.ts (request bodies and the small helpers the routes share);
 │   │                       routes/<medium>.ts (the JSON API of §9, one file per medium)
 │   └── ui/                 React app: index.html, main.tsx, App.tsx (routes by the address's hash,
 │       │                   route.ts), api.ts (re-exports api/<medium>.ts: every query and change), styles.css
@@ -3168,6 +3169,12 @@ Images' and scenes' routes are described with them:
     (`imagesLive.test.ts`);
   - `CONTENT_STUDIO_LIVE_EFFECTS=1`: real Small SFX (`effectsLive.test.ts`; uv and the model
     downloaded).
+- A studio has no local worker (the music, effects and image generators, the upscaler, the checkers,
+  meter, matcher, transcriber and voice printer) and no model folder unless it is given one, and a
+  service given no folder finds nothing downloaded there. Only the production start
+  (`bin/content-studio.ts`, through `localWorkers` and `thisComputersFolders`) names the real ones, so
+  a test gets a fake by passing it and never reads this computer's downloads; a new local worker is
+  wired there and no test opts out of it.
 - Services and the server API are tested against temporary repositories on disk, made with
   `tempRepo` and `projectJson` in `test/helpers.ts`, never against a real consumer.
   `test/fixtures/sample` is the sample project `bun run dev` opens.

@@ -29,16 +29,20 @@ function jsonOf(text: string | null): unknown {
 }
 
 /** The project's opening as it goes, one JSON event to a line (`OpeningEvent`). */
-function openingResponse(projectFile: string): Response {
+function openingResponse(projectFile: string, upscalerDir?: string): Response {
   const encoder = new TextEncoder()
   // The page went away: what is still read has nowhere to go.
   let gone = false
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       // Not awaited: the answer starts at once and the lines follow as they are read.
-      void openingEvents(projectFile, (event) => {
-        if (!gone) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
-      }).then(
+      void openingEvents(
+        projectFile,
+        (event) => {
+          if (!gone) controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`))
+        },
+        upscalerDir,
+      ).then(
         () => gone || controller.close(),
         (error) => {
           console.error(error)
@@ -73,13 +77,14 @@ export function setupRoutes(c: RouteContext) {
     takeChecker,
     musicMeter,
     effectMatcher,
+    folders,
   } = c
   return {
     '/api/project': {
       // A folder that cannot be read is said by name, for the open page to show.
       GET: guard(async () => {
         try {
-          return Response.json(await loadProject(projectFile))
+          return Response.json(await loadProject(projectFile, folders.upscaler))
         } catch (error) {
           console.error(error)
           return Response.json({ error: readFailure(error, dirname(projectFile)) }, { status: 500 })
@@ -87,7 +92,7 @@ export function setupRoutes(c: RouteContext) {
       }),
     },
     '/api/project/opening': {
-      GET: guard(() => openingResponse(projectFile)),
+      GET: guard(() => openingResponse(projectFile, folders.upscaler)),
     },
     '/api/jobs/:id': {
       GET: guard((request) => {
@@ -107,14 +112,13 @@ export function setupRoutes(c: RouteContext) {
             creditOf,
             computer?.machine,
             computer?.environment,
-            computer?.stableAudioDir,
+            folders,
             elevenAccountOf,
             imageGenerator,
             imageHealth,
             effectHealth,
             effectGenerator,
-            undefined,
-            () => takeChecker.ready().ok,
+            () => takeChecker?.ready().ok ?? true,
             () => musicMeter?.ready().ok ?? true,
             () => effectMatcher?.downloaded() ?? true,
           ),

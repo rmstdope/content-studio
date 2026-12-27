@@ -1,12 +1,15 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { thisComputersFolders } from './modelFolders'
 import { createWorkerMatcher } from './effectMatcher'
+
+const folders = thisComputersFolders(process.env, homedir())
 
 // Live: compares two sounds with words using the real matching model on the CPU. Opt in with
 // CONTENT_STUDIO_LIVE_MATCH=1, with uv and the model downloaded (see Setup's Sound-effect models row).
-const probe = createWorkerMatcher()
+const probe = createWorkerMatcher({ hubDir: folders.hub })
 const live = process.env.CONTENT_STUDIO_LIVE_MATCH === '1' && probe.ready().ok
 
 /** Three seconds of a 16-bit mono 48 kHz WAV, sample by sample. */
@@ -36,7 +39,7 @@ describe.skipIf(!live)('createWorkerMatcher, with the real model', () => {
   it(
     'scores a tone closer to words for it than noise',
     async () => {
-      const matcher = createWorkerMatcher()
+      const matcher = createWorkerMatcher({ hubDir: folders.hub })
       const tone = join(dir, 'tone.wav')
       const noise = join(dir, 'noise.wav')
       writeFileSync(

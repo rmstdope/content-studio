@@ -26,8 +26,6 @@ describe('the ElevenLabs account on Setup', () => {
   }
   const setupOf = async (elevenlabs: ElevenLabsClient) => {
     const server = startServer({
-      meter: null,
-      matcher: null,
       projectFile: join(elevenRoot, 'content-studio.json'),
       port: 0,
       fish,
@@ -62,8 +60,6 @@ describe('the ElevenLabs account on Setup', () => {
 
   it('treats no ElevenLabs client as no key, and asks nothing', async () => {
     const server = startServer({
-      meter: null,
-      matcher: null,
       projectFile: join(elevenRoot, 'content-studio.json'),
       port: 0,
       fish,
@@ -108,13 +104,10 @@ describe('casting an ElevenLabs voice', () => {
   })
   const { client: eleven, asked } = fakeEleven({ g1: elevenVoiceOf('g1') })
   const elevenServer = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(elevenRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     elevenlabs: eleven,
   })
   afterAll(() => elevenServer.stop(true))
@@ -215,13 +208,10 @@ describe('recording an ElevenLabs voice’s lines', () => {
       subscription: () => (accountAsked++, eleven.client.subscription()),
     }
     const running = startServer({
-      meter: null,
-      matcher: null,
       projectFile: join(where, 'content-studio.json'),
       port: 0,
       fish: watching,
       encode,
-      transcriber: null,
       elevenlabs: counted,
     })
     const post = (path: string, body: unknown = {}) =>
@@ -443,13 +433,10 @@ describe('a final recording on ElevenLabs’ side only', () => {
     'tts/act1/script.json': [{ id: 'a', speaker: 'narrator', text: 'Once.' }],
   })
   const running = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(where, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     elevenlabs: null,
   })
   afterAll(() => running.stop(true))
@@ -498,13 +485,10 @@ describe('a final recording on ElevenLabs’ side only', () => {
       },
     )
     const flash = startServer({
-      meter: null,
-      matcher: null,
       projectFile: join(draftOnFlash, 'content-studio.json'),
       port: 0,
       fish,
       encode,
-      transcriber: null,
       elevenlabs: eleven.client,
     })
     try {
@@ -537,13 +521,10 @@ describe('takes and tries with an ElevenLabs voice', () => {
   const wav = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2])
   const { client: eleven, spoken } = fakeEleven({ g1: elevenVoiceOf('g1') }, { speak: () => wav })
   const elevenServer = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(elevenRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     elevenlabs: eleven,
   })
   afterAll(() => elevenServer.stop(true))
@@ -601,13 +582,10 @@ describe('server, an audition paid in ElevenLabs credits', () => {
     },
   )
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     elevenlabs: eleven,
   })
   afterAll(() => server.stop(true))
@@ -719,13 +697,10 @@ describe('server, an audition’s dollars and credits together', () => {
   )
   const account: FishClient = { ...fish, credit: async () => 4.82 }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish: account,
     encode,
-    transcriber: null,
     elevenlabs: eleven,
   })
   afterAll(() => server.stop(true))
@@ -847,13 +822,10 @@ describe('server, credits in flight when a sitting is replaced or ended', () => 
     },
   )
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     elevenlabs: eleven,
   })
   afterAll(() => server.stop(true))
@@ -920,13 +892,10 @@ describe('server, voices from ElevenLabs’ library on the board', () => {
     return `own-${id}`
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     elevenlabs: eleven.client,
   })
   afterAll(() => server.stop(true))
@@ -1114,13 +1083,10 @@ describe('server, designing voices with ElevenLabs', () => {
   }
   eleven.client.saveDesignedVoice = async ({ generated }) => `v-${generated}`
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     elevenlabs: eleven.client,
   })
   afterAll(() => server.stop(true))

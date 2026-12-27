@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { LOCAL_MODELS } from '../core/localModels'
 import { METER_DOWNLOAD, METER_REPO } from '../core/musicMeasure'
-import { hubDownload, HUB_DIR } from './hubCache'
+import { hubDownload } from './hubCache'
 import { createLineWorker } from './lineWorker'
 
 /** What the measuring tools tell of a take: its tempo, its key ("D major") and whether a voice is heard. */
@@ -30,7 +30,7 @@ export const MEASURE_WORKER = join(import.meta.dir, '../../worker/measure_take.p
 export function createWorkerMeter({
   command = ['uv', 'run', '--quiet', '--script', MEASURE_WORKER],
   timeoutMs = 10 * 60_000,
-  hubDir = HUB_DIR,
+  hubDir,
   hasUv = () => Bun.which('uv') !== null,
 }: {
   command?: string[]
@@ -73,7 +73,7 @@ export function createWorkerMeter({
 }
 
 /** The process's one meter, kept across `--dev` reloads. */
-export function sharedMeter(): MusicMeter {
+export function sharedMeter(hubDir: string): MusicMeter {
   const state = globalThis as { contentStudioMeter?: MusicMeter }
-  return (state.contentStudioMeter ??= createWorkerMeter())
+  return (state.contentStudioMeter ??= createWorkerMeter({ hubDir }))
 }

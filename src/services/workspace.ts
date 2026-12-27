@@ -100,8 +100,12 @@ export type LoadResult = { ok: true; summary: ProjectSummary } | ProjectFailure
  * Reads the project file and every resource it names, fresh from disk. Problems in a resource
  * are reported alongside the summary; only a broken project file stops the load.
  */
-export async function loadProject(projectFile: string): Promise<LoadResult> {
-  const loaded = await loadWorkspace(projectFile)
+export async function loadProject(
+  projectFile: string,
+  /** The folder of the upscaler's weights (`readImages`). */
+  upscalerDir?: string,
+): Promise<LoadResult> {
+  const loaded = await loadWorkspace(projectFile, undefined, upscalerDir)
   return loaded.ok ? { ok: true, summary: loaded.summary } : loaded
 }
 
@@ -166,6 +170,7 @@ export type LoadReport = (event: Extract<OpeningEvent, { type: 'plan' | 'at' }>)
 export async function loadWorkspace(
   projectFile: string,
   report: LoadReport = () => {},
+  upscalerDir?: string,
 ): Promise<
   | {
       ok: true
@@ -215,7 +220,7 @@ export async function loadWorkspace(
     if (index === project.languages.length - 1) at(project.parts.length)
   }
   const music = await readMusic(root, project, problems, onAct('music'))
-  const images = await readImages(root, project, problems, undefined, undefined, onAct('images'))
+  const images = await readImages(root, project, problems, upscalerDir, undefined, onAct('images'))
   // Only for its failure: the images' status comes from the lock, so nothing else would notice a
   // folder that cannot be read. Here and not in `readImages`, whose other callers word their own.
   if (project.images) await listFiles(resolveInRoot(root, project.images.clips))

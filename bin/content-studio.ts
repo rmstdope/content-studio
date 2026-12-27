@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util'
 import { dirname, resolve } from 'node:path'
 import { PROJECT_FILE } from '../src/core/project'
 import { startServer } from '../src/server/index'
+import { localWorkers } from '../src/server/localWorkers'
 import { forgetLoadedKeys } from '../src/services/env'
 import { WriteRefused } from '../src/services/files'
 import { ensureStudioFolder } from '../src/services/studioFolder'
@@ -74,7 +75,12 @@ if ((await openProject(projectFile)).ok) {
   })
 }
 
-const server = startServer({ projectFile, port, development: values.dev })
+const server = startServer({
+  ...localWorkers(projectFile),
+  projectFile,
+  port,
+  development: values.dev,
+})
 
 // Under --hot this module reruns on every change; greet and open the browser only once.
 const state = globalThis as { contentStudioStarted?: boolean }

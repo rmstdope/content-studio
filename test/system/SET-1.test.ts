@@ -62,9 +62,9 @@ describe('SET-1: Setup shows what is missing, how to install it, and what is the
     {
       computer: {
         machine,
-        environment: { ACESTEP_CHECKPOINTS: aceStep },
-        stableAudioDir: stableAudio,
+        environment: {},
       },
+      folders: { aceStep, stableAudio },
       images: { ...createFakeImages(0), ready: () => mfluxReady(machine), download },
       effects: { ...createFakeEffects(0), download },
       checker: {

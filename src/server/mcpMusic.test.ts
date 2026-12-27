@@ -38,13 +38,10 @@ describe('an agent doing the Music and Stingers steps', () => {
     'tts/act1/script.json': [{ id: 'a', speaker: 'narrator', text: 'Once.' }],
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     music: {
       ready: () => ({ ok: true }),
       installed: () => true,
@@ -248,13 +245,10 @@ describe('an agent making music on a paid project model', () => {
     'tts/act1/music.json': [{ id: 'hall', title: 'Hall', text: 'warm lute', seconds: 5 }],
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     // A key is there and the model ready, so only the question stands before a take.
     music: {
       ready: () => ({ ok: true }),
@@ -322,13 +316,10 @@ describe.each([
     'tts/act1/music.json': [{ id: 'hall', title: 'Hall', text: 'warm lute', seconds: 5 }],
   })
   const studio = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(root, 'content-studio.json'),
     port: 0,
     fish,
     encode,
-    transcriber: null,
     music: {
       ready: () => ({ ok: true }),
       installed: () => true,
@@ -426,13 +417,10 @@ describe('an agent met by a refusal on a paid project model', () => {
     const root = tempRepo({ 'content-studio.json': project, ...lists, ...files })
     let generated = 0
     const studio = startServer({
-      meter: null,
-      matcher: null,
       projectFile: join(root, 'content-studio.json'),
       port: 0,
       fish,
       encode,
-      transcriber: null,
       music: {
         ready: () => (ready ? { ok: true } : { ok: false, message: 'Not now.', fix: 'wait' }),
         installed: () => installed,

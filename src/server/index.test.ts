@@ -568,12 +568,9 @@ describe('server, with problems', () => {
     'tts/act1/script.json': [{ id: 'a', speaker: 'narrator', text: 'Once.' }],
   })
   const other = startServer({
-    meter: null,
-    matcher: null,
     projectFile: join(broken, 'content-studio.json'),
     port: 0,
     fish: null,
-    transcriber: null,
   })
   afterAll(() => other.stop(true))
 

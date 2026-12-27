@@ -2,7 +2,7 @@ import { dirname } from 'node:path'
 import { setupChecks, type ElevenAnswer, type SetupCheck, type SetupFacts } from '../core/setup'
 import { elevenLabsApiKey, fishApiKey } from './env'
 import { DEFAULT_MUSIC_MODEL, MUSIC_MODELS } from '../core/musicModels'
-import { missingStableAudio, STABLE_AUDIO_DIR } from './stableAudio'
+import { missingStableAudio } from './stableAudio'
 import type { ImageDownload } from '../core/imageModels'
 import { DEFAULT_IMAGE_MODEL, IMAGE_MODEL_IDS } from '../core/imageModels'
 import { DEFAULT_EFFECT_MODEL, EFFECT_MODEL_IDS, type EffectModelId } from '../core/effectModels'
@@ -12,13 +12,10 @@ import { createEffectHealth, type EffectHealthStore } from './effectHealth'
 import type { LookSize } from '../core/imageLook'
 import { takeSize } from '../core/imageTakes'
 import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
-import { missingUpscaler, UPSCALER_DIR } from './upscaler'
-import { sharedChecker } from './takeChecker'
-import { sharedMeter } from './musicMeter'
-import { sharedMatcher } from './effectMatcher'
+import { missingUpscaler } from './upscaler'
 import { createImageHealth, type ImageHealthStore } from './imageHealth'
 import { readImages } from './imageLists'
-import { HUB_DIR } from './hubCache'
+import type { ModelFolders } from './modelFolders'
 import {
   downloadOf,
   imageModelDownload,
@@ -26,7 +23,7 @@ import {
   mfluxReady,
   type ImageGenerator,
 } from './images'
-import { aceStepCheckpoints, aceStepReady } from './music'
+import { aceStepReady } from './music'
 import { accountOf, createElevenLabsClient } from './elevenlabs'
 import type { CreditResult } from './fish'
 import { openProject, type ProjectFailure } from './workspace'
@@ -46,11 +43,10 @@ export interface Machine {
   arch: string
 }
 
-/** What the setup check looks at on a computer: its tools and platform, its environment and its Stable Audio folder. */
+/** What the setup check looks at on a computer: its tools and platform, and its environment. */
 export interface Computer {
   machine: Machine
   environment: Record<string, string | undefined>
-  stableAudioDir: string
 }
 
 const thisMachine: Machine = {
@@ -71,13 +67,14 @@ export async function checkSetup(
   credit: () => Promise<CreditResult>,
   machine: Machine = thisMachine,
   environment: Record<string, string | undefined> = process.env,
-  stableAudioDir: string = STABLE_AUDIO_DIR,
+  /** Where the models are looked for; a folder left out holds none. */
+  folders: ModelFolders = {},
   account: (apiKey: string) => Promise<ElevenAnswer> = (apiKey) =>
     accountOf(createElevenLabsClient(apiKey)),
   /** What says whether mflux can run and an image model's weights are on this computer. */
   images: Pick<ImageGenerator, 'installed' | 'ready' | 'download'> = {
-    installed: (model) => imageModelInstalled(HUB_DIR, model),
-    download: (model) => imageModelDownload(HUB_DIR, model),
+    installed: (model) => imageModelInstalled(folders.hub, model),
+    download: (model) => imageModelDownload(folders.hub, model),
     ready: () => mfluxReady(machine),
   },
   /** What remembers the image models whose last take failed. */
@@ -86,23 +83,21 @@ export async function checkSetup(
   effectHealth: Pick<EffectHealthStore, 'read'> = createEffectHealth(),
   /** What says how much of an effect model's weights are on this computer. */
   effectModels: { download: (model: EffectModelId) => ImageDownload | Promise<ImageDownload> } = {
-    download: (model) => effectDownload(model, HUB_DIR, stableAudioDir),
+    download: (model) => effectDownload(model, folders),
   },
-  /** The folder of the upscaler's weights. */
-  upscalerDir: string = UPSCALER_DIR,
   /** Whether the checking model that marks takes is on this computer. */
-  checkerReady: () => boolean = () => sharedChecker().ready().ok,
+  checkerReady: () => boolean = () => true,
   /** Whether the tools that measure music takes are on this computer. */
-  meterReady: () => boolean = () => sharedMeter().ready().ok,
+  meterReady: () => boolean = () => true,
   /** Whether the model that compares effect takes with their description is downloaded (uv is the row's own step). */
-  matcherReady: () => boolean = () => sharedMatcher().downloaded(),
+  matcherReady: () => boolean = () => true,
 ): Promise<SetupResult> {
   const opened = await openProject(projectFile)
   if (!opened.ok) return opened
   const { project } = opened
   const root = dirname(projectFile)
   const { narration } = project
-  const checkpoints = aceStepCheckpoints(environment)
+  const checkpoints = folders.aceStep
   const key = (await fishApiKey(root, project.env, environment)) !== null
   const elevenKey = await elevenLabsApiKey(root, project.env, environment)
   const [fishAnswer, elevenAnswer] = await Promise.all([
@@ -124,17 +119,17 @@ export async function checkSetup(
     music: project.music
       ? {
           ready: aceStepReady(machine, checkpoints, project.music.model),
-          checkpoints,
+          checkpoints: checkpoints ?? '',
           model: project.music.model ?? DEFAULT_MUSIC_MODEL,
           ...(meterReady() ? {} : { meterMissing: true as const }),
           stableAudioMissing: MUSIC_MODELS.filter(
             ({ id, family }) =>
-              family === 'stable-audio' && missingStableAudio(stableAudioDir, id).length > 0,
+              family === 'stable-audio' && missingStableAudio(folders.stableAudio, id).length > 0,
           ).map(({ id }) => id),
         }
       : null,
     images: project.images
-      ? await imageFacts(projectFile, project, images, health, upscalerDir, checkerReady)
+      ? await imageFacts(projectFile, project, images, health, folders.upscaler, checkerReady)
       : null,
     effects: {
       ...(await effectFacts(projectFile, project, machine, effectHealth, effectModels)),
@@ -151,7 +146,7 @@ async function imageFacts(
   project: Parameters<typeof readImages>[1],
   images: Pick<ImageGenerator, 'installed' | 'ready' | 'download'>,
   health: Pick<ImageHealthStore, 'read'>,
-  upscalerDir: string,
+  upscalerDir: string | undefined,
   checkerReady: () => boolean,
 ): Promise<NonNullable<SetupFacts['images']>> {
   const failures = await health.read(projectFile)

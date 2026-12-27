@@ -16,7 +16,7 @@ import {
   type Finding,
 } from '../core/takeChecks'
 import { onGpuFree } from './gpu'
-import { hubDownload, HUB_DIR } from './hubCache'
+import { hubDownload } from './hubCache'
 import { createLineWorker } from './lineWorker'
 
 /** Looks at a take for lettering, a frame, a fold and what its description names. Behind an interface, so tests use a fake. */
@@ -38,7 +38,7 @@ export const CHECK_WORKER = join(import.meta.dir, '../../worker/check_take.py')
 export function createMlxChecker({
   command = ['uv', 'run', '--quiet', '--script', CHECK_WORKER],
   timeoutMs = 10 * 60_000,
-  hubDir = HUB_DIR,
+  hubDir,
   hasUv = () => Bun.which('uv') !== null,
 }: {
   command?: string[]
@@ -98,10 +98,10 @@ export function createMlxChecker({
 }
 
 /** The process's one checker, kept across `--dev` reloads; an image take frees its memory. */
-export function sharedChecker(): TakeChecker {
+export function sharedChecker(hubDir: string): TakeChecker {
   const state = globalThis as { contentStudioChecker?: TakeChecker }
   if (!state.contentStudioChecker) {
-    const checker = createMlxChecker()
+    const checker = createMlxChecker({ hubDir })
     onGpuFree(() => checker.close())
     state.contentStudioChecker = checker
   }

@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { wavSeconds } from '../core/musicTake'
 import { readWav } from '../core/wav'
 import {
-  aceStepCheckpoints,
   aceStepReady,
   createAceStepWorker,
   createMusicRouter,
@@ -94,13 +93,6 @@ describe('createAceStepWorker', () => {
       'The music generator could not start',
     )
     missing.close()
-  })
-})
-
-describe('aceStepCheckpoints', () => {
-  it('is the folder the environment names, else one under the home folder’s cache', () => {
-    expect(aceStepCheckpoints({ ACESTEP_CHECKPOINTS: '/models' })).toBe('/models')
-    expect(aceStepCheckpoints({})).toMatch(/\.cache\/ace-step\/checkpoints$/)
   })
 })
 

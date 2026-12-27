@@ -1,0 +1,120 @@
+import { homedir } from 'node:os'
+import { dirname } from 'node:path'
+import { createElevenMusic } from '../services/elevenMusic'
+import { sharedMatcher } from '../services/effectMatcher'
+import { createFakeMatcher } from '../services/effectMatcherFake'
+import {
+  createEffectGenerator,
+  createEffectsWorker,
+  createOpenEffects,
+  type EffectGenerator,
+} from '../services/effects'
+import { createFakeEffects } from '../services/effectsFake'
+import { elevenLabsApiKey } from '../services/env'
+import { onGpu, onGpuFree } from '../services/gpu'
+import { createMfluxGenerator } from '../services/images'
+import { createFakeImages } from '../services/imagesFake'
+import { thisComputersFolders, type ModelFolders } from '../services/modelFolders'
+import { createAceStepWorker, createMusicRouter, type MusicGenerator } from '../services/music'
+import { createFakeMusic } from '../services/musicFake'
+import { sharedMeter } from '../services/musicMeter'
+import { createFakeMeter } from '../services/musicMeterFake'
+import { createStableAudioWorker } from '../services/stableAudio'
+import { sharedChecker } from '../services/takeChecker'
+import { createFakeChecker } from '../services/takeCheckerFake'
+import { createWhisperWorker, type Transcriber } from '../services/transcriber'
+import { sharedUpscaler } from '../services/upscaler'
+import { createFakeUpscaler } from '../services/upscalerFake'
+import { createVoiceWorker, type VoicePrinter } from '../services/voicePrint'
+import { openProject } from '../services/workspace'
+import type { ServerOptions } from './index'
+
+/**
+ * The process's one sound effects generator, kept across `--dev` reloads like the music workers:
+ * Small SFX's worker and Open 1.0 on the music's Stable Audio worker (`music`), each started with
+ * its first effect and ended with the studio.
+ */
+function sharedEffects(music: MusicGenerator, hubDir: string): EffectGenerator {
+  const state = globalThis as { contentStudioEffects?: EffectGenerator }
+  return (state.contentStudioEffects ??= createEffectGenerator({
+    'small-sfx': createEffectsWorker({ hubDir }),
+    'open-1': createOpenEffects(music),
+  }))
+}
+
+/**
+ * The process's one Whisper worker, kept across `--dev` reloads (which rerun this module) so a
+ * reload never leaves a worker and its model behind. It starts on its first take and exits when
+ * the studio does.
+ */
+function sharedWhisper(): Transcriber {
+  const state = globalThis as { contentStudioWhisper?: Transcriber }
+  if (!state.contentStudioWhisper) {
+    state.contentStudioWhisper = createWhisperWorker()
+    onGpuFree(() => state.contentStudioWhisper?.close())
+  }
+  return state.contentStudioWhisper
+}
+
+/**
+ * The process's one voice worker (speaker prints on the CPU), kept across `--dev` reloads like
+ * Whisper's, started on its first print and ended with the studio.
+ */
+function sharedVoice(): VoicePrinter {
+  const state = globalThis as { contentStudioVoice?: VoicePrinter }
+  return (state.contentStudioVoice ??= createVoiceWorker())
+}
+
+/**
+ * The process's music generators as one, kept across `--dev` reloads like Whisper's: the ACE-Step
+ * and Stable Audio workers, each started with its first take and ended with the studio, and Eleven
+ * Music, with the project's ElevenLabs key read on every use.
+ */
+function sharedMusic(projectFile: string, folders: ModelFolders): MusicGenerator {
+  const state = globalThis as { contentStudioMusic?: MusicGenerator }
+  if (!state.contentStudioMusic) {
+    state.contentStudioMusic = createMusicRouter({
+      acestep: createAceStepWorker({ checkpoints: folders.aceStep }),
+      'stable-audio': createStableAudioWorker({ dir: folders.stableAudio }),
+      elevenlabs: createElevenMusic({
+        apiKey: async () => {
+          const opened = await openProject(projectFile)
+          return opened.ok ? elevenLabsApiKey(dirname(projectFile), opened.project.env) : null
+        },
+      }),
+    })
+    // An image take closes the music workers first (they come back with the next take).
+    onGpuFree(() => state.contentStudioMusic?.close())
+  }
+  return state.contentStudioMusic
+}
+
+/**
+ * The local workers and model folders of this computer, for the studio's production start: the
+ * one place that names them, so a studio started any other way has none. None is started before
+ * its first use. `CONTENT_STUDIO_FAKE_MUSIC=1`, `_IMAGES=1` and `_EFFECTS=1` swap those of a
+ * kind for stand-ins, for working on the pages.
+ */
+export function localWorkers(
+  projectFile: string,
+  env: Record<string, string | undefined> = process.env,
+  home: string = homedir(),
+) {
+  const folders = thisComputersFolders(env, home)
+  const fakeImages = env.CONTENT_STUDIO_FAKE_IMAGES === '1'
+  const fakeMusic = env.CONTENT_STUDIO_FAKE_MUSIC === '1'
+  const fakeEffects = env.CONTENT_STUDIO_FAKE_EFFECTS === '1'
+  const music = fakeMusic ? createFakeMusic() : sharedMusic(projectFile, folders)
+  return {
+    folders,
+    transcriber: onGpu(sharedWhisper()),
+    voicePrinter: sharedVoice(),
+    music,
+    effects: fakeEffects ? createFakeEffects() : sharedEffects(music, folders.hub),
+    images: fakeImages ? createFakeImages() : createMfluxGenerator({ hubDir: folders.hub }),
+    upscaler: fakeImages ? createFakeUpscaler() : sharedUpscaler(folders.upscaler),
+    checker: fakeImages ? createFakeChecker(1500) : sharedChecker(folders.hub),
+    meter: fakeMusic ? createFakeMeter(1500) : sharedMeter(folders.hub),
+    matcher: fakeEffects ? createFakeMatcher(800) : sharedMatcher(folders.hub),
+  } satisfies Partial<ServerOptions>
+}

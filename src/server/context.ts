@@ -25,8 +25,6 @@ import {
   NO_ELEVENLABS_KEY,
   type ElevenLabsFactory,
 } from '../services/elevenlabs'
-import { createElevenMusic } from '../services/elevenMusic'
-import { elevenLabsApiKey } from '../services/env'
 import {
   isPaid,
   sittingMoney,
@@ -57,34 +55,13 @@ import { auditionMoney, viewOf, SESSIONS_DIR, type SessionResult } from '../serv
 import { voiceToSpeak } from '../services/elevenVoices'
 import type { Voice } from '../core/voiceSearch'
 import { fishFromEnv, NO_KEY, type CreditResult } from '../services/fish'
-import { onGpu, onGpuFree } from '../services/gpu'
-import { createAceStepWorker, createMusicRouter, type MusicGenerator } from '../services/music'
-import { createStableAudioWorker } from '../services/stableAudio'
-import { createFakeMusic } from '../services/musicFake'
 import { createEffectHealth } from '../services/effectHealth'
-import {
-  createEffectGenerator,
-  createEffectsWorker,
-  createOpenEffects,
-  type EffectGenerator,
-} from '../services/effects'
 import { createEffectTakes } from '../services/effectTakes'
-import { createFakeEffects } from '../services/effectsFake'
 import { createMusicTakes } from '../services/musicTakes'
 import { createImageHealth } from '../services/imageHealth'
 import { createImageTakes } from '../services/imageTakes'
-import { createMfluxGenerator } from '../services/images'
-import { createFakeImages } from '../services/imagesFake'
-import { sharedUpscaler } from '../services/upscaler'
-import { createFakeUpscaler } from '../services/upscalerFake'
-import { sharedChecker } from '../services/takeChecker'
-import { createFakeChecker } from '../services/takeCheckerFake'
-import { sharedMeter } from '../services/musicMeter'
-import { sharedMatcher } from '../services/effectMatcher'
-import { createFakeMatcher } from '../services/effectMatcherFake'
-import { createFakeMeter } from '../services/musicMeterFake'
-import { createWhisperWorker, type Transcriber } from '../services/transcriber'
-import { createVoiceWorker, type VoicePrinter } from '../services/voicePrint'
+import type { Transcriber } from '../services/transcriber'
+import { noEffects, noImages, noMusic, noUpscaler } from '../services/noWorkers'
 import { castTakeFiles, createVoiceCheck, type VoiceCheck } from '../services/voiceCheck'
 import { declaredLanguage } from '../core/project'
 import { cacheNameFor, loadProject, openProject, readPart } from '../services/workspace'
@@ -101,76 +78,6 @@ import {
   type RouteRequest,
 } from './shared'
 import type { ServerOptions } from './index'
-
-/**
- * The process's one sound effects generator, kept across `--dev` reloads like the music workers:
- * Small SFX's worker and Open 1.0 on the music's Stable Audio worker (`music`), each started with
- * its first effect and ended with the studio.
- */
-export function sharedEffects(music: MusicGenerator): EffectGenerator {
-  const state = globalThis as { contentStudioEffects?: EffectGenerator }
-  return (state.contentStudioEffects ??=
-    process.env.CONTENT_STUDIO_FAKE_EFFECTS === '1'
-      ? createFakeEffects()
-      : createEffectGenerator({
-          'small-sfx': createEffectsWorker(),
-          'open-1': createOpenEffects(music),
-        }))
-}
-
-/**
- * The process's one Whisper worker, kept across `--dev` reloads (which rerun this module) so a
- * reload never leaves a worker and its model behind. It starts on its first take and exits when
- * the studio does.
- */
-export function sharedWhisper(): Transcriber {
-  const state = globalThis as { contentStudioWhisper?: Transcriber }
-  if (!state.contentStudioWhisper) {
-    state.contentStudioWhisper = createWhisperWorker()
-    onGpuFree(() => state.contentStudioWhisper?.close())
-  }
-  return state.contentStudioWhisper
-}
-
-/**
- * The process's one voice worker (speaker prints on the CPU), kept across `--dev` reloads like
- * Whisper's, started on its first print and ended with the studio.
- */
-export function sharedVoice(): VoicePrinter {
-  const state = globalThis as { contentStudioVoice?: VoicePrinter }
-  if (!state.contentStudioVoice) {
-    state.contentStudioVoice = createVoiceWorker()
-  }
-  return state.contentStudioVoice
-}
-
-/**
- * The process's music generators as one, kept across `--dev` reloads like Whisper's: the ACE-Step
- * and Stable Audio workers, each started with its first take and ended with the studio, and Eleven
- * Music, with the project's ElevenLabs key read on every use. `CONTENT_STUDIO_FAKE_MUSIC=1` swaps
- * them for a stand-in that makes tones, for working on the pages.
- */
-export function sharedMusic(projectFile: string): MusicGenerator {
-  const state = globalThis as { contentStudioMusic?: MusicGenerator }
-  if (!state.contentStudioMusic) {
-    state.contentStudioMusic =
-      process.env.CONTENT_STUDIO_FAKE_MUSIC === '1'
-        ? createFakeMusic()
-        : createMusicRouter({
-            acestep: createAceStepWorker(),
-            'stable-audio': createStableAudioWorker(),
-            elevenlabs: createElevenMusic({
-              apiKey: async () => {
-                const opened = await openProject(projectFile)
-                return opened.ok ? elevenLabsApiKey(dirname(projectFile), opened.project.env) : null
-              },
-            }),
-          })
-    // An image take closes the music workers first (they come back with the next take).
-    onGpuFree(() => state.contentStudioMusic?.close())
-  }
-  return state.contentStudioMusic
-}
 
 /**
  * Everything the routes share: the studio's generators and queues, its counters of what is going
@@ -193,6 +100,7 @@ export function createContext({
   sceneRender,
   sceneAudio,
   computer,
+  folders = {},
 }: ServerOptions) {
   /** The port the server listens on, set once it does: the guards need it. */
   const listening: { port?: number } = {}
@@ -202,52 +110,39 @@ export function createContext({
     return allowedHosts(listening.port!)
   }
 
-  const imageGenerator =
-    images ??
-    (process.env.CONTENT_STUDIO_FAKE_IMAGES === '1' ? createFakeImages() : createMfluxGenerator())
-  const imageUpscaler =
-    upscaler ??
-    (process.env.CONTENT_STUDIO_FAKE_IMAGES === '1' ? createFakeUpscaler() : sharedUpscaler())
-  const takeChecker =
-    checker ??
-    (process.env.CONTENT_STUDIO_FAKE_IMAGES === '1' ? createFakeChecker(1500) : sharedChecker())
-  const imagePatches = createImagePatches({ generator: imageGenerator, upscaler: imageUpscaler })
+  const imageGenerator = images ?? noImages()
+  const imageUpscaler = upscaler ?? noUpscaler()
+  const upscalerDir = folders.upscaler
+  const imagePatches = createImagePatches({
+    generator: imageGenerator,
+    upscaler: imageUpscaler,
+    upscalerDir,
+  })
   const imageHealth = createImageHealth()
   const imageTakes = createImageTakes({
     generator: imageGenerator,
     upscaler: imageUpscaler,
+    upscalerDir,
     health: imageHealth,
-    checker: takeChecker,
+    checker,
   })
   const imageFineTunes = createImageFineTunes({
     generator: imageGenerator,
     takes: imageTakes,
     upscaler: imageUpscaler,
   })
-  const musicGenerator = music ?? sharedMusic(projectFile)
-  const effectGenerator = effects ?? sharedEffects(musicGenerator)
+  const musicGenerator = music ?? noMusic()
+  const effectGenerator = effects ?? noEffects()
   const effectHealth = createEffectHealth()
-  const effectMatcher =
-    matcher === null
-      ? undefined
-      : (matcher ??
-        (process.env.CONTENT_STUDIO_FAKE_EFFECTS === '1'
-          ? createFakeMatcher(800)
-          : sharedMatcher()))
   const effectTakes = createEffectTakes({
     generator: effectGenerator,
     health: effectHealth,
-    matcher: effectMatcher,
+    matcher,
     ...(encode ? { encode } : {}),
   })
-  const musicMeter =
-    meter === null
-      ? undefined
-      : (meter ??
-        (process.env.CONTENT_STUDIO_FAKE_MUSIC === '1' ? createFakeMeter(1500) : sharedMeter()))
   const musicTakes = createMusicTakes({
     generator: musicGenerator,
-    meter: musicMeter,
+    meter,
     ...(encode ? { encode } : {}),
     // A paid take is a row of the spending record (its version 2).
     spent: async (file, take) => {
@@ -752,17 +647,14 @@ export function createContext({
     return Response.json(view, { status: view.ok ? 200 : 409 })
   }
 
-  /** The take checker: the one given (tests), else the process's one Whisper worker. */
+  /** The take checker of recordings; null when the studio was given none. */
   async function transcriberFor(): Promise<Transcriber | null> {
-    return transcriber !== undefined ? transcriber : onGpu(sharedWhisper())
+    return transcriber ?? null
   }
 
-  /** The voice check of this project: the one printer given (tests), else the process's worker; none when null. */
+  /** The voice check of this project; none when the studio was given no voice printer. */
   function voiceCheckFor(): VoiceCheck | null {
-    // Without a take checker (tests) there is no voice worker either, unless one is given.
-    const printer =
-      voicePrinter !== undefined ? voicePrinter : transcriber === null ? null : sharedVoice()
-    return printer ? createVoiceCheck(projectFile, printer) : null
+    return voicePrinter ? createVoiceCheck(projectFile, voicePrinter) : null
   }
 
   /** What generating a part (or one speaker in it) would do, or why it can't be planned. */
@@ -991,9 +883,10 @@ export function createContext({
     holdCredits,
     imageFineTunes,
     imageGenerator,
-    takeChecker,
-    musicMeter,
-    effectMatcher,
+    takeChecker: checker,
+    musicMeter: meter,
+    effectMatcher: matcher,
+    folders,
     imageHealth,
     imagePatches,
     imageTakes,

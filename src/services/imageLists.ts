@@ -44,7 +44,7 @@ import { gameFilePath } from './musicLists'
 import { readThroughRecuts } from './recuts'
 import type { LookSize } from '../core/imageLook'
 import { upscaleFactor, type UpscaleFactor } from '../core/upscale'
-import { missingUpscaler, UPSCALER_DIR } from './upscaler'
+import { missingUpscaler } from './upscaler'
 import { lostFromGame, lostPicture, patchEngineId, shownNow } from './imagePatchGame'
 import { readWithMarks } from './takeEngine'
 
@@ -397,7 +397,7 @@ export async function readImages(
   root: string,
   project: Project,
   problems: Problem[],
-  upscalerDir: string = UPSCALER_DIR,
+  upscalerDir?: string,
   /** An entry about to be written to the lock: the images read as they will once it is there. */
   publishing?: { id: string; entry: ChosenEntry },
   /** Told before each act's images are read, with the acts read so far. */
@@ -453,7 +453,7 @@ async function summaryNow(
   root: string,
   project: Project,
   problems: Problem[],
-  upscalerDir: string,
+  upscalerDir: string | undefined,
   recuts: ReadonlyMap<string, number>,
   publishing: { id: string; entry: ChosenEntry } | undefined,
   onAct: (done: number) => void,

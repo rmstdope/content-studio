@@ -108,7 +108,6 @@ export function startStudio(
     fish,
     encode,
     elevenlabs: fakeEleven({}, { account: ACCOUNT }).client,
-    transcriber: null,
     music: createFakeMusic(0),
     effects: createFakeEffects(0),
     images: createFakeImages(0),
@@ -116,7 +115,6 @@ export function startStudio(
     checker: createFakeChecker(),
     meter: createFakeMeter(),
     // No matching model: effect takes are made as asked, and no test depends on this computer's downloads.
-    matcher: null,
     sceneRender: async () => silence,
     ...fakes,
   }

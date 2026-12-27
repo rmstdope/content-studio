@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'bun:test'
+import { homedir } from 'node:os'
+import { thisComputersFolders } from './modelFolders'
 import { createSerial } from './serial'
-import { createRealEsrganUpscaler, missingUpscaler, UPSCALER_DIR } from './upscaler'
+import { createRealEsrganUpscaler, missingUpscaler } from './upscaler'
+
+const folders = thisComputersFolders(process.env, homedir())
 
 // Live: upscales one small picture with each weight file through the real worker, which installs
 // torch the first time. Opt in with CONTENT_STUDIO_LIVE_UPSCALE=1; the weights are read from
 // ~/.cache/realesrgan, or from CONTENT_STUDIO_LIVE_UPSCALE_DIR.
-const dir = process.env.CONTENT_STUDIO_LIVE_UPSCALE_DIR ?? UPSCALER_DIR
+const dir = process.env.CONTENT_STUDIO_LIVE_UPSCALE_DIR ?? folders.upscaler
 const live =
   process.env.CONTENT_STUDIO_LIVE_UPSCALE === '1' &&
   Bun.which('uv') !== null &&

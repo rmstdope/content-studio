@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, rm, writeFile } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { lookKeySize, type LookSize } from '../core/imageLook'
 import { sameShape, type Pixels } from '../core/imagePixels'
@@ -26,16 +26,13 @@ export interface Upscaler {
   upscale(picture: Pixels, factor: UpscaleFactor, size: LookSize): Promise<Pixels>
 }
 
-/** The folder of the upscaler's weights (`UPSCALER_HOME`); no setting moves it. */
-export const UPSCALER_DIR = join(homedir(), '.cache', 'realesrgan')
-
 /** The worker script, run with uv (which installs torch and spandrel the first time). */
 export const UPSCALE_WORKER = join(import.meta.dir, '../../worker/upscale.py')
 
 /** Why the factor's weights cannot be used from `dir`, or null when they are there. */
-export function missingUpscaler(dir: string, factor: UpscaleFactor): string | null {
+export function missingUpscaler(dir: string | undefined, factor: UpscaleFactor): string | null {
   const { file } = UPSCALER_WEIGHTS[factor]
-  if (existsSync(join(dir, file))) return null
+  if (dir !== undefined && existsSync(join(dir, file))) return null
   // The command is here as well as on Setup: a take made at an earlier size may need other weights
   // than those the project's take size asks for, which are all Setup names.
   return `The upscaler is not on this computer: ${file} is missing from ${UPSCALER_HOME}; download it with ${weightsCommand(factor)}, then try again.`
@@ -67,7 +64,7 @@ export function gameStanding({
   key,
   size,
   game,
-  dir = UPSCALER_DIR,
+  dir,
 }: {
   bringing: boolean
   /** A Bring all run has still to bring the take's image. */
@@ -122,7 +119,7 @@ const KEPT = 2
 export function createRealEsrganUpscaler({
   command = ['uv', 'run', '--quiet', '--script', UPSCALE_WORKER],
   timeoutMs = 30 * 60_000,
-  dir = UPSCALER_DIR,
+  dir,
   queue = gpuQueue(),
   hasUv = () => Bun.which('uv') !== null,
 }: {
@@ -149,7 +146,7 @@ export function createRealEsrganUpscaler({
     try {
       await writeFile(input, toRgb(picture))
       await worker.request({
-        weights: join(dir, UPSCALER_WEIGHTS[factor].file),
+        weights: join(dir!, UPSCALER_WEIGHTS[factor].file),
         input,
         width: picture.width,
         height: picture.height,
@@ -215,13 +212,13 @@ function fromRgb(bytes: Uint8Array, { width, height }: LookSize): Pixels {
 }
 
 /**
- * The process's one upscaler, kept across `--dev` reloads like the music generators; an image take
- * frees its memory, and it starts again on the next picture.
+ * The process's one upscaler, with its weights in `dir`, kept across `--dev` reloads like the music
+ * generators; an image take frees its memory, and it starts again on the next picture.
  */
-export function sharedUpscaler(): Upscaler {
+export function sharedUpscaler(dir: string): Upscaler {
   const state = globalThis as { contentStudioUpscaler?: Upscaler }
   if (!state.contentStudioUpscaler) {
-    const upscaler = createRealEsrganUpscaler()
+    const upscaler = createRealEsrganUpscaler({ dir })
     onGpuFree(() => upscaler.close())
     state.contentStudioUpscaler = upscaler
   }

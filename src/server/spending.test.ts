@@ -40,13 +40,10 @@ describe('server, the spending record', () => {
     },
   }
   const server = startServer({
-    meter: null,
-    matcher: null,
     projectFile,
     port: 0,
     fish: account,
     encode,
-    transcriber: null,
   })
   afterAll(() => server.stop(true))
   const at = (path: string) => new URL(path, server.url)
@@ -147,13 +144,10 @@ describe('server, the spending record', () => {
 
   it('keeps the record across a restart of the studio', async () => {
     const again = startServer({
-      meter: null,
-      matcher: null,
       projectFile,
       port: 0,
       fish: account,
       encode,
-      transcriber: null,
     })
     try {
       const body = await (await fetch(new URL('/api/spending', again.url))).json()
@@ -180,13 +174,10 @@ describe('server, the spending record', () => {
       'tts/act1/script.json': script,
     })
     const free = startServer({
-      meter: null,
-      matcher: null,
       projectFile: join(freeRepo, 'content-studio.json'),
       port: 0,
       fish: account,
       encode,
-      transcriber: null,
     })
     try {
       const o = { origin: free.url.origin, 'content-type': 'application/json' }

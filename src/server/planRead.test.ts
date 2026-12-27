@@ -8,11 +8,8 @@ import { startServer } from './index'
 const root = mkdtempSync(join(tmpdir(), 'content-studio-test-'))
 cpSync(join(import.meta.dir, '../../test/fixtures/sample'), root, { recursive: true })
 const server = startServer({
-  meter: null,
-  matcher: null,
   projectFile: join(root, 'content-studio.json'),
   port: 0,
-  transcriber: null,
   elevenlabs: null,
   // With a voice check, planning also looks up who has a cast voice's take, reading every folder.
   voicePrinter: { print: async () => [], close: () => {} },
