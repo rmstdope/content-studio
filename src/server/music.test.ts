@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { readWav, writeWav } from '../core/wav'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { startServer } from './index'
-import { encode, fish, startBase } from './test-support'
+import { encode, fish, gate, startBase } from './test-support'
 
 const { root } = startBase()
 
@@ -213,6 +213,8 @@ describe('server, a track’s takes', () => {
   })
   let ready: { ok: true } | { ok: false; message: string; fix: string } = { ok: true }
   const made: string[] = []
+  /** What a take waits for before it is made: nothing, unless a test holds the generator. */
+  let held = Promise.resolve()
   const studio = startServer({
     projectFile: join(musicRoot, 'content-studio.json'),
     port: 0,
@@ -223,6 +225,7 @@ describe('server, a track’s takes', () => {
       installed: () => true,
       async generate(request) {
         made.push(request.brief)
+        await held
         const samples = new Int16Array(request.seconds * 1000).fill(4000)
         const format = { channels: 1, sampleRate: 1000, bitsPerSample: 16 }
         return {
@@ -337,12 +340,16 @@ describe('server, a track’s takes', () => {
     expect(await (await stop()).json()).toEqual({ ok: true, stopped: 0 })
     const making = new URL('/api/music/making', studio.url)
     expect(await (await fetch(making)).json()).toEqual({})
+    // Held, so the takes are still making when they are asked about, however slow the machine.
+    const hold = gate()
+    held = hold.opened
     await make({ count: 2 })
     const summary = await (await fetch(making)).json()
     expect(summary.hall.takes).toBeGreaterThan(0)
     expect(summary.hall.left).toBeGreaterThan(0)
     // Leave nothing making, or the next test's make-all finds the track busy and makes nothing.
     await stop()
+    hold.open()
     for (let i = 0; i < 200 && Object.keys(await (await fetch(making)).json()).length; i++) {
       await new Promise((resolve) => setTimeout(resolve, 10))
     }
