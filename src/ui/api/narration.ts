@@ -1,4 +1,5 @@
 import type { AuditionSession } from '../../core/audition'
+import { refetchIfFailed } from '../windowFocus'
 import { OpeningFailed, readOpening, readProject } from './openingProject'
 import { useClearedStoppedLines } from '../studioStopped'
 import type { FreedResult } from '../../services/elevenVoices'
@@ -407,7 +408,7 @@ export function useCharacterVoice(
       const data = query.state.data
       return data?.ok && !isAbout(data, voiceId) ? 0 : 10 * 60 * 1000
     },
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: refetchIfFailed,
   })
 }
 
@@ -430,7 +431,7 @@ export function useOtherVoiceTitles(
           inLanguage(`/api/characters/${encodeURIComponent(characterId)}/voice`, language),
         ),
       staleTime: 10 * 60 * 1000,
-      refetchOnWindowFocus: false,
+      refetchOnWindowFocus: refetchIfFailed,
     })),
     combine: (results) =>
       Object.fromEntries(voices.map((v, i) => [v.id, voiceTitleOf(results[i]?.data, v.id)])),
@@ -1534,7 +1535,7 @@ export function useSetup(fresh = false) {
     queryKey: ['setup'],
     queryFn: () => getJson<SetupResult>('/api/setup'),
     staleTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: refetchIfFailed,
     refetchOnMount: fresh ? 'always' : true,
   })
 }

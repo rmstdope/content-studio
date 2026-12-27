@@ -3,6 +3,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { retryRead } from './api/openingProject'
 import { App } from './App'
+import { countWindowFocus } from './windowFocus'
+
+countWindowFocus()
 
 const queryClient = new QueryClient({
   defaultOptions: {
