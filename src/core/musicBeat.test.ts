@@ -41,15 +41,28 @@ const offBar = (seconds: number, bar: number) =>
   Math.abs(seconds / bar - Math.round(seconds / bar)) * bar
 
 describe('loopWindow on a beat', () => {
+  test('prefers a level seam off the beat to a lurching one on it', () => {
+    // Clicks, quiet until 12 s, then from 30 s noise as loud with no beat: the only windows on the
+    // beat are the ones inside the clicks, which open in the quiet.
+    let seed = 7
+    const take = make(48, (t) => {
+      seed = (seed * 1103515245 + 12345) % 2147483648
+      if (t >= 30) return (seed / 2147483648 - 0.5) * 6200
+      const into = t % 0.5
+      if (into > 0.06) return 0
+      const accent = Math.floor(t / 0.5) % 4 === 0 ? 20000 : 9000
+      return (t < 12 ? 0.3 : 1) * accent * Math.sin(2 * Math.PI * 800 * into) * (1 - into / 0.06)
+    })
+    expect(loopWindow(take, 20, 4, 120)!.start / RATE).toBeGreaterThanOrEqual(14)
+  })
+
   test('of equal windows takes the length nearest the one asked', () => {
-    // A tone whose level ripples often enough to pass for a beat.
-    const rate = 1000
-    const samples = new Int16Array(65 * rate)
-    samples.forEach((_, i) => (samples[i] = Math.round(8000 * Math.sin(i / 20))))
-    const format = { channels: 1, sampleRate: rate, bitsPerSample: 16 }
-    const take = { format, data: new Uint8Array(samples.buffer) }
-    const window = loopWindow(take, 30, 4, 90, 20)!
-    expect(Math.abs(window.length / rate - 30)).toBeLessThan(0.05)
+    // Every beat alike, so any whole number of beats runs into the start as well as any other.
+    const take = make(48, (t) => {
+      const into = (Math.round(t * RATE) % (RATE / 2)) / RATE
+      return into > 0.06 ? 0 : 12000 * Math.sin(2 * Math.PI * 800 * into) * (1 - into / 0.06)
+    })
+    expect(loopWindow(take, 20, 4, 120)!.length / RATE).toBeCloseTo(20, 2)
   })
 
   test('is a whole number of bars of the take, not of the brief, and starts on a bar line', () => {
@@ -88,6 +101,15 @@ describe('loopWindow on a beat', () => {
 })
 
 describe('loopWindow without a beat', () => {
+  test('passes over a window whose two blended stretches cancel', () => {
+    const take = noise(60)
+    const samples = new Int16Array(take.data.slice().buffer)
+    // What is blended at the end of the loop from 20 s is what comes before 20 s, upside down.
+    for (let i = 0; i < 4 * RATE; i++) samples[36 * RATE + i] = -samples[16 * RATE + i]!
+    const cancelling = { ...take, data: new Uint8Array(samples.buffer) }
+    expect(loopWindow(cancelling, 20, 4, null, 20)!.start).not.toBe(20 * RATE)
+  })
+
   test('chooses the start by loudness and keeps the length asked', () => {
     const window = loopWindow(
       noise(40, (t) => (t < 6 ? 0.2 : 1)),
