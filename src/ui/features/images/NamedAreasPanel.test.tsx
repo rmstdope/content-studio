@@ -1063,15 +1063,15 @@ describe('the point of a box', () => {
 
   it('shows the full point at the centre of the selected box and small dots on the others', async () => {
     const { host } = await setup()
-    expect(dotOf(host, 'a')!.classList.contains('small')).toBe(false)
+    expect(dotOf(host, 'a')!.classList.contains('point-small')).toBe(false)
     expect(at(dotOf(host, 'a')!)).toEqual([50, 50])
-    expect(dotOf(host, 'b')!.classList.contains('small')).toBe(true)
+    expect(dotOf(host, 'b')!.classList.contains('point-small')).toBe(true)
     expect(host.querySelector('.named-area-point-centre')).toBeNull()
   })
 
   it('shows small dots on every box while none is selected, and none on a box being drawn', async () => {
     const { host, stage } = await render([placedAt('a', box), area('b')])
-    expect(dots(host).map((d) => d.classList.contains('small'))).toEqual([true])
+    expect(dots(host).map((d) => d.classList.contains('point-small'))).toEqual([true])
     await act(async () => mainOf(host, 1).click())
     await pointer(stage!, 'pointerdown', 10, 10)
     await pointer(stage!, 'pointermove', 60, 60)
@@ -1080,11 +1080,11 @@ describe('the point of a box', () => {
 
   it('draws the selected point small when the box is under 40 screen pixels each way', async () => {
     const wide = await setup({ x: 100, y: 50, width: 39, height: 40 })
-    expect(dotOf(wide.host, 'a')!.classList.contains('small')).toBe(true)
+    expect(dotOf(wide.host, 'a')!.classList.contains('point-small')).toBe(true)
     const tall = await setup({ x: 100, y: 50, width: 60, height: 39 })
-    expect(dotOf(tall.host, 'a')!.classList.contains('small')).toBe(true)
+    expect(dotOf(tall.host, 'a')!.classList.contains('point-small')).toBe(true)
     const ok = await setup({ x: 100, y: 50, width: 40, height: 40 })
-    expect(dotOf(ok.host, 'a')!.classList.contains('small')).toBe(false)
+    expect(dotOf(ok.host, 'a')!.classList.contains('point-small')).toBe(false)
   })
 
   it('moves by a drag on the point, saved at the drop, and shows Centre the point', async () => {
@@ -1220,12 +1220,12 @@ describe('the point of a box', () => {
 
   it('draws the point small when the window narrows under a selected box', async () => {
     const { host, stage } = await setup()
-    expect(dotOf(host, 'a')!.classList.contains('small')).toBe(false)
+    expect(dotOf(host, 'a')!.classList.contains('point-small')).toBe(false)
     stage!.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 62 }) as DOMRect
     await act(async () => {
       window.dispatchEvent(new Event('resize'))
     })
-    expect(dotOf(host, 'a')!.classList.contains('small')).toBe(true)
+    expect(dotOf(host, 'a')!.classList.contains('point-small')).toBe(true)
   })
 
   it('goes back to where it was and names the area when saving fails', async () => {
@@ -1676,7 +1676,7 @@ describe('the Named areas tab’s picture in full screen (as-zz1t)', () => {
     )
     expect(overlay.querySelectorAll('.area-point')).toHaveLength(1)
     // The selected area's point is full size there, as on the tab.
-    expect(overlay.querySelector('.area-point')!.classList.contains('small')).toBe(false)
+    expect(overlay.querySelector('.area-point')!.classList.contains('point-small')).toBe(false)
     expect(overlay.querySelector('.handle')).toBeNull()
     expect(screen.name()).toBe('Take 2')
     for (const name of ['ArrowLeft', 'ArrowRight', 'Delete', 's']) await screen.key(name)
