@@ -118,8 +118,8 @@ function barPeak(flux: Float64Array, bar: number): number {
  * The lag, in steps, of the take's beat; null when none is steady. A steady peak at the brief's own
  * tempo `bpm`, also outside the range looked at, is the beat though another matches better (beats
  * and a half line up often, and a loop cut to their bars stumbles, as-0898), when it matches well
- * enough and either its bars are whole bars of that other beat too or the take repeats at least as
- * well a bar of it on as a bar of the other. Else `bpm` only chooses among near-equal peaks, folded.
+ * enough and either it and that other beat are whole beats of one another or the take repeats at
+ * least as well a bar of it on as a bar of the other. Else `bpm` only chooses among near-equal peaks, folded.
  */
 function beatLag(flux: Float64Array, bpm: number | null): number | null {
   const minLag = Math.max(1, Math.floor(60 / MAX_BPM / HOP_SECONDS))
@@ -157,8 +157,9 @@ function beatLag(flux: Float64Array, bpm: number | null): number | null {
   if (!own.length || strongest(own) < Math.max(STEADY, best * BRIEF_SHARE)) return other
   const lag = nearest(near(own), [1])
   if (other === null) return lag
-  const times = Math.round(lag / other)
-  const whole = times >= 1 && Math.abs(lag / other - times) <= TEMPO_TOLERANCE * times
+  // Whole beats of one another: the bar cannot tell which is the beat, so the brief does.
+  const ratio = Math.max(lag, other) / Math.min(lag, other)
+  const whole = Math.abs(ratio - Math.round(ratio)) <= TEMPO_TOLERANCE * Math.round(ratio)
   const bar = (beat: number) => selfMatch(flux, barPeak(flux, beat * BEATS_PER_BAR))
   return whole || bar(lag) >= bar(other) ? lag : other
 }
@@ -306,10 +307,9 @@ export interface LoopWindow {
  * the one nearest the asked length, then the earliest, so the same take always gives the same loop.
  * A window where the take is at its own level both after the start and before it comes before one
  * where it is not, as in a quiet intro or a breakdown, however well that one matches. With a steady
- * beat (`beatLag`, which `bpm`, the
- * brief's, guides) the start is on a bar
- * line of the take and the length whole bars within half a bar of the asked one. Without one the
- * length is as asked. Either is a length `loopFrames` keeps. Null when no window fits.
+ * beat (`beatLag`, which the brief's `bpm` guides) the start is on a bar line of the take and the
+ * length whole bars within half a bar of the asked one. Without one the length is as asked. Either
+ * is a length `loopFrames` keeps. Null when no window fits.
  */
 export function loopWindow(
   wav: Wav,

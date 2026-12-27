@@ -143,7 +143,6 @@ describe('loopWindow on a beat', () => {
   test.each([
     { own: 150, brief: 100, asked: 22 },
     { own: 150, brief: 100, asked: 26 },
-    { own: 80, brief: 160, asked: 20 },
   ])(
     'keeps a take at $own bpm on its own bars, briefed at $brief, $asked s asked',
     ({ own, brief, asked }) => {
@@ -155,6 +154,28 @@ describe('loopWindow on a beat', () => {
       ])
       const window = loopWindow(take, asked, 4, brief)!
       expect(offBar(window.length / RATE, 240 / own)).toBeLessThan(0.04)
+    },
+  )
+
+  test.each([130, 140, 170, 180])(
+    'is within half a bar of the length asked at the brief’s %i bpm, a fill every other bar',
+    (bpm) => {
+      // Eighths, over two bars: every two beats match better than one, and two bars than one.
+      const bars = [14000, 3000, 8000, 3000]
+      const hits = [...bars, ...bars, ...bars, 9000, 9000, 8000, 6000]
+      const eighth = 30 / bpm
+      const take = make(60, (t) => {
+        const n = Math.floor(t / eighth)
+        const into = t - n * eighth
+        if (into > 0.06) return 0
+        return hits[n % hits.length]! * Math.sin(2 * Math.PI * 800 * into) * (1 - into / 0.06)
+      })
+      const bar = 240 / bpm
+      for (let asked = 20; asked <= 26; asked++) {
+        const seconds = loopWindow(take, asked, 4, bpm)!.length / RATE
+        expect(offBar(seconds, bar)).toBeLessThan(0.04)
+        expect(Math.abs(seconds - asked)).toBeLessThanOrEqual(bar / 2 + 0.045)
+      }
     },
   )
 
