@@ -28,6 +28,9 @@ export const CLIP_SHARE = 0.001
 /** A seam whose two crossfaded parts differ by more than this many decibels is rough. */
 export const SEAM_DB = 6
 
+/** A loop whose last quarter differs from its first by more than this many decibels is marked. */
+export const ARC_DB = 6
+
 /** A sample at or beyond this (of 32768) counts as clipped. */
 const FULL_SCALE = 32700
 
@@ -60,6 +63,11 @@ export const MeasureSchema = z.object({
   clipShare: z.number(),
   /** How much louder a loop's last seconds (the crossfade) are than those before them, in decibels. */
   seamDb: z.number().nullable(),
+  /**
+   * How much louder a loop's last quarter is than its first, in decibels (`arcDbOf`); null for a
+   * stinger, absent on a take measured before this was.
+   */
+  arcDb: z.number().nullable().optional(),
   brief: MeasureBriefSchema,
 })
 
@@ -67,7 +75,7 @@ export const MeasureSchema = z.object({
 export type Measure = z.infer<typeof MeasureSchema>
 
 /** A kind of miss, in the order chips and the facts line list them. */
-export type Miss = 'tempo' | 'key' | 'voice' | 'ends' | 'clips' | 'seam'
+export type Miss = 'tempo' | 'key' | 'voice' | 'ends' | 'clips' | 'seam' | 'arc'
 
 const NAMES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 
@@ -118,7 +126,7 @@ function keyFits(
 }
 
 /**
- * What differs from its own brief in a measure, in the order tempo, key, voice, ends, clips, seam:
+ * What differs from its own brief in a measure, in the order tempo, key, voice, ends, clips, seam, arc:
  * what the facts line writes against the brief. `marksOf` says which of them mark the take.
  */
 export function judge(measure: Measure): Miss[] {
@@ -144,6 +152,7 @@ export function judge(measure: Measure): Miss[] {
   if (brief.kind === 'loop' && measure.seamDb !== null && Math.abs(measure.seamDb) > SEAM_DB) {
     misses.push('seam')
   }
+  if (brief.kind === 'loop' && Math.abs(measure.arcDb ?? 0) > ARC_DB) misses.push('arc')
   return misses
 }
 
@@ -186,8 +195,15 @@ export function factsLine(measure: Measure): string {
   if (brief.kind === 'loop' && measure.seamDb !== null) {
     parts.push(misses.has('seam') ? 'rough seam' : 'smooth seam')
   }
+  if (brief.kind === 'loop' && typeof measure.arcDb === 'number') {
+    const change = `${Math.round(Math.abs(measure.arcDb))} dB ${howItEnds(measure.arcDb)}`
+    parts.push(misses.has('arc') ? `ends ${change} than it starts` : 'even loudness')
+  }
   return parts.join(' · ')
 }
+
+/** Which way a loop's last quarter differs from its first. */
+const howItEnds = (arcDb: number) => (arcDb > 0 ? 'louder' : 'quieter')
 
 /** The chip for a miss: the measured value where there is one. */
 function chipOf(miss: Miss, measure: Measure): string {
@@ -204,6 +220,8 @@ function chipOf(miss: Miss, measure: Measure): string {
       return 'clips'
     case 'seam':
       return 'rough seam'
+    case 'arc':
+      return `ends ${howItEnds(measure.arcDb!)}`
   }
 }
 
@@ -291,10 +309,30 @@ function rms(samples: Int16Array, from: number, to: number): number {
   return Math.sqrt(sum / Math.max(1, to - from))
 }
 
+/** How much louder `loud` is than `quiet`, both RMS, in decibels within ±60; 0 for two silences. */
+function decibels(loud: number, quiet: number): number {
+  if (loud === 0 && quiet === 0) return 0
+  return Math.max(-60, Math.min(60, 20 * Math.log10(Math.max(loud, 1) / Math.max(quiet, 1))))
+}
+
+/**
+ * How much louder the last quarter of a loop as shaped is than its first quarter, all channels
+ * together, in decibels: the jump heard each time it comes round after building or falling. Null
+ * for a sound too short to have quarters.
+ */
+export function arcDbOf(wav: Wav): number | null {
+  if (wav.format.bitsPerSample !== 16) throw new Error('only 16-bit audio can be measured')
+  const samples = samplesOf(wav)
+  const { channels } = wav.format
+  const quarter = Math.floor(samples.length / channels / 4) * channels
+  if (!quarter) return null
+  return decibels(rms(samples, samples.length - quarter, samples.length), rms(samples, 0, quarter))
+}
+
 /**
  * What can be told of a take from its sound alone, with no library: where the last sound ends, the
- * share of clipped samples and, for a loop, how much louder its last `blendSeconds` are than the
- * `blendSeconds` before them. The stored loop ends with the take running on crossfaded into what
+ * share of clipped samples and, for a loop, how it ends against how it starts (`arcDbOf`) and how
+ * much louder its last `blendSeconds` are than the `blendSeconds` before them. The stored loop ends with the take running on crossfaded into what
  * leads up to its start, so a blend that is far louder or quieter than what runs into it (a tail
  * that faded out, or went quiet) is a seam the ear catches as the loop comes round. A loop shorter
  * than twice that has no seam figure.
@@ -302,7 +340,7 @@ function rms(samples: Int16Array, from: number, to: number): number {
 export function measureWav(
   wav: Wav,
   { kind, blendSeconds }: { kind: 'loop' | 'stinger'; blendSeconds: number },
-): { endsAt: number; clipShare: number; seamDb: number | null } {
+): { endsAt: number; clipShare: number; seamDb: number | null; arcDb: number | null } {
   if (wav.format.bitsPerSample !== 16) throw new Error('only 16-bit audio can be measured')
   const { channels, sampleRate } = wav.format
   const samples = samplesOf(wav)
@@ -319,12 +357,14 @@ export function measureWav(
   if (kind === 'loop' && samples.length >= 2 * blend) {
     const mixed = rms(samples, samples.length - blend, samples.length)
     const runIn = rms(samples, samples.length - 2 * blend, samples.length - blend)
-    seamDb =
-      mixed === 0 && runIn === 0
-        ? 0
-        : Math.max(-60, Math.min(60, 20 * Math.log10(Math.max(mixed, 1) / Math.max(runIn, 1))))
+    seamDb = decibels(mixed, runIn)
   }
-  return { endsAt, clipShare: samples.length ? clipped / samples.length : 0, seamDb }
+  return {
+    endsAt,
+    clipShare: samples.length ? clipped / samples.length : 0,
+    seamDb,
+    arcDb: kind === 'loop' ? arcDbOf(wav) : null,
+  }
 }
 
 /** `measureWav` on the bytes of a WAV file. */

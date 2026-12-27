@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import {
+  arcDbOf,
   bestFitOrder,
   factsLine,
   judge,
@@ -280,5 +281,91 @@ describe('measureWav', () => {
   it('takes a quiet opening for no seam: the blend is at the end', () => {
     const w = wav(12, (t) => tone(t) * (t < 4 ? 0.05 : 1))
     expect(Math.abs(measureWav(w, { kind: 'loop', blendSeconds: 4 }).seamDb!)).toBeLessThan(3)
+  })
+})
+
+describe('arcDbOf', () => {
+  /** A tone whose amplitude at second `t` is `amplitude(t)`. */
+  const tone = (amplitude: (t: number) => number) =>
+    wav(40, (t) => amplitude(t) * Math.sin(2 * Math.PI * 440 * t))
+
+  it('says how much louder the last quarter of a rising take is than the first', () => {
+    const rising = tone((t) => (t < 10 ? 2000 : t < 30 ? 4000 : 8000))
+    expect(arcDbOf(rising)).toBeCloseTo(12.04, 1)
+    expect(measureWav(rising, { kind: 'loop', blendSeconds: 4 }).arcDb).toBeCloseTo(12.04, 1)
+  })
+
+  it('is negative for a take that ends quieter', () => {
+    expect(arcDbOf(tone((t) => (t < 10 ? 8000 : 2000)))).toBeCloseTo(-12.04, 1)
+  })
+
+  it('is nothing to speak of for a flat take, or a silent one', () => {
+    expect(arcDbOf(tone(() => 8000))).toBeCloseTo(0, 1)
+    expect(arcDbOf(tone(() => 0))).toBe(0)
+  })
+
+  it('compares the ends only, however the middle goes', () => {
+    expect(arcDbOf(tone((t) => (t >= 10 && t < 30 ? 30000 : 8000)))).toBeCloseTo(0, 1)
+  })
+
+  it('reads all channels together', () => {
+    const data = new Int16Array([1000, 1000, 0, 0, 0, 0, 2000, 2000])
+    const stereo = { format: { ...FORMAT, channels: 2 }, data: new Uint8Array(data.buffer) }
+    expect(arcDbOf(stereo)).toBeCloseTo(6.02, 1)
+  })
+
+  it('has no figure for a stinger, or a take too short to have quarters', () => {
+    const flat = tone(() => 8000)
+    expect(measureWav(flat, { kind: 'stinger', blendSeconds: 4 }).arcDb).toBeNull()
+    expect(arcDbOf(wav(3 / 8000, () => 8000))).toBeNull()
+  })
+})
+
+describe('a loop that ends louder or quieter than it starts', () => {
+  const louder: Measure = { ...fits, arcDb: 12.4 }
+
+  it('is marked beyond 6 dB either way, and not at 6', () => {
+    expect(judge({ ...fits, arcDb: 6 })).toEqual([])
+    expect(judge({ ...fits, arcDb: -6 })).toEqual([])
+    expect(judge({ ...fits, arcDb: 6.1 })).toEqual(['arc'])
+    expect(judge({ ...fits, arcDb: -6.1 })).toEqual(['arc'])
+  })
+
+  it('comes last, after the seam, and counts as one mark', () => {
+    expect(judge({ ...louder, seamDb: 9 })).toEqual(['seam', 'arc'])
+    expect(measureView({ measure: { ...louder, seamDb: 9 }, waved: false })).toMatchObject({
+      chips: ['rough seam', 'ends louder'],
+      fit: 2,
+    })
+  })
+
+  it('says which way, and by how many whole decibels, on the facts line', () => {
+    const lead = '85 bpm · D major · no voice · full length · no clipping · smooth seam · '
+    expect(factsLine(louder)).toBe(`${lead}ends 12 dB louder than it starts`)
+    expect(factsLine({ ...fits, arcDb: -10.6 })).toBe(`${lead}ends 11 dB quieter than it starts`)
+    expect(factsLine({ ...fits, arcDb: 1.8 })).toBe(`${lead}even loudness`)
+    expect(measureView({ measure: { ...fits, arcDb: -10.6 }, waved: false })).toMatchObject({
+      chips: ['ends quieter'],
+    })
+  })
+
+  it('keeps its line when waved away', () => {
+    expect(measureView({ measure: louder, waved: true })).toMatchObject({
+      chips: [],
+      fit: 0,
+      waved: true,
+      facts: expect.stringContaining('ends 12 dB louder than it starts'),
+    })
+  })
+
+  it('says nothing for a stinger, or a loop with no figure yet', () => {
+    const stinger: Measure = {
+      ...fits,
+      seamDb: null,
+      arcDb: null,
+      brief: { ...fits.brief, kind: 'stinger' },
+    }
+    expect(factsLine(stinger)).not.toContain('loudness')
+    expect(factsLine(fits)).toEndWith('smooth seam')
   })
 })
