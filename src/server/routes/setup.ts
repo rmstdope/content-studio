@@ -1,4 +1,3 @@
-import { dirname } from 'node:path'
 import { gitChanges } from '../../services/git'
 import {
   setElevenModel,
@@ -14,7 +13,7 @@ import { saveSetting, settingEffect } from '../../services/settingsEdit'
 import { setFishTier } from '../../services/fishTier'
 import { setTakeFade } from '../../services/takeFade'
 import { checkSetup } from '../../services/setup'
-import { openingEvents, readFailure } from '../../services/opening'
+import { openingEvents } from '../../services/opening'
 import { loadProject } from '../../services/workspace'
 import type { RouteContext } from '../context'
 import { FishTierBody, ModelsBody, SettingBody, TakeFadeBody, badBody, notFound } from '../shared'
@@ -81,15 +80,7 @@ export function setupRoutes(c: RouteContext) {
   } = c
   return {
     '/api/project': {
-      // A folder that cannot be read is said by name, for the open page to show.
-      GET: guard(async () => {
-        try {
-          return Response.json(await loadProject(projectFile, folders.upscaler))
-        } catch (error) {
-          console.error(error)
-          return Response.json({ error: readFailure(error, dirname(projectFile)) }, { status: 500 })
-        }
-      }),
+      GET: guard(async () => Response.json(await loadProject(projectFile, folders.upscaler))),
     },
     '/api/project/opening': {
       GET: guard(() => openingResponse(projectFile, folders.upscaler)),
