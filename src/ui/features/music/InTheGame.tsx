@@ -448,7 +448,7 @@ function Playback({
         </button>
         <Wave
           peaks={take.peaks}
-          seam={kind === 'loop' ? SEAM_SECONDS / take.seconds : undefined}
+          seam={kind === 'loop' ? Math.min(0.5, SEAM_SECONDS / take.seconds) : undefined}
           cut={cutShares(take)}
           position={playing ? wavePosition(take, player.position) : undefined}
           fades={take.fades ? { fades: take.fades, seconds: playedSeconds(take) } : undefined}

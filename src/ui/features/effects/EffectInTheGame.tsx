@@ -380,7 +380,11 @@ export function Playback({
         </button>
         <Wave
           peaks={take.peaks}
-          seam={take.loops ? effectSeamSeconds(take.seconds) / take.seconds : undefined}
+          seam={
+            take.loops && take.quietAt == null
+              ? effectSeamSeconds(take.seconds) / take.seconds
+              : undefined
+          }
           quiet={quiet}
           level={level}
           peak={take.peak}

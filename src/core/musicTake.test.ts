@@ -102,6 +102,17 @@ describe('shapeLoop', () => {
     expect(below[middle]).toBe(-32768)
   })
 
+  test('blends at most half of a loop shorter than twice the blend, so it still opens unblended', () => {
+    const out = samplesOf(
+      shapeLoop(
+        make(30, (t) => t * RATE),
+        2,
+      ),
+    )
+    expect(out.length).toBe(200)
+    expect(Array.from(out.subarray(0, 100))).toEqual(Array.from({ length: 100 }, (_, i) => 100 + i))
+  })
+
   test('refuses a take too short to close its loop', () => {
     expect(() =>
       shapeLoop(

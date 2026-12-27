@@ -795,6 +795,14 @@ describe('an effect that loops', () => {
     expect(block.querySelector('.wave .seam')).not.toBeNull()
   })
 
+  it('marks no seam on a loop that goes quiet, which has no blend', () => {
+    const { container } = render(
+      looping({ status: 'not-chosen' }),
+      view({ takes: [loopTake(1, { quietAt: 6.2 })] }),
+    )
+    expect(container.querySelector('.wave .seam')).toBeNull()
+  })
+
   it('shades the quiet part and says where the loop goes quiet, on the card and in the block', () => {
     const { container } = render(
       looping({ status: 'chosen', current: { kind: 'take', take: 2, exists: true } }),

@@ -69,7 +69,7 @@ export function loopFrames(frames: number): number {
 
 /**
  * A loop from a take generated `LOOP_EXTRA_SECONDS` longer. It is `seconds` long and starts
- * `blendSeconds` (`SEAM_SECONDS`) into the take, on the take's own material: nothing of a later
+ * `blendSeconds` (`SEAM_SECONDS`, at most half a short loop) into the take, on the take's own material: nothing of a later
  * part is blended over its opening, which a cold start would play first. Its last `blendSeconds`
  * crossfade (equal power) from the take running on into the stretch just before its start, so the
  * end runs into the beginning without a seam. Where the two sum past full scale the blend is held
@@ -87,7 +87,8 @@ export function shapeLoop(
   const samples = samplesOf(wav)
   const aligned = bpm === undefined ? null : alignedLoopCut(wav, seconds, blendSeconds, bpm)
   const cut = loopFrames(aligned ?? Math.round(seconds * sampleRate))
-  const blend = Math.round(blendSeconds * sampleRate)
+  // At most half the loop: a longer blend would cover its opening.
+  const blend = Math.min(Math.round(blendSeconds * sampleRate), Math.floor(cut / 2))
   if (samples.length / channels < cut + blend) {
     throw new Error(`the take is too short to make a loop of ${seconds} seconds`)
   }
