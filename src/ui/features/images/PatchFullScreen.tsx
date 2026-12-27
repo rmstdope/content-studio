@@ -7,7 +7,7 @@ import {
   type PatchArea,
   type PatchTakeView,
 } from '../../../core/imagePatches'
-import { type ImageRow, type PatchRow } from '../../../core/images'
+import type { ImageRow, PatchRow } from '../../../core/images'
 import { useChoosePatchTakeOfAny, useImageTakes, useMarkPatchTakeSeenOfAny } from '../../api'
 import { Confirm } from '../../components/Confirm'
 import { Overlay } from '../../components/Overlay'

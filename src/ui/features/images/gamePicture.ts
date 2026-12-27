@@ -16,13 +16,16 @@ export interface GameFacts {
   lookKey: string | null
   /** The take's number. */
   n: number
-  /** What the view says of the take's game version; absent while it says nothing. */
-  take?: Partial<Pick<ImageTakeView, 'look' | 'held' | 'edges'>>
+  /**
+   * What the view says of the take's game version; undefined while it says nothing. Never left
+   * out, so that a caller cannot forget it.
+   */
+  take: Partial<Pick<ImageTakeView, 'look' | 'held' | 'edges'>> | undefined
   /**
    * The image, for a picture of its own take: what is laid on it and its format change the
-   * picture. Absent for a patch's take, which is never lettered nor a JPEG.
+   * picture. Null for a patch's take, which is never lettered nor a JPEG.
    */
-  row?: Pick<ImageRow, 'laidOn' | 'looksOld' | 'gameFile' | 'place'>
+  row: Pick<ImageRow, 'laidOn' | 'looksOld' | 'gameFile' | 'place'> | null
   /** A page's own count that asks for the picture afresh. */
   again?: string | number
 }

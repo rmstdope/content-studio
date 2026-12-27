@@ -52,7 +52,7 @@ export function useGameLook(row: ImageRow, n: number | null) {
       `${base}/patches/${encodeURIComponent(id)}/takes/${m}`,
       m,
       work!.takes.find((t) => t.n === m),
-      { ...opts, lookKey: patches.lookKey, lookError: null },
+      { ...opts, lookKey: patches.lookKey, lookError: null, row: null },
     )
   }
 

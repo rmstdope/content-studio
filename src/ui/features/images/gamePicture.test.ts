@@ -36,6 +36,7 @@ const changes: [string, ImageRow, Facts][] = [
     take,
   ],
   ['the format', { ...row, gameFile: { file: 'a.jpg', exists: true } } as ImageRow, take],
+  ['the game’s picture falling behind the look', { ...row, looksOld: true }, take],
   ['the take', row, { ...take, n: 3 }],
   ['an old picture replaced', row, { ...take, look: 'old' }],
 ]
@@ -46,4 +47,23 @@ describe("a take's game picture's address (as-gexo)", () => {
       expect(page(of, t)).not.toBe(page(row, take))
     })
   }
+})
+
+describe('a page’s own count (as-gexo)', () => {
+  it('changes Make’s address with each choice saved', () => {
+    const at = (saved: number) => gameSource('inn', take as ImageTakeView, row, null, true, saved)
+    expect(at(1)).not.toBe(at(0))
+  })
+
+  it('changes the lists’ address when a picture is asked for afresh', () => {
+    const at = (epoch: number) =>
+      gameState('/api/t', 2, take, {
+        row,
+        lookKey: 'k',
+        lookError: null,
+        unreadable: new Set(),
+        epoch,
+      })
+    expect(at(1)).not.toEqual(at(0))
+  })
 })

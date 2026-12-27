@@ -25,7 +25,7 @@ export function otherShape(
  * Where take `n`'s game picture stands. `base` is the take's route (its picture is `<base>/game`),
  * `take` what the view says of it (undefined: it says nothing, so the picture is asked for and
  * loading it tells), `unreadable` the pictures that failed to load and `epoch` a count that makes
- * them asked for afresh. `row` is the image for its own take, absent for a patch's. The address is
+ * them asked for afresh. `row` is the image for its own take, null for a patch's. The address is
  * `gameAddress`'s.
  */
 export function gameState(
@@ -43,7 +43,8 @@ export function gameState(
     lookError: string | null
     unreadable: ReadonlySet<string>
     epoch: number
-    row?: ImageRow
+    /** Null for a patch's take. */
+    row: ImageRow | null
   },
 ): GameState {
   if (lookError !== null) return { kind: 'style', text: lookError }

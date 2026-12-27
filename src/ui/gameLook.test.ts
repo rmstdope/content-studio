@@ -6,6 +6,7 @@ const opts: Parameters<typeof gameState>[3] = {
   lookError: null,
   unreadable: new Set<string>(),
   epoch: 0,
+  row: null,
 }
 const state = (
   take: Parameters<typeof gameState>[2],
