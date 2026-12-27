@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { chmodSync, existsSync, mkdirSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { projectJson, tempRepo } from '../../test/helpers'
+import { canRefuseWrites, projectJson, refusingWrites, tempRepo } from '../../test/helpers'
 import { setImageAreaBox, setImageEffects } from './imageEdits'
 import { cutKey } from '../core/imageLook'
 import type { Pixels } from '../core/imagePixels'
@@ -769,6 +769,20 @@ describe('the patches of a take whose edges are kept or cut off', () => {
     expect(s.read(LOCK)).toBe(lock)
     expect(existsSync(join(s.root, TAKE_GAME))).toBe(false)
   })
+
+  it.skipIf(!canRefuseWrites)(
+    'are made again by the next lay on when one could not write the take’s board (as-6qbm)',
+    async () => {
+      const s = await waiting()
+      await refusingWrites(join(s.root, 'content-studio/cache/images'), async () => {
+        expect(await s.takes.layOn(s.file, { old: false })).toMatchObject({ ok: false })
+      })
+      expect(existsSync(join(s.root, TAKE_GAME))).toBe(false)
+      expect(await s.takes.layOn(s.file, { old: false })).toEqual({ ok: true, laid: 1 })
+      expect(s.bytes(IN_GAME).equals(await s.fresh())).toBe(true)
+      expect(JSON.parse(s.read(LOCK)).inn.inputs.look.edges).toBe('cut')
+    },
+  )
 
   it('are left alone by a lay on of a picture still in an old look (as-6qbm)', async () => {
     const s = await patched(true, undefined, { lettering })

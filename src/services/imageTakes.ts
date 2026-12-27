@@ -716,7 +716,8 @@ export function createImageTakes({
     } = {},
   ): Promise<{ ok: true; patchFailure: string | null } | { ok: false; message: string }> {
     const { id } = found
-    const inTheGame = found.row.chosen.known ? (found.row.chosen.take ?? undefined) : undefined
+    // Read in the board's turn: a take chosen while this one waited for it is the one in the game.
+    const inTheGame = (await lockNow(found, []))?.[id]?.take
     const key = found.row.look.key
     let patchFailure: string | null = null
     if (picture) await noteOnBoard(found, picture)
@@ -944,7 +945,9 @@ export function createImageTakes({
    * and cut): the patches and the listing read the cut from there. The caller holds the board's turn.
    */
   async function noteOnBoard(found: Found, { board, take }: Picture): Promise<void> {
-    const how = (of: ImageBoardTake | undefined) => JSON.stringify([of?.look, of?.trim, of?.edges])
+    // Keyed, so a take never looked at (no `trim`) differs from one with nothing to cut (`null`).
+    const how = (of: ImageBoardTake | undefined) =>
+      JSON.stringify({ look: of?.look, trim: of?.trim, edges: of?.edges })
     const stored = await readBoard(found)
     if ('ok' in stored) return
     if (how(stored.takes.find((t) => t.n === take.n)) === how(take)) return
@@ -1376,25 +1379,31 @@ export function createImageTakes({
       const take = board.takes.find((t) => t.n === lock?.[id]?.take)
       if (!take) return 'the chosen take is gone'
       const restore = await takeAsItIs(found, board, take)
-      let png = await readablePng(resolveInRoot(found.root, gameOf(id, take.n)))
-      if (!png) {
-        const key = found.row.look.key
-        if (!key) return found.row.look.error ?? "the game's look cannot be used"
-        await lookForRim(found.root, id, take)
-        const made = await renderGame(found, take.n, take).catch(
-          refusalAnswer('bringing the take to the look failed', (sentence) => `${sentence}.`),
+      // Whatever stops it, a write that is refused too, the take is put back.
+      try {
+        let png = await readablePng(resolveInRoot(found.root, gameOf(id, take.n)))
+        if (!png) {
+          const key = found.row.look.key
+          if (!key) return found.row.look.error ?? "the game's look cannot be used"
+          await lookForRim(found.root, id, take)
+          const made = await renderGame(found, take.n, take).catch(
+            refusalAnswer('bringing the take to the look failed', (sentence) => `${sentence}.`),
+          )
+          if ('ok' in made) return made.message
+          if ('error' in made) return made.error
+          png = made
+        }
+        const look = take.look
+        const answer = await publish(found, { png, board, take }, (previous) =>
+          previous?.take === take.n ? { ...previous, ...(look !== undefined && { look }) } : null,
         )
-        if ('ok' in made) return made.message
-        if ('error' in made) return made.error
-        png = made
+        if (answer.ok) return null
+        await restore()
+        return answer.message
+      } catch (error) {
+        await restore()
+        throw error
       }
-      const look = take.look
-      const answer = await publish(found, { png, board, take }, (previous) =>
-        previous?.take === take.n ? { ...previous, ...(look !== undefined && { look }) } : null,
-      )
-      if (answer.ok) return null
-      await restore()
-      return answer.message
     })
   }
 
