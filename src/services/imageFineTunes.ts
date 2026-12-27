@@ -1,11 +1,11 @@
 import { actStyleName } from '../core/title'
+import { lostTakeText, type ChosenLost } from '../core/chosenPicture'
 import { keyOnBase } from './wornTrim'
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import {
   beingPutText,
-  lostTakeText,
   PICTURE_CHANGED,
   FineTuneBoardSchema,
   type FineTune,
@@ -40,6 +40,7 @@ import { timeKeyOfEdit } from '../core/takeTimes'
 import { readResource, refusalAnswer, writeOrRefuse } from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import { IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
+import { chosenPicture } from './chosenPicture'
 import { carryImageAreas } from './imageEdits'
 import { editStep, queuedAnswer } from './imageEditStep'
 import {
@@ -55,7 +56,7 @@ import { downloadOf, type ImageGenerator } from './images'
 import { describeFailure, type ImageTakes } from './imageTakes'
 import { gameFilePath } from './musicLists'
 import { isSafeId } from './musicTakes'
-import { decodePng, encodePng, pngSize } from './png'
+import { decodePng, encodePng } from './png'
 import { createKeptReader } from './keptRead'
 import { createSerial, type Serial } from './serial'
 import { createTakeEngine, markTake, type BoardAccess, type TakeEntry } from './takeEngine'
@@ -289,19 +290,24 @@ export function createImageFineTunes({
     }
   }
 
-  /** The size of the picture in the game as `pictureOf` gives it, without decoding it; null when it cannot be read. */
-  async function pictureSize(image: Image): Promise<{ width: number; height: number } | null> {
+  /**
+   * The size of the picture in the game as `pictureOf` gives it, without decoding it; `size` is
+   * null when it cannot be read, with how the chosen take's picture is `lost` when it is that one.
+   */
+  async function pictureSize(
+    image: Image,
+  ): Promise<{ size: { width: number; height: number } | null; lost: ChosenLost | null }> {
+    if (image.inGame !== null) {
+      const { picture, lost } = await chosenPicture(image.root, image.id, image.inGame)
+      return picture ? { size: picture, lost: null } : { size: null, lost }
+    }
     try {
-      if (image.inGame !== null) {
-        const path = resolveInRoot(image.root, `${IMAGE_TAKES_DIR}/${image.id}/${image.inGame}.png`)
-        return pngSize(new Uint8Array(await Bun.file(path).slice(0, 33).arrayBuffer()))
-      }
       const own = image.row.gameFile
         ? await gameFilePath(image.root, image.row.gameFile.file)
         : null
-      return own ? takeSize(image.row, image.longSide) : null
+      return { size: own ? takeSize(image.row, image.longSide) : null, lost: null }
     } catch {
-      return null
+      return { size: null, lost: null }
     }
   }
 
@@ -512,7 +518,7 @@ export function createImageFineTunes({
       const elsewhere = read.entries
         .filter((e) => e.base !== image.base && e.state !== 'failed')
         .map((e) => e.n)
-      const picture = await pictureSize(image)
+      const { size: picture, lost } = await pictureSize(image)
       const figures = await takeFigures(projectFile)
       const problem = await makerProblem()
       const tunes: FineTuneView[] = []
@@ -538,7 +544,7 @@ export function createImageFineTunes({
       return {
         ok: true,
         picture: !picture
-          ? { kind: 'none', ...(image.inGame !== null && { lostTake: image.inGame }) }
+          ? { kind: 'none', ...(lost && { chosenLost: lost }) }
           : image.inGame !== null
             ? {
                 kind: 'take',

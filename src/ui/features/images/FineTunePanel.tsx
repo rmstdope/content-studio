@@ -1,4 +1,5 @@
 import { lookedCard, useFollowsLooked } from './useFollowsLooked'
+import { lostTakeText } from '../../../core/chosenPicture'
 import { fieldOwnsKeys, NOT_YET, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
 import { paintedEarlierOf } from '../../../core/imagePatches'
 import { usedEarlierButton, usedEarlierSentence } from '../../remakeText'
@@ -17,7 +18,6 @@ import {
   cameAlongLine,
   chooseNowQuestion,
   fineTuneHistory,
-  lostTakeText,
   shortened,
   type FineTuneFailedView,
   type FineTuneMakingView,
@@ -445,9 +445,9 @@ export function FineTunePanel({
       <section className="panel fine-tune" aria-label="Fine-tune the picture">
         <h2 className="sr-only">Fine-tune the picture</h2>
         <p className="muted">
-          {view.picture.lostTake === undefined
+          {view.picture.chosenLost === undefined
             ? "There's no picture to fine-tune yet. Make takes and choose one, then change it here."
-            : lostTakeText(view.picture.lostTake)}
+            : lostTakeText(view.picture.chosenLost.take)}
         </p>
       </section>
     )

@@ -84,6 +84,7 @@ import {
   readImageEdits,
   takeSizeOf,
 } from './imageLists'
+import { chosenPicture } from './chosenPicture'
 import { adoptImageAreas } from './imageEdits'
 import { createImageHealth, type ImageHealthStore } from './imageHealth'
 import { downloadOf, ImageToolError, makeImageTake, type ImageGenerator } from './images'
@@ -1455,8 +1456,17 @@ export function createImageTakes({
       const takes: ImageTakeView[] = []
       const checkerOff = !checker || checks.unavailable() !== null
       let inGame: number | null = null
+      const answer =
+        chosen === undefined ? null : await chosenPicture(found.root, id, chosen, board.takes)
+      // A lost picture gives way to the game's copy, or to saying the written file is gone too.
+      const lost =
+        answer?.lost && (Boolean(found.row.place?.gone) || (await clipOf(found)) !== null)
+          ? answer.lost
+          : null
       for (const take of board.takes) {
         if (!(await Bun.file(resolveInRoot(found.root, pictureOf(id, take.n))).exists())) continue
+        // A chosen picture that is no picture is lost like one that is gone, given a copy to show.
+        if (take.n === chosen && !answer?.picture && lost) continue
         if (chosen === take.n) inGame = take.n
         const rim = await rimOfTake(found.root, id, take, true)
         // The look the take's game version is expected to have: cut when its rim is cut.
@@ -1511,13 +1521,9 @@ export function createImageTakes({
       const failures = await health.read(projectFile)
       const mflux = await generator.ready()
       // A picture with a place of its own stays chosen when that file is gone too (as-8axp).
-      const lost =
-        chosen !== undefined &&
-        inGame === null &&
-        (Boolean(found.row.place?.gone) || (await clipOf(found)) !== null)
       return {
         ok: true,
-        ...(lost && { inGameWithoutTake: chosen }),
+        ...(lost && { chosenLost: lost }),
         generator: !mflux.ok
           ? mflux
           : models.some((m) => m.installed)

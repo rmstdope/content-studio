@@ -607,7 +607,7 @@ describe('the game’s look in the rows', () => {
       row({
         chosen: chosenAs(game),
         takeLooks: { [inn.id]: [take] },
-        chosenPicturesGone: { [inn.id]: how },
+        chosenLost: { [inn.id]: { why: how } },
       }).lookNotice?.needImageTake
     // a chosen take on the board is rendered whenever the image is brought
     expect(needed('gone', nowKey, other)).toHaveLength(1)

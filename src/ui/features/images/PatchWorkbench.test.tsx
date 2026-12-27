@@ -100,7 +100,6 @@ const view = (
   game: { width: 512, height: 288 },
   lookError: null,
   lookKey: 'k',
-  pictureGone: false,
   remake: { earlier: {}, press: null, failedModels: [] },
   maker: { ok: true },
   models: { 'qwen-edit': 'whole', klein: 'whole' },
@@ -307,7 +306,7 @@ describe('an open patch with nothing to patch on', () => {
 
   it('says the picture is missing', async () => {
     const { host } = await render([patchRow('a')], () =>
-      view([work('a')], { take: null, pictureGone: true }),
+      view([work('a')], { take: null, chosenLost: { take: 3, why: 'gone' } }),
     )
     await open(host)
     expect(text(host)).toContain(
@@ -1468,7 +1467,7 @@ describe('a patch tied to a named area', () => {
   it('says nothing of the area without a picture', async () => {
     const gone = await render(
       tied(),
-      () => view([work('a')], { take: null, pictureGone: true }),
+      () => view([work('a')], { take: null, chosenLost: { take: 3, why: 'gone' } }),
       undefined,
       {
         areas: [bucket],

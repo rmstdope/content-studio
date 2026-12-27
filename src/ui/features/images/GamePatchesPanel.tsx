@@ -393,7 +393,7 @@ export function GamePatchesPanel({
   const patch = row.patches.find((p) => p.id === openPick) ?? row.patches[0]!
   const openId = patch.id
   // Nothing is said until the patches are loaded, nor when the chosen picture or the lock cannot be read.
-  const pairs = view && !view.pictureGone && chosen.known ? overlappingPatches(row.patches) : []
+  const pairs = view && !view.chosenLost && chosen.known ? overlappingPatches(row.patches) : []
   const overlapsOf = (id: string) =>
     pairs.flatMap(([a, b]) => (a.id === id ? [b.title] : b.id === id ? [a.title] : []))
   const overlapLineOf = (id: string) => {

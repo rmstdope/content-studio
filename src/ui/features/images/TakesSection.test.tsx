@@ -313,7 +313,7 @@ describe('the Takes section’s empty states', () => {
   })
 
   it('the chosen take’s picture is gone: the left shows what the game has, not “No picture yet”', async () => {
-    const s = await show(view({ takes: [take(2)], inGameWithoutTake: 1 }), {
+    const s = await show(view({ takes: [take(2)], chosenLost: { take: 1, why: 'gone' } }), {
       chosenTake: 1,
       status: 'chosen',
       gameFile: { file: 'web/inn.png', exists: true },
@@ -329,7 +329,10 @@ describe('the Takes section’s empty states', () => {
   })
 
   it('says nothing of the game of a lost picture in a list of no act (as-pann)', async () => {
-    const s = await show(view({ inGameWithoutTake: 1 }), { chosenTake: 1, ownList: true })
+    const s = await show(view({ chosenLost: { take: 1, why: 'gone' } }), {
+      chosenTake: 1,
+      ownList: true,
+    })
     const side = s.container.querySelector('[data-side="left"]')!
     expect(side.textContent).toContain(
       'The studio has lost the picture of take 1. This is the written copy.',
@@ -338,7 +341,10 @@ describe('the Takes section’s empty states', () => {
   })
 
   it('the same of an image with no file of its own in the game', async () => {
-    const s = await show(view({ inGameWithoutTake: 1 }), { chosenTake: 1, status: 'chosen' })
+    const s = await show(view({ chosenLost: { take: 1, why: 'gone' } }), {
+      chosenTake: 1,
+      status: 'chosen',
+    })
     const side = s.container.querySelector('[data-side="left"]')!
     expect(side.textContent).not.toContain('No picture yet')
     expect(side.querySelector('img')?.getAttribute('src')).toBe('/api/images/inn/current?take=1')

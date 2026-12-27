@@ -1,3 +1,4 @@
+import type { ChosenLost } from './chosenPicture'
 import { listPieces, piecesText, type Change } from './whatChanged'
 import { z } from 'zod'
 import { EDIT_MODEL_IDS, type EditModelId, type ImageDownload } from './imageModels'
@@ -154,12 +155,8 @@ export interface FineTuneFailedView {
 export type FineTunePicture =
   | { kind: 'take'; n: number; width: number; height: number }
   | { kind: 'game'; width: number; height: number }
-  /** `lostTake` is the chosen take, when its picture is gone from the studio or cannot be read. */
-  | { kind: 'none'; lostTake?: number }
-
-/** Why there is nothing to fine-tune while the picture of the chosen take `n` is lost. */
-export const lostTakeText = (n: number) =>
-  `The studio has lost the picture of take ${n}, so it can’t be fine-tuned. In Make, choose another take or make new ones.`
+  /** `chosenLost` is set when the picture in the game is the chosen take's and that is lost. */
+  | { kind: 'none'; chosenLost?: ChosenLost }
 
 /** What the fine-tune panel of an image shows. */
 export interface FineTunesView {

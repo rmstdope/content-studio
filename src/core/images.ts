@@ -1,3 +1,4 @@
+import type { ChosenLost } from './chosenPicture'
 import type { Change } from './whatChanged'
 import { z } from 'zod'
 import { PatchLikeRefSchema, type PatchLikeRef } from './imagePatchLike'
@@ -1835,7 +1836,7 @@ export interface ImagesInput {
    * By image id: the images whose chosen take cannot be rendered again, its picture being `gone`,
    * or the take `unlisted` on the board (which matters only where the game's picture is old).
    */
-  chosenPicturesGone?: Record<string, 'gone' | 'unlisted'>
+  chosenLost?: Record<string, Pick<ChosenLost, 'why'>>
   /**
    * By image id, patch id, then take of the image: the take the patch's chosen take there was
    * really painted on, where a fine-tune changed the picture under it and that is unanswered.
@@ -2067,8 +2068,8 @@ export function summarizeImages(input: ImagesInput): {
     const pictureOld =
       key !== null && made !== undefined && (made.look ?? null) !== (chosenCut ? cutKeyNow : key)
     if (pictureOld) pictureIds.add(image.id)
-    const chosenGone = input.chosenPicturesGone?.[image.id]
-    if (stale.length && (chosenGone === 'gone' || (chosenGone === 'unlisted' && pictureOld))) {
+    const lostWhy = input.chosenLost?.[image.id]?.why
+    if (stale.length && (lostWhy === 'gone' || (lostWhy === 'unlisted' && pictureOld))) {
       unmadeIds.add(image.id)
     }
     // Takes the upscaler has not brought are not an old look: the look did not change (as-0rhu).
@@ -2090,7 +2091,7 @@ export function summarizeImages(input: ImagesInput): {
     // Nothing is offered for a chosen take whose pictures are not on this computer.
     // Nor while the listed size is another than the take's: Bring all settles that, patches,
     // areas and all.
-    const held = input.chosenPicturesGone?.[image.id] !== undefined || reasons.includes('the size')
+    const held = input.chosenLost?.[image.id] !== undefined || reasons.includes('the size')
     const laidOn: RowOverlay | undefined =
       ask || made?.laid || made?.unwritten
         ? {

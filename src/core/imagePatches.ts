@@ -1,4 +1,5 @@
 import { areaSpace } from './areaSpace'
+import type { ChosenLost } from './chosenPicture'
 import { NOT_KNOWN, type Chosen } from './lockRead'
 import type { TakeChange } from './imageSmallMark'
 import { z } from 'zod'
@@ -212,8 +213,8 @@ export interface ImagePatchesView {
   lookError: string | null
   /** What the game's versions are brought to now (`lookKey`); null when the style cannot be used. */
   lookKey: string | null
-  /** Whether a take is chosen but its picture is missing or cannot be read. */
-  pictureGone: boolean
+  /** The chosen take whose picture is lost, so nothing is painted on it. */
+  chosenLost?: ChosenLost
   /** Whether takes of patches can be made on this computer, and why not if they cannot. */
   maker: { ok: true } | { ok: false; message: string }
   /** How much of each edit model's download is on this computer. */

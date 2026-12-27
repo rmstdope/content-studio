@@ -472,7 +472,6 @@ describe('an image’s page', () => {
         game: { width: 320, height: 200 },
         lookError: null,
         lookKey: null,
-        pictureGone: false,
         maker: { ok: true },
         models: { 'qwen-edit': 'whole', klein: 'whole' },
         patches: [],
@@ -1502,7 +1501,6 @@ describe('the patches the game asks for', () => {
       client.setQueryData(['image-patches', 'inn'], {
         ok: true,
         chosen: { known: true, take: { n: 4 } },
-        pictureGone: false,
         remake: { earlier: {}, press: null, failedModels: [] },
         maker: { ok: true },
         models: { klein: 'whole' },
@@ -1748,7 +1746,6 @@ describe('the jobs of an image’s page', () => {
         game: { width: 320, height: 200 },
         lookError: null,
         lookKey: null,
-        pictureGone: false,
         maker: { ok: true },
         models: { 'qwen-edit': 'whole', klein: 'whole' },
         patches: [],
@@ -2488,7 +2485,10 @@ describe('where a list’s pictures are saved (as-rr9a)', () => {
   })
 
   it('says the file is not there when the take’s own picture is lost too', () => {
-    const page = openChosen(chosen(HEADER, {}), { takes: [takeOf(5)], inGameWithoutTake: 3 })
+    const page = openChosen(chosen(HEADER, {}), {
+      takes: [takeOf(5)],
+      chosenLost: { take: 3, why: 'gone' },
+    })
     const left = sideOf(page, 'left')
     expect(left.querySelector('img')).toBeNull()
     expect(left.textContent).toContain('The file is not there.')

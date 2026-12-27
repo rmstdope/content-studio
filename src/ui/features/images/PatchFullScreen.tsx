@@ -90,7 +90,7 @@ export function PatchFullScreen({
   onClose: (end: FullSpot) => void
   clock?: DelayClock
 }) {
-  const take = view.chosen.known && !view.pictureGone ? view.chosen.take : null
+  const take = view.chosen.known && !view.chosenLost ? view.chosen.take : null
   const patches: Listed[] = row.patches.map((patch) => {
     const work = view.patches.find((p) => p.id === patch.id)
     const views = work?.takes ?? []

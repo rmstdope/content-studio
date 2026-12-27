@@ -230,7 +230,9 @@ describe('the states of the panel', () => {
   })
 
   it('says the chosen take’s picture is lost, not that none is chosen (as-wg6u)', async () => {
-    const { host } = await render(() => view({ picture: { kind: 'none', lostTake: 2 } }))
+    const { host } = await render(() =>
+      view({ picture: { kind: 'none', chosenLost: { take: 2, why: 'gone' } } }),
+    )
     expect(text(host)).toBe(
       'Fine-tune the picture The studio has lost the picture of take 2, so it can’t be fine-tuned. In Make, choose another take or make new ones.',
     )

@@ -1,4 +1,5 @@
 import { chosenOf, type Chosen } from '../../../core/lockRead'
+import { lostCopyText } from '../../../core/chosenPicture'
 import { fieldOwnsKeys, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
 import { useAfterSaved } from '../../useAfterSaved'
 import { useQueryClient } from '@tanstack/react-query'
@@ -1025,7 +1026,7 @@ export function TakesSection({
                 <LeftSide
                   row={row}
                   chosen={chosenOf(!unread, chosen ?? null)}
-                  inGameWithoutTake={ready.inGameWithoutTake}
+                  lostTake={ready.chosenLost?.take}
                   ownList={ownList}
                   placeLines={
                     row.place && (
@@ -1264,7 +1265,7 @@ function gameHasIt(row: ImageRow): boolean {
 function LeftSide({
   row,
   chosen: inGame,
-  inGameWithoutTake,
+  lostTake,
   heading,
   opener,
   unchoosing,
@@ -1285,7 +1286,7 @@ function LeftSide({
   row: ImageRow
   chosen: Chosen<ImageTakeView>
   /** The take in the game whose picture the studio has lost, the game still having its copy. */
-  inGameWithoutTake: number | undefined
+  lostTake: number | undefined
   heading: React.RefObject<HTMLSpanElement | null>
   opener: React.RefObject<HTMLButtonElement | null>
   unchoosing: boolean
@@ -1357,31 +1358,28 @@ function LeftSide({
       </>
     )
   }
-  if (inGameWithoutTake !== undefined) {
+  if (lostTake !== undefined) {
     return (
       <>
         <div className="take-row">
           {label}
           <span aria-hidden="true">{' · '}</span>
-          <b>Take {inGameWithoutTake}</b>
+          <b>Take {lostTake}</b>
         </div>
         {row.place?.gone ? (
           <EmptyFrame title="The file is not there." {...size} />
         ) : (
           <Picture
             // The take is in the address: a browser keeps what it loaded at an address.
-            src={`/api/images/${encodeURIComponent(id)}/current?take=${inGameWithoutTake}`}
-            alt={`Take ${inGameWithoutTake}, what ${ownList ? 'is written' : 'the game has'}`}
+            src={`/api/images/${encodeURIComponent(id)}/current?take=${lostTake}`}
+            alt={`Take ${lostTake}, what ${ownList ? 'is written' : 'the game has'}`}
             {...size}
             limit
           />
         )}
         <div className="image-notes">
           {!row.place?.gone && (
-            <span className="faint small">
-              The studio has lost the picture of take {inGameWithoutTake}. This is the{' '}
-              {ownList ? 'written' : 'game’s'} copy.
-            </span>
+            <span className="faint small">{lostCopyText(lostTake, !!ownList)}</span>
           )}
           {placeLines}
         </div>

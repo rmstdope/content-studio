@@ -65,7 +65,6 @@ async function render(
       return Response.json({
         ok: true,
         chosen: chosenOf(!lockUnread, null),
-        pictureGone: false,
         remake: { earlier: {}, press: null, failedModels: [] },
         maker: { ok: true },
         models: { 'qwen-edit': 'whole', klein: 'whole' },
@@ -595,7 +594,9 @@ describe('GamePatchesPanel', () => {
         patch('b', { chosenArea: chosenOf(true, at(10)) }),
       ]
       expect(warning((await render(apart)).host)).toBeNull()
-      expect(warning((await render(three(), undefined, { pictureGone: true })).host)).toBeNull()
+      expect(
+        warning((await render(three(), undefined, { chosenLost: { take: 3, why: 'gone' } })).host),
+      ).toBeNull()
       expect(warning((await render(three(), undefined, { lockUnread: true })).host)).toBeNull()
       expect(warning((await render(three(), undefined, null)).host)).toBeNull()
     })

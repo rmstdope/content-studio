@@ -1,4 +1,5 @@
 import { EditModelMenu } from './EditModelMenu'
+import { CHOSEN_UNPATCHABLE } from '../../../core/chosenPicture'
 import { EDIT_SETUP_LINE, editModel, type EditModelId } from '../../../core/imageModels'
 import { likeRemakeKlein, likeRemakeNone } from '../../../core/imagePatchLike'
 import { useEffect, useRef, useState } from 'react'
@@ -247,11 +248,7 @@ export function RemakeLine({
       {line}
     </span>
   ))
-  const blocked = view.pictureGone
-    ? "The chosen take's picture is missing or cannot be read, so it cannot be patched."
-    : view.maker.ok
-      ? null
-      : view.maker.message
+  const blocked = view.chosenLost ? CHOSEN_UNPATCHABLE : view.maker.ok ? null : view.maker.message
   const left = leftOutLine(
     plan.leftOut.map((p) => p.title),
     plan.make.length === 0,
