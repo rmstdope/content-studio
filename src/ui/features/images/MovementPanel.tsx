@@ -141,9 +141,10 @@ export function MovementPanel({
   // The image's effects as set here: they are what the picture plays and what is saved.
   const [effects, setEffects] = useState<RowEffects>(() => row.effects)
   const latest = useRef(effects)
-  // Another listed size moves the saved spots: they are taken anew from the row.
-  const listedSize = `${row.width}x${row.height}`
-  const seededFor = useRef(listedSize)
+  // Another listed size, or worn edges cut off or kept on Make, moves the saved spots: they are
+  // taken anew from the row.
+  const shownOn = JSON.stringify([row.width, row.height, row.cut ?? null])
+  const seededFor = useRef(shownOn)
   const [status, setStatus] = useState<SaveStatus>('idle')
   const save = useSetImageEffects(row.id)
   // While a fine-tune is being put in the game, effects, spots and the zoom stay as they are.
@@ -525,12 +526,12 @@ export function MovementPanel({
     setRemoved(snapshot)
     removedTimer.current = setTimeout(() => clearRemoved(type.type), UNDO_FOR_MS)
     // A failed save puts the shapes back: the row stays on the person's own.
-    const sizeThen = seededFor.current
+    const shownThen = seededFor.current
     persist(true, () => {
       failedBack.current = type.type
       clearRemoved(type.type)
       // Shapes of the old picture are not put back on a new one.
-      if (seededFor.current !== sizeThen) return
+      if (seededFor.current !== shownThen) return
       const now = latest.current[type.type]
       if (now) set({ ...latest.current, [type.type]: { ...now, spot, ...(mark && { mark }) } })
     })
@@ -599,13 +600,13 @@ export function MovementPanel({
   }, [])
   // The row's own effects again, and nothing kept of the old picture: no drawing and no Undo.
   useLayoutEffect(() => {
-    if (seededFor.current === listedSize) return
-    seededFor.current = listedSize
+    if (seededFor.current === shownOn) return
+    seededFor.current = shownOn
     latest.current = row.effects
     setEffects(row.effects)
     finish(false)
     clearRemoved()
-  }, [listedSize])
+  }, [shownOn])
   /** Sets an effect's spot (none: the game's) in the effects; saving is the caller's. A change makes the shape the person's own. */
   const setSpot = (type: string, spot: SpotShape[] | undefined) => {
     setLeftOut((was) => (was === type ? null : was))

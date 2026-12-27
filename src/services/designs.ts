@@ -99,6 +99,7 @@ export async function designVoices(
   const root = dirname(projectFile)
   const fish = await fishFor(root, project)
   if (!fish) return { ok: false, reason: 'no-key', message: NO_KEY }
+  await assertBoardReadable(projectFile, characterId, asked)
   // The last description sent, kept before Fish answers: the box opens with it again after a failure.
   await changeDesigns(
     projectFile,
@@ -148,6 +149,19 @@ export async function designVoices(
     // Not Fish refusing: whether it billed is unknown (it answered, or never did).
     return { ok: false, reason: 'failed', message: errorText(error) }
   }
+}
+
+/**
+ * Throws when what puts new designs on the board cannot be read. Called before a provider is
+ * asked: afterwards it may have charged, and the designs would be told as lost.
+ */
+async function assertBoardReadable(
+  projectFile: string,
+  characterId: string,
+  language?: string,
+): Promise<void> {
+  await ruledOutIds(projectFile, characterId, language)
+  await sessionFor(projectFile, characterId, language)
 }
 
 /** What an ElevenLabs design would say and cost, or why there is none. Null for an unknown character. */
@@ -234,6 +248,7 @@ export async function designElevenVoices(
   const root = dirname(projectFile)
   const client = await elevenFor(root, loaded.project)
   if (!client) return { ok: false, reason: 'no-key', message: NO_ELEVENLABS_KEY }
+  await assertBoardReadable(projectFile, characterId, asked)
   await changeDesigns(
     projectFile,
     characterId,

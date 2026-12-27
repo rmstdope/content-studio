@@ -1,13 +1,13 @@
 import { spyOn } from 'bun:test'
 import * as fsPromises from 'node:fs/promises'
-import { mkdtempSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync, chmodSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import type { Voice } from '../src/core/voiceSearch'
 import type { ElevenAccount } from '../src/core/setup'
 import type { ElevenLabsClient, SpeechRequest } from '../src/services/elevenlabs'
 import { WriteRefused } from '../src/services/files'
 import * as takeTimes from '../src/services/takeTimes'
+import { tempDir } from './tempDirs'
 
 /** A minimal valid project file; override any top-level key. */
 export function projectJson(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -38,9 +38,12 @@ export function narrationInLanguages(extra: Record<string, unknown> = {}): Recor
   }
 }
 
-/** A temporary consumer repository holding `files` (path → JSON value, or raw text; undefined leaves it out). */
+/**
+ * A temporary consumer repository holding `files` (path → JSON value, or raw text; undefined leaves
+ * it out), removed after the tests.
+ */
 export function tempRepo(files: Record<string, unknown>): string {
-  const root = mkdtempSync(join(tmpdir(), 'content-studio-test-'))
+  const root = tempDir()
   for (const [path, content] of Object.entries(files)) {
     if (content === undefined) continue
     const full = join(root, path)

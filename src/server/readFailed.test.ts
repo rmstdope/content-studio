@@ -1,14 +1,15 @@
 /** Every read of the API names the folder or file that cannot be read, and why (as-5ior). */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { characterFile } from '../services/files'
 import { createContext } from './context'
 import { startServer, studioRoutes } from './index'
+import { tempDir } from '../../test/tempDirs'
 
 /** A studio on its own copy of the sample project. */
 function sample() {
-  const root = mkdtempSync(join(tmpdir(), 'content-studio-test-'))
+  const root = tempDir()
   cpSync(join(import.meta.dir, '../../test/fixtures/sample'), root, { recursive: true })
   const options = { projectFile: join(root, 'content-studio.json'), port: 0, elevenlabs: null }
   return { root, options, server: startServer(options) }
@@ -121,15 +122,49 @@ const ONE_PAGE: [string, string][] = [
   ['content-studio/cache/images/silver-stag-inn.json', '/api/images/silver-stag-inn/takes'],
   ['content-studio/cache/image-fine-tunes', '/api/images/silver-stag-inn/fine-tunes'],
   ['content-studio/cache/image-patches', '/api/images/silver-stag-inn/patches'],
+  ['content-studio/cache/auditions', '/api/auditions/narrator'],
+  [characterFile('content-studio/cache/auditions', 'narrator'), '/api/auditions/narrator'],
+  [characterFile('content-studio/cache/auditions', 'narrator'), '/api/auditions/narrator/sitting'],
+  ['content-studio/cache/designs', '/api/characters/narrator/designs'],
+  [characterFile('content-studio/cache/designs', 'narrator'), '/api/characters/narrator/designs'],
+  ['content-studio/cache/ruled-out', '/api/characters/narrator/ruled-out'],
+  [
+    characterFile('content-studio/cache/ruled-out', 'narrator'),
+    '/api/characters/narrator/ruled-out',
+  ],
+  ['content-studio/cache/heard', '/api/parts/act1/lines/{line}/heard'],
+  [characterFile('content-studio/cache/heard', 'act1'), '/api/parts/act1/lines/{line}/heard'],
+  ['content-studio/cache/line-takes', '/api/parts/act1/lines/{line}/takes'],
+  [
+    `${characterFile('content-studio/cache/line-takes', 'act1').slice(0, -5)}/{line}/t.json`,
+    '/api/parts/act1/lines/{line}/takes',
+  ],
+  ['content-studio/cache/eleven-voices.json', '/api/elevenlabs/voices/freeable'],
+  ['content-studio.json', '/api/settings'],
+  ['content-studio.json', '/api/project'],
 ]
 
 describe('a file only one page reads', () => {
   const own = sample()
   afterAll(() => own.server.stop(true))
 
-  it.each(ONE_PAGE)('%s is named by %s', async (file, path) => {
+  let line = ''
+  beforeAll(async () => {
+    const part = (await (await fetch(new URL('/api/parts/act1', own.server.url))).json()) as {
+      part: { lines: { key: string }[] }
+    }
+    line = part.part.lines[0]!.key
+  })
+
+  it.each(ONE_PAGE)('%s is named by %s', async (of, at) => {
+    const file = of.replace('{line}', line)
+    const path = at.replace('{line}', line)
     const full = join(own.root, file)
-    if (file.endsWith('.json')) {
+    // The project file is the sample's own: it is made unreadable, and left in place.
+    const kept = file === 'content-studio.json'
+    if (kept) {
+      // Nothing to make.
+    } else if (file.endsWith('.json')) {
       mkdirSync(dirname(full), { recursive: true })
       writeFileSync(full, '{}')
     } else {
@@ -143,8 +178,61 @@ describe('a file only one page reads', () => {
       expect(error.cause).toBe('permission denied')
       expect(error.file).toStartWith(file)
     } finally {
-      chmodSync(full, 0o755)
-      rmSync(full, { recursive: true, force: true })
+      chmodSync(full, kept ? 0o644 : 0o755)
+      if (!kept) rmSync(full, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('an audition that cannot be read', () => {
+  const own = sample()
+  afterAll(() => own.server.stop(true))
+
+  it('is not written over by Start audition', async () => {
+    const full = join(own.root, characterFile('content-studio/cache/auditions', 'narrator'))
+    mkdirSync(dirname(full), { recursive: true })
+    writeFileSync(full, '{}')
+    chmodSync(full, 0o000)
+    try {
+      const response = await fetch(new URL('/api/auditions/narrator/start', own.server.url), {
+        method: 'POST',
+        headers: { origin: own.server.url.origin },
+      })
+      expect(response.status).toBe(500)
+    } finally {
+      chmodSync(full, 0o644)
+    }
+    expect(readFileSync(full, 'utf8')).toBe('{}')
+  })
+})
+
+describe('an unreadable project file', () => {
+  const own = sample()
+  afterAll(() => own.server.stop(true))
+
+  it.each(['/api/agent-changes', '/api/images/making', '/api/music/making', '/api/effects/making'])(
+    'leaves %s, a poll of what the studio is doing, answering',
+    async (path) => {
+      const full = join(own.root, 'content-studio.json')
+      chmodSync(full, 0o000)
+      try {
+        expect((await fetch(new URL(path, own.server.url))).status).toBe(200)
+      } finally {
+        chmodSync(full, 0o644)
+      }
+    },
+  )
+
+  // The opening has its own screen, which names the file.
+  it('is still told by the opening', async () => {
+    const full = join(own.root, 'content-studio.json')
+    chmodSync(full, 0o000)
+    try {
+      const response = await fetch(new URL('/api/project/opening', own.server.url))
+      expect(response.status).toBe(200)
+      expect(await response.text()).toContain('could not be read (EACCES)')
+    } finally {
+      chmodSync(full, 0o644)
     }
   })
 })
