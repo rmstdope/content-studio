@@ -184,8 +184,9 @@ describe('Settings with a project file the studio refuses', () => {
     )
   })
 
-  it('does not name the project file twice on the screen that says what to fix', async () => {
-    const { container, client } = await render('#/changes', refused)
+  /** The screen that says what to fix, then a read the file may not be read for. */
+  async function thenUnreadable(loaded: unknown) {
+    const { container, client } = await render('#/changes', loaded)
     globalThis.fetch = (() =>
       Promise.resolve(
         Response.json(
@@ -196,7 +197,21 @@ describe('Settings with a project file the studio refuses', () => {
     await act(() => client.refetchQueries({ queryKey: ['project'] }))
     await settle()
     expect(container.textContent).toContain('The project file needs fixing')
+    return container
+  }
+
+  it('does not name an unreadable project file twice on the screen that says what to fix', async () => {
+    const message = 'could not be read (EACCES)'
+    const container = await thenUnreadable({
+      ...refused,
+      problems: [{ file: 'content-studio.json', path: '', message }],
+    })
     expect(container.textContent).not.toContain('The project could not be read again')
+  })
+
+  it('says a file that can no longer be read over the mistake it had', async () => {
+    const container = await thenUnreadable(refused)
+    expect(container.textContent).toContain('The project could not be read again')
   })
 
   it('shows what to fix, as every page does, when the file can be read', async () => {

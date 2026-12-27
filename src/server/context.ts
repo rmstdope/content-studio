@@ -83,7 +83,7 @@ import type { ServerOptions } from './index'
 /**
  * Whether a request is a read that needs the project file, so that one that may not be read fails
  * here, by name, for every page. A change answers in its own words, the opening has its own screen,
- * which names the file, and a job is followed from memory.
+ * which names the file, and a job and the polls of what the studio is doing answer from memory.
  */
 function needsProjectFile(request: Request): boolean {
   if (request.method !== 'GET') return false
@@ -91,6 +91,8 @@ function needsProjectFile(request: Request): boolean {
   return (
     pathname.startsWith('/api/') &&
     pathname !== '/api/project/opening' &&
+    pathname !== '/api/agent-changes' &&
+    !pathname.endsWith('/making') &&
     !pathname.startsWith('/api/jobs/')
   )
 }

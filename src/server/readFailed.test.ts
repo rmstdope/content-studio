@@ -139,6 +139,7 @@ const ONE_PAGE: [string, string][] = [
     `${characterFile('content-studio/cache/line-takes', 'act1').slice(0, -5)}/{line}/t.json`,
     '/api/parts/act1/lines/{line}/takes',
   ],
+  ['content-studio/cache/eleven-voices.json', '/api/elevenlabs/voices/freeable'],
   ['content-studio.json', '/api/settings'],
   ['content-studio.json', '/api/project'],
 ]
@@ -208,6 +209,19 @@ describe('an audition that cannot be read', () => {
 describe('an unreadable project file', () => {
   const own = sample()
   afterAll(() => own.server.stop(true))
+
+  it.each(['/api/agent-changes', '/api/images/making', '/api/music/making', '/api/effects/making'])(
+    'leaves %s, a poll of what the studio is doing, answering',
+    async (path) => {
+      const full = join(own.root, 'content-studio.json')
+      chmodSync(full, 0o000)
+      try {
+        expect((await fetch(new URL(path, own.server.url))).status).toBe(200)
+      } finally {
+        chmodSync(full, 0o644)
+      }
+    },
+  )
 
   // The opening has its own screen, which names the file.
   it('is still told by the opening', async () => {

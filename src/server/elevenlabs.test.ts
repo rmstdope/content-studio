@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'bun:test'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeWav } from '../core/wav'
 import { elevenVoiceOf, fakeEleven, projectJson, tempRepo } from '../../test/helpers'
@@ -924,6 +924,24 @@ describe('server, voices from ElevenLabs’ library on the board', () => {
     expect((await send('POST', '/api/auditions/gran/sitting/add', { credits: 300 })).status).toBe(
       200,
     )
+    // What was added that cannot be read is the studio's failure, not ElevenLabs'.
+    const kept = join(root, 'content-studio/cache/eleven-voices.json')
+    writeFileSync(kept, '{}')
+    chmodSync(kept, 0o000)
+    try {
+      const refused = await send('POST', '/api/characters/gran/takes', {
+        voice: 'eleven:l1',
+        board: true,
+      })
+      expect(refused.status).toBe(500)
+      expect(await refused.json()).toEqual({
+        error: { cause: 'permission denied', file: 'content-studio/cache/eleven-voices.json' },
+      })
+      expect(added).toEqual([])
+    } finally {
+      chmodSync(kept, 0o644)
+      rmSync(kept)
+    }
     const take = await send('POST', '/api/characters/gran/takes', {
       voice: 'eleven:l1',
       board: true,

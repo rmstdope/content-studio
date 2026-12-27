@@ -352,14 +352,17 @@ async function moreFromLibrary(
   if (!client) return { ok: false, reason: 'no-key', message: NO_ELEVENLABS_KEY }
   const character = summary.characters.find((c) => c.id === characterId)!
   const castIds = new Set(Object.values(character.languages).map((l) => l.voice))
+  // Read before the `try`: a file of the studio's that cannot be read is not ElevenLabs' failure.
+  const ruledOut = await ruledOutIds(projectFile, characterId, language)
+  const { added } = await readAddedVoices(projectFile)
   let found: Candidate[]
   try {
     found = await searchLibrary(client, snapshot.keywords, {
       language: searchLanguage(project, language),
       exclude: new Set([
-        ...(await ruledOutIds(projectFile, characterId, language)),
+        ...ruledOut,
         // A voice the studio added is on the board, or cast, as the voice it became.
-        ...(await readAddedVoices(projectFile)).added
+        ...added
           .filter((a) => seen(snapshot, a.voice) || castIds.has(a.voice))
           .map((a) => a.library),
       ]),
@@ -508,6 +511,8 @@ export async function castVoice(
     const shown = session.voices[winner]
     let id = winner
     if (shown?.library && saveAs) {
+      // Not ElevenLabs' failure either: see `moreFromLibrary`.
+      await readAddedVoices(projectFile)
       try {
         id = await saveAs(shown)
       } catch (error) {

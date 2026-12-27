@@ -75,8 +75,11 @@ export function App() {
     const fix = (
       <div className="center-page">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* A file that may not be read is already what the screen says. */}
-          {unreadFile !== result.file && unread}
+          {/* A file that may not be read may already be what the screen says. */}
+          {!(
+            unreadFile === result.file &&
+            result.problems.some((p) => p.message.startsWith('could not be read'))
+          ) && unread}
           <Problems title="The project file needs fixing" problems={result.problems} fatal />
           <span className="muted">
             Fix <span className="mono">{result.file}</span> and come back: the studio reads it again
