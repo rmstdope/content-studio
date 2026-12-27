@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { LOOP_START_SECONDS } from '../core/musicModels'
 import { writeWav } from '../core/wav'
 import { canRefuseWrites, projectJson, refusingWrites, tempRepo } from '../../test/helpers'
 import { setTrackBrief } from './briefs'
@@ -30,9 +31,9 @@ const generatorOf = (loud: (second: number) => number): MusicGenerator => ({
   close() {},
 })
 
-/** Takes that stay as loud all through, and ones that get much louder after 15 seconds. */
+/** Takes that stay as loud all through, and ones that get much louder 11 seconds into their loop. */
 const generator = generatorOf(() => 8000)
-const rising = generatorOf((second) => (second < 15 ? 2000 : 8000))
+const rising = generatorOf((second) => (second < LOOP_START_SECONDS + 11 ? 2000 : 8000))
 
 const encode: Encoder = async (_wav, out) => {
   mkdirSync(dirname(out), { recursive: true })
