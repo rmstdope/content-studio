@@ -1,4 +1,4 @@
-import { useFocusFollowsLooked } from './useFocusFollowsLooked'
+import { useFollowsLooked } from './useFollowsLooked'
 import { fieldOwnsKeys, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
 import { useImageBusy } from './ImageBusy'
 import { WholeMarkLink } from './WholeMarkLink'
@@ -84,7 +84,6 @@ import { GameWait } from './GameLook'
 import { failureLine, progressOf } from '../../musicTakesText'
 import { imageTimeLeftText } from '../../imageTakesText'
 import { closeUp, closeUpBox, closeUpLayer } from '../../patchCloseUp'
-import { keepTakeInView } from '../../scrollWithin'
 
 /** How many takes one press can make. */
 const MAX_AT_ONCE = 4
@@ -345,10 +344,7 @@ export function PatchWorkbench({
     }
   })
   // The grid scrolls on its own: the take looked at is kept in view as ← and → step.
-  useEffect(() => {
-    keepTakeInView(lookingAt === null ? undefined : thumbs.current.get(lookingAt))
-  }, [lookingAt])
-  useFocusFollowsLooked(thumbs, lookingAt)
+  useFollowsLooked(thumbs, lookingAt)
   useEffect(() => {
     if (landOnMake && work.making.length === 0) {
       makeButton.current?.focus()
@@ -975,7 +971,8 @@ export function PatchWorkbench({
                   <button
                     key={n}
                     type="button"
-                    className={`patch-thumb${t.changed ? ' patch-thumb-flagged' : ''}`}
+                    className={`patch-thumb mark-card${t.changed ? ' patch-thumb-flagged' : ''}`}
+                    data-marked={n === lookingAt ? 'true' : undefined}
                     aria-pressed={n === lookingAt}
                     ref={(el) => {
                       if (el) thumbs.current.set(n, el)

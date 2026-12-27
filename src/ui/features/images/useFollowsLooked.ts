@@ -1,4 +1,5 @@
 import { useEffect, type MutableRefObject } from 'react'
+import { keepCardInView } from '../../scrollWithin'
 
 /** The take cards of a strip, by take number. */
 type Cards = ReadonlyMap<number, HTMLElement>
@@ -19,16 +20,14 @@ export function lookedCard(
 }
 
 /**
- * Takes keyboard focus along when the take looked at changes while a card of the strip has it. A
- * clicked card left focused would get the focus ring at the next key press, in the colour of the
- * ring round the take looked at, and two takes would look selected (as-solo).
+ * When the take looked at changes, keeps its card in view in its strip, and takes keyboard focus
+ * along while another card of the strip has it. A clicked card left focused would get the focus
+ * ring at the next key press, and two takes would look selected (as-solo).
  */
-export function useFocusFollowsLooked(
-  cards: MutableRefObject<Cards>,
-  lookingAt: number | null,
-): void {
+export function useFollowsLooked(cards: MutableRefObject<Cards>, lookingAt: number | null): void {
   useEffect(() => {
-    // The strip itself keeps the card in view, without scrolling the page.
+    keepCardInView(lookingAt === null ? undefined : cards.current.get(lookingAt))
+    // The strip is scrolled above, so focus moves it no further, and never the page.
     lookedCard(cards.current, lookingAt, document.activeElement)?.focus({ preventScroll: true })
   }, [cards, lookingAt])
 }

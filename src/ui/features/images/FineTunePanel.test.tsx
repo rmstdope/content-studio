@@ -488,6 +488,13 @@ describe('making fine-tunes', () => {
       false,
     ])
     await act(async () => (cards[0]!.querySelector('.fine-card-pick') as HTMLElement).click())
+    // The whole card wears the mark, not the button inside it (as-u870).
+    expect(cards.map((c) => c.classList.contains('mark-card'))).toEqual([true, true, true])
+    expect(cards.map((c) => (c as HTMLElement).dataset.marked)).toEqual([
+      'true',
+      undefined,
+      undefined,
+    ])
     const bar = host.querySelector('.fine-bar')!
     expect(text(bar.querySelector('.change-badge'))).toBe('Changed nothing')
     expect(text(bar)).toContain('The model left the marked area as it was. Try a bigger mark.')
@@ -647,7 +654,7 @@ describe('looking at, dropping and using fine-tunes', () => {
     expect(host.querySelector('img.patch-over')?.getAttribute('src')).toBe(
       '/api/images/inn/fine-tunes/1',
     )
-    expect(cards(host)[0]!.dataset.looking).toBe('true')
+    expect(cards(host)[0]!.dataset.marked).toBe('true')
   })
 
   it('records that one has been looked at', async () => {
@@ -663,6 +670,8 @@ describe('looking at, dropping and using fine-tunes', () => {
     await act(async () => pick.click())
     await key(pick, 'ArrowRight')
     expect(text(host)).toContain('with Fine-tune 3 over it')
+    // The mark steps too, and only one card wears it (as-u870).
+    expect(cards(host).map((c) => c.dataset.marked)).toEqual([undefined, undefined, 'true'])
     await key(pick, 'ArrowLeft')
     await key(pick, 'ArrowLeft')
     expect(text(host)).toContain('with Fine-tune 1 over it')
@@ -1553,7 +1562,7 @@ describe('a fine-tune action while the studio is stopped', () => {
     stopStudio()
     await key(pick, 'd')
     await settle()
-    expect(cards(host)[0]!.dataset.looking).toBe('true')
+    expect(cards(host)[0]!.dataset.marked).toBe('true')
     expect(document.activeElement).toBe(pick)
   })
 
@@ -1566,7 +1575,7 @@ describe('a fine-tune action while the studio is stopped', () => {
     await act(async () => pick.click())
     await key(pick, 'd')
     await settle()
-    expect(cards(host)[0]!.dataset.looking).toBe('true')
+    expect(cards(host)[0]!.dataset.marked).toBe('true')
     expect(errors(host)).toEqual(['Not that one.'])
     expect(document.activeElement).toBe(pick)
   })
@@ -1610,7 +1619,7 @@ describe('the Fine-tune tab’s picture in full screen (as-zz1t)', () => {
     expect(screen.pictures()).toHaveLength(2)
     expect(sent.filter((s) => s.path.endsWith('/use'))).toEqual([])
     await screen.press('Escape')
-    expect(cards(host)[0]!.dataset.looking).toBe('true')
+    expect(cards(host)[0]!.dataset.marked).toBe('true')
   })
 
   it('gives the focus back to the card stepped to, not the one it was on (as-solo)', async () => {

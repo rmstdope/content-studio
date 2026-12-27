@@ -247,6 +247,9 @@ describe('GamePatchesPanel', () => {
     )
     const picks = pickButtons(host)
     expect(picks.map((r) => r.getAttribute('aria-current'))).toEqual(['true', null])
+    // Rows and pills alike wear the mark of the card you are on (as-u870).
+    expect(picks.map((r) => r.classList.contains('mark-card'))).toEqual([true, true])
+    expect(picks.map((r) => r.dataset.marked)).toEqual(['true', undefined])
     expect(host.querySelectorAll('textarea').length).toBe(1)
     expect(host.querySelector('textarea')!.value).toBe('Game words of bread-taken')
   })
@@ -255,6 +258,7 @@ describe('GamePatchesPanel', () => {
     const { host } = await render([patch('bread-taken'), patch('door-ajar')])
     await act(async () => pickButtons(host)[1]!.click())
     expect(pickButtons(host).map((r) => r.getAttribute('aria-current'))).toEqual([null, 'true'])
+    expect(pickButtons(host).map((r) => r.dataset.marked)).toEqual([undefined, 'true'])
     expect(host.querySelectorAll('textarea').length).toBe(1)
     expect(host.querySelector('textarea')!.value).toBe('Game words of door-ajar')
     expect(text(host.querySelector('label'))).toBe('What should change')
@@ -345,8 +349,8 @@ describe('GamePatchesPanel', () => {
       expect(host.querySelector('.patches-side')).toBeNull()
       expect(text(host.querySelector('.patches-chips .label'))).toBe('Patches · 0 of 2 chosen')
       expect(pickButtons(host).map((r) => r.className)).toEqual([
-        'patch-pick pchip',
-        'patch-pick pchip',
+        'patch-pick mark-card pchip',
+        'patch-pick mark-card pchip',
       ])
     })
 

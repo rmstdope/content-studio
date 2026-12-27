@@ -407,6 +407,12 @@ describe('an open patch with no takes', () => {
     expect(thumbs[0]!.classList.contains('patch-thumb-flagged')).toBe(true)
     expect(thumbs[2]!.classList.contains('patch-thumb-flagged')).toBe(false)
     await act(async () => (thumbs[1] as HTMLElement).click())
+    expect(thumbs.map((t) => t.classList.contains('mark-card'))).toEqual([true, true, true])
+    expect(thumbs.map((t) => (t as HTMLElement).dataset.marked)).toEqual([
+      undefined,
+      'true',
+      undefined,
+    ])
     const row = host.querySelector('.patch-row')!
     expect(text(row.querySelector('.change-badge'))).toBe('Changed nothing')
     expect(text(row)).toContain('The model left the marked area as it was. Try a bigger mark.')
@@ -829,6 +835,8 @@ describe('keys inside a patch', () => {
     focus.focus()
     await key(focus, 'ArrowRight')
     expect(heading(host)).toBe('Looking at Take 3 FLUX.2 klein')
+    // The mark steps too, and only one take wears it (as-u870).
+    expect(thumbs(host).map((t) => t.dataset.marked)).toEqual([undefined, undefined, 'true'])
     await key(focus, 'ArrowRight')
     expect(heading(host)).toBe('Looking at Take 3 FLUX.2 klein')
     await key(focus, 'ArrowLeft')

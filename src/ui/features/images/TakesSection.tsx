@@ -62,7 +62,7 @@ import { TakeMarks } from './TakeMarks'
 import { TakeCheckNote } from './TakeCheckNote'
 import { CHECKER_MISSING_LINE } from '../../../core/takeChecks'
 import { LookMessage, useFullScreenLook } from './useFullScreenLook'
-import { lookedCard, useFocusFollowsLooked } from './useFocusFollowsLooked'
+import { lookedCard, useFollowsLooked } from './useFollowsLooked'
 import { Confirm } from '../../components/Confirm'
 import { off } from '../../off'
 import { MenuFace } from '../../components/MenuFace'
@@ -104,7 +104,6 @@ import {
   type Showing,
   gameShown,
 } from './TakePicture'
-import { scrollWithin } from '../../scrollWithin'
 
 /** How many takes the count menu starts on. */
 const STARTING_COUNT = 4
@@ -336,11 +335,7 @@ export function TakesSection({
     }
   })
   // The strip scrolls on its own: the take on the right is kept in view as ← and → step.
-  useEffect(() => {
-    const thumb = onRight === null ? undefined : thumbs.current.get(onRight)
-    scrollWithin(thumb, thumb?.closest<HTMLElement>('[data-strip]'))
-  }, [onRight])
-  useFocusFollowsLooked(thumbs, onRight)
+  useFollowsLooked(thumbs, onRight)
   const news = useFailedTakeNews(ready?.failed.map((f) => f.n) ?? null)
   // While the takes load, no key does anything: the last render's handler must not outlive its takes.
   keys.current = () => {}
@@ -1235,7 +1230,8 @@ export function TakesSection({
                 <button
                   type="button"
                   key={t.n}
-                  className="image-thumb"
+                  className="image-thumb mark-card"
+                  data-marked={t.n === onRight ? 'true' : undefined}
                   aria-pressed={t.n === onRight}
                   ref={(el) => {
                     if (el) thumbs.current.set(t.n, el)

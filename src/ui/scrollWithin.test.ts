@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { keepTakeInView, scrollWithin } from './scrollWithin'
+import { keepCardInView, scrollWithin } from './scrollWithin'
 
 const at = (left: number, right: number, top = 0, bottom = 10) => ({
   getBoundingClientRect: () => ({ left, right, top, bottom }),
@@ -43,34 +43,33 @@ describe('scrolling one box to an item inside it', () => {
   })
 })
 
-// Flush with the strip's edge, a card loses the ring drawn round it (as-8jfz).
-describe('keeping a take in view with its ring whole', () => {
+// A Fine-tune card's button is shorter than its card: the whole card is what comes into view.
+describe('keeping the card of a take in view', () => {
   /** A card from 4 to 104 across and `top` to `bottom`, in a strip 100 high, scrolled to 200. */
   function strip(top: number, bottom: number) {
     const box = { ...at(0, 108, 0, 100), scrollLeft: 0, scrollTop: 200 }
-    const card = at(4, 104, top, bottom)
-    // What is pressed: the card itself, or the Fine-tune button inside it, shorter than the card.
+    const card = { ...at(4, 104, top, bottom), parentElement: box }
+    // What is pressed: the card itself, or the Fine-tune button inside it.
     const pressed = {
       ...at(10, 98, top + 6, bottom - 30),
-      closest: (selector: string) =>
-        selector === '.patch-thumb' ? card : selector === '.patch-thumbs' ? box : null,
+      closest: (selector: string) => (selector === '.mark-card' ? card : null),
     }
     return { box, pressed: pressed as unknown as Element }
   }
 
-  it('leaves room below a card stepped down to', () => {
+  it('brings a card stepped down to wholly into its strip', () => {
     const { box, pressed } = strip(90, 150)
-    keepTakeInView(pressed)
-    expect(box.scrollTop).toBe(254)
+    keepCardInView(pressed)
+    expect(box.scrollTop).toBe(250)
   })
 
-  it('leaves room above a card stepped up to', () => {
+  it('brings a card stepped up to wholly into its strip', () => {
     const { box, pressed } = strip(-50, 10)
-    keepTakeInView(pressed)
-    expect(box.scrollTop).toBe(146)
+    keepCardInView(pressed)
+    expect(box.scrollTop).toBe(150)
   })
 
   it('does nothing without a card', () => {
-    expect(() => keepTakeInView(undefined)).not.toThrow()
+    expect(() => keepCardInView(undefined)).not.toThrow()
   })
 })
