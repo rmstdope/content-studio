@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'bun:test'
-import { rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { tempRepo } from '../../test/helpers'
 import { localWorkers } from './localWorkers'
 
@@ -31,11 +31,33 @@ describe('localWorkers', () => {
   it('takes stand-ins where the environment asks for them', async () => {
     const workers = localWorkers(
       join(home, 'content-studio.json'),
-      { CONTENT_STUDIO_FAKE_IMAGES: '1', CONTENT_STUDIO_FAKE_MUSIC: '1' },
+      {
+        CONTENT_STUDIO_FAKE_IMAGES: '1',
+        CONTENT_STUDIO_FAKE_MUSIC: '1',
+        CONTENT_STUDIO_FAKE_EFFECTS: '1',
+      },
       home,
     )
 
     expect((await workers.images.ready()).ok).toBe(true)
     expect((await workers.music.ready('short')).ok).toBe(true)
+    expect((await workers.effects.ready('small-sfx')).ok).toBe(true)
+  })
+
+  it('gives each worker the folders of that home', async () => {
+    const put = (path: string) => {
+      mkdirSync(dirname(join(home, path)), { recursive: true })
+      writeFileSync(join(home, path), '')
+    }
+    for (const model of ['acestep-v15-xl-turbo', 'acestep-5Hz-lm-4B']) {
+      put(`.cache/ace-step/checkpoints/${model}/.keep`)
+    }
+    put('.cache/stable-audio/stable-audio-open-1.0/.keep')
+    put('.cache/huggingface/hub/models--black-forest-labs--FLUX.2-klein-4B/blobs/a.incomplete')
+    const workers = localWorkers(join(home, 'content-studio.json'), {}, home)
+
+    expect(await workers.music.installed('balanced')).toBe(true)
+    expect(await workers.effects.download('open-1')).toBe('whole')
+    expect(await workers.images.download?.('klein')).toBe('partial')
   })
 })

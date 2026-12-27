@@ -45,7 +45,7 @@ export function stableAudioReady(
   }
   const missing = missingStableAudio(dir, model)
   if (!missing.length) return { ok: true }
-  const where = withHome(dir ?? 'no folder')
+  const where = withHome(dir ?? 'the models folder')
   return {
     ok: false,
     message: `${musicModel(model).name} is not on this computer: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} missing from ${where}.`,

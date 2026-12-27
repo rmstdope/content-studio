@@ -16,7 +16,9 @@ import {
 const dir0 = mkdtempSync(join(tmpdir(), 'content-studio-ace-log-'))
 afterAll(() => rmSync(dir0, { recursive: true, force: true }))
 const fake = join(import.meta.dir, '../../test/fixtures/fake-acestep.ts')
-const worker = createAceStepWorker({ command: [process.execPath, fake] })
+// Never read: the fake worker loads no model.
+const checkpoints = '/no/such/checkpoints'
+const worker = createAceStepWorker({ command: [process.execPath, fake], checkpoints })
 afterAll(() => worker.close())
 
 const request = {
@@ -29,6 +31,17 @@ const request = {
 } as const
 
 describe('createAceStepWorker', () => {
+  it('makes no take when it is given no folder of models', async () => {
+    const none = createAceStepWorker({ command: [process.execPath, fake] })
+    try {
+      await expect(none.generate({ ...request, brief: 'a' })).rejects.toThrow(
+        'No folder of ACE-Step models is named.',
+      )
+    } finally {
+      none.close()
+    }
+  })
+
   it('gives the WAV the worker made and the seed it was made from', async () => {
     const take = await worker.generate({ ...request, brief: 'gentle lute' })
     expect(take.seed).toBe(42)
@@ -38,7 +51,7 @@ describe('createAceStepWorker', () => {
   it('hands the worker a starting sound as a file, with how much of it to keep', async () => {
     const log = join(dir0, 'like.json')
     process.env.FAKE_ACESTEP_LOG = log
-    const logged = createAceStepWorker({ command: [process.execPath, fake] })
+    const logged = createAceStepWorker({ command: [process.execPath, fake], checkpoints })
     try {
       const wav = new Uint8Array([1, 2, 3])
       await logged.generate({ ...request, brief: 'a', like: { wav, strength: 0.6 } })
@@ -88,7 +101,7 @@ describe('createAceStepWorker', () => {
   })
 
   it('says what is missing when the worker cannot start', async () => {
-    const missing = createAceStepWorker({ command: ['no-such-command-xyz'] })
+    const missing = createAceStepWorker({ command: ['no-such-command-xyz'], checkpoints })
     await expect(missing.generate({ ...request, brief: 'a' })).rejects.toThrow(
       'The music generator could not start',
     )
@@ -159,7 +172,7 @@ describe('the worker’s request', () => {
   it('names the model’s two folders', async () => {
     const seen = join(dir0, 'request.json')
     process.env.FAKE_ACESTEP_LOG = seen
-    const spy = createAceStepWorker({ command: [process.execPath, fake] })
+    const spy = createAceStepWorker({ command: [process.execPath, fake], checkpoints })
     try {
       await spy.generate({ ...request, brief: 'a', model: 'careful' })
     } finally {

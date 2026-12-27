@@ -391,7 +391,8 @@ async function readPatchLost(
  * The Images pages of a project, read fresh from disk. Null without an `images` section. Broken
  * files are added to `problems` and left out; a missing list is not a problem, the game has not
  * written it yet, nor are missing edits or a missing style. `upscalerDir` is the folder of the
- * upscaler's weights (tests).
+ * upscaler's weights: left out, there are none, so a take that needs upscaling reads as waiting
+ * (`awaitsUpscaler`, `upscaleNotice`). A caller that reads either passes the studio's folder.
  */
 export async function readImages(
   root: string,

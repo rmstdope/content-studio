@@ -107,8 +107,8 @@ export function aceStepReady(
   const { name, folders, download } = musicModel(model)
   return {
     ok: false,
-    message: `The project's music model, ${name}, is not on this computer: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} missing from ${withHome(checkpoints ?? 'no folder')}.`,
-    fix: `Put the models ${folders.join(' and ')}${download ? ` (${download})` : ''} in ${checkpoints ?? 'a folder'}, or set ACESTEP_CHECKPOINTS to the folder that holds them.`,
+    message: `The project's music model, ${name}, is not on this computer: ${missing.join(', ')} ${missing.length > 1 ? 'are' : 'is'} missing from ${withHome(checkpoints ?? 'the models folder')}.`,
+    fix: `Put the models ${folders.join(' and ')}${download ? ` (${download})` : ''} in ${checkpoints ?? 'the models folder'}, or set ACESTEP_CHECKPOINTS to the folder that holds them.`,
   }
 }
 
@@ -178,6 +178,8 @@ export function createAceStepWorker({
       signal?.addEventListener('abort', stop, { once: true })
       try {
         if (signal?.aborted) throw new Error('The music generator was stopped.')
+        // Else the worker would take the folder this process's environment names, or fail.
+        if (checkpoints === undefined) throw new Error('No folder of ACE-Step models is named.')
         const answer = await withStartingSound(like, (told) =>
           worker.request({
             ...request,
