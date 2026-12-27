@@ -64,6 +64,10 @@ describe('createMlxChecker', () => {
     await expect(checker.check(new Uint8Array([1]), 'A scrawl')).rejects.toThrow(
       'answer could not be read',
     )
+    // The first question's lettering is not used, so it alone is no reading of that answer.
+    await expect(checker.check(new Uint8Array([1]), 'A muddle')).rejects.toThrow(
+      'answer could not be read',
+    )
     await checker.close()
   })
 

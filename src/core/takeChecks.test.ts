@@ -94,11 +94,18 @@ describe('parseFinding', () => {
     expect(parseFinding(JSON.stringify({ ...good, [key]: value }))).toEqual(others)
   })
 
-  it('gives null when the key that is needed cannot be read', () => {
-    expect(parseFinding('{"lettering":3,"frame":false}', 'lettering')).toBeNull()
-    expect(parseFinding('{"lettering":"INN","frame":"yes"}', 'lettering')).toEqual({
+  it('gives null when none of the keys the caller uses could be read', () => {
+    const answer = '{"lettering":"INN","frame":"yes","fold":"no","missing":"the egg"}'
+    expect(parseFinding(answer, ['frame', 'fold', 'missing'])).toBeNull()
+    expect(parseFinding('{"lettering":3,"frame":false}', ['lettering'])).toBeNull()
+    expect(parseFinding('{"lettering":"INN","frame":"yes"}', ['lettering'])).toEqual({
       lettering: 'INN',
     })
+  })
+
+  it('counts a null beside an unreadable key as read, and takes an absent key as said', () => {
+    expect(parseFinding('{"lettering":3,"frame":null}')).toEqual({})
+    expect(parseFinding('{"frame":false}', ['lettering'])).toEqual({})
   })
 
   it('gives null for an answer that is not one', () => {

@@ -32,6 +32,10 @@ for await (const line of console) {
         ? '{"lettering": 3, "frame": false}'
         : JSON.stringify({ lettering: r.prompt.includes('blank') ? false : 'THE INN' })
     console.log(JSON.stringify({ id: r.id, text }))
+  } else if (r.prompt.includes('muddle')) {
+    console.log(
+      JSON.stringify({ id: r.id, text: '{"lettering": "INN", "frame": "yes", "missing": "egg"}' }),
+    )
   } else {
     const text = JSON.stringify({
       lettering: 'INN',

@@ -155,10 +155,14 @@ function objectOf(answer: string): { raw: unknown; cut: boolean } | null {
 /**
  * The finding in the model's answer, or null when there is no readable JSON object in it. Each key
  * is read on its own: one in a shape that cannot be read is left out and the others stand. Null
- * too when nothing could be read of it, or `needed` could not. An answer cut off before its object
- * closed still gives the lettering read before the cut.
+ * too when, of the keys the caller `uses`, one could not be read and none could; a key the answer
+ * leaves out is not unreadable. An answer cut off before its object closed still gives the
+ * lettering read before the cut.
  */
-export function parseFinding(answer: string, needed?: keyof Finding): Finding | null {
+export function parseFinding(
+  answer: string,
+  uses: readonly (keyof Finding)[] = ['lettering', 'frame', 'fold', 'missing'],
+): Finding | null {
   const object = objectOf(answer)
   if (!object) return null
   const { raw, cut } = object
@@ -203,8 +207,7 @@ export function parseFinding(answer: string, needed?: keyof Finding): Finding | 
     .safeParse(raw)
   if (!read.success) return null
   // Nothing read of an answer that said something is not a take with nothing found.
-  const nothingRead = unread.size > 0 && Object.values(read.data).every((v) => v === undefined)
-  if (nothingRead || (needed && unread.has(needed))) return null
+  if (uses.some((k) => unread.has(k)) && uses.every((k) => read.data[k] === undefined)) return null
   const { lettering, frame, fold, missing } = read.data
   const text = typeof lettering !== 'string' ? lettering : isNone(lettering) ? '' : lettering.trim()
   const things = (missing ?? []).map((m) => m.trim()).filter(Boolean)

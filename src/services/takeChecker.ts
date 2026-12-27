@@ -74,14 +74,15 @@ export function createMlxChecker({
         await writeFile(image, png)
         const ask = async (prompt: string) =>
           String((await worker.request({ image, prompt })).text ?? '')
-        const look = async (prompt: string, needed?: 'lettering') => {
+        const look = async (prompt: string, uses: (keyof Finding)[]) => {
           const answer = await ask(prompt)
-          const finding = parseFinding(answer, needed)
+          const finding = parseFinding(answer, uses)
           if (!finding) throw new Error('the checking model’s answer could not be read')
           return { finding, cut: isCutOff(answer) }
         }
-        const first = await look(checkPrompt(words))
-        const second = await look(letteringPrompt(words), 'lettering')
+        // The first answer's lettering is not used (`withLettering`).
+        const first = await look(checkPrompt(words), ['frame', 'fold', 'missing'])
+        const second = await look(letteringPrompt(words), ['lettering'])
         const { missing, ...found } = withLettering(first.finding, second.finding, first.cut)
         const unseen: string[] = []
         for (const thing of new Set(missing)) {
