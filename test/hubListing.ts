@@ -15,6 +15,19 @@ export function readHubListing(name: LocalModelName): HubListing {
   return JSON.parse(readFileSync(path, 'utf8')) as HubListing
 }
 
+/** What a downloaded file holds, as far as the check reads it: a shard index names its shards. */
+function contents(file: string, files: readonly string[]): string {
+  if (file.endsWith('.safetensors.index.json')) {
+    const folder = file.slice(0, file.lastIndexOf('/') + 1)
+    const shards = files.filter(
+      (other) => other.startsWith(folder) && /-\d+-of-\d+\.safetensors$/.test(other),
+    )
+    const named = shards.map((shard, index) => [`weight${index}`, shard.slice(folder.length)])
+    return JSON.stringify({ weight_map: Object.fromEntries(named) })
+  }
+  return file.endsWith('.json') ? '{}' : 'x'
+}
+
 /**
  * Puts a download of a local model in the Hugging Face cache `hubDir`, with the files its
  * repository publishes, leaving out `without`; returns the snapshot's folder.
@@ -33,8 +46,7 @@ export function fakeHubDownload(
   files.forEach((file, index) => {
     if (without.includes(file)) return
     const blob = join(folder, 'blobs', String(index))
-    // A shard index names no shards here: the shards are listed files and judged as such.
-    writeFileSync(blob, file.endsWith('.json') ? '{}' : 'x')
+    writeFileSync(blob, contents(file, files))
     mkdirSync(dirname(join(snapshot, file)), { recursive: true })
     symlinkSync(blob, join(snapshot, file))
   })

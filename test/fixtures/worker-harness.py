@@ -11,6 +11,7 @@ import json
 import os
 import runpy
 import sys
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 worker, log = sys.argv[1], sys.argv[2]
@@ -54,6 +55,10 @@ class Stand(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         module = Stub()
         module.__dict__["path"] = spec.name
         module.__path__ = []
+        # The library's own names for its repositories, under an alias no worker could guess.
+        if spec.name == "stable_audio_3.model_configs":
+            repo = SimpleNamespace(repo_id="stabilityai/stable-audio-3-small-sfx")
+            module.__dict__["models"] = {"sfx-alias": repo}
         return module
 
     def exec_module(self, module):

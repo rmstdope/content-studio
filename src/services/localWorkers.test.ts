@@ -48,8 +48,8 @@ describe.each(workers)('the $name worker', ({ name, worker, request }) => {
   it('loads the model the table names', () => {
     const loads = log().filter((entry) => entry.load)
     expect(loads.length).toBeGreaterThan(0)
-    // Stable Audio's library takes its own name for the repository.
-    const what = name === 'effects' ? 'small-sfx' : LOCAL_MODELS[name].repo
+    // Stable Audio's library takes its own name for the repository, which the worker looks up.
+    const what = name === 'effects' ? 'sfx-alias' : LOCAL_MODELS[name].repo
     expect(loads.map((entry) => entry.what)).toEqual(loads.map(() => what))
   })
 })

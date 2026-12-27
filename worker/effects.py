@@ -6,7 +6,7 @@
 # ///
 """Content Studio's sound-effects worker: makes one take of an effect, the model loaded once.
 
-Runs Stable Audio 3 Small SFX on the CPU, so an effect never waits behind music, images or
+Runs Stable Audio 3 Small SFX (`effects` in models.json) on the CPU, so an effect never waits behind music, images or
 Whisper on the GPU. It has its own libraries (torch 2.7.1, numpy 2), apart from the Stable Audio
 Open worker's.
 
@@ -38,11 +38,15 @@ def answer(payload: dict) -> None:
     answers.flush()
 
 
-def read(_repo: str):
-    """Small SFX on the CPU. The library takes its own name for the table's repository."""
+def read(repo: str):
+    """The table's repository on the CPU, asked for by the library's own name for it."""
     from stable_audio_3 import StableAudioModel
+    from stable_audio_3.model_configs import models
 
-    return StableAudioModel.from_pretrained("small-sfx", device="cpu")
+    for name, config in models.items():
+        if config.repo_id == repo:
+            return StableAudioModel.from_pretrained(name, device="cpu")
+    raise RuntimeError(f"stable-audio-3 has no model for {repo} (worker/models.json)")
 
 
 def make(request: dict) -> int:
