@@ -1992,6 +1992,13 @@ game's look: its patch "<title>" could not be made: …`); any other one is left
 stored version when the cut changed. One with a lost picture likewise loses its stored version when
 the cut changed, unless the take is already the one in the game, which refuses. A refusal or a failed publish puts the take, its patches
 and their boards back (`takeAsItIs`, which `setEdges` and Bring all use too).
+`publish` itself brings the patches, so no way of putting a take's picture in the game can leave them
+out: it takes the picture together with its take and board, notes on the board how that picture was
+brought (`renderGame` records the look on the take it renders), and, when that is the look of now,
+brings the patches painted on the take first. So a lay on that renders the picture anew brings them
+too, and one of a picture still in an old look leaves them; a patch that cannot be made refuses the
+lay on (`<title>: its patch "<title>" could not be made: …`). Bring all brings every take's patches
+there and goes on past one that fails. Images of lists of no act have no patches.
 While the press is at work its take's board is ahead of its patch takes and of the lock, so it says
 which take it is (`startRecut`), and the reads that tell an old look (`readImages`, and the patches
 view) compare that take's looks, its patches' among them, apart from how they are cut
