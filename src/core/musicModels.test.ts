@@ -83,7 +83,7 @@ describe('the Stable Audio models', () => {
     ])
   })
   test('the longest loop is the longest piece less what a loop is made longer by', () => {
-    expect(longestFor('short', 'loop')).toBe(27)
+    expect(longestFor('short', 'loop')).toBe(12)
     expect(longestFor('shortest', 'loop')).toBe(0)
     expect(longestFor('short', 'stinger')).toBeNull()
     expect(longestFor('balanced', 'loop')).toBeNull()
@@ -92,11 +92,11 @@ describe('the Stable Audio models', () => {
     for (const { id } of MUSIC_MODELS) expect(canMake(id, 'stinger', 10)).toBe(true)
   })
   test('a loop too long is refused, with the reason in the agreed words', () => {
-    expect(canMake('short', 'loop', 27)).toBe(true)
-    expect(canMake('short', 'loop', 28)).toBe(false)
-    expect(lengthReason('short', 'loop', 90)).toBe('makes loops up to 27 s · this one is 1:30')
+    expect(canMake('short', 'loop', 12)).toBe(true)
+    expect(canMake('short', 'loop', 13)).toBe(false)
+    expect(lengthReason('short', 'loop', 90)).toBe('makes loops up to 12 s · this one is 1:30')
     expect(lengthReason('shortest', 'loop', 90)).toBe('makes no loops · this one is 1:30')
-    expect(lengthReason('short', 'loop', 20)).toBeNull()
+    expect(lengthReason('short', 'loop', 10)).toBeNull()
     expect(lengthReason('balanced', 'loop', 130)).toBeNull()
   })
   test('the entry shows the reason in place of the time, and the reason wins over missing', () => {
@@ -106,10 +106,10 @@ describe('the Stable Audio models', () => {
       'Shortest · Stable Audio Open Small — about 10 s a take',
     )
     expect(menuEntry('short', true, track)).toBe(
-      'Short · Stable Audio Open 1.0 — makes loops up to 27 s · this one is 1:30',
+      'Short · Stable Audio Open 1.0 — makes loops up to 12 s · this one is 1:30',
     )
     expect(menuEntry('short', false, track)).toBe(
-      'Short · Stable Audio Open 1.0 — makes loops up to 27 s · this one is 1:30',
+      'Short · Stable Audio Open 1.0 — makes loops up to 12 s · this one is 1:30',
     )
     expect(menuEntry('short', false, { kind: 'stinger', seconds: 5 })).toBe(
       'Short · Stable Audio Open 1.0 — about 100 s a take — not on this computer',
@@ -117,25 +117,25 @@ describe('the Stable Audio models', () => {
   })
   test('under a track’s menu, what the picked model cannot do', () => {
     expect(tooLongOnTrack('short', 'loop', 90)).toBe(
-      'Short makes loops up to 27 s, and this one is 1:30. Pick another model for these takes.',
+      'Short makes loops up to 12 s, and this one is 1:30. Pick another model for these takes.',
     )
     expect(tooLongOnTrack('shortest', 'loop', 90)).toBe(
       'Shortest makes no loops, and this one is 1:30. Pick another model for these takes.',
     )
-    expect(tooLongOnTrack('short', 'loop', 20)).toBeNull()
+    expect(tooLongOnTrack('short', 'loop', 10)).toBeNull()
   })
   test('each take takes about this many seconds', () => {
     expect(eachWords('short')).toBe('about 100 seconds each')
   })
   test('Setup says what a short default means, and how many loops it leaves out', () => {
-    const loops = [20, 90, 100, 130]
+    const loops = [10, 90, 100, 130]
     expect(setupShortLine('short', loops)).toBe(
-      'Short makes stingers, and loops up to 27 s. 3 loops are longer: their takes will need another model, picked on their page.',
+      'Short makes stingers, and loops up to 12 s. 3 loops are longer: their takes will need another model, picked on their page.',
     )
-    expect(setupShortLine('short', [20, 30])).toBe(
-      'Short makes stingers, and loops up to 27 s. 1 loop is longer: its takes will need another model, picked on their page.',
+    expect(setupShortLine('short', [10, 30])).toBe(
+      'Short makes stingers, and loops up to 12 s. 1 loop is longer: its takes will need another model, picked on their page.',
     )
-    expect(setupShortLine('short', [20])).toBe('Short makes stingers, and loops up to 27 s.')
+    expect(setupShortLine('short', [10])).toBe('Short makes stingers, and loops up to 12 s.')
     expect(setupShortLine('shortest', [20, 90])).toBe(
       'Shortest makes stingers, and no loops. 2 loops will need another model, picked on their page.',
     )
@@ -158,7 +158,7 @@ describe('Eleven Music', () => {
       download: null,
       longest: 600,
     })
-    expect(longestFor('eleven', 'loop')).toBe(580)
+    expect(longestFor('eleven', 'loop')).toBe(565)
     expect(modelLine('eleven-music-v2.5')).toBe('Eleven Music · ElevenLabs, in the cloud')
   })
   test('has a menu group of its own, last', () => {
@@ -195,8 +195,8 @@ describe('Eleven Music', () => {
 describe('what a take costs', () => {
   const loop90 = { kind: 'loop', seconds: 90 } as const
   const stinger = { kind: 'stinger', seconds: 6 } as const
-  test('Eleven Music charges by the minute for all it makes: a loop’s extra 20 s too', () => {
-    expect(takePrice('eleven', loop90)).toBeCloseTo(0.275)
+  test('Eleven Music charges by the minute for all it makes: a loop’s extra 35 s too', () => {
+    expect(takePrice('eleven', loop90)).toBeCloseTo(0.3125)
     expect(takePrice('eleven', stinger)).toBeCloseTo(0.025)
     expect(takePrice('balanced', loop90)).toBeNull()
     expect(perMinuteWords('eleven')).toBe('$0.15 a minute')
@@ -204,7 +204,7 @@ describe('what a take costs', () => {
   })
   test('the menus give a paid model’s price beside its time', () => {
     expect(menuEntry('eleven', true, loop90)).toBe(
-      'Eleven Music · ElevenLabs, in the cloud — about 1 min and $0.28 a take',
+      'Eleven Music · ElevenLabs, in the cloud — about 1 min and $0.31 a take',
     )
     expect(menuEntry('eleven', true)).toBe(
       'Eleven Music · ElevenLabs, in the cloud — about 1 min a take, $0.15 a minute of music',
@@ -213,14 +213,23 @@ describe('what a take costs', () => {
       'Eleven Music · ElevenLabs, in the cloud — about 1 min and $0.03 a take — needs an ElevenLabs key',
     )
     expect(shortMenuLabel('eleven', true, loop90)).toBe(
-      'Eleven Music — about 1 min and $0.28 a take',
+      'Eleven Music — about 1 min and $0.31 a take',
     )
     expect(menuEntry('balanced', true, loop90)).toBe(
       'Balanced · XL turbo · 4B — about 3 min a take',
     )
   })
+  test('a loop of a minute is $0.24 a take, and two more $0.48', () => {
+    const minute = { kind: 'loop', seconds: 60 } as const
+    expect(shortMenuLabel('eleven', true, minute)).toBe(
+      'Eleven Music — about 1 min and $0.24 a take',
+    )
+    expect(takesButton(makeTakesWords(2, true), 'eleven', minute, 2)).toBe(
+      'Make 2 more takes · $0.48',
+    )
+  })
   test('a button that makes takes says what they cost, and a free one does not', () => {
-    expect(takesButton('More takes', 'eleven', loop90, 2)).toBe('More takes · $0.56')
+    expect(takesButton('More takes', 'eleven', loop90, 2)).toBe('More takes · $0.62')
     expect(takesButton('Make 2 takes', 'eleven', stinger, 2)).toBe('Make 2 takes · $0.06')
     expect(takesButton('More takes', 'balanced', loop90, 2)).toBe('More takes')
   })
@@ -231,9 +240,9 @@ describe('the count menu and the make button', () => {
   test('a count entry says the count, singular for one, and the total on a paid model', () => {
     expect(takeCountEntry(1, 'balanced', loop90)).toBe('1 take')
     expect(takeCountEntry(6, 'balanced', loop90)).toBe('6 takes')
-    expect(takeCountEntry(1, 'eleven', loop90)).toBe('1 take · $0.28')
-    expect(takeCountEntry(3, 'eleven', loop90)).toBe('3 takes · $0.84')
-    expect(takeCountEntry(6, 'eleven', loop90)).toBe('6 takes · $1.68')
+    expect(takeCountEntry(1, 'eleven', loop90)).toBe('1 take · $0.31')
+    expect(takeCountEntry(3, 'eleven', loop90)).toBe('3 takes · $0.93')
+    expect(takeCountEntry(6, 'eleven', loop90)).toBe('6 takes · $1.86')
   })
   test('the make button names the count, first batch or later', () => {
     expect(makeTakesWords(3, false)).toBe('Make 3 takes')
@@ -241,7 +250,7 @@ describe('the count menu and the make button', () => {
     expect(makeTakesWords(3, true)).toBe('Make 3 more takes')
     expect(makeTakesWords(1, true)).toBe('Make 1 more take')
     expect(takesButton(makeTakesWords(3, true), 'eleven', loop90, 3)).toBe(
-      'Make 3 more takes · $0.84',
+      'Make 3 more takes · $0.93',
     )
   })
 })
@@ -299,8 +308,8 @@ describe('the closed menu’s short label', () => {
     expect(shortMenuLabel('careful', false)).toBe('Careful — not on this computer')
   })
   test('a model too short for the track says what it makes, without the length, and wins', () => {
-    expect(shortMenuLabel('short', true, loop90)).toBe('Short — makes loops up to 27 s')
-    expect(shortMenuLabel('short', false, loop90)).toBe('Short — makes loops up to 27 s')
+    expect(shortMenuLabel('short', true, loop90)).toBe('Short — makes loops up to 12 s')
+    expect(shortMenuLabel('short', false, loop90)).toBe('Short — makes loops up to 12 s')
     expect(shortMenuLabel('shortest', true, loop90)).toBe('Shortest — makes no loops')
     expect(shortMenuLabel('short', true, { kind: 'stinger', seconds: 5 })).toBe(
       'Short — about 100 s a take',

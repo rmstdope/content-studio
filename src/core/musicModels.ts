@@ -12,8 +12,17 @@ export const MUSIC_MODEL_IDS = [
 /** One of the music models the studio can make takes with. */
 export type MusicModelId = (typeof MUSIC_MODEL_IDS)[number]
 
-/** How much longer than it plays a loop is generated, since every take closes as a song does. */
-export const LOOP_EXTRA_SECONDS = 20
+/**
+ * How much longer than it plays a loop is generated: every take opens on a quiet intro, which the
+ * loop starts past (`LOOP_START_SECONDS`), and closes as a song does, which it ends before.
+ */
+export const LOOP_EXTRA_SECONDS = 35
+
+/**
+ * How far into its take a loop starts: past the intro, so its first and last seconds are about
+ * equally intense (§8.5).
+ */
+export const LOOP_START_SECONDS = 20
 
 /** ACE-Step's shortest take, which every stinger is generated at. */
 export const STINGER_GENERATED_SECONDS = 10
@@ -208,7 +217,7 @@ export function cents(amount: number): string {
 
 /**
  * What one take of this track costs with the model, in US dollars: everything it is asked to make
- * (a loop's 20 seconds more included), at its price a minute; null for a free model.
+ * (a loop's 35 seconds more included), at its price a minute; null for a free model.
  */
 export function takePrice(id: MusicModelId, track: TrackLength): number | null {
   const { perMinute } = musicModel(id)
@@ -224,7 +233,7 @@ export function perMinuteWords(id: MusicModelId): string | null {
 
 /**
  * A button that makes `count` takes, with what they cost when the model is paid: "Make 2 more
- * takes · $0.56", the price of one take as the menu shows it, times `count`, so the two always agree.
+ * takes · $0.62", the price of one take as the menu shows it, times `count`, so the two always agree.
  */
 export function takesButton(
   words: string,
@@ -243,7 +252,7 @@ export function takesCount(count: number): string {
 
 /**
  * An entry of the count menu: "3 takes", and for a paid model its total as the make button says
- * it: "3 takes · $0.84".
+ * it: "3 takes · $0.93".
  */
 export function takeCountEntry(count: number, id: MusicModelId, track: TrackLength): string {
   return takesButton(takesCount(count), id, track, count)
@@ -254,7 +263,7 @@ export function makeTakesWords(count: number, later: boolean): string {
   return `Make ${takesCount(count).replace(' ', later ? ' more ' : ' ')}`
 }
 
-/** How long a take takes, and for a paid model what it costs: "about 1 min and $0.28 a take". */
+/** How long a take takes, and for a paid model what it costs: "about 1 min and $0.31 a take". */
 function perTake(id: MusicModelId, track?: TrackLength): string {
   const { minutes } = musicModel(id)
   const price = track ? takePrice(id, track) : null
@@ -281,7 +290,7 @@ export function canMake(id: MusicModelId, kind: 'loop' | 'stinger', seconds: num
   return longest === null || seconds <= longest
 }
 
-/** What a model's loops come to, for a model that cannot make every loop: "makes loops up to 27 s". */
+/** What a model's loops come to, for a model that cannot make every loop: "makes loops up to 12 s". */
 function makes(id: MusicModelId): string {
   const longest = longestFor(id, 'loop')!
   return longest === 0 ? 'makes no loops' : `makes loops up to ${longest} s`

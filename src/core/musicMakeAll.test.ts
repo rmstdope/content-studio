@@ -57,7 +57,7 @@ describe('planMakeAll', () => {
   })
 
   test('a track longer than the model can make is left out and named', () => {
-    const result = plan([track('a', { seconds: 20 }), track('b', { seconds: 90 })], {
+    const result = plan([track('a', { seconds: 10 }), track('b', { seconds: 90 })], {
       model: 'short',
     })
     if (result.kind !== 'ready') throw new Error(result.kind)
@@ -85,8 +85,8 @@ describe('planMakeAll', () => {
       model: 'eleven',
     })
     if (result.kind !== 'ready') throw new Error(result.kind)
-    // $0.15 a minute: (40+20)s = $0.15, (100+20)s = $0.30, four takes each.
-    expect(result.price).toBeCloseTo(1.8, 5)
+    // $0.15 a minute: (40+35)s = $0.19, (100+35)s = $0.34, four takes each.
+    expect(result.price).toBeCloseTo(2.12, 5)
     expect(result.seconds).toBe(8 * 60)
   })
 

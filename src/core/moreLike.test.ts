@@ -72,6 +72,12 @@ describe('likeModel', () => {
 })
 
 describe('likeSource', () => {
+  test('lays a loop’s first sample where told, with its end leading up to it', () => {
+    expect(samplesOf(likeSource(wav([1, 2, 3, 4]), 2.5, true, 0.5))).toEqual([
+      3, 4, 1, 2, 3, 4, 1, 2, 3, 4,
+    ])
+  })
+
   test('a loop wraps round to the length asked', () => {
     expect(samplesOf(likeSource(wav([1, 2, 3, 4]), 2.5, true))).toEqual([
       1, 2, 3, 4, 1, 2, 3, 4, 1, 2,

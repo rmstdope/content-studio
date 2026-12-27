@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tooLongLine } from '../core/fades'
-import { wavSeconds } from '../core/musicTake'
+import { shapeTake, wavSeconds } from '../core/musicTake'
 import { readWav, writeWav } from '../core/wav'
 import {
   projectJson,
@@ -215,7 +215,7 @@ describe('makeAll, stopAll and modelState', () => {
     const root = tempRepo({
       'content-studio.json': projectJson({ music: { ...music, model: 'short' } }),
       'tts/act1/music.json': [
-        { id: 'hall', title: 'Hall', text: 'warm lute', seconds: 20 },
+        { id: 'hall', title: 'Hall', text: 'warm lute', seconds: 10 },
         { id: 'cellar', title: 'Cellar', text: 'drips', seconds: 120 },
       ],
     })
@@ -422,8 +422,8 @@ describe('createMusicTakes', () => {
       [2, 29.952, 101],
     ])
     expect(view.takes[0]!.peaks.length).toBeGreaterThan(10)
-    // Generated 20 s longer than it plays.
-    expect(requests.map((r) => r.seconds)).toEqual([50, 50])
+    // Generated 35 s longer than it plays.
+    expect(requests.map((r) => r.seconds)).toEqual([65, 65])
     expect(requests[0]).toMatchObject({ brief: 'warm lute', kind: 'loop', bpm: null, key: null })
   })
 
@@ -885,7 +885,7 @@ describe('createMusicTakes', () => {
     expect(await takes.make(file, 'hall', { count: 2, model: 'short' })).toEqual({
       ok: false,
       message:
-        'Short makes loops up to 27 s, and this one is 0:30. Pick another model for these takes.',
+        'Short makes loops up to 12 s, and this one is 0:30. Pick another model for these takes.',
     })
     expect(await takes.make(file, 'hall', { count: 1, model: 'shortest' })).toMatchObject({
       ok: false,
@@ -1010,7 +1010,7 @@ describe('createMusicTakes', () => {
     await takes.make(file, 'hall', { count: 1, model: 'balanced' })
     for (let i = 0; i < 200 && spent.length === 0; i++) await Bun.sleep(5)
     await Bun.sleep(20)
-    // A 30-second loop is made 50 seconds long, at $0.15 a minute.
+    // A 30-second loop is made 65 seconds long, at $0.15 a minute.
     expect(spent).toEqual([
       {
         projectFile: file,
@@ -1021,8 +1021,8 @@ describe('createMusicTakes', () => {
           track: 'hall',
           title: 'Hall',
           model: 'eleven',
-          seconds: 50,
-          cost: 0.125,
+          seconds: 65,
+          cost: 0.1625,
           outcome: 'done',
         },
       },
@@ -2365,8 +2365,14 @@ describe('more takes like one of the takes (as-lijm)', () => {
     const view = await viewOf(at, 'hall')
     const request = at.requests[1]!
     expect(request.like!.strength).toBe(0.6)
-    // A loop of 30 s wrapped round to the 50 s it is generated at.
-    expect(wavSeconds(readWav(request.like!.wav))).toBe(50)
+    // A loop of 30 s wrapped round to the 65 s it is generated at.
+    expect(wavSeconds(readWav(request.like!.wav))).toBe(65)
+    // Given back unchanged, the take shaped from it opens where its source does.
+    const source = readFileSync(
+      join(at.root, 'content-studio/cache/music-takes/hall', at.source.file),
+    )
+    const back = readWav(shapeTake(request.like!.wav, 'loop', 30))
+    expect(back.data.subarray(0, 2000)).toEqual(readWav(source).data.subarray(0, 2000))
     expect(view.takes[1]).toMatchObject({
       n: 2,
       like: { n: 1, closeness: 'close', state: 'here', file: at.source.file },

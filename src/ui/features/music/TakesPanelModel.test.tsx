@@ -162,9 +162,9 @@ describe('the model menu on a track’s Takes panel', () => {
       'Quick · XL turbo · 1.7B — about 1¼ min a take',
       'Quickest · Turbo · 1.7B — about 1 min a take',
       'Careful · XL sft · 4B — about 7 min a take',
-      'Short · Stable Audio Open 1.0 — makes loops up to 27 s · this one is 0:30',
+      'Short · Stable Audio Open 1.0 — makes loops up to 12 s · this one is 0:30',
       'Shortest · Stable Audio Open Small — makes no loops · this one is 0:30',
-      'Eleven Music · ElevenLabs, in the cloud — about 1 min and $0.13 a take',
+      'Eleven Music · ElevenLabs, in the cloud — about 1 min and $0.16 a take',
     ])
   })
 
@@ -295,7 +295,7 @@ describe('the model menu on a track’s Takes panel', () => {
 
 describe('the Stable Audio models in a track’s menu', () => {
   const stinger = { ...track, seconds: 6 }
-  const shortLoop = { ...track, seconds: 20 }
+  const shortLoop = { ...track, seconds: 10 }
   const stingerView = (over: Partial<MusicTakesView> = {}) => view({ kind: 'stinger', ...over })
 
   it('is three groups under headings', () => {
@@ -334,7 +334,7 @@ describe('the Stable Audio models in a track’s menu', () => {
     const page = render(view({ models: everyModel(['short']) }))
     const short = [...page.menu().options].find((o) => o.value === 'short')!
     expect(short.textContent).toBe(
-      'Short · Stable Audio Open 1.0 — makes loops up to 27 s · this one is 0:30',
+      'Short · Stable Audio Open 1.0 — makes loops up to 12 s · this one is 0:30',
     )
   })
 
@@ -342,7 +342,7 @@ describe('the Stable Audio models in a track’s menu', () => {
     const page = render(view({ defaultModel: 'short' }))
     expect(page.menu().value).toBe('short')
     expect(page.container.querySelector('.takes-missing')!.textContent).toBe(
-      'Short makes loops up to 27 s, and this one is 0:30. Pick another model for these takes.',
+      'Short makes loops up to 12 s, and this one is 0:30. Pick another model for these takes.',
     )
     expect(isOff(page.button('Make 2 more takes'))).toBe(true)
     act(() => {
@@ -411,7 +411,7 @@ describe('the closed model menu’s short label', () => {
     const missing = render(view({ defaultModel: 'careful', models: everyModel(['careful']) }))
     expect(labels(missing.menu())[3]).toBe('Careful — not on this computer')
     const short = render(view({ defaultModel: 'short' })).menu()
-    expect(labels(short)[4]).toBe('Short — makes loops up to 27 s')
+    expect(labels(short)[4]).toBe('Short — makes loops up to 12 s')
   })
 
   it('shows the whole list while the menu is open, and the short label again once it is not', () => {
@@ -501,12 +501,12 @@ describe('the count menu on a track’s Takes panel', () => {
   it('shows every total on a paid model, and only the count when closed', () => {
     const page = render(view({ defaultModel: 'eleven' }))
     expect(entries(page.count())).toEqual([
-      '1 take · $0.13',
-      '2 takes · $0.26',
-      '3 takes · $0.39',
-      '4 takes · $0.52',
-      '5 takes · $0.65',
-      '6 takes · $0.78',
+      '1 take · $0.16',
+      '2 takes · $0.32',
+      '3 takes · $0.48',
+      '4 takes · $0.64',
+      '5 takes · $0.80',
+      '6 takes · $0.96',
     ])
     // Closed, every entry reads as its bare count so the menu is only as wide as '6 takes';
     // the list, once open, shows every total.
@@ -521,9 +521,9 @@ describe('the count menu on a track’s Takes panel', () => {
   it('names the count on the button, and the total on a paid model, later or first batch', () => {
     const later = render(view({ defaultModel: 'eleven' }))
     pick(later.count(), '3')
-    expect(later.button('Make 3 more takes · $0.39')).toBeDefined()
+    expect(later.button('Make 3 more takes · $0.48')).toBeDefined()
     pick(later.count(), '1')
-    expect(later.button('Make 1 more take · $0.13')).toBeDefined()
+    expect(later.button('Make 1 more take · $0.16')).toBeDefined()
     const first = render(view({ takes: [] }))
     pick(first.count(), '3')
     expect(first.button('Make 3 takes')).toBeDefined()
@@ -550,7 +550,7 @@ describe('the count menu on a track’s Takes panel', () => {
     pick(page.count(), '4')
     pick(page.menu(), 'eleven')
     expect(page.count().value).toBe('4')
-    expect(page.button('Make 4 more takes · $0.52')).toBeDefined()
+    expect(page.button('Make 4 more takes · $0.64')).toBeDefined()
   })
 
   it('starts at 2 again on a fresh page', () => {
@@ -590,9 +590,9 @@ describe('the count menu on a track’s Takes panel', () => {
 describe('what Eleven Music takes cost, on the panel', () => {
   it('puts the price of the two takes on Make 2 more takes and Make 2 takes, and none on a free model', () => {
     const paid = render(view({ defaultModel: 'eleven' }))
-    expect(paid.button('Make 2 more takes · $0.26')).toBeDefined()
+    expect(paid.button('Make 2 more takes · $0.32')).toBeDefined()
     const empty = render(view({ defaultModel: 'eleven', takes: [] }))
-    expect(empty.button('Make 2 takes · $0.26')).toBeDefined()
+    expect(empty.button('Make 2 takes · $0.32')).toBeDefined()
     expect(render(view()).button('Make 2 more takes')).toBeDefined()
   })
 
@@ -616,12 +616,12 @@ describe('what Eleven Music takes cost, on the panel', () => {
         .container
     const tryAgain = (c: HTMLElement) =>
       [...c.querySelectorAll('.errbox button')].map((b) => b.textContent)
-    expect(tryAgain(failed('eleven'))).toEqual(['Try again · $0.13'])
+    expect(tryAgain(failed('eleven'))).toEqual(['Try again · $0.16'])
     expect(tryAgain(failed('careful'))).toEqual(['Try again'])
   })
 
   it('prices two takes as twice the price of one, as the menu shows it', () => {
     const page = render(view({ defaultModel: 'eleven' }))
-    expect(page.button('Make 2 more takes · $0.26')).toBeDefined()
+    expect(page.button('Make 2 more takes · $0.32')).toBeDefined()
   })
 })

@@ -229,9 +229,9 @@ describe('the Music row of the Models panel', () => {
   })
 
   it('says what a Stable Audio default means, and how many loops it leaves out', () => {
-    const short = render(answer({ model: 'short', installed, loops: [90, 25, 130] }))
+    const short = render(answer({ model: 'short', installed, loops: [90, 10, 130] }))
     expect(short.container.querySelector('.mshort')!.textContent).toBe(
-      'Short makes stingers, and loops up to 27 s. 2 loops are longer: their takes will need another model, picked on their page.',
+      'Short makes stingers, and loops up to 12 s. 2 loops are longer: their takes will need another model, picked on their page.',
     )
     const shortest = render(answer({ model: 'shortest', installed, loops: [90] }))
     expect(shortest.container.querySelector('.mshort')!.textContent).toBe(
