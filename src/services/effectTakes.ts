@@ -55,7 +55,7 @@ import { createTakeChecks } from './takeChecks'
 import type { EffectMatcher } from './effectMatcher'
 import { matchOf, takesMade } from '../core/effectMatch'
 import { createTakeEngine, takePath, type BoardAccess, type TakeEntry } from './takeEngine'
-import { refusalAnswer, refusalSentence, writeOrRefuse } from './files'
+import { assertFolderReadable, refusalAnswer, refusalSentence, writeOrRefuse } from './files'
 import type { CommitResult } from './musicClips'
 import { createSerial, type Serial } from './serial'
 import { MAKE_ALL_TAKES, type EffectBatch } from '../core/effectsMakeAll'
@@ -676,6 +676,7 @@ export function createEffectTakes({
       const read = await engine.read(projectFile, id, accessOf(found))
       if ('ok' in read) return read
       const { board, entries } = read
+      await assertFolderReadable(resolveInRoot(root, folder))
       const chosenEffects = await readEffectChosen(root, found.effects, [])
       const chosen = chosenEffects.read ? chosenEffects.entries[id]?.lock : undefined
       const takes: EffectTakeView[] = []
