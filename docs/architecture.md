@@ -1102,30 +1102,33 @@ page in a narrow window.
 **Takes.** A take is the brief generated with a new seed, and shaped at once, so what is heard on
 the board is what the game will play:
 
-- a **loop** is generated 35 seconds longer than `seconds` (`LOOP_EXTRA_SECONDS`) and starts 20
-  seconds (`LOOP_START_SECONDS`) into the take, since a take is written as a song: a quiet intro, a
-  build, a close. A loop cut from the take's first second ended at late-song intensity and came
-  round to the intro, dropping in energy each time (as-qjvk). The loop is `seconds` long, on the
-  take's own material at full level; its last 4 seconds (at most half a short loop) crossfade
-  from the take running on into the 4 seconds before its start, so the end runs into the beginning
+- a **loop** is generated 35 seconds longer than `seconds` (`LOOP_EXTRA_SECONDS`), since a take is
+  written as a song: a quiet intro, a build, a close. A loop cut from the take's first second ended
+  at late-song intensity and came round to the intro, dropping in energy each time (as-qjvk). Where
+  in that spare the loop is cut is chosen for each take (as-upia, below). The loop opens on the
+  take's own material at full level; its last 4 seconds (at most half a short loop) crossfade from
+  the take running on into the 4 seconds before its start, so the end runs into the beginning
   without a seam and nothing of a later part is heard when it is played from the start (as-c6i4: it
   used to open on the blend, a few seconds of the take's climax that then settled). The crossfade is
   equal power, so where both sides are loud it sums past full scale (ACE-Step peaks a take at
   −1 dBFS): the blend is held at full scale there, never wrapped round to the other sign. A loop is
-  shaped when its take is made, so a take made before this keeps its old shape (a take from before as-c6i4 its blend at the
-  start, one from before as-qjvk its start 4 seconds into a take only 20 seconds longer), also when
-  chosen again, and its seam mark (and seam figure, if not yet measured) does not describe it. The board plays a loop take around its seam (8 seconds up to its end, the blend
-  last, then its first 4) as well as from the start.
+  shaped when its take is made, so a take made before this keeps its old shape (a take from before
+  as-c6i4 its blend at the start, one from before as-qjvk its start 4 seconds into a take only 20
+  seconds longer, one from before as-upia its start 20 seconds in), also when chosen again, and its
+  seam mark (and seam figure, if not yet measured) does not describe it. The board plays a loop take
+  around its seam (8 seconds up to its end, the blend last, then its first 4) as well as from the
+  start.
 
   **What 35 and 20 were chosen from** (as-qjvk, 2026-12-27): 141 loop takes then stored for
   RetroQuest, all 60 s and each as shaped then (its first 4 seconds blended, so only what follows
   was read). The time until a 4-second average is, and stays, within 2 dB of the second half's
   median was at most 4 s for half of them, 12 s for three quarters, 22 s for 85 %, 26 s for 90 %
-  and 30 s for 95 %, so starting at 20 s still leaves about one loop in six or seven opening below
-  its own level, which is what picking the start per take is for. A take closes as a song does, fading from 5 to 14 seconds before its end (the
-  spike), so 35 seconds more leaves 20 before the loop and 15 after it. Not measured: takes made
-  35 s longer (their close, and how long they take), so each model's time per take is the figure
-  from before;
+  and 30 s for 95 %, so a start fixed at 20 s still left about one loop in six or seven opening
+  below its own level. 20 s (`LOOP_START_SECONDS`) is now only where a loop starts when nothing
+  tells its windows apart. A take closes as a song does, fading from 5 to 14 seconds before its end
+  (the spike), which 35 seconds more leaves room to keep clear of. Not measured: takes made 35 s
+  longer (their close, and how long they take), so each model's time per take is the figure from
+  before;
 
 - a **stinger** is generated at ACE-Step's shortest, 10 seconds, and cut at its own end (its
   trailing silence trimmed) or at `seconds`, whichever comes first, with a short fade-out (a
@@ -1215,7 +1218,7 @@ decoded). The fix is the studio's, with the formats unchanged
 samples (`loopFrames`) so that its count modulo 1152 is 0 or above 576, before the seam crossfade, so the
 end padding stays under a frame; a loop already chosen keeps its length until its take is made again. A
 loop's length in the manifest is therefore up to 13 ms (576 samples at 44.1 kHz) under what was asked.
-A music loop is cut on a bar line (as-cuh2): `alignedLoopCut` (`core/musicBeat.ts`) finds the take's own beat (onset autocorrelation over 60-200 bpm, the brief's bpm only choosing among near-equal peaks, a bar taken as 4 beats), and moves the cut, within half a bar of the asked length, to where the 4 s of the take after it match the 4 s before the loop's start best in their onsets, which are the two stretches blended at the loop's end, so they line up bar for bar (in music with nothing to tell one beat of a bar from another, on a beat line). `loopFrames` is applied after, moving it by at most 576 samples. A take with no steady beat (ambient) is cut as asked, and `shapeEffectLoop` passes no tempo and is unchanged. The loop's length is shown as it is, up to half a bar from the seconds asked. One-shots are not changed. As for narration,
+A music loop is cut where its end and its beginning match best (as-upia): `loopWindow` (`core/musicBeat.ts`) slides the start over the take's spare. What a window is judged by, in decibels (less is better): the level difference of the two stretches blended (the 4 s before the start and the 4 s that end the loop), plus twice how much louder or quieter their blend is than the 4 s running into it, plus, on a steady beat, 9 times how far their onsets fall short of lining up exactly. Windows where the take is within 2 dB of its own level (the median of its 4 s stretches) both in the 4 s after the start, which the loop opens on, and in the 4 s before it, which the end runs into, come before all others, so neither a quiet intro nor a breakdown is chosen for matching well. The blend's level is guessed from 10 ms step levels for every one of them, and worked out sample by sample, as `shapeLoop` mixes it and at the length it will cut, for the 100 that look best, since stretches that add up or cancel are not told by their levels. Windows within 0.1 dB of each other count as equal: the one starting nearest 20 s wins, then the length nearest the asked one, then the earliest, so a take always gives the same loop. With a steady beat (the take's own, from onset autocorrelation over 60-200 bpm, the brief's bpm only choosing among near-equal peaks, a bar taken as 4 beats) the start is on a bar line and the length a whole number of bars within half a bar of the asked one, give or take 15 ms (as-cuh2: a loop a beat off its bars stumbles each time round; so music in 3/4 is held to bars of 4 beats too, and may come round off its own); that length is then moved to the nearest one `loopFrames` keeps, at most 288 samples, so what was judged is what is cut. A take with no steady beat (ambient) keeps the length asked, trimmed by `loopFrames` as before. `shapeEffectLoop` passes no tempo and is unchanged: its take has 1 s of spare, so there is nothing to choose from. The loop's length is shown as it is, up to half a bar from the seconds asked. One-shots are not changed. As for narration,
 the encoder writes a hidden temporary file in the clips folder, renamed into place together with
 the manifest and lock update: the temporary file is renamed over the clip, the manifest written, the lock last, all in one turn per project. A failure of the encode, or of reading the manifest or lock, leaves everything as it was (Choose and Un-choose then say which of the two could not be read and that nothing was changed, the manifest first when both are broken, as-kvz); a write that fails after the rename (a full disk) leaves the new clip beside the old lock, and choosing again repairs it. A take is chosen and dropped in the track's board turn, so neither slips between the other's check and write, and a drop is refused while the lock cannot be read. **In the game** (as-7o1): what the game plays is shown on its own block between the Brief and Takes panels, and the Takes panel lists only the takes that are not chosen (a drop of the chosen one is still refused, 409). The block is one of three things, from the track row (`inTheGame` in `core/musicChoose.ts`; `TrackRow.gameFile` is the game's own file whether or not a take is chosen): the chosen take (green, "chosen", play, waveform, length, Hear the seam, **Un-choose**), the game's own file when none is chosen (green, "The game's own file" and its path, no Un-choose; amber and "The file is not there." when it is not on disk), or a dashed "Nothing plays here yet", also on a brand-new track. While the music lock cannot be read, what a track plays is not known (`CurrentMusic` `unknown`, as-77u): the block is amber, "The music lock could not be read", with no Un-choose (an Un-choose pressed before the lock broke is refused, 409, and its red "Take N could not be un-chosen: the music lock could not be read. Nothing was changed." stays under that amber block after the page re-reads, with focus on the block), and the list's Plays cell says "Not known", never the game's own file, since the lock is what says a take is chosen (as-x73): the same holds elsewhere: every track's Status chip says "not known" (amber) and the list's line says which are chosen is not known instead of counting; the Takes panel (`MusicTakesView.chosen` not known) lists every take, the chosen one among them, with Choose and Drop disabled and one amber line saying why once there is a take card. A chosen take whose clip is gone turns the block amber ("music file missing") with Un-choose and **Choose again**, which writes the file again. **Un-choose** asks first, since it deletes the take's music file from the game, then (`POST /api/music/tracks/:id/unchoose`, in the board's turn and the project's choice turn) writes the manifest without the entry, sets the clip aside under a hidden name and, last, writes the lock without it, deleting the clip only then (`takeOut` in `services/takeOut.ts`, shared with sound effects, images and image patches, as-kxib); a write that fails puts back what was already changed, so the track stays chosen and "Nothing was changed." is true, and if that put-back fails too the red line says so ("…, and the game’s files could not be put back.", `gameChanged`) instead (as-z8i5); a write the disk refuses (a read-only folder, a full disk) is said as "the game’s file could not be written", never the system's error and a temporary file's path (as-8ql); the take stays on the board, to be chosen or dropped, and the game goes back to its own file or plays nothing. The game's own file is never un-chosen, written or deleted. A track with no chosen take is refused (409). Clips are served only as plain files in the music clips folder (`GET /api/music/clips/<track>.mp3`: no folders, links, hidden files or the manifest). **Red failure lines** (as-usv): a track's page shows at most one, the line of the action pressed last (Choose, Choose again, Drop, Trim silence, Undo trim, Save fades, Remove fades, Un-choose once confirmed, Make more takes, Stop, Accept, Move once confirmed). The Takes panel holds the last pressed action's key (`ui/features/music/trackActions.tsx`, a context for the cards, the In the game block, the Fades editor and the Move dialog); each line shows only while its key is the last, so opening or cancelling an editor or a question clears nothing, and the lines never outlive the page.
 
@@ -2730,8 +2733,8 @@ and `model`. The service reads the source's WAV at the press, so dropping or mov
 afterwards does not stop the takes, and hands each generator request `like: { wav, strength }`:
 the sound as made (trim, fades and level not applied) at the length a take is now asked at (a
 loop wraps round, a one-shot is followed by silence or cut, `likeSource`; a music loop's first sample
-is laid `LOOP_START_SECONDS` in, where the new take's loop is cut from, so the source's opening and
-join fall on the new loop's). The worker adapters write
+is laid `LOOP_START_SECONDS` in, where a new take's loop starts when nothing tells its windows apart;
+a source is a loop, so wherever the new one is cut the source's join is not heard in it). The worker adapters write
 it to a temporary file (`services/startingSound.ts`) and send `init_audio` and `init_strength`.
 
 **What is kept.** The source gets a `uid` on its board the first time a take is made from it, and
@@ -2810,6 +2813,20 @@ Every music take is measured once after it is made, against the brief it was mad
 | Loop ends louder or quieter (last quarter against the first, more than 6 dB; as-0n71, below)                             | 18 of 154 marked (16 louder, 2 quieter); median change 1.8 dB                  | 7 of the 57 in the game on 2026-12-27                                                      | Kept at 6 dB, chosen by ear.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 **A loop that ends louder or quieter than it starts** (as-0n71, measured 2026-12-27 on the 154 loops then stored for RetroQuest). The median change from the first quarter to the last was 1.8 dB and the 90th percentile 6.4 dB. Marked at more than 4 dB: 40 takes, 15 of them in the game; at more than 6 dB: 18 (16 louder, 2 quieter), 7 of 57 in the game; at more than 8 dB: 7, 3 in the game. Only 2 of the 18 also carry the rough seam mark. The navigator chose 6 dB from ten of these loops, 4 to 12 dB, played whole and coming round (`docs/ui/as-0n71-line.html`): 8 dB would leave clear builds unsaid, and 4 dB would mark a quarter of all takes.
+
+**The window chosen per take** (as-upia, measured 2026-12-27). No uncut takes are kept, so stored 60 s loops of RetroQuest stood in as takes and were cut to shorter loops, both ways: as before (start fixed at 20 s) and by `loopWindow`. A take stored that way has no close and less spare than a generated one.
+
+| Loops cut from takes of 55 s and more       | 30 s, fixed | 30 s, chosen | 35 s, fixed | 35 s, chosen |
+| ------------------------------------------- | ----------- | ------------ | ----------- | ------------ |
+| Takes                                       | 197         | 197          | 197         | 197          |
+| Seam (blend against run-in) beyond 2 dB     | 55          | 6            | 56          | 10           |
+| Seam beyond 4 dB                            | 20          | 2            | 15          | 2            |
+| Seam beyond 6 dB (marked rough)             | 11          | 1            | 6           | 0            |
+| Median seam                                 | 1.2 dB      | 0.2 dB       | 1.1 dB      | 0.2 dB       |
+| Ends beyond 6 dB louder or quieter (marked) | 9           | 5            | 9           | 10           |
+| Opens more than 4 dB below its own level    | 20          | 6            | 21          | 8            |
+
+The seam is more than 1 dB worse than with the fixed start on 4 takes at 30 s (one of them was 11 dB rough either way) and 3 at 35 s. The arc figure is not judged by the choice, which looks at the blended stretches only, so it can come out worse. The one uncut 95 s ACE-Step take measured (a 60 s loop) has no seam to speak of either way.
 
 **How well the rules tell a right brief from a wrong one.** The trial has no ground truth (a drop deletes the take), so it can say how often a measure fires, not whether a mark is right. As a check that the folded tempo and the neighbouring-key rules can still catch a wrong brief, each take was also scored against the brief of every take of another board (12,128 pairs): the folded tempo marks 46 % of those against 20 % (22 of 112) of the takes against their own brief, and the key rule 66 % against 15 % (17 of 112). The key rule therefore separates a right brief from a wrong one about four times over, the tempo rule about two times over, so the tempo chip is the weaker of the two to trust. The takes are the stored ones under RetroQuest's `content-studio/cache/music-takes/` with each board's briefs in `content-studio/cache/music/`, measured with the unchanged `worker/measure_take.py` and `measureWav` by a throwaway script that is not kept; the next piece's tests need none of it.
 
