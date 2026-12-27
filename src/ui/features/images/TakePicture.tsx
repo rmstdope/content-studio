@@ -5,6 +5,7 @@ import { gameCaption, modelCaption } from '../../imagesText'
 import { gameAddress } from './gamePicture'
 import { NameSlot } from './LaidOn'
 import { GameEdge, TakeCaption, useEdgesPress } from './TakeEdges'
+import { takeAlt } from '../../../core/pictureStanding'
 
 /** Which of a take's pictures the Takes section shows: what the model made, or what the game gets. */
 export type Showing = 'model' | 'game'
@@ -78,14 +79,11 @@ export function TakePicture({
   current = false,
   saving = false,
   saved = 0,
-  ownList,
 }: {
   id: string
   take: ImageTakeView
   row: ImageRow
   lookError: string | null
-  /** The image is of a list of no act: its picture is written, not given to the game. */
-  ownList?: true | undefined
   showing: Showing
   current?: boolean
   saving?: boolean
@@ -108,7 +106,7 @@ export function TakePicture({
           take={take}
           edges={edges}
           showing="model"
-          ownList={ownList}
+          row={row}
           text={
             take.edges?.state === 'cut'
               ? `${take.width} × ${take.height}`
@@ -131,7 +129,7 @@ export function TakePicture({
           <img
             className="image-take-picture"
             src={src}
-            alt={`Take ${take.n}, what ${ownList ? 'is written' : 'the game gets'}`}
+            alt={takeAlt(row, take.n)}
             style={{ maxWidth: size.width, aspectRatio: `${size.width} / ${size.height}` }}
             onLoad={(e) => {
               const { naturalWidth, naturalHeight } = e.currentTarget
@@ -153,7 +151,7 @@ export function TakePicture({
         take={take}
         edges={edges}
         showing="game"
-        ownList={ownList}
+        row={row}
         text={src ? gameCaption(size.width, size.height, isJpegPicture(row)) : ''}
       />
     </div>

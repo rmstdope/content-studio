@@ -101,7 +101,7 @@ export function ActPage({
           {(act.state === 'ok' || act.ownList) && (
             <span className="muted">
               {withWaiting(
-                finishedLine(name, done.total, act.state === 'ok' ? act.chosen : null, act.ownList),
+                finishedLine(name, done.total, act.state === 'ok' ? act.chosen : null, act),
                 act.rows.filter((row) => row.status === 'waiting').length,
               )}
             </span>

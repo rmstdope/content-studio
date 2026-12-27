@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { beingPutText } from '../../../core/imageFineTunes'
 import {
   acceptableReasons,
   type ImageRow,
@@ -39,6 +38,7 @@ import { MovementPanel } from './MovementPanel'
 import { copySources } from '../../../core/imageCopy'
 import { TakesSection } from './TakesSection'
 import { WordsField, type SaveWordsNow } from './WordsField'
+import { beingPutText, chosenStaysLine } from '../../../core/pictureStanding'
 
 /** One job's section of the page: shown when its tab is open, kept (with its state and running work) when not. */
 function Job({ job, open, children }: { job: ImageJob; open: ImageJob; children: ReactNode }) {
@@ -57,11 +57,8 @@ function OutOfDateNotice({
   row,
   actName,
   change,
-  ownList,
 }: {
   row: ImageRow
-  /** The image is of a list of no act. */
-  ownList?: true
   /** The act's short name, for its style among the reasons. */
   actName: string
   /** A shared image's change of act style, by the acts' names. */
@@ -77,9 +74,7 @@ function OutOfDateNotice({
           <Pieces pieces={outOfDatePieces(row.changes, actName, change)} />
         </strong>{' '}
         <span>
-          {ownList || row.status === 'waiting'
-            ? 'The chosen image stays until you choose another.'
-            : 'The game shows the chosen image until you choose another.'}{' '}
+          {chosenStaysLine(row, row.status === 'waiting')}{' '}
           {canAccept
             ? 'Accept counts it as up to date as it is.'
             : 'Bring it to the game’s look to settle a changed size.'}
@@ -143,7 +138,7 @@ export function ImagePage({
   const takesView = useImageTakes(row.id).data
   const put = usePutting(row.id)
   const tunesView = put.view
-  const busy = put.putting && beingPutText(put.putting.n, act.ownList)
+  const busy = put.putting && beingPutText(row, put.putting.n)
   // Once it is over, what the image has is read again, also in a window that did not ask.
   const client = useQueryClient()
   const wasPutting = useRef(false)
@@ -169,7 +164,6 @@ export function ImagePage({
       (patchesView.patches.some((p) => p.making.length > 0) || !!patchesView.remake.press?.running),
     chosen,
     ...(effectsOn !== null && { effectsOn }),
-    ...(act.ownList && { ownList: true }),
   })
   const save = useSetImageWords(row.id)
   const compare = useImageCompare(row.id)
@@ -227,7 +221,6 @@ export function ImagePage({
       {(row.status === 'out of date' || (row.status === 'waiting' && row.reasons.length > 0)) && (
         <OutOfDateNotice
           row={row}
-          ownList={act.ownList}
           actName={actStyleName(act)}
           change={
             row.actStyleChange && {
@@ -283,10 +276,9 @@ export function ImagePage({
         </section>
       )}
       <ImageJobTabs tabs={tabs} open={job} onOpen={setJob} />
-      <PutLine imageId={row.id} ownList={act.ownList} {...put} />
+      <PutLine row={row} {...put} />
       <Job job="make" open={job}>
         <TakesSection
-          ownList={act.ownList}
           onShowHistory={() => {
             setJob('fine-tune')
             setHistoryAsked(row.id)
@@ -347,7 +339,6 @@ export function ImagePage({
       <Job job="fine-tune" open={job}>
         <FineTunePanel
           key={`fine-tune-${row.id}`}
-          ownList={act.ownList}
           row={row}
           actName={actStyleName(act)}
           actNameOf={actName}

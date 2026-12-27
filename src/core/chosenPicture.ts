@@ -18,7 +18,3 @@ export const lostPictureStem = (n: number) => `The studio has lost the picture o
 /** Why there is nothing to fine-tune while the picture of the chosen take `n` is lost. */
 export const lostTakeText = (n: number) =>
   `${lostPictureStem(n)}, so it can’t be fine-tuned. In Make, choose another take or make new ones.`
-
-/** What Make says beside the game's copy (or the written file) of take `n`, whose own picture is lost. */
-export const lostCopyText = (n: number, written: boolean) =>
-  `${lostPictureStem(n)}. This is the ${written ? 'written' : 'game’s'} copy.`

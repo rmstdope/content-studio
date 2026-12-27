@@ -32,9 +32,9 @@ import {
   EARLIER_TAKE_OF_IT,
   likeCardText,
   likeLookingText,
-  likeMakeOff,
   MOVED_FROM_WORDS_ONLY,
 } from '../../../core/imagePatchLike'
+import { likeMakeOff } from '../../../core/pictureStanding'
 import { rightAfterDrop, stepRight } from '../../../core/imageTakes'
 import {
   useChoosePatchTake,

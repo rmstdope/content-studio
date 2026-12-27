@@ -4,9 +4,7 @@ import {
   LIKE_LINK,
   likeFooter,
   likeGroups,
-  likeNotice,
   likeNotSaved,
-  likeSubline,
   likeWindowTitle,
   type PatchLike,
 } from '../../../core/imagePatchLike'
@@ -16,6 +14,7 @@ import { off } from '../../off'
 import { useImageBusy } from './ImageBusy'
 import { ImagePickerDialog } from './ImagePickerDialog'
 import { takeSource } from './patchPictures'
+import { likeNotice, likeSubline, standingMark } from '../../../core/pictureStanding'
 
 /**
  * What a patch is to look like, under its words (as-87qg.2): a quiet link until an image is picked,
@@ -177,7 +176,7 @@ export function PatchLikeLine({
           noMatch={NO_COPY_MATCH}
           subline={(image) => (
             <span className="faint small">
-              Take {image.take} {image.ownList ? 'chosen' : 'in the game'}
+              Take {image.take} {standingMark(image)}
             </span>
           )}
           footer={(image) => likeFooter(image.title, image.take)}

@@ -1582,6 +1582,8 @@ export interface ImageRow {
   id: string
   title: string
   partId: string
+  /** It is of a list of no act: its picture is chosen, never said to be in the game. */
+  ownList?: true
   description: string
   width: number
   height: number
@@ -2331,6 +2333,7 @@ export function summarizeImages(input: ImagesInput): {
       rows.push({
         ...baseRow(list, image),
         partId: list.id,
+        ...(list.ownList && { ownList: true as const }),
         sharedWith: group.filter((g) => g.id !== list.id),
       })
     }

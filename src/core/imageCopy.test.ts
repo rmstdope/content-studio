@@ -66,7 +66,7 @@ describe('copySources', () => {
     const groups = copySources(
       [
         { id: 'a', title: 'Act I', rows: [row('hut')] },
-        { id: 'steam', title: 'Steam', ownList: true, rows: [row('capsule')] },
+        { id: 'steam', title: 'Steam', rows: [{ ...row('capsule'), ownList: true }] },
       ],
       'inn',
       { width: 64, height: 64 },

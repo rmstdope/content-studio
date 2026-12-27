@@ -107,10 +107,10 @@ const view = ({
 })
 
 /** What a test says of the image's row: its fields, and its take in the game as a number. */
-type RowOver = Partial<ImageRow> & { chosenTake?: number | null; ownList?: true }
+type RowOver = Partial<ImageRow> & { chosenTake?: number | null }
 
 /** The row's fields a test's words stand for. */
-const rowFields = ({ chosenTake, ownList: _, ...fields }: RowOver): Partial<ImageRow> => ({
+const rowFields = ({ chosenTake, ...fields }: RowOver): Partial<ImageRow> => ({
   ...(chosenTake !== undefined && { chosen: chosenOf(true, chosenTake) }),
   ...fields,
 })
@@ -156,7 +156,6 @@ async function show(
               prompt,
               active,
               copyGroups,
-              ownList: over.ownList,
             }),
           ),
         ),

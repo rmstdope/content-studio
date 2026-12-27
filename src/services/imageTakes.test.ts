@@ -2317,6 +2317,30 @@ describe('copying another image', () => {
     expect(read(LOCK)).toContain('hall')
   })
 
+  it('does not name the game when refusing for pictures of a list of no act (as-agp5)', async () => {
+    const { takes, file, settled } = setup(undefined, {
+      'content-studio.json': projectJson({
+        images: {
+          ...images,
+          from: { ...images.from, lists: [{ id: 'steam', title: 'Steam', file: 'steam.json' }] },
+        },
+      }),
+      'tts/act1/images.json': [],
+      'steam.json': [inn, { ...inn, id: 'hall', title: 'Hall' }],
+    })
+    expect(await takes.copyFrom(file, 'hall', 'inn')).toMatchObject({
+      ok: false,
+      message: 'Inn has no chosen picture yet.',
+    })
+    await takes.make(file, 'inn', { count: 1 })
+    await settled('inn')
+    expect(await takes.choose(file, 'inn', 1)).toEqual({ ok: true })
+    expect(await takes.drop(file, 'inn', 1)).toEqual({
+      ok: false,
+      message: 'That take is the chosen one; choose another first.',
+    })
+  })
+
   it('copies a picture of another size as it is; the take is marked as cropped', async () => {
     const { takes, file, settled } = setup(undefined, {
       'tts/act1/images.json': [

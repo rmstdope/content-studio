@@ -2444,6 +2444,11 @@ describe('a list of no part (as-pann)', () => {
     expect(images.style.acts.map((a) => a.id)).toEqual(['act1'])
   })
 
+  it('says on its rows that they are of no act, for the words about them (as-agp5)', () => {
+    const { acts } = summarizeImages(input({ lists: [act(), list([art])] })).images
+    expect(acts.map((a) => a.rows.map((r) => r.ownList))).toEqual([[undefined], [true]])
+  })
+
   it('adds the style as it is, never a part’s addition, and offers no tick box', () => {
     const odd = { ...style, parts: { ...style.parts, steam: 'never this' } }
     const row = summarizeImages(input({ style: odd, lists: [list([art])] })).images.acts[0]!

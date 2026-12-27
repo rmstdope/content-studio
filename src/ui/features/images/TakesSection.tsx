@@ -1,5 +1,4 @@
 import { chosenOf, type Chosen } from '../../../core/lockRead'
-import { lostCopyText } from '../../../core/chosenPicture'
 import { fieldOwnsKeys, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
 import { useAfterSaved } from '../../useAfterSaved'
 import { useQueryClient } from '@tanstack/react-query'
@@ -72,7 +71,6 @@ import {
   gameCaption,
   BRINGING_WHY,
   IMAGES_LOCK_WHY,
-  IMAGE_TAKE_UNKNOWN,
   WAITING_CAPTION,
   CHOOSE_SAVES_TO,
   imageMakeWhy,
@@ -89,7 +87,6 @@ import {
   hiddenTakesLine,
   SEE_HISTORY_LINK,
   takeCountText,
-  unchooseNote,
   WAIT_FOR_CHANGE,
 } from '../../imagesText'
 import { routeHref } from '../../route'
@@ -105,6 +102,16 @@ import {
   type Showing,
   gameShown,
 } from './TakePicture'
+import {
+  chooseFinishHint,
+  chooseReplaceHint,
+  lostCopyText,
+  lostTakeAlt,
+  standingLabel,
+  takeUnknownText,
+  unchooseNote,
+  writtenLabel,
+} from '../../../core/pictureStanding'
 
 /** How many takes the count menu starts on. */
 const STARTING_COUNT = 4
@@ -211,7 +218,6 @@ function changedOver(
  * game gets.
  */
 export function TakesSection({
-  ownList,
   row,
   prompt,
   saveWords,
@@ -224,8 +230,6 @@ export function TakesSection({
   row: ImageRow
   /** The images that can be copied from, by act (`copySources`); none when no other has a picture. */
   copyGroups?: CopyGroup[]
-  /** The image is of a list of no act: the chosen picture's panel does not speak of the game. */
-  ownList?: true
   prompt?: ReactNode
   /** Sees the prompt's words saved: whether they were, or null with nothing to save. */
   saveWords?: () => Promise<boolean> | null
@@ -809,7 +813,7 @@ export function TakesSection({
   const error = make.error ?? choose.error ?? drop.error ?? unchoose.error ?? stop.error
   /** What un-choosing take `n` does: a saved file of its own is deleted. */
   const unchooseWords = (n: number) =>
-    row.place?.saved ? unchooseDeletesNote(row.place.saved, n) : unchooseNote(n, ownList)
+    row.place?.saved ? unchooseDeletesNote(row.place.saved, n) : unchooseNote(row, n)
   // The red line under an open question's buttons: the studio's own message for the last try.
   const question = frozen.question
   const answering = asking?.kind === 'choose' ? choose : asking?.kind === 'drop' ? drop : unchoose
@@ -890,7 +894,7 @@ export function TakesSection({
                     checked={showing === 'game'}
                     onChange={(event) => setShowing(event.target.checked ? 'game' : 'model')}
                   />
-                  {ownList ? 'What is written' : 'What the game gets'}
+                  {writtenLabel(row)}
                 </label>
                 <span className="faint small">
                   <kbd>←</kbd> <kbd>→</kbd> takes · <kbd>C</kbd> choose · <kbd>D</kbd> drop
@@ -1027,7 +1031,6 @@ export function TakesSection({
                   row={row}
                   chosen={chosenOf(!unread, chosen ?? null)}
                   lostTake={ready.chosenLost?.take}
-                  ownList={ownList}
                   placeLines={
                     row.place && (
                       <PlaceLines
@@ -1127,7 +1130,6 @@ export function TakesSection({
                         row={row}
                         lookError={lookError}
                         showing={showing}
-                        ownList={ownList}
                       />
                     </>
                   )}
@@ -1277,10 +1279,8 @@ function LeftSide({
   id,
   lookError,
   showing,
-  ownList,
   placeLines,
 }: {
-  ownList?: true
   /** What is said of where the chosen picture is saved. */
   placeLines?: ReactNode
   row: ImageRow
@@ -1303,7 +1303,7 @@ function LeftSide({
   const waiting = row.status === 'waiting'
   const label = (
     <span className="lbl" ref={heading} tabIndex={-1}>
-      {waiting || ownList ? 'Chosen' : 'In the game'}
+      {waiting ? 'Chosen' : standingLabel(row)}
     </span>
   )
   // The lock cannot be read: nothing is claimed about which take the game shows.
@@ -1313,7 +1313,7 @@ function LeftSide({
         <div className="take-row">{label}</div>
         <b>The images lock could not be read</b>
         <EmptyFrame {...size} />
-        <span className="faint small">{IMAGE_TAKE_UNKNOWN}</span>
+        <span className="faint small">{takeUnknownText(row)}</span>
       </div>
     )
   }
@@ -1348,7 +1348,6 @@ function LeftSide({
           current={gameHasIt(row)}
           saving={saving}
           saved={saved}
-          ownList={ownList}
         />
         {/* One block: the side has one row for all that stands under its picture. */}
         <div className="image-notes">
@@ -1372,15 +1371,13 @@ function LeftSide({
           <Picture
             // The take is in the address: a browser keeps what it loaded at an address.
             src={`/api/images/${encodeURIComponent(id)}/current?take=${lostTake}`}
-            alt={`Take ${lostTake}, what ${ownList ? 'is written' : 'the game has'}`}
+            alt={lostTakeAlt(row, lostTake)}
             {...size}
             limit
           />
         )}
         <div className="image-notes">
-          {!row.place?.gone && (
-            <span className="faint small">{lostCopyText(lostTake, !!ownList)}</span>
-          )}
+          {!row.place?.gone && <span className="faint small">{lostCopyText(row, lostTake)}</span>}
           {placeLines}
         </div>
       </>
@@ -1413,12 +1410,7 @@ function LeftSide({
         <div className="image-notes">
           <span className="mono muted small">{row.gameFile.file}</span>
           {!row.place?.problem && (
-            <span className="faint small">
-              {goesTo ??
-                (ownList
-                  ? 'Choose a take to replace it.'
-                  : 'Choose a take and the game shows it instead.')}
-            </span>
+            <span className="faint small">{goesTo ?? chooseReplaceHint(row)}</span>
           )}
         </div>
       </>
@@ -1429,12 +1421,7 @@ function LeftSide({
       <div className="take-row">{label}</div>
       <EmptyFrame
         title="No picture yet"
-        hint={
-          row.place?.problem
-            ? undefined
-            : (goesTo ??
-              (ownList ? 'Choose a take to finish it.' : 'Choose a take and the game shows it.'))
-        }
+        hint={row.place?.problem ? undefined : (goesTo ?? chooseFinishHint(row))}
         {...size}
       />
     </>

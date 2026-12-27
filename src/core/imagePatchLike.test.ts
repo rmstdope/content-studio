@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'bun:test'
-import {
-  earlierLike,
-  likeGroups,
-  likeMakeOff,
-  likeNotice,
-  likeSubline,
-  promptWithLike,
-  type PatchLike,
-} from './imagePatchLike'
+import { earlierLike, likeGroups, promptWithLike, type PatchLike } from './imagePatchLike'
+import { likeMakeOff, likeNotice, likeSubline } from './pictureStanding'
 import type { CopyGroup, CopySource } from './imageCopy'
 
 const image = (id: string, title: string): CopySource => ({

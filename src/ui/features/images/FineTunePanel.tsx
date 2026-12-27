@@ -15,14 +15,12 @@ import { HistoryMenu } from './HistoryMenu'
 import { browserClock, type DelayClock } from '../../delayClock'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  cameAlongLine,
   chooseNowQuestion,
   fineTuneHistory,
   shortened,
   type FineTuneFailedView,
   type FineTuneMakingView,
   type FineTuneView,
-  type FineTunesView,
   type UseFineTuneAnswer,
 } from '../../../core/imageFineTunes'
 import {
@@ -69,6 +67,12 @@ import { off } from '../../off'
 import { Problems } from '../../components/Problems'
 import { EditModelMenu } from './EditModelMenu'
 import { orStudioStopped, unlessStopped } from '../../studioStopped'
+import {
+  cameAlongLine,
+  pictureCaption,
+  stageCaption,
+  standingMark,
+} from '../../../core/pictureStanding'
 
 /** How many fine-tunes one press can make. */
 const MAX_AT_ONCE = 10
@@ -78,12 +82,6 @@ const SETTLE_MS = 1000
 
 /** The keys the open Fine-tune tab hears anywhere on the page. */
 const KEYS = new Set(['ArrowLeft', 'ArrowRight', 'c', 'd', 's', 'z'])
-
-/** The caption under the big picture: which picture it is. */
-export function pictureCaption(picture: FineTunesView['picture'], ownList = false): string {
-  const what = picture.kind === 'take' ? `Take ${picture.n}` : "The game's own image"
-  return `${what} — the ${ownList ? 'chosen picture' : 'picture in the game'} now`
-}
 
 /** What a fine-tune being made says: its wait, or about how long is left. */
 function leftText(making: FineTuneMakingView): string {
@@ -95,16 +93,6 @@ function leftText(making: FineTuneMakingView): string {
 /** The text of the Make button: the count is the one in the menu beside it. */
 function makeLabel(count: number): string {
   return `Make ${count} fine-tune${count === 1 ? '' : 's'}`
-}
-
-/** The caption under the big picture: which picture is in the game, and which fine-tune is over it. */
-function stageCaption(
-  picture: FineTunesView['picture'],
-  over: number | null,
-  ownList: boolean,
-): string {
-  const base = picture.kind === 'take' ? `Take ${picture.n}` : "the game's own image"
-  return `${ownList ? 'Chosen' : 'In the game'} · ${base}${over === null ? '' : `, with Fine-tune ${over} over it`}`
 }
 
 /** A fine-tune laid over the picture it was made from, as a card's picture. */
@@ -192,7 +180,6 @@ function CameAccepted({
  * take, chosen. C, D, S, Z and the arrows act anywhere on the page while the tab is open.
  */
 export function FineTunePanel({
-  ownList,
   row,
   actName = 'the act',
   actNameOf = () => null,
@@ -201,8 +188,6 @@ export function FineTunePanel({
   historyAsked = false,
   onHistoryAsked,
 }: {
-  /** The image is of a list of no act: its picture is "Chosen", not "In the game". */
-  ownList?: true
   /** Make's link asked for History to be open; `onHistoryAsked` says it is. */
   historyAsked?: boolean
   onHistoryAsked?: () => void
@@ -668,7 +653,7 @@ export function FineTunePanel({
   const stepLabel = (step: Extract<(typeof steps)[number], { kind: 'take' }>) =>
     [
       `Take ${step.n}`,
-      step.inGame && (ownList ? 'chosen' : 'in the game'),
+      step.inGame && standingMark(row),
       step.from === 'game' && "from the game's own image",
       step.words === null ? 'made from the prompt' : `“${shortened(step.words)}”`,
     ]
@@ -681,9 +666,7 @@ export function FineTunePanel({
       {cameHere && (
         <section className="notice notice-ok came-notice" aria-label="Fine-tune used" role="status">
           <div className="notice-text">
-            <strong>
-              {cameAlongLine(cameHere.take, cameHere.carried, cameHere.from, ownList)}
-            </strong>{' '}
+            <strong>{cameAlongLine(row, cameHere.take, cameHere.carried, cameHere.from)}</strong>{' '}
             {cameHere.behind.length > 0 && (
               <CameAccepted
                 answer={cameHere}
@@ -925,7 +908,7 @@ export function FineTunePanel({
         ) : (
           <div className="fine-bar">
             <span className="fine-caption">
-              {stageCaption(picture, overlaid?.n ?? null, !!ownList)}
+              {stageCaption(row, picture, overlaid?.n ?? null)}
               {overlaid?.isNew && <span className="chip chip-new">new</span>}
               {overlaid?.changed && <ChangeNote change={overlaid.changed} />}
             </span>
@@ -983,7 +966,7 @@ export function FineTunePanel({
           <img
             className="patch-take"
             src={baseSrc}
-            alt={pictureCaption(picture, ownList)}
+            alt={pictureCaption(row, picture)}
             draggable={false}
           />
           {overlaid && (
