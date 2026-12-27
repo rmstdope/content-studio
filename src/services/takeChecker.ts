@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MFLUX_NEEDS } from '../core/hubDownload'
+import { LOCAL_MODELS } from '../core/localModels'
 import {
   CHECKER_DOWNLOAD,
   CHECKER_REPO,
@@ -56,7 +56,7 @@ export function createMlxChecker({
   })
   return {
     ready() {
-      if (hubDownload(hubDir, CHECKER_REPO, MFLUX_NEEDS) !== 'whole') {
+      if (hubDownload(hubDir, CHECKER_REPO, LOCAL_MODELS.checker.needs) !== 'whole') {
         return {
           ok: false,
           message: `The checking model is not on this computer. Download it with ${CHECKER_DOWNLOAD}.`,
@@ -73,7 +73,7 @@ export function createMlxChecker({
       try {
         await writeFile(image, png)
         const ask = async (prompt: string) =>
-          String((await worker.request({ model: CHECKER_REPO, image, prompt })).text ?? '')
+          String((await worker.request({ image, prompt })).text ?? '')
         const look = async (prompt: string) => {
           const answer = await ask(prompt)
           const finding = parseFinding(answer)

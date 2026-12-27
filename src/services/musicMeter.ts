@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import { LOCAL_MODELS } from '../core/localModels'
 import { METER_DOWNLOAD, METER_REPO } from '../core/musicMeasure'
 import { hubDownload, HUB_DIR } from './hubCache'
 import { createLineWorker } from './lineWorker'
@@ -20,9 +21,6 @@ export interface MusicMeter {
 
 /** The worker script, run with uv (which installs librosa and the classifier's libraries the first time). */
 export const MEASURE_WORKER = join(import.meta.dir, '../../worker/measure_take.py')
-
-/** The files the classifier's repository needs: its weights and the settings beside them. */
-const METER_NEEDS = { besideWeights: ['.safetensors', '.json'], folders: [] } as const
 
 /**
  * The measuring worker (worker/measure_take.py), started on first use and kept. It runs on the
@@ -50,7 +48,7 @@ export function createWorkerMeter({
   })
   return {
     ready() {
-      if (hubDownload(hubDir, METER_REPO, METER_NEEDS) !== 'whole') {
+      if (hubDownload(hubDir, METER_REPO, LOCAL_MODELS.meter.needs) !== 'whole') {
         return {
           ok: false,
           message: `The measuring tools are not on this computer. Download the voice classifier with ${METER_DOWNLOAD}.`,
@@ -63,7 +61,7 @@ export function createWorkerMeter({
     async analyse(path) {
       const ready = this.ready()
       if (!ready.ok) throw new Error(ready.message)
-      const answer = await worker.request({ path, model: METER_REPO })
+      const answer = await worker.request({ path })
       return {
         bpm: typeof answer.bpm === 'number' && answer.bpm > 0 ? answer.bpm : null,
         key: typeof answer.key === 'string' && answer.key ? answer.key : null,

@@ -529,15 +529,11 @@ describe('imageModelDownload', () => {
     expect(imageModelDownload(dir, 'klein')).toBe('whole')
   })
 
-  it('checks any repository the same way (the sound-effect model)', () => {
+  it('checks any repository the same way, by the needs it is given', () => {
     const dir = hub()
-    expect(hubDownload(dir, 'stabilityai/stable-audio-3-small-sfx', WEIGHTS_ONLY_NEEDS)).toBe(
-      'absent',
-    )
-    whole(dir, 'models--stabilityai--stable-audio-3-small-sfx')
-    expect(hubDownload(dir, 'stabilityai/stable-audio-3-small-sfx', WEIGHTS_ONLY_NEEDS)).toBe(
-      'whole',
-    )
+    expect(hubDownload(dir, 'org/weights-only', WEIGHTS_ONLY_NEEDS)).toBe('absent')
+    whole(dir, 'models--org--weights-only')
+    expect(hubDownload(dir, 'org/weights-only', WEIGHTS_ONLY_NEEDS)).toBe('whole')
   })
 
   it('is partial for a folder with no weights, or with an unfinished blob', () => {
@@ -550,23 +546,23 @@ describe('imageModelDownload', () => {
   })
 
   describe('with no shard index, and .incomplete files in blobs', () => {
-    const SFX_REPO = 'stabilityai/stable-audio-3-small-sfx'
-    const SFX = 'models--stabilityai--stable-audio-3-small-sfx'
+    const PLAIN_REPO = 'org/weights-only'
+    const PLAIN = 'models--org--weights-only'
 
     it('is whole when each .incomplete is a leftover of a blob that finished', () => {
       const dir = hub()
-      const { blobs } = whole(dir, SFX)
+      const { blobs } = whole(dir, PLAIN)
       writeFileSync(join(blobs, 'h1.6fc64d0e.incomplete'), 'half')
       writeFileSync(join(blobs, 'h1.incomplete'), 'half')
-      expect(hubDownload(dir, SFX_REPO, WEIGHTS_ONLY_NEEDS)).toBe('whole')
+      expect(hubDownload(dir, PLAIN_REPO, WEIGHTS_ONLY_NEEDS)).toBe('whole')
     })
 
     it('stays partial while a blob with no finished file is still coming, beside a leftover', () => {
       const dir = hub()
-      const { blobs } = whole(dir, SFX)
+      const { blobs } = whole(dir, PLAIN)
       writeFileSync(join(blobs, 'h1.6fc64d0e.incomplete'), 'half')
       writeFileSync(join(blobs, 'h2.a829cf6b.incomplete'), 'half')
-      expect(hubDownload(dir, SFX_REPO, WEIGHTS_ONLY_NEEDS)).toBe('partial')
+      expect(hubDownload(dir, PLAIN_REPO, WEIGHTS_ONLY_NEEDS)).toBe('partial')
     })
   })
 

@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fakeHubDownload } from '../../test/hubListing'
 import { CHECKER_REPO } from '../core/takeChecks'
 import { createMlxChecker } from './takeChecker'
 import { createFakeChecker } from './takeCheckerFake'
@@ -12,17 +13,8 @@ afterAll(() => rmSync(hub, { recursive: true, force: true }))
 
 /** Puts a whole download of the checking model in `hubDir`. */
 function download(hubDir: string): void {
-  const folder = join(hubDir, `models--${CHECKER_REPO.replace('/', '--')}`)
-  const snapshot = join(folder, 'snapshots', 'abc')
-  if (existsSync(snapshot)) return
-  mkdirSync(snapshot, { recursive: true })
-  mkdirSync(join(folder, 'refs'), { recursive: true })
-  writeFileSync(join(folder, 'refs', 'main'), 'abc')
-  mkdirSync(join(folder, 'blobs'), { recursive: true })
-  writeFileSync(join(folder, 'blobs', 'w'), 'x')
-  writeFileSync(join(folder, 'blobs', 'c'), '{}')
-  symlinkSync(join(folder, 'blobs', 'w'), join(snapshot, 'model.safetensors'))
-  symlinkSync(join(folder, 'blobs', 'c'), join(snapshot, 'config.json'))
+  if (!existsSync(join(hubDir, `models--${CHECKER_REPO.replace('/', '--')}`)))
+    fakeHubDownload(hubDir, 'checker')
 }
 
 describe('createMlxChecker', () => {

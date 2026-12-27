@@ -42,6 +42,6 @@ for await (const line of console) {
         ...(r.prompt.includes('ghost') ? ['the ghost'] : []),
       ],
     })
-    console.log(JSON.stringify({ id: r.id, text: `${text} (${r.image}, ${r.model})` }))
+    console.log(JSON.stringify({ id: r.id, text: `${text} (${r.image})` }))
   }
 }

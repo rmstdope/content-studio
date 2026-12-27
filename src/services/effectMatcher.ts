@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { MATCH_DOWNLOAD, MATCH_REPO } from '../core/effectMatch'
+import { LOCAL_MODELS } from '../core/localModels'
 import { hubDownload, HUB_DIR } from './hubCache'
 import { createLineWorker } from './lineWorker'
 
@@ -15,17 +16,6 @@ export interface EffectMatcher {
 
 /** The worker script, run with uv (which installs the model's libraries the first time). */
 export const MATCH_WORKER = join(import.meta.dir, '../../worker/match_take.py')
-
-/**
- * What the matching model needs of its repository: its weights, published only as
- * `pytorch_model.bin`, and what reads the sound and the words.
- */
-const MATCH_NEEDS = {
-  besideWeights: [],
-  folders: [],
-  weights: ['.safetensors', '.bin'],
-  files: ['config.json', 'preprocessor_config.json', 'tokenizer.json'],
-} as const
 
 /**
  * The matching worker (worker/match_take.py), started on first use and kept. It runs on the
@@ -51,7 +41,7 @@ export function createWorkerMatcher({
     killed:
       'The matching model was stopped by the computer, most likely because it ran out of memory.',
   })
-  const downloaded = () => hubDownload(hubDir, MATCH_REPO, MATCH_NEEDS) === 'whole'
+  const downloaded = () => hubDownload(hubDir, MATCH_REPO, LOCAL_MODELS.matcher.needs) === 'whole'
   return {
     downloaded,
     ready() {
@@ -68,7 +58,7 @@ export function createWorkerMatcher({
     async score(path, text) {
       const ready = this.ready()
       if (!ready.ok) throw new Error(ready.message)
-      const answer = await worker.request({ path, text, model: MATCH_REPO })
+      const answer = await worker.request({ path, text })
       if (typeof answer.score !== 'number' || !Number.isFinite(answer.score)) {
         throw new Error('the matching model’s answer could not be read')
       }

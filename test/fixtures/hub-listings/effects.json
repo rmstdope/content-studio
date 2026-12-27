@@ -1,0 +1,23 @@
+{
+  "repo": "stabilityai/stable-audio-3-small-sfx",
+  "revision": "05ca3857881c94a2b84026b1111c537d78f5f9f0",
+  "files": [
+    ".gitattributes",
+    "LICENSE.md",
+    "LICENSE_GEMMA.md",
+    "NOTICE",
+    "README.md",
+    "Stable_Audio_3.0_Thumbnail_1x1.png",
+    "model.safetensors",
+    "model_config.json",
+    "t5gemma-b-b-ul2/.gitattributes",
+    "t5gemma-b-b-ul2/README.md",
+    "t5gemma-b-b-ul2/config.json",
+    "t5gemma-b-b-ul2/generation_config.json",
+    "t5gemma-b-b-ul2/model.safetensors",
+    "t5gemma-b-b-ul2/special_tokens_map.json",
+    "t5gemma-b-b-ul2/tokenizer.json",
+    "t5gemma-b-b-ul2/tokenizer.model",
+    "t5gemma-b-b-ul2/tokenizer_config.json"
+  ]
+}

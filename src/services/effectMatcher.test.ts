@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it } from 'bun:test'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fakeHubDownload } from '../../test/hubListing'
 import { MATCH_REPO, matchWord } from '../core/effectMatch'
 import { createWorkerMatcher } from './effectMatcher'
 import { createFakeMatcher } from './effectMatcherFake'
@@ -12,30 +13,9 @@ afterAll(() => rmSync(hub, { recursive: true, force: true }))
 
 /** Puts a whole download of the matching model in `hubDir`. */
 function download(hubDir: string): void {
-  const folder = join(hubDir, `models--${MATCH_REPO.replace('/', '--')}`)
-  const snapshot = join(folder, 'snapshots', 'abc')
-  if (existsSync(snapshot)) return
-  mkdirSync(snapshot, { recursive: true })
-  mkdirSync(join(folder, 'refs'), { recursive: true })
-  writeFileSync(join(folder, 'refs', 'main'), 'abc')
-  mkdirSync(join(folder, 'blobs'), { recursive: true })
-  // The files of laion/clap-htsat-unfused as published: its weights are pytorch_model.bin only.
-  for (const name of PUBLISHED) {
-    writeFileSync(join(folder, 'blobs', name), 'x')
-    symlinkSync(join(folder, 'blobs', name), join(snapshot, name))
-  }
+  if (!existsSync(join(hubDir, `models--${MATCH_REPO.replace('/', '--')}`)))
+    fakeHubDownload(hubDir, 'matcher')
 }
-
-const PUBLISHED = [
-  'config.json',
-  'merges.txt',
-  'preprocessor_config.json',
-  'pytorch_model.bin',
-  'special_tokens_map.json',
-  'tokenizer.json',
-  'tokenizer_config.json',
-  'vocab.json',
-]
 
 const make = (hubDir: string, hasUv = true) =>
   createWorkerMatcher({ command: [process.execPath, fake], hubDir, hasUv: () => hasUv })
@@ -43,9 +23,7 @@ const make = (hubDir: string, hasUv = true) =>
 describe('createWorkerMatcher', () => {
   it('counts a download without its tokenizer as not downloaded', () => {
     const cut = mkdtempSync(join(tmpdir(), 'cs-matcher-cut-'))
-    download(cut)
-    const folder = join(cut, `models--${MATCH_REPO.replace('/', '--')}`)
-    rmSync(join(folder, 'snapshots', 'abc', 'tokenizer.json'))
+    fakeHubDownload(cut, 'matcher', ['tokenizer.json'])
     expect(make(cut).downloaded()).toBe(false)
     rmSync(cut, { recursive: true, force: true })
   })

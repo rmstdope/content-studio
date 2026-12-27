@@ -132,7 +132,7 @@ export function createOpenEffects(music: MusicGenerator): ModelEffects {
 /**
  * The effects worker (worker/effects.py: Stable Audio 3 Small SFX on the CPU), started on the
  * first effect and stopped with the studio. It has its own libraries, apart from the Stable Audio
- * Open worker's. The worker runs offline and finds the weights in the Hugging Face cache through
+ * Open worker's. The worker runs offline (worker/local_models.py) and finds the weights in the Hugging Face cache through
  * the environment it inherits (`HF_HOME`); `hubDir` is the same folder, for `download()` only.
  * The studio gives it no token. `command` replaces the worker (tests).
  */
@@ -149,7 +149,7 @@ export function createEffectsWorker({
     name: 'The effects generator',
     command,
     timeoutMs,
-    env: { HF_HUB_DISABLE_TELEMETRY: '1', HF_HUB_OFFLINE: '1' },
+    env: { HF_HUB_DISABLE_TELEMETRY: '1' },
     couldNotStart: (why) => `The effects generator could not start (${why}). It needs uv.`,
     killed:
       'The effects generator was stopped by the computer, most likely because it ran out of memory. Try again.',

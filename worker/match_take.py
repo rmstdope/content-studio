@@ -4,11 +4,10 @@
 # ///
 """Content Studio's matcher: how close a sound effect take is to its description (CLAP).
 
-Reads one JSON request per line on stdin: {"id", "path": "take.wav", "text": "<the description>",
-"model": "<Hugging Face repository of a CLAP model>"}. Writes one JSON answer per line on stdout:
+Reads one JSON request per line on stdin: {"id", "path": "take.wav", "text": "<the description>"}. Writes one JSON answer per line on stdout:
 {"id", "score"} or {"id", "error"}. `score` is the cosine of the sound's and the words' embeddings
-(about 0 to 0.6; higher is closer). The model is loaded once, on the first request, and runs on
-the processor. Anything the libraries print goes to stderr.
+(about 0 to 0.6; higher is closer). The model (`matcher` in models.json) is loaded from disk once, on the
+first request, and runs on the processor. Anything the libraries print goes to stderr.
 """
 
 import json
@@ -21,11 +20,10 @@ answers = os.fdopen(os.dup(1), "w")
 os.dup2(2, 1)
 sys.stdout = sys.stderr
 
-import librosa  # noqa: E402  (after the redirect)
+import local_models  # noqa: E402  (offline before the model libraries)
+import librosa  # noqa: E402
 import torch  # noqa: E402
 from transformers import ClapModel, ClapProcessor  # noqa: E402
-
-loaded: dict = {}
 
 
 def answer(payload: dict) -> None:
@@ -33,14 +31,12 @@ def answer(payload: dict) -> None:
     answers.flush()
 
 
+def read(repo: str) -> tuple:
+    return ClapProcessor.from_pretrained(repo), ClapModel.from_pretrained(repo).eval()
+
+
 def score(request: dict) -> float:
-    repo = request["model"]
-    if repo not in loaded:
-        loaded[repo] = (
-            ClapProcessor.from_pretrained(repo, local_files_only=True),
-            ClapModel.from_pretrained(repo, local_files_only=True).eval(),
-        )
-    processor, model = loaded[repo]
+    processor, model = local_models.load("matcher", read)
     samples, _ = librosa.load(request["path"], sr=48000, mono=True)
     try:
         inputs = processor(text=[request["text"]], audio=[samples], sampling_rate=48000, return_tensors="pt", padding=True)
