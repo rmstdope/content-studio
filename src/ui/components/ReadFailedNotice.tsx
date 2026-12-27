@@ -23,19 +23,24 @@ export function FileAndReason({ error }: { error: Error }) {
 /**
  * The amber box for a read that failed: `what` could not be read, where and why. With `shown`,
  * what an earlier read gave stays below it; a folder the project's own box names is then left to
- * that box. A stopped studio is its one line, without a box.
+ * that box. A stopped studio is its one line, without a box; over what is shown it is said only
+ * with `sayStopped`, as the pages that emptied for it do, and not by a panel, whose actions say it.
  */
 export function ReadFailedBox({
   what,
   error,
   shown,
+  sayStopped = false,
 }: {
   what: string
   error: Error
   shown: boolean
+  sayStopped?: boolean
 }) {
   const projectFile = useContext(ProjectUnreadFile)
-  if (error instanceof StudioStopped) return <p className="adopt-error">{error.message}</p>
+  if (error instanceof StudioStopped) {
+    return shown && !sayStopped ? null : <p className="adopt-error">{error.message}</p>
+  }
   if (shown && error instanceof ReadFailed && error.file && error.file === projectFile) return null
   return (
     <section className="problems read-failed" role="alert">
@@ -113,7 +118,7 @@ export function Read<T>({
         (little ? (
           <ReadFailedLine what={what} error={error} />
         ) : (
-          <ReadFailedBox what={what} error={error} shown={data !== undefined} />
+          <ReadFailedBox what={what} error={error} shown={data !== undefined} sayStopped />
         ))}
       {data !== undefined && children(data)}
     </>

@@ -1,3 +1,4 @@
+import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { useAfterSaved } from '../../useAfterSaved'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { acceptable, changedAdvice } from '../../../core/musicChoose'
@@ -98,7 +99,6 @@ import {
 import type { SaveWordsNow } from '../images/WordsField'
 import { MoveTakeDialog } from './MoveTakeDialog'
 import { TrackActionsContext, useTrackActions, useTrackActionsState } from '../../trackActions'
-import { orStudioStopped } from '../../studioStopped'
 
 /**
  * A track's Takes panel: the takes made, played from the start and, for a loop, around their
@@ -118,6 +118,7 @@ export function TakesPanel({
 }) {
   const trackId = track.id
   const takes = useMusicTakes(trackId)
+  const unread = useReadError(takes)
   const make = useMakeTakes(trackId)
   const stop = useStopTakes(trackId)
   const accept = useAcceptTrackChange(trackId)
@@ -179,12 +180,10 @@ export function TakesPanel({
   const [likeListOpen, setLikeListOpen] = useState(false)
   const [likeCountOpen, setLikeCountOpen] = useState(false)
   if (!view)
-    return (
-      <section className="panel">
-        {takes.isError
-          ? orStudioStopped(takes.error, 'The takes could not be loaded.')
-          : 'Loading takes…'}
-      </section>
+    return unread ? (
+      <ReadFailedBox what="The takes could not be read" error={unread} shown={false} />
+    ) : (
+      <section className="panel">Loading takes…</section>
     )
   if (!('making' in view))
     return <Problems title="The takes could not be listed" problems={view.problems} />
@@ -526,6 +525,7 @@ export function TakesPanel({
               : undefined
         }
       />
+      {unread && <ReadFailedBox what="The takes could not be read" error={unread} shown />}
       <section className="panel takes-panel">
         <TakesHead
           stop={{

@@ -1,3 +1,4 @@
+import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { LookSize } from '../../../core/imageLook'
@@ -326,6 +327,7 @@ export function GamePatchesPanel({
   const [notKept, setNotKept] = useState<{ why: string; ids: string[] } | null>(null)
   const panel = useRef<HTMLElement>(null)
   const query = useImagePatches(row.id)
+  const patchesUnread = useReadError(query)
   // The marks the person made their own live here, not in the open patch, so switching patches keeps them.
   // Each is kept with the size of the take it was drawn on: takes may differ in size.
   const [drawn, setDrawn] = useState<Record<string, { area: PatchArea; on: LookSize | null }>>({})
@@ -390,6 +392,8 @@ export function GamePatchesPanel({
     setReturning(null)
   }, [returning])
   if (row.patches.length === 0) return null
+  if (!view && patchesUnread)
+    return <ReadFailedBox what="The takes could not be read" error={patchesUnread} shown={false} />
   const patch = row.patches.find((p) => p.id === openPick) ?? row.patches[0]!
   const openId = patch.id
   // Nothing is said until the patches are loaded, nor when the chosen picture or the lock cannot be read.
@@ -539,6 +543,9 @@ export function GamePatchesPanel({
   return (
     <section ref={panel} className="panel game-patches" aria-label="Patches the game asks for">
       <h2 className="sr-only">Patches the game asks for</h2>
+      {patchesUnread && (
+        <ReadFailedBox what="The takes could not be read" error={patchesUnread} shown />
+      )}
       {saved && (
         <span className="saved" role="status">
           Saved

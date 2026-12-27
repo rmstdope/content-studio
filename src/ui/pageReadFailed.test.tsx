@@ -97,12 +97,17 @@ async function open(hash: string, failing: string, fromStart: boolean) {
 const boxes = (container: HTMLElement) =>
   [...container.querySelectorAll('.read-failed h2')].map((h) => h.textContent)
 
+const TAKES = 'The takes could not be read'
+
 /** Each page's address, the read that fails, the box's heading and something its content holds. */
 const PAGES: [string, string, string, string][] = [
   ['#/spending', '/api/spending', 'What was spent could not be read', 'No paid recordings yet.'],
   ['#/changes', '/api/changes', 'The changes could not be read', 'The studio never commits'],
   ['#/setup', '/api/setup', 'The setup could not be checked', 'Check again'],
   ['#/settings', '/api/settings', 'The project file could not be read', 'Change'],
+  ['#/music/tracks/lantern-hall', '/api/music/tracks/lantern-hall/takes', TAKES, 'Make'],
+  ['#/effects/items/door-creak', '/api/effects/door-creak/takes', TAKES, 'Make'],
+  ['#/images/items/silver-stag-inn', '/api/images/silver-stag-inn/takes', TAKES, 'Make'],
 ]
 
 describe.each(PAGES)('%s, when %s fails', (hash, path, heading, content) => {

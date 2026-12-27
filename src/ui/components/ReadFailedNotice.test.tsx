@@ -70,10 +70,24 @@ describe('a read that fails under content already shown', () => {
 describe('a studio that stopped', () => {
   it.each([true, false])('says its one line, with no box (shown: %s)', async (shown) => {
     const host = await draw(
-      createElement(ReadFailedBox, { what, error: new StudioStopped(), shown }),
+      createElement(ReadFailedBox, {
+        what,
+        error: new StudioStopped(),
+        shown,
+        sayStopped: true,
+      }),
     )
     expect(host.textContent).toBe(STUDIO_STOPPED)
     expect(host.querySelector('section')).toBeNull()
+  })
+})
+
+describe('a studio that stops under a panel', () => {
+  it('is left to the panel’s own actions', async () => {
+    const host = await draw(
+      createElement(ReadFailedBox, { what, error: new StudioStopped(), shown: true }),
+    )
+    expect(host.textContent).toBe('')
   })
 })
 

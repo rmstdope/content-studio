@@ -1,3 +1,4 @@
+import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { useAfterSaved } from '../../useAfterSaved'
 import {
   EFFECTS_LOCK_UNREAD,
@@ -102,6 +103,7 @@ export function EffectTakesPanel({
 }) {
   const id = row.id
   const takes = useEffectTakes(id)
+  const unread = useReadError(takes)
   const make = useMakeEffectTakes(id)
   const stop = useStopEffectTakes(id)
   const accept = useAcceptEffect(id)
@@ -154,12 +156,10 @@ export function EffectTakesPanel({
   const keepFocus = useKeepFocus(takesList)
   const view = takes.data
   if (!view) {
-    return (
-      <section className="panel">
-        {takes.isError
-          ? orStudioStopped(takes.error, 'The takes could not be loaded.')
-          : 'Loading takes…'}
-      </section>
+    return unread ? (
+      <ReadFailedBox what="The takes could not be read" error={unread} shown={false} />
+    ) : (
+      <section className="panel">Loading takes…</section>
     )
   }
   if (!('making' in view)) {
@@ -504,6 +504,7 @@ export function EffectTakesPanel({
               : undefined
         }
       />
+      {unread && <ReadFailedBox what="The takes could not be read" error={unread} shown />}
       <section className="panel takes-panel effect-takes" aria-label="Takes">
         <TakesHead
           stop={{
