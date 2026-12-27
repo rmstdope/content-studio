@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { chosenPicture } from './chosenPicture'
@@ -224,4 +224,85 @@ describe('the four views of an image', () => {
     rmSync(join(root, TAKE))
     expect(await fourViews(root)).toEqual(lost('unlisted'))
   })
+})
+
+describe('a chosen picture that may not be read (as-8tt5)', () => {
+  /** Runs `check` while `path` may not be read. */
+  async function withoutPermission(path: string, check: () => Promise<void>) {
+    chmodSync(path, 0o000)
+    try {
+      await check()
+    } finally {
+      chmodSync(path, 0o755)
+    }
+  }
+
+  async function listsOf(root: string) {
+    const opened = await openProject(join(root, 'content-studio.json'))
+    if (!opened.ok) throw new Error('the project did not open')
+    const lists = await readImages(root, opened.project, [])
+    const row = lists!.acts[0]!.rows[0]!
+    return { notice: lists!.lookNotice, looksOld: row.looksOld, takesOld: row.takesOld }
+  }
+
+  /** `inn` with take 3 chosen, and a sign on `yard` that is to look like it. */
+  function liked() {
+    const root = studio(true)
+    const size = { width: 320, height: 200 }
+    const sign = { id: 'sign', title: 'Sign', text: 'a sign' }
+    writeFileSync(
+      join(root, 'tts/act1/images.json'),
+      JSON.stringify([
+        { id: 'inn', title: 'Inn', text: 'a low inn', ...size },
+        { id: 'yard', title: 'Yard', text: 'a yard', ...size, patches: [sign] },
+      ]),
+    )
+    writeFileSync(
+      join(root, 'content-studio/images/edits.json'),
+      JSON.stringify({
+        images: { yard: { patches: { sign: { like: { image: 'inn', title: 'Inn' } } } } },
+      }),
+    )
+    return root
+  }
+
+  for (const [name, path] of [
+    ['the takes folder', 'content-studio/cache/image-takes'],
+    ['the image’s takes folder', 'content-studio/cache/image-takes/inn'],
+    ['the picture itself', TAKE],
+  ] as const) {
+    it(`is neither missing nor an old look to the lists: ${name}`, async () => {
+      const root = studio(true)
+      const readable = await listsOf(root)
+      expect(readable.looksOld).toBe(true)
+      await withoutPermission(join(root, path), async () => {
+        expect(await listsOf(root)).toEqual({ notice: null, looksOld: false, takesOld: false })
+      })
+      expect(await listsOf(root)).toEqual(readable)
+    })
+
+    it(`is not said to be missing where a patch is to look like it: ${name}`, async () => {
+      const root = liked()
+      const file = join(root, 'content-studio.json')
+      const { patches } = viewsOf()
+      await withoutPermission(join(root, path), async () => {
+        await expect(patches.view(file, 'yard')).rejects.toThrow('EACCES')
+      })
+      const view = await patches.view(file, 'yard')
+      expect(view && 'patches' in view && view.patches[0]!.like?.state).toBe('ready')
+    })
+
+    it(`makes the panels say it could not be read: ${name}`, async () => {
+      const root = studio(true)
+      const file = join(root, 'content-studio.json')
+      await withoutPermission(join(root, path), async () => {
+        const { takes, patches, tunes } = viewsOf()
+        await expect(takes.view(file, 'inn')).rejects.toThrow('EACCES')
+        await expect(patches.view(file, 'inn')).rejects.toThrow('EACCES')
+        await expect(tunes.view(file, 'inn')).rejects.toThrow('EACCES')
+        const change = { count: 1, words: 'Add a cat', area: null }
+        await expect(tunes.make(file, 'inn', change)).rejects.toThrow('EACCES')
+      })
+    })
+  }
 })

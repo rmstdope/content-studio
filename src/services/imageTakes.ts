@@ -97,7 +97,7 @@ import {
   readImageEdits,
   takeSizeOf,
 } from './imageLists'
-import { chosenPicture } from './chosenPicture'
+import { assertPictureReadable, chosenPicture } from './chosenPicture'
 import { adoptImageAreas } from './imageEdits'
 import { createImageHealth, type ImageHealthStore } from './imageHealth'
 import { downloadOf, ImageToolError, makeImageTake, type ImageGenerator } from './images'
@@ -1540,6 +1540,7 @@ export function createImageTakes({
       const takes: ImageTakeView[] = []
       const checkerOff = !checker || checks.unavailable() !== null
       let inGame: number | null = null
+      if (chosen !== undefined) await assertPictureReadable(found.root, id, chosen)
       const answer =
         chosen === undefined ? null : await chosenPicture(found.root, id, chosen, board.takes)
       // A lost picture gives way to the game's copy, or to saying the written file is gone too.

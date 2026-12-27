@@ -1,6 +1,6 @@
 import { keyOnBase, trimOfBoardTake } from './wornTrim'
 import { CHOSEN_UNPATCHABLE } from '../core/chosenPicture'
-import { chosenPicture } from './chosenPicture'
+import { assertPictureReadable, chosenPicture } from './chosenPicture'
 import { chosenOf } from '../core/lockRead'
 import { rm } from 'node:fs/promises'
 import { timeKeyOfEdit } from '../core/takeTimes'
@@ -326,6 +326,8 @@ export function createImagePatches({
     if (!other.chosen.known) return { ...known, state: 'unknown', take: null }
     const take = other.chosen.take
     if (take === null) return { ...known, state: 'none', take }
+    // Asked before decoding, whose answer is kept by time and size: neither changes with permission.
+    await assertPictureReadable(image.root, ref.image, take)
     const whole = await decodes(image.root, likePicture(ref.image, take))
     return { ...known, state: whole ? 'ready' : 'missing', take }
   }
@@ -857,6 +859,7 @@ export function createImagePatches({
       if (fresh && !(await pressOf(image).then((p) => !!p && 'running' in p && p.running))) {
         presses.delete(`${projectFile}\0${id}`)
       }
+      if (image.base !== null) await assertPictureReadable(image.root, id, image.base)
       const answer = image.base === null ? null : await chosenPicture(image.root, id, image.base)
       const picture = answer?.picture ?? null
       await assertFolderReadable(

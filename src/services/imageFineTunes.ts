@@ -39,7 +39,7 @@ import { timeKeyOfEdit } from '../core/takeTimes'
 import { assertReadable, readResource, refusalAnswer, writeOrRefuse } from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import { IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
-import { chosenPicture } from './chosenPicture'
+import { assertPictureReadable, chosenPicture } from './chosenPicture'
 import { carryImageAreas } from './imageEdits'
 import { editStep, queuedAnswer } from './imageEditStep'
 import {
@@ -296,6 +296,7 @@ export function createImageFineTunes({
     image: Image,
   ): Promise<{ size: { width: number; height: number } | null; lost: ChosenLost | null }> {
     if (image.inGame !== null) {
+      await assertPictureReadable(image.root, image.id, image.inGame)
       const { picture, lost } = await chosenPicture(image.root, image.id, image.inGame)
       return picture ? { size: picture, lost: null } : { size: null, lost }
     }
@@ -406,6 +407,9 @@ export function createImageFineTunes({
     }
     const source = await pictureOf(image)
     if (!source) {
+      if (image.inGame !== null) {
+        await assertPictureReadable(image.root, image.id, image.inGame)
+      }
       return {
         ok: false,
         message:

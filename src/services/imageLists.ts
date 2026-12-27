@@ -35,7 +35,12 @@ import { resolveInRoot } from '../core/paths'
 import { defaultPlace, wantedPlace } from '../core/imagePlaces'
 import { readPlaceDisk } from './placeDisk'
 import { readJson, readResource } from './files'
-import { chosenPicture, IMAGE_BOARD_DIR, IMAGE_TAKES_DIR } from './chosenPicture'
+import {
+  chosenPicture,
+  IMAGE_BOARD_DIR,
+  IMAGE_TAKES_DIR,
+  picturesUnreadable,
+} from './chosenPicture'
 import type { ChosenLost } from '../core/chosenPicture'
 import { lookAhead, saveRims, trimOfTake } from './wornTrim'
 import { isCutKey } from '../core/imageLook'
@@ -95,7 +100,8 @@ export async function readStyleLook(
  * instead, as the weights it needs. One being brought now is in neither, unless the weights it
  * needs are `missing`. `gone` has, for each patch take the game shows whose patch picture is gone,
  * the patch whose picture it is and what the take's game version was brought to. `chosenLost` has
- * the images whose chosen take cannot be rendered again (`chosenPicture`).
+ * the images whose chosen take cannot be rendered again (`chosenPicture`). An image whose pictures
+ * there is no permission to read is in `unreadable` and in none of the others.
  */
 async function readTakeLooks(
   root: string,
@@ -109,13 +115,19 @@ async function readTakeLooks(
   waiting: Record<string, UpscaleFactor[]>
   gone: Record<string, { patch: string; look: string | null }[]>
   chosenLost: Record<string, Pick<ChosenLost, 'why'>>
+  unreadable: Record<string, true>
 }> {
+  const unreadable: Record<string, true> = {}
   const chosenLost: Record<string, Pick<ChosenLost, 'why'>> = {}
   const gone: Record<string, { patch: string; look: string | null }[]> = {}
   const looks: Record<string, (string | null | CutTakeLook)[]> = {}
   const chosenCut: Record<string, number> = {}
   const waiting: Record<string, UpscaleFactor[]> = {}
   for (const { id, width, height, patches } of images) {
+    if (await picturesUnreadable(root, id, chosen.read ? chosen.entries[id]?.take : undefined)) {
+      unreadable[id] = true
+      continue
+    }
     const { board: read, marked: bringing } = await readImageBoard(root, id)
     const takes = read === 'missing' || read === 'invalid' ? [] : read.takes
     /** Notes what one take was brought to; `size` is its own, or that of the take it is painted on. */
@@ -178,7 +190,7 @@ async function readTakeLooks(
       )
     }
   }
-  return { looks, chosenCut, waiting, gone, chosenLost }
+  return { looks, chosenCut, waiting, gone, chosenLost, unreadable }
 }
 
 /**
@@ -500,6 +512,7 @@ async function summaryNow(
     waiting: {},
     gone: {},
     chosenLost: {},
+    unreadable: {},
   }
   const choices: Awaited<ReturnType<typeof readPatchChoices>> = {
     patchChoices: {},
@@ -559,6 +572,7 @@ async function summaryNow(
     takeWaiting: takes.waiting,
     patchPicturesGone: takes.gone,
     chosenLost: takes.chosenLost,
+    unreadable: takes.unreadable,
     upscalerMissing,
     editsInvalid: edits.styleBroken,
     parts: project.parts,
