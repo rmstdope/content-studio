@@ -4378,4 +4378,18 @@ describe('pictures there is no permission to read (as-7ddx)', () => {
     expect(said(host)).toStartWith('The takes could not be read')
     expect(host.textContent).not.toContain('Un-choose')
   })
+
+  it('asks for a picture that keeps failing no more while the patches cannot be read', async () => {
+    const { host } = await render({ unread: ['patches'] })
+    const picture = () => host.querySelector('img.movement-pic')
+    const fail = async () => {
+      await act(async () => void picture()?.dispatchEvent(new Event('error')))
+      await settle()
+    }
+    await fail()
+    const after = picture()?.getAttribute('src')
+    await fail()
+    await fail()
+    expect(picture()?.getAttribute('src')).toBe(after)
+  })
 })

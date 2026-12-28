@@ -16,8 +16,13 @@ const NOTHING: ReadonlySet<string> = new Set()
  */
 export function useGameLook(row: ImageRow, n: number | null) {
   const [game, setGame] = useState(true)
-  const { data: takesView, isError: takesFailed } = useImageTakes(row.id)
-  const { data: patchView, isError: patchesFailed } = useImagePatches(row.id)
+  const takesQuery = useImageTakes(row.id)
+  const patchesQuery = useImagePatches(row.id)
+  const { data: takesView } = takesQuery
+  const { data: patchView } = patchesQuery
+  // Held through a retry, which is no news that a read works again.
+  const takesFailed = useReadError(takesQuery) !== null
+  const patchesFailed = useReadError(patchesQuery) !== null
   const client = useQueryClient()
   // Pictures that failed to load, forgotten when another take is chosen, when they are asked again.
   const [failed, setFailed] = useState({ take: n, epoch: 0, srcs: NOTHING })
