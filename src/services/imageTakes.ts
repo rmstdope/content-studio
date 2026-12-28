@@ -22,6 +22,7 @@ import {
   type Move,
 } from './imageRelocate'
 import { mayTouch, shaAt, shaOf } from './placeDisk'
+import { timeKeyOfTake } from '../core/takeTimes'
 import { recordTakeTime, takeFigures } from './takeTimes'
 import { basename, dirname, join } from 'node:path'
 import {
@@ -711,10 +712,11 @@ export function createImageTakes({
     return read === 'invalid' ? null : read === 'missing' ? {} : read
   }
 
-  /** What a take of a model is expected to take (seconds), as timed on this computer. */
+  /** What a take is expected to take (seconds), as timed on this computer. */
   const secondsFor = async (projectFile: string) => {
     const figures = await takeFigures(projectFile)
-    return (model: ImageModelId) => figures[model].seconds
+    return (take: Pick<Entry, 'model' | 'like'>) =>
+      figures[timeKeyOfTake(take.model, take.like)].seconds
   }
 
   /** An image's effects as they read through `take`, the one the game is about to show. */
@@ -1187,9 +1189,7 @@ export function createImageTakes({
           })
         if (stop.aborted) return
         // Timed from when the take started making, so its wait for the GPU is not counted.
-        // A take given a picture is slower, so it is not counted in the model's figure.
-        const took =
-          entry.state === 'making' && !entry.like ? (now() - entry.startedAt) / 1000 : null
+        const took = entry.state === 'making' ? (now() - entry.startedAt) / 1000 : null
         const take: ImageBoardTake = {
           n: entry.n,
           seed: generated.seed,
@@ -1216,7 +1216,8 @@ export function createImageTakes({
           // In the board's turn, so the take shows only once these are written; neither may throw.
           async written() {
             if (took !== null) {
-              await recordTakeTime(found.projectFile, entry.model, took).catch(() => {})
+              const key = timeKeyOfTake(entry.model, entry.like)
+              await recordTakeTime(found.projectFile, key, took).catch(() => {})
             }
             await health.clear(found.projectFile, entry.model).catch(() => {})
           },
@@ -1715,7 +1716,7 @@ export function createImageTakes({
         n: e.n,
         state: e.state as 'waiting' | 'making',
         elapsed: e.state === 'making' ? Math.max(0, (now() - e.startedAt) / 1000) : 0,
-        expected: secondsOf(e.model),
+        expected: secondsOf(e),
         ...(e.like && {
           like: { title: e.like.title, ...(e.like.layout && { layout: e.like.layout }) },
         }),
@@ -2501,7 +2502,7 @@ export function createImageTakes({
             continue
           }
           takes++
-          const seconds = secondsOf(entry.model)
+          const seconds = secondsOf(entry)
           left +=
             entry.state === 'waiting'
               ? seconds

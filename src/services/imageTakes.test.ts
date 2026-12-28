@@ -3179,23 +3179,43 @@ describe('takes that are to look like another image (as-6qpr.2)', () => {
     expect(made.requests.at(-1)!.editing).toBeUndefined()
   })
 
-  it('records no take time: a take given a picture is slower than one from words', async () => {
+  const timesFile = 'content-studio/cache/take-times.json'
+
+  it('times each way of looking like an image apart, and leaves the time from words alone', async () => {
     const made = await withHall()
+    let seconds = 0
     made.model.during = () => {
-      made.clock.now += 1000
+      made.clock.now += seconds * 1000
     }
-    const times = () => {
-      const file = join(made.root, 'content-studio/cache/take-times.json')
-      return existsSync(file) ? readFileSync(file, 'utf8') : ''
+    writeFileSync(join(made.root, timesFile), '{"klein":[8]}')
+    const take = async (took: number, more: { like?: string; same?: 'layout' }) => {
+      seconds = took
+      await made.takes.make(made.file, 'inn', { count: 1, ...more })
+      await made.settled('inn')
     }
-    const before = times()
+    await take(30, { like: 'hall' })
+    await take(12, { like: 'hall', same: 'layout' })
+    expect(JSON.parse(made.read(timesFile))).toEqual({
+      klein: [8],
+      'klein-like': [30],
+      'klein-layout': [12],
+    })
+  })
+
+  it('expects a take to look like an image to take as long as its way does', async () => {
+    const made = await withHall()
+    writeFileSync(join(made.root, timesFile), '{"klein":[8],"klein-like":[30],"klein-layout":[12]}')
+    let release = () => {}
+    made.model.hold = new Promise<void>((resolve) => (release = resolve))
     await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })
+    await made.takes.make(made.file, 'inn', { count: 1, like: 'hall', same: 'layout' })
+    const view = await made.takes.view(made.file, 'inn')
+    if (!view || !('making' in view)) throw new Error('no view')
+    expect(view.making.map((m) => m.expected)).toEqual([30, 12])
+    // The act's list counts down the same figures: the first take has started, the second waits.
+    expect(await made.takes.making(made.file)).toMatchObject({ inn: { takes: 2, left: 42 } })
+    release()
     await made.settled('inn')
-    expect(times()).toBe(before)
-    // The same second is counted for a take from words.
-    await made.takes.make(made.file, 'inn', { count: 1 })
-    await made.settled('inn')
-    expect(times()).not.toBe(before)
   })
 
   it('keeps the picture it was asked with while it waits, and says the image meanwhile', async () => {
