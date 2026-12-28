@@ -1176,7 +1176,8 @@ export function useSessionAction(characterId: string, language?: string) {
 /**
  * Fetches the voices on the user's own Fish account into the character's audition (`fetch`, once
  * per board and again for Try again). It has no scope of its own, so the board's buttons work
- * while Fish answers. `fetched` is true once an answer came, `error` Fish's reason when it failed.
+ * while Fish answers. `fetched` is true once an answer came, `error` why the fetch failed, and
+ * `fromFish` whether it was Fish that failed rather than the studio.
  */
 export function useOwnVoices(characterId: string, language?: string) {
   const client = useQueryClient()
@@ -1199,13 +1200,14 @@ export function useOwnVoices(characterId: string, language?: string) {
     },
   })
   const failure = mutation.data && !mutation.data.ok ? mutation.data : null
-  const noKey = failure !== null && 'reason' in failure && failure.reason === 'no-key'
+  const reason = failure !== null && 'reason' in failure ? failure.reason : null
+  const noKey = reason === 'no-key'
   const error =
     mutation.error?.message ??
     (failure && !noKey
       ? 'message' in failure
         ? failure.message
-        : 'the project’s files need fixing'
+        : 'The project’s files need fixing'
       : null)
   return {
     fetch: () => mutation.mutate(),
@@ -1214,6 +1216,7 @@ export function useOwnVoices(characterId: string, language?: string) {
     /** True when there is no Fish key, which Try again cannot mend. */
     noKey,
     error,
+    fromFish: !mutation.error && reason === 'fish',
   }
 }
 

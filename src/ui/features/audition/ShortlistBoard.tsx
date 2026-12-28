@@ -569,7 +569,11 @@ export function ShortlistBoard({
             <span className="adopt-error">
               {unlessStopped(
                 own.error,
-                `Fish didn’t send your own voices: ${own.error.replace(/\.$/, '')}.`,
+                `${
+                  own.fromFish
+                    ? 'Fish didn’t send your own voices:'
+                    : 'Your own voices could not be fetched.'
+                } ${own.error.replace(/\.$/, '')}.`,
               )}
             </span>
             <button

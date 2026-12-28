@@ -238,6 +238,45 @@ describe('ShortlistBoard', () => {
     await act(() => page.unmount())
   })
 
+  it.each([
+    [
+      'a studio folder cannot be read',
+      () =>
+        Response.json(
+          { error: { cause: 'permission denied', file: 'content-studio/cache/ruled-out' } },
+          { status: 500 },
+        ),
+      'Your own voices could not be fetched. content-studio/cache/ruled-out: permission denied.',
+    ],
+    [
+      'Fish fails',
+      () =>
+        Response.json(
+          { ok: false, reason: 'fish', message: 'Fish Audio answered 503.' },
+          { status: 409 },
+        ),
+      'Fish didn’t send your own voices: Fish Audio answered 503.',
+    ],
+  ])('says why your own voices are missing when %s', async (_, own, line) => {
+    globalThis.fetch = (async (path: string) =>
+      path.endsWith('/own') ? own() : new Response('', { status: 404 })) as unknown as typeof fetch
+    const container = document.createElement('div')
+    document.body.append(container)
+    const page = createRoot(container)
+    await act(() =>
+      page.render(
+        createElement(
+          QueryClientProvider,
+          { client: new QueryClient({ defaultOptions: { queries: { retry: false } } }) },
+          createElement(Board, {}),
+        ),
+      ),
+    )
+    await until(() => container.querySelector('.own-error') !== null)
+    expect(container.querySelector('.own-error .adopt-error')?.textContent).toBe(line)
+    await act(() => page.unmount())
+  })
+
   it('says Your voices needs a Fish Audio key, with a link to Setup and no Try again, when there is none', async () => {
     globalThis.fetch = (async (path: string) =>
       path.endsWith('/own')
