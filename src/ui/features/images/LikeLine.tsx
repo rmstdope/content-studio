@@ -21,7 +21,7 @@ import { takeSource } from './patchPictures'
 export function LookingLike({ like }: { like: LikeSeen }) {
   return (
     <span className="faint small patch-looking-like">
-      · like
+      · like{' '}
       <img
         // Its own element per picture, so one that was hidden does not hide the next.
         key={`${like.image}/${like.take}`}
