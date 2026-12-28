@@ -23,7 +23,7 @@ export const LikeTakeSchema = z.strictObject({
 export type LikeTake = z.infer<typeof LikeTakeSchema>
 
 /** What one made to look like an image says now: `earlier` when that image has another take in the game. */
-export type LikeSeen = LikeTake & { earlier?: true }
+export type LikeSeen = LikeTake & { earlier?: true; layout?: true }
 
 /** The body of saving what a patch is to look like: an image's id, or null to take it away. */
 export const PatchLikeBody = z.object({ image: z.string().min(1).nullable() }).strict()
@@ -111,12 +111,16 @@ export function earlierLike(made: number, now: PatchLike): boolean {
   return now.take !== null && now.take !== made
 }
 
+/** Added to what a take says when it took the other picture's layout (as-6qpr.3). */
+const sameLayout = (layout: boolean) => (layout ? ', same layout' : '')
+
 /** What a take's card says it was made to look like. */
-export const likeCardText = (title: string, earlier = false) =>
-  earlier ? `like ${title} · an earlier take of it` : `like ${title}`
+export const likeCardText = (title: string, earlier = false, layout = false) =>
+  `like ${title}${sameLayout(layout)}${earlier ? ' · an earlier take of it' : ''}`
 
 /** Beside the take looked at, after the small picture. */
-export const likeLookingText = (title: string, take: number) => `${title} · Take ${take}`
+export const likeLookingText = (title: string, take: number, layout = false) =>
+  `${title} · Take ${take}${sameLayout(layout)}`
 
 /** Added after it when the image has another take in the game now. */
 export const EARLIER_TAKE_OF_IT = '· an earlier take of it'

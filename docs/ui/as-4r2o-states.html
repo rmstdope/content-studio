@@ -1,0 +1,746 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      The states — every model fits the track · The time stated for a music take fits the
+      track&#39;s length
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .app {
+        --raised: #191c24;
+        --ls: rgb(255 255 255/11%);
+        --text: #eceef3;
+        --muted: #a9b0bd;
+        --faint: #8a91a0;
+        --accent: #ff6b2c;
+        background:
+          radial-gradient(900px 500px at 85% -10%, rgb(255 90 120/14%), transparent 60%), #06070c;
+        color: var(--text);
+        font:
+          14px/1.45 system-ui,
+          -apple-system,
+          sans-serif;
+        border-radius: 12px;
+        padding: 20px;
+        margin: 0 0 16px;
+      }
+      .app * {
+        box-sizing: border-box;
+      }
+      .app h2 {
+        margin: 0;
+        font-size: 16px;
+        flex: 1;
+      }
+      .app .panel {
+        padding: 18px 20px;
+        border-radius: 20px;
+        background: rgb(255 255 255/3.5%);
+        border: 1px solid rgb(255 255 255/8%);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .ctl {
+        border: 1px solid var(--ls);
+        background: var(--raised);
+        border-radius: 9px;
+        padding: 7px 11px;
+        font-size: 13px;
+      }
+      .dim {
+        opacity: 0.55;
+      }
+      .takes {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .take {
+        background: var(--raised);
+        border: 1px dashed var(--ls);
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        color: var(--muted);
+        min-width: 0;
+      }
+      .trow {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        align-items: center;
+      }
+      .s {
+        font-size: 12px;
+      }
+      .f {
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .bar {
+        height: 6px;
+        border-radius: 99px;
+        background: var(--ls);
+        overflow: hidden;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+      }
+      .bar.sweep i {
+        width: 30%;
+        border-radius: 99px;
+        opacity: 0.75;
+        animation: sw 1.8s ease-in-out infinite alternate;
+      }
+      @keyframes sw {
+        from {
+          margin-left: 0;
+        }
+        to {
+          margin-left: 70%;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .bar.sweep i {
+          animation: none;
+          width: 100%;
+          opacity: 0.35;
+        }
+      }
+      .cap {
+        font: 600 13px system-ui;
+        color: #52525b;
+        margin: 14px 0 6px;
+      }
+      .err {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: #2e1720;
+        border: 1px solid #ff94a8;
+        color: #ff94a8;
+        font-size: 13px;
+        flex-wrap: wrap;
+      }
+      .err span {
+        flex: 1 1 220px;
+      }
+      .mline {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .tr {
+        display: grid;
+        grid-template-columns: minmax(90px, 1fr) 50px auto;
+        gap: 12px;
+        align-items: center;
+        padding: 11px 0;
+        border-top: 1px solid rgb(255 255 255/7%);
+      }
+      .chip {
+        font-size: 11.5px;
+        padding: 3px 9px;
+        border-radius: 99px;
+        background: rgb(255 255 255/6%);
+        color: var(--muted);
+        justify-self: end;
+      }
+      @media (max-width: 600px) {
+        .takes {
+          grid-template-columns: 1fr;
+        }
+        .app {
+          padding: 10px;
+        }
+        .app .panel {
+          padding: 14px;
+        }
+      }
+
+      .list {
+        border: 1px solid var(--ls);
+        background: #20242e;
+        border-radius: 10px;
+        padding: 8px 0;
+        font-size: 13px;
+        max-width: 560px;
+      }
+      .list div {
+        padding: 4px 14px;
+      }
+      .list .g {
+        color: var(--faint);
+        font-size: 11.5px;
+        padding-top: 8px;
+      }
+      .list .on {
+        background: rgb(255 107 44/18%);
+      }
+      .list .no {
+        color: var(--faint);
+      }
+      .new {
+        color: #ffc24b;
+      }
+      .mrow {
+        display: grid;
+        grid-template-columns: 110px minmax(0, 1fr);
+        gap: 14px;
+      }
+      .mtx {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        min-width: 0;
+      }
+      .free {
+        color: #5be3ae;
+        font-size: 12px;
+      }
+      .mm {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      @media (max-width: 600px) {
+        .mrow,
+        .two {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">The time stated for a music take fits the track&#39;s length</div>
+        <h1 class="ux-heading">The states — every model fits the track</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="1"
+            id="ux-tab-1"
+            aria-controls="ux-panel-1"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A take being made
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="2"
+            id="ux-tab-2"
+            aria-controls="ux-panel-2"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            A long loop
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="3"
+            id="ux-tab-3"
+            aria-controls="ux-panel-3"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            A stinger
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="4"
+            id="ux-tab-4"
+            aria-controls="ux-panel-4"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            The length is changed
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="5"
+            id="ux-tab-5"
+            aria-controls="ux-panel-5"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Make 4 takes each
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="6"
+            id="ux-tab-6"
+            aria-controls="ux-panel-6"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Setup, each model
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+        <div class="ux-intro">
+          <h2 class="ux-name">A take being made</h2>
+          <p class="ux-cost">
+            The time left and the bar follow this track&#39;s own time. The wording is as today.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <p class="ux-cost" style="font-family: system-ui; margin-bottom: 10px">
+            The times are examples. The real ones are measured on a quiet Mac before this is built.
+            What changes is in yellow.
+          </p>
+          <p class="cap">A loop that plays 1:20, Careful</p>
+          <div class="app">
+            <div class="panel">
+              <div class="takes">
+                <div class="take">
+                  <div class="trow">
+                    <b>Take 1</b
+                    ><span class="s"><span class="new">making · about 4 min left</span></span>
+                  </div>
+                  <span class="f">Careful · XL sft · 4B</span>
+                  <div class="bar"><i style="width: 4%"></i></div>
+                </div>
+                <div class="take">
+                  <div class="trow">
+                    <b>Take 1</b
+                    ><span class="s"
+                      >loading the model, then <span class="new">about 4 min</span></span
+                    >
+                  </div>
+                  <span class="f">Careful · XL sft · 4B</span>
+                  <div class="bar"><i style="width: 0%"></i></div>
+                </div>
+                <div class="take">
+                  <div class="trow">
+                    <b>Take 1</b><span class="s">making · about 1 min left</span>
+                  </div>
+                  <span class="f">Careful · XL sft · 4B</span>
+                  <div class="bar"><i style="width: 78%"></i></div>
+                </div>
+                <div class="take">
+                  <div class="trow">
+                    <b>Take 1</b><span class="s">making · taking longer than usual</span>
+                  </div>
+                  <span class="f">Careful · XL sft · 4B</span>
+                  <div class="bar"><i style="width: 95%"></i></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="cap">The same track in the list of tracks</p>
+          <div class="app">
+            <div class="tr" style="border: 0">
+              <span>Lantern hall</span><span>1:20</span
+              ><span class="chip">making 3 takes · <span class="new">about 12 min</span></span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">A long loop</h2>
+          <p class="ux-cost">A loop that plays 3:00.</p>
+        </div>
+        <div class="ux-draw">
+          <p class="ux-cost" style="font-family: system-ui; margin-bottom: 10px">
+            The times are examples. The real ones are measured on a quiet Mac before this is built.
+            What changes is in yellow.
+          </p>
+          <div class="app">
+            <div class="list">
+              <div class="g">ACE-Step · any length</div>
+              <div class="">
+                Balanced · XL turbo · 4B — <span class="new">about 3¾ min a take</span>
+              </div>
+              <div class="">
+                Quick · XL turbo · 1.7B — <span class="new">about 2¾ min a take</span>
+              </div>
+              <div class="">
+                Quickest · Turbo · 1.7B — <span class="new">about 1½ min a take</span>
+              </div>
+              <div class="on">
+                Careful · XL sft · 4B — <span class="new">about 7 min a take</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">A stinger</h2>
+          <p class="ux-cost">
+            A stinger is short, so its times are shorter too. Below a minute, times go in steps of 5
+            seconds. Short always makes the same length, so its time never changes.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <p class="ux-cost" style="font-family: system-ui; margin-bottom: 10px">
+            The times are examples. The real ones are measured on a quiet Mac before this is built.
+            What changes is in yellow.
+          </p>
+          <div class="app">
+            <div class="list">
+              <div class="g">ACE-Step · any length</div>
+              <div class="">
+                Balanced · XL turbo · 4B — <span class="new">about 20 s a take</span>
+              </div>
+              <div class="">
+                Quick · XL turbo · 1.7B — <span class="new">about 15 s a take</span>
+              </div>
+              <div class="">
+                Quickest · Turbo · 1.7B — <span class="new">about 10 s a take</span>
+              </div>
+              <div class="on">
+                Careful · XL sft · 4B — <span class="new">about 30 s a take</span>
+              </div>
+              <div class="g">Stable Audio · short music only</div>
+              <div class="">Short · Stable Audio Open 1.0 — about 105 s a take</div>
+              <div class="">Shortest · Stable Audio Open Small — about 1 s a take</div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">The length is changed</h2>
+          <p class="ux-cost">
+            The times follow the length in the brief once the change is saved. Takes already made,
+            or being made, keep what they say.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <p class="ux-cost" style="font-family: system-ui; margin-bottom: 10px">
+            The times are examples. The real ones are measured on a quiet Mac before this is built.
+            What changes is in yellow.
+          </p>
+          <p class="cap">Length 1:00</p>
+          <div class="app"><span class="ctl">Careful — about 3¼ min a take ▾</span></div>
+          <p class="cap">Length changed to 1:20, and saved</p>
+          <div class="app">
+            <span class="ctl">Careful — <span class="new">about 4 min a take</span> ▾</span>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Make 4 takes each</h2>
+          <p class="ux-cost">The total adds up each track&#39;s own time.</p>
+        </div>
+        <div class="ux-draw">
+          <p class="ux-cost" style="font-family: system-ui; margin-bottom: 10px">
+            The times are examples. The real ones are measured on a quiet Mac before this is built.
+            What changes is in yellow.
+          </p>
+          <p class="cap">Three tracks: 1:00, 1:20 and 3:00</p>
+          <div class="app">
+            <div class="panel">
+              <b>Make 12 takes for 3 tracks?</b
+              ><span class="s" style="color: var(--muted)"
+                >Four takes each, on Careful, the music model on Setup.
+                <span class="new">About 59 min in all</span> — they are made one after another, and
+                you can leave the page.</span
+              >
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Setup, each model</h2>
+          <p class="ux-cost">
+            The line shows only for the four models whose time follows the length.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <p class="ux-cost" style="font-family: system-ui; margin-bottom: 10px">
+            The times are examples. The real ones are measured on a quiet Mac before this is built.
+            What changes is in yellow.
+          </p>
+          <p class="cap">Balanced, Quick, Quickest and Careful</p>
+          <div class="app">
+            <div class="panel">
+              <div class="mrow">
+                <b>Music</b>
+                <div class="mtx">
+                  <div class="mm">
+                    <span class="ctl">Careful · XL sft · 4B — about 3¼ min a take ▾</span>
+                  </div>
+                  <span class="f"
+                    ><span class="new"
+                      >Times are for a loop that plays 1:00. A longer one takes longer.</span
+                    ></span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="cap">Short and Shortest: as today, without the line</p>
+          <div class="app">
+            <div class="panel">
+              <div class="mrow">
+                <b>Music</b>
+                <div class="mtx">
+                  <div class="mm">
+                    <span class="ctl">Short · Stable Audio Open 1.0 — about 105 s a take ▾</span>
+                  </div>
+                  <span class="f">Short makes stingers, and loops up to 12 s.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="cap">Eleven Music: as today, without the line</p>
+          <div class="app">
+            <div class="panel">
+              <div class="mrow">
+                <b>Music</b>
+                <div class="mtx">
+                  <div class="mm">
+                    <span class="ctl"
+                      >Eleven Music · ElevenLabs, in the cloud — about 1 min a take, $0.15 a minute
+                      of music ▾</span
+                    >
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>

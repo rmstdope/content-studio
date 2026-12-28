@@ -321,6 +321,165 @@ describe('the Looks like line on Make', () => {
   })
 })
 
+describe('the two ways a take can look like the picked image (as-6qpr.3)', () => {
+  const choices = (page: Awaited<ReturnType<typeof show>>) => [
+    ...page.container.querySelectorAll<HTMLInputElement>('input[type="radio"]'),
+  ]
+  const posted = (page: Awaited<ReturnType<typeof show>>) =>
+    page.calls.filter((c) => c.method === 'POST').at(-1)!.body
+
+  it('has no choice until an image is picked, then two, the first on', async () => {
+    const page = await show()
+    expect(choices(page)).toHaveLength(0)
+    await page.pick()
+    expect(choices(page).map((c) => c.checked)).toEqual([true, false])
+    expect(page.text()).toContain('Same character or thing')
+    expect(page.text()).toContain('Its scene can come along too, where the two are alike.')
+    expect(page.text()).toContain('Same layout')
+    expect(page.text()).toContain('Loosely its framing and colours. The prompt says what is in it.')
+  })
+
+  it('asks for the same layout, and shows the prompt as it is with the picture it starts from', async () => {
+    const page = await show()
+    await page.pick()
+    await act(async () => choices(page)[1]!.click())
+    await page.settle()
+    expect(choices(page).map((c) => c.checked)).toEqual([false, true])
+    expect(page.container.querySelector('.images-whole pre')!.textContent).toBe(row.prompt)
+    expect(page.container.querySelector('.images-whole')!.textContent).toContain(
+      'It starts from the picture of Patches, Take 5.',
+    )
+    await page.click('Make 4 takes')
+    expect(posted(page)).toEqual({ count: 4, model: 'klein', like: 'cat', same: 'layout' })
+  })
+
+  it('keeps the choice over Change… and another visit, and starts over after Remove', async () => {
+    const page = await show()
+    await page.pick()
+    await act(async () => choices(page)[1]!.click())
+    await page.settle()
+    await page.click('Change…')
+    await act(async () => document.querySelector<HTMLElement>('[role="option"]')!.click())
+    await page.click('Use this image')
+    expect(choices(page)[1]!.checked).toBe(true)
+    page.unmount()
+    const again = await show({ client: page.client })
+    expect(choices(again)[1]!.checked).toBe(true)
+    await again.click('Remove')
+    await again.pick()
+    expect(choices(again)[0]!.checked).toBe(true)
+  })
+
+  it('names no picture to start from while the picked image has none', async () => {
+    const page = await show({ like: { ...ready, state: 'none', take: null } })
+    await page.pick()
+    await act(async () => choices(page)[1]!.click())
+    await page.settle()
+    expect(choices(page)[1]!.checked).toBe(true)
+    expect(page.text()).not.toContain('It starts from the picture')
+  })
+
+  it('names no picture to start from while the picked image cannot be read', async () => {
+    const page = await show({
+      like: {
+        ok: false,
+        file: 'content-studio/images/lock.json',
+        problems: [{ message: 'permission denied' }],
+      },
+    })
+    await page.pick()
+    await act(async () => choices(page)[1]!.click())
+    await page.settle()
+    expect(page.text()).toContain('Patches could not be read')
+    expect(page.text()).not.toContain('It starts from the picture')
+  })
+
+  it('is off with the rest of the line while takes are made', async () => {
+    const page = await show()
+    await page.pick()
+    await act(async () => {
+      page.client.setQueryData(
+        ['image-takes', 'inn'],
+        view({ making: [{ n: 1, state: 'waiting', elapsed: 0, expected: 20 }] }),
+      )
+      await new Promise((r) => setTimeout(r, 10))
+    })
+    const reason = 'Takes are being made for this image. Change this when they are done, or Stop.'
+    expect(choices(page).map(why)).toEqual([reason, reason])
+    await act(async () => choices(page)[1]!.click())
+    await page.settle()
+    expect(choices(page).map((c) => c.checked)).toEqual([true, false])
+  })
+
+  it('leaves ← and → to the choice that has the focus', async () => {
+    const takes = view({
+      takes: [1, 2, 3].map((n) => ({
+        n,
+        width: 1024,
+        height: 640,
+        model: 'klein' as const,
+        earlier: false,
+        isNew: false,
+        look: 'ready' as const,
+        cropped: false,
+      })),
+    })
+    const page = await show({ takes })
+    await page.pick()
+    const right = () =>
+      page.container.querySelector('[data-side="right"] .take-row')?.textContent ?? ''
+    const before = right()
+    choices(page)[0]!.focus()
+    await act(async () => {
+      choices(page)[0]!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }),
+      )
+    })
+    expect(right()).toBe(before)
+  })
+
+  it('says “same layout” on a take in the row, over the big pictures, waiting and failed', async () => {
+    const like = { image: 'cat', title: 'Patches', take: 5 }
+    const take = (n: number, of?: ImageTakesView['takes'][number]['like']) => ({
+      n,
+      width: 1024,
+      height: 640,
+      model: 'klein' as const,
+      earlier: false,
+      isNew: false,
+      look: 'ready' as const,
+      cropped: false,
+      ...(of && { like: of }),
+    })
+    const page = await show({
+      takes: view({
+        takes: [take(1, like), take(2, { ...like, layout: true, earlier: true })],
+        making: [
+          {
+            n: 3,
+            state: 'waiting',
+            elapsed: 0,
+            expected: 20,
+            like: { title: 'Patches', layout: true },
+          },
+        ],
+        failed: [{ n: 4, message: 'It stopped.', like: { ...ready, layout: true } }],
+        chosen: { known: true, take: 1 },
+      }),
+    })
+    const thumbs = [...page.container.querySelectorAll('[data-strip] .image-thumb-label')].map(
+      (t) => t.textContent,
+    )
+    expect(thumbs).toContain('Take 1like Patches')
+    expect(thumbs).toContain('Take 2like Patches, same layout · an earlier take of it')
+    expect(thumbs).toContain('Take 3like Patches, same layout')
+    expect(thumbs).toContain('Take 4like Patches, same layout')
+    expect(page.container.querySelector('[data-side="right"] .take-row')!.textContent).toContain(
+      '· likePatches · Take 5, same layout · an earlier take of it',
+    )
+  })
+})
+
 describe('what a take says of the image it was made to look like', () => {
   const take = (n: number, like?: ImageTakesView['takes'][number]['like']) => ({
     n,

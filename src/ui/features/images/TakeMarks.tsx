@@ -54,7 +54,9 @@ export function TakeMarks({
         )}
         {take.copiedFrom && <span className="faint">{copiedFromThumb(take.copiedFrom.title)}</span>}
         {take.like && (
-          <span className="faint">{likeCardText(take.like.title, take.like.earlier)}</span>
+          <span className="faint">
+            {likeCardText(take.like.title, take.like.earlier, take.like.layout)}
+          </span>
         )}
         {oldLook}
         {isNew}

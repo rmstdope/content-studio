@@ -197,6 +197,16 @@ describe('an agent doing the Images steps through the MCP', () => {
     )
   })
 
+  it('asks for the same layout, and is told it needs an image', async () => {
+    const refused = await act({
+      method: 'POST',
+      path: '/api/images/inn/takes',
+      body: { count: 1, same: 'layout' },
+    })
+    expect(refused.isError).toBe(true)
+    expect(text(refused)).toContain('Same layout needs an image to look like. Name one.')
+  })
+
   it('places an area and sets the zoom of a chosen image, then un-chooses it', async () => {
     const box = { x: 32, y: 20, width: 64, height: 40 }
     expect(

@@ -281,7 +281,7 @@ export function TakesSection({
       makeLike.setPick({ ...makeLike.pick, menu: picked })
   })
   // A refusal of the last press is about the pick it was made with.
-  useEffect(() => make.reset(), [makeLike.pick?.image])
+  useEffect(() => make.reset(), [makeLike.pick?.image, makeLike.pick?.layout])
   // The question open: choosing, un-choosing or dropping a take with chosen patches asks first.
   const [asking, setAsking] = useState<SetAsideAsk | null>(null)
   // The take about to replace a file the studio did not save, asked for by Choose or by Move it.
@@ -814,6 +814,7 @@ export function TakesSection({
               count,
               model: used,
               ...(makeLike.pick && { like: makeLike.pick.image }),
+              ...(makeLike.pick?.layout && { same: 'layout' as const }),
             }),
           )
         }}

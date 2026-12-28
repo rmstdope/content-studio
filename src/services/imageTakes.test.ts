@@ -80,7 +80,8 @@ function fakeGenerator(
     installed: (model) => here[model] ?? true,
     async generate(request, signal) {
       requests.push(request)
-      if (request.editing) given.push(bytes(readFileSync(request.editing)))
+      const shown = request.editing ?? request.startFrom
+      if (shown) given.push(bytes(readFileSync(shown)))
       await gate
       await model.hold
       model.during()
@@ -3103,6 +3104,60 @@ describe('takes that are to look like another image (as-6qpr.2)', () => {
     const view = await viewOf(made)
     expect(view.takes.map((t) => t.like?.take)).toEqual([1, 1])
     expect(made.given.slice(-2)).toEqual([first, first])
+  })
+
+  it('starts from the other picture for the same layout, with the words alone, and says so on the take', async () => {
+    const made = await withHall()
+    const picture = bytes(readFileSync(join(made.root, folder, 'hall/1.png')))
+    // Starting from a picture needs no edit command.
+    made.model.canEdit = false
+    expect(
+      await made.takes.make(made.file, 'inn', { count: 1, like: 'hall', same: 'layout' }),
+    ).toEqual({ ok: true })
+    const view = await viewOf(made)
+    const request = made.requests.at(-1)!
+    expect(request.model).toBe('klein')
+    expect(request.prompt).toBe((await made.row()).prompt)
+    expect(request.editing).toBeUndefined()
+    expect(made.given.at(-1)).toBe(picture)
+    expect(existsSync(request.startFrom!)).toBe(false)
+    const like = { image: 'hall', title: 'Hall', take: 1, layout: true as const }
+    expect(view.takes[0]!.like).toEqual(like)
+    const board = JSON.parse(made.read('content-studio/cache/images/inn.json'))
+    expect(board.takes[0].like).toEqual(like)
+    // Asked for by name, the first way is the take with nothing more said of it.
+    made.model.canEdit = true
+    await made.takes.make(made.file, 'inn', { count: 1, like: 'hall', same: 'character-or-thing' })
+    expect((await viewOf(made)).takes[1]!.like).toEqual({ image: 'hall', title: 'Hall', take: 1 })
+    expect(made.requests.at(-1)!.startFrom).toBeUndefined()
+  })
+
+  it('refuses the same layout with no image to look like', async () => {
+    const made = await withHall()
+    const before = made.requests.length
+    expect(await made.takes.make(made.file, 'inn', { count: 1, same: 'layout' })).toEqual({
+      ok: false,
+      message: 'Same layout needs an image to look like. Name one.',
+    })
+    expect(made.requests.length).toBe(before)
+  })
+
+  it('keeps the same layout while a take waits and fails, and on Try again', async () => {
+    const made = await withHall()
+    await setImageWords(made.file, 'inn', 'fail here')
+    let release = () => {}
+    made.model.hold = new Promise<void>((resolve) => (release = resolve))
+    await made.takes.make(made.file, 'inn', { count: 1, like: 'hall', same: 'layout' })
+    const waiting = await made.takes.view(made.file, 'inn')
+    if (!waiting || !('making' in waiting)) throw new Error('no view')
+    expect(waiting.making[0]!.like).toEqual({ title: 'Hall', layout: true })
+    release()
+    const view = await viewOf(made)
+    expect(view.failed[0]!.like).toMatchObject({ title: 'Hall', state: 'ready', layout: true })
+    await setImageWords(made.file, 'inn', 'a low inn')
+    await made.takes.make(made.file, 'inn', { retry: view.failed[0]!.n })
+    expect((await viewOf(made)).takes[0]!.like?.layout).toBe(true)
+    expect(made.requests.at(-1)!.startFrom).toBeDefined()
   })
 
   it('refuses with an mflux that has no command to take a picture', async () => {

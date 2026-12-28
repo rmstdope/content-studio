@@ -13,6 +13,8 @@ export interface MakePick {
   /** Its take when it was picked, shown until it has been read. */
   take: number
   ownList?: true
+  /** New takes take its layout (as-6qpr.3); without it, they show the same character or thing. */
+  layout?: true
   /** What the model menu was set to by hand, so that Remove finds it there again. */
   menu?: ImageModelId | null
 }

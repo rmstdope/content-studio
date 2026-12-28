@@ -39,7 +39,7 @@ export function PendingThumb({
   const failed = 'failed' in take ? take.failed : null
   const making = 'making' in take ? take.making : null
   const n = 'failed' in take ? take.failed.n : take.making.n
-  const like = (failed ?? making)?.like?.title
+  const like = (failed ?? making)?.like
   const shape = { aspectRatio: `${width} / ${height}` }
   return (
     <div
@@ -58,7 +58,7 @@ export function PendingThumb({
       )}
       <span className="image-thumb-label">
         <span className="grow">Take {n}</span>
-        {like && <span className="faint">{likeCardText(like)}</span>}
+        {like && <span className="faint">{likeCardText(like.title, false, like.layout)}</span>}
       </span>
       {failed && (
         <>

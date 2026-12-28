@@ -1,10 +1,12 @@
 import {
+  LAYOUT_NEEDS_IMAGE,
   LIKE_COMMAND_MISSING,
   LIKE_MODEL,
   LIKE_MODEL_MISSING,
   likeNotReadOff,
   promptWithLikePicture,
   wordsOnlyRefusal,
+  type LikeWay,
 } from '../core/imageMakeLike'
 import type { LikeSeen, LikeTake, PatchLike, PatchLikeRef } from '../core/imagePatchLike'
 import { createImageLike } from './imageLike'
@@ -55,6 +57,7 @@ import {
   type ImageTakesView,
   type LookRunView,
   type ImageTakeView,
+  type MakeLikeTake,
 } from '../core/imageTakes'
 import {
   choiceUnreadText,
@@ -173,14 +176,14 @@ export type ImageTakesResult = ImageTakesView | ProjectFailure | null
 
 /** What to make: this many new takes, or the failed take with this number again. */
 export type ImageMakeRequest =
-  { count: number; model?: ImageModelId; like?: string } | { retry: number }
+  { count: number; model?: ImageModelId; like?: string; same?: LikeWay } | { retry: number }
 
 /** A take waiting, being made, or failed, until it is made. */
 interface Entry extends TakeEntry {
   /** The model it is made with. */
   model: ImageModelId
   /** The image and take it is made to look like, and that take's picture as it was when asked. */
-  like?: LikeTake | undefined
+  like?: MakeLikeTake | undefined
   likeBytes?: Uint8Array | undefined
 }
 
@@ -564,12 +567,15 @@ export function createImageTakes({
    * The picture that takes asked to look like `ref` are painted from, read now; or why there is
    * none, so that nothing is made from the words alone instead.
    */
-  async function lookingAt(found: Found, ref: PatchLikeRef) {
-    if (generator.canEdit && !(await generator.canEdit('klein'))) {
+  async function lookingAt(found: Found, ref: PatchLikeRef, layout: boolean) {
+    // Starting from a picture is the model's own command; only giving it one needs the edit command.
+    if (!layout && generator.canEdit && !(await generator.canEdit('klein'))) {
       return { message: LIKE_COMMAND_MISSING }
     }
     const title = found.others.get(ref.image)?.title ?? ref.title
-    return looks.lookingAt(found, ref, likeNotReadOff(title))
+    const seen = await looks.lookingAt(found, ref, likeNotReadOff(title))
+    if ('message' in seen || !layout) return seen
+    return { ...seen, like: { ...seen.like, layout: true as const } }
   }
 
   /** Every image model, and whether this computer has its weights. */
@@ -583,16 +589,19 @@ export function createImageTakes({
   }
 
   /** What a take was made to look like, marked when that image has another take in the game now. */
-  function seenNow(found: Found, like: LikeTake): LikeSeen {
+  function seenNow(found: Found, like: MakeLikeTake): LikeSeen {
     const chosen = found.others.get(like.image)?.chosen
     const now = chosen?.known ? chosen.take : null
     return now !== null && now !== like.take ? { ...like, earlier: true } : like
   }
 
   /** How an image a failed take was to look like stands now; one that cannot be read is unknown. */
-  function standingOf(found: Found, like: LikeTake): Promise<PatchLike> {
+  async function standingOf(found: Found, like: MakeLikeTake) {
     const ref = { image: like.image, title: like.title }
-    return looks.likeOf(found, ref).catch(() => ({ ...ref, state: 'unknown', take: null }))
+    const now: PatchLike = await looks
+      .likeOf(found, ref)
+      .catch(() => ({ ...ref, state: 'unknown', take: null }))
+    return like.layout ? { ...now, layout: like.layout } : now
   }
 
   /** Every image model's download and whether its last take failed. */
@@ -1118,11 +1127,17 @@ export function createImageTakes({
         const generated = await makeImageTake(
           { generator, queue, free },
           {
-            prompt: picture ? promptWithLikePicture(request.prompt) : request.prompt,
+            // For the layout the model starts from the picture, and is told the words alone.
+            prompt:
+              picture && !entry.like?.layout
+                ? promptWithLikePicture(request.prompt)
+                : request.prompt,
             ...size,
             seed: newSeed(),
             model: entry.model,
-            ...(picture && { editing: resolveInRoot(found.root, picture) }),
+            ...(picture && {
+              [entry.like?.layout ? 'startFrom' : 'editing']: resolveInRoot(found.root, picture),
+            }),
           },
           stop,
           began,
@@ -1679,7 +1694,9 @@ export function createImageTakes({
         state: e.state as 'waiting' | 'making',
         elapsed: e.state === 'making' ? Math.max(0, (now() - e.startedAt) / 1000) : 0,
         expected: secondsOf(e.model),
-        ...(e.like && { like: { title: e.like.title } }),
+        ...(e.like && {
+          like: { title: e.like.title, ...(e.like.layout && { layout: e.like.layout }) },
+        }),
       }))
       const failed: ImageFailedView[] = await Promise.all(
         split.failed.map(async (e) => ({
@@ -1756,7 +1773,7 @@ export function createImageTakes({
           return failed.like ? { ok: false, message: LIKE_MODEL_MISSING } : notHere(failed.model)
         }
         // The picture is read anew: the image's take in the game now.
-        const seen = failed.like && (await lookingAt(found, failed.like))
+        const seen = failed.like && (await lookingAt(found, failed.like, !!failed.like.layout))
         if (seen && 'message' in seen) return { ok: false, message: seen.message }
         // Another press may have taken it while the model was checked.
         if (!engine.retry(projectFile, id, request.retry, '')) {
@@ -1773,6 +1790,8 @@ export function createImageTakes({
           IMAGE_MODEL_IDS.map((id) => [id, states[id].download === 'whole']),
         ) as Record<ImageModelId, boolean>
         const { like } = request
+        const layout = request.same === 'layout'
+        if (layout && !like) return { ok: false, message: LAYOUT_NEEDS_IMAGE }
         if (like === id) return null
         if (like && request.model && request.model !== LIKE_MODEL) {
           return { ok: false, message: wordsOnlyRefusal(request.model) }
@@ -1783,7 +1802,7 @@ export function createImageTakes({
         if (!installed[model]) {
           return like ? { ok: false, message: LIKE_MODEL_MISSING } : notHere(model)
         }
-        const seen = like ? await lookingAt(found, { image: like, title: like }) : undefined
+        const seen = like ? await lookingAt(found, { image: like, title: like }, layout) : undefined
         if (seen && 'message' in seen) return { ok: false, message: seen.message }
         // The numbers are reserved at once, so none is used twice, even by a take that fails or is stopped.
         const reserved = await engine.reserve(
