@@ -14,6 +14,10 @@ describe('a long image title beside a take (as-egps)', () => {
     expect(rule('.image-thumb-label .grow')).toContain('white-space: nowrap')
   })
 
+  it('breaks a very long word inside that card rather than running out of it', () => {
+    expect(rule('.image-thumb-label')).toContain('overflow-wrap: anywhere')
+  })
+
   it('is shown whole on its card in the window that picks an image', () => {
     const title = rule('.copy-title')
     expect(title).not.toContain('line-clamp')

@@ -6016,6 +6016,7 @@ button.cue-chip[aria-expanded='true'] {
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 6px;
+  overflow-wrap: anywhere;
 }
 /* "Take 5" stays on one line; a long name beside it takes the next line instead. */
 .image-thumb-label .grow {
