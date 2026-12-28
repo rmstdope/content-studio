@@ -46,7 +46,7 @@ export const IMAGE_MODELS: Record<ImageModelId, ImageModel> = {
     gigabytes: 15,
     mflux: 'flux2-klein-4b',
     command: 'mflux-generate-flux2',
-    // Without it a take peaks near 39 GB of a 48 GB Mac, mostly cache; with it near 25 GB.
+    // Without it a take peaks near 39 GB of a 48 GB Mac, about 14 GB of it cache; with it, 22–25 GB.
     cacheLimitGb: 4,
   },
   'z-image-turbo': {
