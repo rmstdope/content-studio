@@ -13,6 +13,7 @@ import { heldClock } from '../../../../test/heldClock'
 import { drawnSize, SAME_SIZE } from '../../../../test/pictureSize'
 import { LINE } from '../../../../test/studioStopped'
 import { unregisterDom } from '../../../../test/dom'
+import { valuesInEveryWindow } from '../../../../test/stylesheet'
 import { settle } from '../../../../test/settle'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -1996,6 +1997,12 @@ describe('fine-tunes that look like another image (as-10n5)', () => {
     expect(menu().value).toBe('klein')
     expect(text(host)).toContain('Moved from Qwen Image Edit, which paints from words only.')
     expect(menu().querySelector('option[value="qwen-edit"]')!.hasAttribute('disabled')).toBe(true)
+    // Under the menu's row, giving the column no width, so the words box keeps its own (as-8ouf).
+    const line = host.querySelector('.patch-moved')!
+    expect(line.previousElementSibling).toBe(menu().closest('.fine-controls'))
+    expect(line.parentElement!.className).toBe('fine-side')
+    expect(valuesInEveryWindow(line, 'contain').at(-1)).toEndWith(': inline-size')
+    expect(valuesInEveryWindow(line, 'text-align').at(-1)).toEndWith(': left')
     await click(button(host, 'Remove')!)
     expect(menu().value).toBe('qwen-edit')
     expect(menu().querySelector('option[value="qwen-edit"]')!.hasAttribute('disabled')).toBe(false)
