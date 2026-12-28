@@ -56,7 +56,7 @@ describe.each(workers)('the $name worker', ({ name, worker, request }) => {
 })
 
 describe('the music worker', () => {
-  it('makes a take at the steps the request names', () => {
+  const made = () => {
     const request = {
       brief: 'a',
       seconds: 1,
@@ -66,7 +66,14 @@ describe('the music worker', () => {
       steps: 50,
       out: 'take.wav',
     }
-    const log = run(MUSIC_WORKER, request, { ACESTEP_CHECKPOINTS: tmpdir() })
-    expect(log.filter((entry) => entry.steps !== undefined)).toEqual([{ steps: 50 }])
+    return run(MUSIC_WORKER, request, { ACESTEP_CHECKPOINTS: tmpdir() })
+  }
+
+  it('makes a take at the steps the request names', () => {
+    expect(made().filter((entry) => entry.steps !== undefined)).toEqual([{ steps: 50 }])
+  })
+
+  it('gives ACE-Step as long for a take as the studio gives the worker, not its 600 s', () => {
+    expect(made().find((entry) => entry.import === 'acestep')?.limit).toBe('1800')
   })
 })

@@ -51,7 +51,11 @@ class Stand(importlib.abc.MetaPathFinder, importlib.abc.Loader):
 
     def create_module(self, spec):
         if "." not in spec.name:
-            record({"import": spec.name, "offline": os.environ.get("HF_HUB_OFFLINE")})
+            entry = {"import": spec.name, "offline": os.environ.get("HF_HUB_OFFLINE")}
+            # ACE-Step reads its own limit on a take when it is imported.
+            if spec.name == "acestep":
+                entry["limit"] = os.environ.get("ACESTEP_GENERATION_TIMEOUT")
+            record(entry)
         module = Stub()
         module.__dict__["path"] = spec.name
         module.__path__ = []
