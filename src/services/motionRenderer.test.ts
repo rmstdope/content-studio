@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { symlinkSync } from 'node:fs'
+import { chmodSync, symlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { readMotionRenderer } from './motionRenderer'
@@ -19,6 +19,30 @@ const repo = (motion: string | undefined, files: Record<string, string> = {}) =>
 }
 
 describe('readMotionRenderer', () => {
+  it.each([
+    ['the renderer', 'mo/a.ts', 'mo/a.ts'],
+    ['its folder', 'mo', 'mo'],
+    ['a file it imports', 'mo/sub/b.ts', 'mo/sub/b.ts'],
+    ['the folder of an import', 'mo/sub', 'mo/sub'],
+  ])('says permission denied when %s may not be read', async (_, locked, named) => {
+    const file = repo('mo/a.ts', {
+      'mo/a.ts': "export * from './sub/b'\n",
+      'mo/sub/b.ts': 'export const b = 1\n',
+    })
+    const full = join(file, '..', locked)
+    chmodSync(full, 0o000)
+    try {
+      expect(await readMotionRenderer(file)).toEqual({
+        named: true,
+        ok: false,
+        file: named,
+        message: `${named}: permission denied`,
+      })
+    } finally {
+      chmodSync(full, 0o755)
+    }
+  })
+
   it('says so when the project names no renderer, or has no images', async () => {
     expect(await readMotionRenderer(repo(undefined))).toEqual({ named: false })
     const none = tempRepo({ 'content-studio.json': projectJson() })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { errorText, isUnreadMessage, unreadMessage } from './failure'
+import { errorText, isUnreadMessage, problemLine, unreadMessage } from './failure'
 
 const denied = (code: string, path?: string) =>
   Object.assign(new Error(`${code}: permission denied, open '${path}'`), { code, path })
@@ -33,5 +33,21 @@ describe('errorText', () => {
   it('leaves any other error its own words', () => {
     expect(errorText(new Error('Fish Audio did not answer'))).toBe('Fish Audio did not answer')
     expect(errorText('plain')).toBe('plain')
+  })
+})
+
+describe('problemLine', () => {
+  const file = 'content-studio.json'
+
+  it('names the file where the reason alone says too little', () => {
+    expect(problemLine({ file, message: 'permission denied' })).toBe(`${file}: permission denied`)
+    expect(problemLine({ file, message: unreadMessage('EISDIR') })).toBe(
+      `${file}: could not be read (EISDIR)`,
+    )
+  })
+
+  it('leaves any other message as it is, and none as none', () => {
+    expect(problemLine({ file, message: 'not valid JSON' })).toBe('not valid JSON')
+    expect(problemLine(undefined)).toBeUndefined()
   })
 })

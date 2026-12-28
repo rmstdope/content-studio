@@ -1,7 +1,9 @@
 import { realpathSync } from 'node:fs'
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
+import { isDenied, PERMISSION_DENIED } from '../core/failure'
 import { resolveInRoot } from '../core/paths'
 import type { MotionRendererAnswer } from '../core/motion'
+import { assertReadable } from './files'
 import { openProject } from './projectFile'
 
 /** A path as the project's own, relative to its root with forward slashes. */
@@ -34,6 +36,15 @@ export async function readMotionRenderer(projectFile: string): Promise<MotionRen
   } catch {
     return failed(named, 'the path is outside the project')
   }
+  const refused = (path: string) => failed(inProject(root, path), PERMISSION_DENIED)
+  try {
+    // A folder that may not be entered would otherwise say the file is not there.
+    await assertReadable(entry)
+  } catch (error) {
+    const { code, path } = error as NodeJS.ErrnoException
+    if (!isDenied(code)) throw error
+    return refused(path ?? entry)
+  }
   if (!(await Bun.file(entry).exists())) return failed(named, 'the file is not there')
   try {
     const built = await Bun.build({
@@ -56,6 +67,9 @@ export async function readMotionRenderer(projectFile: string): Promise<MotionRen
     const first = logs[0] as
       { message?: string; position?: { file?: string; line?: number } | null } | undefined
     const message = first?.message ?? String(error)
+    // The bundler has the system's code and the whole path only inside its own words.
+    const denied = /\b(?:EACCES|EPERM)\b/.test(message) ? /"([^"]+)"/.exec(message) : null
+    if (denied) return refused(denied[1]!)
     const where = first?.position
     const file = where?.file ? inProject(root, where.file) : named
     const line = where?.line ? ` (line ${where.line})` : ''

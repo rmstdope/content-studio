@@ -1,10 +1,10 @@
+import { isDenied, PERMISSION_DENIED } from './failure'
+
 /**
  * A voice's level (as-ohm7): how loud its lines play next to the others, as a percentage of the
  * loudness every line is levelled to. 100 is the clip as it is levelled today.
  */
 export const LEVEL = { min: 10, max: 200, step: 5, default: 100 } as const
-
-import { isDenied, PERMISSION_DENIED } from './failure'
 
 /** Whether `value` is a level the studio saves: a whole number from 10 to 200. */
 export function isLevel(value: number): boolean {

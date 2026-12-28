@@ -78,6 +78,7 @@ import { isCutKey, withCut } from '../core/imageLook'
 import { queuedForLook } from './lookQueue'
 import { readThroughRecuts } from './recuts'
 import { openProject, type ProjectFailure } from './workspace'
+import { problemLine } from '../core/failure'
 
 /** Said of a patch with an image to look like while the images lock cannot be read. */
 const LIKE_NOT_KNOWN =
@@ -1195,7 +1196,7 @@ export function createImagePatches({
           const n = await set(patch, false)
           if (n !== null && typeof n !== 'number') {
             await putBack()
-            const why = n.problems[0]?.message ?? 'cannot be used'
+            const why = problemLine(n.problems[0]) ?? 'cannot be used'
             return { ok: false, message: `${n.file} cannot be read: ${why}` }
           }
           if (n !== null) kept.push({ patch, n })

@@ -19,14 +19,30 @@ export function unreadMessage(why: string): string {
   return isDenied(why) ? PERMISSION_DENIED : `${UNREAD}${why})`
 }
 
-/** Whether a problem's message is one of `unreadMessage`'s, not a mistake in the file. */
+/**
+ * Whether a problem's message is a file or folder the system refused, not a mistake in the file.
+ * "permission denied" is also the reason of a refused write's problem, which this matches too.
+ */
 export function isUnreadMessage(message: string): boolean {
   return message === PERMISSION_DENIED || message.startsWith(UNREAD)
 }
 
 /**
- * An error's message as a person may read it: a refusal for want of permission is the file it met
- * and "permission denied", any other error its own words.
+ * A problem where its message is shown without its file: the file is named where the message is a
+ * refusal of the system's, which alone would not say what failed.
+ */
+export function problemLine(
+  problem: { file?: string; message: string } | undefined,
+): string | undefined {
+  if (!problem) return undefined
+  return problem.file && isUnreadMessage(problem.message)
+    ? `${problem.file}: ${problem.message}`
+    : problem.message
+}
+
+/**
+ * An error's message as a person may read it: a refusal for want of permission is the file it met,
+ * by the whole path the system gives, and "permission denied"; any other error its own words.
  */
 export function errorText(error: unknown): string {
   const { code, path } = (error ?? {}) as { code?: unknown; path?: unknown }

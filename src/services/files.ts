@@ -15,7 +15,7 @@ import { invalidJson } from '../core/jsonError'
 import { resolveInRoot } from '../core/paths'
 import { problemsFrom, type Problem } from '../core/project'
 import { orderLockEntry } from '../core/resources'
-import { isUnreadMessage, unreadMessage } from '../core/failure'
+import { PERMISSION_DENIED, isUnreadMessage, unreadMessage } from '../core/failure'
 
 /** What reading a JSON file gave. */
 export type JsonRead =
@@ -114,8 +114,8 @@ export function unreadLine(problems: Problem[]): string | null {
 
 /** What a failed write's error code means, in words a user can act on. */
 const WRITE_FAILURES: Record<string, string> = {
-  EACCES: 'permission denied',
-  EPERM: 'permission denied',
+  EACCES: PERMISSION_DENIED,
+  EPERM: PERMISSION_DENIED,
   EROFS: 'the disk is read-only',
   ENOSPC: 'the disk is full',
   EDQUOT: 'the disk quota is used up',

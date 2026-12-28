@@ -57,6 +57,7 @@ import {
   placeAgainLine,
 } from '../../imagesText'
 import { unlessStopped, useClearedStoppedLine } from '../../studioStopped'
+import { problemLine } from '../../../core/failure'
 
 /** The message of a game picture that is not there, as one line for full screen. */
 function waitText(state: Exclude<GameState, { kind: 'shown' }>): string {
@@ -389,7 +390,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
             setFailure(null)
             return
           }
-          undo(result.problems[0]?.message ?? 'the studio could not save it')
+          undo(problemLine(result.problems[0]) ?? 'the studio could not save it')
         },
         onError: (error) => undo(error.message),
       },

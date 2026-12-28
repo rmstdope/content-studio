@@ -14,6 +14,7 @@ import { clearSwitched, useSwitchedTakes } from '../retirementSwitched'
 import { Confirm } from './Confirm'
 import { containerKeys } from './containerKeys'
 import { NoticeText } from './NoticeText'
+import { problemLine } from '../../core/failure'
 
 /** Text with the model names and the project file's name set in the mono face. */
 function Words({ text, file }: { text: string; file: string }) {
@@ -114,7 +115,7 @@ export function RetirementNotice({
     switching.mutate(which, {
       onSuccess: (result) => {
         if (result.ok) dispatch({ type: 'saved' })
-        else dispatch({ type: 'failed', reason: result.problems[0]?.message ?? 'refused' })
+        else dispatch({ type: 'failed', reason: problemLine(result.problems[0]) ?? 'refused' })
       },
       onError: (error) => dispatch({ type: 'failed', reason: error.message }),
     })

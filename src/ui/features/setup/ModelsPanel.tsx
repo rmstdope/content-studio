@@ -73,6 +73,7 @@ import { focusAfter, rowReducer, startRow, type RowAction, type RowState } from 
 import { useClearedStoppedLine } from '../../studioStopped'
 import { containerKeys } from '../../components/containerKeys'
 import { NoticeText } from '../../components/NoticeText'
+import { problemLine } from '../../../core/failure'
 
 type View = Extract<ModelsAnswer, { ok: true }>
 
@@ -218,7 +219,7 @@ function MusicRow({ file, music }: { file: string; music: NonNullable<View['musi
         (result) =>
           result.ok
             ? dispatch({ type: 'saved' })
-            : dispatch({ type: 'failed', reason: result.problems?.[0]?.message ?? 'refused' }),
+            : dispatch({ type: 'failed', reason: problemLine(result.problems?.[0]) ?? 'refused' }),
         (error: Error) => dispatch({ type: 'failed', reason: error.message }),
       )
     }
@@ -416,7 +417,7 @@ function LocalModelRow<Id extends string>({
         (result) =>
           result.ok
             ? dispatch({ type: 'saved' })
-            : dispatch({ type: 'failed', reason: result.problems?.[0]?.message ?? 'refused' }),
+            : dispatch({ type: 'failed', reason: problemLine(result.problems?.[0]) ?? 'refused' }),
         (error: Error) => dispatch({ type: 'failed', reason: error.message }),
       )
     }
@@ -528,7 +529,7 @@ function StageRow({
         result.ok
           ? (stage !== 'audition' && current === RETIRED_MODEL && markSwitched(stage),
             dispatch({ type: 'saved' }))
-          : dispatch({ type: 'failed', reason: result.problems?.[0]?.message ?? 'refused' }),
+          : dispatch({ type: 'failed', reason: problemLine(result.problems?.[0]) ?? 'refused' }),
       (error: Error) => dispatch({ type: 'failed', reason: error.message }),
     )
   }
@@ -782,7 +783,7 @@ function ElevenRow({
         (result) =>
           result.ok
             ? dispatch({ type: 'saved' })
-            : dispatch({ type: 'failed', reason: result.problems?.[0]?.message ?? 'refused' }),
+            : dispatch({ type: 'failed', reason: problemLine(result.problems?.[0]) ?? 'refused' }),
         (error: Error) => dispatch({ type: 'failed', reason: error.message }),
       )
     }
@@ -968,7 +969,7 @@ function ElevenVoiceRow({ view, locked }: { view: View; locked: boolean }) {
     save.mutateAsync({ tts, was }).then(
       (result) => {
         if (result.ok) setState({ phase: 'editing' })
-        else setState({ phase: 'failed', reason: result.problems?.[0]?.message ?? 'refused' })
+        else setState({ phase: 'failed', reason: problemLine(result.problems?.[0]) ?? 'refused' })
       },
       (error: Error) => setState({ phase: 'failed', reason: error.message }),
     )

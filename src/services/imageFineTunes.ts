@@ -72,6 +72,7 @@ import { recordTakeTime, takeFigures } from './takeTimes'
 import type { Upscaler } from './upscaler'
 import { openProject, type ProjectFailure } from './workspace'
 import { beingPutText } from '../core/pictureStanding'
+import { problemLine } from '../core/failure'
 
 /** What a change to an image's fine-tunes answered: done, refused with a reason, or a file that cannot be used. */
 export type FineTuneAnswer =
@@ -960,7 +961,7 @@ export function createImageFineTunes({
         await takes.drop(projectFile, id, added.n)
         return {
           ok: false,
-          message: `The named areas could not be carried over: ${carried.problems[0]?.message ?? ''}`,
+          message: `The named areas could not be carried over: ${problemLine(carried.problems[0]) ?? ''}`,
         }
       }
       areas = carried.areas
