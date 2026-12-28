@@ -327,6 +327,19 @@ describe('a track’s status while takes are made', () => {
     expect(status('Roof')).toBe('making 2 takes · about 2 min')
     expect(status('Cellar')).toBe('changed since chosen')
   })
+
+  it('says so of the track whose take is loading the model, and no other', () => {
+    const { container } = render('act', undefined, [], {
+      roof: { takes: 4, left: 400, failed: 0, loading: true },
+      cellar: { takes: 4, left: 400, failed: 0 },
+    })
+    const status = (title: string) =>
+      [...container.querySelectorAll('tbody tr')]
+        .find((tr) => tr.textContent!.includes(title))!
+        .querySelector('td:last-child')!.textContent
+    expect(status('Roof')).toBe('making 4 takes · loading the model')
+    expect(status('Cellar')).toBe('making 4 takes · about 7 min')
+  })
 })
 
 // A narrow row, or a long play failure in Plays, squeezes the Status column: 'not chosen' broke onto

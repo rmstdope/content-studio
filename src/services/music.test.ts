@@ -221,6 +221,40 @@ describe('the worker’s request', () => {
   })
 })
 
+describe('a take that has to load its model', () => {
+  const loading = createAceStepWorker({ command: [process.execPath, fake], checkpoints })
+  afterAll(() => loading.close())
+  /** What a take of the model said about loading. */
+  const said = async (model: 'balanced' | 'quick', brief = 'a') => {
+    const heard: boolean[] = []
+    await loading
+      .generate({ ...request, brief, model }, undefined, (now) => heard.push(now))
+      .catch(() => {})
+    return heard
+  }
+
+  it('says so on the first take, another model, and after the worker was stopped', async () => {
+    expect(await said('balanced')).toEqual([true, false])
+    expect(await said('balanced')).toEqual([])
+    expect(await said('quick')).toEqual([true, false])
+    await loading.close()
+    expect(await said('quick')).toEqual([true, false])
+  })
+
+  it('says so again after a load that failed, of any model', async () => {
+    await said('balanced')
+    expect(await said('quick', 'unloadable')).toEqual([true])
+    expect(await said('balanced')).toEqual([true, false])
+  })
+
+  it('keeps a loaded model through a take that failed while being made', async () => {
+    await said('balanced')
+    await said('balanced', 'fail')
+    // The fake says "fail" before it says anything is loaded only for "unloadable".
+    expect(await said('balanced')).toEqual([])
+  })
+})
+
 describe('createMusicRouter', () => {
   const make = (name: string, log: string[]): MusicGenerator => ({
     ready: (model) => ({ ok: model !== 'careful', message: name, fix: '' }) as MusicReady,
@@ -253,6 +287,28 @@ describe('createMusicRouter', () => {
       'sa:generate:shortest',
       'sa:close',
       'ace:generate:balanced',
+    ])
+  })
+
+  it('says a model loads already while the other family’s worker is stopped', async () => {
+    const heard: string[] = []
+    const router = createMusicRouter({
+      acestep: {
+        ...make('ace', heard),
+        close: async () => void heard.push('ace:closed'),
+      },
+      'stable-audio': make('sa', heard),
+      elevenlabs: make('el', heard),
+    })
+    const base = { brief: 'a', kind: 'loop', seconds: 3, bpm: null, key: null, seed: 1 } as const
+    const onLoading = (now: boolean) => void heard.push(`loading:${now}`)
+    await router.generate({ ...base, model: 'balanced' }, undefined, onLoading)
+    await router.generate({ ...base, model: 'short' }, undefined, onLoading)
+    expect(heard).toEqual([
+      'ace:generate:balanced',
+      'loading:true',
+      'ace:closed',
+      'sa:generate:short',
     ])
   })
 

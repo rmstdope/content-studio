@@ -4516,6 +4516,26 @@ button.cue-chip[aria-expanded='true'] {
   }
 }
 
+/* No amount, while a model loads: a short piece goes back and forth. */
+.bar.sweep i {
+  width: 30%;
+  border-radius: 99px;
+  opacity: 0.75;
+  animation: bar-sweep 1.8s ease-in-out infinite alternate;
+}
+@keyframes bar-sweep {
+  to {
+    margin-left: 70%;
+  }
+}
+/* It stands still, evenly and faintly filled. */
+@media (prefers-reduced-motion: reduce) {
+  .bar.sweep i {
+    width: 100%;
+    opacity: 0.35;
+    animation: none;
+  }
+}
 /* ===== Images ===== */
 
 /* A key's letter on the accent button, in the button's own ink: grey does not read there */

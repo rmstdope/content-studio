@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'bun:test'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LOCAL_MODELS } from '../core/localModels'
 import { MUSIC_WORKER } from './music'
+import { STABLE_AUDIO_WORKER } from './stableAudio'
 import { CHECK_WORKER } from './takeChecker'
 import { EFFECTS_WORKER } from './effects'
 import { MATCH_WORKER } from './effectMatcher'
@@ -11,8 +12,15 @@ import { MEASURE_WORKER } from './musicMeter'
 
 const harness = join(import.meta.dir, '../../test/fixtures/worker-harness.py')
 
-/** What a worker imported and loaded while serving one request, its libraries stood in for. */
-function run(worker: string, request: Record<string, unknown>) {
+/**
+ * What a worker imported and loaded while serving one request, its libraries stood in for;
+ * `answers` hears the lines it answered with.
+ */
+function run(
+  worker: string,
+  request: Record<string, unknown>,
+  answers: Record<string, unknown>[] = [],
+) {
   const dir = mkdtempSync(join(tmpdir(), 'cs-worker-'))
   try {
     const log = join(dir, 'log')
@@ -24,11 +32,18 @@ function run(worker: string, request: Record<string, unknown>) {
       ACESTEP_CHECKPOINTS: dir,
     }
     delete env.HF_HUB_OFFLINE
+    // What Stable Audio reads of its model's folder.
+    writeFileSync(join(dir, 'model_config.json'), '{ "sample_rate": 100, "sample_size": 1000 }')
     const done = Bun.spawnSync(['python3', harness, worker, log], {
       env,
-      stdin: new TextEncoder().encode(`${JSON.stringify({ id: '1', ...request })}\n`),
+      stdin: new TextEncoder().encode(
+        `${JSON.stringify({ id: '1', model_dir: dir, ...request })}\n`,
+      ),
     })
     expect(done.exitCode).toBe(0)
+    for (const line of done.stdout.toString().trim().split('\n')) {
+      if (line) answers.push(JSON.parse(line) as Record<string, unknown>)
+    }
     const lines = readFileSync(log, 'utf8').trim().split('\n')
     return lines.map((line) => JSON.parse(line) as Record<string, string | number | null>)
   } finally {
@@ -74,5 +89,25 @@ describe('the music worker', () => {
     }
     const log = run(MUSIC_WORKER, request)
     expect(log.filter((entry) => entry.steps !== undefined)).toEqual([{ steps: 50 }])
+  })
+})
+
+describe.each([
+  {
+    name: 'ACE-Step',
+    worker: MUSIC_WORKER,
+    request: { brief: 'a', seconds: 1, seed: 1, dit: 'd', lm: 'l', steps: 8, out: 'take.wav' },
+  },
+  {
+    name: 'Stable Audio',
+    worker: STABLE_AUDIO_WORKER,
+    request: { brief: 'a', seconds: 1, seed: 1, out: 'take.wav' },
+  },
+])('the $name worker', ({ worker, request }) => {
+  it('says its model is loaded before it answers with the take', () => {
+    const answers: Record<string, unknown>[] = []
+    run(worker, request, answers)
+    expect(answers[0]).toEqual({ id: '1', stage: 'making' })
+    expect(answers).toHaveLength(2)
   })
 })

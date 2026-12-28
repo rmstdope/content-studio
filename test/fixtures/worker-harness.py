@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 worker, log = sys.argv[1], sys.argv[2]
-LIBRARIES = {"librosa", "numpy", "torch", "soundfile", "transformers", "mlx_vlm", "stable_audio_3", "acestep"}
+LIBRARIES = {"librosa", "numpy", "torch", "soundfile", "transformers", "mlx_vlm", "stable_audio_3", "stable_audio_tools", "einops", "acestep"}
 LOADERS = {"from_pretrained", "load", "load_config"}
 
 

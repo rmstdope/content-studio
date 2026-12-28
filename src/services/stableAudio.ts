@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { musicModel, type MusicModelId } from '../core/musicModels'
 import { musicPrompt } from '../core/requestWording'
 import { createLineWorker } from './lineWorker'
-import { withHome, type MusicGenerator, type MusicReady } from './music'
+import { modelRequests, withHome, type MusicGenerator, type MusicReady } from './music'
 import type { Machine } from './setup'
 import { withStartingSound } from './startingSound'
 
@@ -84,25 +84,31 @@ export function createStableAudioWorker({
     killed:
       'The music generator was stopped by the computer, most likely because it ran out of memory. Close other music jobs, then Try again.',
   })
+  const send = modelRequests(worker)
   return {
     ready,
     installed: (model) => missingStableAudio(dir, model).length === 0,
-    async generate({ model, like, plain, style, ...request }, signal) {
+    async generate({ model, like, plain, style, ...request }, signal, onLoading) {
       const out = join(tmpdir(), `content-studio-music-${randomUUID()}.wav`)
       const stop = () => worker.close()
       signal?.addEventListener('abort', stop, { once: true })
       try {
         if (signal?.aborted) throw new Error('The music generator was stopped.')
         if (dir === undefined) throw new Error('No folder of Stable Audio models is named.')
+        const modelDir = join(dir, musicModel(model).folders[0]!)
         const answer = await withStartingSound(like, (told) =>
-          worker.request({
-            ...request,
-            brief: plain ? request.brief : musicPrompt('stable-audio', { ...request, style }),
-            ...told,
-            model_dir: join(dir, musicModel(model).folders[0]!),
-            small: model === 'shortest',
-            out,
-          }),
+          send(
+            modelDir,
+            {
+              ...request,
+              brief: plain ? request.brief : musicPrompt('stable-audio', { ...request, style }),
+              ...told,
+              model_dir: modelDir,
+              small: model === 'shortest',
+              out,
+            },
+            onLoading,
+          ),
         )
         return { wav: new Uint8Array(await readFile(out)), seed: Number(answer.seed) }
       } finally {

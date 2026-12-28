@@ -90,19 +90,27 @@ export function nonePossibleLine(model: string, count: number): string {
     : `${model} can't make any of the ${count} tracks with no chosen take at their length.`
 }
 
-/** The running line: what is being made in the act, and about how long is left. */
+/**
+ * The running line: what is being made in the act, and about how long is left, or that the model
+ * is loading, with the time that starts after.
+ */
 export function runningLine({
   takes,
   tracks: trackCount,
   left,
   noun = 'track',
+  loading = false,
 }: {
   takes: number
   tracks: number
   left: number
   noun?: Noun
+  loading?: boolean
 }): string {
-  return `Making ${takesCount(takes)} for ${counted(trackCount, noun)} · about ${minutes(left)} min left`
+  const time = loading
+    ? `loading the model, then about ${minutes(left)} min`
+    : `about ${minutes(left)} min left`
+  return `Making ${takesCount(takes)} for ${counted(trackCount, noun)} · ${time}`
 }
 
 /** The summary's first sentence: how many of the takes asked for were made. */

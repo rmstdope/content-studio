@@ -219,6 +219,8 @@ interface Entry extends TakeEntry {
   like?: Like
   /** The press of Make all that started it, which counts it if it is stopped; none if by hand. */
   press?: StoredBatch
+  /** Its model is loading: the time it is made in starts when that is over. */
+  loading?: boolean
 }
 
 /**
@@ -642,6 +644,7 @@ export function createMusicTakes({
       })())
     await engine.run(projectFile, found.id, entry, {
       async job(stop) {
+        entry.loading = false
         const seed = newSeed()
         // Asked for as Stop is pressed, so the record has it before Stop answers.
         const stopped = () => void save('stopped')
@@ -667,6 +670,10 @@ export function createMusicTakes({
                 }),
             },
             stop,
+            (loading) => {
+              if (!loading && entry.loading) entry.startedAt = now()
+              entry.loading = loading
+            },
           )
         } catch (error) {
           await saving
@@ -900,7 +907,11 @@ export function createMusicTakes({
       const making: MakingView[] = split.pending.map((entry) => ({
         n: entry.n,
         state: entry.state as 'waiting' | 'making',
-        elapsed: entry.state === 'making' ? Math.max(0, (now() - entry.startedAt) / 1000) : 0,
+        elapsed:
+          entry.state === 'making' && !entry.loading
+            ? Math.max(0, (now() - entry.startedAt) / 1000)
+            : 0,
+        ...(entry.state === 'making' && entry.loading && { loading: true as const }),
         model: lineOf(entry.model),
         expected: musicModel(entry.model).seconds,
         paid: musicModel(entry.model).perMinute !== null,
@@ -1531,6 +1542,7 @@ export function createMusicTakes({
         let takes = 0
         let left = 0
         let failed = 0
+        let loading = false
         for (const entry of entries) {
           if (entry.state === 'failed') {
             failed++
@@ -1538,12 +1550,15 @@ export function createMusicTakes({
           }
           takes++
           const expected = musicModel(entry.model).seconds
+          if (entry.state === 'making' && entry.loading) loading = true
           left +=
-            entry.state === 'waiting'
+            entry.state === 'waiting' || entry.loading
               ? expected
               : Math.max(0, expected - (now() - entry.startedAt) / 1000)
         }
-        return takes || failed ? { takes, left, failed } : null
+        return takes || failed
+          ? { takes, left, failed, ...(loading && { loading: true as const }) }
+          : null
       })
     },
 

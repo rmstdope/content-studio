@@ -139,6 +139,44 @@ describe('the Takes panel’s Stop', () => {
   })
 })
 
+describe('a take whose model is loading', () => {
+  const making = { expected: 105, paid: false, model: 'Balanced · XL turbo · 4B' }
+  const takes: MakingView[] = [
+    { ...making, n: 1, state: 'making', elapsed: 0, loading: true },
+    { ...making, n: 2, state: 'waiting', elapsed: 0 },
+  ]
+  const cards = (views: MakingView[]) => [
+    ...stopButton(views)!.closest('.takes-panel')!.querySelectorAll('.take-making'),
+  ]
+
+  it('says so, sweeps a bar with no amount, and says why it takes longer', () => {
+    const [first, second] = cards(takes)
+    expect(first!.textContent).toContain('loading the model, then about 2 min')
+    const bar = first!.querySelector('[role="progressbar"]')!
+    expect(bar.classList.contains('sweep')).toBe(true)
+    expect(bar.getAttribute('aria-busy')).toBe('true')
+    expect(bar.hasAttribute('aria-valuenow')).toBe(false)
+    const words = document.getElementById(bar.getAttribute('aria-describedby')!)
+    expect(words?.textContent).toBe('loading the model, then about 2 min')
+    const text = first!.textContent!
+    expect(text.indexOf('This take takes longer: the model has to load first.')).toBeLessThan(
+      text.indexOf('Carry on listening'),
+    )
+    expect(second!.textContent).toContain('waiting')
+    expect(second!.textContent).not.toContain('loading')
+  })
+
+  it('is back to today’s card once the model is loaded', () => {
+    const [first] = cards([{ ...making, n: 1, state: 'making', elapsed: 0 }])
+    expect(first!.textContent).toContain('making · about 2 min left')
+    expect(first!.textContent).not.toContain('This take takes longer')
+    const bar = first!.querySelector('[role="progressbar"]')!
+    expect(bar.classList.contains('sweep')).toBe(false)
+    expect(bar.hasAttribute('aria-busy')).toBe(false)
+    expect(bar.querySelector('i')!.style.width).toBe('0%')
+  })
+})
+
 /** The Takes panel of a track with these takes, its Make pressed and answered by `answer`. */
 async function pressMake(count: number, answer: () => Promise<Response>) {
   const realFetch = globalThis.fetch

@@ -231,8 +231,10 @@ export interface TakeView {
 export interface MakingView {
   n: number
   state: 'waiting' | 'making'
-  /** Seconds since it began; 0 while it waits. */
+  /** Seconds since it began, or since its model was loaded; 0 while it waits or loads. */
   elapsed: number
+  /** Being made, but its model has to load first; absent otherwise. */
+  loading?: true
   /** The music model it is made with, as a line. */
   model: string
   /** About how long that model takes, in seconds. */
@@ -344,6 +346,8 @@ export interface MakingSummary {
 /** A music track's `MakingSummary`, with how many of its takes failed (kept in memory for Try again). */
 export interface MusicMakingSummary extends MakingSummary {
   failed: number
+  /** One of its takes is loading the model; its time is counted whole until that is over. */
+  loading?: true
 }
 
 /** The most takes one click asks for. */

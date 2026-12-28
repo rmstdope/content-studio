@@ -1,7 +1,8 @@
 /**
  * A stand-in for worker/music.py in tests: writes a mono 16-bit WAV (1000 Hz, a tone) as long as
  * the request's `seconds` to the request's `out`, and answers with the seed it was given (or 7).
- * A brief that says "fail" gets an error, "crash" makes it exit without answering, "hang" is never
+ * Before answering it says its model is loaded (`stage: 'making'`), unless the brief says "unloadable",
+ * which gets an error instead. A brief that says "fail" gets an error, "crash" makes it exit without answering, "hang" is never
  * answered, and "killed" logs a line and is killed by the system (SIGKILL, as macOS does when
  * memory runs out).
  */
@@ -34,6 +35,11 @@ for await (const line of console) {
     await Bun.sleep(50)
     process.kill(process.pid, 'SIGKILL')
   }
+  if (request.brief.includes('unloadable')) {
+    console.log(JSON.stringify({ id: request.id, error: 'the model could not be loaded' }))
+    continue
+  }
+  console.log(JSON.stringify({ id: request.id, stage: 'making' }))
   if (request.brief.includes('hang')) continue
   if (request.brief.includes('fail')) {
     console.log(JSON.stringify({ id: request.id, error: 'out of memory' }))

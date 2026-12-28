@@ -1354,7 +1354,16 @@ the recipe `stable-audio-open-1.0` or `-small`. The time the menus state for eac
 the median of three takes with the models already loaded and nothing else on the GPU, a loop that
 plays 60 s (95 s generated; Short always makes its full 47 s, at 100 steps), and for Shortest a
 stinger: Balanced 101 s, Quick 70 s, Quickest 43 s, Careful 196 s, Short 106 s, Shortest under 1 s.
-The first take after a start takes longer, while the models load. ACE-Step and Whisper
+A take that has to load its model takes longer (the first after a start, another model, after a
+Stop, or after an image take took the memory), and says so (as-2h54). Each music worker writes a
+stage line, `{"id", "stage": "making"}`, once the model is loaded and before it generates (the line
+worker hands a `stage` line on and keeps waiting for the answer). The generator knows which model its
+running process last said it had, so it reports a load before it sends such a take
+(`modelRequests`), and the router already while it stops the other family's worker. The take keeps
+`loading` while it lasts and its time starts when it ends: its card reads "loading the model, then
+about 2 min" over a bar that sweeps with no amount, its track "making 4 takes · loading the model",
+and Make all's line says the same before its time, which counts that take whole until it is loaded.
+ACE-Step and Whisper
 share the one GPU and never run at once: both workers stay loaded, and one queue (`services/gpu.ts`,
 a process-wide `createSerial` key; Whisper's checks reach it through `onGpu`) runs a take or a
 Whisper check at a time. In the spike, with both loaded and running together, 42 of the 48 GB were

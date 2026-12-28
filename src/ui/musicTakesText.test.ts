@@ -7,7 +7,30 @@ import {
   makingStatusText,
   progressOf,
   timeLeftText,
+  LOADING_NOTE,
 } from './musicTakesText'
+
+describe('a take whose model is loading', () => {
+  const take = { state: 'making' as const, elapsed: 0, loading: true as const }
+
+  it('says so with the model’s stated time, rounded up', () => {
+    expect(timeLeftText({ ...take, expected: 105 })).toBe('loading the model, then about 2 min')
+    expect(timeLeftText({ ...take, expected: 45 })).toBe('loading the model, then about 1 min')
+  })
+
+  it('has its note', () => {
+    expect(LOADING_NOTE).toBe('This take takes longer: the model has to load first.')
+  })
+
+  it('takes the place of the time on the track’s line', () => {
+    expect(makingStatusText({ takes: 4, left: 400, loading: true })).toBe(
+      'making 4 takes · loading the model',
+    )
+    expect(makingStatusText({ takes: 1, left: 100, loading: true })).toBe(
+      'making 1 take · loading the model',
+    )
+  })
+})
 
 describe('timeLeftText', () => {
   it('says a take waits for its turn', () => {
