@@ -69,6 +69,7 @@ const states = (job: string) => [
   '/api/images/inn/takes',
   '/api/images/inn/patches',
   '/api/images/inn/fine-tunes',
+  '/api/images/inn/fine-tunes/like?image=another',
   // Sound effects
   '/api/effects/making',
   '/api/effects/models',
