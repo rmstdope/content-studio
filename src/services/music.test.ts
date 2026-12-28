@@ -250,7 +250,7 @@ describe('a take that has to load its model', () => {
   it('keeps a loaded model through a take that failed while being made', async () => {
     await said('balanced')
     await said('balanced', 'fail')
-    // The fake says "fail" before it says anything is loaded only for "unloadable".
+    // "fail" errors after the model is loaded; only "unloadable" errors before it.
     expect(await said('balanced')).toEqual([])
   })
 })

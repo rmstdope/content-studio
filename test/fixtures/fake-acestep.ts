@@ -1,10 +1,10 @@
 /**
  * A stand-in for worker/music.py in tests: writes a mono 16-bit WAV (1000 Hz, a tone) as long as
  * the request's `seconds` to the request's `out`, and answers with the seed it was given (or 7).
- * Before answering it says its model is loaded (`stage: 'making'`), unless the brief says "unloadable",
- * which gets an error instead. A brief that says "fail" gets an error, "crash" makes it exit without answering, "hang" is never
- * answered, and "killed" logs a line and is killed by the system (SIGKILL, as macOS does when
- * memory runs out).
+ * Before answering it says its model is loaded (`stage: 'making'`), unless the brief says
+ * "unloadable", which gets an error instead. A brief that says "fail" gets an error, "crash" makes
+ * it exit without answering, "hang" is never answered, and "killed" logs a line and is killed by
+ * the system (SIGKILL, as macOS does when memory runs out).
  */
 import { copyFileSync, writeFileSync } from 'node:fs'
 import { writeWav } from '../../src/core/wav'

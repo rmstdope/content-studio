@@ -20,6 +20,7 @@ function run(
   worker: string,
   request: Record<string, unknown>,
   answers: Record<string, unknown>[] = [],
+  extra: Record<string, string> = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'cs-worker-'))
   try {
@@ -30,6 +31,7 @@ function run(
       ...process.env,
       TMPDIR: dir,
       ACESTEP_CHECKPOINTS: dir,
+      ...extra,
     }
     delete env.HF_HUB_OFFLINE
     // What Stable Audio reads of its model's folder.
@@ -44,6 +46,7 @@ function run(
     for (const line of done.stdout.toString().trim().split('\n')) {
       if (line) answers.push(JSON.parse(line) as Record<string, unknown>)
     }
+    // A worker whose every load failed has logged its imports only.
     const lines = readFileSync(log, 'utf8').trim().split('\n')
     return lines.map((line) => JSON.parse(line) as Record<string, string | number | null>)
   } finally {
@@ -109,5 +112,11 @@ describe.each([
     run(worker, request, answers)
     expect(answers[0]).toEqual({ id: '1', stage: 'making' })
     expect(answers).toHaveLength(2)
+  })
+
+  it('does not say it is loaded when the load fails', () => {
+    const answers: Record<string, unknown>[] = []
+    run(worker, request, answers, { FAIL_LOAD: '1' })
+    expect(answers).toEqual([{ id: '1', error: 'the model could not be loaded' }])
   })
 })

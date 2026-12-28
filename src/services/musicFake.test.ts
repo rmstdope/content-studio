@@ -25,4 +25,22 @@ describe('the fake music generator', () => {
     await fake.close()
     expect(await said('quick')).toEqual([true, false])
   })
+
+  it('ends a take stopped while it loads, and loads again for the next', async () => {
+    const fake = createFakeMusic(60_000)
+    const stop = new AbortController()
+    const heard: boolean[] = []
+    const take = fake.generate({ ...request, model: 'balanced' }, stop.signal, (now) =>
+      heard.push(now),
+    )
+    stop.abort()
+    await expect(take).rejects.toThrow('The music generator was stopped.')
+    const next = new AbortController()
+    const again = fake.generate({ ...request, model: 'balanced' }, next.signal, (now) =>
+      heard.push(now),
+    )
+    next.abort()
+    await again.catch(() => {})
+    expect(heard).toEqual([true, true])
+  })
 })
