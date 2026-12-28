@@ -6209,8 +6209,10 @@ button.cue-chip[aria-expanded='true'] {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* The line under the model menu takes its column's width and gives it none, so the words box keeps its own (as-8ouf). */
 .patch-moved {
-  max-width: 260px;
+  align-self: stretch;
+  contain: inline-size;
   text-align: right;
 }
 .patch-row {
@@ -6420,6 +6422,9 @@ button.cue-chip[aria-expanded='true'] {
   .patch-band-tools {
     align-items: flex-start;
   }
+  .patch-moved {
+    text-align: left;
+  }
 }
 
 /* The button that gives a patch's mark back to its named area: a link that wraps with its column. */
@@ -6587,6 +6592,15 @@ button.cue-chip[aria-expanded='true'] {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+}
+.fine-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.fine-side .patch-moved {
+  text-align: left;
 }
 .fine-controls {
   display: flex;

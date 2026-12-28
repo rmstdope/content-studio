@@ -840,62 +840,64 @@ export function FineTunePanel({
               )}
             </span>
           </div>
-          <div className="fine-controls">
-            <EditModelMenu
-              value={used}
-              wordsOnly={!!like}
-              onChange={setPick}
-              downloads={view.models}
-              failed={view.failedModels}
-              label="Model for new takes"
-              visible
-              why={menuWhy}
-            />
-            {moved && <span className="faint small patch-moved">{MOVED_FROM_WORDS_ONLY}</span>}
-            <div className="patch-make">
-              <select
-                className="takes-count"
-                aria-label="Number of fine-tunes"
-                value={count}
-                {...off(menuWhy)}
-                onChange={(event) => setCount(Number(event.target.value))}
-              >
-                {Array.from({ length: MAX_AT_ONCE }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="btn btn-primary"
-                {...off(makeWhy)}
-                onClick={() => {
-                  make.reset()
-                  // The button goes off while they are made: focus goes to the fine-tune looked at, so ← and → keep stepping.
-                  focusOn(lookingAt ?? 'words', true)
-                  make.mutate({
-                    count,
-                    words: words1,
-                    area: mark,
-                    model: used,
-                    ...(picked && { like: picked.id }),
-                  })
-                }}
-              >
-                {makeLabel(count)}
-              </button>
-              {busy && (
+          <div className="fine-side">
+            <div className="fine-controls">
+              <EditModelMenu
+                value={used}
+                wordsOnly={!!like}
+                onChange={setPick}
+                downloads={view.models}
+                failed={view.failedModels}
+                label="Model for new takes"
+                visible
+                why={menuWhy}
+              />
+              <div className="patch-make">
+                <select
+                  className="takes-count"
+                  aria-label="Number of fine-tunes"
+                  value={count}
+                  {...off(menuWhy)}
+                  onChange={(event) => setCount(Number(event.target.value))}
+                >
+                  {Array.from({ length: MAX_AT_ONCE }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
-                  className="btn btn-ghost"
-                  {...off(stop.isPending && WAIT_FOR_CHANGE)}
-                  onClick={() => stop.mutate()}
+                  className="btn btn-primary"
+                  {...off(makeWhy)}
+                  onClick={() => {
+                    make.reset()
+                    // The button goes off while they are made: focus goes to the fine-tune looked at, so ← and → keep stepping.
+                    focusOn(lookingAt ?? 'words', true)
+                    make.mutate({
+                      count,
+                      words: words1,
+                      area: mark,
+                      model: used,
+                      ...(picked && { like: picked.id }),
+                    })
+                  }}
                 >
-                  Stop
+                  {makeLabel(count)}
                 </button>
-              )}
+                {busy && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    {...off(stop.isPending && WAIT_FOR_CHANGE)}
+                    onClick={() => stop.mutate()}
+                  >
+                    Stop
+                  </button>
+                )}
+              </div>
             </div>
+            {moved && <span className="faint small patch-moved">{MOVED_FROM_WORDS_ONLY}</span>}
           </div>
           {!modelHere && <span className="faint small">{EDIT_SETUP_LINE}</span>}
           {!view.maker.ok && (

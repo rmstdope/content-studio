@@ -2977,6 +2977,12 @@ describe('a patch that is to look like another image', () => {
     expect(select(host).value).toBe('klein')
     expect(text(host)).toContain('Moved from Qwen Image Edit, which paints from words only.')
     expect(whys(makeButton(host))).toContain('FLUX.2 klein')
+    // Under the menu, giving its column no width, so the words box keeps its own (as-8ouf).
+    const line = host.querySelector('.patch-moved')!
+    expect(line.previousElementSibling).toBe(select(host).closest('.edit-model'))
+    expect(valuesInEveryWindow(line, 'contain').at(-1)).toEndWith(': inline-size')
+    expect(valuesInEveryWindow(line, 'align-self').at(-1)).toEndWith(': stretch')
+    expect(valuesInEveryWindow(line, 'max-width')).toEqual([])
   })
 
   it('leaves Make off with the reason while the image has no picture', async () => {
