@@ -37,7 +37,7 @@ describe('the music models', () => {
       ['balanced', 105, '1¾ min'],
       ['quick', 75, '1¼ min'],
       ['quickest', 45, '45 s'],
-      ['careful', 135, '2¼ min'],
+      ['careful', 195, '3¼ min'],
       ['short', 105, '105 s'],
       ['shortest', 1, '1 s'],
     ])
@@ -58,6 +58,18 @@ describe('the music models', () => {
     expect(musicModel('quickest').folders).toEqual(['acestep-v15-turbo', 'acestep-5Hz-lm-1.7B'])
   })
 
+  test('the ACE-Step models are told their steps, Careful the 50 it was judged at', () => {
+    expect(MUSIC_MODELS.map((m) => [m.id, m.steps])).toEqual([
+      ['balanced', 8],
+      ['quick', 8],
+      ['quickest', 8],
+      ['careful', 50],
+      ['short', null],
+      ['shortest', null],
+      ['eleven', null],
+    ])
+  })
+
   test('a take with no model, or with the first recipe, was made by Balanced', () => {
     expect(modelOfRecipe(undefined)?.id).toBe('balanced')
     expect(modelOfRecipe('acestep-v15-xl-sft+lm-4B')?.id).toBe('careful')
@@ -75,7 +87,7 @@ describe('the music models', () => {
     expect(menuEntry('quick', true)).toBe('Quick · XL turbo · 1.7B — about 1¼ min a take')
     expect(menuEntry('quickest', true)).toBe('Quickest · Turbo · 1.7B — about 45 s a take')
     expect(menuEntry('careful', false)).toBe(
-      'Careful · XL sft · 4B — about 2¼ min a take — not on this computer',
+      'Careful · XL sft · 4B — about 3¼ min a take — not on this computer',
     )
   })
 })
@@ -314,7 +326,7 @@ describe('the closed menu’s short label', () => {
   const loop90 = { kind: 'loop', seconds: 90 } as const
   test('the plain name and the time', () => {
     expect(shortMenuLabel('balanced', true)).toBe('Balanced — about 1¾ min a take')
-    expect(shortMenuLabel('careful', true)).toBe('Careful — about 2¼ min a take')
+    expect(shortMenuLabel('careful', true)).toBe('Careful — about 3¼ min a take')
     expect(shortMenuLabel('quick', true)).toBe('Quick — about 1¼ min a take')
     expect(shortMenuLabel('short', true)).toBe('Short — about 105 s a take')
   })

@@ -57,6 +57,11 @@ export interface MusicModel {
    */
   folders: readonly string[]
   /**
+   * The diffusion steps ACE-Step makes a take in (the turbo models allow no more than 8); null
+   * for the other families, which the studio does not tell.
+   */
+  steps: number | null
+  /**
    * About how long a take takes, in seconds, for the progress shown. For the local models it is
    * the median of three takes with the models already loaded and nothing else on the GPU, on the
    * M5 Pro: a loop that plays 60 s (95 s generated) unless the entry says otherwise.
@@ -80,6 +85,7 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'XL turbo · 4B',
     recipe: 'acestep-v15-xl-turbo+lm-4B',
     folders: ['acestep-v15-xl-turbo', 'acestep-5Hz-lm-4B'],
+    steps: 8,
     seconds: 105,
     minutes: '1¾ min',
     download: 'about 28 GB',
@@ -93,6 +99,7 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'XL turbo · 1.7B',
     recipe: 'acestep-v15-xl-turbo+lm-1.7B',
     folders: ['acestep-v15-xl-turbo', 'acestep-5Hz-lm-1.7B'],
+    steps: 8,
     seconds: 75,
     minutes: '1¼ min',
     download: null,
@@ -106,6 +113,7 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'Turbo · 1.7B',
     recipe: 'acestep-v15-turbo+lm-1.7B',
     folders: ['acestep-v15-turbo', 'acestep-5Hz-lm-1.7B'],
+    steps: 8,
     seconds: 45,
     minutes: '45 s',
     download: null,
@@ -119,8 +127,9 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'XL sft · 4B',
     recipe: 'acestep-v15-xl-sft+lm-4B',
     folders: ['acestep-v15-xl-sft', 'acestep-5Hz-lm-4B'],
-    seconds: 135,
-    minutes: '2¼ min',
+    steps: 50,
+    seconds: 195,
+    minutes: '3¼ min',
     download: null,
     perMinute: null,
   },
@@ -132,6 +141,7 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'Stable Audio Open 1.0',
     recipe: 'stable-audio-open-1.0',
     folders: ['stable-audio-open-1.0'],
+    steps: null,
     // It always makes its full 47 s at 100 steps, whatever length is asked.
     seconds: 105,
     minutes: '105 s',
@@ -146,6 +156,7 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'Stable Audio Open Small',
     recipe: 'stable-audio-open-small',
     folders: ['stable-audio-open-small'],
+    steps: null,
     // Measured on a stinger, 10 s asked: it makes no loop the studio's tracks use.
     seconds: 1,
     minutes: '1 s',
@@ -161,6 +172,7 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'ElevenLabs, in the cloud',
     recipe: 'eleven-music-v2.5',
     folders: [],
+    steps: null,
     // Not measured yet: the user's first takes say.
     seconds: 60,
     minutes: '1 min',

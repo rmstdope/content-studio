@@ -20,6 +20,11 @@ for await (const line of console) {
   }
   if (process.env.FAKE_ACESTEP_LOG) {
     writeFileSync(process.env.FAKE_ACESTEP_LOG, line)
+    // ACE-Step's own limit on a take, as the worker was started with it.
+    writeFileSync(
+      `${process.env.FAKE_ACESTEP_LOG}.limit`,
+      process.env.ACESTEP_GENERATION_TIMEOUT ?? '',
+    )
     // The starting sound is gone once the take is answered: kept beside the log.
     if (request.init_audio) copyFileSync(request.init_audio, `${process.env.FAKE_ACESTEP_LOG}.init`)
   }

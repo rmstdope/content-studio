@@ -5,7 +5,7 @@
 """Content Studio's music worker: makes one take of a track with ACE-Step 1.5, the models loaded once.
 
 Reads one JSON request per line on stdin: {"id": "...", "brief": "...", "kind": "loop|stinger",
-"seconds": 100, "bpm": 84 | null, "key": "D major" | null, "seed": 123, "dit": "acestep-v15-xl-turbo", "lm": "acestep-5Hz-lm-4B", "out": "take.wav"}.
+"seconds": 100, "bpm": 84 | null, "key": "D major" | null, "seed": 123, "dit": "acestep-v15-xl-turbo", "lm": "acestep-5Hz-lm-4B", "steps": 8, "out": "take.wav"}.
 Writes one JSON answer per line on stdout: {"id": "...", "seed": 123} after writing the take to
 `out` as a 16-bit WAV, or {"id": "...", "error": "..."}. Anything the libraries print goes to
 stderr, so stdout carries only answers. The two models a request names (`dit` and `lm`, folders in
@@ -89,7 +89,7 @@ def make(request: dict) -> int:
         keyscale=request.get("key") or "",
         duration=request["seconds"],
         seed=request["seed"],
-        inference_steps=8,
+        inference_steps=request["steps"],
         thinking=not start,
         **start,
     )

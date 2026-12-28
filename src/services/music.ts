@@ -161,7 +161,12 @@ export function createAceStepWorker({
     name: 'The music generator',
     command,
     timeoutMs,
-    env: checkpoints === undefined ? {} : { ACESTEP_CHECKPOINTS: checkpoints },
+    env: {
+      // ACE-Step gives a take up after 600 s unless told otherwise, which a take of 50 steps can
+      // pass on a busy computer: it gets as long as the studio waits for the worker.
+      ACESTEP_GENERATION_TIMEOUT: String(timeoutMs / 1000),
+      ...(checkpoints === undefined ? {} : { ACESTEP_CHECKPOINTS: checkpoints }),
+    },
     couldNotStart: (why) =>
       `The music generator could not start (${why}). It needs uv and Apple silicon.`,
     killed:
@@ -187,6 +192,7 @@ export function createAceStepWorker({
             ...told,
             dit: musicModel(model).folders[0],
             lm: musicModel(model).folders[1],
+            steps: musicModel(model).steps,
             out,
           }),
         )

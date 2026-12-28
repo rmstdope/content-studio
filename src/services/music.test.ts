@@ -169,6 +169,40 @@ describe('aceStepReady', () => {
 })
 
 describe('the worker’s request', () => {
+  it('asks for 50 steps from Careful and 8 from the turbo models', async () => {
+    const seen = join(dir0, 'steps.json')
+    process.env.FAKE_ACESTEP_LOG = seen
+    const spy = createAceStepWorker({ command: [process.execPath, fake], checkpoints })
+    const steps: Record<string, number> = {}
+    try {
+      for (const model of ['balanced', 'quick', 'quickest', 'careful'] as const) {
+        await spy.generate({ ...request, brief: 'a', model })
+        steps[model] = (JSON.parse(readFileSync(seen, 'utf8')) as { steps: number }).steps
+      }
+    } finally {
+      spy.close()
+      delete process.env.FAKE_ACESTEP_LOG
+    }
+    expect(steps).toEqual({ balanced: 8, quick: 8, quickest: 8, careful: 50 })
+  })
+
+  it('gives ACE-Step as long for a take as the studio waits for the worker', async () => {
+    const seen = join(dir0, 'limit.json')
+    process.env.FAKE_ACESTEP_LOG = seen
+    const spy = createAceStepWorker({
+      command: [process.execPath, fake],
+      checkpoints,
+      timeoutMs: 90_000,
+    })
+    try {
+      await spy.generate({ ...request, brief: 'a', model: 'careful' })
+    } finally {
+      spy.close()
+      delete process.env.FAKE_ACESTEP_LOG
+    }
+    expect(readFileSync(`${seen}.limit`, 'utf8')).toBe('90')
+  })
+
   it('names the model’s two folders', async () => {
     const seen = join(dir0, 'request.json')
     process.env.FAKE_ACESTEP_LOG = seen

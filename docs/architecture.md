@@ -1313,7 +1313,11 @@ worker loads a pair on the first take that needs it and swaps it, freeing the
 old, when a take asks for another. The pairs are the **music models** (`core/musicModels.ts`), each a
 plain name, the generator's own names and a time per take: **Balanced** (XL turbo, 4B planner: the
 model of decision 5, the default), **Quick** (XL turbo, 1.7B), **Quickest** (turbo, 1.7B) and
-**Careful** (XL sft, 4B). Only Balanced's time was measured; the others are the agreed estimates.
+**Careful** (XL sft, 4B). Each also has the diffusion steps its takes are made in (`steps`, sent with
+the request): 8 for the turbo models, which ACE-Step allows no more, and 50 for Careful, which is
+what decision 5 judged it at. The studio gives ACE-Step as long for a take as it waits for the worker,
+30 minutes (ACE-Step's own limit is 600 s, which a take of 50 steps can pass). The measured times are
+given at the end of this section.
 The project's model is `music.model`; a track's Takes panel has a menu "Model for new takes" that starts
 on it, holds while the page is open, and applies only to the takes being asked for; each take card
 names its model; Try again remakes a take with its own. A model whose folders are not on the
@@ -1349,7 +1353,7 @@ default APG needs float64, which the Mac's GPU lacks. Takes are shaped as ACE-St
 the recipe `stable-audio-open-1.0` or `-small`. The time the menus state for each local music model is measured (M5 Pro):
 the median of three takes with the models already loaded and nothing else on the GPU, a loop that
 plays 60 s (95 s generated; Short always makes its full 47 s, at 100 steps), and for Shortest a
-stinger: Balanced 101 s, Quick 70 s, Quickest 43 s, Careful 128 s, Short 106 s, Shortest under 1 s.
+stinger: Balanced 101 s, Quick 70 s, Quickest 43 s, Careful 196 s, Short 106 s, Shortest under 1 s.
 The first take after a start takes longer, while the models load. ACE-Step and Whisper
 share the one GPU and never run at once: both workers stay loaded, and one queue (`services/gpu.ts`,
 a process-wide `createSerial` key; Whisper's checks reach it through `onGpu`) runs a take or a
@@ -3299,9 +3303,8 @@ Images' and scenes' routes are described with them:
    first after a start, while the models load; the length matters little (with the 1.7B language
    model a 10-second take took 33 to 55 seconds, a 96-second one 52 to 67). The 1.7B language model
    takes about 1¼ minutes a take, and the XL sft model at 50 steps (where the turbo model allows no
-   more than 8) about 6½, up to three times turbo's wait. (The worker asks every model for 8 steps,
-   so Careful's takes today are far quicker than that. §8.5 gives today's measured times, which
-   replace this spike's for every model.) In a blind test of one brief, two takes
+   more than 8) about 6½, up to three times turbo's wait. (Careful is made at those 50 steps. §8.5
+   gives today's measured times, which replace this spike's for every model.) In a blind test of one brief, two takes
    from each (indicative only), the two judged worst were the 1.7B's, and sft was not clearly better
    than turbo. The quality is fair rather than good, so a board of several takes is how a good one
    is found. The chosen models take about 28 GB on disk, downloaded once, outside the studio for

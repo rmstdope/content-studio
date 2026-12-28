@@ -103,7 +103,7 @@ describe('the Music row of the Models panel', () => {
       'Balanced · XL turbo · 4B — about 1¾ min a take',
       'Quick · XL turbo · 1.7B — about 1¼ min a take',
       'Quickest · Turbo · 1.7B — about 45 s a take',
-      'Careful · XL sft · 4B — about 2¼ min a take',
+      'Careful · XL sft · 4B — about 3¼ min a take',
       'Short · Stable Audio Open 1.0 — about 105 s a take',
       'Shortest · Stable Audio Open Small — about 1 s a take',
       'Eleven Music · ElevenLabs, in the cloud — about 1 min a take, $0.15 a minute of music',
@@ -220,7 +220,7 @@ describe('the Music row of the Models panel', () => {
     )
     const careful = [...page.menu()!.options].find((o) => o.value === 'careful')!
     expect(careful.textContent).toBe(
-      'Careful · XL sft · 4B — about 2¼ min a take — not on this computer',
+      'Careful · XL sft · 4B — about 3¼ min a take — not on this computer',
     )
     expect(careful.getAttribute('aria-disabled')).toBe(null)
     expect(page.container.querySelector('.warnline')!.textContent).toBe('not on this computer')

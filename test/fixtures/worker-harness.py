@@ -2,7 +2,7 @@
 
 Usage: worker-harness.py <worker.py> <log>. The worker reads its requests from stdin as usual. Each
 import of a stand-in library is logged with HF_HUB_OFFLINE as it stood then, and each model load
-with what was asked for, one JSON object per line of <log>.
+with what was asked for, and each take's diffusion steps, one JSON object per line of <log>.
 """
 
 import importlib.abc
@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 worker, log = sys.argv[1], sys.argv[2]
-LIBRARIES = {"librosa", "numpy", "torch", "soundfile", "transformers", "mlx_vlm", "stable_audio_3"}
+LIBRARIES = {"librosa", "numpy", "torch", "soundfile", "transformers", "mlx_vlm", "stable_audio_3", "acestep"}
 LOADERS = {"from_pretrained", "load", "load_config"}
 
 
@@ -59,6 +59,11 @@ class Stand(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         if spec.name == "stable_audio_3.model_configs":
             repo = SimpleNamespace(repo_id="stabilityai/stable-audio-3-small-sfx")
             module.__dict__["models"] = {"sfx-alias": repo}
+        # ACE-Step's settings for a take, where the number of steps it is made at is told.
+        if spec.name == "acestep.inference":
+            module.__dict__["GenerationParams"] = lambda **params: record(
+                {"steps": params["inference_steps"]}
+            )
         return module
 
     def exec_module(self, module):
