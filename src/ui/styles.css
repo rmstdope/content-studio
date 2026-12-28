@@ -5542,6 +5542,24 @@ button.cue-chip[aria-expanded='true'] {
   flex: 1 1 100%;
   max-width: none;
 }
+/* The two ways a take can look like the picked image, one above the other. */
+.make-like-ways {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.make-like-ways label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.make-like-ways label > span {
+  display: flex;
+  flex-direction: column;
+}
+.make-like-ways input[aria-disabled='true'] ~ span {
+  opacity: 0.55;
+}
 /* Under the menu: that it moved to the model that takes a picture, or that it is not here. */
 .image-make .takes-moved {
   flex: 1 1 100%;

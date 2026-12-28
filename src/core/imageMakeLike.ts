@@ -40,3 +40,34 @@ export const LIKE_COMMAND_MISSING =
 /** Why no takes are made while the picked image cannot be read. */
 export const likeNotReadOff = (title: string) =>
   `${title} could not be read, so there is nothing to look like. Change the image, or remove it.`
+
+/**
+ * The two ways new takes can look like the picked image (as-6qpr.3), as a request names them: klein
+ * given the picture, or klein started from it.
+ */
+export const LIKE_WAYS = ['character-or-thing', 'layout'] as const
+
+/** One of the two ways; the first when nothing says. */
+export type LikeWay = (typeof LIKE_WAYS)[number]
+
+/** How strongly klein starts from the picture for the same layout (§12, item 13). */
+export const LAYOUT_STRENGTH = 0.26
+
+/** The two choices under the Looks like line, each with its small line. */
+export const LIKE_CHOICES: Record<LikeWay, { name: string; line: string }> = {
+  'character-or-thing': {
+    name: 'Same character or thing',
+    line: 'Its scene can come along too, where the two are alike.',
+  },
+  layout: {
+    name: 'Same layout',
+    line: 'Loosely its framing and colours. The prompt says what is in it.',
+  },
+}
+
+/** Under the whole prompt, with the same layout: the picture the model starts from. */
+export const startsFromText = (title: string, take: number) =>
+  `It starts from the picture of ${title}, Take ${take}.`
+
+/** Why a request for the same layout without an image to look like is refused. */
+export const LAYOUT_NEEDS_IMAGE = 'Same layout needs an image to look like. Name one.'

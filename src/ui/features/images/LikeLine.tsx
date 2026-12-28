@@ -31,7 +31,7 @@ export function LookingLike({ like }: { like: LikeSeen }) {
         // A take dropped there since has no picture to show; the words say which it was.
         onError={(event) => (event.currentTarget.hidden = true)}
       />
-      {likeLookingText(like.title, like.take)}
+      {likeLookingText(like.title, like.take, like.layout)}
       {like.earlier && ` ${EARLIER_TAKE_OF_IT}`}
     </span>
   )

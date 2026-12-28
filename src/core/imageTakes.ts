@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { LikeTakeSchema, type LikeSeen, type LikeTake, type PatchLike } from './imagePatchLike'
 import type { ImagesSummary } from './images'
 import { outOfDateReasons, type ChosenEntry, type MadeFrom } from './images'
+import { LIKE_WAYS } from './imageMakeLike'
 import { IMAGE_MODEL_IDS, MAX_IMAGE_SIDE, type ImageModelId } from './imageModels'
 import { DEFAULT_TAKE_LONG_SIDE } from './takeLongSide'
 import { FindingSchema, type CheckView } from './takeChecks'
@@ -27,6 +28,15 @@ export function takeSize(
     Math.min(MAX_IMAGE_SIDE, Math.max(16, Math.round((pixels * scale) / 16) * 16))
   return { width: side(image.width), height: side(image.height) }
 }
+
+/**
+ * What a take made on Make was to look like: `layout` when it was started from that picture for
+ * its layout (as-6qpr.3); without it, the same character or thing.
+ */
+export const MakeLikeTakeSchema = LikeTakeSchema.extend({ layout: z.literal(true).optional() })
+
+/** What a take made on Make was to look like. */
+export type MakeLikeTake = z.infer<typeof MakeLikeTakeSchema>
 
 /** A take on an image's board: made, its picture a PNG beside the board. */
 export const BoardTakeSchema = z.object({
@@ -88,7 +98,7 @@ export const BoardTakeSchema = z.object({
     .object({ image: z.string(), title: z.string(), take: z.number().int().positive() })
     .optional(),
   /** The image and take it was made to look like (Make, as-6qpr.2). */
-  like: LikeTakeSchema.optional(),
+  like: MakeLikeTakeSchema.optional(),
   /** What the check found, against the words the take was made from; absent until it has been checked. */
   check: z.object({ found: FindingSchema, words: z.string() }).optional(),
   /** The person said the marks of the check are not a problem for this take. */
@@ -205,6 +215,8 @@ export const MakeImageTakesBody = z.union([
       model: z.enum(IMAGE_MODEL_IDS).optional(),
       /** The id of another image whose chosen take the new takes are painted to look like. */
       like: z.string().min(1).optional(),
+      /** How they are to look like it; the same character or thing when it does not say. */
+      same: z.enum(LIKE_WAYS).optional(),
     })
     .strict(),
   z.object({ retry: z.number().int().positive() }).strict(),
@@ -272,7 +284,7 @@ export interface ImageMakingView {
   /** Seconds a take of this model is expected to take (a guess). */
   expected: number
   /** The image it is being made to look like. */
-  like?: { title: string }
+  like?: { title: string; layout?: true }
 }
 
 /** A take that failed, kept until it is made again. */
@@ -280,7 +292,7 @@ export interface ImageFailedView {
   n: number
   message: string
   /** The image it was to look like, as it stands now: Try again paints from it. */
-  like?: PatchLike
+  like?: PatchLike & { layout?: true }
 }
 
 /** One place in the row of an image's takes: a take made, being made or failed. */

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import {
   earlierLike,
+  likeCardText,
+  likeLookingText,
   likeGroups,
   NAMED_IN_WORDS,
   promptWithLike,
@@ -115,5 +117,16 @@ describe('what a picked image says', () => {
     expect(earlierLike(5, like('missing', 8))).toBe(true)
     expect(earlierLike(5, like('ready', 5))).toBe(false)
     expect(earlierLike(5, like('none', null))).toBe(false)
+  })
+})
+
+describe('what a take says of a picture it took the layout of (as-6qpr.3)', () => {
+  it('adds “same layout” to the card and beside the take looked at', () => {
+    expect(likeCardText('Patches', false, true)).toBe('like Patches, same layout')
+    expect(likeCardText('Patches', true, true)).toBe(
+      'like Patches, same layout · an earlier take of it',
+    )
+    expect(likeLookingText('Patches', 5, true)).toBe('Patches · Take 5, same layout')
+    expect(likeCardText('Patches')).toBe('like Patches')
   })
 })
