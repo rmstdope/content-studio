@@ -1,3 +1,4 @@
+import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { useEffect, useState } from 'react'
 import type { StaleReason } from '../../../core/fingerprint'
@@ -128,6 +129,7 @@ export function GeneratePanel({
             </button>
           )}
         </div>
+        <ActionFailedLine of={[cancel]} />
         <div className="progress" aria-hidden="true">
           <span style={{ width: `${progress}%` }} />
         </div>

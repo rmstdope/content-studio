@@ -1,6 +1,6 @@
 /** Every read of the API names the folder or file that cannot be read, and why (as-5ior). */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { characterFile } from '../services/files'
 import { createContext } from './context'
@@ -276,6 +276,79 @@ describe('a cached file that the whole project reads', () => {
       expect(await response.text()).toContain('could not be read (EACCES)')
     } finally {
       chmodSync(full, 0o644)
+    }
+  })
+})
+
+/** A change, the file it needs, and the status it answers once that file cannot be read (as-xiai). */
+const CHANGES: [string, string, string, unknown][] = [
+  ['tts/act1/music.json', 'POST', '/api/music/tracks/lantern-hall/unchoose', {}],
+  ['tts/act1/images.json', 'POST', '/api/images/silver-stag-inn/choose', { n: 1 }],
+  ['tts/effects.json', 'POST', '/api/effects/door-creak/choose', { file: 'door-creak.1.wav' }],
+  ['content-studio/music/lock.json', 'POST', '/api/music/tracks/lantern-hall/unchoose', {}],
+  ['content-studio/images/lock.json', 'POST', '/api/images/silver-stag-inn/unchoose', {}],
+  ['content-studio/effects/lock.json', 'POST', '/api/effects/door-creak/unchoose', {}],
+  ['tts/act1/scenes.json', 'PUT', '/api/scenes/act1/lantern-hall', { scene: {}, was: null }],
+  ['content-studio/scenes/act1.lock.json', 'POST', '/api/scene-loudness/act1', {}],
+  ['audio/music/manifest.json', 'POST', '/api/music/tracks/lantern-hall/unchoose', {}],
+  ['web/public/images/generated/manifest.json', 'POST', '/api/parts/act1/refresh', {}],
+]
+
+describe('a change that needs a file that cannot be read', () => {
+  const own = sample()
+  afterAll(() => own.server.stop(true))
+
+  it.each(CHANGES)('%s is named, with why, by %s %s', async (file, method, path, body) => {
+    const full = join(own.root, file)
+    const made = !existsSync(full)
+    if (made) {
+      mkdirSync(dirname(full), { recursive: true })
+      writeFileSync(full, '{}')
+    }
+    chmodSync(full, 0o000)
+    try {
+      const response = await fetch(new URL(path, own.server.url), {
+        method,
+        headers: { 'content-type': 'application/json', origin: own.server.url.origin },
+        body: JSON.stringify(body),
+      })
+      expect(response.status).not.toBe(404)
+      const said = await response.text()
+      expect(said).toContain(file)
+      expect(said).toMatch(/EACCES|permission denied/)
+    } finally {
+      chmodSync(full, 0o644)
+      if (made) rmSync(full)
+    }
+  })
+})
+
+describe('a change to what is not there while another file cannot be read', () => {
+  const own = sample()
+  afterAll(() => own.server.stop(true))
+
+  it.each([
+    ['tts/effects.json', '/api/music/tracks/no-such/unchoose'],
+    ['content-studio/music/lock.json', '/api/music/tracks/no-such/unchoose'],
+    ['tts/effects.json', '/api/auditions/nobody/start'],
+  ])('with %s unreadable, %s is still not found', async (file, path) => {
+    const full = join(own.root, file)
+    const made = !existsSync(full)
+    if (made) {
+      mkdirSync(dirname(full), { recursive: true })
+      writeFileSync(full, '{}')
+    }
+    chmodSync(full, 0o000)
+    try {
+      const response = await fetch(new URL(path, own.server.url), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: own.server.url.origin },
+        body: '{}',
+      })
+      expect(response.status).toBe(404)
+    } finally {
+      chmodSync(full, 0o644)
+      if (made) rmSync(full)
     }
   })
 })

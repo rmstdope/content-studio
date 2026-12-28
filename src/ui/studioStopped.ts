@@ -12,11 +12,30 @@ export class StudioStopped extends Error {
 }
 
 /**
+ * An action that failed because a folder or file could not be read or written: its message names
+ * it and why. A page's line that does not say that already has it added.
+ */
+export class ActionFailed extends Error {
+  constructor(message: string) {
+    super(message)
+    failures.add(message)
+  }
+}
+
+/** The messages of the `ActionFailed`s so far, for the lines that only keep a reason as text. */
+const failures = new Set<string>()
+
+/**
  * The red line under a failed action on a page with its own words for it: `line`, unless the
- * request reached no studio, which is said instead.
+ * request reached no studio, which is said instead. A file that could not be read or written is
+ * added to a line that does not already say it.
  */
 export function orStudioStopped<L>(error: unknown, line: L): L | string {
-  return error instanceof StudioStopped ? error.message : line
+  if (error instanceof StudioStopped) return error.message
+  if (error instanceof ActionFailed && typeof line === 'string') {
+    return unlessStopped(error.message, line)
+  }
+  return line
 }
 
 /**
@@ -24,7 +43,8 @@ export function orStudioStopped<L>(error: unknown, line: L): L | string {
  * `why` is the studio line, which is then said alone.
  */
 export function unlessStopped(why: string, line: string): string {
-  return why === STUDIO_STOPPED ? why : line
+  if (why === STUDIO_STOPPED) return why
+  return failures.has(why) && !line.includes(why) ? `${line} ${why}` : line
 }
 
 const listeners = new Set<() => void>()

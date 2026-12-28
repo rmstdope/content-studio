@@ -14,7 +14,7 @@ import {
 } from '../core/images'
 import { ImageManifestSchema } from '../core/imageTakes'
 import type { Problem, Project } from '../core/project'
-import { readResource, writeOrRefuse, refusalFailed } from './files'
+import { readResource, writeOrRefuse, refusalFailed, unread } from './files'
 import { readImages } from './imageLists'
 import { patchesInGame, removeUnlistedClips, setAsideOn } from './imagePatchGame'
 import { choices, sorted } from './musicClips'
@@ -67,7 +67,7 @@ async function syncNow(
       ok: false,
       reason: 'read',
       file: config.manifest,
-      message: 'the images manifest could not be read',
+      message: unread('the images manifest could not be read', problems),
     }
   }
   const manifest = read === 'missing' ? {} : read

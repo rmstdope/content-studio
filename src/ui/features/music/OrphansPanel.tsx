@@ -1,3 +1,4 @@
+import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { useRef, useState } from 'react'
 import type { OrphanRow } from '../../../core/music'
 import { useRemoveOrphan } from '../../api'
@@ -131,6 +132,7 @@ function RemoveConfirm({
         </button>
       </Confirm>
       <Failure title="The music could not be removed" result={remove.data} />
+      <ActionFailedLine of={[remove]} />
     </>
   )
 }

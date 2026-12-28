@@ -20,6 +20,7 @@ import {
   useRemakePatches,
   useStopRemake,
 } from '../../api'
+import { ActionFailed } from '../../studioStopped'
 import { off } from '../../off'
 import { modelMissingWhy, WAIT_FOR_CHANGE } from '../../imagesText'
 import { useImageBusy } from './ImageBusy'
@@ -39,9 +40,9 @@ import {
 /** The id of a patch's row button, where focus goes after Close. */
 export const patchRowId = (id: string) => `game-patch-row-${id}`
 
-/** What a Stop or Close of the press says when it reached no studio. */
+/** What a Stop or Close of the press says when it reached no studio or a file failed it. */
 function StoppedLine({ error }: { error: Error | null }) {
-  if (!(error instanceof StudioStopped)) return null
+  if (!(error instanceof StudioStopped || error instanceof ActionFailed)) return null
   return (
     <span className="adopt-error" role="alert">
       {error.message}

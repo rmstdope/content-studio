@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { quotedReason } from './reason'
 import type { TakeInputs } from './musicTake'
 import { StyleWordsSchema } from './musicStyle'
 import type { TrackRow } from './music'
@@ -306,7 +307,6 @@ export function unchooseQuestion(take: number, gameFile: string | null): string 
  * of it reached the game's files and could not be put back, which `reason` then says.
  */
 export function unchooseFailure(take: number, reason: string, gameChanged = false): string {
-  const plain = reason.replace(/\.$/, '')
-  const said = plain.charAt(0).toLowerCase() + plain.slice(1)
+  const said = quotedReason(reason)
   return `Take ${take} could not be un-chosen: ${said}.${gameChanged ? '' : ' Nothing was changed.'}`
 }

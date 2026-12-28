@@ -87,6 +87,7 @@ import {
   refusalAnswer,
   writeOrRefuse,
   writeTogether,
+  unread as unreadFile,
 } from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import {
@@ -754,10 +755,10 @@ export function createImageTakes({
       const manifest = await manifestNow(found, problems)
       const lock = await lockNow(found, problems)
       if (!manifest || !lock) {
-        const unread = !manifest ? 'manifest' : 'lock'
+        const which = !manifest ? 'manifest' : 'lock'
         return {
           ok: false as const,
-          message: choiceUnreadText(found.row, id, unread),
+          message: unreadFile(choiceUnreadText(found.row, id, which), problems),
         }
       }
       const entered = entry(lock[id])
@@ -1470,7 +1471,10 @@ export function createImageTakes({
         return { ok: false, message: "Images can't be made yet. Setup says what is missing." }
       }
       if (plan.kind === 'lock-unread') {
-        return { ok: false, message: 'The images lock could not be read. Nothing was started.' }
+        const problems: Problem[] = []
+        await lockNow({ root: dirname(projectFile) }, problems)
+        const message = 'The images lock could not be read. Nothing was started.'
+        return { ok: false, message: unreadFile(message, problems) }
       }
       if (plan.kind === 'all-chosen') return { ok: true, images: [], takes: 0 }
       const started: string[] = []
@@ -1914,8 +1918,16 @@ export function createImageTakes({
             const problems: Problem[] = []
             const manifest = await manifestNow(found, problems)
             const lock = await lockNow(found, problems)
-            if (!manifest) return { ok: false, message: 'The images manifest could not be read.' }
-            if (!lock?.[id]) return { ok: false, message: 'The images lock could not be read.' }
+            if (!manifest)
+              return {
+                ok: false,
+                message: unreadFile('The images manifest could not be read.', problems),
+              }
+            if (!lock?.[id])
+              return {
+                ok: false,
+                message: unreadFile('The images lock could not be read.', problems),
+              }
             return movePictures(found.root, found.config, manifest, lock, [
               moveOf(found.config.clips, found.row, saved, target),
             ])
@@ -1977,8 +1989,13 @@ export function createImageTakes({
         const paths = { root, config }
         const manifest = await manifestNow(paths, problems)
         const lock = await lockNow(paths, problems)
-        if (!manifest) return { ok: false, message: 'The images manifest could not be read.' }
-        if (!lock) return { ok: false, message: 'The images lock could not be read.' }
+        if (!manifest)
+          return {
+            ok: false,
+            message: unreadFile('The images manifest could not be read.', problems),
+          }
+        if (!lock)
+          return { ok: false, message: unreadFile('The images lock could not be read.', problems) }
         const all = summary!.acts.flatMap((act) => act.rows)
         const listed = new Set(all.map((row) => row.id))
         const old = rows.filter((row) => row.place?.old)
@@ -2091,8 +2108,13 @@ export function createImageTakes({
       if (!found || !('row' in found)) return found
       return engine.inTurn(found.projectFile, found.id, () =>
         choices().run(`image-choice\0${projectFile}`, async (): Promise<ImageTakesAnswer> => {
-          const lock = await lockNow(found, [])
-          if (!lock) return { ok: false, message: 'The images lock could not be read.' }
+          const unreadable: Problem[] = []
+          const lock = await lockNow(found, unreadable)
+          if (!lock)
+            return {
+              ok: false,
+              message: unreadFile('The images lock could not be read.', unreadable),
+            }
           const chosen = lock[id]
           if (!chosen) return { ok: false, message: 'No take is chosen for this image.' }
           // The image's words and style read again in the turn: one saved since `found` was read
@@ -2130,8 +2152,13 @@ export function createImageTakes({
       if (!found || !('row' in found)) return found
       return engine.inTurn(found.projectFile, found.id, () =>
         choices().run(`image-choice\0${projectFile}`, async (): Promise<ImageTakesAnswer> => {
-          const lock = await lockNow(found, [])
-          if (!lock) return { ok: false, message: 'The images lock could not be read.' }
+          const unreadable: Problem[] = []
+          const lock = await lockNow(found, unreadable)
+          if (!lock)
+            return {
+              ok: false,
+              message: unreadFile('The images lock could not be read.', unreadable),
+            }
           const chosen = lock[id]
           if (!chosen) return { ok: false, message: 'No take is chosen for this image.' }
           const board = await readBoard(found)
@@ -2168,8 +2195,16 @@ export function createImageTakes({
             const problems: Problem[] = []
             const manifest = await manifestNow(found, problems)
             const lock = await lockNow(found, problems)
-            if (!manifest) return { ok: false, message: 'The images manifest could not be read.' }
-            if (!lock) return { ok: false, message: 'The images lock could not be read.' }
+            if (!manifest)
+              return {
+                ok: false,
+                message: unreadFile('The images manifest could not be read.', problems),
+              }
+            if (!lock)
+              return {
+                ok: false,
+                message: unreadFile('The images lock could not be read.', problems),
+              }
             if (!lock[id]) return { ok: false, message: 'No take is chosen for this image.' }
             // As in choose. A board that cannot be read has no take to keep it on.
             const board = await readBoard(found)

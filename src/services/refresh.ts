@@ -270,7 +270,7 @@ async function passAreasToGame(
   const file = sync.file === project.images.manifest ? 'The images manifest' : sync.file
   const what =
     sync.reason === 'read'
-      ? 'The images manifest could not be read.'
+      ? `${sync.message.charAt(0).toUpperCase()}${sync.message.slice(1).replace(/\.$/, '')}.`
       : `${file} could not be written (${sync.message}).`
   return {
     ok: false,

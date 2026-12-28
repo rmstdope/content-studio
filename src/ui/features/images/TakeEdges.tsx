@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { ActionFailed } from '../../studioStopped'
 import type { ImageTakeView } from '../../../core/imageTakes'
 import { useImageEdgesPresses, useSetImageEdges } from '../../api'
 import { edgesButton, refusal } from '../../imagesText'
@@ -29,7 +30,12 @@ export function useEdgesPress(id: string, take: ImageTakeView): EdgesPress {
   const last = useImageEdgesPresses(id)(take.n)
   return {
     pending: last?.pending ?? false,
-    failure: last?.answer ? refusal(last.answer) : null,
+    failure:
+      last?.error instanceof ActionFailed
+        ? last.error.message
+        : last?.answer
+          ? refusal(last.answer)
+          : null,
     press: (done) =>
       set.mutate({ n: take.n, kept: take.edges?.state === 'cut' }, { onSettled: done }),
   }

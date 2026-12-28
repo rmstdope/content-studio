@@ -1,3 +1,4 @@
+import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { useEffect, useRef, useState } from 'react'
 import type { AuditionSession } from '../../../core/audition'
 import { designStart } from '../../../core/design'
@@ -346,6 +347,7 @@ export function CharacterView({
       )}
       <Failure title="The audition could not start" result={asking ? undefined : start.data} />
       {start.isError && <span className="adopt-error">{start.error.message}</span>}
+      <ActionFailedLine of={[sittingActions.resume]} />
       {voiceUnread && (
         <ReadFailedBox
           what="The voice could not be read"

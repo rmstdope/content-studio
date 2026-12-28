@@ -184,3 +184,16 @@ describe('the Order switch', () => {
     expect(document.activeElement).toBe(fit)
   })
 })
+
+describe('a change to a take’s measure that cannot read a file (as-xiai)', () => {
+  it('says the folder and why under the take', async () => {
+    const s = show(take(marked()))
+    globalThis.fetch = (async () =>
+      Response.json(
+        { error: { cause: 'permission denied', file: 'content-studio/cache/music-takes' } },
+        { status: 500 },
+      )) as unknown as typeof fetch
+    await s.click(s.button('Not a problem'))
+    expect(s.text()).toContain('content-studio/cache/music-takes: permission denied')
+  })
+})

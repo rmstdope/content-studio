@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { quotedReason } from './reason'
 import type { Wav } from './wav'
 
 /** Samples at or below this (of 32768) count as near-silence: the level a stinger's last sound is found by. */
@@ -107,8 +108,7 @@ export function trimFailure(
   reason: string,
   how: { inGame: boolean; undo: boolean; gameChanged?: boolean },
 ): string {
-  const plain = reason.replace(/\.$/, '')
-  const said = plain.charAt(0).toLowerCase() + plain.slice(1)
+  const said = quotedReason(reason)
   const word = how.undo ? 'untrimmed' : 'trimmed'
   const after = !how.inGame
     ? 'The take is as it was.'

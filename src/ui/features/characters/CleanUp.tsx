@@ -1,3 +1,4 @@
+import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { useEffect, useRef, useState } from 'react'
 import {
   cleanedUrl,
@@ -216,6 +217,7 @@ export function CleanUp({
         onSwitchOff={() => void switchOffAndPutBack()}
         switchRef={switchRef}
       />
+      <ActionFailedLine of={[cleaning.clean, cleaning.putBack, cleaning.stop]} />
       {putBackError && <p className="adopt-error">{putBackError}</p>}
       {reason && (
         <p className="adopt-error">

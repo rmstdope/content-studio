@@ -1,3 +1,4 @@
+import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { useEffect, useRef } from 'react'
 import { measureFailedLine } from '../../../core/musicMeasure'
 import type { TakeView } from '../../../core/musicTake'
@@ -68,12 +69,14 @@ export function TakeMeasureNote({ trackId, take }: { trackId: string; take: Take
         >
           Measure again
         </button>
+        <ActionFailedLine of={[again]} />
       </div>
     )
   }
   return (
     <div className="take-measure">
       <p className="faint small">{measure.facts}</p>
+      <ActionFailedLine of={[wave]} />
       {measure.waved ? (
         <p className="faint small">
           You said this take is fine.{' '}
