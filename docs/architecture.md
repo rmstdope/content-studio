@@ -3473,6 +3473,56 @@ Images' and scenes' routes are described with them:
       its time and memory. The studio adds the "looks the same" sentence itself; the patch's words never carry it. The build is as-87qg.2; a thing (not a character) is a known weaker case,
       which the agreed page does not say anything about.
 
+13. **A new take can be painted to look like another image in two ways, with two models: the same
+    character or thing with FLUX.2 klein, the whole picture with Z-Image-Turbo** (as-6qpr.1, trial,
+    December 2026, MacBook M5 Pro with 48 GB, mflux 0.20). RetroQuest's own words, style and chosen
+    takes, every take at full take size (1920 × 1088, 1440 × 1920, 1920 × 1920), judged by eye
+    beside the same seed from the words alone. Of Make's three models, only klein can be given
+    another picture to look at (the edit command, with that picture as its only `--image-paths`);
+    Z-Image-Turbo and Qwen-Image can only start from one (`--image <picture> <strength>`).
+    - **Same character or thing: klein, given the picture.** The subject kept the other picture's
+      look in all five pairs, two seeds each: Patches the black cat from her portrait in her bag
+      picture, Grandmother from her portrait in the cottage, the deer on a forest path, and two
+      things, the lantern drawn lit from its unlit picture and the fishing rod with a magnet, which
+      kept the bamboo rod where the words alone drew another rod. So a thing, the weaker case for
+      patches, works here. A scene the description states is its own (the cottage, the path, a
+      night fireplace, a chair, an item's parchment), not the other picture's. **What the
+      description leaves open comes from the picture**: its background, pose and composition (the
+      rod lies as it lay; a portrait whose words name no background takes the other portrait's, and
+      a different person's face with it). So the words decide how new the picture is; the studio
+      cannot force it. Sentences added to the prompt ("The character or thing shown in the picture
+      appears here looking exactly the same…", "…looks the same as in the picture", "do not copy
+      the background…", "It has the same scene, framing and colours…") gave nearly the same take
+      at the same seed, so **the two ways cannot be told apart by wording**. Where words and picture
+      plainly differ (a patchwork ginger coat in the words, a black cat in the picture, one try),
+      the words won; as-87qg.1's "dog" lost to its picture, so the two should not contradict.
+    - **The whole picture: klein does not do it on its own.** Where the description and the other
+      picture are alike (two interiors, two forests) the picture given to klein already takes over
+      scene, framing and colours, its objects and people included, and so does the sameness way;
+      where they differ it does not. Started from the picture instead, klein jumps from barely any
+      resemblance (0.2 and 0.4 gave the same take; it has four steps) to a near copy that drops the
+      description (0.7, or 0.5 and 0.6 with eight steps). Qwen-Image did much the same (0.4 weak,
+      0.7 a near copy; not tried in between, at 4 to 12 minutes a take).
+    - **The whole picture: Z-Image-Turbo, started from it at strength 0.6.** New takes clearly had
+      the other picture's layout, colours and painting and still showed their own description
+      (the hut's herbs, bottles and woman in the shed's room; the path and its vine-grown alcove in
+      the glade; a new face in the other portrait's village), on two seeds. At 0.5 the resemblance
+      is slight; at 0.8, and once at 0.7, the description was mostly lost. Its takes from words
+      alone are painted noticeably unlike the game's klein pictures, and starting from one pulls
+      them toward it.
+    - **Cost.** klein given a picture, against words alone: 35 s against 27 s at 1920 × 1088, 48
+      against 37 s at 1440 × 1920, 77 against 56 s at 1920 × 1920, with the same peak memory
+      footprint (38 to 39 GB). Z-Image-Turbo started at 0.6: 60 to 105 s, quicker than its 125 to
+      210 s from words (the Mac was swapping), but 42 to 44 GB against 39, and 47 to 49 GB for a
+      portrait, past what the Mac holds without swapping. Qwen-Image: 12 minutes from words, 4 to 8
+      from a picture, 39 GB.
+    - **Decision.** **Same character or thing: go**, with FLUX.2 klein only, saying no more than
+      the description does about how new the picture is (as-6qpr.2). **Whole picture: go**, with
+      Z-Image-Turbo only, at strength 0.6 (as-6qpr.3). The two are told apart because they are
+      different requests to different models, so while an image is picked the choice decides the
+      model: the models greyed in the menu differ per choice. Without Z-Image-Turbo only the first
+      way exists.
+
 **Focus after Stop all (as-dxo).** On the four Make-all panels
 (Music, Stingers, Images, Sound effects) Stop all is greyed with `aria-disabled` while the stop is under
 way, so it keeps focus and its words. `useStopFocus` (`src/ui/components/useStopFocus.ts`) remembers whether
