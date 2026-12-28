@@ -658,6 +658,31 @@ export function useFineTunes(imageId: string) {
   })
 }
 
+/** How the image that new takes on Make are to look like stands now; read while one is picked. */
+export function useMakeLikeNow(imageId: string, picked: { image: string; title: string } | null) {
+  return useQuery({
+    queryKey: ['image-make-like', imageId, picked?.image],
+    enabled: picked !== null,
+    queryFn: () => readLike(imageId, 'takes', picked!),
+  })
+}
+
+/** Reads how a picked image stands; a project that cannot be used is a failed read, naming its file. */
+async function readLike(
+  imageId: string,
+  of: 'takes' | 'fine-tunes',
+  picked: { image: string; title: string },
+) {
+  const read = await getJson<PatchLike | ProjectFailure>(
+    `/api/images/${encodeURIComponent(imageId)}/${of}/like?${new URLSearchParams({
+      image: picked.image,
+      title: picked.title,
+    })}`,
+  )
+  if ('state' in read) return read
+  throw new ReadFailed(read.problems[0]!.message, read.file)
+}
+
 /**
  * How the image that new fine-tunes are to look like stands now; none asked for while none is
  * picked. Read again with the fine-tunes.
@@ -666,17 +691,7 @@ export function useFineTuneLike(imageId: string, picked: { image: string; title:
   return useQuery({
     queryKey: ['image-fine-tunes', imageId, 'like', picked?.image],
     enabled: picked !== null,
-    queryFn: async () => {
-      const read = await getJson<PatchLike | ProjectFailure>(
-        `/api/images/${encodeURIComponent(imageId)}/fine-tunes/like?${new URLSearchParams({
-          image: picked!.image,
-          title: picked!.title,
-        })}`,
-      )
-      // A project that cannot be used is a failed read, naming its file.
-      if ('state' in read) return read
-      throw new ReadFailed(read.problems[0]!.message, read.file)
-    },
+    queryFn: () => readLike(imageId, 'fine-tunes', picked!),
   })
 }
 

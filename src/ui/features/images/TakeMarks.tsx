@@ -2,7 +2,9 @@ import { fineTuneCaption } from '../../../core/imageFineTunes'
 import { copiedFromCaption, copiedFromThumb } from '../../../core/imageCopy'
 import { imageModel } from '../../../core/imageModels'
 import type { ImageTakeView } from '../../../core/imageTakes'
+import { likeCardText } from '../../../core/imagePatchLike'
 import { chipOf } from '../../../core/takeChecks'
+import { LookingLike } from './LikeLine'
 
 /**
  * The marks of an image take, written once for every label that names it: new, Old look, what the
@@ -51,6 +53,9 @@ export function TakeMarks({
           </span>
         )}
         {take.copiedFrom && <span className="faint">{copiedFromThumb(take.copiedFrom.title)}</span>}
+        {take.like && (
+          <span className="faint">{likeCardText(take.like.title, take.like.earlier)}</span>
+        )}
         {oldLook}
         {isNew}
         {found}
@@ -62,6 +67,7 @@ export function TakeMarks({
       {isNew}
       {oldLook}
       {take.model && <span className="faint small">{imageModel(take.model).short}</span>}
+      {take.like && <LookingLike like={take.like} />}
       {earlier}
       {take.fineTunedFrom && (
         <span className="faint small fine-tuned-from">

@@ -1,4 +1,13 @@
-import type { LikeTake } from '../core/imagePatchLike'
+import {
+  LIKE_COMMAND_MISSING,
+  LIKE_MODEL,
+  LIKE_MODEL_MISSING,
+  likeNotReadOff,
+  promptWithLikePicture,
+  wordsOnlyRefusal,
+} from '../core/imageMakeLike'
+import type { LikeSeen, LikeTake, PatchLike, PatchLikeRef } from '../core/imagePatchLike'
+import { createImageLike } from './imageLike'
 import { chosenOf } from '../core/lockRead'
 import { rm } from 'node:fs/promises'
 import { defaultPlace, samePlace } from '../core/imagePlaces'
@@ -85,6 +94,7 @@ import {
   assertFolderReadable,
   assertReadable,
   readResource,
+  WriteRefused,
   refusalAnswer,
   writeOrRefuse,
   writeTogether,
@@ -162,12 +172,16 @@ export type LayOnAnswer =
 export type ImageTakesResult = ImageTakesView | ProjectFailure | null
 
 /** What to make: this many new takes, or the failed take with this number again. */
-export type ImageMakeRequest = { count: number; model?: ImageModelId } | { retry: number }
+export type ImageMakeRequest =
+  { count: number; model?: ImageModelId; like?: string } | { retry: number }
 
 /** A take waiting, being made, or failed, until it is made. */
 interface Entry extends TakeEntry {
   /** The model it is made with. */
   model: ImageModelId
+  /** The image and take it is made to look like, and that take's picture as it was when asked. */
+  like?: LikeTake | undefined
+  likeBytes?: Uint8Array | undefined
 }
 
 /** A fine-tuned take to add to an image's board. */
@@ -197,6 +211,16 @@ export interface ImageTakes {
   view(projectFile: string, id: string): Promise<ImageTakesResult>
   /** Queues takes on the GPU queue and returns at once; they are made one at a time. */
   make(projectFile: string, id: string, request: ImageMakeRequest): Promise<ImageTakesAnswer>
+  /**
+   * How the image that takes of this one are to look like stands now; `title` is what it was called
+   * when picked. A failure while the images lock cannot be read; null for an image not listed, or
+   * asked to look like itself.
+   */
+  likeNow(
+    projectFile: string,
+    id: string,
+    ref: PatchLikeRef,
+  ): Promise<PatchLike | ProjectFailure | null>
   /** Stops the image's takes: the one being made ends and is discarded, the waiting ones never start. */
   stop(
     projectFile: string,
@@ -433,6 +457,8 @@ export function createImageTakes({
     now,
   })
   const { entriesOf } = engine
+  /** The images takes are to look like, as they stand now. */
+  const looks = createImageLike()
 
   /** The checks of the takes: what a take is checked against, and where the findings are kept. */
   const checks = createTakeChecks({
@@ -517,6 +543,8 @@ export function createImageTakes({
       id,
       config: project.images,
       row,
+      /** The images of the game, for those takes are to look like. */
+      others: new Map(summary!.acts.flatMap((act) => act.rows).map((r) => [r.id, r])),
       /** The ids the game's lists hold now. */
       listed: new Set(summary!.acts.flatMap((act) => act.rows.map((r) => r.id))),
       /** What the game calls an image, by its id. */
@@ -532,6 +560,18 @@ export function createImageTakes({
   const clipOf = (found: Found) =>
     clipOnDisk(found.root, found.config.clips, found.config.manifest, found.row)
 
+  /**
+   * The picture that takes asked to look like `ref` are painted from, read now; or why there is
+   * none, so that nothing is made from the words alone instead.
+   */
+  async function lookingAt(found: Found, ref: PatchLikeRef) {
+    if (generator.canEdit && !(await generator.canEdit('klein'))) {
+      return { message: LIKE_COMMAND_MISSING }
+    }
+    const title = found.others.get(ref.image)?.title ?? ref.title
+    return looks.lookingAt(found, ref, likeNotReadOff(title))
+  }
+
   /** Every image model, and whether this computer has its weights. */
   async function installedModels() {
     return Promise.all(
@@ -540,6 +580,19 @@ export function createImageTakes({
         return { id, installed: download === 'whole', download }
       }),
     )
+  }
+
+  /** What a take was made to look like, marked when that image has another take in the game now. */
+  function seenNow(found: Found, like: LikeTake): LikeSeen {
+    const chosen = found.others.get(like.image)?.chosen
+    const now = chosen?.known ? chosen.take : null
+    return now !== null && now !== like.take ? { ...like, earlier: true } : like
+  }
+
+  /** How an image a failed take was to look like stands now; one that cannot be read is unknown. */
+  function standingOf(found: Found, like: LikeTake): Promise<PatchLike> {
+    const ref = { image: like.image, title: like.title }
+    return looks.likeOf(found, ref).catch(() => ({ ...ref, state: 'unknown', take: null }))
   }
 
   /** Every image model's download and whether its last take failed. */
@@ -1060,29 +1113,46 @@ export function createImageTakes({
       async job(stop, began) {
         const size = takeSize(found.row, found.config.takeSize?.longSide)
         const model = imageModel(entry.model)
+        // The picture to look like is a file for as long as the model has it.
+        const picture = entry.likeBytes && `${IMAGE_TAKES_DIR}/${found.id}/${entry.n}-like.png`
         const generated = await makeImageTake(
           { generator, queue, free },
-          { prompt: request.prompt, ...size, seed: newSeed(), model: entry.model },
+          {
+            prompt: picture ? promptWithLikePicture(request.prompt) : request.prompt,
+            ...size,
+            seed: newSeed(),
+            model: entry.model,
+            ...(picture && { editing: resolveInRoot(found.root, picture) }),
+          },
           stop,
           began,
-        ).catch(async (error: unknown) => {
-          // Only a take the model failed to make is the model's failure; saving it is not.
-          if (!stop.aborted) {
-            const message = describeFailure(error)
-            const line = error instanceof ImageToolError ? error.lastLine.trim() : ''
-            await health
-              .record(found.projectFile, entry.model, {
-                image: found.id,
-                take: entry.n,
-                error: line || message,
-              })
-              .catch(() => {})
-          }
-          throw error
-        })
+          async () => {
+            if (picture) await writeOrRefuse(found.root, picture, entry.likeBytes!)
+          },
+        )
+          .catch(async (error: unknown) => {
+            // Only a take the model failed to make is the model's failure; saving it is not.
+            if (!stop.aborted && !(error instanceof WriteRefused)) {
+              const message = describeFailure(error)
+              const line = error instanceof ImageToolError ? error.lastLine.trim() : ''
+              await health
+                .record(found.projectFile, entry.model, {
+                  image: found.id,
+                  take: entry.n,
+                  error: line || message,
+                })
+                .catch(() => {})
+            }
+            throw error
+          })
+          .finally(async () => {
+            if (picture) await rm(resolveInRoot(found.root, picture), { force: true })
+          })
         if (stop.aborted) return
         // Timed from when the take started making, so its wait for the GPU is not counted.
-        const took = entry.state === 'making' ? (now() - entry.startedAt) / 1000 : null
+        // A take given a picture is slower, so it is not counted in the model's figure.
+        const took =
+          entry.state === 'making' && !entry.like ? (now() - entry.startedAt) / 1000 : null
         const take: ImageBoardTake = {
           n: entry.n,
           seed: generated.seed,
@@ -1090,6 +1160,7 @@ export function createImageTakes({
           ...size,
           madeFrom: request.madeFrom,
           seen: false,
+          ...(entry.like && { like: entry.like }),
         }
         // Marked before it is on the board, so the page never sees it between made and brought.
         engine.mark(found.projectFile, found.id, take.n)
@@ -1594,6 +1665,7 @@ export function createImageTakes({
               },
             }),
           ...checkField(checkOf(projectFile, id, take, checkerOff)),
+          ...(take.like && { like: seenNow(found, take.like) }),
           ...(take.fineTunedFrom ? { fineTunedFrom: take.fineTunedFrom } : {}),
           ...(take.copiedFrom
             ? { copiedFrom: { title: take.copiedFrom.title, take: take.copiedFrom.take } }
@@ -1607,8 +1679,15 @@ export function createImageTakes({
         state: e.state as 'waiting' | 'making',
         elapsed: e.state === 'making' ? Math.max(0, (now() - e.startedAt) / 1000) : 0,
         expected: secondsOf(e.model),
+        ...(e.like && { like: { title: e.like.title } }),
       }))
-      const failed: ImageFailedView[] = split.failed.map((e) => ({ n: e.n, message: e.message }))
+      const failed: ImageFailedView[] = await Promise.all(
+        split.failed.map(async (e) => ({
+          n: e.n,
+          message: e.message,
+          ...(e.like && { like: await standingOf(found, e.like) }),
+        })),
+      )
       const models = await installedModels()
       const failures = await health.read(projectFile)
       const mflux = await generator.ready()
@@ -1673,7 +1752,12 @@ export function createImageTakes({
             message: `Take ${request.retry} did not fail, so it is not made again.`,
           }
         }
-        if (!(await generator.installed(failed.model))) return notHere(failed.model)
+        if (!(await generator.installed(failed.model))) {
+          return failed.like ? { ok: false, message: LIKE_MODEL_MISSING } : notHere(failed.model)
+        }
+        // The picture is read anew: the image's take in the game now.
+        const seen = failed.like && (await lookingAt(found, failed.like))
+        if (seen && 'message' in seen) return { ok: false, message: seen.message }
         // Another press may have taken it while the model was checked.
         if (!engine.retry(projectFile, id, request.retry, '')) {
           return {
@@ -1681,15 +1765,26 @@ export function createImageTakes({
             message: `Take ${request.retry} did not fail, so it is not made again.`,
           }
         }
+        if (seen) Object.assign(failed, { like: seen.like, likeBytes: seen.bytes })
         queued.push(failed)
       } else {
         const states = await modelStates(projectFile)
         const installed = Object.fromEntries(
           IMAGE_MODEL_IDS.map((id) => [id, states[id].download === 'whole']),
         ) as Record<ImageModelId, boolean>
-        const model =
-          request.model ?? defaultTakeModel(found.config.model ?? DEFAULT_IMAGE_MODEL, states)
-        if (!installed[model]) return notHere(model)
+        const { like } = request
+        if (like === id) return null
+        if (like && request.model && request.model !== LIKE_MODEL) {
+          return { ok: false, message: wordsOnlyRefusal(request.model) }
+        }
+        const model = like
+          ? LIKE_MODEL
+          : (request.model ?? defaultTakeModel(found.config.model ?? DEFAULT_IMAGE_MODEL, states))
+        if (!installed[model]) {
+          return like ? { ok: false, message: LIKE_MODEL_MISSING } : notHere(model)
+        }
+        const seen = like ? await lookingAt(found, { image: like, title: like }) : undefined
+        if (seen && 'message' in seen) return { ok: false, message: seen.message }
         // The numbers are reserved at once, so none is used twice, even by a take that fails or is stopped.
         const reserved = await engine.reserve(
           projectFile,
@@ -1703,6 +1798,7 @@ export function createImageTakes({
             message: '',
             hash: '',
             model,
+            ...(seen && { like: seen.like, likeBytes: seen.bytes }),
           }),
         )
         if (!Array.isArray(reserved)) return reserved
@@ -1712,6 +1808,17 @@ export function createImageTakes({
       const asked = { prompt: found.row.prompt, madeFrom: found.row.madeFrom }
       for (const entry of queued) void run(found, entry, asked)
       return { ok: true }
+    },
+
+    async likeNow(projectFile, id, ref) {
+      const found = await resolve(projectFile, id)
+      if (!found || !('row' in found)) return found
+      if (ref.image === id) return null
+      const like = await looks.likeOf(found, ref)
+      if (like.state !== 'unknown') return like
+      const problems: Problem[] = []
+      await lockNow(found, problems)
+      return { ok: false, file: IMAGES_LOCK_FILE, problems }
     },
 
     async stop(projectFile, id) {

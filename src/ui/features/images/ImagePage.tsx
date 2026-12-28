@@ -32,6 +32,7 @@ import { ImageJobTabs, JobOpenProvider } from './ImageJobTabs'
 import { NamedAreasPanel } from './NamedAreasPanel'
 import { ImageBusyProvider, useImageBusy, usePutting } from './ImageBusy'
 import { PutLine } from './PutLine'
+import { MakeLikeLine, WholePrompt } from './MakeLikeLine'
 import { FineTunePanel } from './FineTunePanel'
 import { GamePatchesPanel } from './GamePatchesPanel'
 import { MovementPanel } from './MovementPanel'
@@ -328,10 +329,8 @@ export function ImagePage({
                   />
                 )
               )}
-              <details className="images-whole">
-                <summary>The whole prompt the model gets</summary>
-                <pre className="images-ro mono">{row.prompt}</pre>
-              </details>
+              <MakeLikeLine row={row} copyGroups={copySources(images.acts, row.id, row)} />
+              <WholePrompt row={row} />
             </section>
           }
         />
