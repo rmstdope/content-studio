@@ -880,9 +880,11 @@ describe('keys inside a patch', () => {
       ['POST', '/api/images/inn/patches/a/choose'],
       ['DELETE', '/api/images/inn/patches/a/takes/1'],
     ])
-    await key(focus, 's')
+    // The dropped take has left the page: focus is on the one looked at now.
+    expect(document.activeElement).toBe(thumbs(host)[0]!)
+    await key(document.activeElement!, 's')
     expect(host.querySelector('img.patch-over')).toBeNull()
-    await key(focus, 'S')
+    await key(document.activeElement!, 'S')
     expect(host.querySelector('img.patch-over')).not.toBeNull()
   })
 
@@ -3114,5 +3116,83 @@ describe('a patch that is to look like another image', () => {
     expect(whys(retry)).toBe(
       'The picture of Patches is missing, so there is nothing to look like. Change the image, or remove it.',
     )
+  })
+})
+
+/** Keeps every DELETE unanswered until the test answers it: what is on the page meanwhile. */
+function holdDrops() {
+  const inner = globalThis.fetch
+  const held: { path: string; answer: (status: number, body: unknown) => Promise<void> }[] = []
+  globalThis.fetch = (async (path: string, init?: RequestInit) => {
+    if (init?.method !== 'DELETE') return inner(path, init)
+    return new Promise<Response>((resolve) =>
+      held.push({
+        path: String(path),
+        answer: async (status, body) => {
+          await act(async () => resolve(Response.json(body, { status })))
+          await settle()
+        },
+      }),
+    )
+  }) as unknown as typeof fetch
+  return held
+}
+
+describe('a patch take dropped with D leaves the page at once (as-6lvp)', () => {
+  const made = () => view([work('a', { takes: [takeOf(1), takeOf(2), takeOf(3)] })])
+  const opened = async () => {
+    const page = await render([patchRow('a')], made)
+    await open(page.host)
+    return { ...page, held: holdDrops() }
+  }
+
+  it('goes before the studio has answered, and D on the next one is heard meanwhile', async () => {
+    const { host, held } = await opened()
+    await key(document.body, 'd')
+    expect(thumbs(host)).toHaveLength(2)
+    expect(heading(host)).toStartWith('Looking at Take 2')
+    await key(document.body, 'd')
+    expect(thumbs(host)).toHaveLength(1)
+    expect(heading(host)).toStartWith('Looking at Take 1')
+    expect(held.map((h) => h.path)).toEqual([
+      '/api/images/inn/patches/a/takes/3',
+      '/api/images/inn/patches/a/takes/2',
+    ])
+  })
+
+  it('stays gone while a read made before the deletion was done still lists it', async () => {
+    const { host, held } = await opened()
+    await key(document.body, 'd')
+    await key(document.body, 'd')
+    await held[0]!.answer(200, { ok: true })
+    expect(thumbs(host)).toHaveLength(1)
+  })
+
+  it('comes back, looked at again, with the reason when the deletion is refused', async () => {
+    const { host, held } = await opened()
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'That take is not on the board.' })
+    expect(thumbs(host)).toHaveLength(3)
+    expect(heading(host)).toStartWith('Looking at Take 3')
+    expect(text(host)).toContain('That take is not on the board.')
+  })
+
+  it('comes back with the file and the reason when the studio could not write', async () => {
+    const { host, held } = await opened()
+    await key(document.body, 'd')
+    await held[0]!.answer(500, { error: { file: 'board.json', cause: 'permission denied' } })
+    expect(thumbs(host)).toHaveLength(3)
+    expect(text(host)).toContain('board.json: permission denied')
+  })
+
+  it('says why when an earlier one of two fails after the later was pressed', async () => {
+    const { host, held } = await opened()
+    await key(document.body, 'd')
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'That take is not on the board.' })
+    await held[1]!.answer(200, { ok: true })
+    expect(thumbs(host)).toHaveLength(2)
+    expect(heading(host)).toStartWith('Looking at Take 1')
+    expect(text(host)).toContain('That take is not on the board.')
   })
 })
