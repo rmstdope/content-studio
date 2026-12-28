@@ -132,7 +132,7 @@ function RemoveConfirm({
         </button>
       </Confirm>
       <Failure title="The music could not be removed" result={remove.data} />
-      <ActionFailedLine errors={[remove.error]} />
+      <ActionFailedLine of={[remove]} />
     </>
   )
 }

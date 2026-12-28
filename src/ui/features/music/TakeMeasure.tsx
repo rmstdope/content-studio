@@ -69,14 +69,14 @@ export function TakeMeasureNote({ trackId, take }: { trackId: string; take: Take
         >
           Measure again
         </button>
-        <ActionFailedLine errors={[again.error]} />
+        <ActionFailedLine of={[again]} />
       </div>
     )
   }
   return (
     <div className="take-measure">
       <p className="faint small">{measure.facts}</p>
-      <ActionFailedLine errors={[wave.error]} />
+      <ActionFailedLine of={[wave]} />
       {measure.waved ? (
         <p className="faint small">
           You said this take is fine.{' '}

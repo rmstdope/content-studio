@@ -217,9 +217,7 @@ export function CleanUp({
         onSwitchOff={() => void switchOffAndPutBack()}
         switchRef={switchRef}
       />
-      <ActionFailedLine
-        errors={[cleaning.clean.error, cleaning.putBack.error, cleaning.stop.error]}
-      />
+      <ActionFailedLine of={[cleaning.clean, cleaning.putBack, cleaning.stop]} />
       {putBackError && <p className="adopt-error">{putBackError}</p>}
       {reason && (
         <p className="adopt-error">

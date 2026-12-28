@@ -7,7 +7,7 @@ import {
 } from '../core/musicStyle'
 import { formatMusicLock, isStyleField } from '../core/musicChoose'
 import { MUSIC_LOCK_FILE, MUSIC_STYLE_FILE, type Problem } from '../core/project'
-import { readResource, writeOrRefuse, refusalProblems } from './files'
+import { readResource, writeOrRefuse, refusalProblems, unread } from './files'
 import { choices, lockNow } from './musicClips'
 import { readMusic } from './musicLists'
 import { commitFailure } from './takeOut'
@@ -76,8 +76,13 @@ export async function acceptMusicStyle(
       if (!music?.style?.readable) {
         return { ok: false as const, message: 'The music style cannot be read.' }
       }
-      const lock = await lockNow(root, [])
-      if (!lock) return { ok: false as const, message: 'The music lock could not be read.' }
+      const unreadable: Problem[] = []
+      const lock = await lockNow(root, unreadable)
+      if (!lock)
+        return {
+          ok: false as const,
+          message: unread('The music lock could not be read.', unreadable),
+        }
       const asked = new Set(ids)
       const older = music.lists
         .flatMap((list) => list.tracks)

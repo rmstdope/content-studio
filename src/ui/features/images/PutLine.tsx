@@ -64,7 +64,7 @@ export function PutLine({
           <div className="notice-text">
             <strong>{notPutTitle(row, notPut.n)}</strong>
             <span>{failed}</span>
-            <ActionFailedLine errors={[close.error]} />
+            <ActionFailedLine of={[close]} />
           </div>
           <div className="notice-actions">
             <button type="button" className="btn btn-ghost" onClick={() => close.mutate()}>

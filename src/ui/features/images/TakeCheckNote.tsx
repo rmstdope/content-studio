@@ -52,7 +52,7 @@ export function TakeCheckNote({ id, take }: { id: string; take: ImageTakeView })
         >
           Check again
         </button>
-        <ActionFailedLine errors={[again.error]} />
+        <ActionFailedLine of={[again]} />
       </div>
     )
   }
@@ -77,7 +77,7 @@ export function TakeCheckNote({ id, take }: { id: string; take: ImageTakeView })
             Undo
           </button>
         </p>
-        <ActionFailedLine errors={[wave.error]} />
+        <ActionFailedLine of={[wave]} />
       </>
     )
   }
@@ -106,7 +106,7 @@ export function TakeCheckNote({ id, take }: { id: string; take: ImageTakeView })
         </button>
         <span className="faint small">The mark goes away for this take.</span>
       </div>
-      <ActionFailedLine errors={[wave.error]} />
+      <ActionFailedLine of={[wave]} />
     </div>
   )
 }

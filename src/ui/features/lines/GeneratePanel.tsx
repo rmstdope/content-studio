@@ -129,7 +129,7 @@ export function GeneratePanel({
             </button>
           )}
         </div>
-        <ActionFailedLine errors={[cancel.error]} />
+        <ActionFailedLine of={[cancel]} />
         <div className="progress" aria-hidden="true">
           <span style={{ width: `${progress}%` }} />
         </div>

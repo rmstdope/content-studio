@@ -389,9 +389,7 @@ export function ShortlistBoard({
         </button>
       </div>
 
-      <ActionFailedLine
-        errors={[sittingActions.end.error, sittingActions.add.error, sittingActions.resume.error]}
-      />
+      <ActionFailedLine of={[sittingActions.end, sittingActions.add, sittingActions.resume]} />
 
       {money && ((paid && sitting) || credits) && (
         // The meters stay at the top as the board scrolls; the taller credits bar below does not.

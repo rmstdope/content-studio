@@ -79,6 +79,7 @@ import {
   writeTogether,
   assertFolderReadable,
   assertReadable,
+  unread,
 } from './files'
 import { gpuQueue, holdGpu, GPU } from './gpu'
 import type { MusicGenerator } from './music'
@@ -1343,7 +1344,7 @@ export function createMusicTakes({
           const problems: Problem[] = []
           const chosenTracks = await readChosen(found.root, found.music, problems)
           if (!chosenTracks.read || problems.length) {
-            return { ok: false, message: 'The music lock could not be read.' }
+            return { ok: false, message: unread('The music lock could not be read.', problems) }
           }
           const chosen = chosenTracks.entries[id]?.lock
           if (chosen?.take === take.n && chosen.fp === take.hash) {
@@ -1469,7 +1470,7 @@ export function createMusicTakes({
           const problems: Problem[] = []
           const chosenTracks = await readChosen(from.root, from.music, problems)
           if (!chosenTracks.read || problems.length) {
-            return { ok: false, message: 'The music lock could not be read.' }
+            return { ok: false, message: unread('The music lock could not be read.', problems) }
           }
           const source = await readBoard(from.root, from.board)
           if ('ok' in source) return source

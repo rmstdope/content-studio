@@ -78,6 +78,7 @@ import {
   notFound,
   type RouteRequest,
 } from './shared'
+import { nameUnreadable } from './unreadable'
 import type { ServerOptions } from './index'
 
 /**
@@ -861,7 +862,7 @@ export function createContext({
       hosts()
         .map((host) => `http://${host}`)
         .includes(request.headers.get('origin') ?? '')
-        ? handler(request)
+        ? handler(request).then((response) => nameUnreadable(projectFile, response))
         : forbidden('changes are only accepted from the studio itself'),
     )
 

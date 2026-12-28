@@ -21,7 +21,7 @@ import { resolveInRoot } from '../core/paths'
 import { MUSIC_LOCK_FILE, type MusicConfig, type Problem } from '../core/project'
 import { pythonJson } from '../core/pyjson'
 import { FileNotWritten, type Encoder } from './audio'
-import { WriteRefused, listFiles, readResource, refuseWrite, writeOrRefuse } from './files'
+import { WriteRefused, listFiles, readResource, refuseWrite, writeOrRefuse, unread } from './files'
 import { createSerial, type Serial } from './serial'
 import { commitFailure, takeOut, type CommitResult } from './takeOut'
 
@@ -229,8 +229,9 @@ export async function uncommitChoice({
       const found: Problem[] = []
       const manifest = await manifestNow(root, music, found)
       const lock = await lockNow(root, found)
-      if (!manifest) return { ok: false, message: 'The music manifest could not be read.' }
-      if (!lock) return { ok: false, message: 'The music lock could not be read.' }
+      if (!manifest)
+        return { ok: false, message: unread('The music manifest could not be read.', found) }
+      if (!lock) return { ok: false, message: unread('The music lock could not be read.', found) }
       if (!(id in lock)) return { ok: false, message: 'No take is chosen for this track.' }
       delete lock[id]
       return takeOut({
@@ -271,8 +272,10 @@ export async function acceptChange({
 }): Promise<CommitResult> {
   try {
     return await choices().run(`music-choice\0${projectFile}`, async (): Promise<CommitResult> => {
-      const lock = await lockNow(root, [])
-      if (!lock) return { ok: false, message: 'The music lock could not be read.' }
+      const unreadable: Problem[] = []
+      const lock = await lockNow(root, unreadable)
+      if (!lock)
+        return { ok: false, message: unread('The music lock could not be read.', unreadable) }
       const entry = lock[id]
       if (!entry) return { ok: false, message: 'No take is chosen for this track.' }
       const changed = changedFields(entry, now, compareStyle)

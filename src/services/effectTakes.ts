@@ -1,4 +1,5 @@
 import { goneWhy, likeOf, likeSource, likeStrength, noSoundWhy, type Like } from '../core/moreLike'
+import type { Problem } from '../core/project'
 import { chosenOf } from '../core/lockRead'
 import { createHash, randomUUID } from 'node:crypto'
 import { rm, stat } from 'node:fs/promises'
@@ -61,6 +62,7 @@ import {
   refusalAnswer,
   refusalSentence,
   writeOrRefuse,
+  unread,
 } from './files'
 import type { CommitResult } from './musicClips'
 import { createSerial, type Serial } from './serial'
@@ -582,10 +584,14 @@ export function createEffectTakes({
       projectFile,
       found,
       async (board): Promise<EffectMakeResult> => {
-        const chosenEffects = await readEffectChosen(found.root, found.effects, [])
+        const unreadable: Problem[] = []
+        const chosenEffects = await readEffectChosen(found.root, found.effects, unreadable)
         // Which take the game plays is not known: nothing is changed.
         if (!chosenEffects.read) {
-          return { ok: false, message: 'The sound effects lock could not be read.' }
+          return {
+            ok: false,
+            message: unread('The sound effects lock could not be read.', unreadable),
+          }
         }
         const take = board.takes.find((t) => fileOf(t) === name)
         if (!take) return { ok: false, message: 'That take is not on the board.' }
@@ -882,10 +888,14 @@ export function createEffectTakes({
         projectFile,
         found,
         async (board): Promise<EffectMakeResult | { dropped: EffectBoardTake }> => {
-          const chosenEffects = await readEffectChosen(found.root, found.effects, [])
+          const unreadable: Problem[] = []
+          const chosenEffects = await readEffectChosen(found.root, found.effects, unreadable)
           // Which take the game plays is not known: nothing is dropped.
           if (!chosenEffects.read) {
-            return { ok: false, message: 'The sound effects lock could not be read.' }
+            return {
+              ok: false,
+              message: unread('The sound effects lock could not be read.', unreadable),
+            }
           }
           const chosen = chosenEffects.entries[id]?.lock
           const take = board.takes.find((t) => fileOf(t) === name)
@@ -1035,9 +1045,13 @@ export function createEffectTakes({
           }
           const { trim: _was, ...rest } = take
           const next: EffectBoardTake = trim ? { ...rest, trim } : rest
-          const chosenEffects = await readEffectChosen(found.root, found.effects, [])
+          const unreadable: Problem[] = []
+          const chosenEffects = await readEffectChosen(found.root, found.effects, unreadable)
           if (!chosenEffects.read)
-            return { ok: false, message: 'The sound effects lock could not be read.' }
+            return {
+              ok: false,
+              message: unread('The sound effects lock could not be read.', unreadable),
+            }
           const chosen = chosenEffects.entries[id]
           // The take in the game, with its clip there, is rewritten first; with the clip missing only
           // the take changes, and Choose again writes it.
@@ -1161,8 +1175,13 @@ export function createEffectTakes({
       const listed = new Set(
         ((await readEffects(root, project, []))?.rows ?? []).map((row) => row.id),
       )
-      const chosen = await readEffectChosen(root, project.effects, [])
-      if (!chosen.read) return { ok: false, message: 'The sound effects lock could not be read.' }
+      const unreadable: Problem[] = []
+      const chosen = await readEffectChosen(root, project.effects, unreadable)
+      if (!chosen.read)
+        return {
+          ok: false,
+          message: unread('The sound effects lock could not be read.', unreadable),
+        }
       const busy = (id: string) =>
         entriesOf(projectFile, id).some((entry) => entry.state !== 'failed')
       const wanted = [...new Set(ids)].filter(

@@ -29,7 +29,7 @@ export async function readJson(file: string): Promise<JsonRead> {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT') return { status: 'missing' }
     // A file that is there but cannot be read (a folder, no permission) is a problem to show.
-    return { status: 'invalid', message: `could not be read (${code ?? (error as Error).message})` }
+    return { status: 'invalid', message: `${UNREAD}${code ?? (error as Error).message})` }
   }
   try {
     return { status: 'ok', value: JSON.parse(text) }
@@ -95,6 +95,18 @@ export async function assertReadable(file: string): Promise<void> {
     throw error
   }
 }
+
+/**
+ * What a refusal for want of a file says: the file and why, where one of `problems` is that it may
+ * not be read, else `fallback` (the file is broken, which its page says in full).
+ */
+export function unread(fallback: string, problems: Problem[]): string {
+  const found = problems.find((problem) => problem.message.startsWith(UNREAD))
+  return found ? `${found.file} ${found.message}.` : fallback
+}
+
+/** How `readJson` opens what it says of a file that is there and may not be read. */
+export const UNREAD = 'could not be read ('
 
 /** What a failed write's error code means, in words a user can act on. */
 const WRITE_FAILURES: Record<string, string> = {

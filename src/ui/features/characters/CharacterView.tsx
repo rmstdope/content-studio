@@ -347,7 +347,7 @@ export function CharacterView({
       )}
       <Failure title="The audition could not start" result={asking ? undefined : start.data} />
       {start.isError && <span className="adopt-error">{start.error.message}</span>}
-      <ActionFailedLine errors={[sittingActions.resume.error]} />
+      <ActionFailedLine of={[sittingActions.resume]} />
       {voiceUnread && (
         <ReadFailedBox
           what="The voice could not be read"

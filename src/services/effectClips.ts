@@ -27,6 +27,7 @@ import {
   readResource,
   refuseWrite,
   writeOrRefuse,
+  unread,
 } from './files'
 import {
   choiceRefused,
@@ -242,8 +243,13 @@ export async function uncommitEffect({
       const found: Problem[] = []
       const manifest = await manifestNow(root, effects, found)
       const lock = await lockNow(root, found)
-      if (!manifest) return { ok: false, message: 'The sound effects manifest could not be read.' }
-      if (!lock) return { ok: false, message: 'The sound effects lock could not be read.' }
+      if (!manifest)
+        return {
+          ok: false,
+          message: unread('The sound effects manifest could not be read.', found),
+        }
+      if (!lock)
+        return { ok: false, message: unread('The sound effects lock could not be read.', found) }
       if (!(id in lock)) return { ok: false, message: 'No take is chosen for this effect.' }
       delete lock[id]
       return takeOut({
@@ -280,8 +286,13 @@ export async function acceptEffect({
 }): Promise<CommitResult> {
   try {
     return await choices().run(turn(projectFile), async (): Promise<CommitResult> => {
-      const lock = await lockNow(root, [])
-      if (!lock) return { ok: false, message: 'The sound effects lock could not be read.' }
+      const unreadable: Problem[] = []
+      const lock = await lockNow(root, unreadable)
+      if (!lock)
+        return {
+          ok: false,
+          message: unread('The sound effects lock could not be read.', unreadable),
+        }
       const entry = lock[id]
       if (!entry) return { ok: false, message: 'No take is chosen for this effect.' }
       const changed = effectChangedFields(entry, now)

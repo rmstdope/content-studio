@@ -1,6 +1,6 @@
 /** Every read of the API names the folder or file that cannot be read, and why (as-5ior). */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
-import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { characterFile } from '../services/files'
 import { createContext } from './context'
@@ -276,6 +276,43 @@ describe('a cached file that the whole project reads', () => {
       expect(await response.text()).toContain('could not be read (EACCES)')
     } finally {
       chmodSync(full, 0o644)
+    }
+  })
+})
+
+/** A change, the file it needs, and the status it answers once that file cannot be read (as-xiai). */
+const CHANGES: [string, string, string, unknown][] = [
+  ['tts/act1/music.json', 'POST', '/api/music/tracks/lantern-hall/unchoose', {}],
+  ['tts/act1/images.json', 'POST', '/api/images/silver-stag-inn/choose', { n: 1 }],
+  ['tts/effects.json', 'POST', '/api/effects/door-creak/choose', { file: 'door-creak.1.wav' }],
+  ['content-studio/music/lock.json', 'POST', '/api/music/tracks/lantern-hall/unchoose', {}],
+]
+
+describe('a change that needs a file that cannot be read', () => {
+  const own = sample()
+  afterAll(() => own.server.stop(true))
+
+  it.each(CHANGES)('%s is named, with why, by %s %s', async (file, method, path, body) => {
+    const full = join(own.root, file)
+    const made = !existsSync(full)
+    if (made) {
+      mkdirSync(dirname(full), { recursive: true })
+      writeFileSync(full, '{}')
+    }
+    chmodSync(full, 0o000)
+    try {
+      const response = await fetch(new URL(path, own.server.url), {
+        method,
+        headers: { 'content-type': 'application/json', origin: own.server.url.origin },
+        body: JSON.stringify(body),
+      })
+      expect(response.status).not.toBe(404)
+      const said = await response.text()
+      expect(said).toContain(file)
+      expect(said).toMatch(/EACCES|permission denied/)
+    } finally {
+      chmodSync(full, 0o644)
+      if (made) rmSync(full)
     }
   })
 })

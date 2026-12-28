@@ -282,7 +282,7 @@ export function ScenesPage({
                   saveButton.current?.focus()
                 }}
               />
-              <ActionFailedLine errors={[loudness.error]} />
+              <ActionFailedLine of={[loudness]} />
               <SceneDetail
                 key={scene.id}
                 scene={scene}
