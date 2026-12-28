@@ -2197,6 +2197,55 @@ describe('a fine-tune dropped with D leaves the page at once (as-6lvp)', () => {
     expect(text(host)).toContain('That fine-tune is not on the board.')
   })
 
+  it('says why under the strip it comes back to, not above the picture (as-je02)', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'That fine-tune is not on the board.' })
+    const line = host.querySelector('.fine-strip + .drop-failed')!
+    expect(text(line)).toBe('That fine-tune is not on the board.')
+    expect(line.getAttribute('role')).toBe('alert')
+    expect(text(host.querySelector('.fine-band')!)).not.toContain('not on the board')
+  })
+
+  it('takes the reason away when more are made (as-je02)', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'Not that one.' })
+    await type(host.querySelector('textarea')!, 'Add a dog')
+    await act(async () => button(host, 'Make 4 fine-tunes')!.click())
+    expect(host.querySelector('.drop-failed')).toBeNull()
+  })
+
+  it.each(['Try again', 'Stop'])('takes the reason away on %s (as-je02)', async (press) => {
+    const { host } = await render(() =>
+      view({
+        tunes: [tune(1)],
+        making: [{ n: 4, state: 'making', elapsed: 1, expected: 20, model: 'klein' }],
+        failed: [{ n: 5, message: 'Out of memory.', words: 'x', area: null, model: 'klein' }],
+      }),
+    )
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'Not that one.' })
+    expect(host.querySelector('.drop-failed')).not.toBeNull()
+    const within = press === 'Stop' ? host.querySelector('.patch-make')! : host
+    await act(async () => button(within, press)!.click())
+    await settle()
+    expect(host.querySelector('.drop-failed')).toBeNull()
+  })
+
+  it('says under the strip that the request failed (as-je02)', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await held[0]!.answer(500, { error: { file: 'board.json', cause: 'permission denied' } })
+    expect(text(host.querySelector('.fine-strip + .drop-failed')!)).toContain(
+      'board.json: permission denied',
+    )
+  })
+
   it('comes back with the file and the reason when the studio could not write', async () => {
     const { host } = await render(ready)
     const held = holdDrops()

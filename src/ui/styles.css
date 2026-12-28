@@ -7027,6 +7027,20 @@ button.cue-chip[aria-expanded='true'] {
   font-size: inherit;
 }
 
+/* Why a take could not be deleted, under the strip it comes back to; while the strip reaches below
+   the window the line stays at the window's foot, in view from the picture too (as-je02). */
+.drop-failed {
+  position: sticky;
+  bottom: 8px;
+  z-index: 5;
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+
 /* ===== Sound effects ===== */
 
 .match-missing {

@@ -3,7 +3,7 @@ import { refusal } from '../../imagesText'
 import { StudioStopped, useClearedByNextAction } from '../../studioStopped'
 
 /** Why a drop did not go through: the studio's answer saying no, or the request that failed. */
-type FailedDrop = { problem: string | null; error: Error | null }
+export type FailedDrop = { problem: string | null; error: Error | null }
 
 /** What a refused drop says: its own sentence, else the file that stopped it and why. */
 function whyRefused(answer: unknown): string | null {

@@ -4,6 +4,7 @@ import { fieldOwnsKeys, useDocumentKeys, usePendingFocus } from './useWorkbenchK
 import { useImageBusy } from './ImageBusy'
 import { WholeMarkLink } from './WholeMarkLink'
 import { useDropAtOnce } from './useDropAtOnce'
+import { DropFailedLine } from './DropFailedLine'
 import { useWorkbenchMark } from './useWorkbenchMark'
 import { wholeKeyText } from '../../wholeMark'
 import { useAfterSaved } from '../../useAfterSaved'
@@ -465,8 +466,9 @@ export function PatchWorkbench({
     // The link goes once the whole picture is marked: focus moves to the next control.
     onLinkGone: () => focusOn('marked', true),
   })
-  const problem = refusal(make.data) ?? refusal(choose.data) ?? dropping.failure?.problem
-  const error = make.error ?? choose.error ?? dropping.failure?.error ?? stop.error
+  // Why a drop failed stands under the strip the take comes back to (as-je02).
+  const problem = refusal(make.data) ?? refusal(choose.data)
+  const error = make.error ?? choose.error ?? stop.error
   // Un-choose answers beside its own button, and only while the chosen take is the one shown.
   const shownChosen = !!shown && shown.n === chosenN
   const unchooseProblem = shownChosen
@@ -862,7 +864,10 @@ export function PatchWorkbench({
                   view.models[f.model] !== 'whole' && modelMissingWhy(editModel(f.model).name),
                   make.isPending && WAIT_FOR_CHANGE,
                 )}
-                onClick={() => make.mutate({ retry: f.n })}
+                onClick={() => {
+                  dropping.clear()
+                  make.mutate({ retry: f.n })
+                }}
               >
                 Try again
               </button>
@@ -904,6 +909,7 @@ export function PatchWorkbench({
                 // The button is off while takes are made, and the browser drops focus from it; focus
                 // goes to the take looked at in the grid, so ← and → keep stepping it.
                 focusOn(lookingAt ?? 'heading', true)
+                dropping.clear()
                 afterWordsSaved(() => make.mutate({ count, area: marked, model: used }))
               }}
             >
@@ -914,7 +920,10 @@ export function PatchWorkbench({
                 type="button"
                 className="btn btn-ghost"
                 {...off(stop.isPending && WAIT_FOR_CHANGE)}
-                onClick={() => stop.mutate(undefined, { onSuccess: () => setLandOnMake(true) })}
+                onClick={() => {
+                  dropping.clear()
+                  stop.mutate(undefined, { onSuccess: () => setLandOnMake(true) })
+                }}
               >
                 Stop
               </button>
@@ -1024,6 +1033,7 @@ export function PatchWorkbench({
           </>
         )}
       </div>
+      <DropFailedLine failure={dropping.failure} />
     </div>
   )
 }
