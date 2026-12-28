@@ -4,16 +4,17 @@
  */
 import { dirname, relative } from 'node:path'
 import { resolveInRoot } from '../core/paths'
-import { assertReadable, UNREAD, unreadReason } from '../services/files'
+import { assertReadable } from '../services/files'
 import { readFailure } from '../services/opening'
 import { openProject } from '../services/workspace'
 import { partPathFor, type Problem, type Project } from '../core/project'
+import { isUnreadMessage } from '../core/failure'
 
 /** The first problem anywhere in `value` that says a file may not be read, or null. */
 function unreadableIn(value: unknown): Problem | null {
   if (!value || typeof value !== 'object') return null
   const { file, message } = value as Partial<Problem>
-  if (typeof file === 'string' && typeof message === 'string' && message.startsWith(UNREAD)) {
+  if (typeof file === 'string' && typeof message === 'string' && isUnreadMessage(message)) {
     return value as Problem
   }
   for (const inner of Object.values(value)) {
@@ -97,6 +98,6 @@ export async function nameUnreadable(
   if (body?.ok !== false || body.message !== undefined) return response
   const found = unreadableIn(body.problems)
   if (!found) return response
-  const message = `${inProject(projectFile, found.file)}: ${unreadReason(found.message)}.`
+  const message = `${inProject(projectFile, found.file)}: ${found.message}.`
   return Response.json({ ...body, message }, { status: 409 })
 }

@@ -3,6 +3,7 @@ import { MAX_FILES } from '../core/cloneVoice'
 import type { FishFactory } from './auditions'
 import { FishError, NO_KEY, type CreateVoiceRequest } from './fish'
 import { knownCharacter, openProject, type ProjectFailure } from './workspace'
+import { errorText } from '../core/failure'
 
 /** The voice made, or why it was not. Null for an unknown character. */
 export type CloneResult =
@@ -48,7 +49,7 @@ export async function cloneVoice(
     return {
       ok: false,
       reason: 'failed',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorText(error),
     }
   }
 }

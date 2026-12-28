@@ -4,6 +4,7 @@ import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR } from '../core/project'
 import { assertFolderReadable, assertReadable, readResource } from './files'
 import { pngSize } from './png'
+import { isDenied } from '../core/failure'
 
 /** Where an image's takes are cached, one folder per image, `<n>.png` the model's picture and `<n>.game.png` the game's version. */
 export const IMAGE_TAKES_DIR = `${CACHE_DIR}/image-takes`
@@ -59,7 +60,7 @@ export async function picturesUnreadable(root: string, id: string, take?: number
     return false
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException
-    return code === 'EACCES' || code === 'EPERM'
+    return isDenied(code)
   }
 }
 

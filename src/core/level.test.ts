@@ -75,3 +75,14 @@ describe('lineFailure', () => {
     )
   })
 })
+
+describe('lineFailure, a clip there is no permission for', () => {
+  it('says permission denied, and no code or path', () => {
+    const error = Object.assign(new Error("EACCES: permission denied, open '/p/a.mp3'"), {
+      code: 'EACCES',
+    })
+    expect(lineFailure('k100', error)).toBe(
+      'Line k100: the clip could not be read: permission denied.',
+    )
+  })
+})

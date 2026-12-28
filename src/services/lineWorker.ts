@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { killGroup, stopWithStudio } from './stopWithStudio'
+import { errorText } from '../core/failure'
 
 /**
  * The studio's own worker folder, where every worker runs: what a worker writes beside itself
@@ -162,7 +163,7 @@ export function createLineWorker({
         try {
           worker = start()
         } catch (error) {
-          const why = error instanceof Error ? error.message : String(error)
+          const why = errorText(error)
           return Promise.reject(new Error(couldNotStart(why)))
         }
       }

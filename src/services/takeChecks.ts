@@ -1,5 +1,6 @@
 import { GPU, gpuQueue, holdGpu } from './gpu'
 import type { Serial } from './serial'
+import { errorText } from '../core/failure'
 
 /** Where a take's check stands while it has no result stored. */
 export type CheckStanding = 'waiting' | 'checking' | { failed: string }
@@ -81,7 +82,7 @@ export function createTakeChecks<Source, Result>({
   }
 
   function fail(key: string, error: unknown): void {
-    standings.set(key, { failed: error instanceof Error ? error.message : String(error) })
+    standings.set(key, { failed: errorText(error) })
   }
 
   /**

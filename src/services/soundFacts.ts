@@ -1,6 +1,7 @@
 import { measureSound } from './audio'
 import { transcribeWav } from './narration'
 import type { Transcriber } from './transcriber'
+import { errorText } from '../core/failure'
 
 /** What can be told of a sound without hearing it. `heard` is the words, or why there are none. */
 export interface SoundFacts {
@@ -35,7 +36,7 @@ export async function soundFacts(
       .join(' ')
     return { seconds, lufs, heard: text }
   } catch (error) {
-    const why = error instanceof Error ? error.message : String(error)
+    const why = errorText(error)
     return { seconds, lufs, heard: { off: `Whisper could not listen: ${why}` } }
   }
 }

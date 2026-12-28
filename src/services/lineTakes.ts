@@ -35,6 +35,7 @@ import type { VoiceCheck } from './voiceCheck'
 import { DEFAULT_ELEVEN_MODEL } from '../core/elevenSpeech'
 import { providerOf } from '../core/voices'
 import { openProject, readPart, type PartRead, type ProjectFailure } from './workspace'
+import { errorText } from '../core/failure'
 
 /** The ElevenLabs budget of a take given none: nothing may be spent. */
 const NO_CREDITS = createBudget({ model: DEFAULT_ELEVEN_MODEL, dollars: 0 })
@@ -162,7 +163,7 @@ export async function takeLine(
   try {
     checked = await checkTake(checker, spoken.clip, line, read.input.cast, narration, read.ears)
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorText(error)
     return { ok: false, reason: 'transcribe', message }
   }
   const take: LineTake = {

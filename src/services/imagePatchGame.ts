@@ -24,6 +24,7 @@ import { decodePng, encodeTransparentPng, pngSize, readablePng } from './png'
 import { enlargeFor, type Upscaler } from './upscaler'
 import { trimOfBoardTake } from './wornTrim'
 import type { ProjectFailure } from './workspace'
+import { errorText } from '../core/failure'
 
 /** The folder of a patch's takes: the studio's cache, never committed and never read by the game. */
 export const patchFolder = (image: string, patch: string) =>
@@ -192,7 +193,7 @@ export async function makePatchGame(
     }
     return encodeTransparentPng(gamePatch(take, patchPixels, look, size, sources))
   } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) }
+    return { error: errorText(error) }
   }
 }
 

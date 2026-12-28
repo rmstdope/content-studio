@@ -31,6 +31,7 @@ import {
   readPart,
   type ProjectFailure,
 } from './workspace'
+import { errorText } from '../core/failure'
 
 /** The description to start the design box with, or why it cannot be read. Null for an unknown character. */
 export async function designsFor(
@@ -405,8 +406,4 @@ export async function castDesign(
     }
     return cast
   })
-}
-
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

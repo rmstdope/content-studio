@@ -31,6 +31,7 @@ import { auditionIn, castProblems, elevenPageTake, phrasePath, recordedTakes } f
 import { createSerial } from './serial'
 import { searchVoices } from './voiceSearch'
 import { loadWorkspace, openProject, type ProjectFailure } from './workspace'
+import { errorText } from '../core/failure'
 
 /** How many candidates an audition search returns at most. */
 export const CANDIDATE_LIMIT = 24
@@ -164,7 +165,7 @@ export async function findCandidates(
     return {
       ok: false,
       reason: 'fish',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorText(error),
     }
   }
 }
@@ -288,7 +289,7 @@ export async function characterVoice(
   try {
     return { ...answer, take, voice: await fish.getVoice(id) }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorText(error)
     return { ...answer, take, lookup: { reason: 'fish' as const, message } }
   }
 }
@@ -310,7 +311,7 @@ export async function elevenVoiceFor(
   try {
     return { ok: true, voice: await eleven.voice(providerId(id)) }
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorText(error)
     return { ok: false, reason: 'elevenlabs', message }
   }
 }

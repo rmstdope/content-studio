@@ -7,6 +7,7 @@ import { pyFixed } from '../core/pyformat'
 import { cleanupFilter, CLEANUP, noiseFirstFile, quietestStretch } from '../core/cleanup'
 import { readWav } from '../core/wav'
 import { writeFailure } from './files'
+import { errorText } from '../core/failure'
 
 /** How clips are encoded (the project's `output`). */
 export interface EncodeOptions {
@@ -249,7 +250,7 @@ export async function measureSound(
     // ffmpeg's log is three lines with a memory address: say it in a few plain words.
     if (error instanceof UnreadableClip) throw new Error('the file is not audio ffmpeg can read')
     // The temporary file is gone by the time anyone reads this: do not name it.
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorText(error)
     throw new Error(message.replaceAll(file, 'the sound'))
   } finally {
     await rm(file, { force: true }).catch(() => {})

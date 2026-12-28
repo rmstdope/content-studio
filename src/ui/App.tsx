@@ -26,6 +26,7 @@ import { SpendingView } from './features/spending/SpendingView'
 import { SettingsView } from './features/settings/SettingsView'
 import { SetupView } from './features/setup/SetupView'
 import { useRoute } from './route'
+import { isUnreadMessage } from '../core/failure'
 
 /** The studio: loads the project and shows the page for the current route. */
 export function App() {
@@ -77,8 +78,7 @@ export function App() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {/* A file that may not be read may already be what the screen says. */}
           {!(
-            unreadFile === result.file &&
-            result.problems.some((p) => p.message.startsWith('could not be read'))
+            unreadFile === result.file && result.problems.some((p) => isUnreadMessage(p.message))
           ) && unread}
           <Problems title="The project file needs fixing" problems={result.problems} fatal />
           <span className="muted">

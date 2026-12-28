@@ -6,6 +6,7 @@ import type { Voice } from '../core/voiceSearch'
 import type { Project } from '../core/project'
 import { elevenVoice } from '../core/voices'
 import { elevenLabsApiKey } from './env'
+import { errorText } from '../core/failure'
 
 /** What the studio needs from ElevenLabs. Behind an interface, so tests use a fake. */
 export interface ElevenLabsClient {
@@ -449,7 +450,7 @@ export async function accountOf(client: ElevenLabsClient): Promise<ElevenAnswer>
     return {
       ok: false,
       reason: 'elevenlabs',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorText(error),
     }
   }
 }

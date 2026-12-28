@@ -7,6 +7,7 @@ import { refusalSentence, writeOrRefuse, writeTogether, WriteRefused } from './f
 import { asNamed } from './jpeg'
 import { mayTouch, shaAt, shaOf, staysInside } from './placeDisk'
 import { IMAGES_LOCK_FILE } from '../core/project'
+import { errorText } from '../core/failure'
 
 /** Why a file is not written into a folder that leads out of the project. */
 export const OUTSIDE_REASON = "the folder leads outside the game's own folder"
@@ -134,7 +135,7 @@ export async function movePictures(
       } else delete manifest[move.id]
     }
   } catch (error) {
-    const sentence = refusalSentence(error) ?? (error as Error).message
+    const sentence = refusalSentence(error) ?? errorText(error)
     return { ok: false, message: `${sentence}. Nothing was changed.` }
   }
   forgetWrittenOver(

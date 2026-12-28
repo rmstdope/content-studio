@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { parseArgs } from 'node:util'
 import { dirname, resolve } from 'node:path'
+import { errorText } from '../src/core/failure'
 import { PROJECT_FILE } from '../src/core/project'
 import { startServer } from '../src/server/index'
 import { localWorkers } from '../src/server/localWorkers'
@@ -70,7 +71,7 @@ forgetLoadedKeys(process.cwd(), projectFile)
 // Only for a project file that opens: a refused one (an older format) gets nothing written.
 if ((await openProject(projectFile)).ok) {
   await ensureStudioFolder(dirname(projectFile)).catch((error: unknown) => {
-    const why = error instanceof WriteRefused ? error.reason : (error as Error).message
+    const why = error instanceof WriteRefused ? error.reason : errorText(error)
     console.warn(`Note: could not write content-studio/.gitignore (${why}).`)
   })
 }

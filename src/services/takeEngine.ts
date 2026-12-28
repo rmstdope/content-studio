@@ -4,6 +4,7 @@ import { resolveInRoot } from '../core/paths'
 import { refusalAnswer, WriteRefused, writeOrRefuse } from './files'
 import type { Serial } from './serial'
 import type { ProjectFailure } from './workspace'
+import { errorText } from '../core/failure'
 
 /** A take being made or waiting, or one that failed, until it is made. */
 export interface TakeEntry {
@@ -93,7 +94,7 @@ export interface TakeRead<E, B, X> {
 
 /** A failure as a sentence for the page. */
 export function describeFailure(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error)
+  const text = errorText(error)
   return /[.!?]$/.test(text) ? text : `${text}.`
 }
 
