@@ -1975,7 +1975,8 @@ begin with) or "Same layout". The choice is part of the pick, so it lasts as lon
 and Remove drops it. `POST …/takes` takes it as `same` (`character-or-thing`, also when left out, or
 `layout`, which is refused without `like`). For the layout, klein is not given the picture: it is
 started from it (`mflux-generate-flux2 --image <picture> 0.26`, the model's own 4 steps; §12, item 13),
-told the image's prompt alone, so it needs no edit command. The take records `layout: true` in its
+told the image's prompt alone, so it needs no edit command. An mflux too old for `--image` fails the take
+with its own error, as one too old for a model's command does. The take records `layout: true` in its
 `like`, says "like Patches, same layout" while it waits, is made or has failed, and Try again keeps
 the failed take's way. The whole prompt then names the picture it starts from, while the image has one.
 

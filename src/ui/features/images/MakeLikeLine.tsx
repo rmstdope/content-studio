@@ -74,14 +74,14 @@ export function MakeLikeLine({ row, copyGroups }: { row: ImageRow; copyGroups: C
 
 /** The whole prompt the model gets, with what is said of the picked image while one is picked. */
 export function WholePrompt({ row }: { row: ImageRow }) {
-  const { pick, like } = useMakeLike(row.id)
+  const { pick, like, error } = useMakeLike(row.id)
   return (
     <details className="images-whole">
       <summary>The whole prompt the model gets</summary>
       <pre className="images-ro mono">
         {pick && !pick.layout ? promptWithLikePicture(row.prompt) : row.prompt}
       </pre>
-      {pick?.layout && like?.state === 'ready' && (
+      {pick?.layout && !error && like?.state === 'ready' && (
         <span className="faint small">{startsFromText(like.title, like.take!)}</span>
       )}
     </details>

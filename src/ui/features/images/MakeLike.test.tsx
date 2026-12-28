@@ -379,6 +379,21 @@ describe('the two ways a take can look like the picked image (as-6qpr.3)', () =>
     expect(page.text()).not.toContain('It starts from the picture')
   })
 
+  it('names no picture to start from while the picked image cannot be read', async () => {
+    const page = await show({
+      like: {
+        ok: false,
+        file: 'content-studio/images/lock.json',
+        problems: [{ message: 'permission denied' }],
+      },
+    })
+    await page.pick()
+    await act(async () => choices(page)[1]!.click())
+    await page.settle()
+    expect(page.text()).toContain('Patches could not be read')
+    expect(page.text()).not.toContain('It starts from the picture')
+  })
+
   it('is off with the rest of the line while takes are made', async () => {
     const page = await show()
     await page.pick()
