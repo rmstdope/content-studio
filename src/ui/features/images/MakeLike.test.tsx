@@ -475,7 +475,7 @@ describe('the two ways a take can look like the picked image (as-6qpr.3)', () =>
     expect(thumbs).toContain('Take 3like Patches, same layout')
     expect(thumbs).toContain('Take 4like Patches, same layout')
     expect(page.container.querySelector('[data-side="right"] .take-row')!.textContent).toContain(
-      '· likePatches · Take 5, same layout · an earlier take of it',
+      '· like Patches · Take 5, same layout · an earlier take of it',
     )
   })
 })
@@ -511,8 +511,8 @@ describe('what a take says of the image it was made to look like', () => {
     ])
     const side = (name: string) =>
       page.container.querySelector(`[data-side="${name}"] .take-row`)!.textContent
-    expect(side('left')).toContain('· likePatches · Take 5 · an earlier take of it')
-    expect(side('right')).toContain('· likePatches · Take 5')
+    expect(side('left')).toContain('· like Patches · Take 5 · an earlier take of it')
+    expect(side('right')).toContain('· like Patches · Take 5')
     expect(side('right')).not.toContain('earlier take')
   })
 
