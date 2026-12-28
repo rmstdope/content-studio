@@ -23,6 +23,8 @@ import type { ProjectFailure } from '../../services/workspace'
 import type { MotionRendererAnswer } from '../../core/motion'
 import { loadMotionModule, type MotionModule } from '../motionModule'
 import { useBatch, useMakeAllRequest, useStopAllRequest, type MakeAllMedium } from './batchHooks'
+import type { z } from 'zod'
+import type { CopyImageBody } from '../../core/imageCopy'
 import { fetchStudio, getJson, useRefreshRun, useStudioMutation, ReadFailed } from './core'
 import { takesPoll, useTakeAction, type TakeMedium } from './takeHooks'
 
@@ -856,15 +858,39 @@ export function useMoveImages(listId: string) {
   })
 }
 
+/** A take picture's own size and the colour of its edges, for the copy window's preview. */
+export interface TakeMeasure {
+  width: number
+  height: number
+  edge: string
+}
+
+/** The measure of the picture of take `n` of `image`; null when the picture is gone. Asked only with an image. */
+export function useTakeMeasure(image: { id: string; take: number } | null) {
+  return useQuery({
+    queryKey: ['image-take-measure', image?.id, image?.take],
+    enabled: image !== null,
+    retry: false,
+    queryFn: async () => {
+      const response = await fetchStudio(
+        `/api/images/${encodeURIComponent(image!.id)}/takes/${image!.take}/measure`,
+      )
+      if (response.status === 404) return null
+      if (!response.ok) throw new Error(`reading the picture answered ${response.status}`)
+      return (await response.json()) as TakeMeasure
+    },
+  })
+}
+
 /** Copies another image's chosen picture into this image as its next take (the answer says which). */
 export function useCopyImage(imageId: string) {
   const client = useQueryClient()
   return useStudioMutation({
-    mutationFn: async (from: string) => {
+    mutationFn: async (body: z.infer<typeof CopyImageBody>) => {
       const response = await fetchStudio(`/api/images/${encodeURIComponent(imageId)}/copy`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ from }),
+        body: JSON.stringify(body),
       })
       if (!response.ok && response.status !== 409) {
         throw new Error(`copying the picture answered ${response.status}`)

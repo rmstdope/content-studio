@@ -5274,15 +5274,199 @@ button.cue-chip[aria-expanded='true'] {
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.copy-cropped {
-  color: var(--warn);
-}
 .copy-foot {
   align-items: center;
   margin-top: 8px;
 }
 .modal-back:has(.copy-modal) {
   padding: 16px;
+}
+/* The copy window: the pictures on the left, how the picked one will look on the right. */
+.copy-modal.with-side {
+  max-width: 1080px;
+  container: copy / inline-size;
+}
+.copy-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 20px;
+  flex: 1 1 auto;
+  height: 520px;
+  min-height: 0;
+}
+.copy-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.copy-cols .copy-grid {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+.copy-fit {
+  min-width: 0;
+  overflow-y: auto;
+}
+.copy-fit h4 {
+  margin: 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.copy-fit h4 span {
+  margin-left: 6px;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.copy-stage {
+  --frame-height: 300px;
+  display: grid;
+  place-items: center;
+  height: calc(var(--frame-height) + 60px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.copy-stage.grab {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.copy-stage.grab:active {
+  cursor: grabbing;
+}
+.copy-frame {
+  position: relative;
+}
+.copy-frame img {
+  position: absolute;
+  max-width: none;
+}
+.copy-ghost {
+  opacity: 0.28;
+}
+.copy-in {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.copy-rim {
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--text);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.copy-frame.empty:empty,
+.copy-none {
+  border: 1px dashed var(--line-strong);
+}
+.copy-none {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  color: var(--muted);
+  text-align: center;
+}
+.copy-ways {
+  display: inline-flex;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+}
+.copy-ways button {
+  padding: 7px 14px;
+  border: 0;
+  background: none;
+  color: var(--text-soft);
+  font: inherit;
+  cursor: pointer;
+}
+.copy-ways button + button {
+  border-left: 1px solid var(--line-strong);
+}
+.copy-ways button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--accent);
+  font-weight: 600;
+}
+.copy-ways button:focus-visible {
+  outline-offset: -2px;
+}
+.copy-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 58px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.copy-line {
+  flex: 1 1 100%;
+}
+.copy-ctl label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+.copy-ctl input[type='range'] {
+  width: 190px;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.copy-ctl input[type='color'] {
+  width: 34px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: none;
+}
+.copy-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Stacked: how it will look sits above the pictures, once one is picked. */
+@container copy (max-width: 690px) {
+  .copy-cols {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+  }
+  .copy-left {
+    flex: none;
+  }
+  .copy-cols .copy-body {
+    flex: none;
+    overflow: visible;
+  }
+  .copy-fit {
+    flex: none;
+    order: -1;
+    overflow: visible;
+  }
+  .copy-cols.nothing-picked .copy-fit {
+    display: none;
+  }
+  .copy-stage {
+    --frame-height: 230px;
+  }
 }
 
 /* An image's patches */

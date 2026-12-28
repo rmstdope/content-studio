@@ -27,11 +27,13 @@ import {
   NO_OTHER_PICTURE,
   copiedLine,
   copyFailure,
+  copyFitBody,
   copyRefusal,
   copyingLine,
   type CopyGroup,
   type CopySource,
 } from '../../../core/imageCopy'
+import type { CopyFit } from '../../../core/imageFit'
 import { forTakesText } from '../../../core/takeTimes'
 import { isJpegPicture, type ImageRow } from '../../../core/images'
 import {
@@ -477,12 +479,12 @@ export function TakesSection({
   }
 
   /** Copies another image's picture: the window closes, the copy is the take on the right, focus goes to it. */
-  const onCopy = (source: CopySource) => {
+  const onCopy = (source: CopySource, fit: CopyFit) => {
     setCopyOpen(false)
     if (put) return
     beforeChange()
     setCopyNote({ kind: 'copying', title: source.title })
-    copy.mutate(source.id, {
+    copy.mutate(copyFitBody(source.id, fit), {
       onSuccess: (answer) => {
         if (answer.ok) {
           setCopyNote({ kind: 'done', title: source.title, n: answer.n })
@@ -880,6 +882,7 @@ export function TakesSection({
       {copyOpen && (
         <CopyImageDialog
           title={row.title}
+          size={row}
           groups={copyGroups}
           onCopy={onCopy}
           onClose={() => {

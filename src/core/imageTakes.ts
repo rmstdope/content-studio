@@ -78,6 +78,8 @@ export const BoardTakeSchema = z.object({
     })
     .nullable()
     .optional(),
+  /** The picture has the borders of a copy's Whole picture, or comes from a take that had them. */
+  bordered: z.literal(true).optional(),
   /** The person pressed Keep the edges: the game gets the take with its rim. */
   edges: z.literal('kept').optional(),
   /** It has been shown on the right once; a take that has not shows "new". */

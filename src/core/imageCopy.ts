@@ -1,9 +1,70 @@
 import type { Chosen } from './lockRead'
 import { z } from 'zod'
+import { MAX_CLOSER, START_FIT, type CopyFit, type FitWay } from './imageFit'
 import { isCropped } from './imagePixels'
 
-/** The body of copying another image's picture as a take: the image to copy from. */
-export const CopyImageBody = z.object({ from: z.string().min(1) }).strict()
+const share = (name: string) =>
+  z
+    .number()
+    .min(0, `${name} must be between 0 and 1.`)
+    .max(1, `${name} must be between 0 and 1.`)
+    .optional()
+
+const closerRange = `closer must be between 1 and ${MAX_CLOSER}.`
+
+/**
+ * The body of copying another image's picture as a take: the image to copy from, and how its
+ * picture is fitted to this one. What is left out is as the copy window starts.
+ */
+export const CopyImageBody = z
+  .object({
+    from: z.string().min(1),
+    way: z
+      .enum(['crop', 'whole', 'stretch'], { error: 'way must be crop, whole or stretch.' })
+      .optional()
+      .meta({
+        description:
+          'crop fills this image’s shape (the start), whole shows all of the picture with borders, stretch pulls it to the shape',
+      }),
+    x: share('x').meta({ description: 'crop only: the part kept, 0 left, 0.5 middle, 1 right' }),
+    y: share('y').meta({ description: 'crop only: the part kept, 0 top, 0.5 middle, 1 bottom' }),
+    closer: z
+      .number()
+      .min(1, closerRange)
+      .max(MAX_CLOSER, closerRange)
+      .optional()
+      .meta({ description: `crop only: how much closer in, 1 to ${MAX_CLOSER}` }),
+    colour: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/, 'colour must be written #rrggbb.')
+      .optional()
+      .meta({ description: 'whole only: the borders, else the colour of the picture’s edges' }),
+  })
+  .strict()
+  .superRefine((body, context) => {
+    const way = body.way ?? START_FIT.way
+    if (way !== 'crop' && [body.x, body.y, body.closer].some((v) => v !== undefined))
+      context.addIssue({ code: 'custom', message: 'x, y and closer go with way crop only.' })
+    if (way !== 'whole' && body.colour !== undefined)
+      context.addIssue({ code: 'custom', message: 'colour goes with way whole only.' })
+  })
+
+/** The fit a copy's body asks for. */
+export function fitOfBody({ from: _, ...fit }: z.infer<typeof CopyImageBody>): CopyFit {
+  return { ...START_FIT, ...fit }
+}
+
+/** The body that asks for `fit`: only what its way uses, and nothing that is as the window starts. */
+export function copyFitBody(from: string, fit: CopyFit): z.infer<typeof CopyImageBody> {
+  const differs = <K extends 'way' | 'x' | 'y' | 'closer'>(key: K) =>
+    fit[key] !== START_FIT[key] && { [key]: fit[key] }
+  return {
+    from,
+    ...differs('way'),
+    ...(fit.way === 'crop' && { ...differs('x'), ...differs('y'), ...differs('closer') }),
+    ...(fit.way === 'whole' && fit.colour !== undefined && { colour: fit.colour }),
+  }
+}
 
 /** What `copySources` needs of an image row. */
 export interface CopySourceRow {
@@ -23,9 +84,9 @@ export interface CopySource {
   take: number
   /** The listed size, "W × H". */
   size: string
-  /** Its shape is not this image's, so the copy is cropped to fit. */
+  /** Its shape is not this image's. */
   cropped: boolean
-  /** Its shape is this image's but its size is not, so the copy is scaled to fit. */
+  /** Its shape is this image's but its size is not. */
   scaled: boolean
   /** It is of a list of no act: its take is chosen, not in the game. */
   ownList?: true
@@ -93,11 +154,53 @@ export const copyWindowTitle = (image: string) => `Copy another image into ${ima
 export const copyFooter = (source: string, take: number) =>
   `${source} · Take ${take} — its picture only. Its patches and named areas stay with it.`
 
-/** The line under a cell for another size. */
-export const croppedLine = (size: string) => `${size} · will be cropped to fit`
+/** The line under a cell of another shape. */
+export const otherShapeLine = (size: string) => `${size} · another shape`
 
-/** The line under a cell for the same shape in another size. */
-export const scaledLine = (size: string) => `${size} · will be scaled to fit`
+/** The heading of the window's right side. */
+export const HOW_IT_WILL_LOOK = 'How it will look'
+
+/** The right side with nothing picked. */
+export const PICK_TO_SEE = 'Pick an image to see how it will look here.'
+
+/** The right side when the picked picture's file is not there. */
+export const PICTURE_GONE = 'This picture is gone from this computer, so it cannot be copied.'
+
+/** The three ways, as the row names them. */
+export const WAY_NAMES: Record<FitWay, string> = {
+  crop: 'Crop to fill',
+  whole: 'Whole picture',
+  stretch: 'Stretch',
+}
+
+/** The line under Crop to fill: `still` with a picture of this shape and nothing to drag. */
+export const cropLine = (still: boolean) =>
+  still
+    ? 'The same shape as this image, so nothing is cut off. Go closer in to keep only a part.'
+    : 'Drag the picture to choose the part that is kept.'
+
+/** The line under Whole picture. */
+export const wholeLine = (same: boolean) =>
+  same ? 'The same shape as this image, so there are no borders.' : 'Nothing is cut off.'
+
+/** The line under Stretch: what the picture looks in this shape; null for the same shape. */
+export const stretchLine = (looks: 'wider' | 'narrower' | null) =>
+  looks === null
+    ? 'The same shape as this image, so nothing changes.'
+    : `Nothing is cut off, but everything in it looks ${looks} than it is.`
+
+/** The slider and its value. */
+export const CLOSER_IN = 'Closer in'
+export const closerValue = (closer: number) => `${closer.toFixed(1)} ×`
+
+/** The link that moves a moved picture back. */
+export const BACK_TO_MIDDLE = 'Back to the middle'
+
+/** The borders' label, what their colour is, and the link back to the edge colour. */
+export const BORDERS = 'Borders'
+export const EDGE_COLOUR_WORDS = "the colour of the picture's edges"
+export const OWN_COLOUR_WORDS = 'your own colour'
+export const BACK_TO_EDGE_COLOUR = 'Back to the edge colour'
 
 /** The green line after a copy. */
 export const copiedLine = (source: string, n: number) =>

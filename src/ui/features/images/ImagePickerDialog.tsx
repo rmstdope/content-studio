@@ -8,7 +8,7 @@ import { off } from '../../off'
  * A window that picks one image of the game: a search line over a grid of pictures in groups.
  * Picking a cell enables the confirm button; double click or Enter on a picked cell uses it too.
  * Esc, Cancel, ✕ and the backdrop close it with nothing changed. It owns only the search and the
- * pick.
+ * pick. `side` puts a right half beside the pictures.
  */
 export function ImagePickerDialog({
   title,
@@ -20,6 +20,9 @@ export function ImagePickerDialog({
   subline,
   footer,
   confirm,
+  blocked = null,
+  onPick,
+  side,
   onUse,
   onClose,
 }: {
@@ -38,6 +41,12 @@ export function ImagePickerDialog({
   /** The foot's left side once an image is picked. */
   footer: (image: CopySource) => string
   confirm: string
+  /** Why the confirm button is off although an image is picked; null when it is not. */
+  blocked?: string | null
+  /** Told of every pick, and of a pick that is gone (null). */
+  onPick?: (image: CopySource | null) => void
+  /** A right half beside the pictures, shown for the pick; with one the window is wider. */
+  side?: (picked: CopySource | null) => ReactNode
   onUse: (image: CopySource) => void
   onClose: () => void
 }) {
@@ -56,8 +65,13 @@ export function ImagePickerDialog({
   useEffect(() => search.current?.focus(), [])
   // A pick that left the list (the list was refreshed underneath) is forgotten.
   useEffect(() => {
-    if (picked && !source) setPicked(null)
-  }, [picked, source])
+    if (picked && !source) pick(null)
+  })
+
+  function pick(image: CopySource | null) {
+    setPicked(image?.id ?? null)
+    onPick?.(image)
+  }
 
   const cells = () => [...(root.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])]
 
@@ -70,7 +84,7 @@ export function ImagePickerDialog({
       event.preventDefault()
       const cell = everything.find((i) => i.id === target.dataset.image)
       if (cell && cell.id === picked) onUse(cell)
-      else if (cell) setPicked(cell.id)
+      else if (cell) pick(cell)
       return
     }
     const arrows = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']
@@ -93,11 +107,60 @@ export function ImagePickerDialog({
     stops[Math.max(0, Math.min(stops.length - 1, at + (forward ? 1 : -1)))]?.focus()
   }
 
+  const pictures = (
+    <>
+      <input
+        ref={search}
+        className="filter"
+        placeholder="Find an image…"
+        aria-label="Find an image…"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      <div className="modal-list copy-body" role="listbox" aria-label={listLabel}>
+        {empty ? (
+          <div className="faint small modal-note">{emptyText}</div>
+        ) : shown.length === 0 ? (
+          <div className="faint small modal-note">{noMatch(query)}</div>
+        ) : (
+          shown.map((group) => (
+            <div className="group" key={group.id}>
+              <div className="label">{group.title}</div>
+              <div className="copy-grid">
+                {group.images.map((image) => (
+                  <button
+                    tabIndex={tabStop === image.id ? 0 : -1}
+                    key={image.id}
+                    type="button"
+                    role="option"
+                    className={`copy-cell${picked === image.id ? ' sel' : ''}`}
+                    data-image={image.id}
+                    aria-selected={picked === image.id}
+                    title={image.title}
+                    onClick={() => pick(image)}
+                    onDoubleClick={() => onUse(image)}
+                  >
+                    <img
+                      src={`/api/images/${encodeURIComponent(image.id)}/takes/${image.take}`}
+                      alt=""
+                    />
+                    <span className="copy-title">{image.title}</span>
+                    {subline(image)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </>
+  )
+
   return (
     <Overlay>
       <div className="modal-back" onMouseDown={keepFocusOnBackdrop(onClose)}>
         <div
-          className="modal copy-modal"
+          className={`modal copy-modal${side ? ' with-side' : ''}`}
           role="dialog"
           aria-modal="true"
           aria-labelledby="image-picker-title"
@@ -110,50 +173,14 @@ export function ImagePickerDialog({
               ✕
             </button>
           </div>
-          <input
-            ref={search}
-            className="filter"
-            placeholder="Find an image…"
-            aria-label="Find an image…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <div className="modal-list copy-body" role="listbox" aria-label={listLabel}>
-            {empty ? (
-              <div className="faint small modal-note">{emptyText}</div>
-            ) : shown.length === 0 ? (
-              <div className="faint small modal-note">{noMatch(query)}</div>
-            ) : (
-              shown.map((group) => (
-                <div className="group" key={group.id}>
-                  <div className="label">{group.title}</div>
-                  <div className="copy-grid">
-                    {group.images.map((image) => (
-                      <button
-                        tabIndex={tabStop === image.id ? 0 : -1}
-                        key={image.id}
-                        type="button"
-                        role="option"
-                        className={`copy-cell${picked === image.id ? ' sel' : ''}`}
-                        data-image={image.id}
-                        aria-selected={picked === image.id}
-                        title={image.title}
-                        onClick={() => setPicked(image.id)}
-                        onDoubleClick={() => onUse(image)}
-                      >
-                        <img
-                          src={`/api/images/${encodeURIComponent(image.id)}/takes/${image.take}`}
-                          alt=""
-                        />
-                        <span className="copy-title">{image.title}</span>
-                        {subline(image)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+          {side ? (
+            <div className={`copy-cols${source ? '' : ' nothing-picked'}`}>
+              <div className="copy-left">{pictures}</div>
+              {side(source)}
+            </div>
+          ) : (
+            pictures
+          )}
           <div className="modal-actions copy-foot">
             <span className="muted small grow">{source ? footer(source) : ''}</span>
             <button type="button" className="btn btn-ghost" onClick={onClose}>
@@ -162,8 +189,8 @@ export function ImagePickerDialog({
             <button
               type="button"
               className="btn btn-primary"
-              {...off(!source && 'Pick an image first.')}
-              onClick={() => source && onUse(source)}
+              {...off(source ? blocked : 'Pick an image first.')}
+              onClick={() => source && !blocked && onUse(source)}
             >
               {confirm}
             </button>

@@ -28,7 +28,8 @@ import { patchFolder, patchGameOf } from './imagePatchGame'
 import type { EditModelId, ImageModelId } from '../core/imageModels'
 import { ImageToolError, type ImageGenerator, type ImageReady, type ImageRequest } from './images'
 import { createImageHealth } from './imageHealth'
-import { decodePng, pngSize } from './png'
+import { decodePng, encodePng, pngSize } from './png'
+import { START_FIT } from '../core/imageFit'
 import { gameJpeg } from './jpeg'
 import { fakePng } from './imagesFake'
 import { createSerial } from './serial'
@@ -2323,6 +2324,113 @@ describe('copying another image', () => {
     expect(await takes.copyFrom(file, 'inn', 'hall')).toEqual({ ok: true, n: 2 })
   })
 
+  /** The pixels of a take's own picture. */
+  const pictureAt = (root: string, id: string, n: number) =>
+    decodePng(
+      new Uint8Array(readFileSync(join(root, `content-studio/cache/image-takes/${id}/${n}.png`))),
+    )
+  const pixel = (p: { width: number; data: Uint8Array }, x: number, y: number) => [
+    ...p.data.subarray((y * p.width + x) * 4, (y * p.width + x) * 4 + 3),
+  ]
+  /** Writes Hall's chosen picture: `wide` pixels wide and 200 high, red as its left half, blue as its right. */
+  function paintHall(root: string, wide: number) {
+    const data = new Uint8Array(wide * 200 * 4)
+    for (let y = 0; y < 200; y++)
+      for (let x = 0; x < wide; x++)
+        data.set(x < wide / 2 ? [200, 0, 0, 255] : [0, 0, 200, 255], (y * wide + x) * 4)
+    writeFileSync(
+      join(root, 'content-studio/cache/image-takes/hall/2.png'),
+      encodePng({ width: wide, height: 200, data }),
+    )
+  }
+
+  it('crops another shape to fill, keeping the part asked for', async () => {
+    const { takes, file, settled, root } = await withHallChosen()
+    paintHall(root, 640)
+    // Inn is 320 × 200, so 320 of the 640 are kept.
+    expect(await takes.copyFrom(file, 'inn', 'hall')).toEqual({ ok: true, n: 1 })
+    expect(await takes.copyFrom(file, 'inn', 'hall', { ...START_FIT, x: 1 })).toEqual({
+      ok: true,
+      n: 2,
+    })
+    expect(await takes.copyFrom(file, 'inn', 'hall', { ...START_FIT, x: 0, closer: 2 })).toEqual({
+      ok: true,
+      n: 3,
+    })
+    await settled('inn')
+    const middle = pictureAt(root, 'inn', 1)
+    expect([middle.width, middle.height]).toEqual([320, 200])
+    expect(pixel(middle, 0, 0)).toEqual([200, 0, 0])
+    expect(pixel(middle, 319, 0)).toEqual([0, 0, 200])
+    expect(pixel(pictureAt(root, 'inn', 2), 0, 0)).toEqual([0, 0, 200])
+    const closer = pictureAt(root, 'inn', 3)
+    expect([closer.width, closer.height]).toEqual([160, 100])
+    expect(pixel(closer, 159, 99)).toEqual([200, 0, 0])
+  })
+
+  it('shows the whole picture with borders of the colour asked for', async () => {
+    const { takes, file, settled, root } = await withHallChosen()
+    paintHall(root, 640)
+    expect(
+      await takes.copyFrom(file, 'inn', 'hall', { ...START_FIT, way: 'whole', colour: '#ffffff' }),
+    ).toEqual({ ok: true, n: 1 })
+    await settled('inn')
+    const whole = pictureAt(root, 'inn', 1)
+    expect([whole.width, whole.height]).toEqual([640, 400])
+    expect(pixel(whole, 0, 0)).toEqual([255, 255, 255])
+    expect(pixel(whole, 0, 100)).toEqual([200, 0, 0])
+  })
+
+  it('never cuts thin borders off as worn edges, in the copy or a take made from it', async () => {
+    const { takes, file, settled, read, root } = await withHallChosen()
+    // 350 × 200 into 320 × 200: borders thin enough to be taken for a worn rim.
+    paintHall(root, 350)
+    const fit = { ...START_FIT, way: 'whole' as const, colour: '#ffffff' }
+    await takes.copyFrom(file, 'inn', 'hall', fit)
+    await settled('inn')
+    // The same bytes again, from another image that copies the bordered copy.
+    await takes.choose(file, 'inn', 1)
+    await takes.copyFrom(file, 'hall', 'inn')
+    // And a fine-tune of the bordered take.
+    const png = readFileSync(join(root, 'content-studio/cache/image-takes/inn/1.png'))
+    const made = { png: new Uint8Array(png), model: 'm', seed: 9, words: 'Add a cat' }
+    expect(await takes.addTake(file, 'inn', { ...made, from: 1 })).toEqual({ ok: true, n: 2 })
+    takes.release(file, 'inn', 2)
+    await takes.choose(file, 'inn', 2)
+    const view = await settled('inn')
+    if (!view || !('ok' in view) || !view.ok) throw new Error('view')
+    expect(view.takes.map((t) => t.edges)).toEqual([undefined, undefined])
+    const kept = { bordered: true, trim: null }
+    expect(boardOf(read, 'inn').takes[0]).toMatchObject(kept)
+    expect(boardOf(read, 'inn').takes[1]).toMatchObject(kept)
+    expect(boardOf(read, 'hall').takes.at(-1)).toMatchObject(kept)
+  })
+
+  it('stretches the picture to this shape', async () => {
+    const { takes, file, settled, root } = await withHallChosen()
+    paintHall(root, 640)
+    await takes.copyFrom(file, 'inn', 'hall', { ...START_FIT, way: 'stretch' })
+    await settled('inn')
+    const stretched = pictureAt(root, 'inn', 1)
+    expect([stretched.width, stretched.height]).toEqual([320, 200])
+    expect(pixel(stretched, 0, 0)).toEqual([200, 0, 0])
+    expect(pixel(stretched, 319, 199)).toEqual([0, 0, 200])
+  })
+
+  it('measures a take’s picture: its size and the colour of its edges', async () => {
+    const { takes, file, root } = await withHallChosen()
+    paintHall(root, 640)
+    expect(await takes.measureTake(file, 'hall', '2')).toEqual({
+      width: 640,
+      height: 200,
+      edge: '#640064',
+    })
+    expect(await takes.measureTake(file, 'hall', '9')).toBeNull()
+    expect(await takes.measureTake(file, 'hall', '../2')).toBeNull()
+    writeFileSync(join(root, 'content-studio/cache/image-takes/hall/2.png'), 'not a picture')
+    expect(await takes.measureTake(file, 'hall', '2')).toBeNull()
+  })
+
   it('never goes out of date when the image’s words change, and choosing it records the words then', async () => {
     const { takes, file, settled, read, root, row } = await withHallChosen()
     await takes.copyFrom(file, 'inn', 'hall')
@@ -2401,8 +2509,8 @@ describe('copying another image', () => {
     })
   })
 
-  it('copies a picture of another size as it is; the take is marked as cropped', async () => {
-    const { takes, file, settled } = setup(undefined, {
+  it('takes only the part that fills this shape of a picture of another shape', async () => {
+    const { takes, file, settled, root } = setup(undefined, {
       'tts/act1/images.json': [
         inn,
         { id: 'wide', title: 'Wide', text: 'a hall', width: 640, height: 200 },
@@ -2411,10 +2519,12 @@ describe('copying another image', () => {
     await takes.make(file, 'wide', { count: 1 })
     await settled('wide')
     await takes.choose(file, 'wide', 1)
+    writeFileSync(join(root, 'content-studio/cache/image-takes/wide/1.png'), fakePng(640, 200, 3))
     expect(await takes.copyFrom(file, 'inn', 'wide')).toEqual({ ok: true, n: 1 })
     const view = await settled('inn')
     if (!view || !('ok' in view) || !view.ok) throw new Error('view')
-    expect(view.takes[0]).toMatchObject({ cropped: true, look: 'ready' })
+    // Inn (320 × 200) keeps the middle 320 of Wide's 640.
+    expect(view.takes[0]).toMatchObject({ width: 320, height: 200, look: 'ready' })
   })
 
   it.skipIf(process.getuid?.() === 0)(

@@ -1,9 +1,12 @@
 import { chosenOf } from './lockRead'
 import { describe, expect, it } from 'bun:test'
+import { START_FIT } from './imageFit'
 import {
   CopyImageBody,
+  copyFitBody,
+  fitOfBody,
   NO_COPY_MATCH,
-  scaledLine,
+  otherShapeLine,
   copiedLine,
   copyFailure,
   copyRefusal,
@@ -94,8 +97,8 @@ describe('scaled sources', () => {
     expect(one(640, 200)).toMatchObject({ scaled: false, cropped: true })
     expect(one(320, 200)).toMatchObject({ scaled: false, cropped: false })
   })
-  it('words the line', () => {
-    expect(scaledLine('160 × 100')).toBe('160 × 100 · will be scaled to fit')
+  it('words the line of another shape', () => {
+    expect(otherShapeLine('640 × 200')).toBe('640 × 200 · another shape')
   })
 })
 
@@ -131,7 +134,51 @@ describe('the words', () => {
 })
 
 describe('CopyImageBody', () => {
-  it('wants the source image and nothing else', () => {
+  it('takes a fit of one of the three ways', () => {
+    for (const body of [
+      { from: 'a', way: 'crop', x: 0, y: 1, closer: 4 },
+      { from: 'a', closer: 2 },
+      { from: 'a', way: 'whole', colour: '#0a1B2c' },
+      { from: 'a', way: 'stretch' },
+    ])
+      expect(CopyImageBody.safeParse(body).success).toBe(true)
+  })
+
+  it('says what is wrong with a fit that does not go with its way or is out of range', () => {
+    const why = (body: object) =>
+      CopyImageBody.safeParse({ from: 'a', ...body }).error?.issues[0]?.message
+    expect(why({ way: 'squash' })).toBe('way must be crop, whole or stretch.')
+    expect(why({ closer: 5 })).toBe('closer must be between 1 and 4.')
+    expect(why({ closer: 0.5 })).toBe('closer must be between 1 and 4.')
+    expect(why({ x: 1.5 })).toBe('x must be between 0 and 1.')
+    expect(why({ y: -1 })).toBe('y must be between 0 and 1.')
+    expect(why({ way: 'whole', colour: 'red' })).toBe('colour must be written #rrggbb.')
+    expect(why({ way: 'whole', closer: 2 })).toBe('x, y and closer go with way crop only.')
+    expect(why({ way: 'stretch', x: 0 })).toBe('x, y and closer go with way crop only.')
+    expect(why({ colour: '#000000' })).toBe('colour goes with way whole only.')
+    expect(why({ way: 'stretch', colour: '#000000' })).toBe('colour goes with way whole only.')
+  })
+
+  it('writes a fit as the body, leaving out what is as the window starts, and reads it back', () => {
+    expect(copyFitBody('door', START_FIT)).toEqual({ from: 'door' })
+    const crop = { way: 'crop' as const, x: 0.2, y: 0.5, closer: 2 }
+    expect(copyFitBody('door', crop)).toEqual({ from: 'door', x: 0.2, closer: 2 })
+    // What belongs to another way is kept for the window, not sent.
+    expect(copyFitBody('door', { ...crop, way: 'whole', colour: '#102030' })).toEqual({
+      from: 'door',
+      way: 'whole',
+      colour: '#102030',
+    })
+    expect(copyFitBody('door', { ...crop, way: 'stretch', colour: '#102030' })).toEqual({
+      from: 'door',
+      way: 'stretch',
+    })
+    expect(fitOfBody({ from: 'door' })).toEqual(START_FIT)
+    expect(fitOfBody({ from: 'door', way: 'whole' })).toEqual({ ...START_FIT, way: 'whole' })
+    expect(fitOfBody({ from: 'door', closer: 3 })).toEqual({ ...START_FIT, closer: 3 })
+  })
+
+  it('wants the source image and nothing else unknown', () => {
     expect(CopyImageBody.safeParse({ from: 'door' }).success).toBe(true)
     expect(CopyImageBody.safeParse({ from: '' }).success).toBe(false)
     expect(CopyImageBody.safeParse({ from: 'a', extra: 1 }).success).toBe(false)
