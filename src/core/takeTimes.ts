@@ -1,9 +1,11 @@
 import { z } from 'zod'
+import type { ImageModelId } from './imageModels'
 import { DEFAULT_TAKE_LONG_SIDE } from './takeLongSide'
 
 /**
  * What image takes are timed for: each model apart, and FLUX.2 klein's patches apart from its
- * takes, since they do different work and can read differently.
+ * takes, since they do different work and can read differently. So are its takes made to look like
+ * another image, given the picture (`klein-like`) or started from it (`klein-layout`).
  */
 export const TIME_KEYS = [
   'klein',
@@ -11,6 +13,8 @@ export const TIME_KEYS = [
   'qwen-image',
   'qwen-edit',
   'klein-edit',
+  'klein-like',
+  'klein-layout',
 ] as const
 
 /** One of the things image takes are timed for. */
@@ -23,6 +27,10 @@ export const STARTING_SECONDS: Record<TimeKey, number> = {
   'qwen-image': 240,
   'qwen-edit': 480,
   'klein-edit': 20,
+  // Given a picture, klein measured about 1.3 times its time from words; started from one, no
+  // difference was measured (docs/architecture.md §12, item 13).
+  'klein-like': 25,
+  'klein-layout': 20,
 }
 
 /** How many of a model's last finished takes its figure is the middle of. */
@@ -126,4 +134,16 @@ export function cleanTimes(file: z.infer<typeof TakeTimesSchema>): TakeTimes {
 /** What an edit model's patch takes are timed as: klein's patches apart from klein's takes. */
 export function timeKeyOfEdit(model: 'qwen-edit' | 'klein'): TimeKey {
   return model === 'klein' ? 'klein-edit' : 'qwen-edit'
+}
+
+/**
+ * What a take on Make is timed as: its model, or its way when it is to look like another image
+ * (which only FLUX.2 klein makes).
+ */
+export function timeKeyOfTake(
+  model: ImageModelId,
+  like?: { layout?: boolean | undefined },
+): TimeKey {
+  if (!like) return model
+  return like.layout ? 'klein-layout' : 'klein-like'
 }

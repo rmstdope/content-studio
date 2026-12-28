@@ -34,7 +34,7 @@ import {
   type CopySource,
 } from '../../../core/imageCopy'
 import type { CopyFit } from '../../../core/imageFit'
-import { forTakesText } from '../../../core/takeTimes'
+import { forTakesText, timeKeyOfTake } from '../../../core/takeTimes'
 import { isJpegPicture, type ImageRow } from '../../../core/images'
 import {
   IMAGE_MODEL_IDS,
@@ -407,6 +407,10 @@ export function TakesSection({
   const model = picked && installed[picked] ? picked : fallback
   // A picture to look like is taken by one model alone: the menu moves there and keeps the pick.
   const used = makeLike.pick ? LIKE_MODEL : model
+  // While an image is picked, klein's figure is that of the way picked, not that of words alone.
+  const timed = makeLike.pick
+    ? { ...figures, [LIKE_MODEL]: figures[timeKeyOfTake(LIKE_MODEL, makeLike.pick)] }
+    : figures
   const likeModelMissing = makeLike.pick && !installed[LIKE_MODEL] ? LIKE_MODEL_MISSING : null
   const otherInUse = !makeLike.pick && fallback !== ready.projectModel
   const chosen = takes.find((t) => t.n === inGame)
@@ -769,7 +773,7 @@ export function TakesSection({
 
   const controls = (
     <>
-      <MenuFace text={imageShortEntry(used, figures)}>
+      <MenuFace text={imageShortEntry(used, timed)}>
         <select
           className="takes-model"
           aria-label="Model for new takes"
@@ -781,7 +785,7 @@ export function TakesSection({
             const wordsOnly = !!makeLike.pick && id !== LIKE_MODEL
             return (
               <option key={id} value={id} disabled={wordsOnly || !installed[id]}>
-                {wordsOnly ? wordsOnlyEntry(id) : imageMenuEntry(id, states[id], figures)}
+                {wordsOnly ? wordsOnlyEntry(id) : imageMenuEntry(id, states[id], timed)}
               </option>
             )
           })}
@@ -927,7 +931,7 @@ export function TakesSection({
             )}
             <div className="takes-make">{controls}</div>
             <span className="faint small">
-              1 to {MAX_IMAGE_TAKES_AT_ONCE} at a time · {forTakesText(figures[used], count)}
+              1 to {MAX_IMAGE_TAKES_AT_ONCE} at a time · {forTakesText(timed[used], count)}
             </span>
             {copyControls}
             {copyNote?.kind === 'failed' && (

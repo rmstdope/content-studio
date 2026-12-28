@@ -7,6 +7,7 @@ import {
   recordTime,
   roundedSeconds,
   STARTING_SECONDS,
+  timeKeyOfTake,
   timeText,
 } from './takeTimes'
 
@@ -35,6 +36,23 @@ describe('figureOf', () => {
     expect(figureOf(times, 'klein').seconds).toBe(20)
     expect(figureOf(times, 'klein-edit').seconds).toBe(90)
     expect(figureOf(times, 'z-image-turbo').guess).toBe(true)
+  })
+})
+
+describe('what a take is timed as', () => {
+  it('is its model, for a take from the words alone', () => {
+    expect(timeKeyOfTake('klein')).toBe('klein')
+    expect(timeKeyOfTake('qwen-image', undefined)).toBe('qwen-image')
+  })
+
+  it('is apart for a take to look like another image, one for each way', () => {
+    expect(timeKeyOfTake('klein', {})).toBe('klein-like')
+    expect(timeKeyOfTake('klein', { layout: true })).toBe('klein-layout')
+  })
+
+  it('starts from a guess of its own', () => {
+    expect(figureOf({ klein: [5] }, 'klein-like')).toEqual({ seconds: 25, guess: true })
+    expect(figureOf({ klein: [5] }, 'klein-layout')).toEqual({ seconds: 20, guess: true })
   })
 })
 

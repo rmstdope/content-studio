@@ -5,6 +5,7 @@ import type { ImageRow } from '../../../core/images'
 import type { ImageTakesView } from '../../../core/imageTakes'
 import type { PatchLike } from '../../../core/imagePatchLike'
 import { chosenOf } from '../../../core/lockRead'
+import { figuresOf } from '../../../core/takeTimes'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -327,6 +328,32 @@ describe('the two ways a take can look like the picked image (as-6qpr.3)', () =>
   ]
   const posted = (page: Awaited<ReturnType<typeof show>>) =>
     page.calls.filter((c) => c.method === 'POST').at(-1)!.body
+
+  it('says the time of the way picked, and of words alone again after Remove', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, enabled: false } },
+    })
+    client.setQueryData(
+      ['image-take-times'],
+      figuresOf({ klein: [5], 'klein-like': [30], 'klein-layout': [15] }),
+    )
+    const page = await show({ client, takes: view({ projectModel: 'klein' }) })
+    const says = (perTake: string, forFour: string) => {
+      const closed = page.container.querySelector('.menu-face > span')!.textContent
+      const open = page.menu().querySelector('option[value="klein"]')!.textContent
+      expect(closed).toContain(`about ${perTake} a take`)
+      expect(open).toContain(`about ${perTake} a take`)
+      expect(page.text()).toContain(`about ${forFour} for 4 takes`)
+    }
+    says('5 s', '20 s')
+    await page.pick()
+    says('30 s', '2 min')
+    await act(async () => choices(page)[1]!.click())
+    await page.settle()
+    says('15 s', '1 min')
+    await page.click('Remove')
+    says('5 s', '20 s')
+  })
 
   it('has no choice until an image is picked, then two, the first on', async () => {
     const page = await show()

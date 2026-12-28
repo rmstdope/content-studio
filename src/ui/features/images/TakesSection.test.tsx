@@ -1427,6 +1427,8 @@ describe('the Takes section’s model menu', () => {
         'qwen-image': { seconds: 240, guess: true },
         'qwen-edit': { seconds: 480, guess: true },
         'klein-edit': { seconds: 20, guess: true },
+        'klein-like': { seconds: 25, guess: true },
+        'klein-layout': { seconds: 20, guess: true },
       })
       await new Promise((resolve) => setTimeout(resolve, 5))
     })
