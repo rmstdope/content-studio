@@ -1,11 +1,12 @@
 import { afterAll, describe, expect, it } from 'bun:test'
-import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { tempRepo } from '../../../../test/helpers'
 import { valuesInEveryWindow } from '../../../../test/stylesheet'
 import { loadPart, loadProject } from '../../../services/workspace'
 import { unregisterDom } from '../../../../test/dom'
+import { copySample } from '../../../../test/sample'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
@@ -26,7 +27,7 @@ describe('the cast on a part’s overview', () => {
     'never calls a character’s lines up to date while the language’s dialog %s',
     async (_, status, breakDialog) => {
       const root = tempRepo({})
-      cpSync(join(import.meta.dir, '../../../../test/fixtures/sample'), root, { recursive: true })
+      copySample(root)
       breakDialog(join(root, 'tts/act1/sv/script.json'))
       // Both speakers cast in Svenska, as when the bug was seen, so a card would show how lines stand.
       const castFile = join(root, 'content-studio/narration/cast.json')
@@ -118,7 +119,7 @@ describe('the lines up to date on a part’s overview', () => {
 describe('a part’s overview, previous and next', () => {
   it('steps through the parts, the last with no next', async () => {
     const root = tempRepo({})
-    cpSync(join(import.meta.dir, '../../../../test/fixtures/sample'), root, { recursive: true })
+    copySample(root)
     const project = await loadProject(join(root, 'content-studio.json'))
     if (!project.ok) throw new Error('the sample did not load')
     const parts = project.summary.parts

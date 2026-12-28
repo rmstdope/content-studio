@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { cpSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Problem } from '../../../core/project'
 import type { ProjectSummary } from '../../../core/summary'
@@ -8,11 +8,12 @@ import { tempRepo } from '../../../../test/helpers'
 import { valuesInEveryWindow } from '../../../../test/stylesheet'
 import { startServer } from '../../../server/index'
 import { unregisterDom } from '../../../../test/dom'
+import { copySample } from '../../../../test/sample'
 
 // The studio itself, on a copy of the sample whose cast is broken as when the bug was seen: a
 // voice that is a number.
 const root = tempRepo({})
-cpSync(join(import.meta.dir, '../../../../test/fixtures/sample'), root, { recursive: true })
+copySample(root)
 const castFile = join(root, 'content-studio/narration/cast.json')
 const cast = JSON.parse(readFileSync(castFile, 'utf8')) as {
   speakers: Record<string, Record<string, unknown>>

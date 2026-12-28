@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'bun:test'
-import { cpSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tempRepo } from '../../test/helpers'
 import { loadPart, loadProject } from '../services/workspace'
 import { notShown } from './problems'
+import { copySample } from '../../test/sample'
 
 describe('the problems on a part’s page', () => {
   it('lists each cast-file problem once, across the top banner and the part’s own', async () => {
     const root = tempRepo({})
-    cpSync(join(import.meta.dir, '../../test/fixtures/sample'), root, { recursive: true })
+    copySample(root)
     // The cast broken as when the bug was seen: a voice that is a number.
     const castFile = join(root, 'content-studio/narration/cast.json')
     const cast = JSON.parse(readFileSync(castFile, 'utf8')) as {

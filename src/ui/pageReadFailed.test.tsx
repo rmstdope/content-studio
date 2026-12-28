@@ -1,15 +1,15 @@
 /** A page that cannot read the game says which folder or file and why (as-5ior). */
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { cpSync } from 'node:fs'
 import { join } from 'node:path'
 import { startServer } from '../server'
 import { unregisterDom } from '../../test/dom'
 import { STUDIO_STOPPED } from './studioStopped'
 import { tempDir } from '../../test/tempDirs'
+import { copySample } from '../../test/sample'
 
 const root = tempDir()
-cpSync(join(import.meta.dir, '../../test/fixtures/sample'), root, { recursive: true })
+copySample(root)
 const server = startServer({
   projectFile: join(root, 'content-studio.json'),
   port: 0,

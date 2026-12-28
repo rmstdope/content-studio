@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import { copyFileSync, cpSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { clipInputs, fingerprint, madeFrom } from '../../../core/fingerprint'
 import type { ProjectSummary } from '../../../core/summary'
@@ -8,11 +8,12 @@ import { startServer } from '../../../server/index'
 import { readPart } from '../../../services/workspace'
 import { tempRepo } from '../../../../test/helpers'
 import { unregisterDom } from '../../../../test/dom'
+import { copySample } from '../../../../test/sample'
 
 // The studio on a copy of the sample whose first line was recorded with another cue and longer
 // words: the line is stale, and its row says what each was.
 const root = tempRepo({})
-cpSync(join(import.meta.dir, '../../../../test/fixtures/sample'), root, { recursive: true })
+copySample(root)
 const projectFile = join(root, 'content-studio.json')
 const read = await readPart(projectFile, 'act1', 'en')
 if (!read?.ok) throw new Error('the sample part cannot be read')
