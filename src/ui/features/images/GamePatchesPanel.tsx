@@ -47,6 +47,7 @@ import { progressOf } from '../../musicTakesText'
 import { fromChip, keepFailed, openEarlierLine, rowFailed, rowMaking } from '../../remakeText'
 import { patchChosen, patchesHeading, patchLayoutOf, patchStateText } from '../../imageJobs'
 import { patchRowId, RemakeLine } from './RemakeLine'
+import { useDroppedTakes } from './useDropAtOnce'
 import { PatchWorkbench, type PatchStack } from './PatchWorkbench'
 import { PatchLikeLine } from './PatchLikeLine'
 import type { CopyGroup } from '../../../core/imageCopy'
@@ -344,6 +345,7 @@ export function GamePatchesPanel({
   const fullBox = useRef<HTMLDivElement>(null)
   const before = useRef<Element | null>(null)
   const view = query.data && 'patches' in query.data ? query.data : null
+  const dropped = useDroppedTakes(row.id)
   const size = view?.chosen.known ? view.chosen.take : null
   const marks = Object.fromEntries(
     Object.entries(drawn).map(([id, { area, on }]) => [
@@ -639,7 +641,13 @@ export function GamePatchesPanel({
         <PatchFullScreen
           boxRef={fullBox}
           row={row}
-          view={view}
+          view={{
+            ...view,
+            patches: view.patches.map((p) => ({
+              ...p,
+              takes: p.takes.filter((t) => !dropped(p.id, t.n)),
+            })),
+          }}
           start={full}
           game={games[full.patch] ?? true}
           marks={marks}

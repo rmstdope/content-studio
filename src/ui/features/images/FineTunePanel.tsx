@@ -5,6 +5,7 @@ import { fieldOwnsKeys, NOT_YET, useDocumentKeys, usePendingFocus } from './useW
 import { paintedEarlierOf } from '../../../core/imagePatches'
 import { usedEarlierButton, usedEarlierSentence } from '../../remakeText'
 import { WholeMarkLink } from './WholeMarkLink'
+import { useDropAtOnce } from './useDropAtOnce'
 import { useWorkbenchMark } from './useWorkbenchMark'
 import { useJobOpen } from './ImageJobTabs'
 import { FitPicture } from './FitPicture'
@@ -96,6 +97,9 @@ const SETTLE_MS = 1000
 
 /** The keys the open Fine-tune tab hears anywhere on the page. */
 const KEYS = new Set(['ArrowLeft', 'ArrowRight', 'c', 'd', 's', 'z'])
+
+/** The fine-tunes' board among an image's drops; no patch id has a colon. */
+const FINE_TUNES = 'fine-tunes:'
 
 /** Why the pick and the model cannot change while fine-tunes are being made. */
 const BUSY_CHANGE =
@@ -225,7 +229,8 @@ export function FineTunePanel({
   const query = useFineTunes(row.id)
   const make = useMakeFineTunes(row.id)
   const stop = useStopFineTunes(row.id)
-  const drop = useDropFineTune(row.id)
+  const { mutateAsync: sendDrop } = useDropFineTune(row.id)
+  const dropping = useDropAtOnce(row.id, FINE_TUNES, sendDrop)
   const use = useUseFineTune(row.id)
   const unaccept = useUnacceptImageChange(row.id)
   // Undo accept was pressed on the line and went through.
@@ -288,6 +293,7 @@ export function FineTunePanel({
   )
   const asked = useRef(new Set<number>())
   const changing = useRef(false)
+  const lookedNow = useRef<number | null>(null)
   const cameShown = useRef(false)
   const wordsBox = useRef<HTMLTextAreaElement>(null)
   const clearButton = useRef<HTMLButtonElement>(null)
@@ -298,7 +304,15 @@ export function FineTunePanel({
   const keys = useDocumentKeys(jobOpen)
   const fullScreen = useFullScreenLook(jobOpen)
 
-  const view = query.data && 'picture' in query.data ? query.data : null
+  const read = query.data && 'picture' in query.data ? query.data : null
+  // A dropped one is off the page from the press, before the studio has answered.
+  const stays = ({ n }: { n: number }) => !dropping.hidden(n)
+  const view = read && {
+    ...read,
+    tunes: read.tunes.filter(stays),
+    making: read.making.filter(stays),
+    failed: read.failed.filter(stays),
+  }
   const viewKey =
     view && (view.picture.kind === 'take' ? `take-${view.picture.n}` : view.picture.kind)
   const tunes = view?.tunes ?? []
@@ -484,11 +498,12 @@ export function FineTunePanel({
       ? `/api/images/${id}/takes/${picture.n}`
       : `/api/images/${id}/fine-tunes/base`
   const tuneSrc = (n: number) => `/api/images/${id}/fine-tunes/${n}`
-  const busy = view.making.length > 0
+  // Until the studio has stopped one, it is still being made: Make waits for that.
+  const busy = (read?.making.length ?? 0) > 0
   // How the picked image stands; until that is read, as the window showed it.
-  const read = likeQuery.data ?? null
+  const likeRead = likeQuery.data ?? null
   const like: PatchLike | undefined = picked
-    ? (read ?? {
+    ? (likeRead ?? {
         image: picked.id,
         title: picked.title,
         // One that could not be read claims nothing of the image.
@@ -502,7 +517,7 @@ export function FineTunePanel({
   const moved = !!like && model === 'qwen-edit'
   const likeWhy = !like
     ? null
-    : read
+    : likeRead
       ? likeMakeOff(like)
       : likeError
         ? `${like.title} could not be read.`
@@ -538,7 +553,7 @@ export function FineTunePanel({
     takes && (chosenN === null || takes.takes.some((t) => t.n === chosenN))
       ? fineTuneHistory(takes.takes, chosenN)
       : null
-  const changingPicture = use.isPending || drop.isPending || choose.isPending
+  const changingPicture = use.isPending || dropping.going || choose.isPending
   // Choosing (a fine-tune, or an earlier or later step) is refused while the lock cannot be read or the style is broken.
   const chooseWhy = put
     ? put
@@ -552,11 +567,15 @@ export function FineTunePanel({
   // Why a use failed is on the line under the tabs; here only what that line does not say.
   const problem =
     refusal(make.data) ??
-    refusal(drop.data) ??
+    dropping.failure?.problem ??
     (view.useFailed ? null : refusal(use.data)) ??
     refusal(choose.data)
   const error =
-    make.error ?? drop.error ?? (view.useFailed ? null : use.error) ?? stop.error ?? choose.error
+    make.error ??
+    dropping.failure?.error ??
+    (view.useFailed ? null : use.error) ??
+    stop.error ??
+    choose.error
   const items = [
     ...tunes.map((t) => ({
       n: t.n,
@@ -568,33 +587,31 @@ export function FineTunePanel({
     ...view.failed.map((f) => ({ n: f.n, tune: null, making: null, failed: f })),
   ].sort((a, b) => a.n - b.n)
 
+  // Where the page looks now, for a failed drop that is answered renderings later.
+  lookedNow.current = lookingAt
   const onDrop = (n: number) => {
     if (put || changing.current || justFinished(n)) return
     const next = strip.includes(n) ? rightAfterDrop(strip, n) : lookingAt
     // After a card being made is stopped, the next one to be made is where focus goes.
     const nextMaking = view.making.find((m) => m.n > n && m.state === 'waiting')
+    const wasMaking = view.making.some((m) => m.n === n)
     const before = lookingAt
-    drop.reset()
+    // An earlier action's answer must not stand where this drop's reason goes.
+    // One still on its way is left alone: reset, its refusal would never be said.
+    for (const mutation of [make, choose, stop]) if (!mutation.isPending) mutation.reset()
     setLooking(next)
-    changing.current = true
-    drop.mutate(n, {
-      onSettled: (answer) => {
-        changing.current = false
-        // A refused drop leaves the page looking at the fine-tune it was.
-        const refused = !answer?.ok
-        if (refused) setLooking(before)
-        focusOn(
-          view.making.some((m) => m.n === n) && nextMaking
-            ? { stop: nextMaking.n }
-            : ((refused ? before : next) ?? 'words'),
-          true,
-        )
-      },
+    dropping.drop(n, () => {
+      // A failed drop looks at the fine-tune it did, unless the page has moved on since.
+      if (lookedNow.current !== next) return
+      setLooking(before)
+      if (!fieldOwnsKeys(document.activeElement)) focusOn(before ?? 'words', true)
     })
+    focusOn(wasMaking && nextMaking ? { stop: nextMaking.n } : (next ?? 'words'), true)
   }
   const putIn = (n: number) => {
     setAsk(null)
     use.reset()
+    dropping.clear()
     changing.current = true
     // A mark left on another picture is not this one's, and must not come back while this goes in.
     const kept = marked?.picture === pictureKey ? marked : null
@@ -612,7 +629,7 @@ export function FineTunePanel({
   }
   /** Chooses fine-tune `n`, asking first when others being made would be lost. */
   const onUse = (n: number) => {
-    if (put || changing.current || justFinished(n)) return
+    if (put || changing.current || dropping.going || justFinished(n)) return
     const pending = [...view.making.map((m) => m.n), ...(view.elsewhere ?? [])]
     if (pending.length === 0) putIn(n)
     else setAsk({ n, pending, picture: pictureKey })
@@ -622,6 +639,7 @@ export function FineTunePanel({
     if (changing.current || chooseWhy !== null) return
     choose.reset()
     use.reset()
+    dropping.clear()
     changing.current = true
     choose.mutate(n, {
       onSuccess: (answer) => {
@@ -872,6 +890,7 @@ export function FineTunePanel({
                   {...off(makeWhy)}
                   onClick={() => {
                     make.reset()
+                    dropping.clear()
                     // The button goes off while they are made: focus goes to the fine-tune looked at, so ← and → keep stepping.
                     focusOn(lookingAt ?? 'words', true)
                     make.mutate({
@@ -1010,7 +1029,7 @@ export function FineTunePanel({
                 {...off(
                   put,
                   !shown && 'Make a fine-tune first.',
-                  shown && changingPicture && WAIT_FOR_CHANGE,
+                  shown && (use.isPending || choose.isPending) && WAIT_FOR_CHANGE,
                   shown && justFinished(shown.n) && JUST_FINISHED,
                 )}
                 onClick={() => shown && onDrop(shown.n)}
@@ -1130,7 +1149,7 @@ export function FineTunePanel({
                               if (el) stops.current.set(n, el)
                               else stops.current.delete(n)
                             }}
-                            {...off((use.isPending || drop.isPending) && WAIT_FOR_CHANGE)}
+                            {...off(use.isPending && WAIT_FOR_CHANGE)}
                             onClick={() => onDrop(n)}
                           >
                             Stop
@@ -1170,7 +1189,7 @@ export function FineTunePanel({
                         <button
                           type="button"
                           className="btn btn-ghost"
-                          {...off(put, (use.isPending || drop.isPending) && WAIT_FOR_CHANGE)}
+                          {...off(put, use.isPending && WAIT_FOR_CHANGE)}
                           onClick={() => onDrop(n)}
                         >
                           Drop

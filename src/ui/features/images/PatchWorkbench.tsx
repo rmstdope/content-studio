@@ -3,6 +3,7 @@ import { CHOSEN_UNPATCHABLE } from '../../../core/chosenPicture'
 import { fieldOwnsKeys, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
 import { useImageBusy } from './ImageBusy'
 import { WholeMarkLink } from './WholeMarkLink'
+import { useDropAtOnce } from './useDropAtOnce'
 import { useWorkbenchMark } from './useWorkbenchMark'
 import { wholeKeyText } from '../../wholeMark'
 import { useAfterSaved } from '../../useAfterSaved'
@@ -272,7 +273,8 @@ export function PatchWorkbench({
   const make = useMakePatchTakes(imageId, patchId)
   const stop = useStopPatchTakes(imageId, patchId)
   const choose = useChoosePatchTake(imageId, patchId)
-  const drop = useDropPatchTake(imageId, patchId)
+  const { mutateAsync: sendDrop } = useDropPatchTake(imageId, patchId)
+  const dropping = useDropAtOnce(imageId, patchId, sendDrop)
   const unchoose = useUnchoosePatchTake(imageId, patchId)
   const seen = useMarkPatchTakeSeen(imageId, patchId)
   const jobOpen = useJobOpen()
@@ -296,8 +298,9 @@ export function PatchWorkbench({
   // Focus goes to Make once a stopped press has left it free again.
   const [landOnMake, setLandOnMake] = useState(false)
   const asked = useRef(new Set<number>())
-  // A choice or drop asked for by a key and not yet settled: a second press waits for it.
+  // A choice asked for by a key and not yet settled: a second press waits for it.
   const changing = useRef(false)
+  const lookedNow = useRef<number | null>(null)
   const heading = useRef<HTMLSpanElement>(null)
   const gameBox = useRef<HTMLInputElement>(null)
   const unchooseButton = useRef<HTMLButtonElement>(null)
@@ -316,7 +319,9 @@ export function PatchWorkbench({
 
   const { lookError } = view
   const take = view.chosen.known ? view.chosen.take : null
-  const { takes, making, failed } = work
+  const { making, failed } = work
+  // A dropped take is off the page from the press, before the studio has answered.
+  const takes = work.takes.filter((t) => !dropping.hidden(t.n))
   // The patch's chosen take on the take in the game; the workbench below is drawn only while that
   // take is known.
   const chosenN = work.chosen.known ? work.chosen.take : null
@@ -447,7 +452,8 @@ export function PatchWorkbench({
     savingWords: waitingForWords,
   })
   const stackWhy = stack && stack.kind !== 'on' ? stack.text : false
-  const canChange = !put && !choose.isPending && !drop.isPending
+  const canDrop = !put && !choose.isPending
+  const canChange = canDrop && !dropping.going
   const changeWhy = put ?? WAIT_FOR_CHANGE
   const canChoose = canChange && lookError === null && shown !== null && shown.look !== 'bringing'
   const chooseWhy = !canChange ? changeWhy : lookError !== null ? STYLE_BROKEN_WHY : BRINGING_WHY
@@ -461,15 +467,16 @@ export function PatchWorkbench({
     // The link goes once the whole picture is marked: focus moves to the next control.
     onLinkGone: () => focusOn('marked', true),
   })
-  const problem = refusal(make.data) ?? refusal(choose.data) ?? refusal(drop.data)
-  const error = make.error ?? choose.error ?? drop.error ?? stop.error
+  const problem = refusal(make.data) ?? refusal(choose.data) ?? dropping.failure?.problem
+  const error = make.error ?? choose.error ?? dropping.failure?.error ?? stop.error
   // Un-choose answers beside its own button, and only while the chosen take is the one shown.
   const shownChosen = !!shown && shown.n === chosenN
   const unchooseProblem = shownChosen
     ? (refusal(unchoose.data) ?? unchoose.error?.message)
     : undefined
   const beforeChange = () => {
-    for (const mutation of [make, choose, drop, unchoose]) mutation.reset()
+    for (const mutation of [make, choose, unchoose]) if (!mutation.isPending) mutation.reset()
+    dropping.clear()
   }
 
   // Others lie on top of this patch: what changing its take sets aside, asked first.
@@ -490,20 +497,20 @@ export function PatchWorkbench({
       },
     })
   }
+  // Where the page looks now, for a failed drop that is answered renderings later.
+  lookedNow.current = lookingAt
   const onDrop = (n: number) => {
     const next = rightAfterDrop(strip, n)
     const before = lookingAt
     beforeChange()
     setLooking(next)
-    changing.current = true
-    drop.mutate(n, {
-      onSettled: (answer) => {
-        changing.current = false
-        // A refused drop leaves the page looking at the take it was.
-        if (!answer?.ok) setLooking(before)
-        focusOn((answer?.ok ? next : before) ?? 'heading', true)
-      },
+    dropping.drop(n, () => {
+      // A failed drop looks at the take it did, unless the page has moved on since.
+      if (lookedNow.current !== next) return
+      setLooking(before)
+      if (!fieldOwnsKeys(document.activeElement)) focusOn(before ?? 'heading', true)
     })
+    focusOn(next ?? 'heading', true)
   }
   const pick = (t: PatchTakeView) => {
     setLooking(t.n)
@@ -540,7 +547,7 @@ export function PatchWorkbench({
       return
     }
     // Held down, C and D would choose back and forth, or drop take after take.
-    if (!shown || event.repeat || changing.current || !canChange) return
+    if (!shown || event.repeat || changing.current || !canDrop) return
     if (key === 'c' && !shownChosen && canChoose) {
       if (!askOnTop({ kind: 'choose', n: shown.n })) onChoose(shown.n)
     }
@@ -664,7 +671,7 @@ export function PatchWorkbench({
                 <button
                   type="button"
                   className="btn btn-ghost"
-                  {...off(!canChange && changeWhy)}
+                  {...off(!canDrop && changeWhy)}
                   onClick={() => {
                     if (!askOnTop({ kind: 'drop', n: shown.n })) onDrop(shown.n)
                   }}

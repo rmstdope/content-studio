@@ -1578,7 +1578,8 @@ describe('a fine-tune action while the studio is stopped', () => {
     await key(pick, 'd')
     await settle()
     expect(cards(host)[0]!.dataset.marked).toBe('true')
-    expect(document.activeElement).toBe(pick)
+    // The card came back as a new one.
+    expect(document.activeElement).toBe(cards(host)[0]!.querySelector('button'))
   })
 
   it('keeps looking at the fine-tune whose Drop the studio refused', async () => {
@@ -1592,7 +1593,8 @@ describe('a fine-tune action while the studio is stopped', () => {
     await settle()
     expect(cards(host)[0]!.dataset.marked).toBe('true')
     expect(errors(host)).toEqual(['Not that one.'])
-    expect(document.activeElement).toBe(pick)
+    // The card came back as a new one.
+    expect(document.activeElement).toBe(cards(host)[0]!.querySelector('button'))
   })
 
   it('says so after a Use', async () => {
@@ -2136,5 +2138,165 @@ describe('fine-tunes that look like another image (as-10n5)', () => {
     await click(button(host, 'Choose C')!)
     expect(wordsBox(host).value).toBe('')
     expect(button(host, LINK)).toBeDefined()
+  })
+})
+
+/** Keeps every DELETE unanswered until the test answers it: what is on the page meanwhile. */
+function holdDrops() {
+  const inner = globalThis.fetch
+  const held: { path: string; answer: (status: number, body: unknown) => Promise<void> }[] = []
+  globalThis.fetch = (async (path: string, init?: RequestInit) => {
+    if (init?.method !== 'DELETE') return inner(path, init)
+    return new Promise<Response>((resolve) =>
+      held.push({
+        path: String(path),
+        answer: async (status, body) => {
+          await act(async () => resolve(Response.json(body, { status })))
+          await settle()
+        },
+      }),
+    )
+  }) as unknown as typeof fetch
+  return held
+}
+
+describe('a fine-tune dropped with D leaves the page at once (as-6lvp)', () => {
+  const ready = () => view({ tunes: [tune(1), tune(2), tune(3)] })
+  const names = (host: Element) => cards(host).map((c) => text(c))
+
+  it('goes before the studio has answered, and D on the next one is heard meanwhile', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await key(document.body, 'd')
+    expect(names(host)).toEqual(['Fine-tune 1', 'Fine-tune 2'])
+    expect(text(host)).toContain('with Fine-tune 2 over it')
+    await key(document.body, 'd')
+    expect(names(host)).toEqual(['Fine-tune 1'])
+    expect(held.map((h) => h.path)).toEqual([
+      '/api/images/inn/fine-tunes/3',
+      '/api/images/inn/fine-tunes/2',
+    ])
+  })
+
+  it('stays gone while a read made before the deletion was done still lists it', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await key(document.body, 'd')
+    await held[0]!.answer(200, { ok: true })
+    expect(names(host)).toEqual(['Fine-tune 1'])
+  })
+
+  it('comes back, looked at again, with the reason when the deletion is refused', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'That fine-tune is not on the board.' })
+    expect(names(host)).toEqual(['Fine-tune 1', 'Fine-tune 2', 'Fine-tune 3'])
+    expect(text(host)).toContain('with Fine-tune 3 over it')
+    expect(text(host)).toContain('That fine-tune is not on the board.')
+  })
+
+  it('comes back with the file and the reason when the studio could not write', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await held[0]!.answer(500, { error: { file: 'board.json', cause: 'permission denied' } })
+    expect(names(host)).toEqual(['Fine-tune 1', 'Fine-tune 2', 'Fine-tune 3'])
+    expect(text(host)).toContain('board.json: permission denied')
+  })
+
+  it('says why when an earlier one of two fails after the later was pressed', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'That fine-tune is not on the board.' })
+    await held[1]!.answer(200, { ok: true })
+    expect(names(host)).toEqual(['Fine-tune 1', 'Fine-tune 3'])
+    // The page stays on what has been looked at since.
+    expect(text(host)).toContain('with Fine-tune 1 over it')
+    expect(text(host)).toContain('That fine-tune is not on the board.')
+  })
+
+  it('has Drop on for the next one while the first is still on its way', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await act(async () => button(host, 'Drop D')!.click())
+    await act(async () => button(host, 'Drop D')!.click())
+    expect(held).toHaveLength(2)
+  })
+
+  it('says why the drop was refused, not why an earlier Make was', async () => {
+    const { host } = await render(ready, {
+      status: 409,
+      body: { ok: false, message: 'No room to make more.' },
+    })
+    await type(host.querySelector('textarea')!, 'Add a dog')
+    await act(async () => button(host, 'Make 4 fine-tunes')!.click())
+    await settle()
+    expect(text(host)).toContain('No room to make more.')
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'That fine-tune is not on the board.' })
+    expect(text(host)).toContain('That fine-tune is not on the board.')
+  })
+
+  it('keeps Make off until the studio has stopped the only one being made', async () => {
+    const { host } = await render(() =>
+      view({ making: [{ n: 4, state: 'making', elapsed: 1, expected: 20, model: 'klein' }] }),
+    )
+    await type(host.querySelector('textarea')!, 'Add a dog')
+    holdDrops()
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('.patch-thumb-making button')!.click(),
+    )
+    expect(host.querySelector('.patch-thumb-making')).toBeNull()
+    expect(isOff(button(host, 'Make 4 fine-tunes')!)).toBe(true)
+  })
+
+  it('leaves the focus in the words box when a drop fails while it is typed in', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await key(document.body, 'd')
+    const box = host.querySelector('textarea')!
+    await act(async () => box.focus())
+    await held[0]!.answer(409, { ok: false, message: 'Not that one.' })
+    expect(document.activeElement).toBe(box)
+  })
+  it('still says why a Make on its way was refused, after a drop meanwhile', async () => {
+    const { host } = await render(ready)
+    const inner = globalThis.fetch
+    let refuse = async () => {}
+    globalThis.fetch = (async (path: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return inner(path, init)
+      return new Promise<Response>((resolve) => {
+        refuse = async () => {
+          const body = { ok: false, message: 'No room to make more.' }
+          await act(async () => resolve(Response.json(body, { status: 409 })))
+          await settle()
+        }
+      })
+    }) as unknown as typeof fetch
+    await type(host.querySelector('textarea')!, 'Add a dog')
+    await act(async () => button(host, 'Make 4 fine-tunes')!.click())
+    await settle()
+    await key(document.body, 'd')
+    expect(isOff(button(host, 'Make 4 fine-tunes')!)).toBe(true)
+    await refuse()
+    expect(text(host)).toContain('No room to make more.')
+  })
+
+  it('lets a later Choose’s refusal stand where an earlier drop’s reason was', async () => {
+    const { host } = await render(ready, {
+      status: 409,
+      body: { ok: false, message: 'Not while it is busy.' },
+    })
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'Not that one.' })
+    await key(document.body, 'c')
+    await settle()
+    expect(text(host)).toContain('Not while it is busy.')
   })
 })
