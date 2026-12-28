@@ -14,6 +14,7 @@ import {
   type ImageDownload,
   type ImageModelId,
 } from '../core/imageModels'
+import { LAYOUT_STRENGTH } from '../core/imageMakeLike'
 import { freeGpu, gpuQueue, holdGpu, GPU } from './gpu'
 import { quietLines } from './lineWorker'
 import { hubDownload } from './hubCache'
@@ -34,6 +35,8 @@ export interface ImageRequest {
   editing?: string
   /** The path of the picture what is painted should look like, given to an edit model beside `editing`. */
   like?: string
+  /** The path of a picture a new take starts from, for its layout (klein, Make, as-6qpr.3). */
+  startFrom?: string
 }
 
 /** One take as generated: a PNG, and the seed it was made from. */
@@ -175,6 +178,7 @@ export function mfluxArguments(request: ImageRequest, out: string): MfluxCommand
       ...(!request.editing && model.quantize ? ['--quantize', String(model.quantize)] : []),
       ...(!request.editing && model.steps ? ['--steps', String(model.steps)] : []),
       ...(request.editing ? ['--image-paths', request.editing] : []),
+      ...(request.startFrom ? ['--image', request.startFrom, String(LAYOUT_STRENGTH)] : []),
       '--prompt', request.prompt,
       '--width', String(request.width),
       '--height', String(request.height),

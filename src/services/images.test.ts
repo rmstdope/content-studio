@@ -61,6 +61,20 @@ describe('mfluxArguments', () => {
     ]) // prettier-ignore
   })
 
+  it('starts klein from a picture at the strength the trial found, with its own steps', () => {
+    const args = mfluxArguments({ ...request, startFrom: '/tmp/like.png' }, '/tmp/x.png')
+    expect(args.program).toBe('mflux-generate-flux2')
+    expect(args.args).toEqual([
+      '--model', 'flux2-klein-4b',
+      '--image', '/tmp/like.png', '0.26',
+      '--prompt', 'a room',
+      '--width', '1024',
+      '--height', '576',
+      '--seed', '42',
+      '--output', '/tmp/x.png',
+    ]) // prettier-ignore
+  })
+
   it('names the model mflux knows, the size and the seed', () => {
     const args = mfluxArguments({ ...request, model: 'z-image-turbo' }, '/tmp/x.png')
     expect(args.args).toEqual([
