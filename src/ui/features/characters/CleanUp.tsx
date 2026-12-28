@@ -21,7 +21,6 @@ import { CleanLines } from './CleanLines'
 import { LevelControl } from './LevelControl'
 import { useCompareLoop, type Side } from './useCompareLoop'
 import { unlessStopped, useClearedStoppedLine } from '../../studioStopped'
-import { problemLine } from '../../../core/failure'
 
 /** The words of the panel, as agreed. */
 const HINT_OFF = 'Lowers the background noise in the pauses of every line recorded from now on.'
@@ -80,7 +79,7 @@ export function CleanUp({
     ? save.error.message
     : save.data && !save.data.ok
       ? 'problems' in save.data
-        ? (problemLine(save.data.problems[0]) ?? 'it was refused')
+        ? (save.data.problems[0]?.message ?? 'it was refused')
         : 'it was refused'
       : null
 

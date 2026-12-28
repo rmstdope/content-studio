@@ -28,19 +28,6 @@ export function isUnreadMessage(message: string): boolean {
 }
 
 /**
- * A problem where its message is shown without its file: the file is named where the message is a
- * refusal of the system's, which alone would not say what failed.
- */
-export function problemLine(
-  problem: { file?: string; message: string } | undefined,
-): string | undefined {
-  if (!problem) return undefined
-  return problem.file && isUnreadMessage(problem.message)
-    ? `${problem.file}: ${problem.message}`
-    : problem.message
-}
-
-/**
  * An error's message as a person may read it: a refusal for want of permission is the file it met,
  * by the whole path the system gives, and "permission denied"; any other error its own words.
  */

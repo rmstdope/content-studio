@@ -15,7 +15,6 @@ import {
 import { off } from '../../off'
 import { Ask } from './CleanLines'
 import { unlessStopped } from '../../studioStopped'
-import { problemLine } from '../../../core/failure'
 
 /** Where a level sits along the slider, as a percentage of its width. */
 const along = (level: number) => ((level - LEVEL.min) / (LEVEL.max - LEVEL.min)) * 100
@@ -83,7 +82,7 @@ export function LevelControl({
   const reason = set.isError
     ? set.error.message
     : set.data && !set.data.ok
-      ? (problemLine(set.data.problems[0]) ?? 'it was refused')
+      ? (set.data.problems[0]?.message ?? 'it was refused')
       : null
   const save = (level: number) => {
     setAsking(false)

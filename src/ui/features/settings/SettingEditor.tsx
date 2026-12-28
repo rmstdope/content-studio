@@ -12,7 +12,6 @@ import { useSaveSetting, useSettingEffect } from '../../api'
 import { off } from '../../off'
 import { effectWords, newName, savedWords, valueWords, type EffectWords } from '../../settingsText'
 import { orStudioStopped } from '../../studioStopped'
-import { problemLine } from '../../../core/failure'
 
 /** How long a value rests before what it affects is counted, so a dragged slider asks once. */
 const REST_MS = 200
@@ -86,7 +85,7 @@ export function SettingEditor({
   const uncounted = !counted || counting ? null : effectFailure(effect.data, effect.error)
 
   const save = useSaveSetting()
-  const failed = save.data && !save.data.ok ? (problemLine(save.data.problems[0]) ?? '') : null
+  const failed = save.data && !save.data.ok ? (save.data.problems[0]?.message ?? '') : null
   const unsaved = save.error
     ? orStudioStopped(save.error, save.error.message)
     : (failed as string | null)
@@ -222,7 +221,7 @@ function effectFailure(
     const file = error instanceof ReadFailed ? error.file : undefined
     return orStudioStopped(error, file ? `${file}: ${error.message}` : error.message) as string
   }
-  return answer && !answer.ok ? (problemLine(answer.problems[0]) ?? '') : null
+  return answer && !answer.ok ? (answer.problems[0]?.message ?? '') : null
 }
 
 /** The control of a setting: see `SettingControl`. */

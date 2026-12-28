@@ -75,7 +75,6 @@ import {
   useTakeTimes,
   useStudioMutation,
 } from './core'
-import { problemLine } from '../../core/failure'
 
 /** A successful answer about a character's cast voice. */
 export type Voiced = Extract<NonNullable<CharacterVoiceResult>, { ok: true }>
@@ -1559,7 +1558,7 @@ export function useSetFishTier() {
         throw new Error(`saving the tier answered ${response.status}`)
       }
       const change = (await response.json()) as FishTierChange
-      if (!change.ok) throw new Error(change.problems.map((p) => problemLine(p)).join('; '))
+      if (!change.ok) throw new Error(change.problems.map((p) => p.message).join('; '))
     },
     // Saved or not, the row checks again, so it shows what the file holds.
     onSettled: () =>
@@ -1588,7 +1587,7 @@ export function useSetTakeFade() {
         throw new Error(`saving the fade answered ${response.status}`)
       }
       const change = (await response.json()) as TakeFadeChange
-      if (!change.ok) throw new Error(change.problems.map((p) => problemLine(p)).join('; '))
+      if (!change.ok) throw new Error(change.problems.map((p) => p.message).join('; '))
     },
     onSettled: () => client.invalidateQueries({ queryKey: ['project'] }),
   })

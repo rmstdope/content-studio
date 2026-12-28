@@ -18,7 +18,6 @@ import { readJson, writeOrRefuse, refusalFailed, unreadLine } from './files'
 import { readMeasures, sceneSaved } from './sceneMeasures'
 import { createSerial } from './serial'
 import { openProject } from './workspace'
-import { problemLine } from '../core/failure'
 
 /** An act's declarations at `path`: what the game wrote, entry by entry. Problems join `problems`. */
 async function readDeclarations(
@@ -168,8 +167,7 @@ export function saveScene(
   })
   return mixWrites.run(`${projectFile}\0${part}`, async () => {
     const opened = await openProject(projectFile)
-    if (!opened.ok)
-      return refuse('unknown', problemLine(opened.problems[0]) ?? 'the project is broken')
+    if (!opened.ok) return refuse('unknown', opened.problems[0]?.message ?? 'the project is broken')
     const { project } = opened
     const act = project.parts.find((p) => p.id === part)
     if (!project.scenes || !act) return refuse('unknown', `${part} has no scenes`)

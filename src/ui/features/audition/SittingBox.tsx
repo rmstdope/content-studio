@@ -3,12 +3,11 @@ import type { SittingView } from '../../../core/sitting'
 import { useCredit, type SittingAnswer } from '../../api'
 import { SpendConfirm } from '../../components/SpendConfirm'
 import { resumePoints, startPoints } from '../../sitting'
-import { problemLine } from '../../../core/failure'
 
 /** Why a sitting action did nothing, as a line for the box; undefined when it did. */
 export function sittingFailure(answer: SittingAnswer | undefined): string | undefined {
   if (!answer || answer.ok) return undefined
-  return answer.message ?? answer.problems?.map((p) => problemLine(p)).join(' ')
+  return answer.message ?? answer.problems?.map((p) => p.message).join(' ')
 }
 
 /**

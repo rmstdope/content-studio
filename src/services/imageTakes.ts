@@ -138,7 +138,6 @@ import {
 import { leaveLookQueue, queuedForLook, queueForLook } from './lookQueue'
 import { startRecut } from './recuts'
 import { openProject, type ProjectFailure } from './workspace'
-import { problemLine } from '../core/failure'
 
 export { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, describeFailure }
 
@@ -148,7 +147,7 @@ function notAdopted(
 ) {
   return {
     ok: false as const,
-    message: `The named areas could not be kept: ${problemLine(answer.problems[0]) ?? 'the images edits cannot be used'}.`,
+    message: `The named areas could not be kept: ${answer.problems[0]?.message ?? 'the images edits cannot be used'}.`,
   }
 }
 
