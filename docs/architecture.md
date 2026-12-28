@@ -3501,33 +3501,38 @@ Images' and scenes' routes are described with them:
       same take at the same seed, so **wording cannot separate the two ways**. Where words and
       picture plainly differ (a patchwork ginger coat in the words, a black cat in the picture, one
       try), the words won; as-87qg.1's "dog" lost to its picture, so the two should not contradict.
-    - **The whole picture: klein, started from it at 8 steps, strength 0.26** (step 2 of 8, the
-      same for 0.25 to 0.37). New takes took the other picture's layout and framing, and often its
-      colours, and still showed what their own description says, with their own subject (the hut's
-      herbs, bottles and woman around the shed's door and table; the glade's framing with the path
-      and vine alcove; the cottage's table and dark doorway; a new face, not the grandmother's, in
-      her portrait's village), in four pairs, two seeds each. They are painted like the game's
-      other klein pictures. Step 1 of 4 resembled the other picture only loosely; from step 3 of 8
-      the description was mostly lost, and at half way (step 2 of 4, step 4 of 8) the take was a
-      near copy.
+    - **The whole picture: klein, started from it at its own 4 steps, strength 0.26** (step 1 of 4,
+      the same for any strength under 0.5). In four pairs, two seeds each, the take took the other
+      picture's layout and framing, loosely in one pair (Mira's hut from the shed) and clearly in
+      the others, and often its colours, and still showed what its description says: the herbs,
+      bottles and woman around a door and a table; the path and vine alcove inside the glade's dark
+      framing; the cottage's table and dark doorway. It is painted like the game's other klein
+      pictures. **The other picture's subject partly comes along**: started from Grandmother's
+      portrait, Mira's "village healer in middle age" came out old, silver-haired and in green,
+      though not with Grandmother's face. One seed of the hut drew the woman twice. Eight steps at
+      step 2 gave nearly the same takes; further along (step 3 of 8) the description was mostly
+      lost, and at half way (step 2 of 4) the take was a near copy.
     - **The other models as a start.** Z-Image-Turbo also did it, at strength 0.6 (step 5 of its
       9), but its pictures are painted noticeably unlike the game's klein ones and it took 42 to 49
-      GB, past what the Mac holds without swapping for a portrait. Qwen-Image was weak at 0.4 and a
-      near copy at 0.7 (20 steps; nothing between tried, at 4 to 12 minutes a take).
-    - **The two ways give different takes** where the pictures' subjects differ: given the
-      picture, its subject comes along (Grandmother's face for Mira's words); started from it, the
-      words' subject stays. Where the two pictures show alike places both ways resemble the other,
-      and given the picture is the closer copy, so the choice matters less there.
+      GB (58 GB for one 1920 × 1920 take at 0.4), past what the Mac holds without swapping.
+      Qwen-Image was weak at 0.4 and a near copy at 0.7 (20 steps; nothing between tried, at 4 to 12
+      minutes a take).
+    - **The two ways are not always what their names say.** Where the pictures' subjects differ,
+      given the picture its subject comes along whole (Grandmother for Mira's words), and started
+      from it only in part. **Where the two pictures show alike places the choice is the wrong way
+      round**: the same character or thing way copies the other scene, objects and all, more closely
+      than the whole picture way does.
     - **Cost.** klein given a picture, against words alone: 35 s against 27 s at 1920 × 1088, 48
-      against 37 s at 1440 × 1920, 77 against 56 s at 1920 × 1920. Started from a picture at 8
-      steps: 45 to 100 s at 1920 × 1088 and about 2 minutes at 1440 × 1920 (timed on a busier
-      machine; six steps are run where words alone run four). Peak memory footprint is 38 to 39 GB
-      in all three. 1920 × 1920 was not started from a picture.
+      against 37 s at 1440 × 1920, 77 against 56 s at 1920 × 1920. Started from a picture: 35 to
+      60 s at 1920 × 1088 and 55 to 75 s at 1440 × 1920 on a busier machine; it runs three steps
+      where words alone run four, so it should cost no more. Peak memory footprint is 38 to 39 GB
+      in all three. 1920 × 1920 was not started from a picture with klein.
     - **Decision.** **Same character or thing: go**, with FLUX.2 klein, promising the subject's
-      look and no more than that about the scene (as-6qpr.2). **Whole picture: go**, with FLUX.2
-      klein started from the picture at 8 steps, strength 0.26 (as-6qpr.3). Z-Image-Turbo and
-      Qwen-Image are used for neither, so both are greyed while an image is picked, whichever the
-      choice.
+      look and not a scene of its own: an alike picture's scene is copied (as-6qpr.2). **Whole
+      picture: go**, with FLUX.2 klein started from the picture, strength 0.26 at 4 steps, promising
+      a resemblance and not a copy (as-6qpr.3, whose words for the two choices must allow for alike
+      places). Z-Image-Turbo and Qwen-Image are used for neither, so both are greyed while an image
+      is picked, whichever the choice.
 
 **Focus after Stop all (as-dxo).** On the four Make-all panels
 (Music, Stingers, Images, Sound effects) Stop all is greyed with `aria-disabled` while the stop is under
