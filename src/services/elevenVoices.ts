@@ -12,6 +12,7 @@ import { ElevenLabsError, NO_ELEVENLABS_KEY, type ElevenLabsClient } from './ele
 import { assertReadable, readJson, writeOrRefuse } from './files'
 import { createSerial } from './serial'
 import { CACHE_DIR } from '../core/project'
+import { errorText } from '../core/failure'
 
 /** The voices the studio added from ElevenLabs' library, in the project's tool cache. */
 export const ELEVEN_VOICES_FILE = `${CACHE_DIR}/eleven-voices.json`
@@ -109,7 +110,7 @@ export async function freeVoices(
           failed.push({
             voice: added.voice,
             name: added.name,
-            message: error instanceof Error ? error.message : String(error),
+            message: errorText(error),
           })
       }
     }

@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { resolveInRoot } from '../core/paths'
 import { refuseWrite, refusalSentence, writeOrRefuse } from './files'
 import type { ProjectFailure } from './workspace'
+import { errorText } from '../core/failure'
 
 /** What choosing a take answered: written, refused with a reason, or a lock or manifest that cannot be used. */
 export type CommitResult =
@@ -26,7 +27,7 @@ export function commitFailure(error: unknown): CommitResult {
     console.error('writing the game’s files failed', error)
     return { ok: false, message: `${sentence}.`, reason: sentence }
   }
-  return { ok: false, message: error instanceof Error ? error.message : String(error) }
+  return { ok: false, message: errorText(error) }
 }
 
 /**
@@ -86,8 +87,7 @@ export async function takeOut({
       for (const step of putBack.reverse()) await step()
     } catch (stuck) {
       console.error('putting the game’s files back failed', stuck)
-      const sentence =
-        refusalSentence(error) ?? (error instanceof Error ? error.message : String(error))
+      const sentence = refusalSentence(error) ?? errorText(error)
       return {
         ok: false,
         message: `${sentence.replace(/\.$/, '')}, and the game’s files could not be put back.`,

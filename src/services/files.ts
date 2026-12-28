@@ -15,6 +15,7 @@ import { invalidJson } from '../core/jsonError'
 import { resolveInRoot } from '../core/paths'
 import { problemsFrom, type Problem } from '../core/project'
 import { orderLockEntry } from '../core/resources'
+import { isUnreadMessage, unreadMessage } from '../core/failure'
 
 /** What reading a JSON file gave. */
 export type JsonRead =
@@ -29,7 +30,7 @@ export async function readJson(file: string): Promise<JsonRead> {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT') return { status: 'missing' }
     // A file that is there but cannot be read (a folder, no permission) is a problem to show.
-    return { status: 'invalid', message: `${UNREAD}${code ?? (error as Error).message})` }
+    return { status: 'invalid', message: unreadMessage(code ?? (error as Error).message) }
   }
   try {
     return { status: 'ok', value: JSON.parse(text) }
@@ -107,17 +108,9 @@ export function unread(fallback: string, problems: Problem[]): string {
 
 /** The file that may not be read among `problems` and why, as a sentence; null if there is none. */
 export function unreadLine(problems: Problem[]): string | null {
-  const found = problems.find((problem) => problem.message.startsWith(UNREAD))
-  return found ? `${found.file}: ${unreadReason(found.message)}.` : null
+  const found = problems.find((problem) => isUnreadMessage(problem.message))
+  return found ? `${found.file}: ${found.message}.` : null
 }
-
-/** Why a file may not be read, from what `readJson` said of it, in words rather than a code. */
-export function unreadReason(message: string): string {
-  return /\((EACCES|EPERM)\)/.test(message) ? 'permission denied' : message
-}
-
-/** How `readJson` opens what it says of a file that is there and may not be read. */
-export const UNREAD = 'could not be read ('
 
 /** What a failed write's error code means, in words a user can act on. */
 const WRITE_FAILURES: Record<string, string> = {

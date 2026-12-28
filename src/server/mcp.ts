@@ -5,6 +5,7 @@ import { ACTIONS, actionBody, confirmLine, matchAction, type ActionPage } from '
 import { READABLE, matchReadable, type ReadablePage } from './mcpReadable'
 import { describeSound, soundFacts, whisperLanguage, type WhisperAsk } from '../services/soundFacts'
 import { openProject } from '../services/workspace'
+import { errorText } from '../core/failure'
 
 /**
  * The line an agent reads for what a fetched scene mix leaves out, from the header the mix route
@@ -196,7 +197,7 @@ export function mcpRoutes(c: RouteContext) {
       }
       return describeSound(await soundFacts(bytes, { whisper }))
     } catch (error) {
-      return `Could not measure it: ${error instanceof Error ? error.message : String(error)}.`
+      return `Could not measure it: ${errorText(error)}.`
     }
   }
 

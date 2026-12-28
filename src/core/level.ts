@@ -4,6 +4,8 @@
  */
 export const LEVEL = { min: 10, max: 200, step: 5, default: 100 } as const
 
+import { isDenied, PERMISSION_DENIED } from './failure'
+
 /** Whether `value` is a level the studio saves: a whole number from 10 to 200. */
 export function isLevel(value: number): boolean {
   return Number.isInteger(value) && value >= LEVEL.min && value <= LEVEL.max
@@ -31,6 +33,7 @@ export function lineFailure(key: string, error: unknown): string {
   const message = error instanceof Error ? error.message : String(error)
   const code = (error as { code?: unknown } | null)?.code
   if (code === 'ENOENT') return `Line ${key}: the clip is missing from the clips folder.`
+  if (isDenied(code)) return `Line ${key}: the clip could not be read: ${PERMISSION_DENIED}.`
   if (/\.(mp3|wav|ogg)\b/.test(message) || /[\\/]/.test(message)) {
     return `Line ${key}: the clip could not be read.`
   }

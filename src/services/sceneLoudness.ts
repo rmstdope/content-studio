@@ -25,6 +25,7 @@ import { keepMeasure, measuresBroken } from './sceneMeasures'
 import { dirname } from 'node:path'
 import { scenesLockFile } from '../core/project'
 import { effectCurrentFile, loadProject, musicCurrentFile } from './workspace'
+import { errorText } from '../core/failure'
 
 /** One clip in the minute that is measured, with the file it is read from. */
 export type RenderPart = MixPart & { file: string }
@@ -244,7 +245,7 @@ export async function measureScenes(input: {
         clips: {},
         states: sceneStateNames(scene).map((state) => ({ state, lufs: null })),
         without: [],
-        error: error instanceof Error ? error.message : String(error),
+        error: errorText(error),
       }
     }
     await input.keep(scene.id, measure, draft)

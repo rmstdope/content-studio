@@ -4,6 +4,7 @@
  */
 import { findWornEdges } from '../core/wornEdges'
 import { decodePng } from './png'
+import { errorText } from '../core/failure'
 
 declare var self: Worker
 
@@ -11,6 +12,6 @@ self.onmessage = async ({ data: path }: MessageEvent<string>) => {
   try {
     self.postMessage({ rim: findWornEdges(decodePng(await Bun.file(path).bytes())) })
   } catch (error) {
-    self.postMessage({ error: (error as Error).message })
+    self.postMessage({ error: errorText(error) })
   }
 }

@@ -64,6 +64,7 @@ import {
   takesLanguage,
 } from '../core/elevenSpeech'
 import { providerId, providerOf } from '../core/voices'
+import { errorText } from '../core/failure'
 
 /** Seconds of silence between the pieces of a long line (as in RetroQuest's narrate.py). */
 export const GAP_SECONDS = 0.25
@@ -381,7 +382,7 @@ export async function recordLine(
         attempt = await checkTake(checker, made.clip, line, cast, narration, read.ears)
       } catch (error) {
         if (best) break
-        return { ok: false, reason: 'transcribe', message: messageOf(error) }
+        return { ok: false, reason: 'transcribe', message: errorText(error) }
       }
       if (voiceCheck) {
         attempt.alike = await alikeOf(voiceCheck, line.speaker, read.language, made.clip.wav)
@@ -520,7 +521,7 @@ export async function voiceLine(
       resolveInRoot(root, join(read.paths.clipsPath, entry.file)),
     )
   } catch (error) {
-    return { ok: false, reason: 'voice', message: messageOf(error) }
+    return { ok: false, reason: 'voice', message: errorText(error) }
   }
   if (alike === null) {
     return {
@@ -631,13 +632,13 @@ export async function speakLine({
     })
   } catch (error) {
     const reason = error instanceof SpendRefused ? 'spend' : 'fish'
-    return { ok: false, reason, message: messageOf(error) }
+    return { ok: false, reason, message: errorText(error) }
   }
   try {
     return { ok: true, clip: joinWavs(pieces, GAP_SECONDS) }
   } catch (error) {
     const provider = providerOf(inputs.voice) === 'elevenlabs' ? 'ElevenLabs' : 'Fish'
-    const message = `${provider} sent audio that could not be joined: ${messageOf(error)}`
+    const message = `${provider} sent audio that could not be joined: ${errorText(error)}`
     return { ok: false, reason: 'audio', message }
   }
 }
@@ -750,7 +751,7 @@ export async function commitClip({
   } catch (error) {
     await rm(temporary, { force: true }).catch(() => {})
     await rm(temporaryOriginal, { force: true }).catch(() => {})
-    return { ok: false, reason: 'encode', message: messageOf(error) }
+    return { ok: false, reason: 'encode', message: errorText(error) }
   }
 
   const duration = pyRound(clip.seconds)
@@ -805,7 +806,7 @@ export async function commitClip({
       const refused = refusalAnswer('recording the line failed', (sentence) => sentence)(error)
       return { ...refused, reason: 'write' }
     }
-    return { ok: false, reason: 'write', message: messageOf(error) }
+    return { ok: false, reason: 'write', message: errorText(error) }
   } finally {
     // Gone already once renamed; otherwise never left behind.
     await rm(temporary, { force: true }).catch(() => {})
@@ -904,10 +905,6 @@ export async function transcribeWav(
   } finally {
     await rm(file, { force: true }).catch(() => {})
   }
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }
 
 /** A clip file name that stays inside the clips folder. */
@@ -1087,7 +1084,7 @@ export async function measureLine(
   try {
     decoded = await decode(clip)
   } catch (error) {
-    return { ok: false, reason: 'decode', message: messageOf(error) }
+    return { ok: false, reason: 'decode', message: errorText(error) }
   }
   const { seconds } = decoded
   let aligned: { timed: TimedWord[]; ratio: number; missed: number[] }
@@ -1115,7 +1112,7 @@ export async function measureLine(
     )
     words = heardNow.map((w) => w.word.trim())
   } catch (error) {
-    return { ok: false, reason: 'transcribe', message: messageOf(error) }
+    return { ok: false, reason: 'transcribe', message: errorText(error) }
   }
   const duration = pyRound(seconds)
   const heard = pyRound(aligned.ratio)
@@ -1125,7 +1122,7 @@ export async function measureLine(
     try {
       alike = await voiceOfClip(voiceCheck, line.speaker, read.language, clip)
     } catch (error) {
-      return { ok: false, reason: 'voice', message: messageOf(error) }
+      return { ok: false, reason: 'voice', message: errorText(error) }
     }
   }
 

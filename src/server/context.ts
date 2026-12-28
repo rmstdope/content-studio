@@ -80,6 +80,7 @@ import {
 } from './shared'
 import { nameUnreadable } from './unreadable'
 import type { ServerOptions } from './index'
+import { errorText } from '../core/failure'
 
 /**
  * Whether a request is a read that needs the project file, so that one that may not be read fails
@@ -271,7 +272,7 @@ export function createContext({
       return {
         ok: false,
         reason: 'fish',
-        message: error instanceof Error ? error.message : String(error),
+        message: errorText(error),
       }
     }
   }

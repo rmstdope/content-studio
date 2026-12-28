@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { refusalAnswer, WriteRefused } from './files'
 import type { MeasureResult, RecordResult, VoiceResult } from './narration'
+import { errorText } from '../core/failure'
 
 /** What a job does to each line: record it, measure its clip, or check its weak clip again, or check its voice. */
 export type JobKind = 'record' | 'measure' | 'check' | 'voice'
@@ -181,7 +182,7 @@ async function run(job: Running, options: JobOptions): Promise<void> {
         else if (result?.ok && 'skipped' in result) state.skipped++
         else if (result?.ok && 'unlike' in result && result.unlike) state.unlike++
       } catch (error) {
-        state.failed.push({ key, message: messageOf(error) })
+        state.failed.push({ key, message: errorText(error) })
       } finally {
         state.recording = state.recording.filter((k) => k !== key)
         state.done++
@@ -197,7 +198,7 @@ async function run(job: Running, options: JobOptions): Promise<void> {
       state.orphanError =
         error instanceof WriteRefused
           ? refusalAnswer('removing the orphaned clips failed', (s) => s)(error).message
-          : messageOf(error)
+          : errorText(error)
     } finally {
       state.removingOrphans = false
     }
@@ -214,8 +215,4 @@ function failure(result: StepResult): string | null {
   if ('message' in result && typeof result.message === 'string') return result.message
   if ('problems' in result) return result.problems.map((p) => `${p.file}: ${p.message}`).join('; ')
   return 'could not be recorded'
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
 }

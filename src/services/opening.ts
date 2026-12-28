@@ -2,6 +2,7 @@
 import { dirname, relative } from 'node:path'
 import type { OpeningEvent, OpeningFailure } from '../core/opening'
 import { loadWorkspace, type LoadResult } from './workspace'
+import { isDenied, PERMISSION_DENIED } from '../core/failure'
 
 /**
  * Loads the project as `loadProject` does, telling `emit` the steps it takes and, last, the
@@ -41,5 +42,6 @@ export async function openingEvents(
 export function readFailure(error: unknown, root: string): Pick<OpeningFailure, 'cause' | 'file'> {
   const { message, path, code } = error as NodeJS.ErrnoException
   const words = code ? /^[A-Z]+: (.*?), \w+/.exec(message)?.[1] : undefined
-  return { cause: words ?? message, ...(path && { file: relative(root, path) }) }
+  const cause = isDenied(code) ? PERMISSION_DENIED : (words ?? message)
+  return { cause, ...(path && { file: relative(root, path) }) }
 }

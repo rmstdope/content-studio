@@ -95,7 +95,9 @@ describe('a project whose folders cannot be read', () => {
     if (response.status !== 500) {
       if (response.status === 200 && !NEVER_MEET_THEM.includes(path)) {
         // Said as a problem of the project instead, with the folder or file.
-        expect(await response.text()).toMatch(/EACCES|permission denied/)
+        const said = await response.text()
+        expect(said).toContain('permission denied')
+        expect(said).not.toMatch(/EACCES|EPERM/)
       }
       return
     }
@@ -231,7 +233,9 @@ describe('an unreadable project file', () => {
     try {
       const response = await fetch(new URL('/api/project/opening', own.server.url))
       expect(response.status).toBe(200)
-      expect(await response.text()).toContain('could not be read (EACCES)')
+      const said = await response.text()
+      expect(said).toContain('permission denied')
+      expect(said).not.toMatch(/EACCES|EPERM/)
     } finally {
       chmodSync(full, 0o644)
     }
@@ -273,7 +277,9 @@ describe('a cached file that the whole project reads', () => {
     try {
       const response = await take()
       expect(response.status).toBe(409)
-      expect(await response.text()).toContain('could not be read (EACCES)')
+      const said = await response.text()
+      expect(said).toContain('permission denied')
+      expect(said).not.toMatch(/EACCES|EPERM/)
     } finally {
       chmodSync(full, 0o644)
     }
@@ -315,7 +321,8 @@ describe('a change that needs a file that cannot be read', () => {
       expect(response.status).not.toBe(404)
       const said = await response.text()
       expect(said).toContain(file)
-      expect(said).toMatch(/EACCES|permission denied/)
+      expect(said).toContain('permission denied')
+      expect(said).not.toMatch(/EACCES|EPERM/)
     } finally {
       chmodSync(full, 0o644)
       if (made) rmSync(full)

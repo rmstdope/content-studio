@@ -5,6 +5,7 @@ import { parseProject, type Problem, type Project } from '../core/project'
 import { writeOrRefuse, refusalProblems } from './files'
 import { createSerial } from './serial'
 import type { ProjectFailure } from './workspace'
+import { unreadMessage } from '../core/failure'
 
 /**
  * The queue every write to the project file goes through, so two saves never read the same text
@@ -33,7 +34,8 @@ export async function openProject(projectFile: string): Promise<OpenedProject | 
   try {
     text = await readFile(projectFile, 'utf8')
   } catch (error) {
-    return failure(`could not be read (${(error as Error).message})`)
+    const { code, message } = error as NodeJS.ErrnoException
+    return failure(unreadMessage(code ?? message))
   }
   let raw: unknown
   try {

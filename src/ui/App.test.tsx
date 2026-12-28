@@ -201,7 +201,7 @@ describe('Settings with a project file the studio refuses', () => {
   }
 
   it('does not name an unreadable project file twice on the screen that says what to fix', async () => {
-    const message = 'could not be read (EACCES)'
+    const message = 'permission denied'
     const container = await thenUnreadable({
       ...refused,
       problems: [{ file: 'content-studio.json', path: '', message }],

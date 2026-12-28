@@ -2,6 +2,7 @@ import { saveScene } from '../../services/scenes'
 import { making as measuring, renderScene, startMeasure } from '../../services/sceneLoudness'
 import type { RouteContext } from '../context'
 import { MeasureBody, SceneBody, WITHOUT_HEADER, badBody, notFound } from '../shared'
+import { errorText } from '../../core/failure'
 
 /** Whether an error is a program that could not be started, which is no file of the game. */
 function isSpawnError(error: unknown): boolean {
@@ -46,7 +47,7 @@ export function scenesRoutes(c: RouteContext) {
           return {
             ok: false as const,
             kind: 'failed' as const,
-            message: error instanceof Error ? error.message : String(error),
+            message: errorText(error),
           }
         })
         if (result.ok) {

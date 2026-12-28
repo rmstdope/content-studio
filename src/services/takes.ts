@@ -37,6 +37,7 @@ import { NO_ELEVENLABS_KEY, type ElevenLabsClient, type ElevenLabsFactory } from
 import { appendTry } from './spending'
 import { randomUUID } from 'node:crypto'
 import { NO_KEY } from './fish'
+import { errorText } from '../core/failure'
 
 /** Where audition takes are kept, in the project's tool cache (gitignored by the consumer). */
 export const TAKES_DIR = `${CACHE_DIR}/takes`
@@ -371,7 +372,7 @@ async function speak(
     return {
       ok: false,
       reason: 'fish',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorText(error),
     }
   }
 }
@@ -539,7 +540,7 @@ async function speakEleven(
     return {
       ok: false,
       reason: 'elevenlabs',
-      message: error instanceof Error ? error.message : String(error),
+      message: errorText(error),
     }
   }
 }

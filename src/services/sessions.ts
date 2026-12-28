@@ -60,6 +60,7 @@ import {
   openProject,
   type ProjectFailure,
 } from './workspace'
+import { errorText } from '../core/failure'
 
 /** Where audition sessions are kept, in the project's tool cache. */
 export const SESSIONS_DIR = `${CACHE_DIR}/auditions`
@@ -252,7 +253,7 @@ export async function refreshOwnVoices(
   try {
     own = await fish.listOwnVoices()
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorText(error)
     return { ok: false, reason: 'fish', message }
   }
   const ruledOut = await ruledOutIds(projectFile, characterId, language)
@@ -368,7 +369,7 @@ async function moreFromLibrary(
       ]),
     })
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = errorText(error)
     return { ok: false, reason: 'elevenlabs', message }
   }
   const perRound = project.narration.audition.candidatesPerRound
@@ -429,7 +430,7 @@ export async function addVoiceById(
       try {
         return addVoice(session, await fish.getVoice(voiceId))
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
+        const message = errorText(error)
         return { ok: false, reason: 'fish', message }
       }
     },
@@ -523,7 +524,7 @@ export async function castVoice(
           )(error)
           return { ...refused, reason: 'save', voice: winner }
         }
-        const message = error instanceof Error ? error.message : String(error)
+        const message = errorText(error)
         return { ok: false, reason: 'save', voice: winner, message }
       }
     }

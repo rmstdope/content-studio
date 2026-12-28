@@ -9,6 +9,7 @@ import { CACHE_DIR } from '../core/project'
 import { decodeClip, ffmpegEncoder, type Encoder } from './audio'
 import { takeFile } from './takes'
 import { clipFile, openProject, readPart } from './workspace'
+import { errorText } from '../core/failure'
 
 /** Where the cleaned copies made for hearing are kept, in the tool cache. */
 export const CLEANED_DIR = `${CACHE_DIR}/cleaned`
@@ -80,7 +81,7 @@ export async function cleanedCopy(
     await rm(temporary, { force: true }).catch(() => {})
     // A folder made only for this copy is not left empty.
     await rmdir(dirname(target)).catch(() => {})
-    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+    return { ok: false, message: errorText(error) }
   }
 }
 

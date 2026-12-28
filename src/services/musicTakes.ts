@@ -96,6 +96,7 @@ import { isRefreshing, isRefreshingShared } from './refresh'
 import { createSerial, type Serial } from './serial'
 import { openProject, type ProjectFailure } from './workspace'
 import { CACHE_DIR, MUSIC_LOCK_FILE } from '../core/project'
+import { errorText } from '../core/failure'
 
 /** The queue's key for takes made in the cloud: one at a time, beside the GPU's. */
 const CLOUD = 'music-cloud'
@@ -240,7 +241,7 @@ const lineOf = (model: MusicModelId) => modelLine(musicModel(model).recipe)
 
 /** A failure as a sentence for the page. */
 function describeMusicFailure(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error)
+  const text = errorText(error)
   const prefix = 'The music generator: '
   const sentence = text.startsWith(prefix)
     ? `The music generator stopped: ${text.slice(prefix.length)}`
