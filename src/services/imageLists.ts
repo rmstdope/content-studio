@@ -56,7 +56,7 @@ import { readWithMarks } from './takeEngine'
 export { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR }
 
 /** An image's board, with the takes of it being brought to the look. */
-export function readImageBoard(root: string, id: string) {
+function readImageBoard(root: string, id: string) {
   return readWithMarks('contentStudioImageTakes', root, id, () =>
     readResource(root, `${IMAGE_BOARD_DIR}/${id}.json`, ImageBoardSchema, []),
   )

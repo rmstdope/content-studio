@@ -846,15 +846,14 @@ describe('choosing', () => {
       })
     })
 
-    it('refuses a box for a take the image never had (as-glb5)', async () => {
+    it('keeps a box for a take this computer’s board has not got (as-glb5)', async () => {
       const { takes, file, read } = await withBox()
       await takes.choose(file, 'inn', 1)
-      const before = read(EDITS)
-      expect(await setImageAreaBox(file, 'inn', 'fountain', other, { take: 9 })).toMatchObject({
-        ok: false,
-        problems: [{ message: 'the image has no take 9' }],
+      // The board is in the cache and may have started again, while the boxes are committed.
+      expect(await setImageAreaBox(file, 'inn', 'fountain', other, { take: 9 })).toEqual({
+        ok: true,
       })
-      expect(read(EDITS)).toBe(before)
+      expect(JSON.parse(read(EDITS)).images.inn.takeAreas['9'].fountain).toMatchObject(other)
     })
 
     it('keeps the boxes of no take yet on the take in the game when a box is marked on another (as-glb5)', async () => {

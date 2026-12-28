@@ -273,8 +273,6 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
     return () => window.removeEventListener('keydown', cancel)
   }, [gesture])
 
-  if (row.areas.length === 0) return null
-
   const areas: AreaRow[] = row.areas.map((area) => {
     const asked = pending[area.id]
     const box = asked?.on === drawnOn ? asked.box : area.box
@@ -304,6 +302,8 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
     void client.invalidateQueries({ queryKey: ['image-patches', row.id] })
   }, [apart, client, row.id])
   const look = useGameLook(row, take?.n ?? (view && !view.chosen.known ? null : inRow))
+  // After the last hook: an image may gain its first area while the panel is mounted.
+  if (row.areas.length === 0) return null
   const state = !picture
     ? 'loading'
     : !view
