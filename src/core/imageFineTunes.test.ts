@@ -35,6 +35,11 @@ describe('fineTuneCaption', () => {
   test('collapses line breaks in the words', () => {
     expect(fineTuneCaption(1, 'Add\n a  cat')).toBe('Fine-tuned from Take 1: “Add a cat”')
   })
+  test('names the image it was made to look like', () => {
+    expect(fineTuneCaption(27, 'Change the cat by the fountain.', 'Patches')).toBe(
+      'Fine-tuned from Take 27, like Patches: “Change the cat by the fountain.”',
+    )
+  })
 })
 
 describe('cameAlongLine', () => {
@@ -93,6 +98,19 @@ describe('FineTuneBoardSchema', () => {
 })
 
 describe('fineTuneHistory', () => {
+  test('keeps the title of the image a step was made to look like', () => {
+    const like = { image: 'cat', title: 'Patches', take: 5 }
+    const history = fineTuneHistory(
+      [
+        { n: 1, fineTunedFrom: undefined },
+        { n: 2, fineTunedFrom: { take: 1, words: 'Change the cat.', like } },
+      ],
+      2,
+    )
+    expect(history.steps[1]).toMatchObject({ n: 2, like: 'Patches' })
+    expect(history.steps[0]).not.toHaveProperty('like')
+  })
+
   const take = (n: number, from?: { take: number | null; words: string }) => ({
     n,
     fineTunedFrom: from,

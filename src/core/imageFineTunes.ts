@@ -3,6 +3,7 @@ import { listPieces, piecesText, type Change } from './whatChanged'
 import { z } from 'zod'
 import { EDIT_MODEL_IDS, type EditModelId, type ImageDownload } from './imageModels'
 import { PatchAreaSchema, type PatchArea } from './imagePatches'
+import { likeCardText, LikeTakeSchema, type LikeSeen, type PatchLike } from './imagePatchLike'
 import { namedChanges, type ActStyleNames, type ImageReason, type ImageRow } from './images'
 import type { TakeChange } from './imageSmallMark'
 import type { ImageTakeView } from './imageTakes'
@@ -26,6 +27,8 @@ export const FineTuneSchema = z.strictObject({
   /** It has been laid over the picture once; one that has not shows "new". */
   seen: z.boolean().default(false),
   model: z.enum(EDIT_MODEL_IDS),
+  /** The image and take it was made to look like; absent for one made from words alone. */
+  like: LikeTakeSchema.optional(),
 })
 
 /** A fine-tune on a board. */
@@ -48,6 +51,11 @@ export const MakeFineTunesBody = z.union([
     area: PatchAreaSchema.nullable().meta({ description: 'null for the whole picture' }),
     /** The edit model for the new fine-tunes; the default one when left out. */
     model: z.enum(EDIT_MODEL_IDS).optional(),
+    like: z
+      .string()
+      .min(1)
+      .optional()
+      .meta({ description: 'the id of another image to look like; left out for words alone' }),
   }),
   z.strictObject({ retry: z.number().int().positive() }),
 ])
@@ -65,10 +73,14 @@ export function shortened(words: string): string {
   return one.length > CAPTION_WORDS ? `${one.slice(0, CAPTION_WORDS).trimEnd()}…` : one
 }
 
-/** Where a fine-tuned take says it came from; `from` is the take's number, null for the game's own image. */
-export function fineTuneCaption(from: number | null, words: string): string {
+/**
+ * Where a fine-tuned take says it came from; `from` is the take's number, null for the game's own
+ * image, `like` the title of the image it was made to look like.
+ */
+export function fineTuneCaption(from: number | null, words: string, like?: string): string {
   const source = from === null ? "the game's own image" : `Take ${from}`
-  return `Fine-tuned from ${source}: “${shortened(words)}”`
+  const looks = like === undefined ? '' : `, ${likeCardText(like)}`
+  return `Fine-tuned from ${source}${looks}: “${shortened(words)}”`
 }
 
 /**
@@ -105,6 +117,8 @@ export interface FineTuneView {
   isNew: boolean
   /** Made with a mark and kept nothing, or only a few specks; absent otherwise (and for a whole-picture fine-tune). */
   changed?: TakeChange
+  /** What it was made to look like. */
+  like?: LikeSeen
 }
 
 /** A fine-tune waiting or being made. */
@@ -116,6 +130,8 @@ export interface FineTuneMakingView {
   /** Seconds an edit is expected to take (a guess until timed). */
   expected: number
   model: EditModelId
+  /** The image it is being made to look like. */
+  like?: { title: string }
 }
 
 /** A fine-tune that failed, kept until it is made again or dropped. */
@@ -125,6 +141,8 @@ export interface FineTuneFailedView {
   words: string
   area: PatchArea | null
   model: EditModelId
+  /** The image it was asked to look like, as it stands now; Try again goes by it. */
+  like?: PatchLike
 }
 
 /** The picture in the game that fine-tunes are made from, in the pixels fine-tunes and marks use. */
@@ -189,6 +207,8 @@ export type HistoryStep =
       n: number
       /** The words it was fine-tuned with; null for a take made from the prompt. */
       words: string | null
+      /** The title of the image it was made to look like; absent for words alone. */
+      like?: string
       /** Made from the prompt, fine-tuned from the game's own image, or fine-tuned from a take. */
       from: 'prompt' | 'game' | 'take'
       /** The picture in the game. */
@@ -237,6 +257,7 @@ export function fineTuneHistory(
       kind: 'take',
       n,
       words: from?.words ?? null,
+      ...(from?.like && { like: from.like.title }),
       from: !from ? 'prompt' : from.take === null ? 'game' : 'take',
       inGame: n === chosen,
       after: ns.indexOf(n) > ns.indexOf(chosen),

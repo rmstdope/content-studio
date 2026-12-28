@@ -340,6 +340,7 @@ export function ImagePage({
         <FineTunePanel
           key={`fine-tune-${row.id}`}
           row={row}
+          copyGroups={copySources(images.acts, row.id, row)}
           actName={actStyleName(act)}
           actNameOf={actName}
           historyAsked={historyAsked === row.id}

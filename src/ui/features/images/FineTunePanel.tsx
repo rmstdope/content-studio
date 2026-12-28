@@ -30,6 +30,17 @@ import {
   startEditModel,
   type EditModelId,
 } from '../../../core/imageModels'
+import type { CopyGroup, CopySource } from '../../../core/imageCopy'
+import {
+  FINE_TUNE_LIKE_TITLE,
+  fineTuneLikeFooter,
+  likeCardText,
+  likeGroups,
+  MOVED_FROM_WORDS_ONLY,
+  NAMED_IN_WORDS,
+  type PatchLike,
+} from '../../../core/imagePatchLike'
+import { LikeLine, LookingLike } from './LikeLine'
 import type { PatchArea } from '../../../core/imagePatches'
 import type { ImageRow } from '../../../core/images'
 import { rightAfterDrop, stepRight } from '../../../core/imageTakes'
@@ -39,6 +50,7 @@ import {
   useDropFineTune,
   useImageTakes,
   useFineTunes,
+  useFineTuneLike,
   useMakeFineTunes,
   useMarkFineTuneSeen,
   useStopFineTunes,
@@ -70,6 +82,7 @@ import { EditModelMenu } from './EditModelMenu'
 import { unlessStopped } from '../../studioStopped'
 import {
   cameAlongLine,
+  likeMakeOff,
   pictureCaption,
   stageCaption,
   standingMark,
@@ -83,6 +96,10 @@ const SETTLE_MS = 1000
 
 /** The keys the open Fine-tune tab hears anywhere on the page. */
 const KEYS = new Set(['ArrowLeft', 'ArrowRight', 'c', 'd', 's', 'z'])
+
+/** Why the pick and the model cannot change while fine-tunes are being made. */
+const BUSY_CHANGE =
+  'Fine-tunes are being made for this picture. Change this when they are done, or Stop.'
 
 /** What a fine-tune being made says: its wait, or about how long is left. */
 function leftText(making: FineTuneMakingView): string {
@@ -188,7 +205,10 @@ export function FineTunePanel({
   onRemake,
   historyAsked = false,
   onHistoryAsked,
+  copyGroups = [],
 }: {
+  /** The images fine-tunes can be told to look like, by act (`copySources`). */
+  copyGroups?: readonly CopyGroup[]
   /** Make's link asked for History to be open; `onHistoryAsked` says it is. */
   historyAsked?: boolean
   onHistoryAsked?: () => void
@@ -226,6 +246,11 @@ export function FineTunePanel({
   // The model picked in the menu: not remembered past the page, so it starts on `startEditModel`.
   const [pick, setPick] = useState<EditModelId | null>(null)
   const [count, setCount] = useState(4)
+  // The image new fine-tunes are to look like: it goes with the words, and is saved nowhere.
+  const [picked, setPicked] = useState<CopySource | null>(null)
+  // Its window is open, and the tab's keys rest.
+  const [picking, setPicking] = useState(false)
+  const likeQuery = useFineTuneLike(row.id, picked && { image: picked.id, title: picked.title })
   const [looking, setLooking] = useState<number | null>(null)
   const [showing, setShowing] = useState(true)
   // What a use brought along, with the picture it was made from: the line is about the picture in
@@ -237,7 +262,7 @@ export function FineTunePanel({
   // The question before a Choose stops fine-tunes being made: those being made since it was asked.
   const [ask, setAsk] = useState<{ n: number; pending: number[]; picture: string } | null>(null)
   // What was written and marked when Choose was pressed, and whether the words were touched since.
-  const pressed = useRef<{ mark: object | null; typed: boolean } | null>(null)
+  const pressed = useRef<{ mark: object | null; like: object | null; typed: boolean } | null>(null)
   // The take the green line has been given for, so it is given once.
   const lined = useRef<string | null>(null)
   // The fine-tune this page has seen being put in the game.
@@ -324,6 +349,8 @@ export function FineTunePanel({
     if (!was) return
     pressed.current = null
     if (!was.typed) setWords('')
+    // A pick made since is kept too.
+    setPicked((now) => (now === was.like ? null : now))
     // A mark made since is kept, now on the new picture.
     setMarked((now) =>
       now === was.mark || !now ? null : { picture: `take-${answer.take}`, area: now.area },
@@ -457,7 +484,22 @@ export function FineTunePanel({
       : `/api/images/${id}/fine-tunes/base`
   const tuneSrc = (n: number) => `/api/images/${id}/fine-tunes/${n}`
   const busy = view.making.length > 0
-  const modelHere = view.models[model] === 'whole'
+  // How the picked image stands; until that is read, as the window showed it.
+  const read = likeQuery.data && 'state' in likeQuery.data ? likeQuery.data : null
+  const like: PatchLike | undefined = picked
+    ? (read ?? {
+        image: picked.id,
+        title: picked.title,
+        state: 'ready',
+        take: picked.take,
+        ...(picked.ownList && { ownList: true as const }),
+      })
+    : undefined
+  // A picture to look like is painted by klein alone: the menu moves there, the pick is kept.
+  const used: EditModelId = like ? 'klein' : model
+  const moved = !!like && model === 'qwen-edit'
+  const likeWhy = !like ? null : !read ? WAIT_FOR_CHANGE : likeMakeOff(like)
+  const modelHere = view.models[used] === 'whole'
   const words1 = words.trim()
   const makeWhy = row.place?.problem
     ? row.place.problem
@@ -466,18 +508,20 @@ export function FineTunePanel({
       : !view.maker.ok
         ? view.maker.message
         : !modelHere
-          ? modelMissingWhy(editModel(model).name)
-          : words1 === ''
-            ? 'Say what to change first.'
-            : busy || make.isPending
-              ? 'Fine-tunes are being made for this picture. Make more when they are done, or Stop.'
-              : null
+          ? modelMissingWhy(editModel(used).name)
+          : likeWhy
+            ? likeWhy
+            : words1 === ''
+              ? 'Say what to change first.'
+              : busy || make.isPending
+                ? 'Fine-tunes are being made for this picture. Make more when they are done, or Stop.'
+                : null
   const menuWhy = put
     ? put
     : !view.maker.ok
       ? view.maker.message
       : busy || make.isPending
-        ? 'Fine-tunes are being made for this picture. Change this when they are done, or Stop.'
+        ? BUSY_CHANGE
         : null
   const takes = takesQuery.data && 'takes' in takesQuery.data ? takesQuery.data : null
   // The two queries refresh separately: until the takes know the chosen take, History says nothing.
@@ -547,7 +591,7 @@ export function FineTunePanel({
     // A mark left on another picture is not this one's, and must not come back while this goes in.
     const kept = marked?.picture === pictureKey ? marked : null
     setMarked(kept)
-    pressed.current = { mark: kept, typed: false }
+    pressed.current = { mark: kept, like: picked, typed: false }
     use.mutate(n, {
       onSuccess: (answer) => {
         // Focus is not sent to the words box: Z right after a choose is Undo, not a letter.
@@ -584,6 +628,7 @@ export function FineTunePanel({
   }
   keys.current = (event) => {
     const target = event.target
+    if (picking) return
     if (marking.wholeKey(event)) return
     if (event.metaKey || event.ctrlKey || event.altKey) return
     const key = event.key.toLowerCase()
@@ -656,6 +701,7 @@ export function FineTunePanel({
       step.inGame && standingMark(row),
       step.from === 'game' && "from the game's own image",
       step.words === null ? 'made from the prompt' : `“${shortened(step.words)}”`,
+      step.like !== undefined && likeCardText(step.like),
     ]
       .filter(Boolean)
       .join(' · ')
@@ -747,6 +793,16 @@ export function FineTunePanel({
                 }}
               />
             </label>
+            <LikeLine
+              like={like}
+              groups={copyGroups}
+              why={put ?? (busy || make.isPending ? BUSY_CHANGE : null)}
+              windowTitle={FINE_TUNE_LIKE_TITLE}
+              groupsOf={(query) => likeGroups(copyGroups, '', words, query, NAMED_IN_WORDS)}
+              footer={fineTuneLikeFooter}
+              onPick={setPicked}
+              onWindow={setPicking}
+            />
             <span className="muted small">
               {marking.whole ? (
                 FINE_TUNE_WHOLE
@@ -775,7 +831,8 @@ export function FineTunePanel({
           </div>
           <div className="fine-controls">
             <EditModelMenu
-              value={model}
+              value={used}
+              wordsOnly={!!like}
               onChange={setPick}
               downloads={view.models}
               failed={view.failedModels}
@@ -783,6 +840,7 @@ export function FineTunePanel({
               visible
               why={menuWhy}
             />
+            {moved && <span className="faint small patch-moved">{MOVED_FROM_WORDS_ONLY}</span>}
             <div className="patch-make">
               <select
                 className="takes-count"
@@ -805,7 +863,13 @@ export function FineTunePanel({
                   make.reset()
                   // The button goes off while they are made: focus goes to the fine-tune looked at, so ← and → keep stepping.
                   focusOn(lookingAt ?? 'words', true)
-                  make.mutate({ count, words: words1, area: mark, model })
+                  make.mutate({
+                    count,
+                    words: words1,
+                    area: mark,
+                    model: used,
+                    ...(picked && { like: picked.id }),
+                  })
                 }}
               >
                 {makeLabel(count)}
@@ -910,6 +974,7 @@ export function FineTunePanel({
           <div className="fine-bar">
             <span className="fine-caption">
               {stageCaption(row, picture, overlaid?.n ?? null)}
+              {shown?.like && <LookingLike like={shown.like} />}
               {overlaid?.isNew && <span className="chip chip-new">new</span>}
               {overlaid?.changed && <ChangeNote change={overlaid.changed} />}
             </span>
@@ -1013,6 +1078,11 @@ export function FineTunePanel({
                         <span className="grow">Fine-tune {n}</span>
                         {tune.isNew && <span className="chip chip-new">new</span>}
                       </span>
+                      {tune.like && (
+                        <span className="faint small patch-thumb-model">
+                          {likeCardText(tune.like.title, tune.like.earlier)}
+                        </span>
+                      )}
                     </button>
                   </div>
                 ) : making ? (
@@ -1029,6 +1099,11 @@ export function FineTunePanel({
                         {leftText(making)}
                       </span>
                     </span>
+                    {making.like && (
+                      <span className="faint small patch-thumb-model">
+                        {likeCardText(making.like.title)}
+                      </span>
+                    )}
                     {making.state === 'making' && (
                       <>
                         <div className="bar" role="progressbar" aria-label={`Fine-tune ${n}`}>
@@ -1057,6 +1132,11 @@ export function FineTunePanel({
                       <span className="patch-thumb-label">
                         <strong>Fine-tune {n}</strong>
                       </span>
+                      {failed.like && (
+                        <span className="faint small patch-thumb-model">
+                          {likeCardText(failed.like.title)}
+                        </span>
+                      )}
                       <span className="muted small">{failed.message}</span>
                       <div className="patch-controls">
                         <button
@@ -1065,6 +1145,7 @@ export function FineTunePanel({
                           {...off(
                             put,
                             !view.maker.ok && view.maker.message,
+                            failed.like && likeMakeOff(failed.like),
                             view.models[failed.model] !== 'whole' &&
                               modelMissingWhy(editModel(failed.model).name),
                             make.isPending && WAIT_FOR_CHANGE,

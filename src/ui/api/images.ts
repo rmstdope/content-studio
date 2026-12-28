@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient, useMutationState, useIsMutating } from '@tanstack/react-query'
 import type { MoveAllAnswer } from '../../services/imageTakes'
 import type { FineTunesView, UseFineTuneAnswer } from '../../core/imageFineTunes'
+import type { PatchLike } from '../../core/imagePatchLike'
 import type { ImagePatchesView, PatchArea } from '../../core/imagePatches'
 import type { ImageMakingSummary, ImageNotices, ImageTakesView } from '../../core/imageTakes'
 import type { EditModelId } from '../../core/imageModels'
@@ -651,6 +652,24 @@ export function useFineTunes(imageId: string) {
         ? 1000
         : false
     },
+  })
+}
+
+/**
+ * How the image that new fine-tunes are to look like stands now; none asked for while none is
+ * picked. Read again with the fine-tunes.
+ */
+export function useFineTuneLike(imageId: string, picked: { image: string; title: string } | null) {
+  return useQuery({
+    queryKey: ['image-fine-tunes', imageId, 'like', picked?.image],
+    enabled: picked !== null,
+    queryFn: () =>
+      getJson<PatchLike | ProjectFailure>(
+        `/api/images/${encodeURIComponent(imageId)}/fine-tunes/like?${new URLSearchParams({
+          image: picked!.image,
+          title: picked!.title,
+        })}`,
+      ),
   })
 }
 

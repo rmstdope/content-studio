@@ -65,7 +65,11 @@ export function TakeMarks({
       {earlier}
       {take.fineTunedFrom && (
         <span className="faint small fine-tuned-from">
-          {fineTuneCaption(take.fineTunedFrom.take, take.fineTunedFrom.words)}
+          {fineTuneCaption(
+            take.fineTunedFrom.take,
+            take.fineTunedFrom.words,
+            take.fineTunedFrom.like?.title,
+          )}
         </span>
       )}
       {take.copiedFrom && (
