@@ -228,7 +228,7 @@ export const IMAGE_ACTIONS: readonly Action[] = [
   ),
   images('stop making takes of a patch', 'POST', '/api/images/:id/patches/:patch/stop'),
   images(
-    'make fine-tunes of an image, or a failed one again',
+    'make fine-tunes of an image, painted to look like another image when like is given, or a failed one again',
     'POST',
     '/api/images/:id/fine-tunes',
     MakeFineTunesBody,

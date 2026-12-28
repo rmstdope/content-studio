@@ -2,6 +2,7 @@ import type { Chosen } from './lockRead'
 import type { ChosenLost } from './chosenPicture'
 import type { Window } from './imagePixels'
 import { z } from 'zod'
+import { LikeTakeSchema, type LikeTake } from './imagePatchLike'
 import type { ImagesSummary } from './images'
 import { outOfDateReasons, type ChosenEntry, type MadeFrom } from './images'
 import { IMAGE_MODEL_IDS, MAX_IMAGE_SIDE, type ImageModelId } from './imageModels'
@@ -75,7 +76,12 @@ export const BoardTakeSchema = z.object({
   inGameAt: z.number().int().positive().optional(),
   /** Set on a take that is a fine-tune: the take it was made from (null: the game's own image) and the words. */
   fineTunedFrom: z
-    .object({ take: z.number().int().positive().nullable(), words: z.string() })
+    .object({
+      take: z.number().int().positive().nullable(),
+      words: z.string(),
+      /** The image and take it was made to look like. */
+      like: LikeTakeSchema.optional(),
+    })
     .optional(),
   /** Set on a take that is a copy of another image's picture: that image, its title then and its take. */
   copiedFrom: z
@@ -244,7 +250,7 @@ export interface ImageTakeView {
   /** When it was last in the game (`noteInGame`); absent for one that never was, or not noted. */
   inGameAt?: number
   /** Set on a fine-tuned take: what it was fine-tuned from (null take: the game's own image) and the words. */
-  fineTunedFrom?: { take: number | null; words: string }
+  fineTunedFrom?: { take: number | null; words: string; like?: LikeTake }
   /** Set on a copy of another image's picture: the image's title and the take copied. */
   copiedFrom?: { title: string; take: number }
   /** Where the check of the take stands; absent while the checking model is not on this computer. */

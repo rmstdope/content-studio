@@ -2,6 +2,8 @@ import { chosenOf } from '../../../core/lockRead'
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { FineTunesView } from '../../../core/imageFineTunes'
+import type { CopyGroup } from '../../../core/imageCopy'
+import type { PatchLike } from '../../../core/imagePatchLike'
 import type { ImageRow } from '../../../core/images'
 import type { DelayClock } from '../../delayClock'
 import type { ProjectFailure } from '../../../services/workspace'
@@ -79,6 +81,9 @@ async function render(
     onRemake?: () => void
     busy?: () => string | null
     ownList?: true
+    /** The images to look like, and how the picked one stands. */
+    groups?: CopyGroup[]
+    like?: () => PatchLike
   } = {},
 ) {
   const sent: { method: string; path: string; body: unknown }[] = []
@@ -86,11 +91,13 @@ async function render(
     const method = init?.method ?? 'GET'
     if (method === 'GET')
       return Response.json(
-        String(path).endsWith('/fine-tunes')
-          ? current()
-          : String(path).endsWith('/takes')
-            ? takes()
-            : {},
+        String(path).includes('/fine-tunes/like?')
+          ? extra.like?.()
+          : String(path).endsWith('/fine-tunes')
+            ? current()
+            : String(path).endsWith('/takes')
+              ? takes()
+              : {},
       )
     sent.push({
       method,
@@ -127,6 +134,7 @@ async function render(
               ),
               clock,
               onRemake: extra.onRemake,
+              ...(extra.groups && { copyGroups: extra.groups }),
             }),
           ),
         ),
@@ -1887,5 +1895,239 @@ describe('the big picture’s caption (as-pann)', () => {
     const take = { kind: 'take', n: 2 } as Parameters<typeof pictureCaption>[1]
     expect(pictureCaption({}, take)).toBe('Take 2 — the picture in the game now')
     expect(pictureCaption({ ownList: true }, take)).toBe('Take 2 — the chosen picture now')
+  })
+})
+
+describe('fine-tunes that look like another image (as-10n5)', () => {
+  const groups: CopyGroup[] = [
+    {
+      id: 'a',
+      title: 'Act I',
+      images: [
+        { id: 'hut', title: 'Hut', take: 2, size: '64 × 64', cropped: false, scaled: false },
+        { id: 'cat', title: 'Patches', take: 5, size: '64 × 64', cropped: false, scaled: false },
+      ],
+    },
+  ]
+  const ready: PatchLike = { image: 'cat', title: 'Patches', state: 'ready', take: 5 }
+  const LINK = 'Make it look like another image…'
+  const dialog = () => document.querySelector('[role="dialog"]')
+  const named = (name: string) =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === name)!
+  const click = async (el: Element) => {
+    await act(async () => void (el as HTMLElement).click())
+    await settle()
+  }
+  const panel = (
+    current: () => FineTunesView = () => view(),
+    like: () => PatchLike = () => ready,
+    posted?: PostedAnswer,
+  ) => render(current, posted, undefined, true, undefined, { groups, like })
+  /** Picks Patches in the window. */
+  const pick = async (host: Element) => {
+    await click(button(host, LINK)!)
+    await click(dialog()!.querySelector('[data-image="cat"]')!)
+    await click(named('Use this image'))
+  }
+
+  it('offers the link under the words, above the line about marking', async () => {
+    const { host } = await panel()
+    const column = [...host.querySelector('.fine-words')!.children].map((c) => text(c))
+    expect(column[1]).toBe(LINK)
+    expect(column[2]).toContain('Drag on the picture')
+  })
+
+  it('greys the link with the reason when no other image has a picture', async () => {
+    const { host } = await render(() => view(), undefined, undefined, true, undefined, {
+      groups: [],
+    })
+    expect(isOff(button(host, LINK)!)).toBe(true)
+    expect(text(host.querySelector('.patch-like'))).toContain('No other image has a picture yet.')
+  })
+
+  it('opens the window with its own title, first group and foot', async () => {
+    const { host } = await panel()
+    await type(wordsBox(host), 'Make the cat by the fountain Patches.')
+    await click(button(host, LINK)!)
+    expect(text(dialog())).toContain('What should it look like?')
+    expect(text(dialog())).toContain('Named in your words')
+    await click(dialog()!.querySelector('[data-image="cat"]')!)
+    expect(text(dialog())).toContain(
+      'Patches · Take 5: new fine-tunes are painted to look like it.',
+    )
+  })
+
+  it('shows the pick as a line, and sends it with the make', async () => {
+    const { host, sent } = await panel()
+    await type(wordsBox(host), 'Change the cat.')
+    await pick(host)
+    expect(text(host.querySelector('.patch-like'))).toBe(
+      'Looks like Patches Take 5, in the game Change… Remove',
+    )
+    expect(document.activeElement).toBe(button(host, 'Change…')!)
+    await click(button(host, 'Make 4 fine-tunes')!)
+    expect(sent.at(-1)!.body).toEqual({
+      count: 4,
+      words: 'Change the cat.',
+      area: null,
+      model: 'klein',
+      like: 'cat',
+    })
+  })
+
+  it('sends no likeness after Remove, and gives focus to the link', async () => {
+    const { host, sent } = await panel()
+    await type(wordsBox(host), 'Change the cat.')
+    await pick(host)
+    await click(button(host, 'Remove')!)
+    expect(document.activeElement).toBe(button(host, LINK)!)
+    await click(button(host, 'Make 4 fine-tunes')!)
+    expect(sent.at(-1)!.body).not.toHaveProperty('like')
+  })
+
+  it('greys Qwen Image Edit while an image is picked, and says it moved', async () => {
+    const { host } = await panel()
+    const menu = () => host.querySelector<HTMLSelectElement>('select.takes-model')!
+    await act(async () => {
+      menu().value = 'qwen-edit'
+      menu().dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await pick(host)
+    expect(menu().value).toBe('klein')
+    expect(text(host)).toContain('Moved from Qwen Image Edit, which paints from words only.')
+    expect(menu().querySelector('option[value="qwen-edit"]')!.hasAttribute('disabled')).toBe(true)
+    await click(button(host, 'Remove')!)
+    expect(menu().value).toBe('qwen-edit')
+    expect(menu().querySelector('option[value="qwen-edit"]')!.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('keeps Make off, with the reason, when the picked image has no picture', async () => {
+    const { host } = await panel(
+      () => view(),
+      () => ({ ...ready, state: 'none', take: null }),
+    )
+    await type(wordsBox(host), 'Change the cat.')
+    await pick(host)
+    expect(text(host.querySelector('.patch-like'))).toContain(
+      'Patches has no take in the game now. Choose one there, change the image, or remove it.',
+    )
+    expect(isOff(button(host, 'Make 4 fine-tunes')!)).toBe(true)
+    expect(isOff(button(host, 'Change…')!)).toBe(false)
+    expect(isOff(button(host, 'Remove')!)).toBe(false)
+  })
+
+  it('keeps Change… and Remove off while they are made, with this tab’s words', async () => {
+    let making = false
+    const { host } = await panel(() =>
+      view({
+        making: making
+          ? [
+              {
+                n: 1,
+                state: 'waiting',
+                elapsed: 0,
+                expected: 9,
+                model: 'klein',
+                like: { title: 'Patches' },
+              },
+            ]
+          : [],
+      }),
+    )
+    await type(wordsBox(host), 'Change the cat.')
+    await pick(host)
+    making = true
+    await click(button(host, 'Make 4 fine-tunes')!)
+    for (const name of ['Change…', 'Remove']) expect(isOff(button(host, name)!)).toBe(true)
+    expect(text(host.querySelector('.fine-strip'))).toContain('like Patches')
+  })
+
+  it('says on the cards and over the picture what a fine-tune was made to look like', async () => {
+    const like = { image: 'cat', title: 'Patches', take: 5 }
+    const { host } = await panel(() =>
+      view({
+        tunes: [tune(1), tune(2, { like: { ...like, earlier: true } })],
+        failed: [
+          {
+            n: 3,
+            message: 'boom',
+            words: 'x',
+            area: null,
+            model: 'klein',
+            like: { image: 'cat', title: 'Patches', state: 'none', take: null },
+          },
+        ],
+      }),
+    )
+    const [first, second] = cards(host)
+    expect(text(first!)).not.toContain('like')
+    expect(text(second!)).toContain('like Patches · an earlier take of it')
+    expect(text(host.querySelector('.fine-caption'))).toContain(
+      '· like Patches · Take 5 · an earlier take of it',
+    )
+    expect(host.querySelector('.fine-caption img')!.getAttribute('src')).toContain('cat')
+    const failed = host.querySelector('.fine-strip .errbox')!
+    expect(text(failed)).toContain('like Patches')
+    expect(isOff(button(failed, 'Try again')!)).toBe(true)
+  })
+
+  it('says why the picked image could not be read, on the line and as Make’s reason', async () => {
+    const file = 'content-studio/images/lock.json'
+    const { host } = await panel(
+      () => view(),
+      () =>
+        ({
+          ok: false,
+          file,
+          problems: [{ file, path: '', message: 'permission denied' }],
+        }) as unknown as PatchLike,
+    )
+    await type(wordsBox(host), 'Change the cat.')
+    await pick(host)
+    expect(text(host.querySelector('.read-failed-line'))).toBe(
+      `Patches could not be read : ${file} : permission denied`,
+    )
+    // It claims no take of the image, and Remove still works.
+    expect(text(host.querySelector('.patch-like-name'))).toBe('Patches')
+    const make = button(host, 'Make 4 fine-tunes')!
+    expect(isOff(make)).toBe(true)
+    await act(async () => make.focus())
+    expect(document.body.textContent).toContain('Patches could not be read.')
+    expect(isOff(button(host, 'Remove')!)).toBe(false)
+  })
+
+  it('rests the tab’s keys while the window is open', async () => {
+    const { host, sent } = await panel(() => view({ tunes: [tune(1)] }))
+    await click(button(host, LINK)!)
+    // A key from outside the window, which keeps its own from the page: focus lost to the page.
+    await key(document.body, 'd')
+    await key(document.body, 'c')
+    await settle()
+    expect(sent).toEqual([])
+  })
+
+  it('clears the pick with the words when a fine-tune is chosen', async () => {
+    const answer = {
+      ok: true,
+      take: 4,
+      from: 3,
+      carried: { areas: 0, patches: 0 },
+      behind: [],
+      behindChanges: [],
+      actStyleChange: null,
+      actName: 'Act I',
+      actStyleNames: null,
+      accepted: false,
+    }
+    const { host } = await panel(
+      () => view({ tunes: [tune(1)] }),
+      () => ready,
+      { status: 200, body: answer },
+    )
+    await type(wordsBox(host), 'Change the cat.')
+    await pick(host)
+    await click(button(host, 'Choose C')!)
+    expect(wordsBox(host).value).toBe('')
+    expect(button(host, LINK)).toBeDefined()
   })
 })

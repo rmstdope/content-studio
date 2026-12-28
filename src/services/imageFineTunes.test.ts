@@ -8,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import {
   projectJson,
   brokenForOneRead,
@@ -19,6 +19,7 @@ import {
 } from '../../test/helpers'
 import type { EditModelId } from '../core/imageModels'
 import { PICTURE_CHANGED, type FineTunesView } from '../core/imageFineTunes'
+import { GPU } from './gpu'
 import { createImageFineTunes } from './imageFineTunes'
 import { readImages, readStyleLook } from './imageLists'
 import { patchGameOf, renderPatchGame } from './imagePatchGame'
@@ -1411,5 +1412,209 @@ describe('using a fine-tune where a file is in the way (as-rr9a)', () => {
     expect([read(LOCK), read('content-studio/cache/images/inn.json')]).toEqual(before)
     const view = await tunes.view(file, 'inn')
     expect(view && 'tunes' in view && view.tunes).toHaveLength(2)
+  })
+})
+
+describe('a fine-tune that is to look like another image', () => {
+  const CAT = 'content-studio/cache/image-takes/cat/5.png'
+  const cat = { id: 'cat', title: 'Patches', text: 'a black cat', width: 64, height: 64 }
+  const catEntry = (take: number) => ({
+    model: 'flux2-klein-4b',
+    seed: 1,
+    take,
+    inputs: { text: 'a black cat', width: 64, height: 64 },
+  })
+  const NO_TAKE =
+    'Patches has no take in the game, so there is nothing to look like. Change the image, or remove it.'
+
+  /** `setup` with the image `cat` and its take 5 in the game. */
+  function looking(options: Parameters<typeof setup>[0] = {}) {
+    const seen: Uint8Array[] = []
+    const made = setup({
+      makes: (request) => {
+        if (request.like) seen.push(new Uint8Array(readFileSync(request.like)))
+        return fakePng(request.width, request.height, 1)
+      },
+      ...options,
+    })
+    const write = (path: string, value: unknown) => {
+      mkdirSync(dirname(join(made.root, path)), { recursive: true })
+      writeFileSync(join(made.root, path), JSON.stringify(value))
+    }
+    write('tts/act1/images.json', [inn, cat])
+    write(LOCK, { ...lock, cat: catEntry(5) })
+    mkdirSync(dirname(join(made.root, CAT)), { recursive: true })
+    writeFileSync(join(made.root, CAT), fakePng(64, 64, 7))
+    const catBytes = () => new Uint8Array(readFileSync(join(made.root, CAT)))
+    return { ...made, write, seen, catBytes }
+  }
+  const words = 'Change the cat.'
+  const like = 'cat'
+
+  for (const [what, mark] of [
+    ['with nothing marked', null],
+    ['with a marked area', farArea],
+  ] as const) {
+    it(`paints from the words and that image’s take, ${what}`, async () => {
+      const { file, tunes, requests, settled, seen, catBytes, root } = looking()
+      expect(await tunes.make(file, 'inn', { count: 1, words, area: mark, like })).toEqual({
+        ok: true,
+      })
+      const view = await settled()
+      expect(requests[0]!.prompt).toBe(
+        'Change the cat. It looks the same as in the second picture.',
+      )
+      expect(requests[0]!.model).toBe('klein')
+      expect(seen).toEqual([catBytes()])
+      expect(view.tunes[0]).toMatchObject({
+        words,
+        like: { image: 'cat', title: 'Patches', take: 5 },
+      })
+      expect(view.tunes[0]!.like!.earlier).toBeUndefined()
+      expect(
+        JSON.parse(readFileSync(join(root, FOLDER, 'board.json'), 'utf8')).tunes[0].like,
+      ).toEqual({ image: 'cat', title: 'Patches', take: 5 })
+      // Neither working file stays.
+      expect(readdirSync(join(root, FOLDER)).sort()).toEqual(['1.png', 'board.json'])
+    })
+  }
+
+  it('says nothing of a likeness on one made from words alone', async () => {
+    const { file, tunes, requests, settled } = looking()
+    await tunes.make(file, 'inn', { count: 1, words, area: null })
+    expect((await settled()).tunes[0]!.like).toBeUndefined()
+    expect(requests[0]!.prompt).toBe(words)
+  })
+
+  it('refuses Qwen Image Edit, which paints from words only', async () => {
+    const { file, tunes, requests } = looking()
+    expect(
+      await tunes.make(file, 'inn', { count: 1, words, area: null, like, model: 'qwen-edit' }),
+    ).toEqual({
+      ok: false,
+      message:
+        'Qwen Image Edit paints from words only, so it cannot make a fine-tune look like another image.',
+    })
+    expect(requests).toEqual([])
+  })
+
+  it('never paints from words alone when the image has no picture', async () => {
+    const cases = [
+      { spoil: (m: ReturnType<typeof looking>) => m.write(LOCK, lock), why: NO_TAKE },
+      {
+        spoil: (m: ReturnType<typeof looking>) => rmSync(join(m.root, CAT)),
+        why: 'The picture of Patches is missing, so there is nothing to look like. Change the image, or remove it.',
+      },
+      {
+        spoil: (m: ReturnType<typeof looking>) => m.write('tts/act1/images.json', [inn]),
+        why: 'The game no longer lists cat, so there is nothing to look like. Change the image, or remove it.',
+      },
+    ]
+    for (const { spoil, why } of cases) {
+      const made = looking()
+      spoil(made)
+      expect(
+        await made.tunes.make(made.file, 'inn', { count: 1, words, area: null, like }),
+      ).toEqual({
+        ok: false,
+        message: why,
+      })
+      expect(made.requests).toEqual([])
+    }
+  })
+
+  it('cannot look like itself', async () => {
+    const { file, tunes, requests } = looking()
+    expect(await tunes.make(file, 'inn', { count: 1, words, area: null, like: 'inn' })).toBeNull()
+    expect(requests).toEqual([])
+  })
+
+  it('tells the page how the picked image stands', async () => {
+    const { file, tunes, write } = looking()
+    const ref = { image: 'cat', title: 'Old name' }
+    expect(await tunes.likeNow(file, 'inn', ref)).toEqual({
+      image: 'cat',
+      title: 'Patches',
+      state: 'ready',
+      take: 5,
+    })
+    write(LOCK, lock)
+    expect(await tunes.likeNow(file, 'inn', ref)).toMatchObject({ state: 'none', take: null })
+    write('tts/act1/images.json', [inn])
+    expect(await tunes.likeNow(file, 'inn', ref)).toMatchObject({
+      state: 'gone',
+      title: 'Old name',
+    })
+    expect(await tunes.likeNow(file, 'inn', { image: 'inn', title: 'Inn' })).toBeNull()
+  })
+
+  it('marks fine-tunes made from an earlier take of the image', async () => {
+    const { file, tunes, settled, write, root } = looking()
+    await tunes.make(file, 'inn', { count: 1, words, area: null, like })
+    await settled()
+    write(LOCK, { ...lock, cat: catEntry(8) })
+    writeFileSync(join(root, 'content-studio/cache/image-takes/cat/8.png'), fakePng(64, 64, 8))
+    expect((await settled()).tunes[0]!.like).toEqual({
+      image: 'cat',
+      title: 'Patches',
+      take: 5,
+      earlier: true,
+    })
+  })
+
+  it('keeps the picture it was asked with while it waits, and says so', async () => {
+    const queue = createSerial()
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    void queue.run(GPU, () => held)
+    const made = looking({ queue })
+    const was = made.catBytes()
+    await made.tunes.make(made.file, 'inn', { count: 1, words, area: null, like })
+    const view = (await made.tunes.view(made.file, 'inn')) as FineTunesView
+    expect(view.making[0]!.like).toEqual({ title: 'Patches' })
+    writeFileSync(join(made.root, CAT), fakePng(64, 64, 33))
+    release()
+    await made.settled()
+    expect(made.seen).toEqual([was])
+  })
+
+  it('tries a failed one again with the image it was asked with, at its take now', async () => {
+    let fail = true
+    const made = looking({
+      makes: (request) => {
+        if (fail) throw new Error('boom')
+        return fakePng(request.width, request.height, 1)
+      },
+    })
+    await made.tunes.make(made.file, 'inn', { count: 1, words, area: null, like })
+    expect((await made.settled()).failed[0]!.like).toMatchObject({
+      title: 'Patches',
+      state: 'ready',
+    })
+    made.write(LOCK, lock)
+    expect((await made.settled()).failed[0]!.like).toMatchObject({ state: 'none' })
+    expect(await made.tunes.make(made.file, 'inn', { retry: 1 })).toEqual({
+      ok: false,
+      message: NO_TAKE,
+    })
+    made.write(LOCK, { ...lock, cat: catEntry(5) })
+    fail = false
+    expect(await made.tunes.make(made.file, 'inn', { retry: 1 })).toEqual({ ok: true })
+    expect((await made.settled()).tunes[0]!.like).toMatchObject({ image: 'cat', take: 5 })
+    expect(made.requests.at(-1)!.like).toBeDefined()
+  })
+
+  it('leaves the chosen take saying what it was made to look like', async () => {
+    const { file, tunes, takes, settled } = looking()
+    await tunes.make(file, 'inn', { count: 1, words, area: null, like })
+    await settled()
+    expect(await tunes.use(file, 'inn', 1)).toMatchObject({ ok: true, take: 4 })
+    const view = await takes.view(file, 'inn')
+    if (!view || !('takes' in view)) throw new Error('no view')
+    expect(view.takes.find((t) => t.n === 4)!.fineTunedFrom).toEqual({
+      take: 3,
+      words,
+      like: { image: 'cat', title: 'Patches', take: 5 },
+    })
   })
 })

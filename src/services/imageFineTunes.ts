@@ -30,6 +30,14 @@ import {
   type PatchArea,
   type PatchTake,
 } from '../core/imagePatches'
+import {
+  earlierLike,
+  FINE_TUNE_LIKE_NOT_KNOWN,
+  FINE_TUNE_WORDS_ONLY,
+  type LikeTake,
+  type PatchLike,
+  type PatchLikeRef,
+} from '../core/imagePatchLike'
 import { fitToSize, layOver, type Pixels } from '../core/imagePixels'
 import { acceptableReasons } from '../core/images'
 import { takeSize } from '../core/imageTakes'
@@ -57,6 +65,7 @@ import { gameFilePath } from './musicLists'
 import { isSafeId } from './musicTakes'
 import { decodePng, encodePng } from './png'
 import { createKeptReader } from './keptRead'
+import { createImageLike } from './imageLike'
 import { createSerial, type Serial } from './serial'
 import { createTakeEngine, markTake, type BoardAccess, type TakeEntry } from './takeEngine'
 import { recordTakeTime, takeFigures } from './takeTimes'
@@ -68,15 +77,22 @@ import { beingPutText } from '../core/pictureStanding'
 export type FineTuneAnswer =
   { ok: true; warning?: string } | { ok: false; message: string } | ProjectFailure | null
 
-/** What to make: this many fine-tunes of the words and mark, or the failed one with this number again. */
+/**
+ * What to make: this many fine-tunes of the words and mark, painted to look like image `like` when
+ * given, or the failed one with this number again.
+ */
 export type FineTuneRequest =
-  { count: number; words: string; area: PatchArea | null; model?: EditModelId } | { retry: number }
+  | { count: number; words: string; area: PatchArea | null; model?: EditModelId; like?: string }
+  | { retry: number }
 
 /** The fine-tunes of an image: pictures edited from the picture in the game, until one is used or dropped. */
 export interface ImageFineTunes {
   /** What the panel shows, a project failure, or null for an image not listed. */
   view(projectFile: string, id: string): Promise<FineTunesView | ProjectFailure | null>
-  /** Queues fine-tunes on the GPU queue and returns at once; null for an image not listed. */
+  /**
+   * Queues fine-tunes on the GPU queue and returns at once; null for an image not listed, or one
+   * asked to look like itself.
+   */
   make(projectFile: string, id: string, request: FineTuneRequest): Promise<FineTuneAnswer>
   /** Stops the fine-tunes of the picture in the game that are waiting or being made. */
   stop(
@@ -85,6 +101,15 @@ export interface ImageFineTunes {
   ): Promise<{ ok: true; stopped: number } | ProjectFailure | null>
   /** Takes a fine-tune off the board (a failed one too) and deletes its picture; one waiting or being made is stopped and removed. */
   drop(projectFile: string, id: string, n: number): Promise<FineTuneAnswer>
+  /**
+   * How an image that fine-tunes are to look like stands now; `title` is what it was called when
+   * picked, said once the game lists it no more. Null for an image not listed, or the image itself.
+   */
+  likeNow(
+    projectFile: string,
+    id: string,
+    ref: PatchLikeRef,
+  ): Promise<PatchLike | ProjectFailure | null>
   /** Records that a fine-tune has been laid over the picture once. */
   markSeen(projectFile: string, id: string, n: number): Promise<FineTuneAnswer>
   /** The path of a fine-tune's picture, or null for an image not listed or a name that is not a number. */
@@ -119,6 +144,8 @@ interface Entry extends TakeEntry {
   model: EditModelId
   words: string
   area: PatchArea | null
+  /** The image and take it is made to look like, as asked. */
+  like?: LikeTake | undefined
 }
 
 /** A fine-tune being put in the game, and how far it has come. */
@@ -183,6 +210,7 @@ export function createImageFineTunes({
   const shared = globalThis as { contentStudioFineTuneBoards?: Serial }
   // The entries are kept across `--dev` reloads, as the takes being made are.
   const readKept = createKeptReader()
+  const looks = createImageLike()
   const uses = ((globalThis as { contentStudioFineTuneUses?: Uses }).contentStudioFineTuneUses ??= {
     putting: new Map(),
     notPut: new Map(),
@@ -222,6 +250,8 @@ export function createImageFineTunes({
       root,
       id,
       row,
+      /** The other images of the game, for those fine-tunes are to look like. */
+      others: new Map(summary.acts.flatMap((a) => a.rows).map((r) => [r.id, r])),
       /** The image's act and the acts its style changed between, by name, for naming `behind`. */
       actName: actStyleName(act),
       actStyleNames: row.actStyleChange && {
@@ -324,7 +354,12 @@ export function createImageFineTunes({
   }
 
   /** Edits the picture and saves the result as fine-tune `entry.n`. */
-  function run(image: Image, entry: Entry, source: Pixels): Promise<void> {
+  function run(
+    image: Image,
+    entry: Entry,
+    source: Pixels,
+    likeBytes: Uint8Array | undefined,
+  ): Promise<void> {
     return engine.run(image.projectFile, image.id, entry, {
       // Waits on the GPU queue as waiting; being made from when the model starts.
       queued: true,
@@ -339,6 +374,7 @@ export function createImageFineTunes({
             source,
             area: entry.area,
             words: entry.words,
+            like: likeBytes,
             model: entry.model,
             seed,
           },
@@ -359,6 +395,7 @@ export function createImageFineTunes({
           area: entry.area,
           seen: false,
           model: entry.model,
+          ...(entry.like && { like: entry.like }),
         }
         await engine.save(image.projectFile, image.id, accessOf(image), {
           entry,
@@ -427,8 +464,17 @@ export function createImageFineTunes({
       : 'model' in request && request.model
         ? request.model
         : DEFAULT_EDIT_MODEL
+    const asked = failed ? failed.like?.image : 'count' in request ? request.like : undefined
+    if (asked !== undefined && model === 'qwen-edit') {
+      return { ok: false, message: FINE_TUNE_WORDS_ONLY }
+    }
     const problem = await makerProblem(model)
     if (problem) return { ok: false, message: problem }
+    // Read now, so that what waits keeps the picture it was asked with. A title is known only of
+    // one that was listed: else the id stands for it.
+    const ref = asked === undefined ? undefined : (failed?.like ?? { image: asked, title: asked })
+    const seen = ref && (await looks.lookingAt(image, ref, FINE_TUNE_LIKE_NOT_KNOWN))
+    if (seen && 'message' in seen) return { ok: false, message: seen.message }
     // A Choose pressed meanwhile would clear what this starts, so it starts nothing: the answer
     // says whether that fine-tune is still going in.
     const overtaken = (): FineTuneAnswer | null => {
@@ -446,7 +492,10 @@ export function createImageFineTunes({
     if (tooLate) return tooLate
     if (failed) {
       const again = engine.retry(image.projectFile, image.id, failed.n, '')
-      if (again) queued.push(again)
+      if (again) {
+        again.like = seen?.like
+        queued.push(again)
+      }
     } else if ('count' in request) {
       const reserved = await engine.reserve(
         image.projectFile,
@@ -463,6 +512,7 @@ export function createImageFineTunes({
           model,
           words: request.words,
           area: request.area,
+          ...(seen && { like: seen.like }),
         }),
         'fine-tunes',
       )
@@ -475,7 +525,7 @@ export function createImageFineTunes({
       for (const entry of queued) engine.discard(image.projectFile, image.id, entry.n)
       return late
     }
-    for (const entry of queued) void run(image, entry, source)
+    for (const entry of queued) void run(image, entry, source, seen?.bytes)
     return queuedAnswer(request, source)
   }
 
@@ -524,6 +574,13 @@ export function createImageFineTunes({
       const { size: picture, lost } = await pictureSize(image)
       const figures = await takeFigures(projectFile)
       const problem = await makerProblem()
+      // Each image looked like is looked at once, however many fine-tunes were made from it.
+      const likes = new Map<string, Promise<PatchLike>>()
+      const looksNow = (ref: PatchLikeRef) => {
+        const known = likes.get(ref.image) ?? looks.likeOf(image, ref)
+        likes.set(ref.image, known)
+        return known
+      }
       const tunes: FineTuneView[] = []
       for (const t of board.tunes.filter((t) => t.base === image.base)) {
         // A whole-picture fine-tune is opaque everywhere: there is no kept area to judge.
@@ -537,6 +594,12 @@ export function createImageFineTunes({
           model: t.model,
           isNew: !t.seen,
           ...(changed && { changed }),
+          ...(t.like && {
+            like: {
+              ...t.like,
+              ...(earlierLike(t.like.take, await looksNow(t.like)) && { earlier: true as const }),
+            },
+          }),
         })
       }
       const downloads = Object.fromEntries(
@@ -565,20 +628,30 @@ export function createImageFineTunes({
           elapsed: e.state === 'making' ? Math.max(0, (now() - e.startedAt) / 1000) : 0,
           expected: figures[timeKeyOfEdit(e.model)].seconds,
           model: e.model,
+          ...(e.like && { like: { title: e.like.title } }),
         })),
-        failed: split.failed.map((e) => ({
-          n: e.n,
-          message: e.message,
-          words: e.words,
-          area: e.area,
-          model: e.model,
-        })),
+        failed: await Promise.all(
+          split.failed.map(async (e) => ({
+            n: e.n,
+            message: e.message,
+            words: e.words,
+            area: e.area,
+            model: e.model,
+            ...(e.like && { like: await looksNow(e.like) }),
+          })),
+        ),
         failedModels: EDIT_MODEL_IDS.filter((m) => failedHere.has(m)),
         ...(elsewhere.length && { elsewhere }),
         ...(using && { using }),
         ...(useFailed && { useFailed }),
         ...(used && { used }),
       } satisfies FineTunesView
+    },
+
+    async likeNow(projectFile, id, ref) {
+      const image = await resolve(projectFile, id)
+      if (!image || 'ok' in image) return image
+      return ref.image === id ? null : looks.likeOf(image, ref)
     },
 
     async make(projectFile, id, request) {
@@ -588,6 +661,7 @@ export function createImageFineTunes({
       const pressed = uses.presses.get(key)?.count ?? 0
       const image = await resolve(projectFile, id)
       if (!image || 'ok' in image) return image
+      if ('count' in request && request.like === id) return null
       if (image.row.place?.problem) return { ok: false, message: image.row.place.problem }
       // Taken before the first wait, so that of two requests at once only one goes on.
       const guard = 'count' in request ? image.key : `${image.key}\0${request.retry}`
@@ -872,6 +946,7 @@ export function createImageFineTunes({
       seed: tune.seed,
       words: tune.words,
       from,
+      ...(tune.like && { like: tune.like }),
     })
     if (!added || !added.ok) return added
     job.releases.push(() => takes.release(projectFile, id, added.n))

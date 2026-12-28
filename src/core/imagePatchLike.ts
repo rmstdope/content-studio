@@ -22,6 +22,9 @@ export const LikeTakeSchema = z.strictObject({
 /** What a take of a patch was made to look like. */
 export type LikeTake = z.infer<typeof LikeTakeSchema>
 
+/** What one made to look like an image says now: `earlier` when that image has another take in the game. */
+export type LikeSeen = LikeTake & { earlier?: true }
+
 /** The body of saving what a patch is to look like: an image's id, or null to take it away. */
 export const PatchLikeBody = z.object({ image: z.string().min(1).nullable() }).strict()
 
@@ -54,22 +57,26 @@ function named(title: string, text: string): boolean {
 /** The window's group of the images named in the patch. */
 export const NAMED_GROUP = 'Named in this patch'
 
+/** The same group on Fine-tune, where only the words name images. */
+export const NAMED_IN_WORDS = 'Named in your words'
+
 /**
  * The window's groups: first the images whose title is named in the patch's title or words, then
- * the others by act, both narrowed by the search.
+ * the others by act, both narrowed by the search. `heading` heads that first group.
  */
 export function likeGroups(
   groups: readonly CopyGroup[],
   patchTitle: string,
   words: string,
   query: string,
+  heading = NAMED_GROUP,
 ): CopyGroup[] {
   const text = `${patchTitle}\n${words}`
   const first = groups.flatMap((g) => g.images).filter((i) => named(i.title, text))
   const taken = new Set(first.map((i) => i.id))
   const rest = groups.map((g) => ({ ...g, images: g.images.filter((i) => !taken.has(i.id)) }))
   return filterCopySources(
-    [{ id: '', title: NAMED_GROUP, images: first }, ...rest].filter((g) => g.images.length),
+    [{ id: '', title: heading, images: first }, ...rest].filter((g) => g.images.length),
     query,
   )
 }
@@ -83,6 +90,21 @@ export const likeWindowTitle = (patch: string) => `What should “${patch}” lo
 /** The window's foot once an image is picked. */
 export const likeFooter = (title: string, take: number) =>
   `${title} · Take ${take}: new takes are painted to look like it.`
+
+/** The window's title on Fine-tune. */
+export const FINE_TUNE_LIKE_TITLE = 'What should it look like?'
+
+/** The window's foot on Fine-tune once an image is picked. */
+export const fineTuneLikeFooter = (title: string, take: number) =>
+  `${title} · Take ${take}: new fine-tunes are painted to look like it.`
+
+/** Why the model refuses a picture to look like on Fine-tune. */
+export const FINE_TUNE_WORDS_ONLY =
+  'Qwen Image Edit paints from words only, so it cannot make a fine-tune look like another image.'
+
+/** Why no fine-tune with a pick is made while the images lock cannot be read. */
+export const FINE_TUNE_LIKE_NOT_KNOWN =
+  'The images lock cannot be read, so what the fine-tune should look like is not known.'
 
 /** Whether a take made to look like take `made` of the image is marked: another take is in the game now. */
 export function earlierLike(made: number, now: PatchLike): boolean {

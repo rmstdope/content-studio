@@ -28,12 +28,8 @@ import {
 import { isJpegPicture, type ImageRow } from '../../../core/images'
 import { EDIT_SETUP_LINE, editModel, type EditModelId } from '../../../core/imageModels'
 import { EditModelMenu } from './EditModelMenu'
-import {
-  EARLIER_TAKE_OF_IT,
-  likeCardText,
-  likeLookingText,
-  MOVED_FROM_WORDS_ONLY,
-} from '../../../core/imagePatchLike'
+import { likeCardText, MOVED_FROM_WORDS_ONLY } from '../../../core/imagePatchLike'
+import { LookingLike } from './LikeLine'
 import { likeMakeOff } from '../../../core/pictureStanding'
 import { rightAfterDrop, stepRight } from '../../../core/imageTakes'
 import {
@@ -634,22 +630,7 @@ export function PatchWorkbench({
                   ? onTopTake(editModel(shown.model).short, onOf(shown))
                   : editModel(shown.model).short}
               </span>
-              {shown.like && (
-                <span className="faint small patch-looking-like">
-                  · like
-                  <img
-                    // Its own element per picture, so one that was hidden does not hide the next.
-                    key={`${shown.like.image}/${shown.like.take}`}
-                    className="patch-like-picture patch-like-picture-small"
-                    src={takeSource(shown.like.image, shown.like.take, false)}
-                    alt=""
-                    // A take dropped there since has no picture to show; the words say which it was.
-                    onError={(event) => (event.currentTarget.hidden = true)}
-                  />
-                  {likeLookingText(shown.like.title, shown.like.take)}
-                  {shown.like.earlier && ` ${EARLIER_TAKE_OF_IT}`}
-                </span>
-              )}
+              {shown.like && <LookingLike like={shown.like} />}
               {shown.changed && <ChangeNote change={shown.changed} />}
               {shownChosen && <span className="chip chip-ok">Chosen</span>}
               {shownChosen && work.oldLook && <span className="chip chip-warn">Old look</span>}

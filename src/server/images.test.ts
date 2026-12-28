@@ -606,6 +606,23 @@ describe('the image fine-tune routes', () => {
     expect((await send('POST', '/use', { n: 1 })).status).toBe(409)
   })
 
+  it('says how an image to look like stands, and refuses one with no picture', async () => {
+    const gone = await send('GET', '/like?image=ghost&title=Old')
+    expect(await gone.json()).toEqual({ image: 'ghost', title: 'Old', state: 'gone', take: null })
+    expect((await send('GET', '/like?image=inn&title=Inn')).status).toBe(404)
+    expect((await send('GET', '/like')).status).toBe(400)
+    const made = await send('POST', '', { count: 1, words: 'x', area: null, like: 'ghost' })
+    expect(made.status).toBe(409)
+    expect(await made.json()).toEqual({
+      ok: false,
+      message:
+        'The game no longer lists ghost, so there is nothing to look like. Change the image, or remove it.',
+    })
+    expect((await send('POST', '', { count: 1, words: 'x', area: null, like: 'inn' })).status).toBe(
+      404,
+    )
+  })
+
   it('makes fine-tunes, serves their pictures, drops one, and uses another as a new take', async () => {
     expect((await send('POST', '', { count: 2, words: 'Add a cat', area: null })).status).toBe(200)
     let view = { making: [{}], tunes: [] as { n: number }[] }

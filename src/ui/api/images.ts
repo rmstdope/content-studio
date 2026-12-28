@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient, useMutationState, useIsMutating } from '@tanstack/react-query'
 import type { MoveAllAnswer } from '../../services/imageTakes'
 import type { FineTunesView, UseFineTuneAnswer } from '../../core/imageFineTunes'
+import type { PatchLike } from '../../core/imagePatchLike'
 import type { ImagePatchesView, PatchArea } from '../../core/imagePatches'
 import type { ImageMakingSummary, ImageNotices, ImageTakesView } from '../../core/imageTakes'
 import type { EditModelId } from '../../core/imageModels'
@@ -650,6 +651,28 @@ export function useFineTunes(imageId: string) {
         (view && 'making' in view && (view.making.length > 0 || view.elsewhere || view.using))
         ? 1000
         : false
+    },
+  })
+}
+
+/**
+ * How the image that new fine-tunes are to look like stands now; none asked for while none is
+ * picked. Read again with the fine-tunes.
+ */
+export function useFineTuneLike(imageId: string, picked: { image: string; title: string } | null) {
+  return useQuery({
+    queryKey: ['image-fine-tunes', imageId, 'like', picked?.image],
+    enabled: picked !== null,
+    queryFn: async () => {
+      const read = await getJson<PatchLike | ProjectFailure>(
+        `/api/images/${encodeURIComponent(imageId)}/fine-tunes/like?${new URLSearchParams({
+          image: picked!.image,
+          title: picked!.title,
+        })}`,
+      )
+      // A project that cannot be used is a failed read, naming its file.
+      if ('state' in read) return read
+      throw new ReadFailed(read.problems[0]!.message, read.file)
     },
   })
 }

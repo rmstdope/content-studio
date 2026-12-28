@@ -1,3 +1,4 @@
+import type { LikeTake } from '../core/imagePatchLike'
 import { chosenOf } from '../core/lockRead'
 import { rm } from 'node:fs/promises'
 import { defaultPlace, samePlace } from '../core/imagePlaces'
@@ -179,6 +180,8 @@ export interface AddedTake {
   words: string
   /** The take it was fine-tuned from; null for the game's own image. */
   from: number | null
+  /** The image and take it was made to look like. */
+  like?: LikeTake
 }
 
 /** What "Move N pictures" answered: how many moved, and those kept by a file in their new place. */
@@ -1745,7 +1748,11 @@ export function createImageTakes({
             height: size.height,
             madeFrom: source,
             seen: false,
-            fineTunedFrom: { take: made.from, words: made.words },
+            fineTunedFrom: {
+              take: made.from,
+              words: made.words,
+              ...(made.like && { like: made.like }),
+            },
           },
         ]
         return { ok: true as const, n }

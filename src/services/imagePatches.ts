@@ -23,8 +23,8 @@ import {
   type PatchLike,
   type PatchLikeRef,
 } from '../core/imagePatchLike'
-import { likeMakeOff } from '../core/pictureStanding'
 import { createKeptReader } from './keptRead'
+import { createImageLike } from './imageLike'
 import { ImageBoardSchema, ImageManifestSchema, type ImageManifest } from '../core/imageTakes'
 import {
   checkPatchArea,
@@ -46,7 +46,7 @@ import { CACHE_DIR, IMAGES_LOCK_FILE } from '../core/project'
 import { resolveInRoot } from '../core/paths'
 import { assertFolderReadable, readResource, refusalAnswer, writeOrRefuse, unread } from './files'
 import { freeGpu, gpuQueue } from './gpu'
-import { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
+import { IMAGE_BOARD_DIR, readImages, readStyleLook } from './imageLists'
 import {
   boardText,
   changePatchBoard,
@@ -212,6 +212,7 @@ export function createImagePatches({
     now,
   })
   const readKept = createKeptReader()
+  const looks = createImageLike()
   // The latest press of each image (`<project file>\0<image>`): the takes it queued, by patch.
   const presses = ((
     globalThis as {
@@ -321,61 +322,6 @@ export function createImagePatches({
       found.config.manifest,
       `${JSON.stringify(sorted(manifest), null, 2)}\n`,
     )
-
-  /** The image a patch is to look like as it stands now: its take in the game, and whether it has a picture. */
-  async function likeOf(image: Image, ref: PatchLikeRef): Promise<PatchLike> {
-    const named = { image: ref.image, title: ref.title }
-    const other = image.others.get(ref.image)
-    if (!other) return { ...named, state: 'gone', take: null }
-    const known = {
-      image: ref.image,
-      title: other.title,
-      ...(other.ownList && { ownList: true as const }),
-    }
-    if (!other.chosen.known) return { ...known, state: 'unknown', take: null }
-    const take = other.chosen.take
-    if (take === null) return { ...known, state: 'none', take }
-    // Asked before decoding, whose answer is kept by time and size: neither changes with permission.
-    await assertPictureReadable(image.root, ref.image, take)
-    const whole = await decodes(image.root, likePicture(ref.image, take))
-    return { ...known, state: whole ? 'ready' : 'missing', take }
-  }
-
-  // Whether a picture decodes whole, by path, at the file's time and size: the page asks every second.
-  const decoded = new Map<string, { key: string; whole: boolean }>()
-  const decodes = async (root: string, path: string) => {
-    const file = resolveInRoot(root, path)
-    const { lastModified, size } = Bun.file(file)
-    const key = `${lastModified}:${size}`
-    const had = decoded.get(file)
-    if (had?.key === key) return had.whole
-    const whole = (await readablePng(file)) !== null
-    decoded.set(file, { key, whole })
-    return whole
-  }
-
-  /** The picture of an image's take, as the model made it. */
-  const likePicture = (image: string, n: number) => `${IMAGE_TAKES_DIR}/${image}/${n}.png`
-
-  /**
-   * What takes made to look like `ref` are painted from: the take in the game and its picture's
-   * bytes, read now so that a later choice there does not change them; or why there are none.
-   */
-  async function lookingAt(
-    image: Image,
-    ref: PatchLikeRef,
-  ): Promise<{ like: LikeTake; bytes: Uint8Array } | { message: string }> {
-    const now = await likeOf(image, ref)
-    if (now.state === 'unknown') return { message: LIKE_NOT_KNOWN }
-    const bytes =
-      now.state === 'ready'
-        ? await readablePng(resolveInRoot(image.root, likePicture(now.image, now.take!)))
-        : null
-    if (!bytes) {
-      return { message: likeMakeOff(now.state === 'ready' ? { ...now, state: 'missing' } : now)! }
-    }
-    return { like: { image: now.image, title: now.title, take: now.take! }, bytes }
-  }
 
   /** The size of a picture, read from its header; null when it is not there or is no picture. */
   async function pictureSize(root: string, file: string) {
@@ -591,7 +537,7 @@ export function createImagePatches({
     // A take tried again goes by the image it was asked with, a new one by the patch's.
     const ref = failed ? failed.like : found.patch.like
     if (ref && model !== DEFAULT_EDIT_MODEL) return { ok: false, message: WORDS_ONLY_REFUSAL }
-    const seen = ref && (await lookingAt(found, ref))
+    const seen = ref && (await looks.lookingAt(found, ref, LIKE_NOT_KNOWN))
     if (seen && 'message' in seen) return { ok: false, message: seen.message }
     const problem = await makerProblem(model)
     if (problem) return { ok: false, message: problem }
@@ -680,7 +626,7 @@ export function createImagePatches({
     // Each image looked like is looked at once, however many takes were made from it.
     const likes = new Map<string, Promise<PatchLike>>()
     const likeNow = (ref: PatchLikeRef) => {
-      const known = likes.get(ref.image) ?? likeOf(image, ref)
+      const known = likes.get(ref.image) ?? looks.likeOf(image, ref)
       likes.set(ref.image, known)
       return known
     }
@@ -937,7 +883,7 @@ export function createImagePatches({
       const lacking: PatchRow[] = []
       const usable: PatchRow[] = []
       for (const patch of covered) {
-        const like = patch.like && (await likeOf(image, patch.like))
+        const like = patch.like && (await looks.likeOf(image, patch.like))
         if (like && like.state !== 'ready') lacking.push(patch)
         else usable.push(patch)
       }

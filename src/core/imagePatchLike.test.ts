@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'bun:test'
-import { earlierLike, likeGroups, promptWithLike, type PatchLike } from './imagePatchLike'
+import {
+  earlierLike,
+  likeGroups,
+  NAMED_IN_WORDS,
+  promptWithLike,
+  type PatchLike,
+} from './imagePatchLike'
 import { likeMakeOff, likeNotice, likeSubline } from './pictureStanding'
 import type { CopyGroup, CopySource } from './imageCopy'
 
@@ -40,6 +46,11 @@ describe('the images of the window', () => {
   })
   it('counts whole words only, and leaves the group out when none is named', () => {
     expect(titles(likeGroups(groups, 'A rodent', 'at the Hutch', ''))).toEqual(titles(groups))
+  })
+  it('heads the first group as Fine-tune does, going by the words alone', () => {
+    expect(
+      titles(likeGroups(groups, '', 'Change the cat to Patches.', '', NAMED_IN_WORDS))[0],
+    ).toEqual(['Named in your words', ['cat', 'item-cat']])
   })
   it('narrows both with the search', () => {
     expect(titles(likeGroups(groups, 'Patches appears', '', 'rod'))).toEqual([['Act II', ['rod']]])
