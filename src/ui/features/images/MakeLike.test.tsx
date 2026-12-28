@@ -11,7 +11,7 @@ import { unregisterDom } from '../../../../test/dom'
 GlobalRegistrator.register()
 const { act, createElement, Fragment } = await import('react')
 const { createRoot } = await import('react-dom/client')
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+const { notifyManager, QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
 const { TakesSection } = await import('./TakesSection')
 const { MakeLikeLine, WholePrompt } = await import('./MakeLikeLine')
 const { ImageBusyProvider } = await import('./ImageBusy')
@@ -134,7 +134,14 @@ async function show({
       ),
     )
   })
-  const settle = () => act(async () => new Promise((r) => setTimeout(r, 10)))
+  // React holds a render until `act` is over, so a read that the render asks for starts only then,
+  // and TanStack tells of a change from a timer. Hence rounds of `act`, until two in a row end with
+  // no read under way.
+  const settle = async () => {
+    for (let quiet = 0; quiet < 2; quiet = client.isFetching() ? 0 : quiet + 1) {
+      await act(async () => new Promise((r) => setTimeout(r, 10)))
+    }
+  }
   const button = (name: string) => {
     const found = [...document.querySelectorAll('button')].find(
       (b) => (b.textContent ?? '').replace(/[CD]$/, '').trim() === name,
@@ -267,6 +274,15 @@ describe('the Looks like line on Make', () => {
     expect(why(page.button('Make 4 takes'))).toBe(
       'Patches could not be read, so there is nothing to look like. Change the image, or remove it.',
     )
+  })
+
+  it('shows how the picked image stands when the page is told of the pick late (as-wqx8)', async () => {
+    const page = await show({ like: { ...ready, state: 'none', take: null } })
+    // On a warm run the query's own timer can fire after the click is over, not during it.
+    notifyManager.setScheduler((flush) => setTimeout(flush, 5))
+    cleanups.push(() => notifyManager.setScheduler((flush) => setTimeout(flush, 0)))
+    await page.pick()
+    expect(page.text()).toContain('Patches has no take in the game now.')
   })
 
   it('says FLUX.2 klein is not here, and makes nothing', async () => {
