@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LOCAL_MODELS } from '../core/localModels'
+import { MUSIC_WORKER } from './music'
 import { CHECK_WORKER } from './takeChecker'
 import { EFFECTS_WORKER } from './effects'
 import { MATCH_WORKER } from './effectMatcher'
@@ -11,11 +12,11 @@ import { MEASURE_WORKER } from './musicMeter'
 const harness = join(import.meta.dir, '../../test/fixtures/worker-harness.py')
 
 /** What a worker imported and loaded while serving one request, its libraries stood in for. */
-function run(worker: string, request: Record<string, unknown>) {
+function run(worker: string, request: Record<string, unknown>, extra: Record<string, string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'cs-worker-'))
   try {
     const log = join(dir, 'log')
-    const env: Record<string, string | undefined> = { ...process.env }
+    const env: Record<string, string | undefined> = { ...process.env, ...extra }
     delete env.HF_HUB_OFFLINE
     const done = Bun.spawnSync(['python3', harness, worker, log], {
       env,
@@ -23,7 +24,7 @@ function run(worker: string, request: Record<string, unknown>) {
     })
     expect(done.exitCode).toBe(0)
     const lines = readFileSync(log, 'utf8').trim().split('\n')
-    return lines.map((line) => JSON.parse(line) as Record<string, string | null>)
+    return lines.map((line) => JSON.parse(line) as Record<string, string | number | null>)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -51,5 +52,21 @@ describe.each(workers)('the $name worker', ({ name, worker, request }) => {
     // Stable Audio's library takes its own name for the repository, which the worker looks up.
     const what = name === 'effects' ? 'sfx-alias' : LOCAL_MODELS[name].repo
     expect(loads.map((entry) => entry.what)).toEqual(loads.map(() => what))
+  })
+})
+
+describe('the music worker', () => {
+  it('makes a take at the steps the request names', () => {
+    const request = {
+      brief: 'a',
+      seconds: 1,
+      seed: 1,
+      dit: 'acestep-v15-xl-sft',
+      lm: 'acestep-5Hz-lm-4B',
+      steps: 50,
+      out: 'take.wav',
+    }
+    const log = run(MUSIC_WORKER, request, { ACESTEP_CHECKPOINTS: tmpdir() })
+    expect(log.filter((entry) => entry.steps !== undefined)).toEqual([{ steps: 50 }])
   })
 })

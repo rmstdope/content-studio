@@ -58,6 +58,18 @@ describe('the music models', () => {
     expect(musicModel('quickest').folders).toEqual(['acestep-v15-turbo', 'acestep-5Hz-lm-1.7B'])
   })
 
+  test('the ACE-Step models are told their steps, Careful the 50 it was judged at', () => {
+    expect(MUSIC_MODELS.map((m) => [m.id, m.steps])).toEqual([
+      ['balanced', 8],
+      ['quick', 8],
+      ['quickest', 8],
+      ['careful', 50],
+      ['short', null],
+      ['shortest', null],
+      ['eleven', null],
+    ])
+  })
+
   test('a take with no model, or with the first recipe, was made by Balanced', () => {
     expect(modelOfRecipe(undefined)?.id).toBe('balanced')
     expect(modelOfRecipe('acestep-v15-xl-sft+lm-4B')?.id).toBe('careful')

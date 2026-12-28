@@ -187,6 +187,7 @@ export function createAceStepWorker({
             ...told,
             dit: musicModel(model).folders[0],
             lm: musicModel(model).folders[1],
+            steps: musicModel(model).steps,
             out,
           }),
         )
