@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { refusal } from '../../imagesText'
 import { StudioStopped, useClearedByNextAction } from '../../studioStopped'
 
@@ -13,41 +13,80 @@ function whyRefused(answer: unknown): string | null {
   return file && problems?.[0] ? `${file}: ${problems[0].message}` : why
 }
 
+/** An image's drops: the takes going or gone, and why the last one of each board failed. */
+type Drops = {
+  out: ReadonlyMap<string, 'going' | 'gone'>
+  failures: ReadonlyMap<string, FailedDrop>
+}
+
+const NO_DROPS: Drops = { out: new Map(), failures: new Map() }
+
+/** Where the page keeps them, so that they outlive the panel that asked. */
+const dropsKey = (imageId: string) => ['image-drops', imageId]
+
+/** A copy of `map` with `key` set to `value`, or without it. */
+function withEntry<V>(map: ReadonlyMap<string, V>, key: string, value: V | null) {
+  const next = new Map(map)
+  if (value === null) next.delete(key)
+  else next.set(key, value)
+  return next
+}
+
+function useDrops(imageId: string): Drops {
+  return useQuery({
+    queryKey: dropsKey(imageId),
+    queryFn: () => NO_DROPS,
+    enabled: false,
+    initialData: NO_DROPS,
+  }).data
+}
+
+/** Whether take `n` of a board of the image is dropped, or on its way out: to leave off the page. */
+export function useDroppedTakes(imageId: string): (board: string, n: number) => boolean {
+  const { out } = useDrops(imageId)
+  return (board, n) => out.has(`${board}/${n}`)
+}
+
 /**
- * Drops takes of one board so that each leaves the page at once, however long the studio takes,
- * and any number may be on their way out. `hidden` says which to leave off the page. One that is
- * refused or fails is no longer hidden, and `failure` says why until `clear` or the next drop.
- * One that went through stays hidden: a read made before it was done may still list it, and a
- * board never gives a number twice.
+ * Drops takes of one board of an image so that each leaves the page at once, however long the
+ * studio takes, and any number may be on their way out. `hidden` says which to leave off the page.
+ * One that is refused or fails is no longer hidden, and `failure` says why until `clear` or the next
+ * drop. One that went through stays hidden: a read made before it was done may still list it, and a
+ * board never gives a number twice. It is kept for the page, not the panel: another may be open
+ * before the studio answers.
  */
-export function useDropAtOnce(board: string, send: (n: number) => Promise<unknown>) {
-  const [out, setOut] = useState<ReadonlyMap<string, 'going' | 'gone'>>(new Map())
-  const [failure, setFailure] = useState<FailedDrop | null>(null)
-  useClearedByNextAction(failure?.error instanceof StudioStopped ? failure.error : null, () =>
-    setFailure(null),
-  )
+export function useDropAtOnce(
+  imageId: string,
+  board: string,
+  send: (n: number) => Promise<unknown>,
+) {
+  const client = useQueryClient()
+  const { out, failures } = useDrops(imageId)
+  const failure = failures.get(board) ?? null
+  const change = (to: (now: Drops) => Drops) =>
+    client.setQueryData<Drops>(dropsKey(imageId), (now) => to(now ?? NO_DROPS))
   const mark = (id: string, state: 'going' | 'gone' | null) =>
-    setOut((now) => {
-      const next = new Map(now)
-      if (state) next.set(id, state)
-      else next.delete(id)
-      return next
-    })
+    change((now) => ({ ...now, out: withEntry(now.out, id, state) }))
+  const say = (why: FailedDrop | null) =>
+    change((now) => ({ ...now, failures: withEntry(now.failures, board, why) }))
+  useClearedByNextAction(failure?.error instanceof StudioStopped ? failure.error : null, () =>
+    say(null),
+  )
   return {
     hidden: (n: number) => out.has(`${board}/${n}`),
     /** A drop of this board has not been answered yet. */
     going: [...out].some(([id, state]) => state === 'going' && id.startsWith(`${board}/`)),
     failure,
-    clear: () => setFailure(null),
+    clear: () => say(null),
     /** Drops take `n`; `back` is called when it did not go through. */
     drop(n: number, back: () => void) {
       const id = `${board}/${n}`
       const failed = (why: FailedDrop) => {
         mark(id, null)
-        setFailure(why)
+        say(why)
         back()
       }
-      setFailure(null)
+      say(null)
       mark(id, 'going')
       send(n).then(
         (answer) => {

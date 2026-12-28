@@ -227,7 +227,7 @@ export function FineTunePanel({
   const make = useMakeFineTunes(row.id)
   const stop = useStopFineTunes(row.id)
   const { mutateAsync: sendDrop } = useDropFineTune(row.id)
-  const dropping = useDropAtOnce(row.id, sendDrop)
+  const dropping = useDropAtOnce(row.id, 'fine-tunes', sendDrop)
   const use = useUseFineTune(row.id)
   const unaccept = useUnacceptImageChange(row.id)
   // Undo accept was pressed on the line and went through.
@@ -495,7 +495,8 @@ export function FineTunePanel({
       ? `/api/images/${id}/takes/${picture.n}`
       : `/api/images/${id}/fine-tunes/base`
   const tuneSrc = (n: number) => `/api/images/${id}/fine-tunes/${n}`
-  const busy = view.making.length > 0
+  // Until the studio has stopped one, it is still being made: Make waits for that.
+  const busy = (read?.making.length ?? 0) > 0
   // How the picked image stands; until that is read, as the window showed it.
   const likeRead = likeQuery.data ?? null
   const like: PatchLike | undefined = picked
@@ -592,12 +593,14 @@ export function FineTunePanel({
     const nextMaking = view.making.find((m) => m.n > n && m.state === 'waiting')
     const wasMaking = view.making.some((m) => m.n === n)
     const before = lookingAt
+    // An earlier action's answer must not stand where this drop's reason goes.
+    for (const mutation of [make, choose, stop]) mutation.reset()
     setLooking(next)
     dropping.drop(n, () => {
       // A failed drop looks at the fine-tune it did, unless the page has moved on since.
       if (lookedNow.current !== next) return
       setLooking(before)
-      focusOn(before ?? 'words', true)
+      if (!fieldOwnsKeys(document.activeElement)) focusOn(before ?? 'words', true)
     })
     focusOn(wasMaking && nextMaking ? { stop: nextMaking.n } : (next ?? 'words'), true)
   }
@@ -1019,7 +1022,7 @@ export function FineTunePanel({
                 {...off(
                   put,
                   !shown && 'Make a fine-tune first.',
-                  shown && changingPicture && WAIT_FOR_CHANGE,
+                  shown && (use.isPending || choose.isPending) && WAIT_FOR_CHANGE,
                   shown && justFinished(shown.n) && JUST_FINISHED,
                 )}
                 onClick={() => shown && onDrop(shown.n)}

@@ -274,7 +274,7 @@ export function PatchWorkbench({
   const stop = useStopPatchTakes(imageId, patchId)
   const choose = useChoosePatchTake(imageId, patchId)
   const { mutateAsync: sendDrop } = useDropPatchTake(imageId, patchId)
-  const dropping = useDropAtOnce(`${imageId}/${patchId}`, sendDrop)
+  const dropping = useDropAtOnce(imageId, patchId, sendDrop)
   const unchoose = useUnchoosePatchTake(imageId, patchId)
   const seen = useMarkPatchTakeSeen(imageId, patchId)
   const jobOpen = useJobOpen()
@@ -508,7 +508,7 @@ export function PatchWorkbench({
       // A failed drop looks at the take it did, unless the page has moved on since.
       if (lookedNow.current !== next) return
       setLooking(before)
-      focusOn(before ?? 'heading', true)
+      if (!fieldOwnsKeys(document.activeElement)) focusOn(before ?? 'heading', true)
     })
     focusOn(next ?? 'heading', true)
   }

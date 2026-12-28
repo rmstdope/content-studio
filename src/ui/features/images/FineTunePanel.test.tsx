@@ -2218,4 +2218,50 @@ describe('a fine-tune dropped with D leaves the page at once (as-6lvp)', () => {
     expect(text(host)).toContain('with Fine-tune 1 over it')
     expect(text(host)).toContain('That fine-tune is not on the board.')
   })
+
+  it('has Drop on for the next one while the first is still on its way', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await act(async () => button(host, 'Drop D')!.click())
+    await act(async () => button(host, 'Drop D')!.click())
+    expect(held).toHaveLength(2)
+  })
+
+  it('says why the drop was refused, not why an earlier Make was', async () => {
+    const { host } = await render(ready, {
+      status: 409,
+      body: { ok: false, message: 'No room to make more.' },
+    })
+    await type(host.querySelector('textarea')!, 'Add a dog')
+    await act(async () => button(host, 'Make 4 fine-tunes')!.click())
+    await settle()
+    expect(text(host)).toContain('No room to make more.')
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'That fine-tune is not on the board.' })
+    expect(text(host)).toContain('That fine-tune is not on the board.')
+  })
+
+  it('keeps Make off until the studio has stopped the only one being made', async () => {
+    const { host } = await render(() =>
+      view({ making: [{ n: 4, state: 'making', elapsed: 1, expected: 20, model: 'klein' }] }),
+    )
+    await type(host.querySelector('textarea')!, 'Add a dog')
+    holdDrops()
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('.patch-thumb-making button')!.click(),
+    )
+    expect(host.querySelector('.patch-thumb-making')).toBeNull()
+    expect(isOff(button(host, 'Make 4 fine-tunes')!)).toBe(true)
+  })
+
+  it('leaves the focus in the words box when a drop fails while it is typed in', async () => {
+    const { host } = await render(ready)
+    const held = holdDrops()
+    await key(document.body, 'd')
+    const box = host.querySelector('textarea')!
+    await act(async () => box.focus())
+    await held[0]!.answer(409, { ok: false, message: 'Not that one.' })
+    expect(document.activeElement).toBe(box)
+  })
 })

@@ -3195,4 +3195,41 @@ describe('a patch take dropped with D leaves the page at once (as-6lvp)', () => 
     expect(heading(host)).toStartWith('Looking at Take 1')
     expect(text(host)).toContain('That take is not on the board.')
   })
+
+  it('has Drop on for the next one while the first is still on its way', async () => {
+    const { host, held } = await opened()
+    await act(async () => button(host, 'Drop')!.click())
+    await act(async () => button(host, 'Drop')!.click())
+    expect(held).toHaveLength(2)
+  })
+
+  it('stays gone on coming back to the patch, and still says why it failed', async () => {
+    const two = () =>
+      view([work('a', { takes: [takeOf(1), takeOf(2), takeOf(3)] }), work('b', { takes: [] })])
+    const { host } = await render([patchRow('a'), patchRow('b')], two)
+    await open(host)
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await open(host, 1)
+    await open(host, 0)
+    await settle()
+    expect(thumbs(host)).toHaveLength(2)
+    await open(host, 1)
+    await held[0]!.answer(409, { ok: false, message: 'That take is not on the board.' })
+    expect(text(host)).not.toContain('That take is not on the board.')
+    await open(host, 0)
+    await settle()
+    expect(thumbs(host)).toHaveLength(3)
+    expect(text(host)).toContain('That take is not on the board.')
+  })
+
+  it('is left out of full screen too', async () => {
+    await opened()
+    await key(document.body, 'd')
+    const screen = fakeFullScreen()
+    cleanups.push(screen.restore)
+    await key(document.body, 'f')
+    await settle()
+    expect(text(document.querySelector('.look-full'))).toContain('Take 2 of 2')
+  })
 })
