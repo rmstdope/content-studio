@@ -1,0 +1,364 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Shared words and states — A new take can look like another image · A new take can look like
+      another image
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">A new take can look like another image</div>
+        <h1 class="ux-heading">Shared words and states — A new take can look like another image</h1>
+      </header>
+      <div class="ux-draw">
+        <style>
+          .sw {
+            font:
+              14px system-ui,
+              sans-serif;
+            max-width: 760px;
+          }
+          .sw table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-bottom: 12px;
+          }
+          .sw td,
+          .sw th {
+            border: 1px solid #ccc;
+            padding: 6px 8px;
+            text-align: left;
+            vertical-align: top;
+          }
+          .sw th {
+            background: #f3f3f3;
+            font-size: 12px;
+          }
+          .sw .empty {
+            color: #666;
+            font-style: italic;
+          }
+          .sw .err {
+            color: #a15c00;
+          }
+        </style>
+        <div class="sw">
+          <table>
+            <tr>
+              <th>Word</th>
+              <th>Means</th>
+              <th>Never</th>
+            </tr>
+            <tr>
+              <td>Looks like</td>
+              <td>
+                The line that names the other image an image's new takes are made to look like. The
+                link that opens it: “Make it look like another image…”
+              </td>
+              <td>reference, source, based on</td>
+            </tr>
+            <tr>
+              <td>Same character or thing</td>
+              <td>
+                The takes show what the other picture shows, in the scene this image's prompt
+                describes
+              </td>
+              <td>subject, likeness, object</td>
+            </tr>
+            <tr>
+              <td>Whole picture</td>
+              <td>The takes also take on the other picture's scene, framing and colours</td>
+              <td>
+                style (that is the image style), variation, copy (that is Copy another image…)
+              </td>
+            </tr>
+            <tr>
+              <td>like Patches</td>
+              <td>On a take: made to show the same character or thing as Patches</td>
+              <td>from Patches</td>
+            </tr>
+            <tr>
+              <td>like Patches, whole picture</td>
+              <td>On a take: made to look like the whole picture of Patches</td>
+              <td>copy of Patches</td>
+            </tr>
+            <tr>
+              <td>an earlier take of it</td>
+              <td>The other image has another take in the game since</td>
+              <td>old, outdated, out of date</td>
+            </tr>
+          </table>
+          <table>
+            <tr>
+              <th>State</th>
+              <th>Every part shows it like this</th>
+            </tr>
+            <tr>
+              <td>Nothing picked</td>
+              <td>
+                The link alone: “Make it look like another image…”. Takes are made from the words,
+                as today.
+              </td>
+            </tr>
+            <tr>
+              <td>No other image has a picture</td>
+              <td>The link is off, with “No other image has a picture yet.” beside it.</td>
+            </tr>
+            <tr>
+              <td>The picked image has no take now</td>
+              <td>
+                <span class="err"
+                  >“Patches has no take in the game now. Choose one there, change the image, or
+                  remove it.”</span
+                >
+                in amber under the line. Make is off: nothing is made from the words alone instead.
+              </td>
+            </tr>
+            <tr>
+              <td>Its picture is missing</td>
+              <td>
+                <span class="err"
+                  >“The picture of Patches, Take 5, is missing or cannot be read. Choose another
+                  take there, change the image, or remove it.”</span
+                >
+                The same way, and Make is off.
+              </td>
+            </tr>
+            <tr>
+              <td>Couldn't read the image</td>
+              <td>
+                <span style="color: #c92a2a">“Patches could not be read”</span> with the reason, in
+                red under the line.
+              </td>
+            </tr>
+            <tr>
+              <td>A model that cannot take a picture</td>
+              <td>
+                Greyed in the menu while an image is picked: “Z-Image-Turbo — paints from words
+                only”.
+              </td>
+            </tr>
+            <tr>
+              <td>Making</td>
+              <td>As takes are made today. The line and its buttons wait until they are done.</td>
+            </tr>
+            <tr>
+              <td>The other image got a new take</td>
+              <td>
+                The take says “like Patches · an earlier take of it”. It is only a mark: nothing
+                asks to be made again.
+              </td>
+            </tr>
+            <tr>
+              <td>After a reload</td>
+              <td>Nothing is picked. Takes already made still say what they look like.</td>
+            </tr>
+            <tr>
+              <td>Make all</td>
+              <td>Paints from the words alone.</td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
