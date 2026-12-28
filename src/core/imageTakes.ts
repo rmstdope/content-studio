@@ -2,7 +2,7 @@ import type { Chosen } from './lockRead'
 import type { ChosenLost } from './chosenPicture'
 import type { Window } from './imagePixels'
 import { z } from 'zod'
-import { LikeTakeSchema, type LikeTake } from './imagePatchLike'
+import { LikeTakeSchema, type LikeSeen, type LikeTake, type PatchLike } from './imagePatchLike'
 import type { ImagesSummary } from './images'
 import { outOfDateReasons, type ChosenEntry, type MadeFrom } from './images'
 import { IMAGE_MODEL_IDS, MAX_IMAGE_SIDE, type ImageModelId } from './imageModels'
@@ -87,6 +87,8 @@ export const BoardTakeSchema = z.object({
   copiedFrom: z
     .object({ image: z.string(), title: z.string(), take: z.number().int().positive() })
     .optional(),
+  /** The image and take it was made to look like (Make, as-6qpr.2). */
+  like: LikeTakeSchema.optional(),
   /** What the check found, against the words the take was made from; absent until it has been checked. */
   check: z.object({ found: FindingSchema, words: z.string() }).optional(),
   /** The person said the marks of the check are not a problem for this take. */
@@ -201,6 +203,8 @@ export const MakeImageTakesBody = z.union([
     .object({
       count: z.number().int().min(1).max(MAX_IMAGE_TAKES_AT_ONCE),
       model: z.enum(IMAGE_MODEL_IDS).optional(),
+      /** The id of another image whose chosen take the new takes are painted to look like. */
+      like: z.string().min(1).optional(),
     })
     .strict(),
   z.object({ retry: z.number().int().positive() }).strict(),
@@ -253,6 +257,8 @@ export interface ImageTakeView {
   fineTunedFrom?: { take: number | null; words: string; like?: LikeTake }
   /** Set on a copy of another image's picture: the image's title and the take copied. */
   copiedFrom?: { title: string; take: number }
+  /** What it was made to look like. */
+  like?: LikeSeen
   /** Where the check of the take stands; absent while the checking model is not on this computer. */
   check?: CheckView
 }
@@ -265,12 +271,16 @@ export interface ImageMakingView {
   elapsed: number
   /** Seconds a take of this model is expected to take (a guess). */
   expected: number
+  /** The image it is being made to look like. */
+  like?: { title: string }
 }
 
 /** A take that failed, kept until it is made again. */
 export interface ImageFailedView {
   n: number
   message: string
+  /** The image it was to look like, as it stands now: Try again paints from it. */
+  like?: PatchLike
 }
 
 /** One place in the row of an image's takes: a take made, being made or failed. */

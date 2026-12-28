@@ -95,6 +95,11 @@ export const READABLE: readonly Readable[] = [
   state('Images', '/api/images/:id/fine-tunes', "an image's fine-tunes"),
   state(
     'Images',
+    '/api/images/:id/takes/like',
+    'how an image that new takes are to look like stands now (?image=)',
+  ),
+  state(
+    'Images',
     '/api/images/:id/fine-tunes/like',
     'how an image that fine-tunes are to look like stands now (?image=)',
   ),

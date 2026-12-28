@@ -5521,6 +5521,10 @@ button.cue-chip[aria-expanded='true'] {
   flex: 1 1 100%;
   max-width: none;
 }
+/* Under the menu: that it moved to the model that takes a picture, or that it is not here. */
+.image-make .takes-moved {
+  flex: 1 1 100%;
+}
 
 /* The strip: every take a thumb, side by side, scrolling sideways. */
 .image-thumbs {

@@ -185,6 +185,18 @@ describe('an agent doing the Images steps through the MCP', () => {
     expect((await read('/api/images/inn/takes')).takes.length).toBe(1)
   })
 
+  it('asks for takes that look like another image, refused in the page’s own words', async () => {
+    const refused = await act({
+      method: 'POST',
+      path: '/api/images/inn/takes',
+      body: { count: 1, like: 'ghost' },
+    })
+    expect(refused.isError).toBe(true)
+    expect(text(refused)).toContain(
+      'The game no longer lists ghost, so there is nothing to look like.',
+    )
+  })
+
   it('places an area and sets the zoom of a chosen image, then un-chooses it', async () => {
     const box = { x: 32, y: 20, width: 64, height: 40 }
     expect(

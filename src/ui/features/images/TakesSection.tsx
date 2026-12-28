@@ -10,6 +10,7 @@ import {
   rightAfterDrop,
   rowOrder,
   stepRight,
+  type ImageFailedView,
   type ImageTakeView,
   type ImageTakesView,
 } from '../../../core/imageTakes'
@@ -42,6 +43,13 @@ import {
   imageSwitchedLine,
   type ImageModelId,
 } from '../../../core/imageModels'
+import {
+  LIKE_MODEL,
+  LIKE_MODEL_MISSING,
+  likeNotReadOff,
+  movedFrom,
+  wordsOnlyEntry,
+} from '../../../core/imageMakeLike'
 import {
   orStudioStopped,
   useClearedStoppedLine,
@@ -95,6 +103,7 @@ import { CopyImageDialog } from './CopyImageDialog'
 import { useImageBusy } from './ImageBusy'
 import { PendingThumb } from './PendingThumb'
 import { useFailedTakeNews } from './useFailedTakeNews'
+import { useMakeLike } from './makeLike'
 import {
   TakePicture,
   gameSource,
@@ -106,6 +115,7 @@ import {
 import {
   chooseFinishHint,
   chooseReplaceHint,
+  likeMakeOff,
   lostCopyText,
   lostTakeAlt,
   standingLabel,
@@ -263,7 +273,15 @@ export function TakesSection({
   const [right, setRight] = useState<number | null>(null)
   const [wasChosen, setWasChosen] = useState<number | null>(null)
   const [count, setCount] = useState(STARTING_COUNT)
-  const [picked, setPicked] = useState<ImageModelId | null>(null)
+  // The image new takes are to look like (`MakeLikeLine` picks it).
+  const makeLike = useMakeLike(id)
+  const [picked, setPicked] = useState<ImageModelId | null>(() => makeLike.pick?.menu ?? null)
+  useEffect(() => {
+    if (makeLike.pick && (makeLike.pick.menu ?? null) !== picked)
+      makeLike.setPick({ ...makeLike.pick, menu: picked })
+  })
+  // A refusal of the last press is about the pick it was made with.
+  useEffect(() => make.reset(), [makeLike.pick?.image])
   // The question open: choosing, un-choosing or dropping a take with chosen patches asks first.
   const [asking, setAsking] = useState<SetAsideAsk | null>(null)
   // The take about to replace a file the studio did not save, asked for by Choose or by Move it.
@@ -385,7 +403,10 @@ export function TakesSection({
   const fallback = defaultTakeModel(ready.projectModel, states)
   // A pick that has since gone missing falls back; the pick is this page's and is never saved.
   const model = picked && installed[picked] ? picked : fallback
-  const otherInUse = fallback !== ready.projectModel
+  // A picture to look like is taken by one model alone: the menu moves there and keeps the pick.
+  const used = makeLike.pick ? LIKE_MODEL : model
+  const likeModelMissing = makeLike.pick && !installed[LIKE_MODEL] ? LIKE_MODEL_MISSING : null
+  const otherInUse = !makeLike.pick && fallback !== ready.projectModel
   const chosen = takes.find((t) => t.n === inGame)
   const hiddenLine = hiddenTakesLine(chains, unread ? 'unknown' : inGame)
   const rightTake = takes.find((t) => t.n === onRight)
@@ -397,19 +418,23 @@ export function TakesSection({
     savingWords: waitingForWords,
   }
   const menuWhy = put ?? imageMenuWhy(why)
-  const makeWhy = saving ?? put ?? imageMakeWhy(why)
+  const makeWhy = saving ?? put ?? imageMakeWhy(why) ?? likeModelMissing ?? makeLike.why
   const size = { width: row.width, height: row.height }
   const set = (update: (v: ImageTakesView) => ImageTakesView) =>
     client.setQueryData<ImageTakesView>(['image-takes', id], (v) =>
       v && 'takes' in v ? update(v) : v,
     )
 
-  const retryOff = off(
-    put,
-    !generator.ok && imageMakeWhy({ ...why, making: false, savingWords: false }),
-    make.isPending && WAIT_FOR_CHANGE,
-    waitingForWords && imageMakeWhy({ ...why, making: false }),
-  )
+  /** Why Try again is off; a take asked to look like an image needs that image's picture. */
+  const retryOff = (like: ImageFailedView['like']) =>
+    off(
+      put,
+      !generator.ok && imageMakeWhy({ ...why, making: false, savingWords: false }),
+      like && !installed[LIKE_MODEL] && LIKE_MODEL_MISSING,
+      like && (like.state === 'unknown' ? likeNotReadOff(like.title) : likeMakeOff(like)),
+      make.isPending && WAIT_FOR_CHANGE,
+      waitingForWords && imageMakeWhy({ ...why, making: false }),
+    )
   /** Makes failed take `n` again, once the words are saved. */
   const onRetry = (n: number) => {
     news.retrying()
@@ -742,21 +767,27 @@ export function TakesSection({
 
   const controls = (
     <>
-      <MenuFace text={imageShortEntry(model, figures)}>
+      <MenuFace text={imageShortEntry(used, figures)}>
         <select
           className="takes-model"
           aria-label="Model for new takes"
-          value={model}
+          value={used}
           {...off(menuWhy)}
           onChange={(event) => setPicked(event.target.value as ImageModelId)}
         >
-          {IMAGE_MODEL_IDS.map((id) => (
-            <option key={id} value={id} disabled={!installed[id]}>
-              {imageMenuEntry(id, states[id], figures)}
-            </option>
-          ))}
+          {IMAGE_MODEL_IDS.map((id) => {
+            const wordsOnly = !!makeLike.pick && id !== LIKE_MODEL
+            return (
+              <option key={id} value={id} disabled={wordsOnly || !installed[id]}>
+                {wordsOnly ? wordsOnlyEntry(id) : imageMenuEntry(id, states[id], figures)}
+              </option>
+            )
+          })}
         </select>
       </MenuFace>
+      {(likeModelMissing ?? (used !== model && movedFrom(model))) && (
+        <span className="faint small takes-moved">{likeModelMissing ?? movedFrom(model)}</span>
+      )}
       <select
         className="takes-count"
         aria-label="Number of new takes"
@@ -778,7 +809,13 @@ export function TakesSection({
           // The button is off while takes are made, and the browser drops focus from it; focus
           // goes to the take on the right in the strip, so ← and → keep stepping it.
           focusOn(onRight ?? 'right', true)
-          afterWordsSaved(() => make.mutate({ count, model }))
+          afterWordsSaved(() =>
+            make.mutate({
+              count,
+              model: used,
+              ...(makeLike.pick && { like: makeLike.pick.image }),
+            }),
+          )
         }}
       >
         {makeTakesText(count, false)}
@@ -886,7 +923,7 @@ export function TakesSection({
             )}
             <div className="takes-make">{controls}</div>
             <span className="faint small">
-              1 to {MAX_IMAGE_TAKES_AT_ONCE} at a time · {forTakesText(figures[model], count)}
+              1 to {MAX_IMAGE_TAKES_AT_ONCE} at a time · {forTakesText(figures[used], count)}
             </span>
             {copyControls}
             {copyNote?.kind === 'failed' && (
@@ -1200,7 +1237,7 @@ export function TakesSection({
                   <PendingThumb
                     key={entry.n}
                     take={entry}
-                    retryOff={retryOff}
+                    retryOff={retryOff(entry.kind === 'failed' ? entry.failed.like : undefined)}
                     onRetry={() => onRetry(entry.n)}
                     onGone={() => focusOn(entry.n, true)}
                     {...size}

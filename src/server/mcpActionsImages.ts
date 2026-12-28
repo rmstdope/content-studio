@@ -113,7 +113,7 @@ export const IMAGE_ACTIONS: readonly Action[] = [
     ZoomBody,
   ),
   images(
-    'make takes of an image, or a failed one again',
+    'make takes of an image, painted to show the same as another image when like is given, or a failed one again',
     'POST',
     '/api/images/:id/takes',
     MakeImageTakesBody,

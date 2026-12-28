@@ -70,12 +70,20 @@ function fakeGenerator(
   pictures: Pictures = 'small',
 ) {
   const requests: ImageRequest[] = []
+  /** The picture each request to edit was given, read while the model has it. */
+  const given: string[] = []
+  /** What a test does while the model has a take, and whether mflux can edit. */
+  const model = { during: () => {}, canEdit: true, hold: Promise.resolve() }
   const generator: ImageGenerator = {
+    canEdit: () => model.canEdit,
     ready: () => ready,
     installed: (model) => here[model] ?? true,
     async generate(request, signal) {
       requests.push(request)
+      if (request.editing) given.push(bytes(readFileSync(request.editing)))
       await gate
+      await model.hold
+      model.during()
       if (signal?.aborted) throw new Error('The image generator was stopped.')
       if (request.prompt.includes('tool'))
         throw new ImageToolError(
@@ -89,7 +97,7 @@ function fakeGenerator(
       return { png, seed: request.seed }
     },
   }
-  return { generator, requests }
+  return { generator, requests, given, model }
 }
 
 function setup(
@@ -117,7 +125,12 @@ function setup(
     ...extra,
   })
   const file = join(root, 'content-studio.json')
-  const { generator, requests } = fakeGenerator(ready, gate, options.here, options.pictures)
+  const { generator, requests, given, model } = fakeGenerator(
+    ready,
+    gate,
+    options.here,
+    options.pictures,
+  )
   const clock = { now: 0 }
   let seed = 100
   const takes = createImageTakes({
@@ -146,7 +159,7 @@ function setup(
     const summary = await readImages(root, project, [])
     return summary!.acts.flatMap((a) => a.rows).find((r) => r.id === id)!
   }
-  return { root, file, takes, requests, settled, read, row, clock }
+  return { root, file, takes, requests, given, model, settled, read, row, clock }
 }
 
 describe.skipIf(process.getuid?.() === 0)('a board that cannot be written', () => {
@@ -3007,5 +3020,211 @@ describe('choosing for a picture the game names with a JPEG name (as-lnbi)', () 
     expect(s.takes.lookRun(s.file)).toBeNull()
     expect(existsSync(s.at('content-studio/cache/image-takes/inn/2.game.png'))).toBe(true)
     expect(s.manifest().inn.file).toBe('inn.jpg')
+  })
+})
+
+describe('takes that are to look like another image (as-6qpr.2)', () => {
+  const folder = 'content-studio/cache/image-takes'
+
+  /** A project where Hall has a chosen take, to be looked like. */
+  async function withHall(options: Parameters<typeof setup>[3] = {}, gate?: Promise<void>) {
+    const made = setup(undefined, {}, gate, options)
+    await made.takes.make(made.file, 'hall', { count: 1 })
+    await made.settled('hall')
+    await made.takes.choose(made.file, 'hall', 1)
+    return made
+  }
+  const viewOf = async (made: Awaited<ReturnType<typeof withHall>>, id = 'inn') => {
+    const view = await made.settled(id)
+    if (!view || !('takes' in view)) throw new Error('no view')
+    return view
+  }
+
+  it('paints from the prompt and the other take, with klein, and records it on the take', async () => {
+    const made = await withHall({ model: 'z-image-turbo' })
+    const picture = bytes(readFileSync(join(made.root, folder, 'hall/1.png')))
+    expect(await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })).toEqual({
+      ok: true,
+    })
+    const view = await viewOf(made)
+    const request = made.requests.at(-1)!
+    expect(request.model).toBe('klein')
+    expect(request.prompt).toBe(
+      `${(await made.row()).prompt.replace(/\.$/, '')}. It looks the same as in the picture.`,
+    )
+    expect(request.like).toBeUndefined()
+    expect(made.given.at(-1)).toBe(picture)
+    expect(existsSync(request.editing!)).toBe(false)
+    expect(view.takes[0]!.like).toEqual({ image: 'hall', title: 'Hall', take: 1 })
+    const board = JSON.parse(made.read('content-studio/cache/images/inn.json'))
+    expect(board.takes[0].like).toEqual({ image: 'hall', title: 'Hall', take: 1 })
+    expect(view.takes[0]!.earlier).toBe(false)
+  })
+
+  it('says nothing of another image for a take made from the words alone', async () => {
+    const made = await withHall()
+    await made.takes.make(made.file, 'inn', { count: 1 })
+    expect((await viewOf(made)).takes[0]).not.toHaveProperty('like')
+    expect(made.requests.at(-1)!.editing).toBeUndefined()
+  })
+
+  it('records no take time: a take given a picture is slower than one from words', async () => {
+    const made = await withHall()
+    made.model.during = () => {
+      made.clock.now += 1000
+    }
+    const times = () => {
+      const file = join(made.root, 'content-studio/cache/take-times.json')
+      return existsSync(file) ? readFileSync(file, 'utf8') : ''
+    }
+    const before = times()
+    await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })
+    await made.settled('inn')
+    expect(times()).toBe(before)
+    // The same second is counted for a take from words.
+    await made.takes.make(made.file, 'inn', { count: 1 })
+    await made.settled('inn')
+    expect(times()).not.toBe(before)
+  })
+
+  it('keeps the picture it was asked with while it waits, and says the image meanwhile', async () => {
+    const made = await withHall()
+    await made.takes.make(made.file, 'hall', { count: 1 })
+    await made.settled('hall')
+    const first = bytes(readFileSync(join(made.root, folder, 'hall/1.png')))
+    let release = () => {}
+    made.model.hold = new Promise<void>((resolve) => (release = resolve))
+    await made.takes.make(made.file, 'inn', { count: 2, like: 'hall' })
+    const waiting = await made.takes.view(made.file, 'inn')
+    if (!waiting || !('making' in waiting)) throw new Error('no view')
+    expect(waiting.making.map((m) => m.like)).toEqual([{ title: 'Hall' }, { title: 'Hall' }])
+    await made.takes.choose(made.file, 'hall', 2)
+    release()
+    const view = await viewOf(made)
+    expect(view.takes.map((t) => t.like?.take)).toEqual([1, 1])
+    expect(made.given.slice(-2)).toEqual([first, first])
+  })
+
+  it('refuses with an mflux that has no command to take a picture', async () => {
+    const made = await withHall()
+    made.model.canEdit = false
+    expect(await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })).toEqual({
+      ok: false,
+      message:
+        'The installed mflux cannot make a take look like another image; update it with uv tool install --upgrade mflux, then try again.',
+    })
+  })
+
+  it('paints from the words alone on Make all', async () => {
+    const made = await withHall()
+    await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })
+    await viewOf(made)
+    await made.takes.drop(made.file, 'inn', 1)
+    const before = made.requests.length
+    expect(await made.takes.makeAll(made.file, 'act1')).toMatchObject({ ok: true })
+    await viewOf(made)
+    const asked = made.requests.slice(before)
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.every((r) => r.editing === undefined)).toBe(true)
+  })
+
+  it('marks a take once the other image has another take, and leaves the mark off the first', async () => {
+    const made = await withHall()
+    await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })
+    await viewOf(made)
+    await made.takes.make(made.file, 'hall', { count: 1 })
+    await made.settled('hall')
+    await made.takes.choose(made.file, 'hall', 2)
+    expect((await viewOf(made)).takes[0]!.like).toEqual({
+      image: 'hall',
+      title: 'Hall',
+      take: 1,
+      earlier: true,
+    })
+  })
+
+  it('refuses another model, a model not here, and an image with nothing to look like', async () => {
+    const made = await withHall({ here: {} })
+    expect(
+      await made.takes.make(made.file, 'inn', { count: 1, like: 'hall', model: 'qwen-image' }),
+    ).toEqual({
+      ok: false,
+      message:
+        'Qwen-Image paints from words only, so it cannot make a take look like another image.',
+    })
+    await made.takes.unchoose(made.file, 'hall')
+    expect(await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })).toEqual({
+      ok: false,
+      message:
+        'Hall has no take in the game, so there is nothing to look like. Change the image, or remove it.',
+    })
+    expect(await made.takes.make(made.file, 'inn', { count: 1, like: 'barn' })).toEqual({
+      ok: false,
+      message:
+        'The game no longer lists barn, so there is nothing to look like. Change the image, or remove it.',
+    })
+    expect(await made.takes.make(made.file, 'inn', { count: 1, like: 'inn' })).toBeNull()
+    const without = setup(undefined, {}, undefined, { here: { klein: false } })
+    expect(await without.takes.make(without.file, 'inn', { count: 1, like: 'hall' })).toEqual({
+      ok: false,
+      message: 'FLUX.2 klein is not on this computer. Setup says how to download it.',
+    })
+  })
+
+  it('refuses when the picture of the other take is missing, and never paints from words instead', async () => {
+    const made = await withHall()
+    rmSync(join(made.root, folder, 'hall/1.png'))
+    const before = made.requests.length
+    expect(await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })).toEqual({
+      ok: false,
+      message:
+        'The picture of Hall is missing, so there is nothing to look like. Change the image, or remove it.',
+    })
+    expect(made.requests.length).toBe(before)
+  })
+
+  it('shows the image on a waiting, making and failed take, and Try again reads it anew', async () => {
+    const made = await withHall()
+    await setImageWords(made.file, 'inn', 'fail here')
+    await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })
+    const view = await viewOf(made)
+    expect(view.failed[0]!.like).toMatchObject({ image: 'hall', title: 'Hall', state: 'ready' })
+    await setImageWords(made.file, 'inn', 'a low inn')
+    await made.takes.make(made.file, 'hall', { count: 1 })
+    await made.settled('hall')
+    await made.takes.choose(made.file, 'hall', 2)
+    expect(await made.takes.make(made.file, 'inn', { retry: view.failed[0]!.n })).toEqual({
+      ok: true,
+    })
+    expect((await viewOf(made)).takes[0]!.like).toEqual({ image: 'hall', title: 'Hall', take: 2 })
+  })
+
+  it('refuses Try again while the image it was asked with has no picture', async () => {
+    const made = await withHall()
+    await setImageWords(made.file, 'inn', 'fail here')
+    await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })
+    const n = (await viewOf(made)).failed[0]!.n
+    await made.takes.unchoose(made.file, 'hall')
+    expect(await made.takes.make(made.file, 'inn', { retry: n })).toEqual({
+      ok: false,
+      message:
+        'Hall has no take in the game, so there is nothing to look like. Change the image, or remove it.',
+    })
+    expect((await viewOf(made)).failed[0]!.like?.state).toBe('none')
+  })
+
+  it('says how the picked image stands, and names the lock when it cannot be read', async () => {
+    const made = await withHall()
+    const like = () => made.takes.likeNow(made.file, 'inn', { image: 'hall', title: 'Hall' })
+    expect(await like()).toEqual({ image: 'hall', title: 'Hall', state: 'ready', take: 1 })
+    writeFileSync(join(made.root, LOCK), 'not json')
+    const unread = await like()
+    expect(unread).toMatchObject({ ok: false, file: LOCK })
+    expect(await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })).toEqual({
+      ok: false,
+      message:
+        'Hall could not be read, so there is nothing to look like. Change the image, or remove it.',
+    })
+    expect(await made.takes.likeNow(made.file, 'inn', { image: 'inn', title: 'Inn' })).toBeNull()
   })
 })

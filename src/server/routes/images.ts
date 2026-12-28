@@ -381,6 +381,18 @@ export function imagesRoutes(c: RouteContext) {
         }),
       ),
     },
+    '/api/images/:id/takes/like': {
+      GET: guard(async (request) => {
+        const query = new URL(request.url).searchParams
+        const image = query.get('image')
+        if (!image) return Response.json({ error: 'Say which image.' }, { status: 400 })
+        const like = await imageTakes.likeNow(projectFile, request.params.id, {
+          image,
+          title: query.get('title') || image,
+        })
+        return like ? Response.json(like) : notFound()
+      }),
+    },
     '/api/images/:id/fine-tunes/like': {
       GET: guard(async (request) => {
         const query = new URL(request.url).searchParams

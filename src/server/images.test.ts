@@ -1194,3 +1194,57 @@ describe('where a list’s pictures are saved (as-rr9a)', () => {
     }
   })
 })
+
+describe('takes made to look like another image (as-6qpr.2)', () => {
+  const root = tempRepo({
+    'content-studio.json': projectJson({
+      images: {
+        from: { part: 'tts/{part}/images.json' },
+        clips: 'web/images',
+        manifest: 'web/images/manifest.json',
+      },
+    }),
+    'tts/act1/images.json': [
+      { id: 'inn', title: 'Inn', text: 'a low inn', width: 320, height: 200 },
+      { id: 'cat', title: 'Patches', text: 'a black cat', width: 64, height: 64 },
+    ],
+    'content-studio/images/edits.json': {
+      style: { look: 'pixel art', keepOut: 'text', palette: ['#000000'] },
+      images: {},
+    },
+  })
+  const studio = startServer({
+    projectFile: join(root, 'content-studio.json'),
+    port: 0,
+    checker: createFakeChecker(),
+    upscaler: createFakeUpscaler(),
+    images: {
+      ready: () => ({ ok: true }),
+      installed: () => true,
+      generate: async (request) => ({
+        png: fakePng(request.width, request.height, request.seed),
+        seed: request.seed,
+      }),
+    },
+  })
+  afterAll(() => studio.stop(true))
+  const get = (path: string) => fetch(new URL(`/api/images/inn/takes${path}`, studio.url))
+
+  it('says how the picked image stands, and refuses to make with one that has no picture', async () => {
+    const like = await get('/like?image=cat&title=Patches')
+    expect(await like.json()).toEqual({ image: 'cat', title: 'Patches', state: 'none', take: null })
+    expect((await get('/like')).status).toBe(400)
+    expect((await get('/like?image=inn')).status).toBe(404)
+    const made = await fetch(new URL('/api/images/inn/takes', studio.url), {
+      method: 'POST',
+      headers: { origin: studio.url.origin, 'content-type': 'application/json' },
+      body: JSON.stringify({ count: 1, like: 'cat' }),
+    })
+    expect(made.status).toBe(409)
+    expect(await made.json()).toEqual({
+      ok: false,
+      message:
+        'Patches has no take in the game, so there is nothing to look like. Change the image, or remove it.',
+    })
+  })
+})
