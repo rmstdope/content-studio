@@ -296,6 +296,15 @@ describe('the Looks like line on Make', () => {
     expect(why(page.menu())).toBe(reason)
   })
 
+  it('reads the picked image again after a press of Make, which may have been refused', async () => {
+    const page = await show()
+    await page.pick()
+    const reads = () => page.calls.filter((c) => c.url.includes('/takes/like')).length
+    const before = reads()
+    await page.click('Make 4 takes')
+    expect(reads()).toBeGreaterThan(before)
+  })
+
   it('leaves the page’s keys alone while the window is open', async () => {
     const page = await show()
     let heard = 0
@@ -359,6 +368,19 @@ describe('what a take says of the image it was made to look like', () => {
     expect(tiles.map((t) => t.textContent?.includes('like Patches'))).toEqual([true, true])
     expect(why(page.button('Try again'))).toBe(
       'Patches has no take in the game, so there is nothing to look like. Change the image, or remove it.',
+    )
+  })
+})
+
+describe('Try again on a take asked to look like an image that cannot be read', () => {
+  it('is off with the reason', async () => {
+    const page = await show({
+      takes: view({
+        failed: [{ n: 1, message: 'It stopped.', like: { ...ready, state: 'unknown' } }],
+      }),
+    })
+    expect(why(page.button('Try again'))).toBe(
+      'Patches could not be read, so there is nothing to look like. Change the image, or remove it.',
     )
   })
 })

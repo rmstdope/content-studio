@@ -72,13 +72,18 @@ function fakeGenerator(
   const requests: ImageRequest[] = []
   /** The picture each request to edit was given, read while the model has it. */
   const given: string[] = []
+  /** What a test does while the model has a take, and whether mflux can edit. */
+  const model = { during: () => {}, canEdit: true, hold: Promise.resolve() }
   const generator: ImageGenerator = {
+    canEdit: () => model.canEdit,
     ready: () => ready,
     installed: (model) => here[model] ?? true,
     async generate(request, signal) {
       requests.push(request)
       if (request.editing) given.push(bytes(readFileSync(request.editing)))
       await gate
+      await model.hold
+      model.during()
       if (signal?.aborted) throw new Error('The image generator was stopped.')
       if (request.prompt.includes('tool'))
         throw new ImageToolError(
@@ -92,7 +97,7 @@ function fakeGenerator(
       return { png, seed: request.seed }
     },
   }
-  return { generator, requests, given }
+  return { generator, requests, given, model }
 }
 
 function setup(
@@ -120,7 +125,12 @@ function setup(
     ...extra,
   })
   const file = join(root, 'content-studio.json')
-  const { generator, requests, given } = fakeGenerator(ready, gate, options.here, options.pictures)
+  const { generator, requests, given, model } = fakeGenerator(
+    ready,
+    gate,
+    options.here,
+    options.pictures,
+  )
   const clock = { now: 0 }
   let seed = 100
   const takes = createImageTakes({
@@ -149,7 +159,7 @@ function setup(
     const summary = await readImages(root, project, [])
     return summary!.acts.flatMap((a) => a.rows).find((r) => r.id === id)!
   }
-  return { root, file, takes, requests, given, settled, read, row, clock }
+  return { root, file, takes, requests, given, model, settled, read, row, clock }
 }
 
 describe.skipIf(process.getuid?.() === 0)('a board that cannot be written', () => {
@@ -3059,18 +3069,63 @@ describe('takes that are to look like another image (as-6qpr.2)', () => {
   })
 
   it('records no take time: a take given a picture is slower than one from words', async () => {
-    let release = () => {}
-    const gate = new Promise<void>((resolve) => (release = resolve))
-    const made = setup(undefined, {}, gate)
-    release()
-    await made.takes.make(made.file, 'hall', { count: 1 })
-    await made.settled('hall')
-    await made.takes.choose(made.file, 'hall', 1)
-    const before = made.read('content-studio/cache/take-times.json')
-    made.clock.now += 1000
+    const made = await withHall()
+    made.model.during = () => {
+      made.clock.now += 1000
+    }
+    const times = () => {
+      const file = join(made.root, 'content-studio/cache/take-times.json')
+      return existsSync(file) ? readFileSync(file, 'utf8') : ''
+    }
+    const before = times()
     await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })
     await made.settled('inn')
-    expect(made.read('content-studio/cache/take-times.json')).toBe(before)
+    expect(times()).toBe(before)
+    // The same second is counted for a take from words.
+    await made.takes.make(made.file, 'inn', { count: 1 })
+    await made.settled('inn')
+    expect(times()).not.toBe(before)
+  })
+
+  it('keeps the picture it was asked with while it waits, and says the image meanwhile', async () => {
+    const made = await withHall()
+    await made.takes.make(made.file, 'hall', { count: 1 })
+    await made.settled('hall')
+    const first = bytes(readFileSync(join(made.root, folder, 'hall/1.png')))
+    let release = () => {}
+    made.model.hold = new Promise<void>((resolve) => (release = resolve))
+    await made.takes.make(made.file, 'inn', { count: 2, like: 'hall' })
+    const waiting = await made.takes.view(made.file, 'inn')
+    if (!waiting || !('making' in waiting)) throw new Error('no view')
+    expect(waiting.making.map((m) => m.like)).toEqual([{ title: 'Hall' }, { title: 'Hall' }])
+    await made.takes.choose(made.file, 'hall', 2)
+    release()
+    const view = await viewOf(made)
+    expect(view.takes.map((t) => t.like?.take)).toEqual([1, 1])
+    expect(made.given.slice(-2)).toEqual([first, first])
+  })
+
+  it('refuses with an mflux that has no command to take a picture', async () => {
+    const made = await withHall()
+    made.model.canEdit = false
+    expect(await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })).toEqual({
+      ok: false,
+      message:
+        'The installed mflux cannot make a take look like another image; update it with uv tool install --upgrade mflux, then try again.',
+    })
+  })
+
+  it('paints from the words alone on Make all', async () => {
+    const made = await withHall()
+    await made.takes.make(made.file, 'inn', { count: 1, like: 'hall' })
+    await viewOf(made)
+    await made.takes.drop(made.file, 'inn', 1)
+    const before = made.requests.length
+    expect(await made.takes.makeAll(made.file, 'act1')).toMatchObject({ ok: true })
+    await viewOf(made)
+    const asked = made.requests.slice(before)
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.every((r) => r.editing === undefined)).toBe(true)
   })
 
   it('marks a take once the other image has another take, and leaves the mark off the first', async () => {

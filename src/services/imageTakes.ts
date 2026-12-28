@@ -1818,6 +1818,8 @@ export function createImageTakes({
       if (like.state !== 'unknown') return like
       const problems: Problem[] = []
       await lockNow(found, problems)
+      // Readable again since: there is no reason to give, so the image is read once more.
+      if (!problems.length) return looks.likeOf(found, ref)
       return { ok: false, file: IMAGES_LOCK_FILE, problems }
     },
 

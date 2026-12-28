@@ -46,6 +46,7 @@ import {
 import {
   LIKE_MODEL,
   LIKE_MODEL_MISSING,
+  likeNotReadOff,
   movedFrom,
   wordsOnlyEntry,
 } from '../../../core/imageMakeLike'
@@ -430,7 +431,7 @@ export function TakesSection({
       put,
       !generator.ok && imageMakeWhy({ ...why, making: false, savingWords: false }),
       like && !installed[LIKE_MODEL] && LIKE_MODEL_MISSING,
-      like && likeMakeOff(like),
+      like && (like.state === 'unknown' ? likeNotReadOff(like.title) : likeMakeOff(like)),
       make.isPending && WAIT_FOR_CHANGE,
       waitingForWords && imageMakeWhy({ ...why, making: false }),
     )

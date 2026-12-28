@@ -803,6 +803,8 @@ const imageTakeMedium: TakeMedium = {
   alsoStale: (id) => [
     ['image-patches', id],
     ['image-fine-tunes', id],
+    // A refused press may be about the picture the takes were to look like.
+    ['image-make-like', id],
   ],
 }
 
