@@ -2264,4 +2264,39 @@ describe('a fine-tune dropped with D leaves the page at once (as-6lvp)', () => {
     await held[0]!.answer(409, { ok: false, message: 'Not that one.' })
     expect(document.activeElement).toBe(box)
   })
+  it('still says why a Make on its way was refused, after a drop meanwhile', async () => {
+    const { host } = await render(ready)
+    const inner = globalThis.fetch
+    let refuse = async () => {}
+    globalThis.fetch = (async (path: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return inner(path, init)
+      return new Promise<Response>((resolve) => {
+        refuse = async () => {
+          const body = { ok: false, message: 'No room to make more.' }
+          await act(async () => resolve(Response.json(body, { status: 409 })))
+          await settle()
+        }
+      })
+    }) as unknown as typeof fetch
+    await type(host.querySelector('textarea')!, 'Add a dog')
+    await act(async () => button(host, 'Make 4 fine-tunes')!.click())
+    await settle()
+    await key(document.body, 'd')
+    expect(isOff(button(host, 'Make 4 fine-tunes')!)).toBe(true)
+    await refuse()
+    expect(text(host)).toContain('No room to make more.')
+  })
+
+  it('lets a later Choose’s refusal stand where an earlier drop’s reason was', async () => {
+    const { host } = await render(ready, {
+      status: 409,
+      body: { ok: false, message: 'Not while it is busy.' },
+    })
+    const held = holdDrops()
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'Not that one.' })
+    await key(document.body, 'c')
+    await settle()
+    expect(text(host)).toContain('Not while it is busy.')
+  })
 })

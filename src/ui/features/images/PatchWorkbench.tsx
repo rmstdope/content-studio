@@ -475,7 +475,7 @@ export function PatchWorkbench({
     ? (refusal(unchoose.data) ?? unchoose.error?.message)
     : undefined
   const beforeChange = () => {
-    for (const mutation of [make, choose, unchoose]) mutation.reset()
+    for (const mutation of [make, choose, unchoose]) if (!mutation.isPending) mutation.reset()
     dropping.clear()
   }
 

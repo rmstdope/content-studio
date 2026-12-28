@@ -98,6 +98,9 @@ const SETTLE_MS = 1000
 /** The keys the open Fine-tune tab hears anywhere on the page. */
 const KEYS = new Set(['ArrowLeft', 'ArrowRight', 'c', 'd', 's', 'z'])
 
+/** The fine-tunes' board among an image's drops; no patch id has a colon. */
+const FINE_TUNES = 'fine-tunes:'
+
 /** Why the pick and the model cannot change while fine-tunes are being made. */
 const BUSY_CHANGE =
   'Fine-tunes are being made for this picture. Change this when they are done, or Stop.'
@@ -227,7 +230,7 @@ export function FineTunePanel({
   const make = useMakeFineTunes(row.id)
   const stop = useStopFineTunes(row.id)
   const { mutateAsync: sendDrop } = useDropFineTune(row.id)
-  const dropping = useDropAtOnce(row.id, 'fine-tunes', sendDrop)
+  const dropping = useDropAtOnce(row.id, FINE_TUNES, sendDrop)
   const use = useUseFineTune(row.id)
   const unaccept = useUnacceptImageChange(row.id)
   // Undo accept was pressed on the line and went through.
@@ -594,7 +597,8 @@ export function FineTunePanel({
     const wasMaking = view.making.some((m) => m.n === n)
     const before = lookingAt
     // An earlier action's answer must not stand where this drop's reason goes.
-    for (const mutation of [make, choose, stop]) mutation.reset()
+    // One still on its way is left alone: reset, its refusal would never be said.
+    for (const mutation of [make, choose, stop]) if (!mutation.isPending) mutation.reset()
     setLooking(next)
     dropping.drop(n, () => {
       // A failed drop looks at the fine-tune it did, unless the page has moved on since.
@@ -607,6 +611,7 @@ export function FineTunePanel({
   const putIn = (n: number) => {
     setAsk(null)
     use.reset()
+    dropping.clear()
     changing.current = true
     // A mark left on another picture is not this one's, and must not come back while this goes in.
     const kept = marked?.picture === pictureKey ? marked : null
@@ -634,6 +639,7 @@ export function FineTunePanel({
     if (changing.current || chooseWhy !== null) return
     choose.reset()
     use.reset()
+    dropping.clear()
     changing.current = true
     choose.mutate(n, {
       onSuccess: (answer) => {
@@ -884,6 +890,7 @@ export function FineTunePanel({
                   {...off(makeWhy)}
                   onClick={() => {
                     make.reset()
+                    dropping.clear()
                     // The button goes off while they are made: focus goes to the fine-tune looked at, so ← and → keep stepping.
                     focusOn(lookingAt ?? 'words', true)
                     make.mutate({
