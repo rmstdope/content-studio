@@ -14,7 +14,7 @@ import {
   type ScenesSummary,
 } from '../core/scenes'
 import { sameMix } from '../core/sceneEdit'
-import { readJson, writeOrRefuse, refusalFailed } from './files'
+import { readJson, writeOrRefuse, refusalFailed, unread } from './files'
 import { readMeasures, sceneSaved } from './sceneMeasures'
 import { createSerial } from './serial'
 import { openProject } from './workspace'
@@ -188,7 +188,10 @@ export function saveScene(
     const mixFile = partPathFor(project.scenes.mix, part)
     const json = await readJson(resolveInRoot(root, mixFile))
     let raw: Record<string, unknown> = { scenes: {} }
-    if (json.status === 'invalid') return refuse('unreadable', `${mixFile} cannot be read`)
+    if (json.status === 'invalid') {
+      const problem = { file: mixFile, path: '', message: json.message }
+      return refuse('unreadable', unread(`${mixFile} cannot be read`, [problem]))
+    }
     if (json.status === 'ok') {
       const read = readSceneMix(json.value, mixFile)
       if (!read.ok || read.badIds.has(sceneId)) {

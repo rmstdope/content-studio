@@ -21,7 +21,14 @@ import { resolveInRoot } from '../core/paths'
 import { MUSIC_LOCK_FILE, type MusicConfig, type Problem } from '../core/project'
 import { pythonJson } from '../core/pyjson'
 import { FileNotWritten, type Encoder } from './audio'
-import { WriteRefused, listFiles, readResource, refuseWrite, writeOrRefuse, unread } from './files'
+import {
+  WriteRefused,
+  listFiles,
+  readResource,
+  refuseWrite,
+  writeOrRefuse,
+  unread as unreadFile,
+} from './files'
 import { createSerial, type Serial } from './serial'
 import { commitFailure, takeOut, type CommitResult } from './takeOut'
 
@@ -137,7 +144,8 @@ export async function commitChoice({
       const lock = await lockNow(root, found)
       if (!manifest || !lock) {
         const unread = !manifest ? 'manifest' : 'lock'
-        return choiceRefused(take.n, `the music ${unread} could not be read`)
+        const why = unreadFile(`the music ${unread} could not be read`, found)
+        return choiceRefused(take.n, why.replace(/\.$/, ''))
       }
       if (soundOnly) {
         await rename(temporary, target).catch(refuseWrite(join(music.clips, file)))
@@ -230,8 +238,9 @@ export async function uncommitChoice({
       const manifest = await manifestNow(root, music, found)
       const lock = await lockNow(root, found)
       if (!manifest)
-        return { ok: false, message: unread('The music manifest could not be read.', found) }
-      if (!lock) return { ok: false, message: unread('The music lock could not be read.', found) }
+        return { ok: false, message: unreadFile('The music manifest could not be read.', found) }
+      if (!lock)
+        return { ok: false, message: unreadFile('The music lock could not be read.', found) }
       if (!(id in lock)) return { ok: false, message: 'No take is chosen for this track.' }
       delete lock[id]
       return takeOut({
@@ -275,7 +284,7 @@ export async function acceptChange({
       const unreadable: Problem[] = []
       const lock = await lockNow(root, unreadable)
       if (!lock)
-        return { ok: false, message: unread('The music lock could not be read.', unreadable) }
+        return { ok: false, message: unreadFile('The music lock could not be read.', unreadable) }
       const entry = lock[id]
       if (!entry) return { ok: false, message: 'No take is chosen for this track.' }
       const changed = changedFields(entry, now, compareStyle)

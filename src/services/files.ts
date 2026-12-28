@@ -97,12 +97,18 @@ export async function assertReadable(file: string): Promise<void> {
 }
 
 /**
- * What a refusal for want of a file says: the file and why, where one of `problems` is that it may
- * not be read, else `fallback` (the file is broken, which its page says in full).
+ * What a refusal for want of a file says: `fallback`, followed by the file and why where one of
+ * `problems` is that it may not be read (a broken one is said in full by its page).
  */
 export function unread(fallback: string, problems: Problem[]): string {
   const found = problems.find((problem) => problem.message.startsWith(UNREAD))
-  return found ? `${found.file} ${found.message}.` : fallback
+  if (!found) return fallback
+  return `${fallback.replace(/\.$/, '')}. ${found.file}: ${unreadReason(found.message)}.`
+}
+
+/** Why a file may not be read, from what `readJson` said of it, in words rather than a code. */
+export function unreadReason(message: string): string {
+  return /\((EACCES|EPERM)\)/.test(message) ? 'permission denied' : message
 }
 
 /** How `readJson` opens what it says of a file that is there and may not be read. */

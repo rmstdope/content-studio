@@ -72,9 +72,10 @@ export async function acceptMusicStyle(
   try {
     return await choices().run(`music-choice\0${projectFile}`, async () => {
       // Read in the choice turn, so no take chosen meanwhile is stamped over.
-      const music = await readMusic(root, opened.project, [])
+      const found: Problem[] = []
+      const music = await readMusic(root, opened.project, found)
       if (!music?.style?.readable) {
-        return { ok: false as const, message: 'The music style cannot be read.' }
+        return { ok: false as const, message: unread('The music style cannot be read.', found) }
       }
       const unreadable: Problem[] = []
       const lock = await lockNow(root, unreadable)

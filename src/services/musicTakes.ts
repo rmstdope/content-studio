@@ -1318,6 +1318,7 @@ export function createMusicTakes({
           const take = board.takes.find((t) => fileOf(t) === name)
           if (!take) return { ok: false, message: 'That take is not on the board.' }
           let bytes: Uint8Array
+          await assertReadable(takePath(found.root, found.folder, name).file)
           try {
             bytes = new Uint8Array(
               await Bun.file(takePath(found.root, found.folder, name).file).arrayBuffer(),

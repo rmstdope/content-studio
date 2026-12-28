@@ -27,7 +27,7 @@ import {
   readResource,
   refuseWrite,
   writeOrRefuse,
-  unread,
+  unread as unreadFile,
 } from './files'
 import {
   choiceRefused,
@@ -149,7 +149,8 @@ export async function commitEffect({
       const lock = await lockNow(root, found)
       if (!manifest || !lock) {
         const unread = !manifest ? 'manifest' : 'lock'
-        return choiceRefused(take.n, `the sound effects ${unread} could not be read`)
+        const why = unreadFile(`the sound effects ${unread} could not be read`, found)
+        return choiceRefused(take.n, why.replace(/\.$/, ''))
       }
       if (soundOnly) {
         await rename(temporary, target).catch(refuseWrite(join(effects.clips, file)))
@@ -246,10 +247,13 @@ export async function uncommitEffect({
       if (!manifest)
         return {
           ok: false,
-          message: unread('The sound effects manifest could not be read.', found),
+          message: unreadFile('The sound effects manifest could not be read.', found),
         }
       if (!lock)
-        return { ok: false, message: unread('The sound effects lock could not be read.', found) }
+        return {
+          ok: false,
+          message: unreadFile('The sound effects lock could not be read.', found),
+        }
       if (!(id in lock)) return { ok: false, message: 'No take is chosen for this effect.' }
       delete lock[id]
       return takeOut({
@@ -291,7 +295,7 @@ export async function acceptEffect({
       if (!lock)
         return {
           ok: false,
-          message: unread('The sound effects lock could not be read.', unreadable),
+          message: unreadFile('The sound effects lock could not be read.', unreadable),
         }
       const entry = lock[id]
       if (!entry) return { ok: false, message: 'No take is chosen for this effect.' }

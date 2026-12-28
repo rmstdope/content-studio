@@ -1019,6 +1019,7 @@ export function createEffectTakes({
           }
           // The sound is read only when it is needed: a new trim, or the game's file rewritten.
           const sound = async () => {
+            await assertReadable(takePath(found.root, found.folder, name).file)
             try {
               return new Uint8Array(
                 await Bun.file(takePath(found.root, found.folder, name).file).arrayBuffer(),

@@ -862,7 +862,7 @@ export function createContext({
       hosts()
         .map((host) => `http://${host}`)
         .includes(request.headers.get('origin') ?? '')
-        ? handler(request).then((response) => nameUnreadable(projectFile, response))
+        ? handler(request).then((response) => nameUnreadable(projectFile, request.url, response))
         : forbidden('changes are only accepted from the studio itself'),
     )
 

@@ -286,6 +286,8 @@ const CHANGES: [string, string, string, unknown][] = [
   ['tts/act1/images.json', 'POST', '/api/images/silver-stag-inn/choose', { n: 1 }],
   ['tts/effects.json', 'POST', '/api/effects/door-creak/choose', { file: 'door-creak.1.wav' }],
   ['content-studio/music/lock.json', 'POST', '/api/music/tracks/lantern-hall/unchoose', {}],
+  ['content-studio/images/lock.json', 'POST', '/api/images/silver-stag-inn/unchoose', {}],
+  ['content-studio/effects/lock.json', 'POST', '/api/effects/door-creak/unchoose', {}],
 ]
 
 describe('a change that needs a file that cannot be read', () => {
@@ -310,6 +312,36 @@ describe('a change that needs a file that cannot be read', () => {
       const said = await response.text()
       expect(said).toContain(file)
       expect(said).toMatch(/EACCES|permission denied/)
+    } finally {
+      chmodSync(full, 0o644)
+      if (made) rmSync(full)
+    }
+  })
+})
+
+describe('a change to what is not there while another file cannot be read', () => {
+  const own = sample()
+  afterAll(() => own.server.stop(true))
+
+  it.each([
+    ['tts/effects.json', '/api/music/tracks/no-such/unchoose'],
+    ['content-studio/music/lock.json', '/api/music/tracks/no-such/unchoose'],
+    ['tts/effects.json', '/api/auditions/nobody/start'],
+  ])('with %s unreadable, %s is still not found', async (file, path) => {
+    const full = join(own.root, file)
+    const made = !existsSync(full)
+    if (made) {
+      mkdirSync(dirname(full), { recursive: true })
+      writeFileSync(full, '{}')
+    }
+    chmodSync(full, 0o000)
+    try {
+      const response = await fetch(new URL(path, own.server.url), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: own.server.url.origin },
+        body: '{}',
+      })
+      expect(response.status).toBe(404)
     } finally {
       chmodSync(full, 0o644)
       if (made) rmSync(full)

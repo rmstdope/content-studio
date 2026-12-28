@@ -1,3 +1,4 @@
+import type { Problem } from '../core/project'
 import { keyOnBase, trimOfBoardTake } from './wornTrim'
 import { CHOSEN_UNPATCHABLE } from '../core/chosenPicture'
 import { assertPictureReadable, chosenPicture } from './chosenPicture'
@@ -43,7 +44,7 @@ import {
 import { ImageLockSchema, type PatchRow } from '../core/images'
 import { CACHE_DIR, IMAGES_LOCK_FILE } from '../core/project'
 import { resolveInRoot } from '../core/paths'
-import { assertFolderReadable, readResource, refusalAnswer, writeOrRefuse } from './files'
+import { assertFolderReadable, readResource, refusalAnswer, writeOrRefuse, unread } from './files'
 import { freeGpu, gpuQueue } from './gpu'
 import { IMAGE_BOARD_DIR, IMAGE_TAKES_DIR, readImages, readStyleLook } from './imageLists'
 import {
@@ -301,8 +302,16 @@ export function createImagePatches({
   }
 
   /** The images manifest as it is: empty if there is none; null if it cannot be read. */
-  async function manifestNow(found: Pick<Found, 'root' | 'config'>): Promise<ImageManifest | null> {
-    const read = await readResource(found.root, found.config.manifest, ImageManifestSchema, [])
+  async function manifestNow(
+    found: Pick<Found, 'root' | 'config'>,
+    problems: Problem[] = [],
+  ): Promise<ImageManifest | null> {
+    const read = await readResource(
+      found.root,
+      found.config.manifest,
+      ImageManifestSchema,
+      problems,
+    )
     return read === 'invalid' ? null : read === 'missing' ? {} : read
   }
 
@@ -1141,11 +1150,13 @@ export function createImagePatches({
             // The game does not have this take: the choice stays on the patch's board, and is
             // written with the picture (as-325c).
             if (await unwritten(found)) return { ok: true }
-            const manifest = await manifestNow(found)
+            const problems: Problem[] = []
+            const manifest = await manifestNow(found, problems)
             if (!manifest) {
+              const why = `The game's picture for ${id} could not be changed: the images manifest could not be read. Nothing was changed.`
               return {
                 ok: false,
-                message: `The game's picture for ${id} could not be changed: the images manifest could not be read. Nothing was changed.`,
+                message: unread(why, problems),
               }
             }
             const entry = manifest[id]
@@ -1265,8 +1276,14 @@ export function createImagePatches({
             // The game does not have the take under it, so there is nothing of this patch to take
             // out: only the board changes (as-325c).
             if (await unwritten(found)) return { ok: true }
-            const manifest = await manifestNow(found)
-            if (!manifest) return { ok: false, message: 'The images manifest could not be read.' }
+            const problems: Problem[] = []
+            const manifest = await manifestNow(found, problems)
+            if (!manifest) {
+              return {
+                ok: false,
+                message: unread('The images manifest could not be read.', problems),
+              }
+            }
             const entry = manifest[id]
             const listed = entry?.patches as Record<string, unknown> | undefined
             const { gone: above } = await restack(
