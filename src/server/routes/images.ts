@@ -168,7 +168,8 @@ export function imagesRoutes(c: RouteContext) {
             return badBody(AreaBoxBody, body.error)
           }
           const { id, area } = request.params
-          return imageAnswer(await setImageAreaBox(projectFile, id, area, body.data.box))
+          const { box, ...on } = body.data
+          return imageAnswer(await setImageAreaBox(projectFile, id, area, box, on))
         }),
       ),
     },

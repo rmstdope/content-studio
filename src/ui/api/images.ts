@@ -6,7 +6,7 @@ import type { ImageMakingSummary, ImageNotices, ImageTakesView } from '../../cor
 import type { EditModelId } from '../../core/imageModels'
 import type { FineTuneAnswer, FineTuneRequest } from '../../services/imageFineTunes'
 import type { ImagePatchAnswer, PatchMakeRequest } from '../../services/imagePatches'
-import type { AreaBox, SavedEffects, SavedZoom, StyleField } from '../../core/images'
+import type { AreaBox, BoxPicture, SavedEffects, SavedZoom, StyleField } from '../../core/images'
 import type { LayOnAnswer } from '../../services/imageTakes'
 import type { ImageEditResult } from '../../services/imageEdits'
 import type {
@@ -135,13 +135,16 @@ export function useSavingImagePatchLike(imageId: string, patchId: string): boole
   return useIsMutating({ mutationKey: likeKey(imageId, patchId) }) > 0
 }
 
-/** Saves the box of a named area of an image (null takes it away). */
+/** Saves the box of a named area of an image (null takes it away), with the picture it was marked on. */
 export function useSetImageAreaBox(imageId: string) {
-  return useImageEdit<{ area: string; box: AreaBox | null }>(`image-${imageId}`, (value) => ({
-    method: 'PUT',
-    path: `/api/images/${encodeURIComponent(imageId)}/areas/${encodeURIComponent(value.area)}`,
-    body: { box: value.box },
-  }))
+  return useImageEdit<{ area: string; box: AreaBox | null } & BoxPicture>(
+    `image-${imageId}`,
+    ({ area, ...body }) => ({
+      method: 'PUT',
+      path: `/api/images/${encodeURIComponent(imageId)}/areas/${encodeURIComponent(area)}`,
+      body,
+    }),
+  )
 }
 
 /** Saves the whole set of an image's effects, by effect type; an empty set takes them all away. */

@@ -238,6 +238,23 @@ const WindowSchema = z
   })
   .strict()
 
+/**
+ * The picture a page marked a box on: its size in the game's pixels (`of`), the cut of the take's
+ * worn edges (with `of` and no `cut`: the whole picture) and the take. What is left out is as the
+ * picture is when the box is saved.
+ */
+export const BoxPictureSchema = z.object({
+  of: z
+    .object({ width: z.number().int().positive(), height: z.number().int().positive() })
+    .strict()
+    .optional(),
+  cut: WindowSchema.optional(),
+  take: z.number().int().positive().optional(),
+})
+
+/** The picture a page marked a box on. */
+export type BoxPicture = z.infer<typeof BoxPictureSchema>
+
 /** A box marked for a named area. */
 export type AreaBox = z.infer<typeof AreaBoxSchema>
 

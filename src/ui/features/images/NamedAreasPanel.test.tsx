@@ -3,7 +3,7 @@ import { chosenAmong } from '../../../../test/chosen'
 import { chosenOf } from '../../../core/lockRead'
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import type { AreaBox, AreaRow, ImageRow } from '../../../core/images'
+import type { AreaBox, AreaRow, BoxPicture, ImageRow } from '../../../core/images'
 import type { ImagePatchesView } from '../../../core/imagePatches'
 import type { ImageTakeView } from '../../../core/imageTakes'
 import { fakeFullScreen } from '../../../../test/fullScreen'
@@ -118,6 +118,9 @@ interface Options {
   busy?: string
 }
 
+/** What a box marked on the default row and take is sent with. */
+const MARKED_ON = { of: { width: 320, height: 200 }, take: 2 }
+
 /** Renders the panel for an image of 320 x 200 with these areas; gives what was saved. */
 async function render(areas: AreaRow[], options: Options = {}) {
   // Chosen patches reach the panel as the page gives them: titles in the row, takes in the query.
@@ -127,7 +130,7 @@ async function render(areas: AreaRow[], options: Options = {}) {
   }))
   // What the server says now; a test changes it to let a picture land.
   const served = { take: options.take ?? {}, patches: chosenViews }
-  const puts: { path: string; body: { box: AreaBox | null } }[] = []
+  const puts: { path: string; body: { box: AreaBox | null } & BoxPicture }[] = []
   const saved = options.saved ?? { status: 200, body: { ok: true } }
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     if (init?.method === 'PUT') {
@@ -459,7 +462,7 @@ describe('the named areas panel', () => {
       expect(puts).toEqual([
         {
           path: '/api/images/inn/areas/a',
-          body: { box: { x: 20, y: 30, width: 100, height: 60 } },
+          body: { box: { x: 20, y: 30, width: 100, height: 60 }, ...MARKED_ON },
         },
       ])
       expect(rows(host)[0]!.querySelector('.chip')!.textContent).toBe('Placed')
@@ -468,6 +471,31 @@ describe('the named areas panel', () => {
       expect(host.querySelectorAll('.handle').length).toBe(8)
       expect(document.activeElement).toBe(mainOf(host, 0))
       expect(host.querySelector('button.save, .btn-primary')).toBeNull()
+    })
+
+    it('sends the size, cut and take of the picture the box was marked on (as-glb5)', async () => {
+      const cut = { x: 8, y: 5, width: 1008, height: 630 }
+      for (const now of [cut, null]) {
+        const { host, stage, puts } = await render([area('a')], { row: { cut: now } })
+        await drag(stage!, [20, 30], [120, 90])
+        expect(puts[0]!.body).toEqual({
+          box: { x: 20, y: 30, width: 100, height: 60 },
+          of: { width: 320, height: 200 },
+          ...(now && { cut: now }),
+          take: 2,
+        })
+        host.remove()
+      }
+    })
+
+    it('shows the box as the row has it once the page hears the picture changed (as-glb5)', async () => {
+      const row: Partial<ImageRow> = { cut: null }
+      const { host, stage, draw } = await render([area('a')], { row })
+      await drag(stage!, [20, 30], [120, 90])
+      // Saved as marked on the whole picture, and read back on the one that is cut now.
+      row.cut = { x: 8, y: 5, width: 1008, height: 630 }
+      await draw([placedAt('a', { x: 16, y: 25, width: 102, height: 61 })], 2)
+      expect(tagOf(host, 'a').style.left).toBe(`${(16 / 320) * 100}%`)
     })
 
     it('stops at the picture’s edges', async () => {
@@ -596,7 +624,7 @@ describe('the named areas panel', () => {
       await act(async () => mainOf(host, 0).click())
       await act(async () => host.querySelector<HTMLButtonElement>('.named-area-clear')!.click())
       await settle()
-      expect(puts).toEqual([{ path: '/api/images/inn/areas/a', body: { box: null } }])
+      expect(puts).toEqual([{ path: '/api/images/inn/areas/a', body: { box: null, ...MARKED_ON } }])
       expect(rows(host)[0]!.querySelector('.chip')!.textContent).toBe('To place')
       expect(selectedIds(host)).toEqual([0])
       expect(host.querySelector('.named-area-clear')).toBeNull()
@@ -609,7 +637,7 @@ describe('the named areas panel', () => {
       await act(async () => mainOf(host, 0).click())
       mainOf(host, 0).focus()
       await press(mainOf(host, 0), 'Delete')
-      expect(puts[0]!.body).toEqual({ box: null })
+      expect(puts[0]!.body).toEqual({ box: null, ...MARKED_ON })
       expect(document.activeElement).toBe(mainOf(host, 0))
     })
   })
@@ -683,7 +711,7 @@ describe('the named areas panel', () => {
     it('clears with the Backspace key too, which is Mac’s delete key', async () => {
       const { host, puts } = await setup()
       await press(mainOf(host, 0), 'Backspace')
-      expect(puts[0]!.body).toEqual({ box: null })
+      expect(puts[0]!.body).toEqual({ box: null, ...MARKED_ON })
     })
 
     it('ignores keys pressed on the Clear button', async () => {
@@ -1196,7 +1224,7 @@ describe('the point of a box', () => {
     const { host, puts } = await setup({ ...box, point: { x: 110, y: 60 } })
     await act(async () => host.querySelector<HTMLButtonElement>('.named-area-clear')!.click())
     await settle()
-    expect(puts[0]!.body).toEqual({ box: null })
+    expect(puts[0]!.body).toEqual({ box: null, ...MARKED_ON })
   })
 
   it('starts a box drawn after Clear with its point at the centre', async () => {
