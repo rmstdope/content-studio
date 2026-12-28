@@ -354,7 +354,7 @@ describe('the image takes routes', () => {
 
   it('answers 400 to a remake body that is not { count, marks }, and 409 when nothing needs remaking', async () => {
     expect(
-      (await send('POST', '/api/images/inn/patches/remake', { count: 9, marks: {} })).status,
+      (await send('POST', '/api/images/inn/patches/remake', { count: 11, marks: {} })).status,
     ).toBe(400)
     expect(
       (await send('POST', '/api/images/inn/patches/remake', { count: 1, marks: {} })).status,

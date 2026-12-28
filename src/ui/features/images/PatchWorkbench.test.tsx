@@ -479,22 +479,20 @@ describe('an open patch with no takes', () => {
     const menu = host.querySelector<HTMLSelectElement>('select[aria-label="Number of new takes"]')!
     expect([...menu.options].map((o) => o.textContent)).toEqual([
       '1 take',
-      '2 takes',
-      '3 takes',
-      '4 takes',
+      ...Array.from({ length: 9 }, (_, i) => `${i + 2} takes`),
     ])
     expect(menu.value).toBe('2')
     const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
     await act(async () => {
-      set.call(menu, '3')
+      set.call(menu, '10')
       menu.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    await act(async () => button(host, 'Make 3 takes')!.click())
+    await act(async () => button(host, 'Make 10 takes')!.click())
     expect(sent).toEqual([
       {
         method: 'POST',
         path: '/api/images/inn/patches/a/takes',
-        body: { count: 3, area, model: 'klein' },
+        body: { count: 10, area, model: 'klein' },
       },
     ])
   })

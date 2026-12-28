@@ -25,6 +25,7 @@ import {
   type PatchMakingView,
   type PatchTakeView,
   type PatchWorkView,
+  MAX_PATCH_TAKES_AT_ONCE,
 } from '../../../core/imagePatches'
 import { isJpegPicture, type ImageRow } from '../../../core/images'
 import { EDIT_SETUP_LINE, editModel, type EditModelId } from '../../../core/imageModels'
@@ -890,7 +891,7 @@ export function PatchWorkbench({
               {...off(menuWhy)}
               onChange={(event) => setCount(Number(event.target.value))}
             >
-              {Array.from({ length: MAX_AT_ONCE }, (_, i) => i + 1).map((n) => (
+              {Array.from({ length: MAX_PATCH_TAKES_AT_ONCE }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
                   {takeCountText(n)}
                 </option>
