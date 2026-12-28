@@ -27,9 +27,6 @@ os.dup2(2, 1)
 sys.stdout = sys.stderr
 
 CHECKPOINTS = os.environ["ACESTEP_CHECKPOINTS"]
-# ACE-Step gives a take up after 600 s unless told otherwise, which a take of 50 steps can pass on a
-# busy computer: it gets the half hour the studio waits for the worker. Read when it is imported.
-os.environ.setdefault("ACESTEP_GENERATION_TIMEOUT", "1800")
 handlers = None
 loaded = None
 root = None

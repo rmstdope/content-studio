@@ -1315,8 +1315,9 @@ plain name, the generator's own names and a time per take: **Balanced** (XL turb
 model of decision 5, the default), **Quick** (XL turbo, 1.7B), **Quickest** (turbo, 1.7B) and
 **Careful** (XL sft, 4B). Each also has the diffusion steps its takes are made in (`steps`, sent with
 the request): 8 for the turbo models, which ACE-Step allows no more, and 50 for Careful, which is
-what decision 5 judged it at. The worker gives ACE-Step 30 minutes for a take, as long as the studio
-waits for it (ACE-Step's own limit is 600 s, which a take of 50 steps can pass). The measured times are given at the end of this section.
+what decision 5 judged it at. The studio gives ACE-Step as long for a take as it waits for the worker,
+30 minutes (ACE-Step's own limit is 600 s, which a take of 50 steps can pass). The measured times are
+given at the end of this section.
 The project's model is `music.model`; a track's Takes panel has a menu "Model for new takes" that starts
 on it, holds while the page is open, and applies only to the takes being asked for; each take card
 names its model; Try again remakes a take with its own. A model whose folders are not on the

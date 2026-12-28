@@ -12,11 +12,17 @@ import { MEASURE_WORKER } from './musicMeter'
 const harness = join(import.meta.dir, '../../test/fixtures/worker-harness.py')
 
 /** What a worker imported and loaded while serving one request, its libraries stood in for. */
-function run(worker: string, request: Record<string, unknown>, extra: Record<string, string> = {}) {
+function run(worker: string, request: Record<string, unknown>) {
   const dir = mkdtempSync(join(tmpdir(), 'cs-worker-'))
   try {
     const log = join(dir, 'log')
-    const env: Record<string, string | undefined> = { ...process.env, ...extra }
+    // What a worker writes to the temporary folder, and the folder of models it is told of, go
+    // with this one.
+    const env: Record<string, string | undefined> = {
+      ...process.env,
+      TMPDIR: dir,
+      ACESTEP_CHECKPOINTS: dir,
+    }
     delete env.HF_HUB_OFFLINE
     const done = Bun.spawnSync(['python3', harness, worker, log], {
       env,
@@ -56,7 +62,7 @@ describe.each(workers)('the $name worker', ({ name, worker, request }) => {
 })
 
 describe('the music worker', () => {
-  const made = () => {
+  it('makes a take at the steps the request names', () => {
     const request = {
       brief: 'a',
       seconds: 1,
@@ -66,14 +72,7 @@ describe('the music worker', () => {
       steps: 50,
       out: 'take.wav',
     }
-    return run(MUSIC_WORKER, request, { ACESTEP_CHECKPOINTS: tmpdir() })
-  }
-
-  it('makes a take at the steps the request names', () => {
-    expect(made().filter((entry) => entry.steps !== undefined)).toEqual([{ steps: 50 }])
-  })
-
-  it('gives ACE-Step as long for a take as the studio gives the worker, not its 600 s', () => {
-    expect(made().find((entry) => entry.import === 'acestep')?.limit).toBe('1800')
+    const log = run(MUSIC_WORKER, request)
+    expect(log.filter((entry) => entry.steps !== undefined)).toEqual([{ steps: 50 }])
   })
 })
