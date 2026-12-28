@@ -3473,55 +3473,61 @@ Images' and scenes' routes are described with them:
       its time and memory. The studio adds the "looks the same" sentence itself; the patch's words never carry it. The build is as-87qg.2; a thing (not a character) is a known weaker case,
       which the agreed page does not say anything about.
 
-13. **A new take can be painted to look like another image in two ways, with two models: the same
-    character or thing with FLUX.2 klein, the whole picture with Z-Image-Turbo** (as-6qpr.1, trial,
-    December 2026, MacBook M5 Pro with 48 GB, mflux 0.20). RetroQuest's own words, style and chosen
-    takes, every take at full take size (1920 × 1088, 1440 × 1920, 1920 × 1920), judged by eye
-    beside the same seed from the words alone. Of Make's three models, only klein can be given
-    another picture to look at (the edit command, with that picture as its only `--image-paths`);
-    Z-Image-Turbo and Qwen-Image can only start from one (`--image <picture> <strength>`).
+13. **A new take can be painted to look like another image in two ways, both with FLUX.2 klein:
+    given the other picture for the same character or thing, started from it for the whole
+    picture** (as-6qpr.1, trial, December 2026, MacBook M5 Pro with 48 GB, mflux 0.20).
+    RetroQuest's own words, style and chosen takes, judged by eye beside the same seed from the
+    words alone. Takes were at a long side of 1920, RetroQuest's `takeSize` (1920 × 1088,
+    1440 × 1920, 1920 × 1920); the default 1024 was not tried. Of Make's three models only klein can
+    be given another picture to look at (the edit command, with that picture as its only
+    `--image-paths`); all three can start from one (`--image <picture> <strength>`). mflux turns a
+    strength into a whole step to start at, `max(1, int(steps × strength))`, so a strength means
+    nothing without the step count.
     - **Same character or thing: klein, given the picture.** The subject kept the other picture's
       look in all five pairs, two seeds each: Patches the black cat from her portrait in her bag
       picture, Grandmother from her portrait in the cottage, the deer on a forest path, and two
       things, the lantern drawn lit from its unlit picture and the fishing rod with a magnet, which
       kept the bamboo rod where the words alone drew another rod. So a thing, the weaker case for
-      patches, works here. A scene the description states is its own (the cottage, the path, a
-      night fireplace, a chair, an item's parchment), not the other picture's. **What the
-      description leaves open comes from the picture**: its background, pose and composition (the
-      rod lies as it lay; a portrait whose words name no background takes the other portrait's, and
-      a different person's face with it). So the words decide how new the picture is; the studio
-      cannot force it. Sentences added to the prompt ("The character or thing shown in the picture
-      appears here looking exactly the same…", "…looks the same as in the picture", "do not copy
-      the background…", "It has the same scene, framing and colours…") gave nearly the same take
-      at the same seed, so **the two ways cannot be told apart by wording**. Where words and picture
-      plainly differ (a patchwork ginger coat in the words, a black cat in the picture, one try),
-      the words won; as-87qg.1's "dog" lost to its picture, so the two should not contradict.
-    - **The whole picture: klein does not do it on its own.** Where the description and the other
-      picture are alike (two interiors, two forests) the picture given to klein already takes over
-      scene, framing and colours, its objects and people included, and so does the sameness way;
-      where they differ it does not. Started from the picture instead, klein jumps from barely any
-      resemblance (0.2 and 0.4 gave the same take; it has four steps) to a near copy that drops the
-      description (0.7, or 0.5 and 0.6 with eight steps). Qwen-Image did much the same (0.4 weak,
-      0.7 a near copy; not tried in between, at 4 to 12 minutes a take).
-    - **The whole picture: Z-Image-Turbo, started from it at strength 0.6.** New takes clearly had
-      the other picture's layout, colours and painting and still showed their own description
-      (the hut's herbs, bottles and woman in the shed's room; the path and its vine-grown alcove in
-      the glade; a new face in the other portrait's village), on two seeds. At 0.5 the resemblance
-      is slight; at 0.8, and once at 0.7, the description was mostly lost. Its takes from words
-      alone are painted noticeably unlike the game's klein pictures, and starting from one pulls
-      them toward it.
+      patches, works here. **It keeps its own scene only where the words and the other picture
+      differ.** A scene the description states that is unlike the other picture's stayed its own
+      (the cottage, the forest path, a night fireplace, a chair, an item's parchment). Where the two
+      are alike (two interiors, two forests) the take copies the other picture's scene, framing and
+      colours, its objects and people included. What the description leaves open also comes from
+      the picture: background, pose and composition (the rod lies as it lay; a portrait whose words
+      name no background takes the other portrait's, and a different person's face with it). The
+      studio cannot prevent either. Sentences added to the prompt ("The character or thing shown in
+      the picture appears here looking exactly the same…", "…looks the same as in the picture",
+      "do not copy the background…", "It has the same scene, framing and colours…") gave nearly the
+      same take at the same seed, so **wording cannot separate the two ways**. Where words and
+      picture plainly differ (a patchwork ginger coat in the words, a black cat in the picture, one
+      try), the words won; as-87qg.1's "dog" lost to its picture, so the two should not contradict.
+    - **The whole picture: klein, started from it at 8 steps, strength 0.26** (step 2 of 8, the
+      same for 0.25 to 0.37). New takes took the other picture's layout and framing, and often its
+      colours, and still showed what their own description says, with their own subject (the hut's
+      herbs, bottles and woman around the shed's door and table; the glade's framing with the path
+      and vine alcove; the cottage's table and dark doorway; a new face, not the grandmother's, in
+      her portrait's village), in four pairs, two seeds each. They are painted like the game's
+      other klein pictures. Step 1 of 4 resembled the other picture only loosely; from step 3 of 8
+      the description was mostly lost, and at half way (step 2 of 4, step 4 of 8) the take was a
+      near copy.
+    - **The other models as a start.** Z-Image-Turbo also did it, at strength 0.6 (step 5 of its
+      9), but its pictures are painted noticeably unlike the game's klein ones and it took 42 to 49
+      GB, past what the Mac holds without swapping for a portrait. Qwen-Image was weak at 0.4 and a
+      near copy at 0.7 (20 steps; nothing between tried, at 4 to 12 minutes a take).
+    - **The two ways give different takes** where the pictures' subjects differ: given the
+      picture, its subject comes along (Grandmother's face for Mira's words); started from it, the
+      words' subject stays. Where the two pictures show alike places both ways resemble the other,
+      and given the picture is the closer copy, so the choice matters less there.
     - **Cost.** klein given a picture, against words alone: 35 s against 27 s at 1920 × 1088, 48
-      against 37 s at 1440 × 1920, 77 against 56 s at 1920 × 1920, with the same peak memory
-      footprint (38 to 39 GB). Z-Image-Turbo started at 0.6: 60 to 105 s, quicker than its 125 to
-      210 s from words (the Mac was swapping), but 42 to 44 GB against 39, and 47 to 49 GB for a
-      portrait, past what the Mac holds without swapping. Qwen-Image: 12 minutes from words, 4 to 8
-      from a picture, 39 GB.
-    - **Decision.** **Same character or thing: go**, with FLUX.2 klein only, saying no more than
-      the description does about how new the picture is (as-6qpr.2). **Whole picture: go**, with
-      Z-Image-Turbo only, at strength 0.6 (as-6qpr.3). The two are told apart because they are
-      different requests to different models, so while an image is picked the choice decides the
-      model: the models greyed in the menu differ per choice. Without Z-Image-Turbo only the first
-      way exists.
+      against 37 s at 1440 × 1920, 77 against 56 s at 1920 × 1920. Started from a picture at 8
+      steps: 45 to 100 s at 1920 × 1088 and about 2 minutes at 1440 × 1920 (timed on a busier
+      machine; six steps are run where words alone run four). Peak memory footprint is 38 to 39 GB
+      in all three. 1920 × 1920 was not started from a picture.
+    - **Decision.** **Same character or thing: go**, with FLUX.2 klein, promising the subject's
+      look and no more than that about the scene (as-6qpr.2). **Whole picture: go**, with FLUX.2
+      klein started from the picture at 8 steps, strength 0.26 (as-6qpr.3). Z-Image-Turbo and
+      Qwen-Image are used for neither, so both are greyed while an image is picked, whichever the
+      choice.
 
 **Focus after Stop all (as-dxo).** On the four Make-all panels
 (Music, Stingers, Images, Sound effects) Stop all is greyed with `aria-disabled` while the stop is under
