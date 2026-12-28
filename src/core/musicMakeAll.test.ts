@@ -26,8 +26,8 @@ describe('planMakeAll', () => {
     expect(result.takes).toBe(2 * TAKES_EACH)
     expect(result.chosen.map((t) => t.id)).toEqual(['c'])
     expect(result.price).toBeNull()
-    // Balanced takes about 3 minutes a take, one after another.
-    expect(result.seconds).toBe(8 * 180)
+    // Balanced takes about 1¾ minutes a take, one after another.
+    expect(result.seconds).toBe(8 * 105)
   })
 
   test('a track whose brief changed, or whose file is gone, has a chosen take and gets none', () => {
