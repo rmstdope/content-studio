@@ -100,12 +100,12 @@ describe('the Music row of the Models panel', () => {
     )
     expect(page.menu()!.value).toBe('balanced')
     expect([...page.menu()!.options].map((o) => o.textContent)).toEqual([
-      'Balanced · XL turbo · 4B — about 3 min a take',
+      'Balanced · XL turbo · 4B — about 1½ min a take',
       'Quick · XL turbo · 1.7B — about 1¼ min a take',
-      'Quickest · Turbo · 1.7B — about 1 min a take',
-      'Careful · XL sft · 4B — about 7 min a take',
-      'Short · Stable Audio Open 1.0 — about 100 s a take',
-      'Shortest · Stable Audio Open Small — about 10 s a take',
+      'Quickest · Turbo · 1.7B — about 50 s a take',
+      'Careful · XL sft · 4B — about 2¼ min a take',
+      'Short · Stable Audio Open 1.0 — about 105 s a take',
+      'Shortest · Stable Audio Open Small — about 1 s a take',
       'Eleven Music · ElevenLabs, in the cloud — about 1 min a take, $0.15 a minute of music',
     ])
     expect([...page.menu()!.querySelectorAll('optgroup')].map((g) => g.label)).toEqual([
@@ -142,7 +142,7 @@ describe('the Music row of the Models panel', () => {
     const face = page.menu()!.closest('.menu-face')
     expect(face).not.toBeNull()
     expect(face!.firstElementChild!.textContent).toBe(
-      'Balanced · XL turbo · 4B — about 3 min a take',
+      'Balanced · XL turbo · 4B — about 1½ min a take',
     )
     const eleven = render(answer({ model: 'eleven', installed, loops: [90] }))
     expect(eleven.menu()!.closest('.menu-face')!.firstElementChild!.textContent).toBe(
@@ -220,7 +220,7 @@ describe('the Music row of the Models panel', () => {
     )
     const careful = [...page.menu()!.options].find((o) => o.value === 'careful')!
     expect(careful.textContent).toBe(
-      'Careful · XL sft · 4B — about 7 min a take — not on this computer',
+      'Careful · XL sft · 4B — about 2¼ min a take — not on this computer',
     )
     expect(careful.getAttribute('aria-disabled')).toBe(null)
     expect(page.container.querySelector('.warnline')!.textContent).toBe('not on this computer')
@@ -251,7 +251,7 @@ describe('the Music row of the Models panel', () => {
     )
     const short = [...page.menu()!.options].find((o) => o.value === 'short')!
     expect(short.textContent).toBe(
-      'Short · Stable Audio Open 1.0 — about 100 s a take — not on this computer',
+      'Short · Stable Audio Open 1.0 — about 105 s a take — not on this computer',
     )
     expect(short.getAttribute('aria-disabled')).toBe(null)
     await page.pick('short')

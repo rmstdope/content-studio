@@ -159,10 +159,10 @@ describe('the model menu on a track’s Takes panel', () => {
     expect(menu.nextElementSibling).toBe(page.count())
     expect(page.count().nextElementSibling).toBe(page.button('Make 2 more takes'))
     expect([...menu.options].map((o) => o.textContent)).toEqual([
-      'Balanced · XL turbo · 4B — about 3 min a take',
+      'Balanced · XL turbo · 4B — about 1½ min a take',
       'Quick · XL turbo · 1.7B — about 1¼ min a take',
-      'Quickest · Turbo · 1.7B — about 1 min a take',
-      'Careful · XL sft · 4B — about 7 min a take',
+      'Quickest · Turbo · 1.7B — about 50 s a take',
+      'Careful · XL sft · 4B — about 2¼ min a take',
       'Short · Stable Audio Open 1.0 — makes loops up to 12 s · this one is 0:30',
       'Shortest · Stable Audio Open Small — makes no loops · this one is 0:30',
       'Eleven Music · ElevenLabs, in the cloud — about 1 min and $0.16 a take',
@@ -195,13 +195,13 @@ describe('the model menu on a track’s Takes panel', () => {
     expect(page.menu().nextElementSibling).toBe(page.count())
     expect(page.count().nextElementSibling).toBe(page.button('Make 2 takes'))
     expect(page.container.textContent).toContain(
-      'Each take is new music made from the brief, about 3 minutes each.',
+      'Each take is new music made from the brief, about 1½ minutes each.',
     )
     act(() => {
       page.menu().value = 'careful'
       page.menu().dispatchEvent(new Event('change', { bubbles: true }))
     })
-    expect(page.container.textContent).toContain('about 7 minutes each.')
+    expect(page.container.textContent).toContain('about 2¼ minutes each.')
     await click(page.button('Make 2 takes'))
     expect(posted).toEqual([{ count: 2, model: 'careful' }])
   })
@@ -210,7 +210,7 @@ describe('the model menu on a track’s Takes panel', () => {
     const page = render(view({ models: everyModel(['careful']) }))
     const careful = [...page.menu().options].find((o) => o.value === 'careful')!
     expect(careful.textContent).toBe(
-      'Careful · XL sft · 4B — about 7 min a take — not on this computer',
+      'Careful · XL sft · 4B — about 2¼ min a take — not on this computer',
     )
     expect(careful.disabled).toBe(true)
   })
@@ -319,7 +319,7 @@ describe('the Stable Audio models in a track’s menu', () => {
     const options = [...page.menu().options]
     expect(options.find((o) => o.value === 'short')!.disabled).toBe(false)
     expect(options.find((o) => o.value === 'short')!.textContent).toBe(
-      'Short · Stable Audio Open 1.0 — about 100 s a take',
+      'Short · Stable Audio Open 1.0 — about 105 s a take',
     )
     expect(options.find((o) => o.value === 'shortest')!.disabled).toBe(true)
   })
@@ -328,7 +328,7 @@ describe('the Stable Audio models in a track’s menu', () => {
     const page = render(stingerView(), stinger)
     const options = [...page.menu().options]
     expect(options.every((o) => !o.disabled)).toBe(true)
-    expect(options[5]!.textContent).toBe('Shortest · Stable Audio Open Small — about 10 s a take')
+    expect(options[5]!.textContent).toBe('Shortest · Stable Audio Open Small — about 1 s a take')
   })
 
   it('shows the length reason, not “not on this computer”, for a missing model too short', () => {
@@ -387,7 +387,7 @@ describe('the closed model menu’s short label', () => {
   it('labels only the chosen entry, and leaves every entry’s text whole', () => {
     const menu = render(view()).menu()
     expect(labels(menu)).toEqual([
-      'Balanced — about 3 min a take',
+      'Balanced — about 1½ min a take',
       null,
       null,
       null,
@@ -395,7 +395,7 @@ describe('the closed model menu’s short label', () => {
       null,
       null,
     ])
-    expect(menu.options[0]!.textContent).toBe('Balanced · XL turbo · 4B — about 3 min a take')
+    expect(menu.options[0]!.textContent).toBe('Balanced · XL turbo · 4B — about 1½ min a take')
   })
 
   it('follows the pick', () => {
@@ -420,18 +420,18 @@ describe('the closed model menu’s short label', () => {
     fire(menu, new MouseEvent('mousedown', { bubbles: true }))
     expect(labels(menu).every((l) => l === null)).toBe(true)
     fire(menu, new FocusEvent('focusout', { bubbles: true }))
-    expect(labels(menu)[0]).toBe('Balanced — about 3 min a take')
+    expect(labels(menu)[0]).toBe('Balanced — about 1½ min a take')
     fire(menu, new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
     expect(labels(menu)[0]).toBeNull()
     fire(menu, new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    expect(labels(menu)[0]).toBe('Balanced — about 3 min a take')
+    expect(labels(menu)[0]).toBe('Balanced — about 1½ min a take')
     for (const key of ['Enter', 'F4', 'ArrowDown', 'ArrowUp']) {
       fire(menu, new KeyboardEvent('keydown', { key, bubbles: true }))
       expect(labels(menu)[0]).toBeNull()
       fire(menu, new FocusEvent('focusout', { bubbles: true }))
     }
     fire(menu, new KeyboardEvent('keydown', { key: 'Alt', altKey: true, bubbles: true }))
-    expect(labels(menu)[0]).toBe('Balanced — about 3 min a take')
+    expect(labels(menu)[0]).toBe('Balanced — about 1½ min a take')
     fire(menu, new MouseEvent('mousedown', { bubbles: true }))
     act(() => {
       menu.value = 'quick'
@@ -446,7 +446,7 @@ describe('the closed model menu’s short label', () => {
     ]
     const menu = render(view({ making })).menu()
     expect(isOff(menu)).toBe(true)
-    expect(labels(menu)[0]).toBe('Balanced — about 3 min a take')
+    expect(labels(menu)[0]).toBe('Balanced — about 1½ min a take')
   })
 })
 

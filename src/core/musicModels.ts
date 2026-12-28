@@ -56,7 +56,11 @@ export interface MusicModel {
    * for Stable Audio the one folder of the model, in its own folder; none for ElevenLabs.
    */
   folders: readonly string[]
-  /** About how long a take takes, in seconds, for the progress shown. */
+  /**
+   * About how long a take takes, in seconds, for the progress shown. For the local models it is
+   * the median of three takes with the models already loaded and nothing else on the GPU, on the
+   * M5 Pro: a loop that plays 60 s (95 s generated) unless the entry says otherwise.
+   */
   seconds: number
   /** The same time as words after "about". */
   minutes: string
@@ -76,8 +80,8 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'XL turbo · 4B',
     recipe: 'acestep-v15-xl-turbo+lm-4B',
     folders: ['acestep-v15-xl-turbo', 'acestep-5Hz-lm-4B'],
-    seconds: 180,
-    minutes: '3 min',
+    seconds: 90,
+    minutes: '1½ min',
     download: 'about 28 GB',
     perMinute: null,
   },
@@ -102,8 +106,8 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'Turbo · 1.7B',
     recipe: 'acestep-v15-turbo+lm-1.7B',
     folders: ['acestep-v15-turbo', 'acestep-5Hz-lm-1.7B'],
-    seconds: 60,
-    minutes: '1 min',
+    seconds: 50,
+    minutes: '50 s',
     download: null,
     perMinute: null,
   },
@@ -115,8 +119,8 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'XL sft · 4B',
     recipe: 'acestep-v15-xl-sft+lm-4B',
     folders: ['acestep-v15-xl-sft', 'acestep-5Hz-lm-4B'],
-    seconds: 420,
-    minutes: '7 min',
+    seconds: 135,
+    minutes: '2¼ min',
     download: null,
     perMinute: null,
   },
@@ -128,9 +132,9 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'Stable Audio Open 1.0',
     recipe: 'stable-audio-open-1.0',
     folders: ['stable-audio-open-1.0'],
-    // Measured at 95–112 s a take on the M5 Pro: it always makes its full 47 s at 100 steps.
-    seconds: 100,
-    minutes: '100 s',
+    // It always makes its full 47 s at 100 steps, whatever length is asked.
+    seconds: 105,
+    minutes: '105 s',
     download: null,
     perMinute: null,
   },
@@ -142,9 +146,9 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'Stable Audio Open Small',
     recipe: 'stable-audio-open-small',
     folders: ['stable-audio-open-small'],
-    // Not measured yet: an estimate.
-    seconds: 10,
-    minutes: '10 s',
+    // Measured on a stinger, 10 s asked: it makes no loop the studio's tracks use.
+    seconds: 1,
+    minutes: '1 s',
     download: null,
     perMinute: null,
   },
@@ -333,6 +337,7 @@ export function shortMenuLabel(id: MusicModelId, installed: boolean, track?: Tra
 /** What an empty track says a take takes with this model: "about 3 minutes each". */
 export function eachWords(id: MusicModelId): string {
   const { minutes } = musicModel(id)
+  if (minutes === '1 s') return 'about 1 second each'
   if (minutes.endsWith(' s')) return `about ${minutes.replace(' s', ' seconds')} each`
   return `about ${minutes === '1 min' ? '1 minute' : minutes.replace(' min', ' minutes')} each`
 }

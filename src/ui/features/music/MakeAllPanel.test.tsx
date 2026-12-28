@@ -169,7 +169,7 @@ describe('Make takes for every track with no chosen take', () => {
     await page.press('Make 4 takes each')
     expect(page.text()).toContain('Make 8 takes for 2 tracks?')
     expect(page.text()).toContain(
-      'Four takes each, on Balanced, the music model on Setup. About 24 min in all',
+      'Four takes each, on Balanced, the music model on Setup. About 12 min in all',
     )
     expect(page.text()).toContain('Forest path')
     expect(page.text()).toContain('Cave drip')
