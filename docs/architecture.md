@@ -3508,7 +3508,7 @@ Images' and scenes' routes are described with them:
       bottles and woman around a door and a table; the path and vine alcove inside the glade's dark
       framing; the cottage's table and dark doorway. It is painted like the game's other klein
       pictures. **The other picture's subject partly comes along**: started from Grandmother's
-      portrait, Mira's "village healer in middle age" came out old, silver-haired and in green,
+      portrait, Mira's "village healer in middle age" came out old and silver-haired,
       though not with Grandmother's face. One seed of the hut drew the woman twice. Eight steps at
       step 2 gave nearly the same takes; further along (step 3 of 8) the description was mostly
       lost, and at half way (step 2 of 4) the take was a near copy.
@@ -3524,8 +3524,8 @@ Images' and scenes' routes are described with them:
       than the whole picture way does.
     - **Cost.** klein given a picture, against words alone: 35 s against 27 s at 1920 × 1088, 48
       against 37 s at 1440 × 1920, 77 against 56 s at 1920 × 1920. Started from a picture: 35 to
-      60 s at 1920 × 1088 and 55 to 75 s at 1440 × 1920 on a busier machine; it runs three steps
-      where words alone run four, so it should cost no more. Peak memory footprint is 38 to 39 GB
+      60 s at 1920 × 1088 and 55 to 75 s at 1440 × 1920; two pairs timed back to back at
+      1920 × 1088 took 42 s each against 33 and 54 s from words, so no difference was measured. Peak memory footprint is 38 to 39 GB
       in all three. 1920 × 1920 was not started from a picture with klein.
     - **Decision.** **Same character or thing: go**, with FLUX.2 klein, promising the subject's
       look and not a scene of its own: an alike picture's scene is copied (as-6qpr.2). **Whole
