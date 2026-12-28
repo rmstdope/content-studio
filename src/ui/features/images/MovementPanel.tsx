@@ -52,7 +52,16 @@ import {
   type SpotControls,
 } from './MotionControls'
 import { MotionStage, type StageEffect } from './MotionStage'
-import { GameBox, GameWait, PatchGaps, useGameLook } from './GameLook'
+import {
+  GameBox,
+  GameWait,
+  PatchGaps,
+  PicturesUnread,
+  unreadTakesOver,
+  useGameLook,
+  usePicturesUnread,
+  useReadAgain,
+} from './GameLook'
 import { gameWords, patchMarkText, type GameGap } from '../../gameLook'
 import { movementRoom, movementSideRoom } from './movementRoom'
 import { scrollWithin } from '../../scrollWithin'
@@ -321,6 +330,9 @@ export function MovementPanel({
   const picture = src !== null && missing !== src ? src : null
   const chosenTake = chosen.known ? chosen.take : null
   const look = useGameLook(row, chosenTake)
+  const unread = usePicturesUnread(row.id, chosenTake !== null)
+  // A picture that failed to load while it could not be read is asked for again after.
+  useReadAgain(!!unread.all, () => setMissing(null))
   // With the game's picture asked for of a chosen take, what stands on the stage is that, or why not.
   const asksGame = picture !== null && chosenTake !== null && look.game
   const gamePicture = asksGame && look.take?.kind === 'shown' ? look.take : null
@@ -822,6 +834,13 @@ export function MovementPanel({
     )
   }
 
+  const lost = (asksGame && look.take?.kind === 'lost') || (src !== null && missing === src)
+  // The picture here comes from the takes: patches that cannot be read never take the tab's place.
+  if (unread.takes && unreadTakesOver(unread.takes, lost)) {
+    const { error } = unread.all ?? unread.takes
+    return <PicturesUnread error={error} shown={false} />
+  }
+
   const ready = motion.status === 'ready'
   const switchedOn = (patches ?? []).filter(
     (p): p is MovementPatch & { src: string } => p.src !== null && patchesOn.has(p.id),
@@ -1181,6 +1200,7 @@ export function MovementPanel({
         <h2>{MOVEMENT_WORDS.tab}</h2>
         <span className="muted">{MOVEMENT_WORDS.beside}</span>
       </div>
+      {unread.all && <PicturesUnread error={unread.all.error} shown={unread.all.shown} />}
       {reduced && running && (
         <p className="movement-reduced notice-warn">{MOVEMENT_WORDS.reduced}</p>
       )}
@@ -1255,9 +1275,11 @@ export function MovementPanel({
                     running={open}
                     zoom={drawing === null ? zoomLook(zoom ?? zoomValues(undefined)) : null}
                     inside={drawing && !full ? null : overlay}
-                    onMissing={() =>
-                      gamePicture ? look.unreadable(gamePicture.src) : setMissing(src)
-                    }
+                    onMissing={() => {
+                      if (gamePicture) return look.unreadable(gamePicture.src)
+                      setMissing(src)
+                      look.reread()
+                    }}
                     onPatchMissing={(patchSrc) => {
                       if (asksGame) look.unreadable(patchSrc)
                     }}
