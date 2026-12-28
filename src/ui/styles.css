@@ -4147,6 +4147,11 @@ button.cue-chip[aria-expanded='true'] {
 .check-row .heard-compare {
   margin-top: 4px;
 }
+/* The red line starts its own line, apart from the check's sentence. */
+.check-row .read-failed-line {
+  display: block;
+  margin-top: 4px;
+}
 @container panel (max-width: 700px) {
   .check-row {
     grid-template-columns: 1fr;
