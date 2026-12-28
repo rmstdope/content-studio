@@ -3185,6 +3185,39 @@ describe('a patch take dropped with D leaves the page at once (as-6lvp)', () => 
     expect(text(host.querySelector('.patch-band')!)).not.toContain('not on the board')
   })
 
+  it.each(['Make 2 more takes', 'Try again', 'Stop'])(
+    'takes the reason away on %s (as-je02)',
+    async (press) => {
+      const { host } = await render([patchRow('a')], () =>
+        view([
+          work('a', {
+            takes: [takeOf(1)],
+            making:
+              press === 'Stop'
+                ? [{ n: 3, state: 'making', elapsed: 5, expected: 25, area, model: 'klein' }]
+                : [],
+            failed:
+              press === 'Try again'
+                ? [{ n: 4, message: 'Out of memory.', area, model: 'klein' }]
+                : [],
+          }),
+        ]),
+      )
+      await open(host)
+      // Make is off until something is marked.
+      await drag(stageOf(host), [100, 50], [300, 250])
+      const held = holdDrops()
+      await key(document.body, 'd')
+      await held[0]!.answer(409, { ok: false, message: 'Not that one.' })
+      expect(host.querySelector('.drop-failed')).not.toBeNull()
+      const make = button(host, press)!
+      expect(isOff(make)).toBe(false)
+      await act(async () => make.click())
+      await settle()
+      expect(host.querySelector('.drop-failed')).toBeNull()
+    },
+  )
+
   it('says under the strip that the request failed (as-je02)', async () => {
     const { host, held } = await opened()
     await key(document.body, 'd')

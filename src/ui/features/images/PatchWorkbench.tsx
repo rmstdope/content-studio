@@ -864,7 +864,10 @@ export function PatchWorkbench({
                   view.models[f.model] !== 'whole' && modelMissingWhy(editModel(f.model).name),
                   make.isPending && WAIT_FOR_CHANGE,
                 )}
-                onClick={() => make.mutate({ retry: f.n })}
+                onClick={() => {
+                  dropping.clear()
+                  make.mutate({ retry: f.n })
+                }}
               >
                 Try again
               </button>
@@ -906,6 +909,7 @@ export function PatchWorkbench({
                 // The button is off while takes are made, and the browser drops focus from it; focus
                 // goes to the take looked at in the grid, so ← and → keep stepping it.
                 focusOn(lookingAt ?? 'heading', true)
+                dropping.clear()
                 afterWordsSaved(() => make.mutate({ count, area: marked, model: used }))
               }}
             >
@@ -916,7 +920,10 @@ export function PatchWorkbench({
                 type="button"
                 className="btn btn-ghost"
                 {...off(stop.isPending && WAIT_FOR_CHANGE)}
-                onClick={() => stop.mutate(undefined, { onSuccess: () => setLandOnMake(true) })}
+                onClick={() => {
+                  dropping.clear()
+                  stop.mutate(undefined, { onSuccess: () => setLandOnMake(true) })
+                }}
               >
                 Stop
               </button>

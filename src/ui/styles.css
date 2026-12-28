@@ -7038,6 +7038,7 @@ button.cue-chip[aria-expanded='true'] {
   background: var(--panel);
   border: 1px solid var(--line-strong);
   border-radius: 9px;
+  overflow-wrap: anywhere;
 }
 
 /* ===== Sound effects ===== */

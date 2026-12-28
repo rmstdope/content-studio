@@ -13,6 +13,10 @@ describe('why a take could not be deleted (as-je02)', () => {
     expect(rule).toMatch(/\n {2}bottom: \d+px;/)
   })
 
+  it('breaks a long path rather than run out of its box', () => {
+    expect(rule).toContain('overflow-wrap: anywhere')
+  })
+
   it('has a ground of its own, to be read over what it lies on', () => {
     expect(rule).toContain('background: var(--panel)')
   })

@@ -903,7 +903,10 @@ export function FineTunePanel({
                     type="button"
                     className="btn btn-ghost"
                     {...off(stop.isPending && WAIT_FOR_CHANGE)}
-                    onClick={() => stop.mutate()}
+                    onClick={() => {
+                      dropping.clear()
+                      stop.mutate()
+                    }}
                   >
                     Stop
                   </button>
@@ -1176,7 +1179,10 @@ export function FineTunePanel({
                               modelMissingWhy(editModel(failed.model).name),
                             make.isPending && WAIT_FOR_CHANGE,
                           )}
-                          onClick={() => make.mutate({ retry: n })}
+                          onClick={() => {
+                            dropping.clear()
+                            make.mutate({ retry: n })
+                          }}
                         >
                           Try again
                         </button>
