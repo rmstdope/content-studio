@@ -17,6 +17,7 @@ import {
   type SavedEffects,
   checkAreaBox,
   type AreaBox,
+  type BoxPicture,
   applyPatchWordsChange,
   applyStyleChange,
   carryAreas,
@@ -170,7 +171,8 @@ export function setImagePatchLike(
 }
 
 /**
- * Saves the box of a named area of an image (null takes it away). Null for an image or an area the
+ * Saves the box of a named area of an image (null takes it away), as marked on the picture `on`
+ * says: a page may not have heard yet of a new size, cut or take. Null for an image or an area the
  * game does not list; a box outside the picture, or too small, is answered as a problem.
  */
 export function setImageAreaBox(
@@ -178,8 +180,11 @@ export function setImageAreaBox(
   id: string,
   area: string,
   box: AreaBox | null,
+  on: BoxPicture = {},
 ): Promise<ImageEditResult> {
   const file = IMAGES_EDITS_FILE
+  // A box marked on another take than the one in the game gives the game nothing.
+  let inGame = true
   return edit(
     projectFile,
     (summary) => {
@@ -189,20 +194,25 @@ export function setImageAreaBox(
       const take = row.chosen.known ? row.chosen.take : null
       return { width: row.width, height: row.height, take, cut: row.cut ?? null }
     },
-    (edits, size) => {
+    (edits, now) => {
+      const size = on.of ?? now
+      const cut = on.of || on.cut ? on.cut : now.cut
+      const take = on.take ?? now.take
+      inGame = take === now.take
       const why = box && checkAreaBox(box, size)
-      return why
-        ? [{ file, path: `images.${id}.areas.${area}`, message: why }]
-        : applyAreaBox(
-            edits,
-            id,
-            area,
-            box && { ...box, of: areaSpace(size), ...(size.cut && { cut: size.cut }) },
-            size.take,
-          )
+      if (why) return [{ file, path: `images.${id}.areas.${area}`, message: why }]
+      // The boxes of no take yet belong to the take in the game, not to the one marked on.
+      const kept = inGame || now.take === null ? edits : adoptAreas(edits, id, now.take)
+      return applyAreaBox(
+        kept,
+        id,
+        area,
+        box && { ...box, of: areaSpace(size), ...(cut && { cut }) },
+        take,
+      )
     },
     // The game gets the box in the same save; a clear never fails for want of an entry.
-    (project) => passToGame(projectFile, project, id, { requireEntry: box !== null }),
+    (project) => passToGame(projectFile, project, id, { requireEntry: box !== null && inGame }),
   )
 }
 

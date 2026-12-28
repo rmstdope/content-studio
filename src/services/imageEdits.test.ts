@@ -390,6 +390,28 @@ describe('the box of a named area', () => {
     expect(read('tts/act1/images.json')).toEqual(before)
   })
 
+  it('is kept as marked on the picture it was sent from, though that has changed since (as-glb5)', async () => {
+    const { file, read } = withArea()
+    const saved = async (on: Parameters<typeof setImageAreaBox>[4]) => {
+      expect(await setImageAreaBox(file, 'inn', 'fountain', box, on)).toEqual({ ok: true })
+      return JSON.parse(read(EDITS)).images.inn.areas.fountain
+    }
+    const cut = { x: 8, y: 5, width: 304, height: 190 }
+    const tall = { width: 320, height: 240 }
+    expect(await saved({ of: tall, cut })).toEqual({ ...box, of: tall, cut })
+    // Its size with no cut: marked on the whole picture.
+    expect(await saved({ of: tall })).toEqual({ ...box, of: tall })
+  })
+
+  it('judges a box against the size of the picture it was sent from (as-glb5)', async () => {
+    const { file } = withArea()
+    const low = { x: 10, y: 190, width: 50, height: 40 }
+    expect(await setImageAreaBox(file, 'inn', 'fountain', low)).toMatchObject({ ok: false })
+    expect(
+      await setImageAreaBox(file, 'inn', 'fountain', low, { of: { width: 320, height: 240 } }),
+    ).toEqual({ ok: true })
+  })
+
   it('keeps a point in the file, passes it to the game as the area’s mark in the same save, and refuses one outside the box', async () => {
     const { file, read } = withArea()
     const pointed = { ...box, point: { x: 20, y: 30 } }

@@ -3,7 +3,7 @@ import { chosenAmong } from '../../../../test/chosen'
 import { chosenOf } from '../../../core/lockRead'
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
-import type { AreaBox, AreaRow, ImageRow } from '../../../core/images'
+import type { AreaBox, AreaRow, BoxPicture, ImageRow } from '../../../core/images'
 import type { ImagePatchesView } from '../../../core/imagePatches'
 import type { ImageTakeView } from '../../../core/imageTakes'
 import { fakeFullScreen } from '../../../../test/fullScreen'
@@ -118,6 +118,9 @@ interface Options {
   busy?: string
 }
 
+/** What a box marked on the default row and take is sent with. */
+const MARKED_ON = { of: { width: 320, height: 200 }, take: 2 }
+
 /** Renders the panel for an image of 320 x 200 with these areas; gives what was saved. */
 async function render(areas: AreaRow[], options: Options = {}) {
   // Chosen patches reach the panel as the page gives them: titles in the row, takes in the query.
@@ -125,9 +128,11 @@ async function render(areas: AreaRow[], options: Options = {}) {
     ...p,
     takes: p.takes.map((t) => ({ ...t, ...options.patchTakes?.[p.id] })),
   }))
+  /** The take the row last named. */
+  let rowTake: number | null = 2
   // What the server says now; a test changes it to let a picture land.
   const served = { take: options.take ?? {}, patches: chosenViews }
-  const puts: { path: string; body: { box: AreaBox | null } }[] = []
+  const puts: { path: string; body: { box: AreaBox | null } & BoxPicture }[] = []
   const saved = options.saved ?? { status: 200, body: { ok: true } }
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     if (init?.method === 'PUT') {
@@ -145,9 +150,17 @@ async function render(areas: AreaRow[], options: Options = {}) {
       })
     }
     if (typeof options.answer === 'function') return options.answer()
-    return Response.json(
-      options.answer ?? view({ patches: served.patches, lookError: options.lookError ?? null }),
-    )
+    const following = view({ patches: served.patches, lookError: options.lookError ?? null })
+    // The server's view follows the take in the game, as the row does.
+    if (rowTake !== 2) {
+      following.chosen = chosenOf(
+        true,
+        rowTake === null
+          ? null
+          : { n: rowTake, width: 1024, height: 640, cropped: false, trim: null },
+      )
+    }
+    return Response.json(options.answer ?? following)
   }) as typeof fetch
   const host = document.createElement('div')
   document.body.append(host)
@@ -155,6 +168,7 @@ async function render(areas: AreaRow[], options: Options = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   let open = options.open ?? true
   const draw = async (now: AreaRow[], chosenTake: number | null) => {
+    rowTake = chosenTake
     const row = {
       id: 'inn',
       width: options.size?.width ?? 320,
@@ -183,7 +197,8 @@ async function render(areas: AreaRow[], options: Options = {}) {
       )
     })
   }
-  await draw(areas, options.chosenTake ?? null)
+  const inGame = options.chosenTake === undefined ? 2 : options.chosenTake
+  await draw(areas, inGame)
   await settle()
   cleanups.push(() => {
     act(() => root.unmount())
@@ -195,7 +210,7 @@ async function render(areas: AreaRow[], options: Options = {}) {
   }
   const setOpen = async (now: boolean) => {
     open = now
-    await draw(areas, options.chosenTake ?? null)
+    await draw(areas, inGame)
   }
   return { host, puts, stage, draw, setOpen, served, client }
 }
@@ -459,7 +474,7 @@ describe('the named areas panel', () => {
       expect(puts).toEqual([
         {
           path: '/api/images/inn/areas/a',
-          body: { box: { x: 20, y: 30, width: 100, height: 60 } },
+          body: { box: { x: 20, y: 30, width: 100, height: 60 }, ...MARKED_ON },
         },
       ])
       expect(rows(host)[0]!.querySelector('.chip')!.textContent).toBe('Placed')
@@ -468,6 +483,54 @@ describe('the named areas panel', () => {
       expect(host.querySelectorAll('.handle').length).toBe(8)
       expect(document.activeElement).toBe(mainOf(host, 0))
       expect(host.querySelector('button.save, .btn-primary')).toBeNull()
+    })
+
+    it('sends the size, cut and take of the picture the box was marked on (as-glb5)', async () => {
+      const cut = { x: 8, y: 5, width: 1008, height: 630 }
+      for (const now of [cut, null]) {
+        const { host, stage, puts } = await render([area('a')], { row: { cut: now } })
+        await drag(stage!, [20, 30], [120, 90])
+        expect(puts[0]!.body).toEqual({
+          box: { x: 20, y: 30, width: 100, height: 60 },
+          of: { width: 320, height: 200 },
+          ...(now && { cut: now }),
+          take: 2,
+        })
+        host.remove()
+      }
+    })
+
+    it('shows the box as the row has it once the page hears the picture changed (as-glb5)', async () => {
+      const row: Partial<ImageRow> = { cut: null }
+      const { host, stage, draw } = await render([area('a')], { row })
+      await drag(stage!, [20, 30], [120, 90])
+      // Saved as marked on the whole picture, and read back on the one that is cut now.
+      row.cut = { x: 8, y: 5, width: 1008, height: 630 }
+      await draw([placedAt('a', { x: 16, y: 25, width: 102, height: 61 })], 2)
+      expect(tagOf(host, 'a').style.left).toBe(`${(16 / 320) * 100}%`)
+    })
+
+    it('gives up a drag when the picture changes under it (as-glb5)', async () => {
+      const row: Partial<ImageRow> = { cut: null }
+      const placed = placedAt('a', { x: 20, y: 30, width: 100, height: 60 })
+      const { host, stage, draw, puts } = await render([placed], { row })
+      await act(async () => mainOf(host, 0).click())
+      await pointer(stage!, 'pointerdown', 50, 50)
+      await pointer(stage!, 'pointermove', 60, 50)
+      row.cut = { x: 8, y: 5, width: 1008, height: 630 }
+      await draw([placedAt('a', { x: 16, y: 25, width: 102, height: 61 })], 2)
+      await pointer(stage!, 'pointerup', 60, 50)
+      await settle()
+      expect(puts).toEqual([])
+    })
+
+    it('marks nothing while the row and the takes name different takes (as-glb5)', async () => {
+      for (const chosenTake of [1, null]) {
+        const { host, puts } = await render([area('a')], { chosenTake, answer: view() })
+        expect(host.querySelector('.named-area-stage')).toBeNull()
+        expect(puts).toEqual([])
+        host.remove()
+      }
     })
 
     it('stops at the picture’s edges', async () => {
@@ -596,7 +659,7 @@ describe('the named areas panel', () => {
       await act(async () => mainOf(host, 0).click())
       await act(async () => host.querySelector<HTMLButtonElement>('.named-area-clear')!.click())
       await settle()
-      expect(puts).toEqual([{ path: '/api/images/inn/areas/a', body: { box: null } }])
+      expect(puts).toEqual([{ path: '/api/images/inn/areas/a', body: { box: null, ...MARKED_ON } }])
       expect(rows(host)[0]!.querySelector('.chip')!.textContent).toBe('To place')
       expect(selectedIds(host)).toEqual([0])
       expect(host.querySelector('.named-area-clear')).toBeNull()
@@ -609,7 +672,7 @@ describe('the named areas panel', () => {
       await act(async () => mainOf(host, 0).click())
       mainOf(host, 0).focus()
       await press(mainOf(host, 0), 'Delete')
-      expect(puts[0]!.body).toEqual({ box: null })
+      expect(puts[0]!.body).toEqual({ box: null, ...MARKED_ON })
       expect(document.activeElement).toBe(mainOf(host, 0))
     })
   })
@@ -683,7 +746,7 @@ describe('the named areas panel', () => {
     it('clears with the Backspace key too, which is Mac’s delete key', async () => {
       const { host, puts } = await setup()
       await press(mainOf(host, 0), 'Backspace')
-      expect(puts[0]!.body).toEqual({ box: null })
+      expect(puts[0]!.body).toEqual({ box: null, ...MARKED_ON })
     })
 
     it('ignores keys pressed on the Clear button', async () => {
@@ -1196,7 +1259,7 @@ describe('the point of a box', () => {
     const { host, puts } = await setup({ ...box, point: { x: 110, y: 60 } })
     await act(async () => host.querySelector<HTMLButtonElement>('.named-area-clear')!.click())
     await settle()
-    expect(puts[0]!.body).toEqual({ box: null })
+    expect(puts[0]!.body).toEqual({ box: null, ...MARKED_ON })
   })
 
   it('starts a box drawn after Clear with its point at the centre', async () => {
@@ -1507,7 +1570,7 @@ describe('what the game gets, on Named areas', () => {
   })
 
   it('has no box without a chosen take', async () => {
-    const { host } = await render([door], { answer: view({ take: null }) })
+    const { host } = await render([door], { chosenTake: null, answer: view({ take: null }) })
     expect(box(host)).toBeNull()
   })
 

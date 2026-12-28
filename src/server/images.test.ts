@@ -201,6 +201,10 @@ describe('the images routes', () => {
     expect(await placed()).toMatchObject({ placed: false, box: null })
     expect(JSON.parse(readFileSync(manifestFile, 'utf8')).inn.areas).toBeUndefined()
     expect((await send('PUT', path, { box: { ...box, x: 300 } })).status).toBe(409)
+    // Marked on a picture the game now lists another size for: judged and kept on that one.
+    const of = { width: 640, height: 400 }
+    expect((await send('PUT', path, { box: { ...box, x: 300 }, of })).status).toBe(200)
+    expect((await send('PUT', path, { box, of: { width: 0, height: 1 } })).status).toBe(400)
     expect((await send('PUT', path, { box: 3 })).status).toBe(400)
     expect((await send('PUT', path, {})).status).toBe(400)
     expect((await send('PUT', '/api/images/inn/areas/ghost', { box })).status).toBe(404)

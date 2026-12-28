@@ -1784,8 +1784,17 @@ chosen take on the left and the list of areas on the right, a row per area in th
 picture draws its box, a drag inside the selected box moves it, one on a handle (eight) resizes it,
 a click selects the smallest box under the pointer, Esc cancels a drag, and the arrow keys (a fixed
 step of 4 pixels; with Shift the right and bottom edges) and Delete work from the row. Every change
-is saved as it is made (`PUT /api/images/:id/areas/:area`, `{ box }`, null clears), shown at once
-and taken back with a red line if saving fails. A box is `{ x, y, width, height }` in whole game pixels
+is saved as it is made (`PUT /api/images/:id/areas/:area`, `{ box, of?, cut?, take? }`, a null box
+clears), shown at once and taken back with a red line if saving fails. The page sends the picture
+the box was marked on, since it may not have heard yet of a new size, cut or take, and the box is
+judged and stored against that (`BoxPictureSchema`; what is left out is as the picture is now, and
+`of` with no `cut` is the whole picture); one marked on another take than the one in the game gives
+the game nothing and needs no entry. The take number is not checked: the board that would say is
+in the cache and may have started again, while the boxes are committed. A box
+not yet seen in the row is dropped from the page once the picture it was marked on changes, so the
+row says where it ended up, and a drag under way is given up then, as with Esc. Nothing is marked
+while the row and the patches query name different takes: both are read again (as-glb5).
+A box is `{ x, y, width, height }` in whole game pixels
 (`areaSpace` in `core/areaSpace.ts`: the image's listed size, or for one larger than 1920×1080 its shape
 fitted inside that, so a picture written at 3840×2160 keeps its boxes, as-exms; at least 4 each way, inside the picture), kept in the image's edit as
 `areas.<area id>` (`applyAreaBox`, `checkAreaBox`; sorted by id), so one set serves a shared image

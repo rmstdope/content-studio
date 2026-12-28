@@ -16,6 +16,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { areaSpace } from '../../../core/areaSpace'
 import type { AreaBox, AreaRow, ImageRow } from '../../../core/images'
 import { useImagePatches, useSetImageAreaBox } from '../../api'
@@ -88,6 +89,12 @@ function typingIn(target: EventTarget | null): boolean {
 
 /** How far, in screen pixels, a press may move and still be a click. */
 const CLICK_SLACK = 3
+
+/** A box asked for (null: a clear), and the picture it was marked on, as one string. */
+interface Pending {
+  box: AreaBox | null
+  on: string
+}
 
 /** What a drag on the picture is doing. */
 interface Gesture {
@@ -167,8 +174,8 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
     () => row.areas.find((area) => !area.placed)?.id ?? null,
   )
   const [gesture, setGesture] = useState<Gesture | null>(null)
-  // Boxes asked for and not yet seen in the row, by area; null is a clear.
-  const [pending, setPending] = useState<Record<string, AreaBox | null>>({})
+  // Boxes asked for and not yet seen in the row, by area.
+  const [pending, setPending] = useState<Record<string, Pending>>({})
   const [failure, setFailure] = useState<string | null>(null)
   useClearedStoppedLine(failure, () => setFailure(null))
   const [unreadable, setUnreadable] = useState<number | null>(null)
@@ -181,15 +188,23 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   // Boxes are in the game's pixels, which a picture listed larger than them is not.
   const size = areaSpace(row)
 
-  // A pending box is settled once the row carries it.
+  // What boxes are drawn against: once it changes, a pending box's numbers are of another picture.
+  const drawnOn = JSON.stringify([size, row.cut ?? null, row.chosen.known ? row.chosen.take : null])
+
+  // A drag under way is given up: what it began on is another picture now, as with Esc.
+  useLayoutEffect(() => setGesture(null), [drawnOn])
+
+  // A pending box is settled once the row carries it, or is of another picture: the row then says
+  // where it ended up.
   useEffect(() => {
     setPending((now) => {
       const left = Object.entries(now).filter(
-        ([id, box]) => !same(box, row.areas.find((a) => a.id === id)?.box ?? null),
+        ([id, { box, on }]) =>
+          on === drawnOn && !same(box, row.areas.find((a) => a.id === id)?.box ?? null),
       )
       return left.length === Object.keys(now).length ? now : Object.fromEntries(left)
     })
-  }, [row.areas])
+  }, [row.areas, drawnOn])
 
   // A new take in the game: the first area still needing a place is selected, as on arrival.
   const inGame = row.chosen.known ? row.chosen.take : null
@@ -258,10 +273,9 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
     return () => window.removeEventListener('keydown', cancel)
   }, [gesture])
 
-  if (row.areas.length === 0) return null
-
   const areas: AreaRow[] = row.areas.map((area) => {
-    const box = area.id in pending ? pending[area.id]! : area.box
+    const asked = pending[area.id]
+    const box = asked?.on === drawnOn ? asked.box : area.box
     return { ...area, placed: box !== null, box }
   })
   const placedCount = areas.filter((area) => area.placed).length
@@ -278,7 +292,18 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   const take = view?.chosen.known ? view.chosen.take : null
   // The box is there for a chosen take even when what the model made of it cannot be shown.
   const inRow = row.chosen.known ? row.chosen.take : null
+  // The row (boxes, size, cut) and the patches view (the picture) are read apart: nothing is marked
+  // while they name different takes, and both are read again.
+  const apart = take && row.chosen.known && inRow !== take.n ? `${inRow}/${take.n}` : null
+  const client = useQueryClient()
+  useEffect(() => {
+    if (apart === null) return
+    void client.invalidateQueries({ queryKey: ['project'] })
+    void client.invalidateQueries({ queryKey: ['image-patches', row.id] })
+  }, [apart, client, row.id])
   const look = useGameLook(row, take?.n ?? (view && !view.chosen.known ? null : inRow))
+  // After the last hook: an image may gain its first area while the panel is mounted.
+  if (row.areas.length === 0) return null
   const state = !picture
     ? 'loading'
     : !view
@@ -286,7 +311,11 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
       : view.chosenLost || unreadable === take?.n
         ? 'gone'
         : take
-          ? 'ready'
+          ? inRow === take.n
+            ? 'ready'
+            : row.chosen.known
+              ? 'loading'
+              : 'unknown'
           : view.chosen.known
             ? 'none'
             : 'unknown'
@@ -324,18 +353,20 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
 
   /** Sends a box (or a clear) to be saved, showing it at once and taking it back if it fails. */
   const commit = (area: AreaRow, box: AreaBox | null) => {
-    if (put) return
-    setPending((now) => ({ ...now, [area.id]: box }))
+    if (put || inRow === null) return
+    const asked = { box, on: drawnOn }
+    setPending((now) => ({ ...now, [area.id]: asked }))
     const undo = (reason: string) => {
       setPending((now) => {
-        if (now[area.id] !== box) return now
+        if (now[area.id] !== asked) return now
         const { [area.id]: _gone, ...rest } = now
         return rest
       })
       setFailure(unlessStopped(reason, areaSaveFailedText(area.title, reason)))
     }
     save.mutate(
-      { area: area.id, box },
+      // The picture it was marked on: the server may have heard of a newer one than this page.
+      { area: area.id, box, of: size, ...(row.cut && { cut: row.cut }), take: inRow },
       {
         onSuccess: (result) => {
           if (result.ok) {

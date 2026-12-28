@@ -1,5 +1,5 @@
 import { EDITABLE_KEYS } from '../core/settingsEdit'
-import { EffectEditSchema, ZoomEditSchema } from '../core/images'
+import { BoxPictureSchema, EffectEditSchema, ZoomEditSchema } from '../core/images'
 import { z } from 'zod'
 import { bodyAllowed, bodyShape } from '../core/bodyText'
 import { type FineTuneAnswer } from '../services/imageFineTunes'
@@ -118,6 +118,17 @@ export const AreaBoxBody = z.object({
       description:
         "whole game pixels: the image's listed size, or for a larger one its shape fitted inside 1920 x 1080; null takes the box away",
     }),
+  of: BoxPictureSchema.shape.of.meta({
+    description:
+      'the size of the picture the box was marked on, in the same pixels; absent: the picture as it is now',
+  }),
+  cut: BoxPictureSchema.shape.cut.meta({
+    description:
+      'the cut of the worn edges that picture had; `of` with no `cut`: the whole picture; neither: the cut as it is now',
+  }),
+  take: BoxPictureSchema.shape.take.meta({
+    description: 'the take that picture is of; absent: the take in the game',
+  }),
 })
 
 /** The effects of an image as the page saves them: the whole set, by effect type; an empty one takes them all away. */

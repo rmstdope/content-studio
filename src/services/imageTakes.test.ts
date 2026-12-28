@@ -833,6 +833,52 @@ describe('choosing', () => {
       expect(manifestAreas(read)).toEqual({ fountain })
     })
 
+    it('keeps a box marked on a take that has left the game on that take (as-glb5)', async () => {
+      const { takes, file, read } = await withBox()
+      await takes.choose(file, 'inn', 1)
+      await takes.choose(file, 'inn', 2)
+      expect(await setImageAreaBox(file, 'inn', 'fountain', other, { take: 1 })).toEqual({
+        ok: true,
+      })
+      expect(manifestAreas(read)).toBeUndefined()
+      expect(JSON.parse(read(EDITS)).images.inn.takeAreas).toEqual({
+        '1': { fountain: { ...other, of: { width: 320, height: 200 } } },
+      })
+    })
+
+    it('keeps a box for a take this computer’s board has not got (as-glb5)', async () => {
+      const { takes, file, read } = await withBox()
+      await takes.choose(file, 'inn', 1)
+      // The board is in the cache and may have started again, while the boxes are committed.
+      expect(await setImageAreaBox(file, 'inn', 'fountain', other, { take: 9 })).toEqual({
+        ok: true,
+      })
+      expect(JSON.parse(read(EDITS)).images.inn.takeAreas['9'].fountain).toMatchObject(other)
+    })
+
+    it('keeps the boxes of no take yet on the take in the game when a box is marked on another (as-glb5)', async () => {
+      const { takes, file, read } = await withBox()
+      await takes.choose(file, 'inn', 1)
+      const edits = JSON.parse(read(EDITS))
+      edits.images.inn = { areas: { fountain: box } }
+      writeFileSync(join(dirname(file), EDITS), JSON.stringify(edits))
+      await setImageAreaBox(file, 'inn', 'fountain', other, { take: 2 })
+      expect(JSON.parse(read(EDITS)).images.inn.takeAreas).toEqual({
+        '1': { fountain: box },
+        '2': { fountain: { ...other, of: { width: 320, height: 200 } } },
+      })
+    })
+
+    it('keeps a box sent from a take that is no longer chosen, with no entry to give it to (as-glb5)', async () => {
+      const { takes, file, read } = await withBox()
+      await takes.choose(file, 'inn', 1)
+      await takes.unchoose(file, 'inn')
+      expect(await setImageAreaBox(file, 'inn', 'fountain', other, { take: 1 })).toEqual({
+        ok: true,
+      })
+      expect(JSON.parse(read(EDITS)).images.inn.takeAreas['1'].fountain).toMatchObject(other)
+    })
+
     it.each([
       [320, 120],
       [3840, 1440],

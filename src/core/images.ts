@@ -228,6 +228,11 @@ const AreaBoxSchema = z
   })
   .strict()
 
+/** A size in the game's pixels. */
+const GameSizeSchema = z
+  .object({ width: z.number().int().positive(), height: z.number().int().positive() })
+  .strict()
+
 /** A part of a picture, in its own pixels. */
 const WindowSchema = z
   .object({
@@ -238,6 +243,20 @@ const WindowSchema = z
   })
   .strict()
 
+/**
+ * The picture a page marked a box on: its size in the game's pixels (`of`), the cut of the take's
+ * worn edges (with `of` and no `cut`: the whole picture) and the take. What is left out is as the
+ * picture is when the box is saved.
+ */
+export const BoxPictureSchema = z.object({
+  of: GameSizeSchema.optional(),
+  cut: WindowSchema.optional(),
+  take: z.number().int().positive().optional(),
+})
+
+/** The picture a page marked a box on. */
+export type BoxPicture = z.infer<typeof BoxPictureSchema>
+
 /** A box marked for a named area. */
 export type AreaBox = z.infer<typeof AreaBoxSchema>
 
@@ -246,10 +265,7 @@ export type AreaBox = z.infer<typeof AreaBoxSchema>
  * one saved before as-1nhe), so it stays on the same things when the game lists another size.
  */
 const StoredAreaBoxSchema = AreaBoxSchema.extend({
-  of: z
-    .object({ width: z.number().int().positive(), height: z.number().int().positive() })
-    .strict()
-    .optional(),
+  of: GameSizeSchema.optional(),
   /**
    * The part of the take's own picture the box was marked on when the take's worn edges were cut
    * off (as-2pnx); absent for a box marked on the whole picture. It lets Keep the edges bring a
