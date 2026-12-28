@@ -102,6 +102,8 @@ interface Options {
   takesFail?: boolean
   /** Why the image cannot be changed now. */
   busy?: string
+  /** Which reads the studio cannot give, for want of permission; a test changes `served.unread`. */
+  unread?: ('takes' | 'patches')[]
 }
 
 /** Renders the Movement panel of an image as the page gives it; gives what it asked of the server. */
@@ -117,7 +119,7 @@ async function render(options: Options = {}) {
   }
   const asked: string[] = []
   // What the server says of the take now; a test changes it to let a picture land.
-  const served = { take: options.take ?? {} }
+  const served = { take: options.take ?? {}, unread: options.unread ?? [] }
   const puts: { effects: ImageRow['effects'] }[] = []
   const zoomPuts: { zoom: ImageRow['zoom'] | null }[] = []
   // The canvas is 640 x 400 on screen; happy-dom has no layout.
@@ -142,6 +144,13 @@ async function render(options: Options = {}) {
     }
     if (url === '/api/images/motion') {
       return Response.json(typeof answer === 'function' ? await answer() : answer)
+    }
+    const read = url.endsWith('/takes') ? 'takes' : 'patches'
+    if (served.unread.includes(read)) {
+      return Response.json(
+        { error: { cause: 'permission denied', file: 'content-studio/cache/image-takes' } },
+        { status: 500 },
+      )
     }
     if (url.endsWith('/takes')) {
       if (options.takesFail) return Response.json({ ok: false, file: 'f', problems: [] })
@@ -4275,5 +4284,53 @@ describe('while a fine-tune is put in the game (as-bypv)', () => {
     await act(async () => controls.forEach((c) => c.click()))
     await settle()
     expect([puts, zoomPuts]).toEqual([[], []])
+  })
+})
+
+describe('pictures there is no permission to read (as-7ddx)', () => {
+  const said = (host: HTMLElement) => host.querySelector('.read-failed')?.textContent
+  const why =
+    'The takes could not be readcontent-studio/cache/image-takes: permission denied' +
+    'The studio reads it again when you come back to this window.'
+
+  for (const unread of [['takes', 'patches'], ['takes'], ['patches']] as const) {
+    it(`names the folder and why when ${unread.join(' and ')} fail`, async () => {
+      const { host } = await render({ unread: [...unread] })
+      expect(said(host)).toBe(why)
+      expect(host.querySelector('.movement-pic')).toBeNull()
+      expect(host.textContent).not.toContain('Un-choose')
+    })
+  }
+
+  it('says why, not to un-choose the take, when a picture then fails to load', async () => {
+    const { host, served, client } = await render()
+    served.unread = ['takes', 'patches']
+    await act(async () => void (await client.invalidateQueries()))
+    await settle()
+    expect(said(host)).toStartWith('The takes could not be read again')
+    await act(async () => {
+      host.querySelector('img.movement-pic')!.dispatchEvent(new Event('error'))
+    })
+    await settle()
+    expect(said(host)).toBe(why)
+    expect(host.textContent).not.toContain('Un-choose')
+
+    // Readable again, the picture is asked for again.
+    served.unread = []
+    await act(async () => void (await client.invalidateQueries()))
+    await settle()
+    expect(host.querySelector('.read-failed')).toBeNull()
+    expect(host.querySelector('.game-wait')).toBeNull()
+    expect(host.querySelector('img.movement-pic')).not.toBeNull()
+  })
+
+  it('keeps the game’s own picture when no take is chosen', async () => {
+    const { host } = await render({
+      chosenTake: null,
+      gameFile: { file: 'art/inn.png', exists: true },
+      unread: ['takes'],
+    })
+    expect(said(host)).toBeUndefined()
+    expect(host.querySelector('.movement-pic')).not.toBeNull()
   })
 })

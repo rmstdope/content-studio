@@ -1,7 +1,15 @@
 import { useJobOpen } from './ImageJobTabs'
 import { CHOSEN_UNREADABLE } from '../../../core/chosenPicture'
 import { useImageBusy } from './ImageBusy'
-import { GameBox, GameWait, PatchGaps, useGameLook } from './GameLook'
+import {
+  GameBox,
+  GameWait,
+  PatchGaps,
+  PicturesUnread,
+  unreadTakesOver,
+  useGameLook,
+  usePicturesUnread,
+} from './GameLook'
 import { gameWords, patchMarkText, type GameGap, type GameState } from '../../gameLook'
 import { FitPicture } from './FitPicture'
 import { LookBox, LookMessage, useFullScreenLook } from './useFullScreenLook'
@@ -179,6 +187,11 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   const [failure, setFailure] = useState<string | null>(null)
   useClearedStoppedLine(failure, () => setFailure(null))
   const [unreadable, setUnreadable] = useState<number | null>(null)
+  const unread = usePicturesUnread(row.id, row.chosen.known && row.chosen.take !== null)
+  // A picture that failed to load while it could not be read is asked for again after.
+  useEffect(() => {
+    if (!unread) setUnreadable(null)
+  }, [!unread])
   const [shown, setShown] = useState<Set<string>>(new Set())
   // Looking has nothing to step to: there is one take here.
   const fullScreen = useFullScreenLook(useJobOpen())
@@ -304,6 +317,10 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   const look = useGameLook(row, take?.n ?? (view && !view.chosen.known ? null : inRow))
   // After the last hook: an image may gain its first area while the panel is mounted.
   if (row.areas.length === 0) return null
+  const lost = look.take?.kind === 'lost' || (!!take && unreadable === take.n)
+  if (unread && unreadTakesOver(unread, lost)) {
+    return <PicturesUnread error={unread.error} shown={false} />
+  }
   const state = !picture
     ? 'loading'
     : !view
@@ -643,6 +660,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
           {failure}
         </p>
       )}
+      {unread && <PicturesUnread error={unread.error} shown />}
       <div className="named-areas-head">
         <h2>Named areas</h2>
         <span className="muted"> · {areasCountText(placedCount, areas.length)}</span>

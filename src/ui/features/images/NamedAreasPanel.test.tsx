@@ -116,7 +116,16 @@ interface Options {
   takesPending?: boolean
   /** Why the image cannot be changed now. */
   busy?: string
+  /** Which reads the studio cannot give, for want of permission; a test changes `served.unread`. */
+  unread?: ('takes' | 'patches')[]
 }
+
+/** The studio's answer to a read of a folder it may not enter. */
+const refused = () =>
+  Response.json(
+    { error: { cause: 'permission denied', file: 'content-studio/cache/image-takes' } },
+    { status: 500 },
+  )
 
 /** What a box marked on the default row and take is sent with. */
 const MARKED_ON = { of: { width: 320, height: 200 }, take: 2 }
@@ -131,7 +140,11 @@ async function render(areas: AreaRow[], options: Options = {}) {
   /** The take the row last named. */
   let rowTake: number | null = 2
   // What the server says now; a test changes it to let a picture land.
-  const served = { take: options.take ?? {}, patches: chosenViews }
+  const served = {
+    take: options.take ?? {},
+    patches: chosenViews,
+    unread: options.unread ?? [],
+  }
   const puts: { path: string; body: { box: AreaBox | null } & BoxPicture }[] = []
   const saved = options.saved ?? { status: 200, body: { ok: true } }
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
@@ -139,6 +152,8 @@ async function render(areas: AreaRow[], options: Options = {}) {
       puts.push({ path: url, body: JSON.parse(String(init.body)) })
       return Response.json(saved.body, { status: saved.status })
     }
+    const read = url.endsWith('/takes') ? 'takes' : 'patches'
+    if (served.unread.includes(read)) return refused()
     if (url.endsWith('/takes')) {
       if (options.takesPending) return new Promise<Response>(() => {})
       const n = options.chosenTake ?? 2
@@ -1835,5 +1850,46 @@ describe('an area boxed on the worn edge that was cut off', () => {
     await drag(stage!, [20, 30], [120, 90])
     expect(lines(host)).toEqual([])
     expect(chips(host)).toEqual(['Placed'])
+  })
+})
+
+describe('pictures there is no permission to read (as-7ddx)', () => {
+  const door = placedAt('door', { x: 10, y: 10, width: 40, height: 30 })
+  const said = (host: HTMLElement) => text(host.querySelector('.read-failed')!)
+  const why =
+    'The takes could not be readcontent-studio/cache/image-takes: permission denied' +
+    'The studio reads it again when you come back to this window.'
+
+  for (const unread of [['takes', 'patches'], ['takes'], ['patches']] as const) {
+    it(`names the folder and why, with no empty picture, when ${unread.join(' and ')} fail`, async () => {
+      const { host } = await render([door], { chosenTake: 2, unread: [...unread] })
+      expect(said(host)).toBe(why)
+      expect(host.querySelector('.named-area-stage')).toBeNull()
+      expect(host.textContent).not.toContain('Un-choose')
+    })
+  }
+
+  it('says why, not to un-choose the take, when a picture then fails to load', async () => {
+    const { host, served, client } = await render([door], { chosenTake: 2 })
+    served.unread = ['takes', 'patches']
+    await act(async () => void (await client.invalidateQueries()))
+    await settle()
+    // What was read before stays, under the reason.
+    expect(said(host)).toStartWith('The takes could not be read again')
+    expect(host.querySelector('.named-area-stage')).not.toBeNull()
+    await act(async () => {
+      host.querySelector('img.named-area-take')!.dispatchEvent(new Event('error'))
+    })
+    await settle()
+    expect(said(host)).toBe(why)
+    expect(host.textContent).not.toContain('Un-choose')
+
+    // Readable again, the picture is asked for again.
+    served.unread = []
+    await act(async () => void (await client.invalidateQueries()))
+    await settle()
+    expect(host.querySelector('.read-failed')).toBeNull()
+    expect(host.querySelector('.game-wait')).toBeNull()
+    expect(host.querySelector('img.named-area-take')).not.toBeNull()
   })
 })

@@ -1,6 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ImageRow } from '../../../core/images'
 import { useImagePatches, useImageTakes } from '../../api'
+import { ReadFailed } from '../../api/core'
+import { ReadFailedBox, useFirstReadError } from '../../components/ReadFailedNotice'
 import { gameState, gameWords, patchGapText, type GameGap, type GameState } from '../../gameLook'
 import { handFocusOn } from './handFocusOn'
 
@@ -18,6 +20,11 @@ export function useGameLook(row: ImageRow, n: number | null) {
   // Pictures that failed to load, forgotten when another take is chosen, when they are asked again.
   const [failed, setFailed] = useState({ take: n, epoch: 0, srcs: NOTHING })
   if (failed.take !== n) setFailed({ take: n, epoch: failed.epoch + 1, srcs: NOTHING })
+  // And once the takes can be read again: what kept them from being read kept the pictures too.
+  useEffect(() => {
+    if (takesFailed) return
+    setFailed((now) => (now.srcs.size ? { ...now, epoch: now.epoch + 1, srcs: NOTHING } : now))
+  }, [takesFailed])
 
   const takes = takesView && 'takes' in takesView ? takesView : null
   const patches = patchView && 'patches' in patchView ? patchView : null
@@ -67,6 +74,31 @@ export function useGameLook(row: ImageRow, n: number | null) {
     unreadable: (src: string) =>
       setFailed((now) => ({ ...now, srcs: new Set([...now.srcs, src]) })),
   }
+}
+
+const NOT_ASKED = { data: undefined, error: null, isFetching: false }
+
+/**
+ * Why a read that a tab's picture of image `id` comes from failed, or null. The takes count only
+ * with a chosen take (`chosen`): without one the tab shows nothing of them.
+ */
+export function usePicturesUnread(id: string, chosen: boolean) {
+  const patches = useImagePatches(id)
+  const takes = useImageTakes(id)
+  return useFirstReadError(patches, chosen ? takes : NOT_ASKED)
+}
+
+/**
+ * Whether the box for that failure takes the tab's place: nothing was read before, or a picture is
+ * then lost (`lost`), which is for the read's reason and no cause to un-choose the take.
+ */
+export function unreadTakesOver(unread: ReturnType<typeof usePicturesUnread>, lost: boolean) {
+  return unread !== null && (!unread.shown || (lost && unread.error instanceof ReadFailed))
+}
+
+/** The folder or file a tab's pictures could not be read for, and why. */
+export function PicturesUnread({ error, shown }: { error: Error; shown: boolean }) {
+  return <ReadFailedBox what="The takes could not be read" error={error} shown={shown} />
 }
 
 /** The box "What the game gets". `data-game-box` is how focus is handed back to it. */
