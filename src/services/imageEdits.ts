@@ -31,7 +31,7 @@ import {
 import { IMAGES_EDITS_FILE, type Problem, type Project } from '../core/project'
 import { writeOrRefuse, refusalProblems } from './files'
 import { syncImageEntries } from './imageAreas'
-import { readImageEdits, readImages, takeSizeOf } from './imageLists'
+import { readImageBoard, readImageEdits, readImages, takeSizeOf } from './imageLists'
 import { createSerial } from './serial'
 import { openProject, type ProjectFailure } from './workspace'
 
@@ -115,6 +115,12 @@ async function passToGame(
   return [{ file: sync.file, path, message: sync.message }]
 }
 
+/** The number the next take of an image gets; undefined when its board is not there to say. */
+async function nextTakeOf(root: string, id: string): Promise<number | undefined> {
+  const { board } = await readImageBoard(root, id)
+  return board === 'missing' || board === 'invalid' ? undefined : board.next
+}
+
 /** A file's text, null when there is none. */
 async function readText(root: string, path: string): Promise<string | null> {
   const file = Bun.file(resolveInRoot(root, path))
@@ -175,7 +181,7 @@ export function setImagePatchLike(
  * says: a page may not have heard yet of a new size, cut or take. Null for an image or an area the
  * game does not list; a box outside the picture, or too small, is answered as a problem.
  */
-export function setImageAreaBox(
+export async function setImageAreaBox(
   projectFile: string,
   id: string,
   area: string,
@@ -185,6 +191,8 @@ export function setImageAreaBox(
   const file = IMAGES_EDITS_FILE
   // A box marked on another take than the one in the game gives the game nothing.
   let inGame = true
+  // One past the board's numbers was never a take; a dropped one was, and keeps its boxes.
+  const next = on.take === undefined ? undefined : await nextTakeOf(dirname(projectFile), id)
   return edit(
     projectFile,
     (summary) => {
@@ -199,7 +207,8 @@ export function setImageAreaBox(
       const cut = on.of || on.cut ? on.cut : now.cut
       const take = on.take ?? now.take
       inGame = take === now.take
-      const why = box && checkAreaBox(box, size)
+      const unknown = !inGame && next !== undefined && take !== null && take >= next
+      const why = unknown ? `the image has no take ${take}` : box && checkAreaBox(box, size)
       if (why) return [{ file, path: `images.${id}.areas.${area}`, message: why }]
       // The boxes of no take yet belong to the take in the game, not to the one marked on.
       const kept = inGame || now.take === null ? edits : adoptAreas(edits, id, now.take)

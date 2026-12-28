@@ -128,6 +128,8 @@ async function render(areas: AreaRow[], options: Options = {}) {
     ...p,
     takes: p.takes.map((t) => ({ ...t, ...options.patchTakes?.[p.id] })),
   }))
+  /** The take the row last named. */
+  let rowTake: number | null = 2
   // What the server says now; a test changes it to let a picture land.
   const served = { take: options.take ?? {}, patches: chosenViews }
   const puts: { path: string; body: { box: AreaBox | null } & BoxPicture }[] = []
@@ -148,9 +150,17 @@ async function render(areas: AreaRow[], options: Options = {}) {
       })
     }
     if (typeof options.answer === 'function') return options.answer()
-    return Response.json(
-      options.answer ?? view({ patches: served.patches, lookError: options.lookError ?? null }),
-    )
+    const following = view({ patches: served.patches, lookError: options.lookError ?? null })
+    // The server's view follows the take in the game, as the row does.
+    if (rowTake !== 2) {
+      following.chosen = chosenOf(
+        true,
+        rowTake === null
+          ? null
+          : { n: rowTake, width: 1024, height: 640, cropped: false, trim: null },
+      )
+    }
+    return Response.json(options.answer ?? following)
   }) as typeof fetch
   const host = document.createElement('div')
   document.body.append(host)
@@ -158,6 +168,7 @@ async function render(areas: AreaRow[], options: Options = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   let open = options.open ?? true
   const draw = async (now: AreaRow[], chosenTake: number | null) => {
+    rowTake = chosenTake
     const row = {
       id: 'inn',
       width: options.size?.width ?? 320,
@@ -186,7 +197,8 @@ async function render(areas: AreaRow[], options: Options = {}) {
       )
     })
   }
-  await draw(areas, options.chosenTake ?? null)
+  const inGame = options.chosenTake === undefined ? 2 : options.chosenTake
+  await draw(areas, inGame)
   await settle()
   cleanups.push(() => {
     act(() => root.unmount())
@@ -198,7 +210,7 @@ async function render(areas: AreaRow[], options: Options = {}) {
   }
   const setOpen = async (now: boolean) => {
     open = now
-    await draw(areas, options.chosenTake ?? null)
+    await draw(areas, inGame)
   }
   return { host, puts, stage, draw, setOpen, served, client }
 }
@@ -496,6 +508,29 @@ describe('the named areas panel', () => {
       row.cut = { x: 8, y: 5, width: 1008, height: 630 }
       await draw([placedAt('a', { x: 16, y: 25, width: 102, height: 61 })], 2)
       expect(tagOf(host, 'a').style.left).toBe(`${(16 / 320) * 100}%`)
+    })
+
+    it('gives up a drag when the picture changes under it (as-glb5)', async () => {
+      const row: Partial<ImageRow> = { cut: null }
+      const placed = placedAt('a', { x: 20, y: 30, width: 100, height: 60 })
+      const { host, stage, draw, puts } = await render([placed], { row })
+      await act(async () => mainOf(host, 0).click())
+      await pointer(stage!, 'pointerdown', 50, 50)
+      await pointer(stage!, 'pointermove', 60, 50)
+      row.cut = { x: 8, y: 5, width: 1008, height: 630 }
+      await draw([placedAt('a', { x: 16, y: 25, width: 102, height: 61 })], 2)
+      await pointer(stage!, 'pointerup', 60, 50)
+      await settle()
+      expect(puts).toEqual([])
+    })
+
+    it('marks nothing while the row and the takes name different takes (as-glb5)', async () => {
+      for (const chosenTake of [1, null]) {
+        const { host, puts } = await render([area('a')], { chosenTake, answer: view() })
+        expect(host.querySelector('.named-area-stage')).toBeNull()
+        expect(puts).toEqual([])
+        host.remove()
+      }
     })
 
     it('stops at the picture’s edges', async () => {
@@ -1535,7 +1570,7 @@ describe('what the game gets, on Named areas', () => {
   })
 
   it('has no box without a chosen take', async () => {
-    const { host } = await render([door], { answer: view({ take: null }) })
+    const { host } = await render([door], { chosenTake: null, answer: view({ take: null }) })
     expect(box(host)).toBeNull()
   })
 

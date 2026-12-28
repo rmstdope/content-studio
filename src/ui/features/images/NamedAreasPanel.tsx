@@ -16,6 +16,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { areaSpace } from '../../../core/areaSpace'
 import type { AreaBox, AreaRow, ImageRow } from '../../../core/images'
 import { useImagePatches, useSetImageAreaBox } from '../../api'
@@ -190,6 +191,9 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   // What boxes are drawn against: once it changes, a pending box's numbers are of another picture.
   const drawnOn = JSON.stringify([size, row.cut ?? null, row.chosen.known ? row.chosen.take : null])
 
+  // A drag under way is given up: what it began on is another picture now, as with Esc.
+  useLayoutEffect(() => setGesture(null), [drawnOn])
+
   // A pending box is settled once the row carries it, or is of another picture: the row then says
   // where it ended up.
   useEffect(() => {
@@ -290,6 +294,15 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
   const take = view?.chosen.known ? view.chosen.take : null
   // The box is there for a chosen take even when what the model made of it cannot be shown.
   const inRow = row.chosen.known ? row.chosen.take : null
+  // The row (boxes, size, cut) and the patches view (the picture) are read apart: nothing is marked
+  // while they name different takes, and both are read again.
+  const apart = take && row.chosen.known && inRow !== take.n ? `${inRow}/${take.n}` : null
+  const client = useQueryClient()
+  useEffect(() => {
+    if (apart === null) return
+    void client.invalidateQueries({ queryKey: ['project'] })
+    void client.invalidateQueries({ queryKey: ['image-patches', row.id] })
+  }, [apart, client, row.id])
   const look = useGameLook(row, take?.n ?? (view && !view.chosen.known ? null : inRow))
   const state = !picture
     ? 'loading'
@@ -298,7 +311,11 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
       : view.chosenLost || unreadable === take?.n
         ? 'gone'
         : take
-          ? 'ready'
+          ? inRow === take.n
+            ? 'ready'
+            : row.chosen.known
+              ? 'loading'
+              : 'unknown'
           : view.chosen.known
             ? 'none'
             : 'unknown'
@@ -336,7 +353,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
 
   /** Sends a box (or a clear) to be saved, showing it at once and taking it back if it fails. */
   const commit = (area: AreaRow, box: AreaBox | null) => {
-    if (put || !take) return
+    if (put || inRow === null) return
     const asked = { box, on: drawnOn }
     setPending((now) => ({ ...now, [area.id]: asked }))
     const undo = (reason: string) => {
@@ -349,7 +366,7 @@ export function NamedAreasPanel({ row }: { row: ImageRow }) {
     }
     save.mutate(
       // The picture it was marked on: the server may have heard of a newer one than this page.
-      { area: area.id, box, of: size, ...(row.cut && { cut: row.cut }), take: take.n },
+      { area: area.id, box, of: size, ...(row.cut && { cut: row.cut }), take: inRow },
       {
         onSuccess: (result) => {
           if (result.ok) {

@@ -846,6 +846,17 @@ describe('choosing', () => {
       })
     })
 
+    it('refuses a box for a take the image never had (as-glb5)', async () => {
+      const { takes, file, read } = await withBox()
+      await takes.choose(file, 'inn', 1)
+      const before = read(EDITS)
+      expect(await setImageAreaBox(file, 'inn', 'fountain', other, { take: 9 })).toMatchObject({
+        ok: false,
+        problems: [{ message: 'the image has no take 9' }],
+      })
+      expect(read(EDITS)).toBe(before)
+    })
+
     it('keeps the boxes of no take yet on the take in the game when a box is marked on another (as-glb5)', async () => {
       const { takes, file, read } = await withBox()
       await takes.choose(file, 'inn', 1)
