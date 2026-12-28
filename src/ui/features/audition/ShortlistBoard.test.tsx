@@ -249,6 +249,11 @@ describe('ShortlistBoard', () => {
       'Your own voices could not be fetched. content-studio/cache/ruled-out: permission denied.',
     ],
     [
+      'the studio gives no file',
+      () => new Response('', { status: 500 }),
+      'Your own voices could not be fetched. The audition answered 500.',
+    ],
+    [
       'Fish fails',
       () =>
         Response.json(

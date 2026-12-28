@@ -1188,7 +1188,7 @@ export function useOwnVoices(characterId: string, language?: string) {
         { method: 'POST' },
       )
       if (!response.ok && response.status !== 409) {
-        throw new Error(`the audition answered ${response.status}`)
+        throw new Error(`The audition answered ${response.status}`)
       }
       return (await response.json()) as SessionView
     },
@@ -1216,7 +1216,7 @@ export function useOwnVoices(characterId: string, language?: string) {
     /** True when there is no Fish key, which Try again cannot mend. */
     noKey,
     error,
-    fromFish: !mutation.error && reason === 'fish',
+    fromFish: reason === 'fish',
   }
 }
 
