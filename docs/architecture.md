@@ -3473,6 +3473,67 @@ Images' and scenes' routes are described with them:
       its time and memory. The studio adds the "looks the same" sentence itself; the patch's words never carry it. The build is as-87qg.2; a thing (not a character) is a known weaker case,
       which the agreed page does not say anything about.
 
+13. **A new take can be painted to look like another image in two ways, both with FLUX.2 klein:
+    given the other picture for the same character or thing, started from it for the whole
+    picture** (as-6qpr.1, trial, December 2026, MacBook M5 Pro with 48 GB, mflux 0.20).
+    RetroQuest's own words, style and chosen takes, judged by eye beside the same seed from the
+    words alone. Takes were at a long side of 1920, RetroQuest's `takeSize` (1920 × 1088,
+    1440 × 1920, 1920 × 1920); the default 1024 was not tried. Of Make's three models only klein can
+    be given another picture to look at (the edit command, with that picture as its only
+    `--image-paths`); all three can start from one (`--image <picture> <strength>`). mflux turns a
+    strength into a whole step to start at, `max(1, int(steps × strength))`, so a strength means
+    nothing without the step count.
+    - **Same character or thing: klein, given the picture.** The subject kept the other picture's
+      look in all five pairs, two seeds each: Patches the black cat from her portrait in her bag
+      picture, Grandmother from her portrait in the cottage, the deer on a forest path, and two
+      things, the lantern drawn lit from its unlit picture and the fishing rod with a magnet, which
+      kept the bamboo rod where the words alone drew another rod. So a thing, the weaker case for
+      patches, works here. **It keeps its own scene only where the words and the other picture
+      differ.** A scene the description states that is unlike the other picture's stayed its own
+      (the cottage, the forest path, a night fireplace, a chair, an item's parchment). Where the two
+      are alike (two interiors, two forests) the take copies the other picture's scene, framing and
+      colours, its objects and people included. What the description leaves open also comes from
+      the picture: background, pose and composition (the rod lies as it lay; a portrait whose words
+      name no background takes the other portrait's, and a different person's face with it). The
+      studio cannot prevent either. Sentences added to the prompt ("The character or thing shown in
+      the picture appears here looking exactly the same…", "…looks the same as in the picture",
+      "do not copy the background…", "It has the same scene, framing and colours…") gave nearly the
+      same take at the same seed, so **wording cannot separate the two ways**. Where words and
+      picture plainly differ (a patchwork ginger coat in the words, a black cat in the picture, one
+      try), the words won; as-87qg.1's "dog" lost to its picture, so the two should not contradict.
+    - **The whole picture: klein, started from it at its own 4 steps, strength 0.26** (step 1 of 4,
+      the same for any strength under 0.5). In four pairs, two seeds each, the take took the other
+      picture's layout and framing, loosely in one pair (Mira's hut from the shed) and clearly in
+      the others, and often its colours, and still showed what its description says: the herbs,
+      bottles and woman around a door and a table; the path and vine alcove inside the glade's dark
+      framing; the cottage's table and dark doorway. It is painted like the game's other klein
+      pictures. **The other picture's subject partly comes along**: started from Grandmother's
+      portrait, Mira's "village healer in middle age" came out old and silver-haired,
+      though not with Grandmother's face. One seed of the hut drew the woman twice. Eight steps at
+      step 2 gave nearly the same takes; further along (step 3 of 8) the description was mostly
+      lost, and at half way (step 2 of 4) the take was a near copy.
+    - **The other models as a start.** Z-Image-Turbo also did it, at strength 0.6 (step 5 of its
+      9), but its pictures are painted noticeably unlike the game's klein ones and it took 42 to 49
+      GB (58 GB for one 1920 × 1920 take at 0.4), past what the Mac holds without swapping.
+      Qwen-Image was weak at 0.4 and a near copy at 0.7 (20 steps; nothing between tried, at 4 to 12
+      minutes a take).
+    - **The two ways are not always what their names say.** Where the pictures' subjects differ,
+      given the picture its subject comes along whole (Grandmother for Mira's words), and started
+      from it only in part. **Where the two pictures show alike places the choice is the wrong way
+      round**: the same character or thing way copies the other scene, objects and all, more closely
+      than the whole picture way does.
+    - **Cost.** klein given a picture, against words alone: 35 s against 27 s at 1920 × 1088, 48
+      against 37 s at 1440 × 1920, 77 against 56 s at 1920 × 1920. Started from a picture: 35 to
+      60 s at 1920 × 1088 and 55 to 75 s at 1440 × 1920; two pairs timed back to back at
+      1920 × 1088 took 42 s each against 33 and 54 s from words, so no difference was measured. Peak memory footprint is 38 to 39 GB
+      in all three. 1920 × 1920 was not started from a picture with klein.
+    - **Decision.** **Same character or thing: go**, with FLUX.2 klein, promising the subject's
+      look and not a scene of its own: an alike picture's scene is copied (as-6qpr.2). **Whole
+      picture: go**, with FLUX.2 klein started from the picture, strength 0.26 at 4 steps, promising
+      a resemblance and not a copy (as-6qpr.3, whose words for the two choices must allow for alike
+      places). Z-Image-Turbo and Qwen-Image are used for neither, so both are greyed while an image
+      is picked, whichever the choice.
+
 **Focus after Stop all (as-dxo).** On the four Make-all panels
 (Music, Stingers, Images, Sound effects) Stop all is greyed with `aria-disabled` while the stop is under
 way, so it keeps focus and its words. `useStopFocus` (`src/ui/components/useStopFocus.ts`) remembers whether
