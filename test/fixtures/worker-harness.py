@@ -3,6 +3,7 @@
 Usage: worker-harness.py <worker.py> <log>. The worker reads its requests from stdin as usual. Each
 import of a stand-in library is logged with HF_HUB_OFFLINE as it stood then, and each model load
 with what was asked for, and each take's diffusion steps, one JSON object per line of <log>.
+With FAIL_LOAD set, every model load raises instead.
 """
 
 import importlib.abc
@@ -15,8 +16,8 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 worker, log = sys.argv[1], sys.argv[2]
-LIBRARIES = {"librosa", "numpy", "torch", "soundfile", "transformers", "mlx_vlm", "stable_audio_3", "acestep"}
-LOADERS = {"from_pretrained", "load", "load_config"}
+LIBRARIES = {"librosa", "numpy", "torch", "soundfile", "transformers", "mlx_vlm", "stable_audio_3", "stable_audio_tools", "einops", "acestep"}
+LOADERS = {"from_pretrained", "load", "load_config", "initialize_service", "load_ckpt_state_dict"}
 
 
 def record(entry: dict) -> None:
@@ -32,8 +33,10 @@ class Stub(MagicMock):
         child.__dict__["path"] = f"{owner}.{name}" if name and name != "()" else owner
         if name in LOADERS and not owner.startswith("librosa"):
 
-            def load(what, *args, **options):
-                record({"load": child.__dict__["path"], "what": what})
+            def load(*args, **options):
+                if os.environ.get("FAIL_LOAD"):
+                    raise RuntimeError("the model could not be loaded")
+                record({"load": child.__dict__["path"], "what": args[0] if args else None})
                 return (MagicMock(), MagicMock()) if owner == "mlx_vlm" else Stub()
 
             child.side_effect = load

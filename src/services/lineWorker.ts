@@ -23,14 +23,21 @@ type Payload = Record<string, unknown>
 export interface LineWorker {
   /**
    * Sends `payload` and gives the worker's answer (its JSON line, without the `id`). An answer
-   * with an `error` rejects, saying the worker's name and the error.
+   * with an `error` rejects, saying the worker's name and the error. A line with a `stage` (and
+   * no error) is not the answer: it says how far the request is, and goes to `onStage`.
    */
-  request(payload: Payload): Promise<Record<string, unknown>>
+  request(payload: Payload, onStage?: (stage: string) => void): Promise<Record<string, unknown>>
+  /**
+   * The running process, to tell it from one started after it (what a worker had loaded left
+   * with it); null when none runs.
+   */
+  process(): object | null
   /** Stops the worker, if one is running; resolves once its process is gone and its memory free. */
   close(): Promise<void>
 }
 
 interface Pending {
+  stage?: (stage: string) => void
   resolve: (answer: Record<string, unknown>) => void
   reject: (error: Error) => void
 }
@@ -142,7 +149,7 @@ export function createLineWorker({
   /** Settles the request an answer line is for; false if the line is not an answer. */
   function answer(current: Running, line: string): boolean {
     if (!line.trim()) return true
-    let message: { id?: string; error?: string } & Record<string, unknown>
+    let message: { id?: string; error?: string; stage?: unknown } & Record<string, unknown>
     try {
       message = JSON.parse(line)
     } catch {
@@ -150,6 +157,10 @@ export function createLineWorker({
     }
     const waiting = message.id ? current.pending.get(message.id) : undefined
     if (!waiting || !message.id) return false
+    if (typeof message.stage === 'string' && !message.error) {
+      waiting.stage?.(message.stage)
+      return true
+    }
     current.pending.delete(message.id)
     const { id: _id, ...rest } = message
     if (message.error) waiting.reject(new Error(`${name}: ${message.error}`))
@@ -158,7 +169,8 @@ export function createLineWorker({
   }
 
   return {
-    request(payload) {
+    process: () => worker?.proc ?? null,
+    request(payload, onStage) {
       if (!worker) {
         try {
           worker = start()
@@ -175,6 +187,7 @@ export function createLineWorker({
           killGroup(current.proc.pid, 'SIGTERM')
         })
         current.pending.set(id, {
+          stage: onStage,
           resolve: (result) => {
             cancelLimit()
             resolve(result)

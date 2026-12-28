@@ -6,7 +6,8 @@
 
 Reads one JSON request per line on stdin: {"id": "...", "brief": "...", "kind": "loop|stinger",
 "seconds": 100, "bpm": 84 | null, "key": "D major" | null, "seed": 123, "dit": "acestep-v15-xl-turbo", "lm": "acestep-5Hz-lm-4B", "steps": 8, "out": "take.wav"}.
-Writes one JSON answer per line on stdout: {"id": "...", "seed": 123} after writing the take to
+Writes JSON lines on stdout: {"id": "...", "stage": "making"} once the models are loaded (at
+once when they already were), then the answer, {"id": "...", "seed": 123} after writing the take to
 `out` as a 16-bit WAV, or {"id": "...", "error": "..."}. Anything the libraries print goes to
 stderr, so stdout carries only answers. The two models a request names (`dit` and `lm`, folders in
 $ACESTEP_CHECKPOINTS) are loaded on the first request that needs them, and swapped for another pair
@@ -71,9 +72,10 @@ def load(dit_model: str, lm_model: str):
 
 def make(request: dict) -> int:
     """Generates one take into request["out"]; returns the seed it was made from."""
+    dit, lm = load(request["dit"], request["lm"])
     from acestep.inference import GenerationConfig, GenerationParams, generate_music
 
-    dit, lm = load(request["dit"], request["lm"])
+    answer({"id": request["id"], "stage": "making"})  # the studio's countdown starts here
     start = {}
     if request.get("init_audio"):
         start = {

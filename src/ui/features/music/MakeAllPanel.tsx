@@ -63,6 +63,7 @@ export function MakeAllPanel({
     takes: mine.reduce((sum, [, m]) => sum + m.takes, 0),
     tracks: mine.filter(([, m]) => m.takes > 0).length,
     left: mine.reduce((sum, [, m]) => sum + m.left, 0),
+    loading: mine.some(([, m]) => m.loading),
   }
   const model = state?.ok ? musicModel(state.model) : null
   const paid = model !== null && model.perMinute !== null

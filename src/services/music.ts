@@ -12,7 +12,7 @@ import {
 } from '../core/musicModels'
 import type { StyleWords } from '../core/musicStyle'
 import { musicPrompt } from '../core/requestWording'
-import { createLineWorker } from './lineWorker'
+import { createLineWorker, type LineWorker } from './lineWorker'
 import type { Machine } from './setup'
 import { withStartingSound, type StartingSound } from './startingSound'
 
@@ -54,15 +54,48 @@ export interface MusicGenerator {
   installed(model: MusicModelId): boolean | Promise<boolean>
   /**
    * One take of the brief; slow (minutes), and the first one loads the models. Aborting `signal`
-   * ends it at once (Stop), and it rejects.
+   * ends it at once (Stop), and it rejects. A take that has to load its model says so with
+   * `onLoading(true)` before it starts, and `onLoading(false)` when the model is loaded; one whose
+   * model is loaded says nothing.
    */
-  generate(request: MusicRequest, signal?: AbortSignal): Promise<GeneratedTake>
+  generate(
+    request: MusicRequest,
+    signal?: AbortSignal,
+    onLoading?: (loading: boolean) => void,
+  ): Promise<GeneratedTake>
   /** Stops the worker, if one is running; a promise settles when its memory is free. */
   close(): void | Promise<void>
 }
 
 /** The worker script, run with uv (which installs ACE-Step the first time). */
 export const MUSIC_WORKER = join(import.meta.dir, '../../worker/music.py')
+
+/**
+ * Sends takes to a music worker, saying when one has to load its model first: when no process
+ * runs, or the running one last said it had another model (`key`) loaded, or none. The worker
+ * says it has a model loaded with a stage line before it makes the take.
+ */
+export function modelRequests(worker: LineWorker) {
+  let loaded: { process: object; key: string } | null = null
+  return (
+    key: string,
+    payload: Record<string, unknown>,
+    onLoading?: (loading: boolean) => void,
+  ): Promise<Record<string, unknown>> => {
+    const running = worker.process()
+    const cold = running === null || loaded?.process !== running || loaded.key !== key
+    if (cold) {
+      // Another model lets the old one go, so a load that fails leaves none.
+      loaded = null
+      onLoading?.(true)
+    }
+    return worker.request(payload, () => {
+      const process = worker.process()
+      if (process) loaded = { process, key }
+      if (cold) onLoading?.(false)
+    })
+  }
+}
 
 /** The folders of a model's that are not in `checkpoints`. */
 export function missingFolders(checkpoints: string | undefined, model: MusicModelId): string[] {
@@ -123,13 +156,17 @@ export function createMusicRouter(generators: Record<MusicFamily, MusicGenerator
   return {
     ready: (model) => of(model).ready(model),
     installed: (model) => of(model).installed(model),
-    async generate(request, signal) {
+    async generate(request, signal, onLoading) {
       const generator = of(request.model)
       if (onThisComputer(request.model)) {
-        if (last && last !== generator) await last.close()
+        if (last && last !== generator) {
+          // Its worker was stopped when the other family took over, so it has to load again.
+          onLoading?.(true)
+          await last.close()
+        }
         last = generator
       }
-      return generator.generate(request, signal)
+      return generator.generate(request, signal, onLoading)
     },
     async close() {
       await Promise.all(Object.values(generators).map((generator) => generator.close()))
@@ -172,10 +209,11 @@ export function createAceStepWorker({
     killed:
       'The music generator was stopped by the computer, most likely because it ran out of memory. Close other music jobs, then Try again.',
   })
+  const send = modelRequests(worker)
   return {
     ready,
     installed: (model) => missingFolders(checkpoints, model).length === 0,
-    async generate({ model, like, style, ...request }, signal) {
+    async generate({ model, like, style, ...request }, signal, onLoading) {
       const out = join(tmpdir(), `content-studio-music-${randomUUID()}.wav`)
       // The worker makes one take at a time, so ending this one means stopping the worker; the
       // next take starts it again.
@@ -185,16 +223,21 @@ export function createAceStepWorker({
         if (signal?.aborted) throw new Error('The music generator was stopped.')
         // Else the worker would take the folder this process's environment names, or fail.
         if (checkpoints === undefined) throw new Error('No folder of ACE-Step models is named.')
+        const [dit, lm] = musicModel(model).folders
         const answer = await withStartingSound(like, (told) =>
-          worker.request({
-            ...request,
-            brief: musicPrompt('acestep', { ...request, style }),
-            ...told,
-            dit: musicModel(model).folders[0],
-            lm: musicModel(model).folders[1],
-            steps: musicModel(model).steps,
-            out,
-          }),
+          send(
+            `${dit} ${lm}`,
+            {
+              ...request,
+              brief: musicPrompt('acestep', { ...request, style }),
+              ...told,
+              dit,
+              lm,
+              steps: musicModel(model).steps,
+              out,
+            },
+            onLoading,
+          ),
         )
         return { wav: new Uint8Array(await readFile(out)), seed: Number(answer.seed) }
       } finally {

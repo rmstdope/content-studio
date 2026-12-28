@@ -1,6 +1,6 @@
 import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { useAfterSaved } from '../../useAfterSaved'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { acceptable, changedAdvice } from '../../../core/musicChoose'
 import { ChangedBox } from '../../components/ChangedBox'
 import { fadesLine, heardAs } from '../../../core/fades'
@@ -78,6 +78,7 @@ import {
   makeWaitWhy,
   MUSIC_LOCK_UNREAD,
   musicMakeWhy,
+  LOADING_NOTE,
   progressOf,
   timeLeftText,
   WAIT_FOR_CHANGE,
@@ -887,19 +888,40 @@ function TakeCard({
   )
 }
 
-/** A take waiting or being made: a dashed card with a progress bar and the time left. */
+/**
+ * A take waiting or being made: a dashed card with a progress bar and the time left. While its
+ * model loads the bar sweeps with no amount and a line says why.
+ */
 function MakingCard({ making, first }: { making: MakingView; first: boolean }) {
+  const words = useId()
   return (
     <div className="take take-making">
       <div className="take-row">
         <b>Take {making.n}</b>
-        <span className="small">{timeLeftText(making)}</span>
+        <span id={words} className="small">
+          {timeLeftText(making)}
+        </span>
       </div>
       {making.like && <OriginLine like={making.like} />}
       <span className="faint small">{making.model}</span>
-      <div className="bar" role="progressbar" aria-label={`Take ${making.n}`}>
-        <i style={{ width: `${Math.round(progressOf(making) * 100)}%` }} />
-      </div>
+      {making.loading ? (
+        // Its own element (the key), so the bar of the loaded take starts empty.
+        <div
+          key="loading"
+          className="bar sweep"
+          role="progressbar"
+          aria-label={`Take ${making.n}`}
+          aria-busy="true"
+          aria-describedby={words}
+        >
+          <i />
+        </div>
+      ) : (
+        <div key="making" className="bar" role="progressbar" aria-label={`Take ${making.n}`}>
+          <i style={{ width: `${Math.round(progressOf(making) * 100)}%` }} />
+        </div>
+      )}
+      {making.loading && <span className="small">{LOADING_NOTE}</span>}
       {first && (
         <span className="small faint">
           Carry on listening, or leave the page: the takes are made either way.

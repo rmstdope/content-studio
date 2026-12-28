@@ -1199,6 +1199,92 @@ describe('createMusicTakes', () => {
     release()
   })
 
+  it('says a take is loading its model, and counts its time only once it is loaded', async () => {
+    let loaded = () => {}
+    let finish = () => {}
+    const load = new Promise<void>((resolve) => (loaded = resolve))
+    const done = new Promise<void>((resolve) => (finish = resolve))
+    const inner = fakeGenerator().generator
+    let cold = true
+    const { file } = setup()
+    let clock = 0
+    const takes = createMusicTakes({
+      generator: {
+        ...inner,
+        async generate(request, _signal, onLoading) {
+          if (cold) {
+            cold = false
+            onLoading?.(true)
+            await load
+            onLoading?.(false)
+          }
+          await done
+          return inner.generate(request)
+        },
+      },
+      queue: createSerial(),
+      now: () => clock,
+      newSeed: () => 1,
+    })
+    await takes.make(file, 'hall', { count: 2 })
+    await takes.make(file, 'victory', { count: 1 })
+    clock = 130_000
+    expect(await takes.view(file, 'hall')).toMatchObject({
+      making: [
+        { n: 1, state: 'making', loading: true, elapsed: 0 },
+        { n: 2, state: 'waiting' },
+      ],
+    })
+    expect((await takes.view(file, 'hall')) as object).not.toHaveProperty('making.1.loading')
+    expect(await takes.making(file)).toEqual({
+      hall: { takes: 2, left: 105 + 105, failed: 0, loading: true },
+      victory: { takes: 1, left: 105, failed: 0 },
+    })
+    loaded()
+    await Bun.sleep(5)
+    clock = 150_000
+    const view = (await takes.view(file, 'hall')) as { making: object[] }
+    expect(view.making[0]).toMatchObject({ n: 1, state: 'making', elapsed: 20 })
+    expect(view.making[0]).not.toHaveProperty('loading')
+    expect(await takes.making(file)).toEqual({
+      hall: { takes: 2, left: 85 + 105, failed: 0 },
+      victory: { takes: 1, left: 105, failed: 0 },
+    })
+    finish()
+    for (let i = 0; i < 200 && Object.keys(await takes.making(file)).length; i++) await Bun.sleep(5)
+  })
+
+  it('does not say a take that failed or is made again is still loading', async () => {
+    const inner = fakeGenerator().generator
+    let calls = 0
+    let finish = () => {}
+    const done = new Promise<void>((resolve) => (finish = resolve))
+    const { file } = setup()
+    const takes = createMusicTakes({
+      generator: {
+        ...inner,
+        async generate(request, _signal, onLoading) {
+          if (++calls === 1) {
+            onLoading?.(true)
+            throw new Error('The music generator: no memory')
+          }
+          await done
+          return inner.generate(request)
+        },
+      },
+      queue: createSerial(),
+    })
+    await takes.make(file, 'hall', { count: 1 })
+    for (let i = 0; i < 200 && !(await takes.making(file)).hall?.failed; i++) await Bun.sleep(5)
+    expect(await takes.making(file)).toEqual({ hall: { takes: 0, left: 0, failed: 1 } })
+    await takes.make(file, 'hall', { retry: 1 })
+    await Bun.sleep(5)
+    const view = (await takes.view(file, 'hall')) as { making: object[] }
+    expect(view.making[0]).not.toHaveProperty('loading')
+    finish()
+    for (let i = 0; i < 200 && Object.keys(await takes.making(file)).length; i++) await Bun.sleep(5)
+  })
+
   it('marks a take made with a paid model as paid, being made or failed', async () => {
     let release = () => {}
     const gate = new Promise<void>((resolve) => (release = resolve))

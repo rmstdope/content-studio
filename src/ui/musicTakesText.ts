@@ -1,10 +1,16 @@
-import type { MakingSummary, MakingView } from '../core/musicTake'
+import type { MakingSummary, MakingView, MusicMakingSummary } from '../core/musicTake'
 
-/** What a take being made says beside its name: its wait, or about how long is left. */
-export function timeLeftText<T extends Pick<MakingView, 'state' | 'elapsed' | 'expected'>>(
-  making: T,
-): string {
+/** The line under the bar of a take that is loading its model. */
+export const LOADING_NOTE = 'This take takes longer: the model has to load first.'
+
+/** What a take being made says beside its name: its wait, its loading, or about how long is left. */
+export function timeLeftText<
+  T extends Pick<MakingView, 'state' | 'elapsed' | 'expected' | 'loading'>,
+>(making: T): string {
   if (making.state === 'waiting') return 'waiting'
+  if (making.loading) {
+    return `loading the model, then about ${Math.ceil(making.expected / 60)} min`
+  }
   const left = making.expected - making.elapsed
   if (left <= 0) return 'making · taking longer than usual'
   return `making · about ${Math.ceil(left / 60)} min left`
@@ -23,10 +29,17 @@ export function failureLine(message: string, otherTakes: boolean): string {
   return otherTakes ? `${message} Your other takes are kept.` : message
 }
 
-/** A track's status on its list while takes are made: how many, and about how long is left. */
-export function makingStatusText({ takes, left }: MakingSummary): string {
-  const minutes = Math.max(1, Math.ceil(left / 60))
-  return `making ${takes} ${takes === 1 ? 'take' : 'takes'} · about ${minutes} min`
+/**
+ * A track's status on its list while takes are made: how many, and about how long is left, or
+ * that the model is loading.
+ */
+export function makingStatusText({
+  takes,
+  left,
+  loading,
+}: MakingSummary & Pick<MusicMakingSummary, 'loading'>): string {
+  const time = loading ? 'loading the model' : `about ${Math.max(1, Math.ceil(left / 60))} min`
+  return `making ${takes} ${takes === 1 ? 'take' : 'takes'} · ${time}`
 }
 
 /** The reason when a change is on its way to the studio and the control waits for the answer. */

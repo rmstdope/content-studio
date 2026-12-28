@@ -64,6 +64,23 @@ describe('createStableAudioWorker', () => {
     })
   })
 
+  it('says when a take has to load its model: the first, and another model’s', async () => {
+    mkdirSync(join(dir, 'stable-audio-open-small'), { recursive: true })
+    const worker = createStableAudioWorker({ command: [process.execPath, fake], dir })
+    const said = async (model: 'short' | 'shortest') => {
+      const heard: boolean[] = []
+      await worker.generate({ ...request, brief: 'a', model }, undefined, (now) => heard.push(now))
+      return heard
+    }
+    try {
+      expect(await said('short')).toEqual([true, false])
+      expect(await said('short')).toEqual([])
+      expect(await said('shortest')).toEqual([true, false])
+    } finally {
+      worker.close()
+    }
+  })
+
   it('hands the worker a starting sound as a file, with the noise to add to it', async () => {
     const seen = join(dir, 'like.json')
     process.env.FAKE_ACESTEP_LOG = seen

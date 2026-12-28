@@ -221,6 +221,18 @@ describe('Make takes for every track with no chosen take', () => {
     expect(document.activeElement).toBe(page.button('Stop all'))
   })
 
+  it('says the model is loading while one of the list’s takes is loading it', () => {
+    const page = render(four, {
+      making: {
+        forest: { takes: 4, left: 300, failed: 0, loading: true },
+        cave: { takes: 4, left: 300, failed: 0 },
+      },
+    })
+    expect(page.text()).toContain(
+      'Making 8 takes for 2 tracks · loading the model, then about 10 min',
+    )
+  })
+
   it('says why it could not start them, in the studio’s words, leaving the button', async () => {
     const page = render(four, {
       answer: {

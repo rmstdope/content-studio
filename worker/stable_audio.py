@@ -12,7 +12,8 @@ Reads one JSON request per line on stdin: {"id": "...", "brief": "...", "kind": 
 brief arrives already worded and is the prompt as it is. A take that starts
 from another's sound also has "init_audio": "like.wav" and "init_strength", the noise level added to
 it (Open 1.0's sampler counts it as a sigma, Small's from 0 to 1).
-Writes one JSON answer per line on stdout: {"id": "...", "seed": 123} after writing the take to
+Writes JSON lines on stdout: {"id": "...", "stage": "making"} once the model is loaded (at once
+when it already was), then the answer, {"id": "...", "seed": 123} after writing the take to
 `out` as a 16-bit WAV, or {"id": "...", "error": "..."}. Anything the libraries print goes to
 stderr, so stdout carries only answers. The model a request names (`model_dir`, a folder holding
 model_config.json and model.safetensors, downloaded outside the studio) is loaded on the first
@@ -68,12 +69,13 @@ def load(model_dir: str):
 
 def make(request: dict) -> int:
     """Generates one take into request["out"]; returns the seed it was made from."""
+    net, cfg = load(os.path.expanduser(request["model_dir"]))
     import soundfile
     import torch
     from einops import rearrange
     from stable_audio_tools.inference.generation import generate_diffusion_cond
 
-    net, cfg = load(os.path.expanduser(request["model_dir"]))
+    answer({"id": request["id"], "stage": "making"})  # the studio's countdown starts here
     rate = cfg["sample_rate"]
     size = cfg["sample_size"]
     seconds = min(float(request["seconds"]), size / rate)

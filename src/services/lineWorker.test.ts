@@ -94,3 +94,31 @@ describe('createLineWorker', () => {
     worker.close()
   })
 })
+
+describe('a line worker’s stages', () => {
+  const script = `for await (const line of console) { const { id } = JSON.parse(line); console.log(JSON.stringify({ id, stage: 'making' })); await Bun.sleep(20); console.log(JSON.stringify({ id, done: true })) }`
+  const command = [process.execPath, '-e', script]
+
+  it('are handed on, and do not answer the request', async () => {
+    const worker = make({ command })
+    const stages: string[] = []
+    expect(await worker.request({}, (stage) => stages.push(stage))).toEqual({ done: true })
+    expect(stages).toEqual(['making'])
+    worker.close()
+  })
+
+  it('know the running process, which another takes the place of', async () => {
+    const worker = make({ command })
+    expect(worker.process()).toBeNull()
+    await worker.request({})
+    const first = worker.process()
+    expect(first).not.toBeNull()
+    await worker.request({})
+    expect(worker.process()).toBe(first)
+    await worker.close()
+    expect(worker.process()).toBeNull()
+    await worker.request({})
+    expect(worker.process()).not.toBe(first)
+    worker.close()
+  })
+})

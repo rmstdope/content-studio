@@ -87,6 +87,12 @@ describe('the words of Make takes for every track', () => {
     )
   })
 
+  it('says the model is loading before the time, which is not yet counting', () => {
+    expect(runningLine({ takes: 8, tracks: 2, left: 600, loading: true })).toBe(
+      'Making 8 takes for 2 tracks · loading the model, then about 10 min',
+    )
+  })
+
   it('sums up what was made, what failed and what was stopped', () => {
     expect(summaryLead(16, 16)).toBe('Made 16 of 16 takes.')
     expect(summaryFailed(2, ['Market square'])).toEqual({
