@@ -17,4 +17,8 @@ describe('the checks under a line (as-fpko)', () => {
   it('shows a failing take value in the weak colour over the table number colour', () => {
     expect(rule(css, '.take-weak,\n.table .num.take-weak')).toContain('var(--status-weak)')
   })
+
+  it('puts what could not be read on its own line, apart from the sentence before it (as-wcdn)', () => {
+    expect(rule(css, '.check-row .read-failed-line')).toContain('display: block;')
+  })
 })
