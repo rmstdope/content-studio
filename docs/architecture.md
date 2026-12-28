@@ -1353,7 +1353,7 @@ default APG needs float64, which the Mac's GPU lacks. Takes are shaped as ACE-St
 the recipe `stable-audio-open-1.0` or `-small`. The time the menus state for each local music model is measured (M5 Pro):
 the median of three takes with the models already loaded and nothing else on the GPU, a loop that
 plays 60 s (95 s generated; Short always makes its full 47 s, at 100 steps), and for Shortest a
-stinger: Balanced 101 s, Quick 70 s, Quickest 43 s, Careful 128 s, Short 106 s, Shortest under 1 s.
+stinger: Balanced 101 s, Quick 70 s, Quickest 43 s, Careful 196 s, Short 106 s, Shortest under 1 s.
 The first take after a start takes longer, while the models load. ACE-Step and Whisper
 share the one GPU and never run at once: both workers stay loaded, and one queue (`services/gpu.ts`,
 a process-wide `createSerial` key; Whisper's checks reach it through `onGpu`) runs a take or a

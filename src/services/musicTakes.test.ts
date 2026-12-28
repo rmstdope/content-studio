@@ -1191,11 +1191,11 @@ describe('createMusicTakes', () => {
     const view = await takes.view(file, 'hall')
     expect(view).toMatchObject({
       making: [
-        { n: 1, model: 'Careful · XL sft · 4B', expected: 135, paid: false },
+        { n: 1, model: 'Careful · XL sft · 4B', expected: 195, paid: false },
         { n: 2, model: 'Quickest · Turbo · 1.7B', expected: 45, paid: false },
       ],
     })
-    expect(await takes.making(file)).toEqual({ hall: { takes: 2, left: 180, failed: 0 } })
+    expect(await takes.making(file)).toEqual({ hall: { takes: 2, left: 240, failed: 0 } })
     release()
   })
 
