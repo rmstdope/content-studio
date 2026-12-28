@@ -80,8 +80,8 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'XL turbo · 4B',
     recipe: 'acestep-v15-xl-turbo+lm-4B',
     folders: ['acestep-v15-xl-turbo', 'acestep-5Hz-lm-4B'],
-    seconds: 90,
-    minutes: '1½ min',
+    seconds: 105,
+    minutes: '1¾ min',
     download: 'about 28 GB',
     perMinute: null,
   },
@@ -106,8 +106,8 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     generator: 'Turbo · 1.7B',
     recipe: 'acestep-v15-turbo+lm-1.7B',
     folders: ['acestep-v15-turbo', 'acestep-5Hz-lm-1.7B'],
-    seconds: 50,
-    minutes: '50 s',
+    seconds: 45,
+    minutes: '45 s',
     download: null,
     perMinute: null,
   },
@@ -334,7 +334,7 @@ export function shortMenuLabel(id: MusicModelId, installed: boolean, track?: Tra
   return installed ? `${name} — ${perTake(id, track)}` : `${name} — ${lacking(id)}`
 }
 
-/** What an empty track says a take takes with this model: "about 3 minutes each". */
+/** What an empty track says a take takes with this model: "about 1¾ minutes each". */
 export function eachWords(id: MusicModelId): string {
   const { minutes } = musicModel(id)
   if (minutes === '1 s') return 'about 1 second each'

@@ -100,9 +100,9 @@ describe('the Music row of the Models panel', () => {
     )
     expect(page.menu()!.value).toBe('balanced')
     expect([...page.menu()!.options].map((o) => o.textContent)).toEqual([
-      'Balanced · XL turbo · 4B — about 1½ min a take',
+      'Balanced · XL turbo · 4B — about 1¾ min a take',
       'Quick · XL turbo · 1.7B — about 1¼ min a take',
-      'Quickest · Turbo · 1.7B — about 50 s a take',
+      'Quickest · Turbo · 1.7B — about 45 s a take',
       'Careful · XL sft · 4B — about 2¼ min a take',
       'Short · Stable Audio Open 1.0 — about 105 s a take',
       'Shortest · Stable Audio Open Small — about 1 s a take',
@@ -142,7 +142,7 @@ describe('the Music row of the Models panel', () => {
     const face = page.menu()!.closest('.menu-face')
     expect(face).not.toBeNull()
     expect(face!.firstElementChild!.textContent).toBe(
-      'Balanced · XL turbo · 4B — about 1½ min a take',
+      'Balanced · XL turbo · 4B — about 1¾ min a take',
     )
     const eleven = render(answer({ model: 'eleven', installed, loops: [90] }))
     expect(eleven.menu()!.closest('.menu-face')!.firstElementChild!.textContent).toBe(

@@ -1144,7 +1144,7 @@ seconds, bpm, key; the hash still begins with Balanced's recipe, so choosing a m
 itself; the seed is kept with it, in the board and the lock, to say where it came from (absent from
 a take whose model takes none, as ElevenLabs' will not, §8.6). The brief a
 take is made from is the game's with the studio's changes over it. What is built is the Takes panel on a track's page: "Make N takes" (when there are none) queues N, 1 to 6 from the count menu (as-3ek),
-made one at a time on the GPU queue, each a dashed card with a progress bar (about 1½ minutes
+made one at a time on the GPU queue, each a dashed card with a progress bar (about 1¾ minutes
 expected with Balanced, measured) and its time left, then a card with play (a loop take comes round until stopped,
 sample for sample on Web Audio, with the take fade at its start and stop only), its waveform (a loop's seam
 marked where its closing blend begins, and a line where it plays while it plays), its length and, for a loop, **Hear the seam** (`GET …/takes/<file>?seam=1` is the last 8 seconds
@@ -1154,7 +1154,7 @@ computer killed (exit code 137, most often memory running out) says so in plain 
 log: "The music generator was stopped by the computer, most likely because it ran out of memory.
 Close other music jobs, then Try again." The making state is
 in memory (a restart forgets a failure, not a take). The board for a track shows its
-takes as cards: The count menu ("Number of new takes", between the model menu and the button) starts at 2 and keeps what was picked after a press; it is page state, never remembered. **Make N more takes** generates N more (two by default, about six minutes), made in the background, so
+takes as cards: The count menu ("Number of new takes", between the model menu and the button) starts at 2 and keeps what was picked after a press; it is page state, never remembered. **Make N more takes** generates N more (two by default, about three and a half minutes), made in the background, so
 the page can be left meanwhile; **Drop** removes one (not the chosen one); **Choose** writes one at
 once, without asking, since the take it replaces stays on the board to be chosen again. Takes made
 from an earlier brief stay, marked "earlier brief". The board is kept in
@@ -1348,7 +1348,7 @@ default APG needs float64, which the Mac's GPU lacks. Takes are shaped as ACE-St
 the recipe `stable-audio-open-1.0` or `-small`. The time the menus state for each local music model is measured (M5 Pro):
 the median of three takes with the models already loaded and nothing else on the GPU, a loop that
 plays 60 s (95 s generated; Short always makes its full 47 s, at 100 steps), and for Shortest a
-stinger: Balanced 91 s, Quick 70 s, Quickest 52 s, Careful 128 s, Short 106 s, Shortest under 1 s.
+stinger: Balanced 101 s, Quick 70 s, Quickest 43 s, Careful 128 s, Short 106 s, Shortest under 1 s.
 The first take after a start takes longer, while the models load. ACE-Step and Whisper
 share the one GPU and never run at once: both workers stay loaded, and one queue (`services/gpu.ts`,
 a process-wide `createSerial` key; Whisper's checks reach it through `onGpu`) runs a take or a
@@ -3269,7 +3269,8 @@ Images' and scenes' routes are described with them:
    model a 10-second take took 33 to 55 seconds, a 96-second one 52 to 67). The 1.7B language model
    takes about 1¼ minutes a take, and the XL sft model at 50 steps (where the turbo model allows no
    more than 8) about 6½, up to three times turbo's wait. (The worker asks every model for 8 steps,
-   so Careful's takes today are far quicker than that; §8.5 gives the measured times.) In a blind test of one brief, two takes
+   so Careful's takes today are far quicker than that. §8.5 gives today's measured times, which
+   replace this spike's for every model.) In a blind test of one brief, two takes
    from each (indicative only), the two judged worst were the 1.7B's, and sft was not clearly better
    than turbo. The quality is fair rather than good, so a board of several takes is how a good one
    is found. The chosen models take about 28 GB on disk, downloaded once, outside the studio for

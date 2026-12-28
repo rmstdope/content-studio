@@ -688,8 +688,8 @@ describe('createMusicTakes', () => {
     await takes.make(file, 'victory', { count: 1 })
     clock = 60_000
     expect(await takes.making(file)).toEqual({
-      hall: { takes: 2, left: 30 + 90, failed: 0 },
-      victory: { takes: 1, left: 90, failed: 0 },
+      hall: { takes: 2, left: 45 + 105, failed: 0 },
+      victory: { takes: 1, left: 105, failed: 0 },
     })
     release()
     for (let i = 0; i < 200 && Object.keys(await takes.making(file)).length; i++) {
@@ -1192,10 +1192,10 @@ describe('createMusicTakes', () => {
     expect(view).toMatchObject({
       making: [
         { n: 1, model: 'Careful · XL sft · 4B', expected: 135, paid: false },
-        { n: 2, model: 'Quickest · Turbo · 1.7B', expected: 50, paid: false },
+        { n: 2, model: 'Quickest · Turbo · 1.7B', expected: 45, paid: false },
       ],
     })
-    expect(await takes.making(file)).toEqual({ hall: { takes: 2, left: 185, failed: 0 } })
+    expect(await takes.making(file)).toEqual({ hall: { takes: 2, left: 180, failed: 0 } })
     release()
   })
 
