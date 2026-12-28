@@ -67,6 +67,7 @@ const states = (job: string) => [
   '/api/image-acts/act1',
   '/api/image-acts/act1/batch',
   '/api/images/inn/takes',
+  '/api/images/inn/takes/1/measure',
   '/api/images/inn/takes/like?image=another',
   '/api/images/inn/patches',
   '/api/images/inn/fine-tunes',

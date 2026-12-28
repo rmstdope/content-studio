@@ -170,11 +170,11 @@ export function layOver(base: Pixels, part: Pixels): Pixels {
 }
 
 /**
- * The picture cropped to the target's shape (the middle kept) and scaled to exactly `size`: each
- * new pixel is the average of the source area it covers, so the result never depends on the machine.
+ * The part `window` of a picture scaled to exactly `size`: each new pixel is the average of the
+ * source area it covers, so the result never depends on the machine.
  */
-export function fitToSize(src: Pixels, size: LookSize): Pixels {
-  const { x: x0, y: y0, width: cw, height: ch } = cropWindow(src, size)
+export function scaleWindow(src: Pixels, window: Window, size: LookSize): Pixels {
+  const { x: x0, y: y0, width: cw, height: ch } = window
   const out = new Uint8Array(size.width * size.height * 4)
   for (let y = 0; y < size.height; y++) {
     const sy0 = y0 + (y * ch) / size.height
@@ -205,6 +205,11 @@ export function fitToSize(src: Pixels, size: LookSize): Pixels {
     }
   }
   return { width: size.width, height: size.height, data: out }
+}
+
+/** The picture cropped to the target's shape (the middle kept) and scaled to exactly `size`. */
+export function fitToSize(src: Pixels, size: LookSize): Pixels {
+  return scaleWindow(src, cropWindow(src, size), size)
 }
 
 /** The levels per channel of a reduced depth: 8-bit is 8 reds × 8 greens × 4 blues, 16-bit 32 × 64 × 32. */

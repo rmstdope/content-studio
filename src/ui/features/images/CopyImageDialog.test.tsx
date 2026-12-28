@@ -1,19 +1,39 @@
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { CopyGroup, CopySource } from '../../../core/imageCopy'
+import type { CopyFit } from '../../../core/imageFit'
 import { unregisterDom } from '../../../../test/dom'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
 const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
+const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
 const { CopyImageDialog } = await import('./CopyImageDialog')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
+/** What the studio answers for a picture's measure, by image; `null` is a missing picture. */
+const measures = new Map<string, { width: number; height: number; edge: string } | null>()
+const realFetch = globalThis.fetch
+globalThis.fetch = (async (url: string) => {
+  const id = /images\/([^/]+)\/takes/.exec(url)![1]!
+  const measured = measures.has(id)
+    ? measures.get(id)
+    : { width: 400, height: 200, edge: '#102030' }
+  if (measured === undefined) return new Promise(() => {})
+  return measured ? Response.json(measured) : new Response('Not found', { status: 404 })
+}) as typeof fetch
+
 const cleanups: (() => void)[] = []
-afterEach(() => cleanups.splice(0).forEach((c) => c()))
-afterAll(unregisterDom)
+afterEach(() => {
+  cleanups.splice(0).forEach((c) => c())
+  measures.clear()
+})
+afterAll(() => {
+  globalThis.fetch = realFetch
+  unregisterDom()
+})
 
 const src = (
   id: string,
@@ -34,8 +54,9 @@ const groups: CopyGroup[] = [
   { id: 'a2', title: 'Act Two', images: [src('hall', 'Wide hall', 2, true)] },
 ]
 
-async function open(list: CopyGroup[] = groups) {
+async function open(list: CopyGroup[] = groups, size = { width: 100, height: 100 }) {
   const copied: CopySource[] = []
+  const fits: CopyFit[] = []
   let closed = 0
   const host = document.createElement('div')
   document.body.appendChild(host)
@@ -45,12 +66,17 @@ async function open(list: CopyGroup[] = groups) {
   document.addEventListener('keydown', listen)
   await act(async () => {
     root.render(
-      createElement(CopyImageDialog, {
-        title: 'Lit lantern',
-        groups: list,
-        onCopy: (s: CopySource) => copied.push(s),
-        onClose: () => closed++,
-      }),
+      createElement(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        createElement(CopyImageDialog, {
+          title: 'Lit lantern',
+          size,
+          groups: list,
+          onCopy: (s: CopySource, fit: CopyFit) => (copied.push(s), fits.push(fit)),
+          onClose: () => closed++,
+        }),
+      ),
     )
   })
   cleanups.push(() => {
@@ -58,7 +84,7 @@ async function open(list: CopyGroup[] = groups) {
     act(() => root.unmount())
     host.remove()
   })
-  return { copied, closed: () => closed, heard }
+  return { copied, fits, closed: () => closed, heard }
 }
 const q = (sel: string) => document.body.querySelector<HTMLElement>(sel)
 const all = (sel: string) => [...document.body.querySelectorAll<HTMLElement>(sel)]
@@ -89,7 +115,7 @@ describe('the copy window', () => {
     expect(cells.map((c) => c.textContent)).toEqual([
       'LanternTake 3 in the game',
       'DoorTake 1 in the game',
-      'Wide hall640 × 200 · will be cropped to fit',
+      'Wide hall640 × 200 · another shape',
     ])
     expect(cells[0]!.querySelector('img')!.getAttribute('src')).toBe('/api/images/lantern/takes/3')
     expect(cells[0]!.getAttribute('title')).toBe('Lantern')
@@ -107,15 +133,12 @@ describe('the copy window', () => {
     ])
   })
 
-  it('says a same-shape source of another size will be scaled, in the plain colour', async () => {
+  it('gives a same-shape source of another size only its size, and another shape the faint line', async () => {
     const small = { ...src('map', 'Small map', 1, false, true), size: '160 × 100' }
     await open([{ id: 'a1', title: 'Act One', images: [small] }])
     const cell = all('[role="option"]')[0]!
-    expect(cell.textContent).toBe('Small map160 × 100 · will be scaled to fit')
-    expect(cell.querySelector('.copy-cropped')).toBeNull()
-    expect(cell.querySelector('.faint.small')!.textContent).toBe(
-      '160 × 100 · will be scaled to fit',
-    )
+    expect(cell.textContent).toBe('Small map160 × 100')
+    expect(cell.querySelector('.faint.small')!.textContent).toBe('160 × 100')
   })
 
   it('keeps Copy as a take off until a cell is picked, then names the source in the footer', async () => {
@@ -236,5 +259,181 @@ describe('the copy window', () => {
     last.focus()
     await press(last, 'Tab')
     expect(document.activeElement).toBe(all('input, button')[0]!)
+  })
+})
+
+/** Lets the measure answer arrive. */
+const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 5)))
+const pick = async (title: string) => {
+  await click(all('[role="option"]').find((c) => c.title === title)!)
+  await settle()
+}
+const way = (name: string) => all('.copy-ways button').find((b) => b.textContent === name)!
+const ctl = () => q('.copy-ctl')!.textContent
+const stage = () => q('.copy-stage')!
+const slide = (value: string) => type(q('input[type="range"]') as HTMLInputElement, value)
+const pictureStyle = () => q('.copy-in img')!.getAttribute('style')
+
+describe('how the picked picture will look', () => {
+  it('heads the right side with this image’s size, and waits for a pick', async () => {
+    await open(groups, { width: 480, height: 640 })
+    expect(q('.copy-fit h4')!.textContent).toBe('How it will look480 × 640')
+    expect(q('.copy-none')!.textContent).toBe('Pick an image to see how it will look here.')
+    expect(q('.copy-ways')).toBeNull()
+  })
+
+  it('crops to fill to begin with, the middle kept and the cut parts faint around', async () => {
+    await open()
+    await pick('Lantern')
+    expect(all('.copy-ways button').map((b) => b.textContent)).toEqual([
+      'Crop to fill',
+      'Whole picture',
+      'Stretch',
+    ])
+    expect(way('Crop to fill').getAttribute('aria-pressed')).toBe('true')
+    expect(ctl()).toContain('Drag the picture to choose the part that is kept.')
+    expect(ctl()).toContain('Closer in1.0 ×')
+    expect(ctl()).not.toContain('Back to the middle')
+    expect(pictureStyle()).toBe('left: -50%; top: 0%; width: 200%; height: 100%;')
+    expect(q('.copy-ghost')).not.toBeNull()
+    expect(q('.copy-in img')!.getAttribute('src')).toBe('/api/images/lantern/takes/3')
+    expect(stage().getAttribute('tabindex')).toBe('0')
+  })
+
+  it('moves the picture with the arrows and goes closer in, then copies it so', async () => {
+    const { fits, heard } = await open()
+    await pick('Lantern')
+    await press(stage(), 'ArrowRight')
+    expect(ctl()).toContain('Back to the middle')
+    await press(stage(), '+')
+    await press(stage(), '+')
+    expect(ctl()).toContain('1.2 ×')
+    await press(stage(), '-')
+    expect(ctl()).toContain('1.1 ×')
+    await click(copyButton())
+    expect(fits[0]!.way).toBe('crop')
+    expect(fits[0]!.closer).toBe(1.1)
+    expect(fits[0]!.x).toBeLessThan(0.5)
+    expect(heard).toEqual([])
+  })
+
+  it('moves the picture as it is dragged, and Back to the middle leaves Closer in', async () => {
+    const { fits } = await open()
+    await pick('Lantern')
+    q('.copy-frame')!.getBoundingClientRect = () => ({ width: 100, height: 100 }) as DOMRect
+    const at = (name: string, x: number) =>
+      act(async () => {
+        stage().dispatchEvent(
+          new PointerEvent(name, { bubbles: true, clientX: x, clientY: 0, button: 0 }),
+        )
+      })
+    await at('pointerdown', 0)
+    await at('pointermove', 25)
+    await at('pointerup', 25)
+    await at('pointermove', 90)
+    expect(pictureStyle()).toBe('left: -25%; top: 0%; width: 200%; height: 100%;')
+    await slide('2')
+    await click(all('button').find((b) => b.textContent === 'Back to the middle')!)
+    await click(copyButton())
+    expect(fits[0]).toMatchObject({ x: 0.5, y: 0.5, closer: 2 })
+  })
+
+  it('shows the whole picture with edge-coloured borders, or a colour of one’s own', async () => {
+    const { fits } = await open()
+    await pick('Lantern')
+    await click(way('Whole picture'))
+    expect(ctl()).toContain('Nothing is cut off.')
+    expect(ctl()).toContain('Borders')
+    expect(ctl()).toContain("the colour of the picture's edges")
+    expect(ctl()).not.toContain('Back to the edge colour')
+    const swatch = q('input[type="color"]') as HTMLInputElement
+    expect(swatch.value).toBe('#102030')
+    expect(stage().getAttribute('tabindex')).toBeNull()
+    await type(swatch, '#ff0000')
+    expect(ctl()).toContain('your own colour')
+    expect((q('.copy-in') as HTMLElement).style.background).toBe('#ff0000')
+    await click(copyButton())
+    expect(fits[0]!.colour).toBe('#ff0000')
+    await click(all('button').find((b) => b.textContent === 'Back to the edge colour')!)
+    expect(ctl()).toContain("the colour of the picture's edges")
+  })
+
+  it('says whether stretching makes things wider or narrower', async () => {
+    await open()
+    await pick('Lantern')
+    await click(way('Stretch'))
+    expect(ctl()).toBe('Nothing is cut off, but everything in it looks narrower than it is.')
+    expect(pictureStyle()).toBe('left: 0%; top: 0%; width: 100%; height: 100%;')
+    cleanups.splice(0).forEach((c) => c())
+    await open(groups, { width: 800, height: 100 })
+    await pick('Lantern')
+    await click(way('Stretch'))
+    expect(ctl()).toBe('Nothing is cut off, but everything in it looks wider than it is.')
+  })
+
+  it('has the three ways for the same shape too, each saying what it does', async () => {
+    await open(groups, { width: 800, height: 400 })
+    await pick('Lantern')
+    expect(ctl()).toContain(
+      'The same shape as this image, so nothing is cut off. Go closer in to keep only a part.',
+    )
+    await click(way('Whole picture'))
+    expect(ctl()).toBe('The same shape as this image, so there are no borders.')
+    await click(way('Stretch'))
+    expect(ctl()).toBe('The same shape as this image, so nothing changes.')
+    await click(way('Crop to fill'))
+    await slide('2')
+    expect(ctl()).toContain('Drag the picture to choose the part that is kept.')
+  })
+
+  it('keeps only the way when another picture is picked, and everything when the way changes', async () => {
+    const { fits } = await open()
+    await pick('Lantern')
+    await slide('3')
+    await click(way('Whole picture'))
+    await type(q('input[type="color"]') as HTMLInputElement, '#ff0000')
+    await click(way('Crop to fill'))
+    expect(ctl()).toContain('3.0 ×')
+    await click(way('Whole picture'))
+    expect(ctl()).toContain('your own colour')
+    await pick('Door')
+    expect(way('Whole picture').getAttribute('aria-pressed')).toBe('true')
+    expect(ctl()).toContain("the colour of the picture's edges")
+    await click(way('Crop to fill'))
+    expect(ctl()).toContain('1.0 ×')
+    await click(copyButton())
+    expect(fits[0]).toEqual({ way: 'crop', x: 0.5, y: 0.5, closer: 1 })
+  })
+
+  it('says a missing picture cannot be copied, with no ways and Copy off', async () => {
+    measures.set('lantern', null)
+    const { copied } = await open()
+    await pick('Lantern')
+    expect(q('.copy-none')!.textContent).toBe(
+      'This picture is gone from this computer, so it cannot be copied.',
+    )
+    expect(q('.copy-ways')).toBeNull()
+    expect(copyButton().getAttribute('aria-disabled')).toBe('true')
+    await click(copyButton())
+    expect(copied).toEqual([])
+    await pick('Door')
+    expect(copyButton().getAttribute('aria-disabled')).toBeNull()
+  })
+
+  it('shows an empty frame while the picture is read', async () => {
+    measures.set('lantern', undefined as never)
+    await open()
+    await pick('Lantern')
+    expect(q('.copy-frame')!.textContent).toBe('')
+    expect(q('.copy-ways')).toBeNull()
+  })
+
+  it('keeps the pick shown when a search matches nothing', async () => {
+    const { copied } = await open()
+    await pick('Lantern')
+    await type(q('input') as HTMLInputElement, 'cat')
+    expect(q('.copy-ways')).not.toBeNull()
+    await click(copyButton())
+    expect(copied.map((c) => c.id)).toEqual(['lantern'])
   })
 })

@@ -33,6 +33,14 @@ import {
 } from '../core/imageModels'
 import { planImagesMakeAll, TAKES_EACH } from '../core/imagesMakeAll'
 import { bringToLook, cropPixels, isCropped } from '../core/imagePixels'
+import {
+  START_FIT,
+  edgeColour,
+  fitLayout,
+  fittedPicture,
+  leavesAsItIs,
+  type CopyFit,
+} from '../core/imageFit'
 import { cutKey, isCutKey } from '../core/imageLook'
 import { trimOf } from '../core/wornEdges'
 import { keyOnBase, lookForRim, rimOfTake } from './wornTrim'
@@ -244,12 +252,14 @@ export interface ImageTakes {
    * Adds the picture of another image's chosen take as this image's next take, not chosen: no
    * model runs, and the source, its patches and areas are untouched. The copy is then brought to
    * this image's look. Null for an image not listed; refused for the image itself, a source with
-   * no chosen take, or a picture that is gone.
+   * no chosen take, or a picture that is gone. `fit` is how the picture is fitted to this image's
+   * shape, the middle cropped to fill without one; the new take's picture holds it as fitted.
    */
   copyFrom(
     projectFile: string,
     id: string,
     sourceId: string,
+    fit?: CopyFit,
   ): Promise<{ ok: true; n: number } | { ok: false; message: string } | ProjectFailure | null>
   /**
    * Makes a take the image the game uses: its picture, the manifest entry, then the lock. A list of
@@ -344,6 +354,12 @@ export interface ImageTakes {
   ): Promise<string | Uint8Array | Blob | null>
   /** The path of a take's picture, or null for an image not listed or a name that is not a take's number. */
   takeFile(projectFile: string, id: string, name: string): Promise<string | null>
+  /** The size of a take's own picture and the colour of its edges; null when it cannot be read. */
+  measureTake(
+    projectFile: string,
+    id: string,
+    name: string,
+  ): Promise<{ width: number; height: number; edge: string } | null>
   /** The picture the game shows now: the chosen one, else the game's own file, else null. */
   currentFile(projectFile: string, id: string): Promise<string | null>
   /** The file the studio did not save that is where a picture is to be saved; null when none is. */
@@ -1876,7 +1892,7 @@ export function createImageTakes({
       engine.unmark(projectFile, id, n)
     },
 
-    async copyFrom(projectFile, id, sourceId) {
+    async copyFrom(projectFile, id, sourceId, fit = START_FIT) {
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return found
       if (found.row.place?.problem) return { ok: false, message: found.row.place.problem }
@@ -1894,10 +1910,26 @@ export function createImageTakes({
       const sourceBoard = await readBoard(source)
       if ('ok' in sourceBoard) return sourceBoard
       const origin = sourceBoard.takes.find((t) => t.n === from)
+      let fitted: Uint8Array
+      let bordered = false
+      try {
+        const size = pngSize(picture.subarray(0, 33))
+        if (leavesAsItIs(size, found.row, fit)) fitted = picture
+        else {
+          const { canvas, placed } = fitLayout(size, found.row, fit)
+          bordered = placed.width < canvas.width || placed.height < canvas.height
+          fitted = encodePng(fittedPicture(decodePng(picture), found.row, fit))
+        }
+      } catch (error) {
+        return {
+          ok: false,
+          message: `${title}’s picture cannot be read: ${describeFailure(error)}.`,
+        }
+      }
       const added = await changeBoard(found, async (board) => {
         const n = board.next
-        const size = pngSize(picture.subarray(0, 33))
-        await writeOrRefuse(found.root, pictureOf(id, n), picture)
+        const size = pngSize(fitted.subarray(0, 33))
+        await writeOrRefuse(found.root, pictureOf(id, n), fitted)
         board.next = n + 1
         board.takes = [
           ...board.takes,
@@ -1910,6 +1942,9 @@ export function createImageTakes({
             madeFrom: found.row.madeFrom,
             seen: false,
             copiedFrom: { image: sourceId, title, take: from },
+            // Borders are part of the take: noted as nothing to cut, so they are never taken for
+            // worn edges.
+            ...(bordered && { trim: null }),
           },
         ]
         return { ok: true as const, n }
@@ -2606,6 +2641,17 @@ export function createImageTakes({
       if (!found || !('row' in found)) return null
       const file = resolveInRoot(found.root, pictureOf(id, Number(name)))
       return (await Bun.file(file).exists()) ? file : null
+    },
+
+    async measureTake(projectFile, id, name) {
+      const file = await this.takeFile(projectFile, id, name)
+      if (!file) return null
+      try {
+        const picture = decodePng(await Bun.file(file).bytes())
+        return { width: picture.width, height: picture.height, edge: edgeColour(picture) }
+      } catch {
+        return null
+      }
     },
 
     async inTheWayFile(projectFile, id) {

@@ -6,7 +6,7 @@ import {
   MakePatchTakesBody,
   RemakePatchesBody,
 } from '../../core/imagePatches'
-import { CopyImageBody } from '../../core/imageCopy'
+import { CopyImageBody, fitOfBody } from '../../core/imageCopy'
 import {
   ChooseImageTakeBody,
   PlaceImageBody,
@@ -479,6 +479,13 @@ export function imagesRoutes(c: RouteContext) {
         ),
       ),
     },
+    '/api/images/:id/takes/:n/measure': {
+      GET: guard(async (request) => {
+        const { id, n } = request.params
+        const measured = await imageTakes.measureTake(projectFile, id, n)
+        return measured ? Response.json(measured) : notFound()
+      }),
+    },
     '/api/images/:id/takes/:n/game': {
       GET: fileRoute(guard, async (request) => {
         return imageTakes.gameFile(projectFile, request.params.id, request.params.n)
@@ -552,7 +559,12 @@ export function imagesRoutes(c: RouteContext) {
           const body = CopyImageBody.safeParse(await request.json().catch(() => null))
           if (!body.success) return badBody(CopyImageBody, body.error)
           return imageAnswer(
-            await imageTakes.copyFrom(projectFile, request.params.id, body.data.from),
+            await imageTakes.copyFrom(
+              projectFile,
+              request.params.id,
+              body.data.from,
+              fitOfBody(body.data),
+            ),
           )
         }),
       ),

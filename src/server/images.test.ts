@@ -968,6 +968,33 @@ describe('the image copy route', () => {
       copiedFrom: { title: 'Hall', take: 1 },
     })
   })
+
+  it('takes a fit for a copy, saying what is wrong with one that does not go together', async () => {
+    const wrong = await send('POST', '/api/images/inn/copy', {
+      from: 'hall',
+      way: 'stretch',
+      closer: 2,
+    })
+    expect(wrong.status).toBe(400)
+    expect((await wrong.json()).error).toContain('x, y and closer go with way crop only.')
+    const closer = await send('POST', '/api/images/inn/copy', { from: 'hall', closer: 2 })
+    expect(closer.status).toBe(200)
+    const { n } = await closer.json()
+    const taken = (await settled('inn')).takes.find((t: { n: number }) => t.n === n)
+    const whole = (await settled('hall')).takes[0]
+    expect(taken.width).toBe(Math.round(whole.width / 2))
+  })
+
+  it('measures a take’s picture, and answers 404 for one that is not there', async () => {
+    const measured = await send('GET', '/api/images/hall/takes/1/measure')
+    expect(measured.status).toBe(200)
+    expect(await measured.json()).toEqual({
+      width: expect.any(Number),
+      height: expect.any(Number),
+      edge: expect.stringMatching(/^#[0-9a-f]{6}$/),
+    })
+    expect((await send('GET', '/api/images/hall/takes/99/measure')).status).toBe(404)
+  })
 })
 
 describe('the images routes while a fine-tune is put in the game (as-bypv)', () => {

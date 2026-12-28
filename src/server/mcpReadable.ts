@@ -106,6 +106,11 @@ export const READABLE: readonly Readable[] = [
   file('Images', '/api/images/:id/fine-tunes/base', "an image's fine-tune base"),
   file('Images', '/api/images/:id/takes/:n', 'an image take'),
   file('Images', '/api/images/:id/takes/:n/game', 'an image take as the game shows it'),
+  state(
+    'Images',
+    '/api/images/:id/takes/:n/measure',
+    "a take picture's size and the colour of its edges, for fitting a copy",
+  ),
   file('Images', '/api/images/:id/current', 'the chosen image'),
   file(
     'Images',
