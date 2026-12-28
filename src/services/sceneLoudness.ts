@@ -1,3 +1,5 @@
+import { resolveInRoot } from '../core/paths'
+import { assertReadable } from './files'
 import {
   planStateMix,
   sceneStateNames,
@@ -384,6 +386,8 @@ export async function startMeasure(
       const message = `${shortTitle(act.title)} is being measured already`
       return { ok: false, kind: 'running', message }
     }
+    // One that may not be read fails by name, and is not one to delete.
+    await assertReadable(resolveInRoot(dirname(projectFile), scenesLockFile(part)))
     if (await measuresBroken(dirname(projectFile), part)) {
       return {
         ok: false,

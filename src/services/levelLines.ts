@@ -6,7 +6,15 @@ import { resolveInRoot } from '../core/paths'
 import type { Problem } from '../core/project'
 import { LockSchema } from '../core/resources'
 import { gainClip } from './audio'
-import { formatLock, readResource, refusalAnswer, WriteRefused, writeOrRefuse } from './files'
+import {
+  formatLock,
+  readResource,
+  refusalAnswer,
+  WriteRefused,
+  writeOrRefuse,
+  unread,
+  unreadLine,
+} from './files'
 import type { LineResult } from './cleanLines'
 import { inPartTurn } from './partFiles'
 import { readPart } from './workspace'
@@ -35,12 +43,19 @@ export async function levelLine(
   const root = dirname(projectFile)
   return inPartTurn(projectFile, partId, async (): Promise<LineResult> => {
     const read = await readPart(projectFile, partId, language)
-    if (!read || !read.ok) return { ok: false, message: `Line ${key}: the part could not be read.` }
+    if (!read || !read.ok) {
+      const why = `Line ${key}: the part could not be read.`
+      return { ok: false, message: unread(why, read ? read.problems : []) }
+    }
     const problems: Problem[] = []
     const lock = await readResource(root, read.paths.lockPath, LockSchema, problems)
     const file = read.input.manifest[key]?.file
     if (lock === 'invalid' || lock === 'missing') {
-      return { ok: false, message: problems[0]?.message ?? 'The line has no clip in the game.' }
+      return {
+        ok: false,
+        message:
+          unreadLine(problems) ?? problems[0]?.message ?? 'The line has no clip in the game.',
+      }
     }
     const entry = lock[key]
     if (!file || !entry || !read.input.files.has(file)) {

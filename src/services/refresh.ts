@@ -13,7 +13,7 @@ import { partPathFor, type Problem, type Project } from '../core/project'
 import { syncImageEntries } from './imageAreas'
 import { readImages } from './imageLists'
 import { DialogSchema, type Line } from '../core/resources'
-import { readResource, unread } from './files'
+import { readResource } from './files'
 import { readEffectsList } from './effectsLists'
 import { readList } from './musicLists'
 import { createSerial } from './serial'
@@ -270,9 +270,7 @@ async function passAreasToGame(
   const file = sync.file === project.images.manifest ? 'The images manifest' : sync.file
   const what =
     sync.reason === 'read'
-      ? unread('The images manifest could not be read.', [
-          { file: sync.file, path: '', message: sync.message },
-        ])
+      ? `${sync.message.charAt(0).toUpperCase()}${sync.message.slice(1).replace(/\.$/, '')}.`
       : `${file} could not be written (${sync.message}).`
   return {
     ok: false,

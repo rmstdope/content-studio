@@ -101,9 +101,14 @@ export async function assertReadable(file: string): Promise<void> {
  * `problems` is that it may not be read (a broken one is said in full by its page).
  */
 export function unread(fallback: string, problems: Problem[]): string {
+  const line = unreadLine(problems)
+  return line === null ? fallback : `${fallback.replace(/\.$/, '')}. ${line}`
+}
+
+/** The file that may not be read among `problems` and why, as a sentence; null if there is none. */
+export function unreadLine(problems: Problem[]): string | null {
   const found = problems.find((problem) => problem.message.startsWith(UNREAD))
-  if (!found) return fallback
-  return `${fallback.replace(/\.$/, '')}. ${found.file}: ${unreadReason(found.message)}.`
+  return found ? `${found.file}: ${unreadReason(found.message)}.` : null
 }
 
 /** Why a file may not be read, from what `readJson` said of it, in words rather than a code. */

@@ -49,6 +49,7 @@ function listsOf(project: Project, pathname: string): string[] {
     return [...each(part), ...lists.map((list) => list.file)]
   }
   if (area === 'effects') return project.effects ? [project.effects.from.shared] : []
+  if (area === 'scenes') return each(project.scenes?.from.part, [id!])
   if (area === 'parts') return dialogs([id!])
   if (area === 'characters' || area === 'auditions') return dialogs()
   return []

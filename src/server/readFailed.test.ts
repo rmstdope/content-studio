@@ -288,6 +288,10 @@ const CHANGES: [string, string, string, unknown][] = [
   ['content-studio/music/lock.json', 'POST', '/api/music/tracks/lantern-hall/unchoose', {}],
   ['content-studio/images/lock.json', 'POST', '/api/images/silver-stag-inn/unchoose', {}],
   ['content-studio/effects/lock.json', 'POST', '/api/effects/door-creak/unchoose', {}],
+  ['tts/act1/scenes.json', 'PUT', '/api/scenes/act1/lantern-hall', { scene: {}, was: null }],
+  ['content-studio/scenes/act1.lock.json', 'POST', '/api/scene-loudness/act1', {}],
+  ['audio/music/manifest.json', 'POST', '/api/music/tracks/lantern-hall/unchoose', {}],
+  ['web/public/images/generated/manifest.json', 'POST', '/api/parts/act1/refresh', {}],
 ]
 
 describe('a change that needs a file that cannot be read', () => {
