@@ -82,6 +82,7 @@ describe('mfluxArguments', () => {
     expect(args.program).toBe('mflux-generate-flux2')
     expect(args.args).toEqual([
       '--model', 'flux2-klein-4b',
+      '--mlx-cache-limit-gb', '4',
       '--image', '/tmp/like.png', '0.26',
       '--prompt', 'a room',
       '--width', '1024',
