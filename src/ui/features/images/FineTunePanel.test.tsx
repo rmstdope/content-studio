@@ -2071,12 +2071,37 @@ describe('fine-tunes that look like another image (as-10n5)', () => {
     expect(isOff(button(failed, 'Try again')!)).toBe(true)
   })
 
+  it('says why the picked image could not be read, on the line and as Make’s reason', async () => {
+    const file = 'content-studio/images/lock.json'
+    const { host } = await panel(
+      () => view(),
+      () =>
+        ({
+          ok: false,
+          file,
+          problems: [{ file, path: '', message: 'permission denied' }],
+        }) as unknown as PatchLike,
+    )
+    await type(wordsBox(host), 'Change the cat.')
+    await pick(host)
+    expect(text(host.querySelector('.read-failed-line'))).toBe(
+      `Patches could not be read : ${file} : permission denied`,
+    )
+    // It claims no take of the image, and Remove still works.
+    expect(text(host.querySelector('.patch-like-name'))).toBe('Patches')
+    const make = button(host, 'Make 4 fine-tunes')!
+    expect(isOff(make)).toBe(true)
+    await act(async () => make.focus())
+    expect(document.body.textContent).toContain('Patches could not be read.')
+    expect(isOff(button(host, 'Remove')!)).toBe(false)
+  })
+
   it('rests the tab’s keys while the window is open', async () => {
     const { host, sent } = await panel(() => view({ tunes: [tune(1)] }))
     await click(button(host, LINK)!)
-    const cell = dialog()!.querySelector<HTMLElement>('[data-image="cat"]')!
-    await key(cell, 'd')
-    await key(cell, 'c')
+    // A key from outside the window, which keeps its own from the page: focus lost to the page.
+    await key(document.body, 'd')
+    await key(document.body, 'c')
     await settle()
     expect(sent).toEqual([])
   })

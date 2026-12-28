@@ -663,13 +663,17 @@ export function useFineTuneLike(imageId: string, picked: { image: string; title:
   return useQuery({
     queryKey: ['image-fine-tunes', imageId, 'like', picked?.image],
     enabled: picked !== null,
-    queryFn: () =>
-      getJson<PatchLike | ProjectFailure>(
+    queryFn: async () => {
+      const read = await getJson<PatchLike | ProjectFailure>(
         `/api/images/${encodeURIComponent(imageId)}/fine-tunes/like?${new URLSearchParams({
           image: picked!.image,
           title: picked!.title,
         })}`,
-      ),
+      )
+      // A project that cannot be used is a failed read, naming its file.
+      if ('state' in read) return read
+      throw new ReadFailed(read.problems[0]!.message, read.file)
+    },
   })
 }
 

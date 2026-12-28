@@ -1,4 +1,4 @@
-import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
+import { ReadFailedBox, ReadFailedLine, useReadError } from '../../components/ReadFailedNotice'
 import { lookedCard, useFollowsLooked } from './useFollowsLooked'
 import { lostTakeText } from '../../../core/chosenPicture'
 import { fieldOwnsKeys, NOT_YET, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
@@ -251,6 +251,7 @@ export function FineTunePanel({
   // Its window is open, and the tab's keys rest.
   const [picking, setPicking] = useState(false)
   const likeQuery = useFineTuneLike(row.id, picked && { image: picked.id, title: picked.title })
+  const likeError = useReadError(likeQuery)
   const [looking, setLooking] = useState<number | null>(null)
   const [showing, setShowing] = useState(true)
   // What a use brought along, with the picture it was made from: the line is about the picture in
@@ -485,12 +486,13 @@ export function FineTunePanel({
   const tuneSrc = (n: number) => `/api/images/${id}/fine-tunes/${n}`
   const busy = view.making.length > 0
   // How the picked image stands; until that is read, as the window showed it.
-  const read = likeQuery.data && 'state' in likeQuery.data ? likeQuery.data : null
+  const read = likeQuery.data ?? null
   const like: PatchLike | undefined = picked
     ? (read ?? {
         image: picked.id,
         title: picked.title,
-        state: 'ready',
+        // One that could not be read claims nothing of the image.
+        state: likeError ? 'unknown' : 'ready',
         take: picked.take,
         ...(picked.ownList && { ownList: true as const }),
       })
@@ -498,7 +500,13 @@ export function FineTunePanel({
   // A picture to look like is painted by klein alone: the menu moves there, the pick is kept.
   const used: EditModelId = like ? 'klein' : model
   const moved = !!like && model === 'qwen-edit'
-  const likeWhy = !like ? null : !read ? WAIT_FOR_CHANGE : likeMakeOff(like)
+  const likeWhy = !like
+    ? null
+    : read
+      ? likeMakeOff(like)
+      : likeError
+        ? `${like.title} could not be read.`
+        : WAIT_FOR_CHANGE
   const modelHere = view.models[used] === 'whole'
   const words1 = words.trim()
   const makeWhy = row.place?.problem
@@ -803,6 +811,9 @@ export function FineTunePanel({
               onPick={setPicked}
               onWindow={setPicking}
             />
+            {picked && likeError && (
+              <ReadFailedLine what={`${picked.title} could not be read`} error={likeError} />
+            )}
             <span className="muted small">
               {marking.whole ? (
                 FINE_TUNE_WHOLE

@@ -62,7 +62,7 @@ export const NAMED_IN_WORDS = 'Named in your words'
 
 /**
  * The window's groups: first the images whose title is named in the patch's title or words, then
- * the others by act, both narrowed by the search. `first` heads that first group.
+ * the others by act, both narrowed by the search. `heading` heads that first group.
  */
 export function likeGroups(
   groups: readonly CopyGroup[],
