@@ -407,6 +407,12 @@ const checkField = (check: CheckView | undefined) => (check ? { check } : {})
 /** A take's picture, relative to the project root. */
 const pictureOf = (id: string, n: number) => `${IMAGE_TAKES_DIR}/${id}/${n}.png`
 
+/**
+ * A take whose picture has borders of a copy, or comes from one that has: borders are part of it,
+ * so it is noted as having nothing to cut and they are never taken for worn edges.
+ */
+const KEPT_BORDERS = { bordered: true, trim: null } as const
+
 /** The answer to asking for a model whose weights are not on this computer. */
 const notHere = (model: ImageModelId): { ok: false; message: string } => ({
   ok: false,
@@ -1873,6 +1879,7 @@ export function createImageTakes({
             height: size.height,
             madeFrom: source,
             seen: false,
+            ...(from?.bordered && KEPT_BORDERS),
             fineTunedFrom: {
               take: made.from,
               words: made.words,
@@ -1942,9 +1949,7 @@ export function createImageTakes({
             madeFrom: found.row.madeFrom,
             seen: false,
             copiedFrom: { image: sourceId, title, take: from },
-            // Borders are part of the take: noted as nothing to cut, so they are never taken for
-            // worn edges.
-            ...(bordered && { trim: null }),
+            ...((bordered || origin?.bordered) && KEPT_BORDERS),
           },
         ]
         return { ok: true as const, n }

@@ -2367,25 +2367,42 @@ describe('copying another image', () => {
     expect(pixel(closer, 159, 99)).toEqual([200, 0, 0])
   })
 
-  it('shows the whole picture with borders that are never cut off as worn edges', async () => {
-    const { takes, file, settled, read, root } = await withHallChosen()
+  it('shows the whole picture with borders of the colour asked for', async () => {
+    const { takes, file, settled, root } = await withHallChosen()
     paintHall(root, 640)
     expect(
       await takes.copyFrom(file, 'inn', 'hall', { ...START_FIT, way: 'whole', colour: '#ffffff' }),
     ).toEqual({ ok: true, n: 1 })
-    const view = await settled('inn')
+    await settled('inn')
     const whole = pictureAt(root, 'inn', 1)
     expect([whole.width, whole.height]).toEqual([640, 400])
     expect(pixel(whole, 0, 0)).toEqual([255, 255, 255])
     expect(pixel(whole, 0, 100)).toEqual([200, 0, 0])
-    expect(boardOf(read, 'inn').takes[0]).toMatchObject({ width: 640, height: 400, trim: null })
+  })
+
+  it('never cuts thin borders off as worn edges, in the copy or a take made from it', async () => {
+    const { takes, file, settled, read, root } = await withHallChosen()
+    // 350 × 200 into 320 × 200: borders thin enough to be taken for a worn rim.
+    paintHall(root, 350)
+    const fit = { ...START_FIT, way: 'whole' as const, colour: '#ffffff' }
+    await takes.copyFrom(file, 'inn', 'hall', fit)
+    await settled('inn')
+    // The same bytes again, from another image that copies the bordered copy.
+    await takes.choose(file, 'inn', 1)
+    await takes.copyFrom(file, 'hall', 'inn')
+    // And a fine-tune of the bordered take.
+    const png = readFileSync(join(root, 'content-studio/cache/image-takes/inn/1.png'))
+    const made = { png: new Uint8Array(png), model: 'm', seed: 9, words: 'Add a cat' }
+    expect(await takes.addTake(file, 'inn', { ...made, from: 1 })).toEqual({ ok: true, n: 2 })
+    takes.release(file, 'inn', 2)
+    await takes.choose(file, 'inn', 2)
+    const view = await settled('inn')
     if (!view || !('ok' in view) || !view.ok) throw new Error('view')
-    expect(view.takes[0]!.edges).toBeUndefined()
-    const game = decodePng(
-      new Uint8Array(readFileSync(join(root, 'content-studio/cache/image-takes/inn/1.game.png'))),
-    )
-    // Brought to the look (black only), the borders are still there to be seen.
-    expect([game.width, game.height]).toEqual([320, 200])
+    expect(view.takes.map((t) => t.edges)).toEqual([undefined, undefined])
+    const kept = { bordered: true, trim: null }
+    expect(boardOf(read, 'inn').takes[0]).toMatchObject(kept)
+    expect(boardOf(read, 'inn').takes[1]).toMatchObject(kept)
+    expect(boardOf(read, 'hall').takes.at(-1)).toMatchObject(kept)
   })
 
   it('stretches the picture to this shape', async () => {

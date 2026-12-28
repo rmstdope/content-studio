@@ -2471,6 +2471,26 @@ describe('copying another image', () => {
     expect(document.activeElement?.textContent).toContain('Take 4')
   })
 
+  it('sends the fit chosen in the window with the copy', async () => {
+    const s = await show(view({ takes: [take(1)] }), {}, undefined, { ok: true, n: 2 }, groups)
+    await s.click(s.button('Copy another image…'))
+    await act(async () => {
+      document.body.querySelector<HTMLElement>('[role="option"]')!.click()
+    })
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 5)))
+    const press = (name: string) =>
+      act(async () => {
+        ;[...document.body.querySelectorAll('button')].find((b) => b.textContent === name)!.click()
+      })
+    await press('Stretch')
+    await press('Copy as a take')
+    await act(async () => {})
+    expect(s.calls.find((c) => c.url.endsWith('/copy'))!.body).toEqual({
+      from: 'lantern',
+      way: 'stretch',
+    })
+  })
+
   it('while copying, reads "Copying…" with the button off and says which picture', async () => {
     const s = await show(view({ takes: [take(1)] }), {}, undefined, { ok: true, n: 2 }, groups)
     globalThis.fetch = (() => new Promise(() => {})) as unknown as typeof fetch

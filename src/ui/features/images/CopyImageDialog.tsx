@@ -39,17 +39,19 @@ export function CopyImageDialog({
   onCopy: (source: CopySource, fit: CopyFit) => void
   onClose: () => void
 }) {
-  const [picked, setPicked] = useState<CopySource | null>(null)
+  const [pickedId, setPickedId] = useState<string | null>(null)
   const [fit, setFit] = useState(START_FIT)
   // The pick as it is now, for a double click, whose handler may be older than its first click.
   const last = useRef<string | null>(null)
+  // The picked image as the list has it now, so a take chosen on it meanwhile is measured anew.
+  const picked = groups.flatMap((g) => g.images).find((i) => i.id === pickedId) ?? null
   const measure = useTakeMeasure(picked)
   const gone = picked !== null && measure.data === null
 
   function pick(source: CopySource | null) {
     if ((source?.id ?? null) === last.current) return
     last.current = source?.id ?? null
-    setPicked(source)
+    setPickedId(last.current)
     setFit(startOf)
   }
 

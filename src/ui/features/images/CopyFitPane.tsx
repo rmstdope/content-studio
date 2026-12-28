@@ -87,7 +87,8 @@ export function CopyFitPane({
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (!cropping) return
+    // With a modifier the keys are the browser's own (its zoom above all).
+    if (!cropping || event.metaKey || event.ctrlKey || event.altKey) return
     const arrow = ARROWS[event.key]
     const step = event.shiftKey ? BIG_STEP : STEP
     if (arrow) move(arrow[0] * step, arrow[1] * step)

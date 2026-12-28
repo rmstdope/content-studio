@@ -15,8 +15,10 @@ const { CopyImageDialog } = await import('./CopyImageDialog')
 
 /** What the studio answers for a picture's measure, by image; `null` is a missing picture. */
 const measures = new Map<string, { width: number; height: number; edge: string } | null>()
+const asked: string[] = []
 const realFetch = globalThis.fetch
 globalThis.fetch = (async (url: string) => {
+  asked.push(url)
   const id = /images\/([^/]+)\/takes/.exec(url)![1]!
   const measured = measures.has(id)
     ? measures.get(id)
@@ -64,27 +66,30 @@ async function open(list: CopyGroup[] = groups, size = { width: 100, height: 100
   const heard: string[] = []
   const listen = (e: KeyboardEvent) => heard.push(e.key)
   document.addEventListener('keydown', listen)
-  await act(async () => {
-    root.render(
-      createElement(
-        QueryClientProvider,
-        { client: new QueryClient() },
-        createElement(CopyImageDialog, {
-          title: 'Lit lantern',
-          size,
-          groups: list,
-          onCopy: (s: CopySource, fit: CopyFit) => (copied.push(s), fits.push(fit)),
-          onClose: () => closed++,
-        }),
-      ),
-    )
-  })
+  const client = new QueryClient()
+  const render = (list: CopyGroup[]) =>
+    act(async () => {
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(CopyImageDialog, {
+            title: 'Lit lantern',
+            size,
+            groups: list,
+            onCopy: (s: CopySource, fit: CopyFit) => (copied.push(s), fits.push(fit)),
+            onClose: () => closed++,
+          }),
+        ),
+      )
+    })
+  await render(list)
   cleanups.push(() => {
     document.removeEventListener('keydown', listen)
     act(() => root.unmount())
     host.remove()
   })
-  return { copied, fits, closed: () => closed, heard }
+  return { copied, fits, closed: () => closed, heard, rerender: render }
 }
 const q = (sel: string) => document.body.querySelector<HTMLElement>(sel)
 const all = (sel: string) => [...document.body.querySelectorAll<HTMLElement>(sel)]
@@ -310,6 +315,9 @@ describe('how the picked picture will look', () => {
     expect(ctl()).toContain('1.2 ×')
     await press(stage(), '-')
     expect(ctl()).toContain('1.1 ×')
+    await press(stage(), '+', { metaKey: true })
+    await press(stage(), '-', { ctrlKey: true })
+    expect(ctl()).toContain('1.1 ×')
     await click(copyButton())
     expect(fits[0]!.way).toBe('crop')
     expect(fits[0]!.closer).toBe(1.1)
@@ -435,5 +443,27 @@ describe('how the picked picture will look', () => {
     expect(q('.copy-ways')).not.toBeNull()
     await click(copyButton())
     expect(copied.map((c) => c.id)).toEqual(['lantern'])
+  })
+
+  it('copies with the fit shown on a double click or Enter on the picked picture', async () => {
+    const { fits } = await open()
+    await pick('Lantern')
+    await click(way('Stretch'))
+    const cell = all('[role="option"]')[0]!
+    await act(async () => {
+      cell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+    })
+    cell.focus()
+    await press(cell, 'Enter')
+    expect(fits.map((f) => f.way)).toEqual(['stretch', 'stretch'])
+  })
+
+  it('reads the picked image’s take anew when the take chosen on it changes', async () => {
+    const { rerender } = await open()
+    await pick('Lantern')
+    await rerender([{ ...groups[0]!, images: [src('lantern', 'Lantern', 5)] }])
+    await settle()
+    expect(q('.copy-in img')!.getAttribute('src')).toBe('/api/images/lantern/takes/5')
+    expect(asked).toContain('/api/images/lantern/takes/5/measure')
   })
 })
