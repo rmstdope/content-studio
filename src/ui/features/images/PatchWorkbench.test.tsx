@@ -3175,6 +3175,25 @@ describe('a patch take dropped with D leaves the page at once (as-6lvp)', () => 
     expect(text(host)).toContain('That take is not on the board.')
   })
 
+  it('says why under the strip it comes back to, not above the picture (as-je02)', async () => {
+    const { host, held } = await opened()
+    await key(document.body, 'd')
+    await held[0]!.answer(409, { ok: false, message: 'That take is not on the board.' })
+    const line = host.querySelector('.patch-takes + .drop-failed')!
+    expect(text(line)).toBe('That take is not on the board.')
+    expect(line.getAttribute('role')).toBe('alert')
+    expect(text(host.querySelector('.patch-band')!)).not.toContain('not on the board')
+  })
+
+  it('says under the strip that the request failed (as-je02)', async () => {
+    const { host, held } = await opened()
+    await key(document.body, 'd')
+    await held[0]!.answer(500, { error: { file: 'board.json', cause: 'permission denied' } })
+    expect(text(host.querySelector('.patch-takes + .drop-failed')!)).toContain(
+      'board.json: permission denied',
+    )
+  })
+
   it('comes back with the file and the reason when the studio could not write', async () => {
     const { host, held } = await opened()
     await key(document.body, 'd')

@@ -6,6 +6,7 @@ import { paintedEarlierOf } from '../../../core/imagePatches'
 import { usedEarlierButton, usedEarlierSentence } from '../../remakeText'
 import { WholeMarkLink } from './WholeMarkLink'
 import { useDropAtOnce } from './useDropAtOnce'
+import { DropFailedLine } from './DropFailedLine'
 import { useWorkbenchMark } from './useWorkbenchMark'
 import { useJobOpen } from './ImageJobTabs'
 import { FitPicture } from './FitPicture'
@@ -565,17 +566,10 @@ export function FineTunePanel({
           ? WAIT_FOR_CHANGE
           : null
   // Why a use failed is on the line under the tabs; here only what that line does not say.
+  // Why a drop failed stands under the strip the fine-tune comes back to (as-je02).
   const problem =
-    refusal(make.data) ??
-    dropping.failure?.problem ??
-    (view.useFailed ? null : refusal(use.data)) ??
-    refusal(choose.data)
-  const error =
-    make.error ??
-    dropping.failure?.error ??
-    (view.useFailed ? null : use.error) ??
-    stop.error ??
-    choose.error
+    refusal(make.data) ?? (view.useFailed ? null : refusal(use.data)) ?? refusal(choose.data)
+  const error = make.error ?? (view.useFailed ? null : use.error) ?? stop.error ?? choose.error
   const items = [
     ...tunes.map((t) => ({
       n: t.n,
@@ -1202,6 +1196,7 @@ export function FineTunePanel({
             </div>
           )}
         </div>
+        <DropFailedLine failure={dropping.failure} />
       </div>
       {fullScreen(look, stepTune)}
     </section>
