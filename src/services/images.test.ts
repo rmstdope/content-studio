@@ -44,6 +44,22 @@ describe('mfluxArguments', () => {
     )
   })
 
+  it("caps mflux's cache on klein's takes, new and edit, so other apps keep their memory", () => {
+    const cap = ['--mlx-cache-limit-gb', '4']
+    expect(mfluxArguments(request, '/tmp/x.png').args.join(' ')).toContain(cap.join(' '))
+    const edit = mfluxArguments({ ...request, editing: '/repo/25.png' }, '/tmp/x.png')
+    expect(edit.args.join(' ')).toContain(cap.join(' '))
+  })
+
+  it('caps no other model, where it frees little and can cost time', () => {
+    const others = [
+      mfluxArguments({ ...request, model: 'z-image-turbo' }, '/tmp/x.png'),
+      mfluxArguments({ ...request, model: 'qwen-image' }, '/tmp/x.png'),
+      mfluxArguments({ ...request, model: 'qwen-edit', editing: '/repo/25.png' }, '/tmp/x.png'),
+    ]
+    for (const { args } of others) expect(args).not.toContain('--mlx-cache-limit-gb')
+  })
+
   it('runs Qwen-Image through mflux-generate-qwen with its repository as the model, quantizing and steps', () => {
     const model = imageModel('qwen-image')
     const args = mfluxArguments({ ...request, model: 'qwen-image' }, '/tmp/x.png')
@@ -80,6 +96,7 @@ describe('mfluxArguments of an edit', () => {
     expect(edit.program).toBe('mflux-generate-flux2-edit')
     expect(edit.args).toEqual([
       '--model', 'flux2-klein-4b',
+      '--mlx-cache-limit-gb', '4',
       '--image-paths', '/repo/25.png',
       '--prompt', 'a room',
       '--width', '1024',

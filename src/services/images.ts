@@ -144,6 +144,11 @@ export interface MfluxCommand {
   out: string
 }
 
+/** The argument that caps what MLX keeps cached for a model that has a cap; none for the others. */
+function cacheLimit({ cacheLimitGb }: { cacheLimitGb?: number }): string[] {
+  return cacheLimitGb ? ['--mlx-cache-limit-gb', String(cacheLimitGb)] : []
+}
+
 /** The command and arguments of mflux for a take written to `out`; steps are the model's own. */
 export function mfluxArguments(request: ImageRequest, out: string): MfluxCommand {
   if (request.editing && isEditModel(request.model)) {
@@ -156,6 +161,7 @@ export function mfluxArguments(request: ImageRequest, out: string): MfluxCommand
         ...(edit.quantize ? ['--quantize', String(edit.quantize)] : []),
         ...(edit.steps ? ['--steps', String(edit.steps)] : []),
         ...(edit.guidance ? ['--guidance', String(edit.guidance)] : []),
+        ...cacheLimit(edit),
         '--image-paths', request.editing, ...(request.like ? [request.like] : []),
         '--prompt', request.prompt,
         '--width', String(request.width),
@@ -174,6 +180,7 @@ export function mfluxArguments(request: ImageRequest, out: string): MfluxCommand
       ...(!request.editing && model.base ? ['--base-model', model.base] : []),
       ...(!request.editing && model.quantize ? ['--quantize', String(model.quantize)] : []),
       ...(!request.editing && model.steps ? ['--steps', String(model.steps)] : []),
+      ...cacheLimit(model),
       ...(request.editing ? ['--image-paths', request.editing] : []),
       '--prompt', request.prompt,
       '--width', String(request.width),

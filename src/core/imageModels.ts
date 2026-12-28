@@ -31,6 +31,8 @@ export interface ImageModel {
   /** Quantization bits and steps, when the model needs them to fit a 48 GB Mac and to do the job. */
   quantize?: number
   steps?: number
+  /** The most memory MLX may keep cached for this model, in GB (mflux's `--mlx-cache-limit-gb`). */
+  cacheLimitGb?: number
 }
 
 /** The image models, by id. */
@@ -44,6 +46,8 @@ export const IMAGE_MODELS: Record<ImageModelId, ImageModel> = {
     gigabytes: 15,
     mflux: 'flux2-klein-4b',
     command: 'mflux-generate-flux2',
+    // Without it a take peaks near 39 GB of a 48 GB Mac, mostly cache; with it near 25 GB.
+    cacheLimitGb: 4,
   },
   'z-image-turbo': {
     id: 'z-image-turbo',
@@ -109,6 +113,8 @@ export interface EditModel {
   steps?: number
   /** How closely the edit follows the words, when the model's advice differs from mflux's default. */
   guidance?: number
+  /** The most memory MLX may keep cached for this model, in GB (mflux's `--mlx-cache-limit-gb`). */
+  cacheLimitGb?: number
 }
 
 /** The edit models, by id. */
@@ -141,6 +147,7 @@ export const EDIT_MODELS: Record<EditModelId, EditModel> = {
     gigabytes: IMAGE_MODELS.klein.gigabytes,
     mflux: IMAGE_MODELS.klein.mflux,
     command: IMAGE_EDIT_COMMAND,
+    cacheLimitGb: IMAGE_MODELS.klein.cacheLimitGb,
   },
 }
 
