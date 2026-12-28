@@ -1,15 +1,16 @@
 /** A failed action says the folder or file and why, never a status code (as-xiai). */
 import { afterAll, describe, expect, it, spyOn } from 'bun:test'
-import { chmodSync, cpSync, mkdirSync } from 'node:fs'
+import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { startServer } from '../server/index'
 import { tempDir } from '../../test/tempDirs'
+import { copySample } from '../../test/sample'
 import { fetchStudio } from './api/core'
 import { notStartedLine } from './api/batchHooks'
 import { ActionFailed, orStudioStopped, unlessStopped } from './studioStopped'
 
 const root = tempDir()
-cpSync(join(import.meta.dir, '../../test/fixtures/sample'), root, { recursive: true })
+copySample(root)
 const server = startServer({
   projectFile: join(root, 'content-studio.json'),
   port: 0,
