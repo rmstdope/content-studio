@@ -522,7 +522,8 @@ describe('refreshing an act’s images', () => {
       expect(await refreshDialog(join(root, 'content-studio.json'), 'act1')).toMatchObject({
         ok: false,
         reason: 'areas',
-        detail: 'The images manifest could not be read. Fix it, then Refresh from the game again.',
+        detail:
+          'The images manifest could not be read. web/images/manifest.json: permission denied. Fix it, then Refresh from the game again.',
       })
     } finally {
       chmodSync(dir, 0o755)
