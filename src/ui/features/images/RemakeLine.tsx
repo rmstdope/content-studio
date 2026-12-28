@@ -9,6 +9,7 @@ import {
   remakeCovered,
   tieOf,
   type ImagePatchesView,
+  MAX_PATCH_TAKES_AT_ONCE,
 } from '../../../core/imagePatches'
 import type { ImageRow, PatchRow } from '../../../core/images'
 import type { PatchArea } from '../../../core/imagePatches'

@@ -751,7 +751,7 @@ describe('the image patch routes', () => {
   })
 
   it('refuses a bad body, and answers 404 for an image or patch the game does not list', async () => {
-    expect((await send('POST', '/door/takes', { count: 9, area })).status).toBe(400)
+    expect((await send('POST', '/door/takes', { count: 11, area })).status).toBe(400)
     expect((await send('POST', '/door/choose', { n: 'x' })).status).toBe(400)
     expect((await send('POST', '/ghost/takes', { count: 1, area })).status).toBe(404)
     expect((await fetch(new URL('/api/images/nope/patches', studio.url))).status).toBe(404)

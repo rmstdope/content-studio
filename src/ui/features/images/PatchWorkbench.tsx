@@ -84,9 +84,6 @@ import { failureLine, progressOf } from '../../musicTakesText'
 import { imageTimeLeftText } from '../../imageTakesText'
 import { closeUp, closeUpBox, closeUpLayer } from '../../patchCloseUp'
 
-/** How many takes one press can make. */
-const MAX_AT_ONCE = 4
-
 /** The keys a patch hears when focus is inside it. */
 const PATCH_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'c', 'd', 's'])
 
