@@ -586,10 +586,13 @@ describe('the patch board and what is asked of it', () => {
     expect(PatchBoardSchema.parse({})).toEqual({ next: 1, takes: [], chosen: {}, inGame: {} })
   })
 
-  it('asks for one to four new takes of an area, or a failed take again', () => {
+  it('asks for one to ten new takes of an area, or a failed take again', () => {
     const area = { x: 0, y: 0, width: 20, height: 20 }
     expect(MakePatchTakesBody.safeParse({ count: 2, area }).success).toBe(true)
-    expect(MakePatchTakesBody.safeParse({ count: 5, area }).success).toBe(false)
+    expect(MakePatchTakesBody.safeParse({ count: 10, area }).success).toBe(true)
+    expect(MakePatchTakesBody.safeParse({ count: 11, area }).success).toBe(false)
+    expect(RemakePatchesBody.safeParse({ count: 10, marks: {} }).success).toBe(true)
+    expect(RemakePatchesBody.safeParse({ count: 11, marks: {} }).success).toBe(false)
     expect(MakePatchTakesBody.safeParse({ count: 0, area }).success).toBe(false)
     expect(MakePatchTakesBody.safeParse({ retry: 4 }).success).toBe(true)
     expect(MakePatchTakesBody.safeParse({ count: 2, area, model: 'qwen-edit' }).success).toBe(true)

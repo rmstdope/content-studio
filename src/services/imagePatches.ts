@@ -127,7 +127,7 @@ export interface ImagePatches {
     patch: string,
   ): Promise<{ ok: true; stopped: number } | ProjectFailure | null>
   /**
-   * Queues takes (1 to 4 each) for every patch that needs making again and has none on the take in
+   * Queues takes (1 to 10 each) for every patch that needs making again and has none on the take in
    * the game, each from the person's mark, its named area's place or the area it was chosen with.
    */
   remake(

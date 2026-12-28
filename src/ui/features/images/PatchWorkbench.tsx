@@ -25,6 +25,7 @@ import {
   type PatchMakingView,
   type PatchTakeView,
   type PatchWorkView,
+  MAX_PATCH_TAKES_AT_ONCE,
 } from '../../../core/imagePatches'
 import { isJpegPicture, type ImageRow } from '../../../core/images'
 import { EDIT_SETUP_LINE, editModel, type EditModelId } from '../../../core/imageModels'
@@ -82,9 +83,6 @@ import { GameWait } from './GameLook'
 import { failureLine, progressOf } from '../../musicTakesText'
 import { imageTimeLeftText } from '../../imageTakesText'
 import { closeUp, closeUpBox, closeUpLayer } from '../../patchCloseUp'
-
-/** How many takes one press can make. */
-const MAX_AT_ONCE = 4
 
 /** The keys a patch hears when focus is inside it. */
 const PATCH_KEYS = new Set(['ArrowLeft', 'ArrowRight', 'c', 'd', 's'])
@@ -890,7 +888,7 @@ export function PatchWorkbench({
               {...off(menuWhy)}
               onChange={(event) => setCount(Number(event.target.value))}
             >
-              {Array.from({ length: MAX_AT_ONCE }, (_, i) => i + 1).map((n) => (
+              {Array.from({ length: MAX_PATCH_TAKES_AT_ONCE }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
                   {takeCountText(n)}
                 </option>

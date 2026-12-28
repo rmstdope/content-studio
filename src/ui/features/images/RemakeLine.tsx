@@ -9,6 +9,7 @@ import {
   remakeCovered,
   tieOf,
   type ImagePatchesView,
+  MAX_PATCH_TAKES_AT_ONCE,
 } from '../../../core/imagePatches'
 import type { ImageRow, PatchRow } from '../../../core/images'
 import type { PatchArea } from '../../../core/imagePatches'
@@ -52,7 +53,7 @@ function StoppedLine({ error }: { error: Error | null }) {
 
 /**
  * The line under "Patches the game asks for": one press that remakes every patch marked "Make
- * again" that has no takes on the take in the game (1 to 4 each), the progress of that press with
+ * again" that has no takes on the take in the game (1 to 10 each), the progress of that press with
  * Stop, then its summary until Close. Nothing is chosen by it and nothing reaches the game.
  */
 export function RemakeLine({
@@ -320,7 +321,7 @@ export function RemakeLine({
           {...off(put)}
           onChange={(event) => setCount(Number(event.target.value))}
         >
-          {[1, 2, 3, 4].map((n) => (
+          {Array.from({ length: MAX_PATCH_TAKES_AT_ONCE }, (_, i) => i + 1).map((n) => (
             <option key={n} value={n}>
               {n} {n === 1 ? 'take' : 'takes'} each
             </option>

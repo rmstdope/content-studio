@@ -95,10 +95,13 @@ export const PatchBoardSchema = z.strictObject({
 /** A patch's board. */
 export type PatchBoard = z.infer<typeof PatchBoardSchema>
 
-/** The body of asking for takes of a patch: this many new ones (1 to 4) of an area, or a failed take again. */
+/** How many takes of one patch one press can make. */
+export const MAX_PATCH_TAKES_AT_ONCE = 10
+
+/** The body of asking for takes of a patch: this many new ones (1 to 10) of an area, or a failed take again. */
 export const MakePatchTakesBody = z.union([
   z.strictObject({
-    count: z.number().int().min(1).max(4),
+    count: z.number().int().min(1).max(MAX_PATCH_TAKES_AT_ONCE),
     area: PatchAreaSchema,
     /** The edit model for the new takes; klein when left out. */
     model: z.enum(EDIT_MODEL_IDS).optional(),
@@ -269,7 +272,7 @@ export interface RemakeView {
 
 /** The body of the press: how many takes of each patch, and the marks the person drew (by patch id). */
 export const RemakePatchesBody = z.strictObject({
-  count: z.number().int().min(1).max(4),
+  count: z.number().int().min(1).max(MAX_PATCH_TAKES_AT_ONCE),
   marks: z.record(z.string(), PatchAreaSchema),
   /** The edit model for every take of the press; klein when left out. */
   model: z.enum(EDIT_MODEL_IDS).optional(),

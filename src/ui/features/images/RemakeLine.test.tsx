@@ -370,7 +370,10 @@ describe('the Remake patches line', () => {
     const options = [
       ...host.querySelectorAll('select[aria-label="Takes of each patch"] option'),
     ].map((o) => text(o))
-    expect(options).toEqual(['1 take each', '2 takes each', '3 takes each', '4 takes each'])
+    expect(options).toEqual([
+      '1 take each',
+      ...Array.from({ length: 9 }, (_, i) => `${i + 2} takes each`),
+    ])
     expect(
       (host.querySelector('select[aria-label="Takes of each patch"]') as HTMLSelectElement).value,
     ).toBe('2')
@@ -409,13 +412,13 @@ describe('the Remake patches line', () => {
         'select[aria-label="Takes of each patch"]',
       ) as HTMLSelectElement
       const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!
-      set.call(select, '3')
+      set.call(select, '10')
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await act(async () => button(host, 'Remake patches on this take').click())
     expect(sent[0]).toEqual({
       path: '/api/images/inn/patches/remake',
-      body: { count: 3, marks: {}, model: 'klein' },
+      body: { count: 10, marks: {}, model: 'klein' },
     })
   })
 
