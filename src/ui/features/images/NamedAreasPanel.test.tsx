@@ -121,9 +121,9 @@ interface Options {
 }
 
 /** The studio's answer to a read of a folder it may not enter. */
-const refused = () =>
+const refused = (folder: 'takes' | 'patches') =>
   Response.json(
-    { error: { cause: 'permission denied', file: 'content-studio/cache/image-takes' } },
+    { error: { cause: 'permission denied', file: `content-studio/cache/image-${folder}` } },
     { status: 500 },
   )
 
@@ -153,7 +153,7 @@ async function render(areas: AreaRow[], options: Options = {}) {
       return Response.json(saved.body, { status: saved.status })
     }
     const read = url.endsWith('/takes') ? 'takes' : 'patches'
-    if (served.unread.includes(read)) return refused()
+    if (served.unread.includes(read)) return refused(read)
     if (url.endsWith('/takes')) {
       if (options.takesPending) return new Promise<Response>(() => {})
       const n = options.chosenTake ?? 2
@@ -1863,7 +1863,9 @@ describe('pictures there is no permission to read (as-7ddx)', () => {
   for (const unread of [['takes', 'patches'], ['takes'], ['patches']] as const) {
     it(`names the folder and why, with no empty picture, when ${unread.join(' and ')} fail`, async () => {
       const { host } = await render([door], { chosenTake: 2, unread: [...unread] })
-      expect(said(host)).toBe(why)
+      // The patches are read first, so theirs is the folder named when both fail.
+      const folder = (unread as readonly string[]).includes('patches') ? 'patches' : 'takes'
+      expect(said(host)).toBe(why.replace('image-takes', `image-${folder}`))
       expect(host.querySelector('.named-area-stage')).toBeNull()
       expect(host.textContent).not.toContain('Un-choose')
     })
@@ -1881,7 +1883,7 @@ describe('pictures there is no permission to read (as-7ddx)', () => {
       host.querySelector('img.named-area-take')!.dispatchEvent(new Event('error'))
     })
     await settle()
-    expect(said(host)).toBe(why)
+    expect(said(host)).toBe(why.replace('image-takes', 'image-patches'))
     expect(host.textContent).not.toContain('Un-choose')
 
     // Readable again, the picture is asked for again.
@@ -1890,6 +1892,31 @@ describe('pictures there is no permission to read (as-7ddx)', () => {
     await settle()
     expect(host.querySelector('.read-failed')).toBeNull()
     expect(host.querySelector('.game-wait')).toBeNull()
+    expect(host.querySelector('img.named-area-take')).not.toBeNull()
+  })
+
+  it('reads again when a picture fails to load, to say why at once', async () => {
+    const { host, served } = await render([door], { chosenTake: 2 })
+    served.unread = ['takes', 'patches']
+    await act(async () => {
+      host.querySelector('img.named-area-take')!.dispatchEvent(new Event('error'))
+    })
+    await settle()
+    expect(said(host)).toStartWith('The takes could not be read')
+    expect(host.textContent).not.toContain('Un-choose')
+  })
+
+  it('keeps the model’s picture that is showing when only the game’s is lost', async () => {
+    const { host, served, client } = await render([door], { chosenTake: 2 })
+    await act(async () => {
+      host.querySelector('img.named-area-take')!.dispatchEvent(new Event('error'))
+    })
+    await settle()
+    await act(async () => host.querySelector<HTMLInputElement>('[data-game-box]')!.click())
+    served.unread = ['takes', 'patches']
+    await act(async () => void (await client.invalidateQueries()))
+    await settle()
+    expect(said(host)).toStartWith('The takes could not be read again')
     expect(host.querySelector('img.named-area-take')).not.toBeNull()
   })
 })

@@ -148,7 +148,7 @@ async function render(options: Options = {}) {
     const read = url.endsWith('/takes') ? 'takes' : 'patches'
     if (served.unread.includes(read)) {
       return Response.json(
-        { error: { cause: 'permission denied', file: 'content-studio/cache/image-takes' } },
+        { error: { cause: 'permission denied', file: `content-studio/cache/image-${read}` } },
         { status: 500 },
       )
     }
@@ -4293,10 +4293,12 @@ describe('pictures there is no permission to read (as-7ddx)', () => {
     'The takes could not be readcontent-studio/cache/image-takes: permission denied' +
     'The studio reads it again when you come back to this window.'
 
-  for (const unread of [['takes', 'patches'], ['takes'], ['patches']] as const) {
+  for (const unread of [['takes', 'patches'], ['takes']] as const) {
     it(`names the folder and why when ${unread.join(' and ')} fail`, async () => {
       const { host } = await render({ unread: [...unread] })
-      expect(said(host)).toBe(why)
+      // The patches are read first, so theirs is the folder named when both fail.
+      const folder = (unread as readonly string[]).includes('patches') ? 'patches' : 'takes'
+      expect(said(host)).toBe(why.replace('image-takes', `image-${folder}`))
       expect(host.querySelector('.movement-pic')).toBeNull()
       expect(host.textContent).not.toContain('Un-choose')
     })
@@ -4312,7 +4314,7 @@ describe('pictures there is no permission to read (as-7ddx)', () => {
       host.querySelector('img.movement-pic')!.dispatchEvent(new Event('error'))
     })
     await settle()
-    expect(said(host)).toBe(why)
+    expect(said(host)).toBe(why.replace('image-takes', 'image-patches'))
     expect(host.textContent).not.toContain('Un-choose')
 
     // Readable again, the picture is asked for again.
@@ -4332,5 +4334,48 @@ describe('pictures there is no permission to read (as-7ddx)', () => {
     })
     expect(said(host)).toBeUndefined()
     expect(host.querySelector('.movement-pic')).not.toBeNull()
+  })
+
+  for (const chosenTake of [3, null]) {
+    it(`keeps the tab when only the patches cannot be read (take ${chosenTake})`, async () => {
+      const { host } = await render({
+        chosenTake,
+        gameFile: { file: 'art/inn.png', exists: true },
+        unread: ['patches'],
+      })
+      expect(said(host)).toContain('content-studio/cache/image-patches: permission denied')
+      expect(host.querySelector('.movement-pic')).not.toBeNull()
+    })
+  }
+
+  it('says why, not to un-choose a patch, and asks for its picture again after', async () => {
+    const { host, served, client } = await render({
+      patches: [{ id: 'stall', title: 'Market stall', take: 1 }],
+    })
+    await click(switchFor(host, 'Market stall'))
+    served.unread = ['patches']
+    await act(async () => {
+      host.querySelector('img[src*="/patches/"]')!.dispatchEvent(new Event('error'))
+    })
+    await settle()
+    expect(said(host)).toContain('image-patches: permission denied')
+    expect(host.textContent).not.toContain('Un-choose')
+    served.unread = []
+    await act(async () => void (await client.invalidateQueries()))
+    await settle()
+    expect(said(host)).toBeUndefined()
+    expect(host.querySelector('img[src*="/patches/"]')).not.toBeNull()
+    expect(host.querySelector('.game-gap')).toBeNull()
+  })
+
+  it('reads again when a picture fails to load, to say why at once', async () => {
+    const { host, served } = await render()
+    served.unread = ['takes', 'patches']
+    await act(async () => {
+      host.querySelector('img.movement-pic')!.dispatchEvent(new Event('error'))
+    })
+    await settle()
+    expect(said(host)).toStartWith('The takes could not be read')
+    expect(host.textContent).not.toContain('Un-choose')
   })
 })

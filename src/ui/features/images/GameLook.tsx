@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ImageRow } from '../../../core/images'
+import { useQueryClient } from '@tanstack/react-query'
 import { useImagePatches, useImageTakes } from '../../api'
 import { ReadFailed } from '../../api/core'
-import { ReadFailedBox, useFirstReadError } from '../../components/ReadFailedNotice'
+import { ReadFailedBox, useFirstReadError, useReadError } from '../../components/ReadFailedNotice'
 import { gameState, gameWords, patchGapText, type GameGap, type GameState } from '../../gameLook'
 import { handFocusOn } from './handFocusOn'
 
@@ -16,15 +17,16 @@ const NOTHING: ReadonlySet<string> = new Set()
 export function useGameLook(row: ImageRow, n: number | null) {
   const [game, setGame] = useState(true)
   const { data: takesView, isError: takesFailed } = useImageTakes(row.id)
-  const patchView = useImagePatches(row.id).data
+  const { data: patchView, isError: patchesFailed } = useImagePatches(row.id)
+  const client = useQueryClient()
   // Pictures that failed to load, forgotten when another take is chosen, when they are asked again.
   const [failed, setFailed] = useState({ take: n, epoch: 0, srcs: NOTHING })
   if (failed.take !== n) setFailed({ take: n, epoch: failed.epoch + 1, srcs: NOTHING })
-  // And once the takes can be read again: what kept them from being read kept the pictures too.
-  useEffect(() => {
-    if (takesFailed) return
+  // And once a read works again: what kept it from being read kept its pictures too.
+  const forget = () =>
     setFailed((now) => (now.srcs.size ? { ...now, epoch: now.epoch + 1, srcs: NOTHING } : now))
-  }, [takesFailed])
+  useReadAgain(takesFailed, forget)
+  useReadAgain(patchesFailed, forget)
 
   const takes = takesView && 'takes' in takesView ? takesView : null
   const patches = patchView && 'patches' in patchView ? patchView : null
@@ -55,12 +57,20 @@ export function useGameLook(row: ImageRow, n: number | null) {
     const work = patches?.patches.find((p) => p.id === id)
     const m = work?.chosen.known ? work.chosen.take : null
     if (!patches || m === null) return null
-    return gameState(
+    const state = gameState(
       `${base}/patches/${encodeURIComponent(id)}/takes/${m}`,
       m,
       work!.takes.find((t) => t.n === m),
       { ...opts, lookKey: patches.lookKey, lookError: null, row: null },
     )
+    // While the patches cannot be read, that is why, and the box says it.
+    return state.kind === 'lost' && patchesFailed ? null : state
+  }
+
+  /** Reads the takes and patches again: what kept a picture from loading may keep them too. */
+  const reread = () => {
+    void client.invalidateQueries({ queryKey: ['image-takes', row.id] })
+    void client.invalidateQueries({ queryKey: ['image-patches', row.id] })
   }
 
   return {
@@ -71,28 +81,44 @@ export function useGameLook(row: ImageRow, n: number | null) {
     take,
     patch,
     /** A game picture failed to load. */
-    unreadable: (src: string) =>
-      setFailed((now) => ({ ...now, srcs: new Set([...now.srcs, src]) })),
+    unreadable: (src: string) => {
+      setFailed((now) => ({ ...now, srcs: new Set([...now.srcs, src]) }))
+      reread()
+    },
+    reread,
   }
 }
 
 const NOT_ASKED = { data: undefined, error: null, isFetching: false }
 
+/** Calls `again` when a read that had `failed` works again, so that what it kept is asked anew. */
+export function useReadAgain(failed: boolean, again: () => void) {
+  useEffect(() => {
+    if (!failed) again()
+  }, [failed])
+}
+
 /**
- * Why a read that a tab's picture of image `id` comes from failed, or null. The takes count only
- * with a chosen take (`chosen`): without one the tab shows nothing of them.
+ * Why the reads that a tab's picture of image `id` comes from failed: `all` of them, and the
+ * `takes` alone; null when they did not. The takes count only with a chosen take (`chosen`):
+ * without one the tab shows nothing of them.
  */
 export function usePicturesUnread(id: string, chosen: boolean) {
   const patches = useImagePatches(id)
   const takes = useImageTakes(id)
-  return useFirstReadError(patches, chosen ? takes : NOT_ASKED)
+  const all = useFirstReadError(patches, chosen ? takes : NOT_ASKED)
+  const error = useReadError(chosen ? takes : NOT_ASKED)
+  return { all, takes: error ? { error, shown: takes.data !== undefined } : null }
 }
 
 /**
  * Whether the box for that failure takes the tab's place: nothing was read before, or a picture is
  * then lost (`lost`), which is for the read's reason and no cause to un-choose the take.
  */
-export function unreadTakesOver(unread: ReturnType<typeof usePicturesUnread>, lost: boolean) {
+export function unreadTakesOver(
+  unread: ReturnType<typeof usePicturesUnread>['all'],
+  lost: boolean,
+) {
   return unread !== null && (!unread.shown || (lost && unread.error instanceof ReadFailed))
 }
 

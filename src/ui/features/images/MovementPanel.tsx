@@ -60,6 +60,7 @@ import {
   unreadTakesOver,
   useGameLook,
   usePicturesUnread,
+  useReadAgain,
 } from './GameLook'
 import { gameWords, patchMarkText, type GameGap } from '../../gameLook'
 import { movementRoom, movementSideRoom } from './movementRoom'
@@ -331,9 +332,7 @@ export function MovementPanel({
   const look = useGameLook(row, chosenTake)
   const unread = usePicturesUnread(row.id, chosenTake !== null)
   // A picture that failed to load while it could not be read is asked for again after.
-  useEffect(() => {
-    if (!unread) setMissing(null)
-  }, [!unread])
+  useReadAgain(!!unread.all, () => setMissing(null))
   // With the game's picture asked for of a chosen take, what stands on the stage is that, or why not.
   const asksGame = picture !== null && chosenTake !== null && look.game
   const gamePicture = asksGame && look.take?.kind === 'shown' ? look.take : null
@@ -836,8 +835,10 @@ export function MovementPanel({
   }
 
   const lost = (asksGame && look.take?.kind === 'lost') || (src !== null && missing === src)
-  if (unread && unreadTakesOver(unread, lost)) {
-    return <PicturesUnread error={unread.error} shown={false} />
+  // The picture here comes from the takes: patches that cannot be read never take the tab's place.
+  if (unread.takes && unreadTakesOver(unread.takes, lost)) {
+    const { error } = unread.all ?? unread.takes
+    return <PicturesUnread error={error} shown={false} />
   }
 
   const ready = motion.status === 'ready'
@@ -1199,7 +1200,7 @@ export function MovementPanel({
         <h2>{MOVEMENT_WORDS.tab}</h2>
         <span className="muted">{MOVEMENT_WORDS.beside}</span>
       </div>
-      {unread && <PicturesUnread error={unread.error} shown />}
+      {unread.all && <PicturesUnread error={unread.all.error} shown={unread.all.shown} />}
       {reduced && running && (
         <p className="movement-reduced notice-warn">{MOVEMENT_WORDS.reduced}</p>
       )}
@@ -1274,9 +1275,11 @@ export function MovementPanel({
                     running={open}
                     zoom={drawing === null ? zoomLook(zoom ?? zoomValues(undefined)) : null}
                     inside={drawing && !full ? null : overlay}
-                    onMissing={() =>
-                      gamePicture ? look.unreadable(gamePicture.src) : setMissing(src)
-                    }
+                    onMissing={() => {
+                      if (gamePicture) return look.unreadable(gamePicture.src)
+                      setMissing(src)
+                      look.reread()
+                    }}
                     onPatchMissing={(patchSrc) => {
                       if (asksGame) look.unreadable(patchSrc)
                     }}
