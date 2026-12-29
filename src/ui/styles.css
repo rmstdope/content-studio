@@ -7343,7 +7343,8 @@ button.cue-chip[aria-expanded='true'] {
   margin: 0;
 }
 /* A sound effect's flagged entry ('… — last effect failed') is wider than the menus' 360 px: here the
-   menu is as wide as its longest entry, never under 360 px, wrapping the head's controls if need be. */
+   menu is as wide as its longest entry, never under 360 px, wrapping the controls beside it if need
+   be. This takes in "More like this…" on a take's card, where a narrow card still caps it. */
 .effect-takes .takes-model {
   flex: 0 1 auto;
   min-width: min(360px, 100%);
