@@ -77,3 +77,25 @@ describe("an effect's model menu shows its whole entry in a narrow panel", () =>
     expect(inner(body, '.effect-takes .takes-model')).toContain('order: -1')
   })
 })
+
+// In a wide window the menu's 360 px cap cut a flagged entry ('… — last effect failed' needs about
+// 420 px), so on an effect's page the menu is as wide as its entry, and never under its usual width
+// (as-w0j5).
+describe("an effect's model menu shows its whole entry in a wide panel", () => {
+  const wide = () => rule(css, '.effect-takes .takes-model')
+
+  it('lifts the cap, taking the width of its longest entry', () => {
+    expect(wide()).toContain('flex: 0 1 auto')
+    expect(wide()).toContain('max-width: 100%')
+  })
+
+  it('keeps its usual width for a short entry, never more than the panel', () => {
+    expect(wide()).toContain('min-width: min(360px, 100%)')
+  })
+
+  it('leaves the narrow layout in charge of a narrow panel, by coming before it', () => {
+    const base = css.indexOf('\n.effect-takes .takes-model {')
+    expect(base).toBeGreaterThan(-1)
+    expect(base).toBeLessThan(css.indexOf('\n  .effect-takes .takes-model {'))
+  })
+})

@@ -7342,6 +7342,13 @@ button.cue-chip[aria-expanded='true'] {
 .effects-make-all-question p {
   margin: 0;
 }
+/* A sound effect's flagged entry ('… — last effect failed') is wider than the menus' 360 px: here the
+   menu is as wide as its longest entry, never under 360 px, wrapping the head's controls if need be. */
+.effect-takes .takes-model {
+  flex: 0 1 auto;
+  min-width: min(360px, 100%);
+  max-width: 100%;
+}
 @container takes (max-width: 599px) {
   /* A sound effect's model entries are long ('Stable Audio 3 Small SFX — about 2 s a take'): its
      menu takes a line of its own, first, so the whole entry shows, with Stop, the count and the
