@@ -1574,6 +1574,27 @@ describe('the Takes section’s model menu', () => {
     expect(s.calls.at(-1)).toMatchObject({ body: { count: 4, model: 'klein' } })
   })
 
+  it('names no model in the switched line that the menu has been moved off by hand', async () => {
+    for (const main of [
+      model('klein', 'whole', true),
+      model('klein', 'partial'),
+      model('klein', 'absent'),
+    ]) {
+      const s = await show(
+        view({
+          takes: three,
+          models: [main, model('z-image-turbo', 'whole'), model('qwen-image', 'whole')],
+        }),
+      )
+      expect(s.text()).toContain('so these takes use Z-Image-Turbo')
+      await pick(s, 'qwen-image')
+      expect(modelMenu(s).value).toBe('qwen-image')
+      expect(s.text()).not.toContain('so these takes use')
+      await pick(s, 'z-image-turbo')
+      expect(s.text()).toContain('so these takes use Z-Image-Turbo')
+    }
+  })
+
   it('stays on the failed main model when the other is not in place', async () => {
     const s = await show(
       view({

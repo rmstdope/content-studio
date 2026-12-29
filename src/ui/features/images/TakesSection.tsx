@@ -422,7 +422,9 @@ export function TakesSection({
           [LIKE_MODEL]: { ...states[LIKE_MODEL], failed: false },
         })
   const movedLine = likeModelMissing ?? (makeLike.pick && stood !== LIKE_MODEL && movedFrom(stood))
-  const otherInUse = !makeLike.pick && fallback !== ready.projectModel
+  // The switched line names the fallback, so it is said only while the takes use it: not while the
+  // menu is moved by hand, nor while a picture to look like holds it (as-ol9d).
+  const otherInUse = used === fallback && !makeLike.pick && fallback !== ready.projectModel
   const chosen = takes.find((t) => t.n === inGame)
   const hiddenLine = hiddenTakesLine(chains, unread ? 'unknown' : inGame)
   const rightTake = takes.find((t) => t.n === onRight)
