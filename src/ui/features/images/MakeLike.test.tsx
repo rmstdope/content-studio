@@ -223,6 +223,38 @@ describe('the Looks like line on Make', () => {
     })
   })
 
+  /** The takes of an image of a klein project once its last klein take has failed. */
+  const kleinFailed = () => {
+    const takes = view({ projectModel: 'klein' })
+    takes.models[0] = { id: 'klein', installed: true, download: 'whole', failed: true }
+    return takes
+  }
+  const readTakes = async (page: Awaited<ReturnType<typeof show>>, takes: ImageTakesView) => {
+    await act(async () => {
+      page.client.setQueryData(['image-takes', 'inn'], takes)
+      await new Promise((r) => setTimeout(r, 10))
+    })
+  }
+
+  it('claims no move after a klein take fails with the menu never touched (as-4ku2)', async () => {
+    const page = await show({ takes: view({ projectModel: 'klein' }) })
+    await page.pick()
+    await readTakes(page, kleinFailed())
+    expect(page.menu().value).toBe('klein')
+    expect(page.text()).not.toContain('Moved from')
+  })
+
+  it('still says it moved from a model picked by hand after a klein take fails (as-4ku2)', async () => {
+    const page = await show({ takes: view({ projectModel: 'klein' }) })
+    await act(async () => {
+      page.menu().value = 'qwen-image'
+      page.menu().dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await page.pick()
+    await readTakes(page, kleinFailed())
+    expect(page.text()).toContain('Moved from Qwen-Image, which paints from words only.')
+  })
+
   it('takes the pick away on Remove: the menu is back, focus is on the link', async () => {
     const page = await show()
     await page.pick()

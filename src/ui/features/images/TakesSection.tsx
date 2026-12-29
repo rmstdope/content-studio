@@ -412,6 +412,16 @@ export function TakesSection({
     ? { ...figures, [LIKE_MODEL]: figures[timeKeyOfTake(LIKE_MODEL, makeLike.pick)] }
     : figures
   const likeModelMissing = makeLike.pick && !installed[LIKE_MODEL] ? LIKE_MODEL_MISSING : null
+  // The model the pick moved the menu off: the person's choice, else the one new takes would start on
+  // had klein not failed, so that a failed klein take claims no move (as-4ku2).
+  const stood =
+    picked && installed[picked]
+      ? picked
+      : defaultTakeModel(ready.projectModel, {
+          ...states,
+          [LIKE_MODEL]: { ...states[LIKE_MODEL], failed: false },
+        })
+  const movedLine = likeModelMissing ?? (makeLike.pick && stood !== LIKE_MODEL && movedFrom(stood))
   const otherInUse = !makeLike.pick && fallback !== ready.projectModel
   const chosen = takes.find((t) => t.n === inGame)
   const hiddenLine = hiddenTakesLine(chains, unread ? 'unknown' : inGame)
@@ -791,9 +801,7 @@ export function TakesSection({
           })}
         </select>
       </MenuFace>
-      {(likeModelMissing ?? (used !== model && movedFrom(model))) && (
-        <span className="faint small takes-moved">{likeModelMissing ?? movedFrom(model)}</span>
-      )}
+      {movedLine && <span className="faint small takes-moved">{movedLine}</span>}
       <select
         className="takes-count"
         aria-label="Number of new takes"
