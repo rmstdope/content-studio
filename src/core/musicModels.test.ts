@@ -37,10 +37,10 @@ describe('the music models', () => {
   test('each local model states the time measured on takes of the length it makes', () => {
     const local = MUSIC_MODELS.filter((m) => m.id !== 'eleven')
     expect(local.map((m) => [m.id, m.seconds, m.perSecond])).toEqual([
-      ['balanced', 120, 0.4],
-      ['quick', 60, 0.25],
-      ['quickest', 35, 0.2],
-      ['careful', 240, 1.5],
+      ['balanced', 130, 0.4],
+      ['quick', 65, 0.25],
+      ['quickest', 38, 0.2],
+      ['careful', 240, 1.35],
       ['short', 105, null],
       ['shortest', 1, null],
     ])
@@ -86,9 +86,9 @@ describe('the music models', () => {
   })
 
   test('a menu entry says how long a take takes, and when the files are missing', () => {
-    expect(menuEntry('balanced', true)).toBe('Balanced · XL turbo · 4B — about 2 min a take')
+    expect(menuEntry('balanced', true)).toBe('Balanced · XL turbo · 4B — about 2¼ min a take')
     expect(menuEntry('quick', true)).toBe('Quick · XL turbo · 1.7B — about 1 min a take')
-    expect(menuEntry('quickest', true)).toBe('Quickest · Turbo · 1.7B — about 35 s a take')
+    expect(menuEntry('quickest', true)).toBe('Quickest · Turbo · 1.7B — about 40 s a take')
     expect(menuEntry('careful', false)).toBe(
       'Careful · XL sft · 4B — about 4 min a take — not on this computer',
     )
@@ -284,9 +284,9 @@ describe('the count menu and the make button', () => {
 
 describe('the words around the menus', () => {
   test('how long each take takes, for the empty state', () => {
-    expect(eachWords('balanced')).toBe('about 2 minutes each')
+    expect(eachWords('balanced')).toBe('about 2¼ minutes each')
     expect(eachWords('quick')).toBe('about 1 minute each')
-    expect(eachWords('quickest')).toBe('about 35 seconds each')
+    expect(eachWords('quickest')).toBe('about 40 seconds each')
     expect(eachWords('shortest')).toBe('about 1 second each')
     expect(eachWords('eleven')).toBe('about 1 minute each')
   })
@@ -328,7 +328,7 @@ describe('music.model in the project file', () => {
 describe('the closed menu’s short label', () => {
   const loop90 = { kind: 'loop', seconds: 90 } as const
   test('the plain name and the time', () => {
-    expect(shortMenuLabel('balanced', true)).toBe('Balanced — about 2 min a take')
+    expect(shortMenuLabel('balanced', true)).toBe('Balanced — about 2¼ min a take')
     expect(shortMenuLabel('careful', true)).toBe('Careful — about 4 min a take')
     expect(shortMenuLabel('quick', true)).toBe('Quick — about 1 min a take')
     expect(shortMenuLabel('short', true)).toBe('Short — about 105 s a take')
@@ -404,6 +404,8 @@ describe('how long a take of a track takes', () => {
       )
     }
     expect(menuEntry('short', true, stinger)).toEndWith('about 105 s a take')
+    expect(eachWords('careful', loop(180))).toBe('about 7 minutes each')
+    expect(eachWords('balanced', stinger)).toBe('about 1½ minutes each')
   })
 
   test('Setup says whose time it states, only for the models that follow the length', () => {

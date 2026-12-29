@@ -65,8 +65,8 @@ export interface MusicModel {
    * About how long a take takes, in seconds: for ACE-Step a take of a loop that plays 60 s (95 s
    * generated), for the others a take of any length. For the local models it is measured with the
    * models already loaded and nothing else on the GPU, on the M5 Pro (48 GB). The ACE-Step figures
-   * are a line through the medians of takes of a stinger and of loops that play 1:00 and 1:20 (and,
-   * for Careful, 3:00); single takes scatter widely there, as the Mac swaps.
+   * follow the medians of takes of a stinger and of loops that play 1:00 and 1:20 (and, for Careful,
+   * 3:00; §8.5 gives them); single takes scatter widely there, as the Mac swaps.
    */
   seconds: number
   /**
@@ -93,7 +93,7 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     recipe: 'acestep-v15-xl-turbo+lm-4B',
     folders: ['acestep-v15-xl-turbo', 'acestep-5Hz-lm-4B'],
     steps: 8,
-    seconds: 120,
+    seconds: 130,
     perSecond: 0.4,
     fixedWords: null,
     download: 'about 28 GB',
@@ -108,7 +108,7 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     recipe: 'acestep-v15-xl-turbo+lm-1.7B',
     folders: ['acestep-v15-xl-turbo', 'acestep-5Hz-lm-1.7B'],
     steps: 8,
-    seconds: 60,
+    seconds: 65,
     perSecond: 0.25,
     fixedWords: null,
     download: null,
@@ -123,7 +123,7 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     recipe: 'acestep-v15-turbo+lm-1.7B',
     folders: ['acestep-v15-turbo', 'acestep-5Hz-lm-1.7B'],
     steps: 8,
-    seconds: 35,
+    seconds: 38,
     perSecond: 0.2,
     fixedWords: null,
     download: null,
@@ -139,7 +139,7 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     folders: ['acestep-v15-xl-sft', 'acestep-5Hz-lm-4B'],
     steps: 50,
     seconds: 240,
-    perSecond: 1.5,
+    perSecond: 1.35,
     fixedWords: null,
     download: null,
     perMinute: null,
@@ -316,7 +316,7 @@ export function takeTimeWords(seconds: number): string {
   const quarters = Math.round(seconds / 15)
   if (quarters >= 20) return `${Math.round(seconds / 60)} min`
   const fraction = ['', '¼', '½', '¾'][quarters % 4]
-  return `${Math.max(1, Math.floor(quarters / 4))}${fraction} min`
+  return `${Math.floor(quarters / 4)}${fraction} min`
 }
 
 /** The words after "about" for a take of this track: "3¼ min". */

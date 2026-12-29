@@ -18,6 +18,14 @@ const plan = (
   planMakeAll({ kind: 'loop', tracks, making: {}, model: 'balanced', ready: true, ...over })
 
 describe('planMakeAll', () => {
+  test('a stinger is counted at a stinger’s time', () => {
+    const result = plan([track('a', { seconds: 5 })], { kind: 'stinger' })
+    if (result.kind !== 'ready') throw new Error('expected a plan')
+    expect(result.seconds).toBe(
+      TAKES_EACH * takeSeconds('balanced', { kind: 'stinger', seconds: 5 }),
+    )
+  })
+
   test('the time adds up each track’s own', () => {
     const result = plan([track('a', { seconds: 60 }), track('b', { seconds: 180 })])
     if (result.kind !== 'ready') throw new Error('expected a plan')
