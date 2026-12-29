@@ -1013,6 +1013,20 @@ describe('the model for new takes', () => {
     expect(small.disabled).toBe(false)
   })
 
+  it('drops the line while a failed Setup model is picked by hand, and shows it again after', async () => {
+    const page = render(row(), view({ takes: [take(1)], models: states({ failed: true }) }))
+    const pick = (model: string) =>
+      act(async () => {
+        modelMenu(page.container).value = model
+        modelMenu(page.container).dispatchEvent(new Event('change', { bubbles: true }))
+      })
+    await pick('small-sfx')
+    expect(modelMenu(page.container).value).toBe('small-sfx')
+    expect(page.text()).not.toContain('so these takes use')
+    await pick('open-1')
+    expect(page.text()).toContain('so these takes use Stable Audio Open 1.0.')
+  })
+
   it('has no line when Setup’s model is the one used', () => {
     const { text } = render(row(), view({ takes: [take(1)] }))
     expect(text()).not.toContain('so these takes use')
