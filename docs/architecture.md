@@ -2373,7 +2373,8 @@ effect; the menu lists both models by full name with their time, a model not on 
 partly downloaded can't be picked, one whose last effect failed can). An effect's page starts each
 visit on Setup's model, or on the other when Setup's can't run and the other can (not on this
 computer, partly downloaded, or its last effect failed), with a faint line saying why
-(`defaultEffectModel`, as `defaultTakeModel` for images); a pick lasts while the page stays open.
+(`defaultEffectModel`, as `defaultTakeModel` for images), shown only while the menu stands on that
+other model; a pick lasts while the page stays open.
 Each take keeps the model that made it; Try again remakes with it. The menu shows the full entry closed
 too: in a narrow Takes panel it takes a line of its own, first, with Stop, the count and the button under it (as-b2t).
 

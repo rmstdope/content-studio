@@ -170,10 +170,10 @@ export function EffectTakesPanel({
   ) as Record<EffectModelId, EffectModelState>
   const fallback = defaultEffectModel(view.projectModel, states, view.uv)
   const model = picked && states[picked].download === 'whole' ? picked : fallback
-  // Why new takes start on the other model, when Setup's cannot run.
+  // Why new takes start on the other model, when Setup's cannot run; none once a pick moves off it.
   const mainState = states[view.projectModel]
   const switchedReason =
-    fallback === view.projectModel
+    fallback === view.projectModel || model !== fallback
       ? null
       : mainState.download === 'absent'
         ? 'absent'
