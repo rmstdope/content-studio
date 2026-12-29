@@ -1985,8 +1985,8 @@ apart from klein's takes from words (**Take times**): a take given a picture is 
 `GET …/takes/like?image=&title=` says how the picked image stands now, failing with the lock's
 reason while the lock cannot be read. While an image is picked the menu stands on klein, the other
 models greyed; the person's own menu choice is kept and returns on Remove. The "Moved from" line
-names the model the menu stood on before the pick: the person's choice, else the one new takes start
-on with klein's own failure left out, so a failed klein take claims no move (as-4ku2).
+names the person's choice, else the model new takes would start on had klein not failed, so a failed
+klein take claims no move (as-4ku2).
 
 **The same layout** (as-6qpr.3; screens `docs/ui/as-6qpr.3-*.html`). With an image picked, two radios
 under the line say how new takes are to look like it: "Same character or thing" (the first, and on to

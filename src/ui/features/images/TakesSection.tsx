@@ -412,8 +412,8 @@ export function TakesSection({
     ? { ...figures, [LIKE_MODEL]: figures[timeKeyOfTake(LIKE_MODEL, makeLike.pick)] }
     : figures
   const likeModelMissing = makeLike.pick && !installed[LIKE_MODEL] ? LIKE_MODEL_MISSING : null
-  // Where the menu stood before the pick moved it. A failed klein take is no move: it would take the
-  // menu's own start off klein, and claim a model nobody picked (as-4ku2).
+  // The model the pick moved the menu off: the person's choice, else the one new takes would start on
+  // had klein not failed, so that a failed klein take claims no move (as-4ku2).
   const stood =
     picked && installed[picked]
       ? picked
