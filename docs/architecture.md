@@ -2376,7 +2376,8 @@ computer, partly downloaded, or its last effect failed), with a faint line sayin
 (`defaultEffectModel`, as `defaultTakeModel` for images), shown only while the menu stands on that
 other model; a pick lasts while the page stays open.
 Each take keeps the model that made it; Try again remakes with it. The menu shows the full entry closed
-too: in a narrow Takes panel it takes a line of its own, first, with Stop, the count and the button under it (as-b2t).
+too: in a narrow Takes panel it takes a line of its own, first, with Stop, the count and the button under it (as-b2t);
+in a wider one it is as wide as its longest entry, never under the other menus' 360 px (as-w0j5).
 
 **Setup's Sound-effect models row** (one row for every effects model, after Image models) is checked
 afresh each time and writes nothing to the project. It is always checked, since it needs no section
