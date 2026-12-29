@@ -608,7 +608,7 @@ export function TakesPanel({
           <div className="takes-empty">
             <strong>{hasChosen ? 'No other takes yet' : 'No takes yet'}</strong>
             <span className="muted">
-              Each take is new music made from the brief, {eachWords(model)}.
+              Each take is new music made from the brief, {eachWords(model, length)}.
               <br />
               {hasChosen
                 ? 'Make a few more to compare with the chosen one.'

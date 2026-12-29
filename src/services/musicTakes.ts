@@ -30,8 +30,10 @@ import {
   onThisComputer,
   perMinuteWords,
   takePrice,
+  takeSeconds,
   tooLongOnTrack,
   type MusicModelId,
+  type TrackLength,
 } from '../core/musicModels'
 import type { MusicSpend } from '../core/spending'
 import type { SpendCheck } from '../core/spendCheck'
@@ -215,6 +217,8 @@ type Inputs = TakeInputs
 interface Entry extends TakeEntry {
   /** The music model it is made with; a retry makes it again with the same. */
   model: MusicModelId
+  /** The length of track it is made for, which its time follows: a later change leaves it. */
+  track: TrackLength
   /** The take it is made from, for one made by More like this. */
   like?: Like
   /** The press of Make all that started it, which counts it if it is stopped; none if by hand. */
@@ -913,7 +917,7 @@ export function createMusicTakes({
             : 0,
         ...(entry.state === 'making' && entry.loading && { loading: true as const }),
         model: lineOf(entry.model),
-        expected: musicModel(entry.model).seconds,
+        expected: takeSeconds(entry.model, entry.track),
         paid: musicModel(entry.model).perMinute !== null,
         ...(entry.like && { like: asLike(entry.like) }),
       }))
@@ -958,6 +962,7 @@ export function createMusicTakes({
       if (!checked.ok) return checked.refusal
       const { found, model, from } = checked
       const { inputs, hash } = found
+      const track: TrackLength = { kind: inputs.kind, seconds: inputs.seconds }
       let like: Like | undefined
       if (!('retry' in request) && request.like && from) {
         const recorded = await recordSource(projectFile, found, from, request.like.closeness)
@@ -982,6 +987,7 @@ export function createMusicTakes({
         const failed = engine.retry(projectFile, id, request.retry, hash)
         // Another call may have taken it since the check.
         if (!failed) return didNotFail(request.retry)
+        failed.track = track
         queued = [failed]
       } else {
         const reserved = await engine.reserve(
@@ -996,6 +1002,7 @@ export function createMusicTakes({
             message: '',
             hash,
             model,
+            track,
             ...(like && { like }),
             ...(press && { press }),
           }),
@@ -1549,7 +1556,7 @@ export function createMusicTakes({
             continue
           }
           takes++
-          const expected = musicModel(entry.model).seconds
+          const expected = takeSeconds(entry.model, entry.track)
           if (entry.state === 'making' && entry.loading) loading = true
           left +=
             entry.state === 'waiting' || entry.loading
