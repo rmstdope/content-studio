@@ -5733,6 +5733,9 @@ button.cue-chip[aria-expanded='true'] {
   align-items: flex-start;
   gap: 8px;
 }
+.make-like-ways input {
+  accent-color: var(--accent);
+}
 .make-like-ways label > span {
   display: flex;
   flex-direction: column;

@@ -380,4 +380,8 @@ describe('the stylesheet’s feature sections', () => {
     expect(ruleKeys(css)).toContain(" | .mmenu > select[aria-disabled='true']")
     expect(ruleKeys(css)).not.toContain(" | .mmenu select[aria-disabled='true']")
   })
+
+  it('draws the dot of the picked way to look like an image in the accent', () => {
+    expect(css).toMatch(/\n\.make-like-ways input \{[^}]*accent-color: var\(--accent\);/)
+  })
 })
