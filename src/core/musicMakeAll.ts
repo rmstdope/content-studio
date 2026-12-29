@@ -1,6 +1,6 @@
 import type { TrackStatus } from './musicChoose'
 import type { MusicMakingSummary } from './musicTake'
-import { canMake, musicModel, takePrice, type MusicModelId } from './musicModels'
+import { canMake, takePrice, takeSeconds, type MusicModelId } from './musicModels'
 
 /** How many takes one press of Make takes asks for on each track. */
 export const TAKES_EACH = 4
@@ -85,6 +85,9 @@ export function planMakeAll({
     price: prices.some((p) => p === null)
       ? null
       : prices.reduce<number>((a, p) => a + p! * TAKES_EACH, 0),
-    seconds: planned.length * TAKES_EACH * musicModel(model).seconds,
+    seconds: planned.reduce(
+      (all, track) => all + TAKES_EACH * takeSeconds(model, { kind, seconds: track.seconds }),
+      0,
+    ),
   }
 }

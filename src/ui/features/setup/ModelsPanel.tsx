@@ -29,6 +29,7 @@ import {
   onThisComputer,
   perMinuteWords,
   setupShortLine,
+  setupTimeLine,
   musicModel,
   saveFailureHeading,
   type MusicModelId,
@@ -228,7 +229,9 @@ function MusicRow({ file, music }: { file: string; music: NonNullable<View['musi
 
   const shown = (state.phase === 'saving' ? state.to : current) as MusicModelId
   const here = music.installed[shown]
-  const shortLine = setupShortLine(shown, music.loops)
+  // Setup has no track: a Stable Audio model says what it can make, an ACE-Step model whose times
+  // the menu states.
+  const faintLine = setupShortLine(shown, music.loops) ?? setupTimeLine(shown)
   return (
     <div className="mrow">
       <div className="mname">Music</div>
@@ -268,7 +271,7 @@ function MusicRow({ file, music }: { file: string; music: NonNullable<View['musi
           {!here && <span className="warnline">{lacking(shown)}</span>}
           {pending && <span className="muted">Saving…</span>}
         </div>
-        {shortLine && <span className="mshort">{shortLine}</span>}
+        {faintLine && <span className="mshort">{faintLine}</span>}
         {state.phase === 'failed' && (
           <section className="notice notice-err" role="alert">
             <NoticeText

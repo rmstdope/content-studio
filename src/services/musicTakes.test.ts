@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { takeSeconds } from '../core/musicModels'
 import {
   existsSync,
   mkdirSync,
@@ -687,9 +688,15 @@ describe('createMusicTakes', () => {
     await takes.make(file, 'hall', { count: 2 })
     await takes.make(file, 'victory', { count: 1 })
     clock = 60_000
+    // Each counts against the time for its own track's length (hall 30 s, victory a stinger).
+    const hall = takeSeconds('balanced', { kind: 'loop', seconds: 30 })
+    const victory = takeSeconds('balanced', { kind: 'stinger', seconds: 6 })
     expect(await takes.making(file)).toEqual({
-      hall: { takes: 2, left: 45 + 105, failed: 0 },
-      victory: { takes: 1, left: 105, failed: 0 },
+      hall: { takes: 2, left: hall - 60 + hall, failed: 0 },
+      victory: { takes: 1, left: victory, failed: 0 },
+    })
+    expect(await takes.view(file, 'hall')).toMatchObject({
+      making: [{ expected: hall }, { expected: hall }],
     })
     release()
     for (let i = 0; i < 200 && Object.keys(await takes.making(file)).length; i++) {
@@ -1186,16 +1193,61 @@ describe('createMusicTakes', () => {
     let release = () => {}
     const gate = new Promise<void>((resolve) => (release = resolve))
     const { file, takes } = setup(undefined, {}, [], gate)
+    const hall = { kind: 'loop', seconds: 30 } as const
+    const careful = takeSeconds('careful', hall)
+    const quickest = takeSeconds('quickest', hall)
     await takes.make(file, 'hall', { count: 1, model: 'careful' })
     await takes.make(file, 'hall', { count: 1, model: 'quickest' })
     const view = await takes.view(file, 'hall')
     expect(view).toMatchObject({
       making: [
-        { n: 1, model: 'Careful · XL sft · 4B', expected: 195, paid: false },
-        { n: 2, model: 'Quickest · Turbo · 1.7B', expected: 45, paid: false },
+        { n: 1, model: 'Careful · XL sft · 4B', expected: careful, paid: false },
+        { n: 2, model: 'Quickest · Turbo · 1.7B', expected: quickest, paid: false },
       ],
     })
-    expect(await takes.making(file)).toEqual({ hall: { takes: 2, left: 240, failed: 0 } })
+    expect(await takes.making(file)).toEqual({
+      hall: { takes: 2, left: careful + quickest, failed: 0 },
+    })
+    release()
+  })
+
+  it('keeps a queued take’s time when the track’s length changes, and a retry takes the new one', async () => {
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const inner = fakeGenerator().generator
+    let asked = 0
+    const { root, file } = setup()
+    const takes = createMusicTakes({
+      // The first take fails; every later one waits, so it is still being made when looked at.
+      generator: {
+        ...inner,
+        async generate(request) {
+          if (asked++ === 0) throw new Error('no')
+          await gate
+          return inner.generate(request)
+        },
+      },
+      queue: createSerial(),
+      newSeed: () => 1,
+    })
+    const short = takeSeconds('balanced', { kind: 'loop', seconds: 30 })
+    await takes.make(file, 'hall', { count: 2 })
+    writeFileSync(
+      join(root, 'tts/act1/music.json'),
+      JSON.stringify([{ id: 'hall', title: 'Hall', text: 'warm lute', seconds: 180 }]),
+    )
+    for (let i = 0; i < 200 && asked < 2; i++) await Bun.sleep(5)
+    expect(await takes.view(file, 'hall')).toMatchObject({
+      making: [{ n: 2, expected: short }],
+      failed: [{ n: 1 }],
+    })
+    await takes.make(file, 'hall', { retry: 1 })
+    expect(await takes.view(file, 'hall')).toMatchObject({
+      making: [
+        { n: 1, expected: takeSeconds('balanced', { kind: 'loop', seconds: 180 }) },
+        { n: 2, expected: short },
+      ],
+    })
     release()
   })
 
@@ -1208,6 +1260,8 @@ describe('createMusicTakes', () => {
     let cold = true
     const { file } = setup()
     let clock = 0
+    const hall = takeSeconds('balanced', { kind: 'loop', seconds: 30 })
+    const victory = takeSeconds('balanced', { kind: 'stinger', seconds: 6 })
     const takes = createMusicTakes({
       generator: {
         ...inner,
@@ -1237,8 +1291,8 @@ describe('createMusicTakes', () => {
     })
     expect((await takes.view(file, 'hall')) as object).not.toHaveProperty('making.1.loading')
     expect(await takes.making(file)).toEqual({
-      hall: { takes: 2, left: 105 + 105, failed: 0, loading: true },
-      victory: { takes: 1, left: 105, failed: 0 },
+      hall: { takes: 2, left: hall + hall, failed: 0, loading: true },
+      victory: { takes: 1, left: victory, failed: 0 },
     })
     loaded()
     await Bun.sleep(5)
@@ -1247,8 +1301,8 @@ describe('createMusicTakes', () => {
     expect(view.making[0]).toMatchObject({ n: 1, state: 'making', elapsed: 20 })
     expect(view.making[0]).not.toHaveProperty('loading')
     expect(await takes.making(file)).toEqual({
-      hall: { takes: 2, left: 85 + 105, failed: 0 },
-      victory: { takes: 1, left: 105, failed: 0 },
+      hall: { takes: 2, left: hall - 20 + hall, failed: 0 },
+      victory: { takes: 1, left: victory, failed: 0 },
     })
     finish()
     for (let i = 0; i < 200 && Object.keys(await takes.making(file)).length; i++) await Bun.sleep(5)

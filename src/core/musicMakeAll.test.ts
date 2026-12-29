@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { planMakeAll, TAKES_EACH, type MakeAllTrack } from './musicMakeAll'
 import { MAX_STINGER_SECONDS } from './music'
-import { MUSIC_MODEL_IDS, takesButton } from './musicModels'
+import { MUSIC_MODEL_IDS, takeSeconds, takesButton } from './musicModels'
 
 const track = (id: string, over: Partial<MakeAllTrack> = {}): MakeAllTrack => ({
   id,
@@ -18,6 +18,21 @@ const plan = (
   planMakeAll({ kind: 'loop', tracks, making: {}, model: 'balanced', ready: true, ...over })
 
 describe('planMakeAll', () => {
+  test('a stinger is counted at a stinger’s time', () => {
+    const result = plan([track('a', { seconds: 5 })], { kind: 'stinger' })
+    if (result.kind !== 'ready') throw new Error('expected a plan')
+    expect(result.seconds).toBe(
+      TAKES_EACH * takeSeconds('balanced', { kind: 'stinger', seconds: 5 }),
+    )
+  })
+
+  test('the time adds up each track’s own', () => {
+    const result = plan([track('a', { seconds: 60 }), track('b', { seconds: 180 })])
+    if (result.kind !== 'ready') throw new Error('expected a plan')
+    const each = [60, 180].map((seconds) => takeSeconds('balanced', { kind: 'loop', seconds }))
+    expect(result.seconds).toBe(TAKES_EACH * (each[0]! + each[1]!))
+  })
+
   test('lists every track with no chosen take, four takes each', () => {
     const result = plan([track('a'), track('b'), track('c', { status: 'chosen' })])
     expect(result.kind).toBe('ready')
@@ -26,8 +41,8 @@ describe('planMakeAll', () => {
     expect(result.takes).toBe(2 * TAKES_EACH)
     expect(result.chosen.map((t) => t.id)).toEqual(['c'])
     expect(result.price).toBeNull()
-    // Balanced takes about 1¾ minutes a take, one after another.
-    expect(result.seconds).toBe(8 * 105)
+    // One after another.
+    expect(result.seconds).toBe(8 * takeSeconds('balanced', { kind: 'loop', seconds: 30 }))
   })
 
   test('a track whose brief changed, or whose file is gone, has a chosen take and gets none', () => {

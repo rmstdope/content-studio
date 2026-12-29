@@ -1130,9 +1130,8 @@ the board is what the game will play:
   and 30 s for 95 %, so a start fixed at 20 s still left about one loop in six or seven opening
   below its own level. 20 s (`LOOP_START_SECONDS`) is now only where a loop starts when nothing
   tells its windows apart. A take closes as a song does, fading from 5 to 14 seconds before its end
-  (the spike), which 35 seconds more leaves room to keep clear of. Not measured: takes made 35 s
-  longer (their close, and how long they take), so each model's time per take is the figure from
-  before;
+  (the spike), which 35 seconds more leaves room to keep clear of. Not measured: the close of
+  takes made 35 s longer (their times are measured, below);
 
 - a **stinger** is generated at ACE-Step's shortest, 10 seconds, and cut at its own end (its
   trailing silence trimmed) or at `seconds`, whichever comes first, with a short fade-out (a
@@ -1145,7 +1144,7 @@ seconds, bpm, key; the hash still begins with Balanced's recipe, so choosing a m
 itself; the seed is kept with it, in the board and the lock, to say where it came from (absent from
 a take whose model takes none, as ElevenLabs' will not, §8.6). The brief a
 take is made from is the game's with the studio's changes over it. What is built is the Takes panel on a track's page: "Make N takes" (when there are none) queues N, 1 to 6 from the count menu (as-3ek),
-made one at a time on the GPU queue, each a dashed card with a progress bar (about 1¾ minutes
+made one at a time on the GPU queue, each a dashed card with a progress bar (about 2 minutes
 expected with Balanced, measured) and its time left, then a card with play (a loop take comes round until stopped,
 sample for sample on Web Audio, with the take fade at its start and stop only), its waveform (a loop's seam
 marked where its closing blend begins, and a line where it plays while it plays), its length and, for a loop, **Hear the seam** (`GET …/takes/<file>?seam=1` is the last 8 seconds
@@ -1155,7 +1154,7 @@ computer killed (exit code 137, most often memory running out) says so in plain 
 log: "The music generator was stopped by the computer, most likely because it ran out of memory.
 Close other music jobs, then Try again." The making state is
 in memory (a restart forgets a failure, not a take). The board for a track shows its
-takes as cards: The count menu ("Number of new takes", between the model menu and the button) starts at 2 and keeps what was picked after a press; it is page state, never remembered. **Make N more takes** generates N more (two by default, about three and a half minutes), made in the background, so
+takes as cards: The count menu ("Number of new takes", between the model menu and the button) starts at 2 and keeps what was picked after a press; it is page state, never remembered. **Make N more takes** generates N more (two by default, about four minutes on Balanced), made in the background, so
 the page can be left meanwhile; **Drop** removes one (not the chosen one); **Choose** writes one at
 once, without asking, since the take it replaces stays on the board to be chosen again. Takes made
 from an earlier brief stay, marked "earlier brief". The board is kept in
@@ -1311,7 +1310,7 @@ these before it starts a process, so a signal that comes as one starts stops it 
 the pair of models to make the take with (`dit` and `lm`, folders in the checkpoints folder); the
 worker loads a pair on the first take that needs it and swaps it, freeing the
 old, when a take asks for another. The pairs are the **music models** (`core/musicModels.ts`), each a
-plain name, the generator's own names and a time per take: **Balanced** (XL turbo, 4B planner: the
+plain name, the generator's own names and how long a take takes: **Balanced** (XL turbo, 4B planner: the
 model of decision 5, the default), **Quick** (XL turbo, 1.7B), **Quickest** (turbo, 1.7B) and
 **Careful** (XL sft, 4B). Each also has the diffusion steps its takes are made in (`steps`, sent with
 the request): 8 for the turbo models, which ACE-Step allows no more, and 50 for Careful, which is
@@ -1350,10 +1349,27 @@ numpy 1), and uv's `exclude-newer` holds the rest to the date they were last tri
 fresh install gets the libraries that made takes; `musicLive.test.ts` makes one take per downloaded
 model, opt-in. It guides with plain classifier-free guidance (`apg_scale=0.0`), since 0.0.20's
 default APG needs float64, which the Mac's GPU lacks. Takes are shaped as ACE-Step's are and record
-the recipe `stable-audio-open-1.0` or `-small`. The time the menus state for each local music model is measured (M5 Pro):
-the median of three takes with the models already loaded and nothing else on the GPU, a loop that
-plays 60 s (95 s generated; Short always makes its full 47 s, at 100 steps), and for Shortest a
-stinger: Balanced 101 s, Quick 70 s, Quickest 43 s, Careful 196 s, Short 106 s, Shortest under 1 s.
+the recipe `stable-audio-open-1.0` or `-small`. **The time stated for a take** (as-4r2o; `takeSeconds` and `takeTimeWords` in `core/musicModels.ts`)
+is the time for a take of _that track_ wherever a track is known. For the four ACE-Step models it
+grows with the length generated (`seconds`, for a loop that plays 60 s, plus `perSecond` for each
+second more or less than its 95): Balanced 130 s and 0.4, Quick 65 and 0.25, Quickest 38 and 0.2,
+Careful 240 and 1.35, so a stinger is shorter and a 3:00 Careful loop reads "7 min". Short, Shortest
+and Eleven Music state one time whatever the length. The model menus (closed and open), the empty
+track's "about … each", a take's time left and bar, the list's and Make 4 takes each's totals
+(each track's own, added) all use it; a take keeps the length it was queued with (`Entry.track`),
+so a changed brief changes what is stated only once saved, and never a take already asked for. A
+stated time for one take is in steps of 5 s under a minute, quarter minutes to 5, then whole
+minutes; time left and totals stay whole minutes, rounded up. Setup has no track: its menu states
+the loop that plays 1:00 and, while one of the four is chosen, says so on a faint line
+(`setupTimeLine`). The figures are measured (M5 Pro, 48 GB, 2026-12-29), models loaded and nothing
+else on the GPU, with few takes (two at most points, three for Careful's stinger, one for its
+215 s). Medians in seconds for a stinger (10 s generated), loops of 95 and 115 s and, for Careful,
+215 s: Balanced 99, 108, 152; Quick 47, 51, 80; Quickest 23, 30, 48; Careful 133, 230, 249, 435.
+The three turbo models' lines are least-squares fits, rounded; Careful's slope is a little flatter
+than its fit, so that it is within about 8 % of all four medians. The others are within about 30 %.
+Single takes scatter widely there, since a model pair with XL weights needs about all the Mac's
+memory and it swaps (Careful's 95 s takes took 206 and 255 s, Balanced's 74 and 142 s).
+Short (106 s) and Shortest (under 1 s) were measured before.
 A take that has to load its model takes longer (the first after a start, another model, after a
 Stop, or after an image take took the memory), and says so (as-2h54). Each music worker writes a
 stage line, `{"id", "stage": "making"}`, once the model is loaded and before it generates (the line

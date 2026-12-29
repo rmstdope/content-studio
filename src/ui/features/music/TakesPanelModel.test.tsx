@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { eachWords, takeSeconds, takeTimeWords } from '../../../core/musicModels'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { TrackRow } from '../../../core/music'
 import type { MusicTakesView } from '../../../core/musicTake'
@@ -159,9 +160,9 @@ describe('the model menu on a track’s Takes panel', () => {
     expect(menu.nextElementSibling).toBe(page.count())
     expect(page.count().nextElementSibling).toBe(page.button('Make 2 more takes'))
     expect([...menu.options].map((o) => o.textContent)).toEqual([
-      'Balanced · XL turbo · 4B — about 1¾ min a take',
-      'Quick · XL turbo · 1.7B — about 1¼ min a take',
-      'Quickest · Turbo · 1.7B — about 45 s a take',
+      'Balanced · XL turbo · 4B — about 2 min a take',
+      'Quick · XL turbo · 1.7B — about 1 min a take',
+      'Quickest · Turbo · 1.7B — about 30 s a take',
       'Careful · XL sft · 4B — about 3¼ min a take',
       'Short · Stable Audio Open 1.0 — makes loops up to 12 s · this one is 0:30',
       'Shortest · Stable Audio Open Small — makes no loops · this one is 0:30',
@@ -195,7 +196,7 @@ describe('the model menu on a track’s Takes panel', () => {
     expect(page.menu().nextElementSibling).toBe(page.count())
     expect(page.count().nextElementSibling).toBe(page.button('Make 2 takes'))
     expect(page.container.textContent).toContain(
-      'Each take is new music made from the brief, about 1¾ minutes each.',
+      'Each take is new music made from the brief, about 2 minutes each.',
     )
     act(() => {
       page.menu().value = 'careful'
@@ -204,6 +205,14 @@ describe('the model menu on a track’s Takes panel', () => {
     expect(page.container.textContent).toContain('about 3¼ minutes each.')
     await click(page.button('Make 2 takes'))
     expect(posted).toEqual([{ count: 2, model: 'careful' }])
+  })
+
+  it('states the time for this track, in the menu and in the empty state', () => {
+    const length = { kind: 'loop', seconds: 180 } as const
+    const page = render(view({ takes: [] }), { ...track, seconds: 180 })
+    const words = takeTimeWords(takeSeconds('balanced', length))
+    expect(page.menu().options[0]!.getAttribute('label')).toBe(`Balanced — about ${words} a take`)
+    expect(page.container.textContent).toContain(eachWords('balanced', length))
   })
 
   it('marks a model this computer lacks, and cannot pick it', () => {
@@ -387,7 +396,7 @@ describe('the closed model menu’s short label', () => {
   it('labels only the chosen entry, and leaves every entry’s text whole', () => {
     const menu = render(view()).menu()
     expect(labels(menu)).toEqual([
-      'Balanced — about 1¾ min a take',
+      'Balanced — about 2 min a take',
       null,
       null,
       null,
@@ -395,7 +404,7 @@ describe('the closed model menu’s short label', () => {
       null,
       null,
     ])
-    expect(menu.options[0]!.textContent).toBe('Balanced · XL turbo · 4B — about 1¾ min a take')
+    expect(menu.options[0]!.textContent).toBe('Balanced · XL turbo · 4B — about 2 min a take')
   })
 
   it('follows the pick', () => {
@@ -405,7 +414,7 @@ describe('the closed model menu’s short label', () => {
       menu.dispatchEvent(new Event('change', { bubbles: true }))
     })
     expect(labels(menu)[0]).toBeNull()
-    expect(labels(menu)[1]).toBe('Quick — about 1¼ min a take')
+    expect(labels(menu)[1]).toBe('Quick — about 1 min a take')
   })
 
   it('says why in place of the time for a missing or too short model', () => {
@@ -420,24 +429,24 @@ describe('the closed model menu’s short label', () => {
     fire(menu, new MouseEvent('mousedown', { bubbles: true }))
     expect(labels(menu).every((l) => l === null)).toBe(true)
     fire(menu, new FocusEvent('focusout', { bubbles: true }))
-    expect(labels(menu)[0]).toBe('Balanced — about 1¾ min a take')
+    expect(labels(menu)[0]).toBe('Balanced — about 2 min a take')
     fire(menu, new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
     expect(labels(menu)[0]).toBeNull()
     fire(menu, new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    expect(labels(menu)[0]).toBe('Balanced — about 1¾ min a take')
+    expect(labels(menu)[0]).toBe('Balanced — about 2 min a take')
     for (const key of ['Enter', 'F4', 'ArrowDown', 'ArrowUp']) {
       fire(menu, new KeyboardEvent('keydown', { key, bubbles: true }))
       expect(labels(menu)[0]).toBeNull()
       fire(menu, new FocusEvent('focusout', { bubbles: true }))
     }
     fire(menu, new KeyboardEvent('keydown', { key: 'Alt', altKey: true, bubbles: true }))
-    expect(labels(menu)[0]).toBe('Balanced — about 1¾ min a take')
+    expect(labels(menu)[0]).toBe('Balanced — about 2 min a take')
     fire(menu, new MouseEvent('mousedown', { bubbles: true }))
     act(() => {
       menu.value = 'quick'
       menu.dispatchEvent(new Event('change', { bubbles: true }))
     })
-    expect(labels(menu)[1]).toBe('Quick — about 1¼ min a take')
+    expect(labels(menu)[1]).toBe('Quick — about 1 min a take')
   })
 
   it('keeps the short label while takes are being made', () => {
@@ -446,7 +455,7 @@ describe('the closed model menu’s short label', () => {
     ]
     const menu = render(view({ making })).menu()
     expect(isOff(menu)).toBe(true)
-    expect(labels(menu)[0]).toBe('Balanced — about 1¾ min a take')
+    expect(labels(menu)[0]).toBe('Balanced — about 2 min a take')
   })
 })
 

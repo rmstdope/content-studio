@@ -62,13 +62,20 @@ export interface MusicModel {
    */
   steps: number | null
   /**
-   * About how long a take takes, in seconds, for the progress shown. For the local models it is
-   * the median of three takes with the models already loaded and nothing else on the GPU, on the
-   * M5 Pro: a loop that plays 60 s (95 s generated) unless the entry says otherwise.
+   * About how long a take takes, in seconds: for ACE-Step a take of a loop that plays 60 s (95 s
+   * generated), for the others a take of any length. For the local models it is measured with the
+   * models already loaded and nothing else on the GPU, on the M5 Pro (48 GB). The ACE-Step figures
+   * follow the medians of takes of a stinger and of loops that play 1:00 and 1:20 (and, for Careful,
+   * 3:00; §8.5 gives them); single takes scatter widely there, as the Mac swaps.
    */
   seconds: number
-  /** The same time as words after "about". */
-  minutes: string
+  /**
+   * How many seconds more (or less) a take takes for each second generated more (or less) than the
+   * 95 of a loop that plays 60 s; null when the time does not follow the length.
+   */
+  perSecond: number | null
+  /** The words after "about" for a time that does not follow the length; null when it does. */
+  fixedWords: string | null
   /** About how much the folders download, when it has been measured. */
   download: string | null
   /** What a minute of the music it makes costs, in US dollars; null when it is free. */
@@ -86,8 +93,9 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     recipe: 'acestep-v15-xl-turbo+lm-4B',
     folders: ['acestep-v15-xl-turbo', 'acestep-5Hz-lm-4B'],
     steps: 8,
-    seconds: 105,
-    minutes: '1¾ min',
+    seconds: 130,
+    perSecond: 0.4,
+    fixedWords: null,
     download: 'about 28 GB',
     perMinute: null,
   },
@@ -100,8 +108,9 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     recipe: 'acestep-v15-xl-turbo+lm-1.7B',
     folders: ['acestep-v15-xl-turbo', 'acestep-5Hz-lm-1.7B'],
     steps: 8,
-    seconds: 75,
-    minutes: '1¼ min',
+    seconds: 65,
+    perSecond: 0.25,
+    fixedWords: null,
     download: null,
     perMinute: null,
   },
@@ -114,8 +123,9 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     recipe: 'acestep-v15-turbo+lm-1.7B',
     folders: ['acestep-v15-turbo', 'acestep-5Hz-lm-1.7B'],
     steps: 8,
-    seconds: 45,
-    minutes: '45 s',
+    seconds: 38,
+    perSecond: 0.2,
+    fixedWords: null,
     download: null,
     perMinute: null,
   },
@@ -128,8 +138,9 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     recipe: 'acestep-v15-xl-sft+lm-4B',
     folders: ['acestep-v15-xl-sft', 'acestep-5Hz-lm-4B'],
     steps: 50,
-    seconds: 195,
-    minutes: '3¼ min',
+    seconds: 240,
+    perSecond: 1.35,
+    fixedWords: null,
     download: null,
     perMinute: null,
   },
@@ -144,7 +155,8 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     steps: null,
     // It always makes its full 47 s at 100 steps, whatever length is asked.
     seconds: 105,
-    minutes: '105 s',
+    perSecond: null,
+    fixedWords: '105 s',
     download: null,
     perMinute: null,
   },
@@ -159,7 +171,8 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     steps: null,
     // Measured on a stinger, 10 s asked: it makes no loop the studio's tracks use.
     seconds: 1,
-    minutes: '1 s',
+    perSecond: null,
+    fixedWords: '1 s',
     download: null,
     perMinute: null,
   },
@@ -175,7 +188,8 @@ export const MUSIC_MODELS: readonly MusicModel[] = [
     steps: null,
     // Not measured yet: the user's first takes say.
     seconds: 60,
-    minutes: '1 min',
+    perSecond: null,
+    fixedWords: '1 min',
     download: null,
     // ElevenLabs' API price for Eleven Music (October 2026).
     perMinute: 0.15,
@@ -279,9 +293,40 @@ export function makeTakesWords(count: number, later: boolean): string {
   return `Make ${takesCount(count).replace(' ', later ? ' more ' : ' ')}`
 }
 
+/** The track whose times are stated where there is none: a loop that plays 1:00. */
+const USUAL_TRACK: TrackLength = { kind: 'loop', seconds: 60 }
+
+/** About how long a take of this track takes with the model, in seconds. */
+export function takeSeconds(id: MusicModelId, track: TrackLength = USUAL_TRACK): number {
+  const { seconds, perSecond } = musicModel(id)
+  if (perSecond === null) return seconds
+  const more =
+    generatedSeconds(track.kind, track.seconds) -
+    generatedSeconds(USUAL_TRACK.kind, USUAL_TRACK.seconds)
+  return seconds + perSecond * more
+}
+
+/**
+ * A time as it is stated for one take: under a minute in steps of 5 seconds ("50 s"), from 1 to 5
+ * minutes in quarter minutes ("3¼ min"), from 5 minutes in whole minutes ("7 min").
+ */
+export function takeTimeWords(seconds: number): string {
+  const fives = Math.max(5, Math.round(seconds / 5) * 5)
+  if (fives < 60) return `${fives} s`
+  const quarters = Math.round(seconds / 15)
+  if (quarters >= 20) return `${Math.round(seconds / 60)} min`
+  const fraction = ['', '¼', '½', '¾'][quarters % 4]
+  return `${Math.floor(quarters / 4)}${fraction} min`
+}
+
+/** The words after "about" for a take of this track: "3¼ min". */
+function timeFor(id: MusicModelId, track?: TrackLength): string {
+  return musicModel(id).fixedWords ?? takeTimeWords(takeSeconds(id, track))
+}
+
 /** How long a take takes, and for a paid model what it costs: "about 1 min and $0.31 a take". */
 function perTake(id: MusicModelId, track?: TrackLength): string {
-  const { minutes } = musicModel(id)
+  const minutes = timeFor(id, track)
   const price = track ? takePrice(id, track) : null
   if (price !== null) return `about ${minutes} and ${cents(price)} a take`
   const perMinute = perMinuteWords(id)
@@ -347,8 +392,8 @@ export function shortMenuLabel(id: MusicModelId, installed: boolean, track?: Tra
 }
 
 /** What an empty track says a take takes with this model: "about 1¾ minutes each". */
-export function eachWords(id: MusicModelId): string {
-  const { minutes } = musicModel(id)
+export function eachWords(id: MusicModelId, track?: TrackLength): string {
+  const minutes = timeFor(id, track)
   if (minutes === '1 s') return 'about 1 second each'
   if (minutes.endsWith(' s')) return `about ${minutes.replace(' s', ' seconds')} each`
   return `about ${minutes === '1 min' ? '1 minute' : minutes.replace(' min', ' minutes')} each`
@@ -380,6 +425,15 @@ export function setupShortLine(id: MusicModelId, loopSeconds: readonly number[])
       ? `${longer} ${longer === 1 ? 'loop' : 'loops'} will need another model, picked on their page.`
       : `${longer} ${longer === 1 ? 'loop is longer: its takes' : 'loops are longer: their takes'} will need another model, picked on their page.`
   return `${first} ${rest}`
+}
+
+/**
+ * The faint line under Setup's menu, which has no track, while a model whose time follows the
+ * length is chosen; null for any other model.
+ */
+export function setupTimeLine(id: MusicModelId): string | null {
+  if (musicModel(id).perSecond === null) return null
+  return 'Times are for a loop that plays 1:00. A longer one takes longer.'
 }
 
 /** The line under a track's menu when it starts on a model this computer does not have, or has no key for. */

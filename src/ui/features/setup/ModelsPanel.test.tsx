@@ -100,10 +100,10 @@ describe('the Music row of the Models panel', () => {
     )
     expect(page.menu()!.value).toBe('balanced')
     expect([...page.menu()!.options].map((o) => o.textContent)).toEqual([
-      'Balanced · XL turbo · 4B — about 1¾ min a take',
-      'Quick · XL turbo · 1.7B — about 1¼ min a take',
-      'Quickest · Turbo · 1.7B — about 45 s a take',
-      'Careful · XL sft · 4B — about 3¼ min a take',
+      'Balanced · XL turbo · 4B — about 2¼ min a take',
+      'Quick · XL turbo · 1.7B — about 1 min a take',
+      'Quickest · Turbo · 1.7B — about 40 s a take',
+      'Careful · XL sft · 4B — about 4 min a take',
       'Short · Stable Audio Open 1.0 — about 105 s a take',
       'Shortest · Stable Audio Open Small — about 1 s a take',
       'Eleven Music · ElevenLabs, in the cloud — about 1 min a take, $0.15 a minute of music',
@@ -114,6 +114,18 @@ describe('the Music row of the Models panel', () => {
       'ElevenLabs · in the cloud, paid',
     ])
     expect(page.menu()!.closest('.mmenu')!.textContent).toContain('Free')
+  })
+
+  it('says whose time the menu states, only for a model whose time follows the length', () => {
+    const line = 'Times are for a loop that plays 1:00. A longer one takes longer.'
+    for (const model of ['balanced', 'quick', 'quickest', 'careful'] as const) {
+      const page = render(answer({ model, installed, loops: [90] }))
+      expect(page.container.querySelector('.mshort')!.textContent).toBe(line)
+    }
+    for (const model of ['short', 'shortest', 'eleven'] as const) {
+      const page = render(answer({ model, installed, loops: [90] }))
+      expect(page.container.textContent).not.toContain(line)
+    }
   })
 
   it('says Eleven Music is made in the cloud and paid, and that it needs a key when there is none', () => {
@@ -142,7 +154,7 @@ describe('the Music row of the Models panel', () => {
     const face = page.menu()!.closest('.menu-face')
     expect(face).not.toBeNull()
     expect(face!.firstElementChild!.textContent).toBe(
-      'Balanced · XL turbo · 4B — about 1¾ min a take',
+      'Balanced · XL turbo · 4B — about 2¼ min a take',
     )
     const eleven = render(answer({ model: 'eleven', installed, loops: [90] }))
     expect(eleven.menu()!.closest('.menu-face')!.firstElementChild!.textContent).toBe(
@@ -220,7 +232,7 @@ describe('the Music row of the Models panel', () => {
     )
     const careful = [...page.menu()!.options].find((o) => o.value === 'careful')!
     expect(careful.textContent).toBe(
-      'Careful · XL sft · 4B — about 3¼ min a take — not on this computer',
+      'Careful · XL sft · 4B — about 4 min a take — not on this computer',
     )
     expect(careful.getAttribute('aria-disabled')).toBe(null)
     expect(page.container.querySelector('.warnline')!.textContent).toBe('not on this computer')
@@ -239,9 +251,9 @@ describe('the Music row of the Models panel', () => {
     )
   })
 
-  it('shows no such line for an ACE-Step model, and greys nothing for length', () => {
+  it('says nothing about lengths it cannot make for an ACE-Step model, and greys nothing for length', () => {
     const page = render(answer({ model: 'balanced', installed, loops: [90] }))
-    expect(page.container.querySelector('.mshort')).toBeNull()
+    expect(page.container.textContent).not.toContain('Balanced makes')
     expect([...page.menu()!.options].every((o) => !o.disabled)).toBe(true)
   })
 
