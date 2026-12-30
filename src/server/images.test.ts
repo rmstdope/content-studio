@@ -8,6 +8,26 @@ import { createFakeUpscaler } from '../services/upscalerFake'
 import { createFakeChecker } from '../services/takeCheckerFake'
 import { encode, fish, gate, MAC, until } from './test-support'
 
+describe('the image times of a computer with its own guesses', () => {
+  const root = tempRepo({ 'content-studio.json': projectJson() })
+  const studio = startServer({
+    projectFile: join(root, 'content-studio.json'),
+    port: 0,
+    images: {
+      startingSeconds: { klein: 90 },
+      ready: () => ({ ok: true }),
+      installed: () => true,
+      generate: async () => ({ png: new Uint8Array(), seed: 1 }),
+    },
+  })
+  afterAll(() => studio.stop(true))
+
+  it('tells them as guesses', async () => {
+    const figures = await (await fetch(new URL('/api/images/take-times', studio.url))).json()
+    expect(figures.klein).toEqual({ seconds: 90, guess: true })
+  })
+})
+
 describe('the images routes', () => {
   const imagesRoot = tempRepo({
     'content-studio.json': projectJson({

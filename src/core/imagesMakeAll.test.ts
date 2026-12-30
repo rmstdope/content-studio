@@ -108,3 +108,15 @@ describe('planImagesMakeAll', () => {
     })
   })
 })
+
+describe('planImagesMakeAll on a computer that cannot run the project model', () => {
+  it('says so, and does not call it missing from this computer', () => {
+    const cannot: ImageModelState = { download: 'absent', failed: false, cannotRun: true }
+    const plan = planImagesMakeAll({
+      ...base,
+      main: 'z-image-turbo',
+      states: { klein: whole, 'z-image-turbo': cannot, 'qwen-image': cannot },
+    })
+    expect(plan).toMatchObject({ kind: 'ready', model: 'klein', why: 'cannot-run' })
+  })
+})

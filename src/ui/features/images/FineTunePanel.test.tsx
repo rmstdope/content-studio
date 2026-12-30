@@ -2349,3 +2349,19 @@ describe('a fine-tune dropped with D leaves the page at once (as-6lvp)', () => {
     expect(text(host)).toContain('Not while it is busy.')
   })
 })
+
+describe('FineTunePanel where fine-tunes are not built', () => {
+  it('opens with the red box, once, with no way to Setup, and lists klein alone', async () => {
+    const message = "Fine-tunes can't be made on this computer yet."
+    const fix = 'The ones already made can still be looked at and chosen.'
+    const { host } = await render(() =>
+      view({ maker: { ok: false, message, fix, notYet: true }, hidden: ['qwen-edit'] }),
+    )
+    expect(host.querySelector('.errbox')!.textContent).toBe(message + fix)
+    expect(host.textContent!.split(message)).toHaveLength(2)
+    expect(host.textContent).not.toContain('Open Setup')
+    expect(
+      [...host.querySelectorAll<HTMLOptionElement>('.edit-model option')].map((o) => o.value),
+    ).toEqual(['klein'])
+  })
+})

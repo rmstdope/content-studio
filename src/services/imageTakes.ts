@@ -1,3 +1,4 @@
+import { NOT_YET_HEADING } from '../core/pcImages'
 import {
   LAYOUT_NEEDS_IMAGE,
   LIKE_COMMAND_MISSING,
@@ -603,7 +604,6 @@ export function createImageTakes({
     return { ...seen, like: { ...seen.like, layout: true as const } }
   }
 
-  /** Every image model, and whether this computer has its weights. */
   /** Notes `n` takes of an image as stopped, for the summary of a press. */
   function countStopped(projectFile: string, id: string, n: number): void {
     const key = `${projectFile}\0${id}`
@@ -613,6 +613,7 @@ export function createImageTakes({
   /** Whether this computer makes takes with the model at all. */
   const runs = (model: ImageModelId) => generator.runs?.(model) ?? true
 
+  /** Every image model, and whether this computer has its weights. */
   async function installedModels() {
     return Promise.all(
       IMAGE_MODEL_IDS.map(async (id) => {
@@ -646,7 +647,7 @@ export function createImageTakes({
       // A model this computer can't run is as good as not there when one is picked.
       states[m.id] = runs(m.id)
         ? { download: m.download, failed: Boolean(failures[m.id]) }
-        : { download: 'absent', failed: false }
+        : { download: 'absent', failed: false, cannotRun: true }
     return states
   }
 
@@ -1180,6 +1181,8 @@ export function createImageTakes({
           stop,
           began,
           async () => {
+            // What the computer installs before it can make anything is not part of a take's time.
+            await generator.prepare?.(stop)
             if (picture) await writeOrRefuse(found.root, picture, entry.likeBytes!)
           },
         )
@@ -1605,7 +1608,7 @@ export function createImageTakes({
         return {
           ok: false,
           message: state.why
-            ? `Images can't be made yet. ${state.why}`
+            ? `${NOT_YET_HEADING} ${state.why}`
             : "Images can't be made yet. Setup says what is missing.",
         }
       }

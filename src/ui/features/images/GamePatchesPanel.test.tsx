@@ -659,3 +659,15 @@ describe('patches that cannot be read', () => {
     expect(host.querySelector('.game-patches')).toBeNull()
   })
 })
+
+describe('GamePatchesPanel where patches are not built', () => {
+  it('opens with the red box, with no way to Setup', async () => {
+    const message = "Patches can't be made on this computer yet."
+    const fix = 'The ones already made can still be looked at and chosen.'
+    const { host } = await render([patch('door-ajar')], undefined, {
+      maker: { ok: false, message, fix, notYet: true },
+    })
+    expect(host.querySelector('.errbox')!.textContent).toBe(message + fix)
+    expect(host.textContent).not.toContain('Open Setup')
+  })
+})

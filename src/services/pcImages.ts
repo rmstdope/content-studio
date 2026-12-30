@@ -23,6 +23,7 @@ import {
   type ImageRequest,
 } from './images'
 import { readCards, type ReadCards } from './nvidia'
+import { killGroup, stopWithStudio } from './stopWithStudio'
 import type { Machine } from './setup'
 
 /** The worker of a Linux PC with an NVIDIA card (FLUX.2 klein through diffusers, installed by uv). */
@@ -46,6 +47,37 @@ export function pcCommand(request: ImageRequest, out: string): Record<string, un
 }
 
 /**
+ * Runs the command that installs what the worker needs; a Stop ends it. It has no time limit of
+ * its own: the first install downloads PyTorch, and uv gives up on a dead connection itself.
+ */
+async function runInstall(
+  command: string[],
+  signal: AbortSignal | undefined,
+  log: (line: string) => void,
+): Promise<void> {
+  const failed = (line: string) => new ImageToolError(PC_TAKE_FAILED, line)
+  const { proc, forget } = stopWithStudio(() => {
+    try {
+      return Bun.spawn(command, { stdout: 'ignore', stderr: 'pipe', detached: true })
+    } catch {
+      throw failed(`${command[0]} could not be started`)
+    }
+  })
+  void proc.exited.then(forget)
+  const stop = () => killGroup(proc.pid, 'SIGTERM')
+  signal?.addEventListener('abort', stop, { once: true })
+  try {
+    const [code, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()])
+    if (signal?.aborted) throw new Error('The image generator was stopped.')
+    if (code === 0) return
+    log(`Content Studio: installing the image worker failed (exit code ${code}):\n${stderr}`)
+    throw failed(stderr.trim().split('\n').at(-1) ?? '')
+  } finally {
+    signal?.removeEventListener('abort', stop)
+  }
+}
+
+/**
  * Image takes on a Linux PC with an NVIDIA card: FLUX.2 klein 4B, one process per take, so the
  * card's memory is free between takes. `cards` reads the cards, `command` builds the worker's
  * command from its argument (tests).
@@ -54,7 +86,9 @@ export function createPcImageGenerator({
   hubDir,
   cards = () => readCards(),
   machine = { which: (c) => Bun.which(c) !== null, platform: process.platform, arch: process.arch },
-  command = (json) => ['uv', 'run', '--quiet', '--script', PC_IMAGE_WORKER, json],
+  command,
+  // With a stand-in worker there is nothing to install.
+  prepareCommand = command ? undefined : ['uv', 'sync', '--quiet', '--script', PC_IMAGE_WORKER],
   timeoutMs = 30 * 60_000,
   log = (line: string) => console.error(line),
 }: {
@@ -63,6 +97,8 @@ export function createPcImageGenerator({
   cards?: ReadCards
   machine?: Machine
   command?: (json: string) => string[]
+  /** Installs what the worker needs, before the first take (tests). */
+  prepareCommand?: string[]
   timeoutMs?: number
   /** Where the worker's own error output goes when a take fails (tests). */
   log?: (line: string) => void
@@ -70,6 +106,10 @@ export function createPcImageGenerator({
   const download = (model: Parameters<ImageGenerator['installed']>[0]): ImageDownload =>
     model === 'klein' ? hubDownload(hubDir, IMAGE_MODELS.klein.repo, PC_NEEDS) : 'absent'
   const lost = () => new CardError(NO_CARD_WHY, 'lost')
+  // One slow answer of nvidia-smi reads as none: a card is gone only when it says so twice.
+  const noCard = async () => !(await cards()).length && !(await cards()).length
+  const worker = command ?? ((json) => ['uv', 'run', '--quiet', '--script', PC_IMAGE_WORKER, json])
+  let prepared = false
   return {
     notBuilt: PC_NOT_BUILT,
     startingSeconds: PC_STARTING_SECONDS,
@@ -85,16 +125,21 @@ export function createPcImageGenerator({
         why,
         fix: 'Setup says what is missing.',
       })
-      if (!(await cards()).length) return unready('card', NO_CARD_WHY)
+      if (await noCard()) return unready('card', NO_CARD_WHY)
       return machine.which('uv') ? { ok: true } : unready('uv', NO_UV_WHY)
+    },
+    async prepare(signal) {
+      if (prepared || !prepareCommand) return
+      await runInstall(prepareCommand, signal, log)
+      prepared = true
     },
     async generate(request, signal) {
       const problem = checkImageRequest(request)
       if (problem) throw new Error(problem)
       if (signal?.aborted) throw new Error('The image generator was stopped.')
-      if (!(await cards()).length) throw lost()
+      if (await noCard()) throw lost()
       const out = join(tmpdir(), `content-studio-image-${randomUUID()}.png`)
-      const run = command(JSON.stringify(pcCommand(request, out)))
+      const run = worker(JSON.stringify(pcCommand(request, out)))
       return runImageProcess({
         command: run,
         out,
@@ -105,7 +150,7 @@ export function createPcImageGenerator({
         async failed(code, output) {
           log(`Content Studio: the image worker failed (exit code ${code}):\n${output}`)
           // A card that no longer answers is the reason, however the worker worded its end.
-          if (!(await cards()).length) return lost()
+          if (await noCard()) return lost()
           if (code === OUT_OF_MEMORY) return new CardError(CARD_OUT_OF_MEMORY, 'memory')
           return new ImageToolError(PC_TAKE_FAILED, output.split('\n').at(-1) ?? '')
         },

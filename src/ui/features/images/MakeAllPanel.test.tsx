@@ -51,6 +51,7 @@ const three = actOf([
 const whole: ImageModelState = { download: 'whole', failed: false }
 
 interface Options {
+  why?: string
   making?: Record<string, ImageMakingSummary>
   main?: ImageModelId
   states?: Record<ImageModelId, ImageModelState>
@@ -87,6 +88,7 @@ function render(subject: ImagesAct, options: Options = {}) {
     ok: true,
     main: options.main ?? 'klein',
     ready: options.ready ?? true,
+    ...(options.why && { why: options.why }),
     states: options.states ?? { klein: whole, 'z-image-turbo': whole, 'qwen-image': whole },
   })
   if (options.batch) client.setQueryData(['images-batch', subject.id], options.batch)
@@ -529,5 +531,33 @@ describe('Make all and Stop all while the studio is stopped', () => {
     await page.press('Stop all')
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
     expect(page.container.querySelector('[role="alert"]')?.textContent).toBe(stoppedStudio)
+  })
+})
+
+describe('Make all on a PC that cannot make takes now', () => {
+  const why = 'No NVIDIA card was found. Setup says what is missing.'
+
+  it('shows the red box with a way to Setup, also with every image chosen', () => {
+    for (const rows of [three.rows, three.rows.map((r) => ({ ...r, status: 'chosen' as const }))]) {
+      const page = render({ ...three, rows }, { ready: false, why })
+      const box = page.container.querySelector('.errbox')!
+      expect(box.textContent).toContain("Images can't be made yet.")
+      expect(box.textContent).toContain(why)
+      expect(box.querySelector('a')?.getAttribute('href')).toBe('#/setup')
+      expect(page.text().split(why)).toHaveLength(2)
+    }
+  })
+
+  it('asks again how images stand when the takes being made are gone', async () => {
+    const page = render(three, {
+      making: { lighthouse: { takes: 4, left: 40, failed: 0, stopped: 0 } },
+    })
+    const stale = () => page.client.getQueryState(['image-model-state'])!.isInvalidated
+    expect(stale()).toBe(false)
+    await act(async () => {
+      page.client.setQueryData(['image-making'], {})
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(stale()).toBe(true)
   })
 })

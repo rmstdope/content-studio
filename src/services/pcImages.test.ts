@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { CARD_OUT_OF_MEMORY, NO_CARD_WHY, NO_UV_WHY, PC_TAKE_FAILED } from '../core/pcImages'
 import { tempDir } from '../../test/tempDirs'
@@ -117,5 +117,45 @@ describe('createPcImageGenerator generate', () => {
     )
     expect(error).toBeInstanceOf(ImageToolError)
     expect(error).toMatchObject({ message: PC_TAKE_FAILED, lastLine: 'ValueError: nope' })
+  })
+})
+
+describe('createPcImageGenerator prepare', () => {
+  const made = (script: string) =>
+    createPcImageGenerator({
+      cards: async () => [card],
+      machine,
+      command: fake(writes),
+      prepareCommand: ['bun', '-e', script],
+      log: () => {},
+    })
+
+  it('installs what the worker needs once, before the first take is timed', async () => {
+    const marks = join(tempDir(), 'marks')
+    const generator = made(`require('node:fs').appendFileSync(${JSON.stringify(marks)}, 'x')`)
+    await generator.prepare!()
+    await generator.prepare!()
+    expect(readFileSync(marks, 'utf8')).toBe('x')
+  })
+
+  it('says a take failed when the install does, and tries again next time', async () => {
+    const generator = made(`console.error('error: no network'); process.exit(2)`)
+    for (let i = 0; i < 2; i++) {
+      const error = await generator.prepare!().catch((e: unknown) => e)
+      expect(error).toMatchObject({ message: PC_TAKE_FAILED, lastLine: 'error: no network' })
+    }
+  })
+})
+
+describe('createPcImageGenerator with a card that answers late', () => {
+  it('asks twice before calling it lost', async () => {
+    let asked = 0
+    const generator = createPcImageGenerator({
+      cards: async () => (asked++ ? [card] : []),
+      machine,
+      command: fake(writes),
+      log: () => {},
+    })
+    expect((await generator.generate(request)).seed).toBe(42)
   })
 })

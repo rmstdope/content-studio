@@ -158,3 +158,17 @@ describe('the words of make-all on the Images page', () => {
     expect(summaryStopped(1)).toBe('1 was stopped.')
   })
 })
+
+describe('makeAllLine for a model this computer cannot run', () => {
+  it('says it cannot run here', () => {
+    expect(
+      makeAllLine({
+        model: 'FLUX.2 klein',
+        main: 'Z-Image-Turbo',
+        why: 'cannot-run',
+        seconds: 60,
+        guess: false,
+      }),
+    ).toContain("Z-Image-Turbo, the image model on Setup, can't run on this computer.")
+  })
+})

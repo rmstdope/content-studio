@@ -1,5 +1,6 @@
 import { NOT_YET_HEADING } from '../../../core/pcImages'
-import type { ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { imageModel } from '../../../core/imageModels'
 import type { ImagesAct } from '../../../core/images'
 import { planImagesMakeAll, TAKES_EACH } from '../../../core/imagesMakeAll'
@@ -53,6 +54,15 @@ export function MakeAllPanel({ act, children }: { act: ImagesAct; children: Reac
   }
   // Takes started elsewhere give the question way; it does not come back when they are done.
   const busyNow = running.takes > 0
+  // Takes that are gone may have left the computer unable to make more (a card that was lost).
+  const client = useQueryClient()
+  const wasBusy = useRef(busyNow)
+  useEffect(() => {
+    if (wasBusy.current && !busyNow) {
+      void client.invalidateQueries({ queryKey: ['image-model-state'] })
+    }
+    wasBusy.current = busyNow
+  }, [busyNow, client])
   const { batch, dismiss } = useImagesBatch(act.id, busyNow)
   const ui = useMakeAllPanel({
     busy: busyNow,
@@ -73,6 +83,8 @@ export function MakeAllPanel({ act, children }: { act: ImagesAct; children: Reac
           figures,
         })
       : null
+  // Why nothing can be made on this computer (a PC): the red box, whatever there is to make.
+  const why = state?.ok ? state.why : undefined
   const setup = (
     <a className="btn" href={routeHref({ view: 'setup' })}>
       Open Setup
@@ -165,14 +177,10 @@ export function MakeAllPanel({ act, children }: { act: ImagesAct; children: Reac
             : 'Every image has a chosen take.'}
       </span>
     )
-  } else if (plan?.kind === 'not-ready') {
+  } else if (plan?.kind === 'not-ready' && !why) {
     action = (
       <div className="make-all-line">
-        <span className="muted">
-          {state?.ok && state.why
-            ? `${NOT_YET_HEADING} ${state.why}`
-            : "Images can't be made yet. Setup says what is missing."}
-        </span>
+        <span className="muted">Images can&apos;t be made yet. Setup says what is missing.</span>
         {setup}
       </div>
     )
@@ -264,6 +272,15 @@ export function MakeAllPanel({ act, children }: { act: ImagesAct; children: Reac
 
   return (
     <div ref={ui.panel} tabIndex={-1} className="make-all">
+      {why && (
+        <div className="errbox" role="alert">
+          <div className="errbox-text">
+            <strong>{NOT_YET_HEADING}</strong>
+            <span className="muted small">{why}</span>
+          </div>
+          {setup}
+        </div>
+      )}
       <div className="status-row">
         {children}
         {action}

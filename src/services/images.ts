@@ -69,6 +69,11 @@ export interface ImageGenerator {
   readonly notBuilt?: readonly ImagePart[]
   /** The first guesses of this computer's takes, where they differ from a Mac's. */
   readonly startingSeconds?: Partial<Record<TimeKey, number>>
+  /**
+   * Installs what takes need, where the first one would otherwise do it: run in a take's turn,
+   * before it counts as being made (a Linux PC).
+   */
+  prepare?(signal?: AbortSignal): Promise<void>
   /** Whether a take can be made now: Apple silicon and mflux are there. */
   ready(): ImageReady | Promise<ImageReady>
   /** Whether this model's weights are on this computer. */

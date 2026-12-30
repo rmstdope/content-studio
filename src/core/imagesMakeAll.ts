@@ -21,7 +21,7 @@ export interface MakeAllImage {
 }
 
 /** Why the takes are not made on Setup's image model. */
-export type OtherModelReason = 'absent' | 'partial' | 'failed'
+export type OtherModelReason = 'cannot-run' | 'absent' | 'partial' | 'failed'
 
 /** What one press would do, and what it leaves out. */
 export type ImagesMakeAllPlan =
@@ -90,11 +90,13 @@ export function planImagesMakeAll({
   const why: OtherModelReason | null =
     model === main
       ? null
-      : state.download === 'absent'
-        ? 'absent'
-        : state.download === 'partial'
-          ? 'partial'
-          : 'failed'
+      : state.cannotRun
+        ? 'cannot-run'
+        : state.download === 'absent'
+          ? 'absent'
+          : state.download === 'partial'
+            ? 'partial'
+            : 'failed'
   const takes = images.length * TAKES_EACH
   return {
     kind: 'ready',
