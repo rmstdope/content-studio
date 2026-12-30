@@ -130,6 +130,7 @@ export function createPcImageGenerator({
     },
     async prepare(signal) {
       if (prepared || !prepareCommand) return
+      if (signal?.aborted) throw new Error('The image generator was stopped.')
       await runInstall(prepareCommand, signal, log)
       prepared = true
     },

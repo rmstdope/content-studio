@@ -19,7 +19,10 @@ const inn = { id: 'inn', title: 'Inn', text: 'a low inn', width: 320, height: 20
 const card = { name: 'GeForce RTX 5060 Ti', memoryMiB: 16311 }
 
 /** A studio on a Linux PC: the PC generator over a fake worker that copies a picture, or does `end`. */
-function setup(model: 'klein' | 'z-image-turbo' = 'klein') {
+function setup(
+  model: 'klein' | 'z-image-turbo' = 'klein',
+  prepare?: (signal?: AbortSignal) => Promise<void>,
+) {
   const root = tempRepo({
     'content-studio.json': projectJson({ images: { ...images, model } }),
     'tts/act1/images.json': [inn, { ...inn, id: 'hall', title: 'Hall' }],
@@ -48,6 +51,7 @@ function setup(model: 'klein' | 'z-image-turbo' = 'klein') {
   const takes = createImageTakes({
     generator: {
       ...generator,
+      ...(prepare && { prepare }),
       download: (m) => (m === 'klein' ? 'whole' : 'absent'),
       installed: (m) => m === 'klein',
     },
@@ -140,5 +144,26 @@ describe('takes on a Linux PC', () => {
     const view = await studio.settled()
     expect(view.failed[0]!.message).toBe(PC_TAKE_FAILED)
     expect(view.models.find((m) => m.id === 'klein')!.failed).toBe(true)
+  })
+})
+
+describe('the first take on a Linux PC', () => {
+  it('waits, not being made, while what the worker needs is installed', async () => {
+    let asked = false
+    let installed = () => {}
+    const studio = setup(
+      'klein',
+      () =>
+        new Promise<void>((resolve) => {
+          asked = true
+          installed = resolve
+        }),
+    )
+    studio.release()
+    await studio.takes.make(studio.file, 'inn', { count: 1 })
+    await studio.until(async () => asked)
+    expect((await studio.view()).making.map((m) => m.state)).toEqual(['waiting'])
+    installed()
+    expect((await studio.settled()).takes).toHaveLength(1)
   })
 })

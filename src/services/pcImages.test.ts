@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { CARD_OUT_OF_MEMORY, NO_CARD_WHY, NO_UV_WHY, PC_TAKE_FAILED } from '../core/pcImages'
 import { tempDir } from '../../test/tempDirs'
@@ -136,6 +136,14 @@ describe('createPcImageGenerator prepare', () => {
     await generator.prepare!()
     await generator.prepare!()
     expect(readFileSync(marks, 'utf8')).toBe('x')
+  })
+
+  it('installs nothing for a take already stopped', async () => {
+    const marks = join(tempDir(), 'marks')
+    const generator = made(`require('node:fs').appendFileSync(${JSON.stringify(marks)}, 'x')`)
+    const error = await generator.prepare!(AbortSignal.abort()).catch((e: unknown) => e)
+    expect(error).toMatchObject({ message: 'The image generator was stopped.' })
+    expect(existsSync(marks)).toBe(false)
   })
 
   it('says a take failed when the install does, and tries again next time', async () => {
