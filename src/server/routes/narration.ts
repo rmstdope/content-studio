@@ -159,11 +159,23 @@ export function narrationRoutes(c: RouteContext) {
     sittings,
     spendLog,
     transcriberFor,
+    pc,
+    linesWait,
     voiceCheckFor,
     unknownUse,
     whileGoing,
   } = c
+  /** The refusal of what records, measures or checks a line while lines wait on the PC; else null. */
+  const waiting = async () => {
+    const why = await linesWait()
+    if (why === null) return null
+    const message = `Lines can't be recorded yet. ${why}`
+    return Response.json({ ok: false, error: message, message }, { status: 409 })
+  }
   return {
+    '/api/line-checks': {
+      GET: guard(async () => Response.json({ why: await linesWait() })),
+    },
     '/api/narration/progress': {
       GET: guard(async (request) =>
         Response.json(await narrationProgress(projectFile, languageOf(request))),
@@ -224,9 +236,12 @@ export function narrationRoutes(c: RouteContext) {
     '/api/parts/:part/lines/:key/check': {
       POST: fromOwnPage(async (request) => {
         const { part, key } = request.params
+        const refused = await waiting()
+        if (refused) return refused
         const transcriber = await transcriberFor()
         const result = await measureLine(projectFile, part, key, {
           transcriber,
+          pc,
           again: true,
           voiceCheck: voiceCheckFor(),
           language: languageOf(request),
@@ -255,6 +270,8 @@ export function narrationRoutes(c: RouteContext) {
         if (!body.success) {
           return badBody(RecordBody, body.error)
         }
+        const refused = await waiting()
+        if (refused) return refused
         // Fails closed: without a plan, nothing is priced, so nothing is recorded.
         const planned = await planFor(part, undefined, true, body.data.stage, languageOf(request))
         if (!planned) return notFound()
@@ -272,6 +289,7 @@ export function narrationRoutes(c: RouteContext) {
                 elevenLimiter: elevenWork,
                 elevenlabs: elevenFor,
                 transcriber: await transcriberFor(),
+                pc,
                 voiceCheck: voiceCheckFor(),
                 stage: body.data.stage,
                 budget: admitted.budget,
@@ -346,6 +364,11 @@ export function narrationRoutes(c: RouteContext) {
         if (!keys.length && !orphans.length) {
           return Response.json({ error: 'There is nothing to do.' }, { status: 409 })
         }
+        // Voices are checked without the card, and removing orphans records nothing.
+        if (kind !== 'voice' && keys.length) {
+          const refused = await waiting()
+          if (refused) return refused
+        }
         const admitted = measuring
           ? {
               budget: createBudget({ model: planned.model, dollars: 0 }),
@@ -406,6 +429,7 @@ export function narrationRoutes(c: RouteContext) {
               : measuring
                 ? measureLine(projectFile, part, key, {
                     transcriber: await transcriberFor(),
+                    pc,
                     again: kind === 'check',
                     voiceCheck,
                     onlyIfNeeded: true,
@@ -422,6 +446,7 @@ export function narrationRoutes(c: RouteContext) {
                     budget,
                     credits,
                     transcriber: await transcriberFor(),
+                    pc,
                     voiceCheck: voiceCheckFor(),
                     language,
                   }),
@@ -718,6 +743,8 @@ export function narrationRoutes(c: RouteContext) {
         if (!body.success) {
           return badBody(TakeLineBody, body.error)
         }
+        const refused = await waiting()
+        if (refused) return refused
         // Fails closed, as recording does: a take is priced for one request per piece.
         const planned = await planFor(part, undefined, false, 'draft', languageOf(request))
         if (!planned) return notFound()
@@ -733,6 +760,7 @@ export function narrationRoutes(c: RouteContext) {
                 limiter: fishWork,
                 elevenLimiter: elevenWork,
                 transcriber: await transcriberFor(),
+                pc,
                 voiceCheck: voiceCheckFor(),
                 budget: admitted.budget,
                 credits: admitted.credits,

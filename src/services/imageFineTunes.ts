@@ -607,6 +607,9 @@ export function createImageFineTunes({
           EDIT_MODEL_IDS.map(async (m) => [m, await downloadOf(generator, m)] as const),
         ),
       ) as Record<EditModelId, ImageDownload>
+      // Images on this computer not built yet: Setup has nothing to say about their models.
+      const ready = await generator.ready()
+      const notYet = !ready.ok && ready.notYet
       return {
         ok: true,
         picture: !picture
@@ -619,7 +622,10 @@ export function createImageFineTunes({
                 height: picture.height,
               }
             : { kind: 'game', width: picture.width, height: picture.height },
-        maker: problem === null ? { ok: true } : { ok: false, message: problem },
+        maker:
+          problem === null
+            ? { ok: true }
+            : { ok: false, message: problem, ...(notYet && { notYet }) },
         models: downloads,
         tunes,
         making: split.pending.map((e) => ({

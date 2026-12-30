@@ -97,6 +97,10 @@ export function createOpenEffects(music: MusicGenerator): ModelEffects {
     async ready() {
       const ready = await music.ready('short')
       if (ready.ok) return { ok: true }
+      if (ready.notYet) {
+        const { name } = effectModel('open-1')
+        return { ok: false, message: `${name} can't make effects on this computer yet.` }
+      }
       // Short's own words name the music model; an effect says Open 1.0.
       if (!(await music.installed('short'))) {
         return {

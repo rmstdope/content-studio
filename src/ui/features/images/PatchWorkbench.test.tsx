@@ -1,6 +1,7 @@
 import type { PatchedTake } from '../../../core/imagePatches'
 import { chosenAmong, type Marked } from '../../../../test/chosen'
 import { chosenOf } from '../../../core/lockRead'
+import { EDIT_SETUP_LINE } from '../../../core/imageModels'
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ImagePatchesView, PatchWorkView } from '../../../core/imagePatches'
@@ -519,6 +520,25 @@ describe('an open patch with no takes', () => {
     expect(text(host)).toContain(message)
     expect(isOff(button(host, 'Make 2 takes')!)).toBe(true)
     expect(button(host, 'Make 2 takes')!.dataset.why).toBe(message)
+  })
+
+  it('points at Setup for a missing model only where images can be made', async () => {
+    const shown = async (notYet: boolean) => {
+      const { host } = await render([patchRow('a')], () =>
+        view([work('a')], {
+          maker: {
+            ok: false,
+            message: "Images can't be made on this computer yet.",
+            ...(notYet && { notYet: true as const }),
+          },
+          models: { 'qwen-edit': 'absent', klein: 'absent' },
+        }),
+      )
+      await open(host)
+      return text(host)
+    }
+    expect(await shown(false)).toContain(EDIT_SETUP_LINE)
+    expect(await shown(true)).not.toContain(EDIT_SETUP_LINE)
   })
 })
 

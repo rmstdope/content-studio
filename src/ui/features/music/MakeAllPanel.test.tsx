@@ -64,7 +64,7 @@ const four = list([
 
 interface Options {
   making?: Record<string, MusicMakingSummary>
-  model?: { model: string; ready: boolean; message: string | null }
+  model?: { model: string; ready: boolean; message: string | null; notYet?: true }
   batch?: MakeAllBatch
   answer?: { status: number; body: unknown }
   /** What the server reports being made once it has queued the takes. */
@@ -423,6 +423,15 @@ describe('Make takes for every track with no chosen take', () => {
     expect(page.text()).toContain("Music can't be made yet. Setup says what is missing.")
     expect(page.button('Open Setup')).toBeDefined()
     expect(page.button('Make 4 takes each')).toBeUndefined()
+  })
+
+  it('says when music is not built for this computer, with no way to Setup', () => {
+    const message = "Music can't be made on this computer yet."
+    const page = render(four, {
+      model: { model: 'balanced', ready: false, message, notYet: true },
+    })
+    expect(page.text()).toContain(message)
+    expect(page.button('Open Setup')).toBeUndefined()
   })
 
   it('says when every track has a chosen take, with no button', () => {

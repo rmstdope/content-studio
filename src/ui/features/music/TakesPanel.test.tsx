@@ -473,3 +473,52 @@ describe('accepting what changed since the take was chosen', () => {
     expect(box.textContent).toContain('A changed length needs a new take.')
   })
 })
+
+describe('the Takes panel where music is not built yet', () => {
+  it('says so with no way to Setup, and keeps the takes to play', () => {
+    const view: MusicTakesView = {
+      ok: true,
+      kind: 'loop',
+      generator: {
+        ok: false,
+        notYet: true,
+        message: "Music can't be made on this computer yet.",
+        fix: 'The takes already made still play and can be chosen.',
+      },
+      defaultModel: 'balanced',
+      models: [{ id: 'balanced', installed: false }],
+      takes: [],
+      making: [],
+      failed: [],
+      busy: false,
+      chosen: { known: true, take: null },
+    }
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, enabled: false } },
+    })
+    client.setQueryData(['music-takes', 'hall'], view)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    cleanups.push(() => act(() => root.unmount()))
+    act(() =>
+      root.render(
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(TakesPanel, { track, lists: [] }),
+        ),
+      ),
+    )
+    const box = container.querySelector('.errbox')!
+    expect(box.querySelector('strong')!.textContent).toBe(
+      "Music can't be made on this computer yet.",
+    )
+    expect(box.textContent).toContain('The takes already made still play and can be chosen.')
+    expect(box.querySelector('a')).toBeNull()
+    const make = [...container.querySelectorAll('button')].find((b) =>
+      b.textContent?.startsWith('Make'),
+    )!
+    expect(make.getAttribute('data-why')).toBe("Music can't be made on this computer yet.")
+  })
+})

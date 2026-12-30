@@ -1,3 +1,4 @@
+import { computerKind } from '../core/computer'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
@@ -6,7 +7,13 @@ import { join } from 'node:path'
 import { musicModel, type MusicModelId } from '../core/musicModels'
 import { musicPrompt } from '../core/requestWording'
 import { createLineWorker } from './lineWorker'
-import { modelRequests, withHome, type MusicGenerator, type MusicReady } from './music'
+import {
+  MUSIC_NOT_YET,
+  modelRequests,
+  withHome,
+  type MusicGenerator,
+  type MusicReady,
+} from './music'
 import type { Machine } from './setup'
 import { withStartingSound } from './startingSound'
 
@@ -29,7 +36,8 @@ export function stableAudioReady(
   dir: string | undefined,
   model: MusicModelId,
 ): MusicReady {
-  if (!(machine.platform === 'darwin' && machine.arch === 'arm64')) {
+  if (computerKind(machine.platform, machine.arch) === 'linux') return MUSIC_NOT_YET
+  if (computerKind(machine.platform, machine.arch) !== 'mac') {
     return {
       ok: false,
       message: 'Stable Audio Open runs on macOS with Apple silicon only.',

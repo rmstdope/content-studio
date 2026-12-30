@@ -174,6 +174,16 @@ describe('planGeneration, weak and unmeasured lines', () => {
     expect(planGeneration(measured, { at: AT, model: 's2.1-pro-free' }).unmeasured).toEqual([])
   })
 
+  it('lists a weak clip never measured too, when asked (a PC keeps paid takes unchecked)', () => {
+    const state = {
+      ...measured,
+      lines: [...measured.lines, { ...line('e', 'mira', 'weak'), file: 'e.mp3', heard: null }],
+    }
+    const options = { at: AT, model: 's2.1-pro-free', checked: true }
+    expect(planGeneration(state, options).unmeasured).toEqual(['b'])
+    expect(planGeneration(state, { ...options, measureWeak: true }).unmeasured).toEqual(['b', 'e'])
+  })
+
   it('lists weak lines Whisper can check again, final or not, in scope', () => {
     const final = {
       ...measured,

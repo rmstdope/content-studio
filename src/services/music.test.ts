@@ -115,7 +115,7 @@ describe('aceStepReady', () => {
   afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
   it('says what is missing, in the order it can be fixed', () => {
-    const none = { ...mac, platform: 'linux' }
+    const none = { ...mac, platform: 'win32' }
     expect(aceStepReady(none, dir)).toMatchObject({
       ok: false,
       message: 'ACE-Step runs on macOS with Apple silicon only.',
@@ -353,5 +353,17 @@ describe('createMusicRouter', () => {
       elevenlabs: make('el', log),
     }).close()
     expect(log.sort()).toEqual(['ace:close', 'el:close', 'sa:close'])
+  })
+})
+
+describe('aceStepReady on a Linux PC', () => {
+  it('says music can’t be made there yet, and what still works', () => {
+    const pc = { which: () => true, platform: 'linux', arch: 'x64' }
+    expect(aceStepReady(pc, '/models')).toEqual({
+      ok: false,
+      notYet: true,
+      message: "Music can't be made on this computer yet.",
+      fix: 'The takes already made still play and can be chosen.',
+    })
   })
 })

@@ -1303,6 +1303,28 @@ describe('what can go wrong', () => {
     expect(isOff(s.button('Drop'))).toBe(false)
   })
 
+  it('on a computer images are not built for, says so with no way to Setup', async () => {
+    const s = await show(
+      view({
+        generator: {
+          ok: false,
+          notYet: true,
+          message: "Images can't be made on this computer yet.",
+          fix: 'The takes already made can still be looked at and chosen.',
+        },
+        takes: three,
+      }),
+    )
+    expect(s.text()).toContain("Images can't be made on this computer yet.")
+    expect(s.text()).toContain('The takes already made can still be looked at and chosen.')
+    expect(s.text()).not.toContain('Setup')
+    expect(isOff(s.button('Make 4 takes'))).toBe(true)
+    expect(s.button('Make 4 takes').getAttribute('data-why')).toBe(
+      "Images can't be made on this computer yet.",
+    )
+    expect(isOff(s.button('Choose'))).toBe(false)
+  })
+
   it('while the lock cannot be read, nothing is chosen or dropped', async () => {
     const s = await show(view({ takes: [take(1), take(2)], lockUnread: true }))
     expect(isOff(s.button('Choose'))).toBe(true)

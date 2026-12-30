@@ -165,15 +165,16 @@ describe('checkSetup', () => {
       { download: () => 'absent' },
     )
     if (!result.ok) throw new Error('expected checks')
+    // A Linux PC with no card: its row is the problem, and Whisper waits for it.
     expect(byId(result.checks)).toEqual({
+      card: 'problem',
       ffmpeg: 'problem',
-      whisper: 'problem',
+      whisper: 'off',
       key: 'problem',
       fish: 'off',
       requests: 'off',
       refresh: 'off',
       music: 'off',
-      stableAudio: 'off',
       imageModels: 'off',
       effectModels: 'off',
       elevenlabsKey: 'off',

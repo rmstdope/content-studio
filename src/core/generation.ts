@@ -103,6 +103,7 @@ export function planGeneration(
     elevenModelOf = () => null,
     voiced = new Set<string>(),
     at,
+    measureWeak = false,
   }: {
     model: string
     speaker?: string
@@ -125,6 +126,8 @@ export function planGeneration(
     voiced?: ReadonlySet<string>
     /** When the plan is priced: prices change, promotions end. */
     at: Date
+    /** Offer weak clips never checked for measuring too, as a Linux PC keeps them. */
+    measureWeak?: boolean
   },
 ): GenerationPlan {
   const inScope = (who: string | null) => !speaker || who === speaker
@@ -163,7 +166,12 @@ export function planGeneration(
       .map((line) => line.key),
     unmeasured: checked
       ? lines
-          .filter((line) => line.status === 'ok' && line.file && line.heard === null)
+          .filter(
+            (line) =>
+              (line.status === 'ok' || (measureWeak && line.status === 'weak')) &&
+              line.file &&
+              line.heard === null,
+          )
           .map((line) => line.key)
       : [],
     unvoiced: lines

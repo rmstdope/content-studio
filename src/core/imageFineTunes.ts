@@ -157,7 +157,7 @@ export interface FineTunesView {
   ok: true
   picture: FineTunePicture
   /** Whether fine-tunes can be made on this computer, and why not if they cannot. */
-  maker: { ok: true } | { ok: false; message: string }
+  maker: { ok: true } | { ok: false; message: string; notYet?: true }
   /** How much of each edit model's download is on this computer. */
   models: Record<EditModelId, ImageDownload>
   /** The fine-tunes of the picture, in order. */

@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import { writeWav } from '../core/wav'
 import { projectJson, tempRepo } from '../../test/helpers'
 import type { FishClient } from '../services/fish'
+import type { Computer } from '../services/setup'
 import { startServer } from './index'
 
 /** A Fish client that answers from memory, so no test reaches the network. */
@@ -52,11 +53,17 @@ export const encode = async (wav: Uint8Array, file: string) => {
   writeFileSync(file, wav)
 }
 
+/** A Mac with this computer's own tools, for what Setup says, so it reads the same everywhere. */
+export const MAC: Computer = {
+  machine: { which: (command) => Bun.which(command) !== null, platform: 'darwin', arch: 'arm64' },
+  environment: process.env,
+}
+
 /**
  * Starts the studio on a temporary repository with one narrated part, for the tests of one file;
  * the server stops when that file's tests are done.
  */
-export function startBase() {
+export function startBase(computer?: Computer) {
   const root = tempRepo({
     'content-studio.json': projectJson(),
     'content-studio/narration/cast.json': { speakers: { narrator: { voice: 'v1' } } },
@@ -71,6 +78,7 @@ export function startBase() {
     encode,
     // No ElevenLabs, so Setup never asks it, even with ELEVENLABS_API_KEY exported.
     elevenlabs: null,
+    computer,
   })
   afterAll(() => server.stop(true))
   const url = (path: string) => new URL(path, server.url)

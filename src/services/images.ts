@@ -1,3 +1,4 @@
+import { computerKind } from '../core/computer'
 import { randomUUID } from 'node:crypto'
 import { readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -54,6 +55,8 @@ export type ImageReady =
       reason: 'platform' | 'mflux'
       message: string
       fix: string
+      /** Not built for this computer yet: nothing on Setup would help. */
+      notYet?: true
     }
 
 /** Makes images from a prompt. Behind an interface, so tests use a fake. */
@@ -115,7 +118,16 @@ const REQUIRED_COMMAND_MODELS = ['klein', 'z-image-turbo'] as const
 
 /** Whether mflux can run here, and the first thing that stops it if not. */
 export function mfluxReady(machine: Machine): ImageReady {
-  if (!(machine.platform === 'darwin' && machine.arch === 'arm64')) {
+  if (computerKind(machine.platform, machine.arch) === 'linux') {
+    return {
+      ok: false,
+      reason: 'platform',
+      notYet: true,
+      message: "Images can't be made on this computer yet.",
+      fix: 'The takes already made can still be looked at and chosen.',
+    }
+  }
+  if (computerKind(machine.platform, machine.arch) !== 'mac') {
     return {
       ok: false,
       reason: 'platform',

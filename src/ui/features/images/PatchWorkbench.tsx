@@ -433,7 +433,8 @@ export function PatchWorkbench({
   const moved = !!like && model === 'qwen-edit'
   const likeWhy = likeSaving ? WAIT_FOR_CHANGE : like ? likeMakeOff(like) : null
   const modelHere = view.models[used] === 'whole'
-  const absentLine = modelHere ? null : EDIT_SETUP_LINE
+  // Setup only says "Not yet" where images can't be made at all.
+  const absentLine = modelHere || (!view.maker.ok && view.maker.notYet) ? null : EDIT_SETUP_LINE
   const menuWhy =
     put ??
     patchMenuWhy({

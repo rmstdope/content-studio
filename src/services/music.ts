@@ -1,3 +1,4 @@
+import { computerKind } from '../core/computer'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
@@ -41,7 +42,23 @@ export interface GeneratedTake {
 }
 
 /** Whether takes can be made on this computer, and what is missing if not. */
-export type MusicReady = { ok: true } | { ok: false; message: string; fix: string }
+export type MusicReady =
+  | { ok: true }
+  | {
+      ok: false
+      message: string
+      fix: string
+      /** Not built for this computer yet: nothing on Setup would help. */
+      notYet?: true
+    }
+
+/** What a Linux PC says of music until it can be made there. */
+export const MUSIC_NOT_YET: MusicReady = {
+  ok: false,
+  notYet: true,
+  message: "Music can't be made on this computer yet.",
+  fix: 'The takes already made still play and can be chosen.',
+}
 
 /** Makes music from a brief. Behind an interface, so tests use a fake. */
 export interface MusicGenerator {
@@ -119,7 +136,8 @@ export function aceStepReady(
   checkpoints: string | undefined,
   model: MusicModelId = DEFAULT_MUSIC_MODEL,
 ): MusicReady {
-  if (!(machine.platform === 'darwin' && machine.arch === 'arm64')) {
+  if (computerKind(machine.platform, machine.arch) === 'linux') return MUSIC_NOT_YET
+  if (computerKind(machine.platform, machine.arch) !== 'mac') {
     return {
       ok: false,
       message: 'ACE-Step runs on macOS with Apple silicon only.',

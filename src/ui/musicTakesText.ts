@@ -58,8 +58,8 @@ export function makeWaitWhy(now: { making: boolean; savingBrief: boolean }): str
 }
 
 /**
- * Why a track's Make button is off, the first to deal with: what Setup fixes (`generator` is the
- * generator's message), the model for this track (too long, or not here), then the waiting.
+ * Why a track's Make button is off, the first to deal with: what stops the generator (`generator`
+ * is the whole sentence), the model for this track (too long, or not here), then the waiting.
  */
 export function musicMakeWhy(now: {
   generator: string | null
@@ -69,7 +69,7 @@ export function musicMakeWhy(now: {
   making: boolean
   savingBrief: boolean
 }): string | null {
-  if (now.generator) return `${now.generator} Setup says what is missing.`
+  if (now.generator) return now.generator
   if (now.tooLong) return now.tooLong
   if (now.missing) return now.missing
   if (now.making)

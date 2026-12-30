@@ -2693,6 +2693,15 @@ button.cue-chip[aria-expanded='true'] {
   flex: 1;
   font-size: 12px;
 }
+/* A take kept without its check says why, on a line of its own under the take. */
+.take-list li:has(.take-unchecked) {
+  flex-wrap: wrap;
+}
+.take-unchecked {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--warn);
+}
 
 .heard-compare {
   display: grid;
@@ -3310,6 +3319,11 @@ button.cue-chip[aria-expanded='true'] {
   padding-left: 18px;
   font-size: 12.5px;
   color: var(--danger-ink);
+}
+/* Recorded and kept, only not checked: a warning, not a failure. */
+.failures.unchecked,
+.row-unchecked {
+  color: var(--warn);
 }
 
 .generate .measure {

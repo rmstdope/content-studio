@@ -167,8 +167,16 @@ export function MakeAllPanel({ act, children }: { act: ImagesAct; children: Reac
   } else if (plan?.kind === 'not-ready') {
     action = (
       <div className="make-all-line">
-        <span className="muted">Images can&apos;t be made yet. Setup says what is missing.</span>
-        {setup}
+        {state?.ok && state.notYet ? (
+          <span className="muted">{state.notYet}</span>
+        ) : (
+          <>
+            <span className="muted">
+              Images can&apos;t be made yet. Setup says what is missing.
+            </span>
+            {setup}
+          </>
+        )}
       </div>
     )
   } else if (plan?.kind === 'ready') {

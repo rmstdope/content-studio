@@ -1,4 +1,6 @@
 import type { z } from 'zod'
+import { cardsSentence, installCommand, type NvidiaCard } from './computer'
+import { pcWhisperName } from './whisperModels'
 import {
   EFFECT_MODEL_IDS,
   effectModel,
@@ -72,6 +74,8 @@ export interface SetupFacts {
   uv: boolean
   /** macOS on Apple silicon, which mlx-whisper needs. */
   appleSilicon: boolean
+  /** Set on a Linux PC only: the NVIDIA cards found, which its models run on. */
+  pc?: { cards: NvidiaCard[] }
   transcriber: 'mlx-whisper' | 'none'
   whisperModel: string
   /** The project's env file, where the API key is looked for. */
@@ -164,6 +168,7 @@ export interface SetupStep {
  */
 export interface SetupCheck {
   id:
+    | 'card'
     | 'ffmpeg'
     | 'whisper'
     | 'key'
@@ -206,20 +211,119 @@ export interface SetupCheck {
  * the first run says what to install or set instead of failing on the first recording.
  */
 export function setupChecks(facts: SetupFacts): SetupCheck[] {
+  const { pc } = facts
   return [
+    ...(pc ? [card(facts, pc.cards)] : []),
     ffmpeg(facts),
     whisper(facts),
     key(facts),
     fish(facts),
     requests(facts),
     refresh(facts),
-    musicWithMeter(facts),
-    stableAudio(facts),
-    imageModels(facts),
-    effectModels(facts),
+    pc ? pcMusic(facts) : musicWithMeter(facts),
+    // The PC never gets the Stable Audio music models, so it has no row for them.
+    ...(pc ? [] : [stableAudio(facts)]),
+    pc && facts.images ? NOT_YET.images : imageModels(facts),
+    pc ? pcEffectModels(facts) : effectModels(facts),
     elevenlabsKey(facts),
     elevenlabs(facts),
   ]
+}
+
+/** The rows of what is not built for a Linux PC yet. */
+const NOT_YET = {
+  music: {
+    id: 'music',
+    title: 'Music generator (ACE-Step)',
+    state: 'off',
+    label: 'Not yet',
+    detail: "Music can't be made on this computer yet.",
+  },
+  images: {
+    id: 'imageModels',
+    title: 'Image models',
+    state: 'off',
+    label: 'Not yet',
+    detail: "Images can't be made on this computer yet.",
+  },
+} satisfies Record<string, SetupCheck>
+
+/** The note under a tool to install: the studio finds it on the next check, or after a restart. */
+const FOUND_NOTE = 'Then press Check again. If it is still not found, start the studio again.'
+
+/** The one step that installs a tool on a Linux PC. */
+const installStep = (tool: 'ffmpeg' | 'uv') => ({
+  list: [{ parts: ['Install it:'], commands: [installCommand(tool, 'linux')] }],
+  note: FOUND_NOTE,
+})
+
+/** A Linux PC's card: found, or what to do about it; grey when nothing needs one. */
+function card(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
+  const base = { id: 'card' as const, title: 'NVIDIA card' }
+  if (cards.length) return { ...base, state: 'ok', detail: cardsSentence(cards) }
+  const none = 'No NVIDIA card was found.'
+  if (facts.transcriber === 'none') return { ...base, state: 'off', detail: none }
+  return {
+    ...base,
+    state: 'problem',
+    detail: `${none} The check of what each take says needs one.`,
+    steps: {
+      list: [
+        { parts: ["Install NVIDIA's driver, then restart the computer."] },
+        { parts: ['See whether the card answers:'], commands: ['nvidia-smi'] },
+      ],
+      note: 'Then press Check again.',
+    },
+  }
+}
+
+/** The Whisper row of a Linux PC that checks its takes: the card, then the model, then uv. */
+function pcWhisper(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
+  const base = { id: 'whisper' as const, title: WHISPER_TITLE }
+  if (!cards.length) {
+    return { ...base, state: 'off', label: 'Not set up', detail: 'Needs the NVIDIA card, above.' }
+  }
+  if (pcWhisperName(facts.whisperModel) === null) {
+    return {
+      ...base,
+      state: 'problem',
+      detail: `The project's Whisper model, ${facts.whisperModel}, can't run on this computer.`,
+      steps: {
+        list: [{ parts: ['Choose another as the Whisper model in Settings.'] }],
+        note: 'Then press Check again.',
+      },
+    }
+  }
+  if (!facts.uv) {
+    return {
+      ...base,
+      state: 'problem',
+      detail: 'uv is not on the PATH. It runs Whisper and installs what Whisper needs.',
+      steps: installStep('uv'),
+    }
+  }
+  return {
+    ...base,
+    state: 'ok',
+    detail: 'uv found; the model is downloaded on the first take, which takes a while.',
+  }
+}
+
+/** The music row of a Linux PC: only what needs nothing of the computer can be made there yet. */
+function pcMusic(facts: SetupFacts): SetupCheck {
+  if (!facts.music || musicModel(facts.music.model).family === 'elevenlabs') return music(facts)
+  return NOT_YET.music
+}
+
+/** The sound-effect row of a Linux PC: judged by Small SFX, which runs there; Open 1.0 does not yet. */
+function pcEffectModels(facts: SetupFacts): SetupCheck {
+  const small = effectModel('small-sfx')
+  const effects = { ...facts.effects, model: small.id }
+  const check = effectModelsRow({ ...effects, computer: 'linux' }, { models: [small] })
+  const inPlace = check.state === 'ok' ? `${small.name} is in place.` : check.detail
+  const waits = `${effectModel('open-1').name} can't make effects on this computer yet.`
+  const row = { ...check, detail: inPlace ? `${inPlace} ${waits}` : waits }
+  return withMatcher(row, facts)
 }
 
 function ffmpeg(facts: SetupFacts): SetupCheck {
@@ -230,12 +334,16 @@ function ffmpeg(facts: SetupFacts): SetupCheck {
         title: 'ffmpeg',
         state: 'problem',
         detail: 'Not found on the PATH. Recording a line needs it to encode and level the clip.',
-        fix: 'brew install ffmpeg (then start the studio again if it is still not found)',
+        ...(facts.pc
+          ? { steps: installStep('ffmpeg') }
+          : { fix: 'brew install ffmpeg (then start the studio again if it is still not found)' }),
       }
 }
 
+const WHISPER_TITLE = 'Whisper (checks what each take says)'
+
 function whisper(facts: SetupFacts): SetupCheck {
-  const title = 'Whisper (checks what each take says)'
+  const title = WHISPER_TITLE
   if (facts.transcriber === 'none') {
     return {
       id: 'whisper',
@@ -245,6 +353,7 @@ function whisper(facts: SetupFacts): SetupCheck {
         'The project sets generate.transcriber to "none": one take a line, not checked, with word timings spread evenly.',
     }
   }
+  if (facts.pc) return pcWhisper(facts, facts.pc.cards)
   if (!facts.appleSilicon) {
     return {
       id: 'whisper',
@@ -817,6 +926,8 @@ const EFFECT_FAMILY: EffectFamily = { models: EFFECT_MODEL_IDS.map(effectModel) 
 
 /** What the row reads of the effects facts: not tied to the ids the studio has today. */
 interface EffectFamilyFacts {
+  /** The computer, where it changes how uv is installed. */
+  computer?: 'linux'
   uv: boolean
   listed: boolean
   model: string
@@ -861,7 +972,11 @@ const isAre = (n: number) => (n > 1 ? 'are' : 'is')
 
 /** The row for the sound-effect models of the studio. */
 function effectModels(facts: SetupFacts): SetupCheck {
-  const check = effectModelsRow(facts.effects, EFFECT_FAMILY)
+  return withMatcher(effectModelsRow(facts.effects, EFFECT_FAMILY), facts)
+}
+
+/** The sound-effect row with what it says of the optional matching model. */
+function withMatcher(check: SetupCheck, facts: SetupFacts): SetupCheck {
   if (facts.effects.matcherMissing !== true) return check
   // Optional: the row keeps its state, and says what the matching model is for and how to get it.
   const sentence =
@@ -909,7 +1024,7 @@ export function effectModelsRow(facts: EffectFamilyFacts, family: EffectFamily):
         [
           {
             parts: ['Install uv:'],
-            commands: ['brew install uv'],
+            commands: [installCommand('uv', facts.computer ?? 'mac')],
             after: '(then start the studio again if it is still not found)',
           },
         ],

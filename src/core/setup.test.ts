@@ -1308,3 +1308,141 @@ describe('the sound-effect models row for one model', () => {
     )
   })
 })
+
+describe('setupChecks on a Linux PC', () => {
+  const card = { name: 'GeForce RTX 5060 Ti', memoryMiB: 16311 }
+  const pc: SetupFacts = { ...ready, appleSilicon: false, pc: { cards: [card, card] } }
+  const noCard: SetupFacts = { ...pc, pc: { cards: [] } }
+  const again = 'Then press Check again. If it is still not found, start the studio again.'
+
+  it('puts the card first, with its name and memory, and calls nothing a problem', () => {
+    const checks = setupChecks(pc)
+    expect(checks[0]).toEqual({
+      id: 'card',
+      title: 'NVIDIA card',
+      state: 'ok',
+      detail: '2 × GeForce RTX 5060 Ti, 16 GB each.',
+    })
+    expect(byId(pc).whisper).toMatchObject({
+      state: 'ok',
+      detail: 'uv found; the model is downloaded on the first take, which takes a while.',
+    })
+    expect(checks.filter((c) => c.state === 'problem')).toEqual([])
+  })
+
+  it('has no card row on a Mac', () => {
+    expect(byId(ready).card).toBeUndefined()
+  })
+
+  it('says the parts not built yet are not there yet', () => {
+    expect(byId(pc).music).toEqual({
+      id: 'music',
+      title: 'Music generator (ACE-Step)',
+      state: 'off',
+      label: 'Not yet',
+      detail: "Music can't be made on this computer yet.",
+    })
+    expect(byId(pc).imageModels).toEqual({
+      id: 'imageModels',
+      title: 'Image models',
+      state: 'off',
+      label: 'Not yet',
+      detail: "Images can't be made on this computer yet.",
+    })
+    expect(byId(pc).stableAudio).toBeUndefined()
+  })
+
+  it('keeps the rows of a project without a section, and of music made in the cloud', () => {
+    expect(byId({ ...pc, music: null, images: null }).music!.detail).toBe(
+      'The project has no music section.',
+    )
+    expect(byId({ ...pc, images: null }).imageModels!.label).not.toBe('Not yet')
+    const eleven = { ...ready.music!, model: 'eleven' as const }
+    expect(byId({ ...pc, music: eleven }).music!.detail).toContain('ElevenLabs')
+  })
+
+  it('judges sound effects by Small SFX, and says Open 1.0 waits', () => {
+    const effects = effectFacts({ model: 'open-1', open: { download: 'absent' } })
+    expect(byId({ ...pc, effects }).effectModels).toMatchObject({
+      state: 'ok',
+      detail:
+        "Stable Audio 3 Small SFX is in place. Stable Audio Open 1.0 can't make effects on this computer yet.",
+    })
+    const none = effectFacts({ small: { download: 'absent' } })
+    const row = byId({ ...pc, effects: none }).effectModels!
+    expect(row.state).toBe('problem')
+    expect(row.detail).toBe(
+      "Sound effects can't be made: Stable Audio 3 Small SFX is not on this computer. Stable Audio Open 1.0 can't make effects on this computer yet.",
+    )
+    expect(JSON.stringify(row.steps)).not.toContain('stable-audio-open')
+  })
+
+  it('makes one thing to fix of no card, with its two steps', () => {
+    const checks = byId(noCard)
+    expect(checks.card).toEqual({
+      id: 'card',
+      title: 'NVIDIA card',
+      state: 'problem',
+      detail: 'No NVIDIA card was found. The check of what each take says needs one.',
+      steps: {
+        list: [
+          { parts: ["Install NVIDIA's driver, then restart the computer."] },
+          { parts: ['See whether the card answers:'], commands: ['nvidia-smi'] },
+        ],
+        note: 'Then press Check again.',
+      },
+    })
+    expect(checks.whisper).toMatchObject({
+      state: 'off',
+      label: 'Not set up',
+      detail: 'Needs the NVIDIA card, above.',
+    })
+    expect(setupChecks(noCard).filter((c) => c.state === 'problem')).toHaveLength(1)
+  })
+
+  it('asks for no card when nothing is checked', () => {
+    const checks = byId({ ...noCard, transcriber: 'none' })
+    expect(checks.card).toMatchObject({ state: 'off', detail: 'No NVIDIA card was found.' })
+    expect(checks.whisper!.state).toBe('off')
+  })
+
+  it('gives Ubuntu commands for ffmpeg and uv, never brew', () => {
+    const checks = byId({
+      ...pc,
+      ffmpeg: false,
+      uv: false,
+      effects: effectFacts({ uv: false }),
+    })
+    expect(checks.ffmpeg).toMatchObject({
+      state: 'problem',
+      detail: 'Not found on the PATH. Recording a line needs it to encode and level the clip.',
+      steps: {
+        list: [{ parts: ['Install it:'], commands: ['sudo apt install ffmpeg'] }],
+        note: again,
+      },
+    })
+    expect(checks.whisper).toMatchObject({
+      state: 'problem',
+      detail: 'uv is not on the PATH. It runs Whisper and installs what Whisper needs.',
+      steps: {
+        list: [
+          { parts: ['Install it:'], commands: ['curl -LsSf https://astral.sh/uv/install.sh | sh'] },
+        ],
+        note: again,
+      },
+    })
+    expect(JSON.stringify(setupChecks({ ...pc, ffmpeg: false, uv: false }))).not.toContain('brew')
+    expect(JSON.stringify(checks.effectModels)).not.toContain('brew')
+  })
+
+  it('names a Whisper model the PC cannot run', () => {
+    expect(byId({ ...pc, whisperModel: 'my-own/whisper-model' }).whisper).toMatchObject({
+      state: 'problem',
+      detail: "The project's Whisper model, my-own/whisper-model, can't run on this computer.",
+      steps: {
+        list: [{ parts: ['Choose another as the Whisper model in Settings.'] }],
+        note: 'Then press Check again.',
+      },
+    })
+  })
+})

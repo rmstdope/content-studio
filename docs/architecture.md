@@ -826,6 +826,24 @@ An audition is for a character, not for a part: the result applies to every part
    under way finish, and finished clips are kept, because each is written as it completes.
 5. Orphans are removed at the end, only if the user confirmed that in the plan.
 
+**On a Linux PC with an NVIDIA card (as-qbbd.4).** Lines are checked as on a Mac, by
+`worker/transcribe_cuda.py` (OpenAI's Whisper on PyTorch: the card with the most free memory,
+never the CPU; the memory is given back after running out of it, and after any other error the
+worker says `restart` in its answer and exits, so the next check starts a fresh one). The project's `whisperModel` names an
+`mlx-community` conversion; the PC runs the OpenAI model of the same size (`pcWhisperName` in
+`core/whisperModels.ts`), and a quantised or distilled one cannot run there. `LineChecking`
+(`services/lineChecking.ts`) exists only on Linux (`localWorkers` provides it), and without it
+everything is as on a Mac. It says why lines wait (`GET /api/line-checks`: no card as
+`nvidia-smi` reports it, or a model the PC can't run; the narration page's red box), and every
+route that records, measures or checks a line answers 409 with those words meanwhile. Voices are
+still checked, and orphans removed. A check that fails on a paid take keeps the recording as the
+line's clip, unchecked, its word timings spread evenly (an earlier take of the line that was
+checked is kept instead), and a run goes on; a job lists such lines (`unchecked`) with why, and
+the page offers to measure them. An extra take is kept the same way, with `notChecked` in its
+file. A card lost while recording stops the run (`stopped`): nothing more is paid for, and the
+lines not started are left as they were. Unchecked clips that are weak by voice or pace are
+offered for measuring too.
+
 ### 8.3 Smaller actions
 
 - Edit a character's style cue, speed or keywords, a line's cue, or the pronunciation table
@@ -3057,6 +3075,7 @@ GET    /api/parts/:part?language=                the part in a language (default
 POST   /api/parts/:part/adopt                    write lock from existing clips
 GET    /api/parts/:part/clips/:file?language=    a clip from the part's clips folder (that language's)
 POST   /api/parts/:part/refresh                  run refresh.part (its result names the act's loops added and removed)
+GET    /api/line-checks                          why no line can be recorded or checked here now, or null (§8.2)
 GET    /api/parts/:part/lines/:key/heard         what Whisper heard of the line's take, if kept
 PATCH  /api/parts/:part/lines/:key/note          the user's note on the line ({ note }; empty removes)
 POST   /api/parts/:part/lines/:key/try           hear the line with a cue ({ cue }; with `at`, at that gap inside the line): a take, nothing saved
@@ -3215,7 +3234,11 @@ Images' and scenes' routes are described with them:
 - An invalid project file or resource opens the UI on an error page that names the file, the path
   in the JSON, and what is wrong (from zod), instead of failing on the command line.
 - Missing tools and a missing API key are shown on the **Setup** page (`GET /api/setup`, built):
-  ffmpeg, uv for Whisper (off when `generate.transcriber` is `none`; a problem off Apple silicon),
+  ffmpeg, uv for Whisper (off when `generate.transcriber` is `none`; a problem off Apple silicon
+  and Linux). A Linux PC (as-qbbd.4) has a first row for its NVIDIA card (`services/nvidia.ts`:
+  what `nvidia-smi` reports), needed for Whisper; the Ubuntu commands for ffmpeg and uv in place
+  of brew; music and images grey "Not yet" and not counted; and sound effects judged by Small SFX,
+  since Stable Audio Open 1.0 does not run there yet,
   the Fish key in the environment or the env file (read on every check, as `env` above says), whether
   Fish answers (the server's credit
   lookup, only with a key), Requests at once (`generate.parallel` against the Fish account's limit

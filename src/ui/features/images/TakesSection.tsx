@@ -432,6 +432,7 @@ export function TakesSection({
   const busy = making.length > 0
   const why = {
     generatorOk: generator.ok,
+    notYet: !generator.ok && generator.notYet ? generator.message : undefined,
     making: busy || make.isPending,
     savingWords: waitingForWords,
   }
@@ -883,14 +884,18 @@ export function TakesSection({
       {!generator.ok && (
         <div className="errbox" role="alert">
           <div className="errbox-text">
-            <strong>Images can&apos;t be made yet.</strong>
+            <strong>{generator.notYet ? generator.message : "Images can't be made yet."}</strong>
             <span className="muted small">
-              No image model can run on this computer. Setup says what is missing.
+              {generator.notYet
+                ? generator.fix
+                : 'No image model can run on this computer. Setup says what is missing.'}
             </span>
           </div>
-          <a className="btn" href={routeHref({ view: 'setup' })}>
-            Open Setup
-          </a>
+          {!generator.notYet && (
+            <a className="btn" href={routeHref({ view: 'setup' })}>
+              Open Setup
+            </a>
+          )}
         </div>
       )}
       {copyOpen && (

@@ -169,8 +169,14 @@ export function MakeAllPanel({
   } else if (plan?.kind === 'not-ready') {
     action = (
       <div className="make-all-line">
-        <span className="muted">Music can't be made yet. Setup says what is missing.</span>
-        {setup}
+        {state?.ok && state.notYet ? (
+          <span className="muted">{state.message}</span>
+        ) : (
+          <>
+            <span className="muted">Music can't be made yet. Setup says what is missing.</span>
+            {setup}
+          </>
+        )}
       </div>
     )
   } else if (plan?.kind === 'none-possible') {

@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { NO_ELEVENLABS_KEY } from '../services/elevenlabs'
 import { allowedHosts, startServer } from './index'
-import { startBase } from './test-support'
+import { MAC, startBase } from './test-support'
 
-const { root, server, url, post } = startBase()
+const { root, server, url, post } = startBase(MAC)
 
 describe('server', () => {
   it('listens on localhost only', () => {

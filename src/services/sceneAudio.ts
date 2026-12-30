@@ -3,6 +3,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative, sep } from 'node:path'
 import type { RenderPart, SceneAudio } from './sceneLoudness'
+import { installFfmpeg } from './install'
 
 /** How long ffmpeg may take over one measure. */
 const TIMEOUT_MS = 120_000
@@ -41,7 +42,7 @@ async function run(
     })
   } catch {
     throw new Error(
-      `${tool} is needed to measure loudness: install ffmpeg (e.g. brew install ffmpeg)`,
+      `${tool} is needed to measure loudness: install ffmpeg (e.g. ${installFfmpeg()})`,
     )
   }
   const [stdout, stderr, code] = await Promise.all([

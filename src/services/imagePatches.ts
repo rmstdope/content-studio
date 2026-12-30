@@ -825,6 +825,9 @@ export function createImagePatches({
       const press = await pressOf(image)
       if (press && 'ok' in press) return press
       const problem = await makerProblem()
+      // Images on this computer not built yet: Setup has nothing to say about their models.
+      const ready = await generator.ready()
+      const notYet = !ready.ok && ready.notYet
       const downloads = Object.fromEntries(
         await Promise.all(
           EDIT_MODEL_IDS.map(async (id) => [id, await downloadOf(generator, id)] as const),
@@ -850,7 +853,10 @@ export function createImagePatches({
         lookKey:
           image.row.look.key && (await keyOnBase(image.root, id, image.base, image.row.look.key)),
         ...(answer && !picture && answer.lost && { chosenLost: answer.lost }),
-        maker: problem === null ? { ok: true } : { ok: false, message: problem },
+        maker:
+          problem === null
+            ? { ok: true }
+            : { ok: false, message: problem, ...(notYet && { notYet }) },
         models: downloads,
         patches: got.work,
         remake: {

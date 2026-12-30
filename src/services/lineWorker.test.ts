@@ -47,6 +47,16 @@ describe('createLineWorker', () => {
     told.close()
   })
 
+  it('still ends, and waits for, a worker that said it is going but has not', async () => {
+    const script = `console.log(JSON.stringify({ id: '1', error: 'broken', restart: true })); setInterval(() => {}, 1000)`
+    const worker = make({ command: [process.execPath, '-e', script] })
+    const answer = worker.request({})
+    const going = worker.process() as Bun.Subprocess
+    await expect(answer).rejects.toThrow('broken')
+    await worker.close()
+    expect(going.signalCode).toBe('SIGTERM')
+  })
+
   it('says why it stopped, not the broken pipe, when a request is written to a worker that is going', async () => {
     // The worker answers its first request and closes its input, then the system kills it: the
     // second request is written to a pipe nobody reads (EPIPE), which must not be what it says.

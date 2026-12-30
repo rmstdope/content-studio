@@ -13,6 +13,7 @@ import type { TakeChecker } from '../services/takeChecker'
 import type { MusicMeter } from '../services/musicMeter'
 import type { EffectMatcher } from '../services/effectMatcher'
 import { type Transcriber } from '../services/transcriber'
+import { type LineChecking } from '../services/lineChecking'
 import type { VoicePrinter } from '../services/voicePrint'
 import { type SceneRender } from '../services/sceneAudio'
 import type { SceneAudio } from '../services/sceneLoudness'
@@ -47,6 +48,11 @@ export interface ServerOptions {
   // start gives the real ones (`localWorkers`).
   /** The take checker of recordings; left out, none. */
   transcriber?: Transcriber
+  /**
+   * The NVIDIA card's part in checking lines, on a Linux PC (`localWorkers`); left out, lines are
+   * checked as on a Mac.
+   */
+  lineChecking?: LineChecking
   /** The voice printer of recordings; left out, none. */
   voicePrinter?: VoicePrinter
   /** The music generator; left out, none. */

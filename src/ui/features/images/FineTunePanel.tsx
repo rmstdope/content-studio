@@ -915,7 +915,9 @@ export function FineTunePanel({
             </div>
             {moved && <span className="faint small patch-moved">{MOVED_FROM_WORDS_ONLY}</span>}
           </div>
-          {!modelHere && <span className="faint small">{EDIT_SETUP_LINE}</span>}
+          {!modelHere && !(!view.maker.ok && view.maker.notYet) && (
+            <span className="faint small">{EDIT_SETUP_LINE}</span>
+          )}
           {!view.maker.ok && (
             <span className="takes-missing small" role="status">
               {view.maker.message}

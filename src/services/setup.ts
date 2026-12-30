@@ -1,4 +1,6 @@
 import { dirname } from 'node:path'
+import { computerKind } from '../core/computer'
+import { readCards, type ReadCards } from './nvidia'
 import { setupChecks, type ElevenAnswer, type SetupCheck, type SetupFacts } from '../core/setup'
 import { elevenLabsApiKey, fishApiKey } from './env'
 import { DEFAULT_MUSIC_MODEL, MUSIC_MODELS } from '../core/musicModels'
@@ -41,6 +43,8 @@ export interface Machine {
   which: (command: string) => boolean
   platform: string
   arch: string
+  /** The NVIDIA cards that answer, asked on Linux only; a machine that says nothing has none. */
+  cards?: ReadCards
 }
 
 /** What the setup check looks at on a computer: its tools and platform, and its environment. */
@@ -53,6 +57,7 @@ const thisMachine: Machine = {
   which: (command) => Bun.which(command) !== null,
   platform: process.platform,
   arch: process.arch,
+  cards: () => readCards(),
 }
 
 /**
@@ -107,7 +112,10 @@ export async function checkSetup(
   const facts: SetupFacts = {
     ffmpeg: machine.which('ffmpeg'),
     uv: machine.which('uv'),
-    appleSilicon: machine.platform === 'darwin' && machine.arch === 'arm64',
+    appleSilicon: computerKind(machine.platform, machine.arch) === 'mac',
+    ...(computerKind(machine.platform, machine.arch) === 'linux'
+      ? { pc: { cards: (await machine.cards?.()) ?? [] } }
+      : {}),
     transcriber: narration.generate.transcriber,
     whisperModel: narration.generate.whisperModel,
     envPath: project.env,

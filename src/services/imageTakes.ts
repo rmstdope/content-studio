@@ -402,6 +402,8 @@ export type ImageModelStateResult =
       main: ImageModelId
       ready: boolean
       states: Record<ImageModelId, ImageModelState>
+      /** Images are not built for this computer yet: what to say instead of naming Setup. */
+      notYet?: string
     }
   | ProjectFailure
 
@@ -1559,6 +1561,7 @@ export function createImageTakes({
       main: opened.project.images?.model ?? DEFAULT_IMAGE_MODEL,
       ready: ready.ok,
       states,
+      ...(!ready.ok && ready.notYet && { notYet: ready.message }),
     }
   }
 
@@ -1580,7 +1583,10 @@ export function createImageTakes({
         figures: await takeFigures(projectFile),
       })
       if (plan.kind === 'not-ready') {
-        return { ok: false, message: "Images can't be made yet. Setup says what is missing." }
+        return {
+          ok: false,
+          message: state.notYet ?? "Images can't be made yet. Setup says what is missing.",
+        }
       }
       if (plan.kind === 'lock-unread') {
         const problems: Problem[] = []

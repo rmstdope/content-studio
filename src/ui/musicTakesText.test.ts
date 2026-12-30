@@ -188,7 +188,7 @@ describe('musicMakeWhy', () => {
   })
   it('puts what Setup fixes first, then the model, then the waiting', () => {
     const all = {
-      generator: 'No music model can run.',
+      generator: 'No music model can run. Setup says what is missing.',
       tooLong: 'Too long for this model.',
       missing: 'Not on this computer.',
       pending: true,
