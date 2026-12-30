@@ -302,6 +302,23 @@ describe('the Images row of the Models panel', () => {
       menuOf(container).dispatchEvent(new Event('change', { bubbles: true }))
     })
 
+  it('on a PC lists only what it can run, and says so of a project model it cannot', () => {
+    const cannotRun = ['z-image-turbo' as const, 'qwen-image' as const]
+    const options = (page: { container: HTMLElement }) =>
+      [...menuOf(page.container).options].map((o) => o.value)
+
+    const own = render(answer(null, { ...images('klein')!, cannotRun }))
+    expect(options(own)).toEqual(['klein'])
+    expect(own.container.textContent).not.toContain("can't run on this computer")
+
+    const other = render(answer(null, { ...images('z-image-turbo')!, cannotRun }))
+    expect(options(other)).toEqual(['klein', 'z-image-turbo'])
+    expect(menuOf(other.container).value).toBe('z-image-turbo')
+    expect(other.container.querySelector('.warnline')!.textContent).toBe(
+      "can't run on this computer",
+    )
+  })
+
   it('is a row after Music with its purpose, a menu of the three models with their times, and Free', () => {
     const page = render(answer(null, images('klein')))
     const rows = [...page.container.querySelectorAll('.mrow .mname')].map((n) => n.textContent)

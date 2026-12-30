@@ -312,6 +312,15 @@ function MusicRow({ file, music }: { file: string; music: NonNullable<View['musi
 function ImagesRow({ file, images }: { file: string; images: NonNullable<View['images']> }) {
   const save = useSetImageModel()
   const figures = useFigures()
+  // Only the project's own choice is listed of the models this computer can't run.
+  const cannot = (id: ImageModelId) => images.cannotRun?.includes(id) ?? false
+  const ids = IMAGE_MODEL_IDS.filter((id) => !cannot(id) || id === images.model)
+  const states = Object.fromEntries(
+    IMAGE_MODEL_IDS.map((id) => [
+      id,
+      cannot(id) ? { download: 'absent' as const, failed: false } : images.states[id],
+    ]),
+  ) as typeof images.states
   return (
     <LocalModelRow
       file={file}
@@ -319,11 +328,13 @@ function ImagesRow({ file, images }: { file: string; images: NonNullable<View['i
       wrap
       blurb="The game's images, made on this computer. An image's takes can use another model."
       menuLabel="Image model"
-      ids={IMAGE_MODEL_IDS}
+      ids={ids}
       current={images.model}
-      states={images.states}
-      entry={(id, state) => imageMenuEntry(id, state, figures)}
-      warning={imageWarning}
+      states={states}
+      entry={(id, state) =>
+        imageMenuEntry(id, cannot(id) ? { download: 'whole', failed: false } : state, figures)
+      }
+      warning={(state, id) => (cannot(id) ? "can't run on this computer" : imageWarning(state))}
       nameOf={(id) => imageModel(id as ImageModelId).name}
       failureHeading={(id) => imageSaveFailureHeading(id as ImageModelId)}
       save={(model, was) => save.mutateAsync({ model, was })}
@@ -386,7 +397,7 @@ function LocalModelRow<Id extends string>({
   current: Id
   states: Record<Id, { download: ImageDownload; failed: boolean }>
   entry: (id: Id, state: { download: ImageDownload; failed: boolean }) => string
-  warning: (state: { download: ImageDownload; failed: boolean }) => string | null
+  warning: (state: { download: ImageDownload; failed: boolean }, id: Id) => string | null
   nameOf: (id: Id) => string
   failureHeading: (id: string) => string
   save: (model: string, was: string) => Promise<ModelsChange>
@@ -453,7 +464,9 @@ function LocalModelRow<Id extends string>({
         <div className="mmenu">
           {wrap ? <MenuFace text={entry(shown, states[shown])}>{select}</MenuFace> : select}
           <span className="free">Free</span>
-          {warning(states[shown]) && <span className="warnline">{warning(states[shown])}</span>}
+          {warning(states[shown], shown) && (
+            <span className="warnline">{warning(states[shown], shown)}</span>
+          )}
           {pending && <span className="muted">Saving…</span>}
         </div>
         {state.phase === 'failed' && (

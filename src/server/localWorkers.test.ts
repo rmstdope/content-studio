@@ -28,6 +28,20 @@ describe('localWorkers', () => {
     expect(workers.folders.upscaler).toBe(join(home, '.cache', 'realesrgan'))
   })
 
+  it('makes images on a Linux PC with its own worker, and checks no takes there', () => {
+    const file = join(home, 'content-studio.json')
+    const pc = localWorkers(file, {}, home, 'linux')
+
+    expect(pc.images.notBuilt).toContain('checks')
+    expect(pc.images.runs?.('klein')).toBe(true)
+    expect(pc.images.runs?.('qwen-image')).toBe(false)
+    expect(pc.checker).toBeUndefined()
+
+    const mac = localWorkers(file, {}, home, 'mac')
+    expect(mac.images.notBuilt).toBeUndefined()
+    expect(mac.checker).toBeDefined()
+  })
+
   it('takes stand-ins where the environment asks for them', async () => {
     const workers = localWorkers(
       join(home, 'content-studio.json'),
