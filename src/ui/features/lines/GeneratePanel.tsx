@@ -209,7 +209,11 @@ export function GeneratePanel({
             </div>
           </>
         )}
-        <ActionFailedLine of={[start]} />
+        {start.isError && (
+          <span className="adopt-error">
+            <FileAndReason error={start.error} />
+          </span>
+        )}
       </section>
     )
   }

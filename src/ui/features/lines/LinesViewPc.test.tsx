@@ -88,6 +88,17 @@ describe('a line recorded on a PC whose check fails', () => {
       const measure = [...container.querySelectorAll('button')].find(
         (b) => b.textContent === 'Measure the clip',
       )!
+      // A run that cannot start says why under the line.
+      const studio = globalThis.fetch
+      globalThis.fetch = ((input: string, init?: RequestInit) =>
+        init?.method === 'POST' && input.includes('/jobs')
+          ? Promise.resolve(
+              Response.json({ error: 'A generation is already running.' }, { status: 409 }),
+            )
+          : studio(input, init)) as typeof fetch
+      await act(() => measure.click())
+      await until(() => (container.textContent ?? '').includes('A generation is already running.'))
+      globalThis.fetch = studio
       await act(() => measure.click())
       await until(() => (container.textContent ?? '').includes('a: not measured.'))
     } finally {

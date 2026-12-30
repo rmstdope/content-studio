@@ -1,4 +1,4 @@
-import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
+import { FileAndReason, ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { triedNote } from '../../takes'
 import { unspokenCueNote } from '../../cueTargets'
@@ -772,6 +772,11 @@ export function LinesView({
                           >
                             Measure the clip
                           </button>
+                        </span>
+                      )}
+                      {measure.start.isError && measure.start.variables.keys[0] === line.key && (
+                        <span className="adopt-error row-error">
+                          <FileAndReason error={measure.start.error} />
                         </span>
                       )}
                     </td>

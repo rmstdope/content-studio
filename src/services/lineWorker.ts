@@ -149,7 +149,12 @@ export function createLineWorker({
   /** Settles the request an answer line is for; false if the line is not an answer. */
   function answer(current: Running, line: string): boolean {
     if (!line.trim()) return true
-    let message: { id?: string; error?: string; stage?: unknown } & Record<string, unknown>
+    let message: {
+      id?: string
+      error?: string
+      stage?: unknown
+      restart?: unknown
+    } & Record<string, unknown>
     try {
       message = JSON.parse(line)
     } catch {
@@ -162,7 +167,9 @@ export function createLineWorker({
       return true
     }
     current.pending.delete(message.id)
-    const { id: _id, ...rest } = message
+    // A worker that says it is going is not asked again: the next request starts a new one.
+    if (message.restart === true && worker === current) worker = null
+    const { id: _id, restart: _restart, ...rest } = message
     if (message.error) waiting.reject(new Error(`${name}: ${message.error}`))
     else waiting.resolve(rest)
     return true

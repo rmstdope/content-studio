@@ -187,9 +187,12 @@ async function run(job: Running, options: JobOptions): Promise<void> {
       try {
         const result = await options.record(key)
         if (result && 'cardLost' in result && result.cardLost) {
-          state.stopped = true
-          if (state.status === 'running') state.status = 'cancelling'
           started = !(!result.ok && 'reason' in result && result.reason === 'no-card')
+          // With nothing left to record the run ends as usual: removing orphans needs no card.
+          if (!started || job.queue.length) {
+            state.stopped = true
+            if (state.status === 'running') state.status = 'cancelling'
+          }
         }
         const why = started ? failure(result) : null
         if (why) state.failed.push({ key, message: why })

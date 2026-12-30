@@ -35,6 +35,8 @@ class _Model:
         self.name, self.device = name, device
 
     def transcribe(self, path, **options):
+        if path == "broken.wav":
+            raise RuntimeError("CUDA error: unspecified launch failure")
         if path == "full.wav":
             raise torch.cuda.OutOfMemoryError("CUDA out of memory. Tried to allocate")
         word = f"{self.name} {self.device} {options.get('language')} {options['word_timestamps']}"
@@ -72,6 +74,23 @@ describe('the PC’s Whisper worker', () => {
     try {
       await expect(whisper.transcribe(model, 'full.wav')).rejects.toThrow('out of memory')
       expect(await whisper.transcribe(model, 'a.wav')).toHaveLength(1)
+    } finally {
+      await whisper.close()
+    }
+  })
+
+  it('gives the clip after a card failure to a new process, asked at once', async () => {
+    const whisper = await worker('10')
+    try {
+      // As the GPU queue does it: the next clip is sent the moment the failed one is answered.
+      const next = await whisper
+        .transcribe(model, 'broken.wav')
+        .then(() => null)
+        .catch((error: Error) => {
+          expect(error.message).toContain('CUDA error')
+          return whisper.transcribe(model, 'a.wav')
+        })
+      expect(next).toHaveLength(1)
     } finally {
       await whisper.close()
     }

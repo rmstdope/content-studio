@@ -81,11 +81,12 @@ for line in sys.stdin:
     except Exception as error:  # report it to the studio, keep serving
         message = f"{type(error).__name__}: {error}"
         out_of_memory = "out of memory" in str(error).lower()
-        broken = not out_of_memory and "CUDA" in str(error)
-        answer({"id": request["id"], "error": message})
+        # Anything else may have left CUDA unusable in this process, however it is worded.
+        broken = not out_of_memory
+        answer({"id": request["id"], "error": message, **({"restart": True} if broken else {})})
     # Outside the handler: the error's traceback still held the model's tensors inside it.
     if out_of_memory:
         release()
-    # A card that failed leaves CUDA unusable in this process: the next clip starts a new one.
+    # The studio was told: it sends the next clip to a new process.
     if broken:
         break

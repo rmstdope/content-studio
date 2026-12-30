@@ -828,8 +828,8 @@ An audition is for a character, not for a part: the result applies to every part
 
 **On a Linux PC with an NVIDIA card (as-qbbd.4).** Lines are checked as on a Mac, by
 `worker/transcribe_cuda.py` (OpenAI's Whisper on PyTorch: the card with the most free memory,
-never the CPU; the memory is given back after running out of it, and the worker exits after any
-other card error so the next check starts a fresh one). The project's `whisperModel` names an
+never the CPU; the memory is given back after running out of it, and after any other error the
+worker says `restart` in its answer and exits, so the next check starts a fresh one). The project's `whisperModel` names an
 `mlx-community` conversion; the PC runs the OpenAI model of the same size (`pcWhisperName` in
 `core/whisperModels.ts`), and a quantised or distilled one cannot run there. `LineChecking`
 (`services/lineChecking.ts`) exists only on Linux (`localWorkers` provides it), and without it

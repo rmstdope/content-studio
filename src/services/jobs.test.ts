@@ -334,6 +334,17 @@ describe('jobs on a PC', () => {
     expect(removed()).toBe(false)
   })
 
+  it('finishes as usual when the card is lost on the last line: there is nothing to leave', async () => {
+    const { job, removed } = await run(async (key) => ({
+      ok: true,
+      key,
+      duration: 1,
+      ...(key === 'c' && { cardLost: true, unchecked: 'No card.' }),
+    }))
+    expect(job).toMatchObject({ status: 'done', done: 3, stopped: false })
+    expect(removed()).toBe(true)
+  })
+
   it('does not count a line it never started for want of a card', async () => {
     const { job } = await run(async () => ({
       ok: false,

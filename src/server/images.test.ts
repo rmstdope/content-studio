@@ -6,7 +6,7 @@ import { projectJson, tempRepo } from '../../test/helpers'
 import { startServer } from './index'
 import { createFakeUpscaler } from '../services/upscalerFake'
 import { createFakeChecker } from '../services/takeCheckerFake'
-import { encode, fish, gate, until } from './test-support'
+import { encode, fish, gate, MAC, until } from './test-support'
 
 describe('the images routes', () => {
   const imagesRoot = tempRepo({
@@ -779,6 +779,7 @@ describe('the image model routes', () => {
   const studio = startServer({
     projectFile: join(root, 'content-studio.json'),
     port: 0,
+    computer: MAC,
     checker: createFakeChecker(),
     upscaler: createFakeUpscaler(),
     images: {
