@@ -25,3 +25,21 @@ producer does not have, ask the navigator for it when the plan is written, not a
 
 **Seen before.** as-qbbd.4 is the sibling PC bead (CI's Linux against a Mac); for the guard and a
 broken symlink, as-op8g.
+
+## A test took the computer from the machine running it, and was red only in CI
+
+**What happened.** `localWorkers.test.ts` added a PC case that names `'linux'` and `'mac'`, but its
+first test still let `localWorkers` read the computer from the machine. On a Mac it got the take
+checker and passed; on CI's Linux it got the PC set, which has none, and `ship` sent the pull
+request back.
+
+**Why.** The bead's plan said server tests pass `computer` explicitly; only the new test was
+written that way, and nothing runs the tests as Linux before CI does.
+
+**Cost.** One return from shipping and one more CI run.
+
+**Prevent by.** In `src/server/localWorkers.ts`, when a change makes a default differ by computer,
+give every test that relies on it the computer by name (or make the parameter required in tests'
+calls); search the test file for calls without it.
+
+**Seen before.** as-qbbd.4 (CI's Linux against a Mac).
