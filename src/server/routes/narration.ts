@@ -355,8 +355,7 @@ export function narrationRoutes(c: RouteContext) {
         const measuring = kind !== 'record'
         const offered = {
           record: plan.keys,
-          // On a PC a clip kept unchecked may be weak by its voice or pace.
-          measure: pc ? [...plan.unmeasured, ...plan.recheck] : plan.unmeasured,
+          measure: plan.unmeasured,
           check: plan.recheck,
           voice: plan.unvoiced,
         }[kind]

@@ -748,6 +748,7 @@ export function createContext({
         ),
       takes: narration.generate.transcriber === 'none' ? 1 : narration.generate.takes,
       elevenModelOf,
+      measureWeak: pc !== null,
     }
     // The speakers whose cast voice has a take to compare lines with.
     const voiceCheck = voiceCheckFor()

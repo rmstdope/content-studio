@@ -1543,6 +1543,26 @@ export function useSetup(fresh = false) {
   })
 }
 
+/**
+ * Why no line can be recorded or checked on this computer now (a Linux PC with no card, or a model
+ * it can't run); null when lines can be. Asked for afresh each time a page shows it: the card may
+ * have been found meanwhile.
+ */
+export function useLineChecks() {
+  return useQuery({
+    queryKey: ['line-checks'],
+    queryFn: () => getJson<{ why: string | null }>('/api/line-checks'),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  })
+}
+
+/** What a button that records or checks a line says while it is greyed for that, else false. */
+export function useLinesWaitWhy(): string | false {
+  const why = useLineChecks().data?.why
+  return !!why && `Lines can't be recorded yet. ${why}`
+}
+
 /** Saves what the user has paid Fish in total (or clears it), then checks the setup again. */
 export function useSetFishTier() {
   const client = useQueryClient()
@@ -1656,6 +1676,7 @@ export function useLineTakeActions(partId: string, key: string, language?: strin
       if (!result.ok && !state.toConfirm && !state.refusal) {
         setRefused({ what: 'The take could not be made', answer: result })
       }
+      void client.invalidateQueries({ queryKey: ['line-checks'] })
       void client.invalidateQueries({ queryKey: ['credit'] })
       void client.invalidateQueries({ queryKey: ['spending'] })
       return reloadTakes()
@@ -1835,6 +1856,8 @@ export function useRecordLines(partId: string, language?: string) {
   const [recording, setRecording] = useState<Set<string>>(new Set())
   const [errors, setErrors] = useState<Record<string, string>>({})
   useClearedStoppedLines(errors, setErrors)
+  // On a PC: lines kept though their check failed, each with why.
+  const [unchecked, setUnchecked] = useState<Record<string, string>>({})
   const [toConfirm, setToConfirm] = useState<Record<string, Agreed>>({})
   const forget = (key: string) => setToConfirm(({ [key]: _gone, ...rest }) => rest)
 
@@ -1842,6 +1865,7 @@ export function useRecordLines(partId: string, language?: string) {
     async (key: string, agreed?: Agreed, stage: 'draft' | 'final' = 'draft') => {
       setRecording((now) => new Set(now).add(key))
       setErrors(({ [key]: _gone, ...rest }) => rest)
+      setUnchecked(({ [key]: _gone, ...rest }) => rest)
       forget(key)
       try {
         const path = inLanguage(
@@ -1864,6 +1888,9 @@ export function useRecordLines(partId: string, language?: string) {
         } else if (!result.ok) {
           const message = 'message' in result ? result.message : 'the part’s files need fixing'
           setErrors((now) => ({ ...now, [key]: message }))
+        } else if ('unchecked' in result && result.unchecked) {
+          const why = result.unchecked
+          setUnchecked((now) => ({ ...now, [key]: why }))
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
@@ -1875,6 +1902,8 @@ export function useRecordLines(partId: string, language?: string) {
         void client.invalidateQueries({ queryKey: ['spending'] })
         void client.invalidateQueries({ queryKey: ['spending'] })
         void client.invalidateQueries({ queryKey: ['heard', partId] })
+        // The card may have been lost while the line was recorded.
+        void client.invalidateQueries({ queryKey: ['line-checks'] })
         await client.invalidateQueries({ queryKey: ['part', partId] })
         setRecording((now) => {
           const next = new Set(now)
@@ -1886,7 +1915,7 @@ export function useRecordLines(partId: string, language?: string) {
     [partId, language, client],
   )
 
-  return { record, recording, errors, toConfirm, cancel: forget }
+  return { record, recording, errors, unchecked, toConfirm, cancel: forget }
 }
 
 /** The server asking to confirm a paid recording: the most it can cost, in dollars or credits. */
@@ -1961,8 +1990,9 @@ export function useJob(partId: string, language?: string) {
         void client.invalidateQueries({ queryKey: ['plan', partId] })
         void client.invalidateQueries({ queryKey: ['heard', partId] })
       }
-      // A finished job may have spent credit.
+      // A finished job may have spent credit, or stopped because the card was lost.
       if (job && !running && before?.status !== job.status) {
+        void client.invalidateQueries({ queryKey: ['line-checks'] })
         void client.invalidateQueries({ queryKey: ['credit'] })
         void client.invalidateQueries({ queryKey: ['spending'] })
         void client.invalidateQueries({ queryKey: ['spending'] })

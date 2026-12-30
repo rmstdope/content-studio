@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import type { StaleReason } from '../../../core/fingerprint'
 import { displayName } from '../../../core/summary'
 import type { JobKind } from '../../../services/jobs'
-import { useJob, useJobActions, usePlan } from '../../api'
+import { useJob, useJobActions, useLinesWaitWhy, usePlan } from '../../api'
 import { FileAndReason } from '../../components/ReadFailedNotice'
 import { Problems } from '../../components/Problems'
 import { elevenPlanFacts, planPayWords } from '../../agreed'
@@ -57,6 +57,8 @@ export function GeneratePanel({
   )
   const job = useJob(partId, language?.id)
   const { start, cancel } = useJobActions(partId, language?.id)
+  // Why nothing can be recorded or checked on this computer now, if so.
+  const waits = useLinesWaitWhy()
   // A paid plan's Generate asks once more; a different plan clears the question.
   const [confirming, setConfirming] = useState(false)
   const [removeOrphans, setRemoveOrphans] = useState(false)
@@ -90,15 +92,17 @@ export function GeneratePanel({
         <div className="generate-head">
           <div>
             <span className="label">
-              {running
-                ? current.status === 'cancelling'
-                  ? 'Cancelling'
-                  : WORDS[current.kind].running
-                : current.status === 'cancelled'
-                  ? 'Cancelled'
-                  : current.kind === 'voice'
-                    ? 'Checked voices'
-                    : 'Done'}
+              {current.stopped
+                ? 'Stopped'
+                : running
+                  ? current.status === 'cancelling'
+                    ? 'Cancelling'
+                    : WORDS[current.kind].running
+                  : current.status === 'cancelled'
+                    ? 'Cancelled'
+                    : current.kind === 'voice'
+                      ? 'Checked voices'
+                      : 'Done'}
             </span>
             <strong>
               {current.done} of{' '}
@@ -145,6 +149,7 @@ export function GeneratePanel({
               current.kind === 'voice' ? 'voice' : measuring ? 'clip' : 'line',
             )}{' '}
             {WORDS[current.kind].done}
+            {current.unchecked?.length ? ` · ${current.unchecked.length} not checked` : ''}
             {current.kind === 'voice' ? ` · ${current.unlike} not like their cast voice` : ''}
             {current.skipped
               ? ` · ${current.skipped} ${measuring ? 'no longer needed meanwhile' : 'already up to date'}`
@@ -167,6 +172,44 @@ export function GeneratePanel({
             ))}
           </ul>
         )}
+        {!running && !!current.unchecked?.length && (
+          <>
+            <ul className="failures unchecked">
+              {current.unchecked.map((line) => (
+                <li key={line.key}>
+                  <span className="mono">{line.key}</span>: recorded, but not checked.{' '}
+                  {line.message}
+                </li>
+              ))}
+            </ul>
+            <div className="measure">
+              <span className="muted">
+                {current.unchecked.length === 1
+                  ? 'Measuring finds its word timings and whether it is weak, without new audio.'
+                  : 'Measuring finds their word timings and whether they are weak, without new audio.'}
+              </span>
+              <button
+                className="btn"
+                type="button"
+                {...off(waits, start.isPending && 'The run is starting. Wait for it to begin.')}
+                onClick={() =>
+                  start.mutate(
+                    {
+                      kind: 'measure',
+                      speaker: current.speaker,
+                      keys: current.unchecked.map((line) => line.key),
+                      orphans: [],
+                    },
+                    { onSuccess: (started) => setShownJob(started.id) },
+                  )
+                }
+              >
+                Measure {plural(current.unchecked.length, 'clip')}
+              </button>
+            </div>
+          </>
+        )}
+        <ActionFailedLine of={[start]} />
       </section>
     )
   }
@@ -234,7 +277,10 @@ export function GeneratePanel({
             <button
               className="btn btn-primary"
               type="button"
-              {...off(generateWhy({ nothing, waiting, starting: start.isPending }))}
+              {...off(
+                p.keys.length > 0 && waits,
+                generateWhy({ nothing, waiting, starting: start.isPending }),
+              )}
               title={
                 paid
                   ? agreedCredits
@@ -334,7 +380,7 @@ export function GeneratePanel({
             <button
               className="btn"
               type="button"
-              {...off(generateWhy({ nothing: false, waiting, starting: start.isPending }))}
+              {...off(waits, generateWhy({ nothing: false, waiting, starting: start.isPending }))}
               onClick={() =>
                 start.mutate(
                   { kind: 'measure', speaker, keys: p.unmeasured, orphans: [] },
@@ -377,7 +423,7 @@ export function GeneratePanel({
             <button
               className="btn"
               type="button"
-              {...off(generateWhy({ nothing: false, waiting, starting: start.isPending }))}
+              {...off(waits, generateWhy({ nothing: false, waiting, starting: start.isPending }))}
               onClick={() =>
                 start.mutate(
                   { kind: 'check', speaker, keys: p.recheck, orphans: [] },

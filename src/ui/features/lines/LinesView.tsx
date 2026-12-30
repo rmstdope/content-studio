@@ -21,6 +21,8 @@ import {
   usePart,
   useRefreshDialog,
   useRecordLines,
+  useJobActions,
+  useLinesWaitWhy,
   useSetCue,
   useSetNote,
   useTryCue,
@@ -31,6 +33,7 @@ import { Problems } from '../../components/Problems'
 import { StatusDot, StatusPill } from '../../components/StatusBar'
 import { RefreshOutcome } from '../overview/PartOverview'
 import { GeneratePanel } from './GeneratePanel'
+import { LinesWaitBox } from './LinesWaitBox'
 import { CuedText, LineWords } from './CueGaps'
 import { DialogGonePanel } from './DialogGonePanel'
 import { PageHeader } from '../../components/PageHeader'
@@ -98,6 +101,9 @@ export function LinesView({
   const clip = (file: string) => clipUrl(part.id, file, several ? active.id : undefined)
   const { playing, inTurn, toggle, playInTurn, stop } = useClipPlayer()
   const recorder = useRecordLines(part.id, asked)
+  // Why nothing can be recorded or checked on this computer now, and the job that measures a clip.
+  const waits = useLinesWaitWhy()
+  const measure = useJobActions(part.id, asked)
   const accept = useAccept(part.id, asked)
   const check = useCheckAgain(part.id, asked)
   // The lines Whisper is checking again, and why a line's last Accept or Check again failed.
@@ -119,7 +125,8 @@ export function LinesView({
     } catch (error) {
       why = error instanceof Error ? error.message : String(error)
     }
-    if (why) setRefused((all) => ({ ...all, [key]: why }))
+    // A clip's "not measured. …" follows the line's key in a run's list; here it starts the line.
+    if (why) setRefused((all) => ({ ...all, [key]: why.replace(/^not measured/, 'Not measured') }))
   }
   const checkAgain = async (key: string) => {
     setChecking((all) => new Set(all).add(key))
@@ -161,7 +168,9 @@ export function LinesView({
     const words = search.trim().toLowerCase()
     return (loaded?.lines ?? []).filter(
       (line) =>
+        // A line just kept unchecked stays in the list: its note and Measure the clip are under it.
         (filter === 'all' ||
+          (!!recorder.unchecked[line.key] && line.heard === null) ||
           (filter === 'attention'
             ? needsAttention(line)
             : filter === 'notes'
@@ -170,7 +179,7 @@ export function LinesView({
         (!speaker || line.speaker === speaker) &&
         (!words || line.text.toLowerCase().includes(words) || line.key.includes(words)),
     )
-  }, [loaded, filter, speaker, search])
+  }, [loaded, filter, speaker, search, recorder.unchecked])
   // The band before the first shown line of each scene's run; none when the dialog names no scenes.
   const bands = useMemo(() => bandsBefore(tableRows(loaded?.lines ?? [], lines)), [loaded, lines])
 
@@ -461,6 +470,8 @@ export function LinesView({
         </div>
       </div>
 
+      <LinesWaitBox />
+
       <GeneratePanel
         partId={loaded.id}
         language={several ? active : null}
@@ -672,6 +683,7 @@ export function LinesView({
                                     ? 'The most this line can cost on your Fish account (every take)'
                                     : 'The most this line can take of your ElevenLabs plan (every take)'
                                 }
+                                {...off(waits)}
                                 onClick={() =>
                                   void recorder.record(
                                     line.key,
@@ -694,7 +706,7 @@ export function LinesView({
                             <button
                               type="button"
                               className="btn row-record"
-                              {...off(recordingWhy(recorder.recording.has(line.key)))}
+                              {...off(waits, recordingWhy(recorder.recording.has(line.key)))}
                               // A final clip is recorded again with the final model, never downgraded.
                               onClick={() =>
                                 void recorder.record(
@@ -728,7 +740,7 @@ export function LinesView({
                                 type="button"
                                 className="btn"
                                 title="Check this take's voice, pace and words again with today's rules, without recording anything"
-                                {...off(checkingWhy(checking.has(line.key)))}
+                                {...off(waits, checkingWhy(checking.has(line.key)))}
                                 onClick={() => void checkAgain(line.key)}
                               >
                                 {checking.has(line.key) ? 'Checking…' : 'Check again'}
@@ -741,6 +753,26 @@ export function LinesView({
                       )}
                       {refused[line.key] && (
                         <span className="adopt-error row-error">{refused[line.key]}</span>
+                      )}
+                      {recorder.unchecked[line.key] && line.heard === null && (
+                        <span className="row-unchecked row-error">
+                          Recorded, but not checked. {recorder.unchecked[line.key]}
+                          <button
+                            type="button"
+                            className="btn"
+                            {...off(waits, measure.start.isPending && 'The run is starting.')}
+                            onClick={() =>
+                              measure.start.mutate({
+                                kind: 'measure',
+                                speaker: null,
+                                keys: [line.key],
+                                orphans: [],
+                              })
+                            }
+                          >
+                            Measure the clip
+                          </button>
+                        </span>
                       )}
                     </td>
                   </tr>

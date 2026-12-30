@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { payWords } from '../../agreed'
 import { off } from '../../off'
 import { takeUseWhy } from '../../linesText'
-import { lineTakeUrl, useLineTakeActions, useLineTakes } from '../../api'
+import { lineTakeUrl, useLineTakeActions, useLineTakes, useLinesWaitWhy } from '../../api'
 import { PauseIcon, PlayIcon } from '../../components/icons'
 import { Problems } from '../../components/Problems'
 import { percent, seconds } from '../../status'
@@ -48,6 +48,7 @@ export function LineTakes({
     cancel,
   } = useLineTakeActions(partId, lineKey, language)
   const words = extraTakeWords(draftModel)
+  const waits = useLinesWaitWhy()
   const pay = useRef<HTMLButtonElement>(null)
   const another = useRef<HTMLButtonElement>(null)
   // The price appearing takes focus, so Enter pays; backing out returns it to Another take.
@@ -158,6 +159,12 @@ export function LineTakes({
                       Drop
                     </button>
                   </span>
+                  {t.notChecked && (
+                    <span className="take-unchecked">
+                      Not checked. {t.notChecked} Using it makes it the line’s clip, which you can
+                      then measure.
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>
@@ -180,6 +187,7 @@ export function LineTakes({
                   ? 'The most this take can cost on your Fish account'
                   : 'The most this take can take of your ElevenLabs plan'
               }
+              {...off(waits)}
               onClick={() => take.mutate(toConfirm)}
             >
               {payWords(toConfirm)}
@@ -193,8 +201,8 @@ export function LineTakes({
             ref={another}
             type="button"
             className="btn"
-            {...off(take.isPending && 'A take is being recorded. Wait for it to finish.')}
-            title={take.isPending ? undefined : words.hover}
+            {...off(waits, take.isPending && 'A take is being recorded. Wait for it to finish.')}
+            title={waits || take.isPending ? undefined : words.hover}
             onClick={() => take.mutate(undefined)}
           >
             {take.isPending ? 'Recording…' : 'Another take'}
