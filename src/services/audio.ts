@@ -8,6 +8,7 @@ import { cleanupFilter, CLEANUP, noiseFirstFile, quietestStretch } from '../core
 import { readWav } from '../core/wav'
 import { writeFailure } from './files'
 import { errorText } from '../core/failure'
+import { installFfmpeg } from './install'
 
 /** How clips are encoded (the project's `output`). */
 export interface EncodeOptions {
@@ -80,7 +81,7 @@ export function createFfmpegEncoder({ timeoutMs }: { timeoutMs: number }): Encod
         },
       )
     } catch {
-      throw new Error('ffmpeg is needed to encode clips: install it (e.g. brew install ffmpeg)')
+      throw new Error(`ffmpeg is needed to encode clips: install it (e.g. ${installFfmpeg()})`)
     }
     const stderr = new Response(child.stderr).text()
     try {
@@ -161,7 +162,7 @@ export async function cleanWav(
       },
     )
   } catch {
-    throw new Error('ffmpeg is needed to clean the voice: install it (e.g. brew install ffmpeg)')
+    throw new Error(`ffmpeg is needed to clean the voice: install it (e.g. ${installFfmpeg()})`)
   }
   const out = new Response(child.stdout).arrayBuffer()
   const stderr = new Response(child.stderr).text()
@@ -211,7 +212,7 @@ export async function decodeClip(
       killSignal: 'SIGKILL',
     })
   } catch {
-    throw new Error('ffmpeg is needed to measure clips: install it (e.g. brew install ffmpeg)')
+    throw new Error(`ffmpeg is needed to measure clips: install it (e.g. ${installFfmpeg()})`)
   }
   const [bytes, message, code] = await Promise.all([
     new Response(child.stdout).arrayBuffer(),
@@ -411,7 +412,7 @@ async function run(
       killSignal: 'SIGKILL',
     })
   } catch {
-    throw new Error(`${tool} is needed to level clips: install ffmpeg (e.g. brew install ffmpeg)`)
+    throw new Error(`${tool} is needed to level clips: install ffmpeg (e.g. ${installFfmpeg()})`)
   }
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),

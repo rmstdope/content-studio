@@ -6,6 +6,7 @@ import { PROJECT_FILE } from '../src/core/project'
 import { startServer } from '../src/server/index'
 import { localWorkers } from '../src/server/localWorkers'
 import { forgetLoadedKeys } from '../src/services/env'
+import { installFfmpeg } from '../src/services/install'
 import { WriteRefused } from '../src/services/files'
 import { ensureStudioFolder } from '../src/services/studioFolder'
 import { locateProject, openProject, projectFileProblem } from '../src/services/workspace'
@@ -91,7 +92,7 @@ if (state.contentStudioStarted) {
   state.contentStudioStarted = true
   console.log(`Content Studio: ${projectFile}`)
   if (!Bun.which('ffmpeg')) {
-    console.warn('Note: ffmpeg is not installed; recording lines needs it (brew install ffmpeg).')
+    console.warn(`Note: ffmpeg is not installed; recording lines needs it (${installFfmpeg()}).`)
   }
   console.log(`Open ${server.url}  (Ctrl+C to stop)${values.dev ? '  · reloading on changes' : ''}`)
   console.log(

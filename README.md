@@ -31,9 +31,11 @@ Committing them is up to you; the studio never commits.
 **Setup**, in the studio, checks every tool and key a model needs and says how to install what is
 missing. In short:
 
-- [ffmpeg](https://ffmpeg.org) (`brew install ffmpeg`)
-- [uv](https://docs.astral.sh/uv/) for the local models, and an Apple silicon Mac for Whisper,
-  music and images (sound effects' default model runs on any CPU)
+- [ffmpeg](https://ffmpeg.org) (`brew install ffmpeg`; on Ubuntu or Debian,
+  `sudo apt install ffmpeg`)
+- [uv](https://docs.astral.sh/uv/) for the local models. Whisper runs on an Apple silicon Mac or a
+  Linux PC with an NVIDIA card; music and images need the Mac for now (sound effects' default model
+  runs on any CPU)
 - `FISH_AUDIO_API_KEY` and, to use ElevenLabs, `ELEVENLABS_API_KEY`, in the environment or in the
   project's env file (`.env` unless the project file names another)
 
