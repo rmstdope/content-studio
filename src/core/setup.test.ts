@@ -1342,13 +1342,6 @@ describe('setupChecks on a Linux PC', () => {
       label: 'Not yet',
       detail: "Music can't be made on this computer yet.",
     })
-    expect(byId(pc).imageModels).toEqual({
-      id: 'imageModels',
-      title: 'Image models',
-      state: 'off',
-      label: 'Not yet',
-      detail: "Images can't be made on this computer yet.",
-    })
     expect(byId(pc).stableAudio).toBeUndefined()
   })
 
@@ -1356,7 +1349,9 @@ describe('setupChecks on a Linux PC', () => {
     expect(byId({ ...pc, music: null, images: null }).music!.detail).toBe(
       'The project has no music section.',
     )
-    expect(byId({ ...pc, images: null }).imageModels!.label).not.toBe('Not yet')
+    expect(byId({ ...pc, images: null }).imageModels!.detail).toBe(
+      'The project has no images section.',
+    )
     const eleven = { ...ready.music!, model: 'eleven' as const }
     expect(byId({ ...pc, music: eleven }).music!.detail).toContain('ElevenLabs')
   })
@@ -1383,7 +1378,7 @@ describe('setupChecks on a Linux PC', () => {
       id: 'card',
       title: 'NVIDIA card',
       state: 'problem',
-      detail: 'No NVIDIA card was found. The check of what each take says needs one.',
+      detail: 'No NVIDIA card was found. Images and the check of what each take says need one.',
       steps: {
         list: [
           { parts: ["Install NVIDIA's driver, then restart the computer."] },
@@ -1400,8 +1395,18 @@ describe('setupChecks on a Linux PC', () => {
     expect(setupChecks(noCard).filter((c) => c.state === 'problem')).toHaveLength(1)
   })
 
-  it('asks for no card when nothing is checked', () => {
-    const checks = byId({ ...noCard, transcriber: 'none' })
+  it('names what needs the card by what the project has', () => {
+    expect(byId({ ...noCard, images: null }).card!.detail).toBe(
+      'No NVIDIA card was found. The check of what each take says needs one.',
+    )
+    expect(byId({ ...noCard, transcriber: 'none' }).card).toMatchObject({
+      state: 'problem',
+      detail: 'No NVIDIA card was found. Images need one.',
+    })
+  })
+
+  it('asks for no card when nothing needs one', () => {
+    const checks = byId({ ...noCard, transcriber: 'none', images: null })
     expect(checks.card).toMatchObject({ state: 'off', detail: 'No NVIDIA card was found.' })
     expect(checks.whisper!.state).toBe('off')
   })
@@ -1444,5 +1449,106 @@ describe('setupChecks on a Linux PC', () => {
         note: 'Then press Check again.',
       },
     })
+  })
+
+  const images = (change: Parameters<typeof imageFacts>[0] = {}) =>
+    byId({ ...pc, images: imageFacts(change) }).imageModels!
+  const download =
+    'uvx --from huggingface_hub hf download black-forest-labs/FLUX.2-klein-4B --exclude flux-2-klein-4b.safetensors'
+
+  it('says the image row is ready, and what is not built yet', () => {
+    expect(images()).toEqual({
+      id: 'imageModels',
+      title: 'Image models',
+      state: 'ok',
+      detail:
+        "FLUX.2 klein 4B is fully downloaded on this computer; a model loads on its first take. Fine-tunes and patches can't be made, and takes aren't checked, on this computer yet.",
+    })
+    // The other models and the checking model are never asked for.
+    const others = images({
+      'z-image-turbo': { download: 'absent' },
+      'qwen-image': { download: 'absent' },
+      patchModel: 'absent',
+    })
+    expect(others.state).toBe('ok')
+    expect(others.steps).toBeUndefined()
+  })
+
+  it('waits for the card', () => {
+    expect(byId(noCard).imageModels).toMatchObject({
+      state: 'off',
+      label: 'Not set up',
+      detail: 'Needs the NVIDIA card, above.',
+    })
+  })
+
+  it('asks for uv with the Linux command', () => {
+    expect(byId({ ...pc, uv: false }).imageModels).toMatchObject({
+      state: 'problem',
+      detail: 'uv is not on the PATH. It runs the image models and installs what they need.',
+      steps: {
+        list: [
+          { parts: ['Install it:'], commands: ['curl -LsSf https://astral.sh/uv/install.sh | sh'] },
+        ],
+        note: again,
+      },
+    })
+  })
+
+  it('asks for klein alone, and to finish a part download', () => {
+    expect(images({ klein: { download: 'absent' } })).toMatchObject({
+      state: 'problem',
+      detail: "The project's image model, FLUX.2 klein 4B, is not on this computer.",
+      steps: {
+        list: [{ parts: ['Download it, once (about 15 GB):'], commands: [download] }],
+        note: 'Then press Check again.',
+      },
+    })
+    expect(images({ klein: { download: 'partial' } })).toMatchObject({
+      detail:
+        "The project's image model, FLUX.2 klein 4B, is only partly downloaded, so it can't run.",
+      steps: {
+        list: [
+          { parts: ['Finish the download (it picks up where it stopped):'], commands: [download] },
+        ],
+      },
+    })
+  })
+
+  it('says a project model the PC cannot run, and that klein is in place', () => {
+    expect(images({ model: 'z-image-turbo' })).toMatchObject({
+      state: 'problem',
+      detail:
+        "The project's image model, Z-Image-Turbo, can't run on this computer. FLUX.2 klein 4B is in place: an image's takes can use it meanwhile.",
+    })
+    expect(images({ model: 'z-image-turbo', klein: { download: 'absent' } })).toMatchObject({
+      detail:
+        "The project's image model, Z-Image-Turbo, can't run on this computer. FLUX.2 klein 4B is not on this computer.",
+      steps: { list: [{ commands: [download] }] },
+    })
+  })
+
+  it('says a failed take as a Mac does', () => {
+    const failure = { error: 'ValueError: nope', image: { id: 'v', title: 'Village square' } }
+    expect(images({ klein: { failure } })).toMatchObject({
+      state: 'problem',
+      detail: '',
+      failures: [
+        {
+          sentence:
+            "The last take with FLUX.2 klein 4B, the project's image model, failed on Village square.",
+          error: 'ValueError: nope',
+          link: { text: 'Open Village square', href: '#/images/items/v' },
+          clears: 'This clears when a take with FLUX.2 klein 4B works.',
+        },
+      ],
+    })
+  })
+
+  it("asks for the upscaler's weights as a Mac does", () => {
+    const row = images({ upscaler: [2] })
+    expect(row.state).toBe('problem')
+    expect(row.detail).toBe('The upscaler for the game’s pictures is not on this computer.')
+    expect(row.steps!.list[0]!.commands).toEqual([weightsCommand(2)])
   })
 })

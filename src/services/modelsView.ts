@@ -57,6 +57,8 @@ export interface ImageModels {
   model: ImageModelId
   /** Each model's download, and whether its last take failed. */
   states: Record<ImageModelId, ImageModelState>
+  /** Models this computer makes no takes with, which no menu lists unless the project names one. */
+  cannotRun?: ImageModelId[]
 }
 
 /** The project's main sound-effects model, which models this computer has; null for a project with no effects section. */
@@ -77,7 +79,7 @@ const encoder = new TextEncoder()
 export async function modelsView(
   projectFile: string,
   installed: (model: MusicModelId) => boolean | Promise<boolean> = () => true,
-  images: Pick<ImageGenerator, 'installed' | 'download'> = { installed: () => true },
+  images: Pick<ImageGenerator, 'installed' | 'download' | 'runs'> = { installed: () => true },
   health: Pick<ImageHealthStore, 'read'> = createImageHealth(),
   effects: Pick<EffectGenerator, 'download'> = { download: () => 'absent' },
   effectHealth: Pick<EffectHealthStore, 'read'> = createEffectHealth(),
@@ -156,6 +158,7 @@ export async function modelsView(
       ? {
           model: project.images.model ?? DEFAULT_IMAGE_MODEL,
           states: await imageStates(projectFile, images, health),
+          ...(images.runs && { cannotRun: IMAGE_MODEL_IDS.filter((id) => !images.runs!(id)) }),
         }
       : null,
     effects: project.effects

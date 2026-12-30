@@ -158,6 +158,16 @@ describe('modelsView, with images', () => {
     })
   })
 
+  it('names the image models this computer cannot run', async () => {
+    const root = tempRepo({ 'content-studio.json': projectJson({ images: imagesSection }) })
+    const view = await modelsView(join(root, 'content-studio.json'), undefined, {
+      installed: () => true,
+      runs: (model) => model === 'klein',
+    })
+    if (!view.ok) throw new Error('expected a view')
+    expect(view.images!.cannotRun).toEqual(['z-image-turbo', 'qwen-image'])
+  })
+
   it('has no images for a project without an images section', async () => {
     const view = await modelsView(
       join(tempRepo({ 'content-studio.json': projectJson() }), 'content-studio.json'),

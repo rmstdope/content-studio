@@ -21,6 +21,8 @@ import { quietLines } from './lineWorker'
 import { hubDownload } from './hubCache'
 import { killGroup, stopWithStudio } from './stopWithStudio'
 import type { Serial } from './serial'
+import type { ImagePart } from '../core/pcImages'
+import type { TimeKey } from '../core/takeTimes'
 import type { Machine } from './setup'
 
 /** What an image take is made from. */
@@ -51,16 +53,27 @@ export type ImageReady =
   | { ok: true }
   | {
       ok: false
-      /** What stops it: this computer is not an Apple-silicon Mac, or mflux is not installed. */
-      reason: 'platform' | 'mflux'
+      /** What stops it: this computer is not one takes are made on, a tool is missing, or a PC's card. */
+      reason: 'platform' | 'mflux' | 'card' | 'uv'
       message: string
       fix: string
-      /** Not built for this computer yet: nothing on Setup would help. */
-      notYet?: true
+      /** The second sentence of the red box, where `message` alone does not say it (a PC). */
+      why?: string
     }
 
 /** Makes images from a prompt. Behind an interface, so tests use a fake. */
 export interface ImageGenerator {
+  /** Whether this computer makes takes with the model at all; left out, it does with every one. */
+  runs?(model: ImageModelId | EditModelId): boolean
+  /** What this computer cannot do yet (a Linux PC); left out, everything. */
+  readonly notBuilt?: readonly ImagePart[]
+  /** The first guesses of this computer's takes, where they differ from a Mac's. */
+  readonly startingSeconds?: Partial<Record<TimeKey, number>>
+  /**
+   * Installs what takes need, where the first one would otherwise do it: run in a take's turn,
+   * before it counts as being made (a Linux PC).
+   */
+  prepare?(signal?: AbortSignal): Promise<void>
   /** Whether a take can be made now: Apple silicon and mflux are there. */
   ready(): ImageReady | Promise<ImageReady>
   /** Whether this model's weights are on this computer. */
@@ -94,6 +107,17 @@ export class ImageToolError extends Error {
   }
 }
 
+/** A take the NVIDIA card could not make: it ran out of memory, or it is gone. Neither is the model's failure. */
+export class CardError extends Error {
+  constructor(
+    message: string,
+    readonly kind: 'memory' | 'lost',
+  ) {
+    super(message)
+    this.name = 'CardError'
+  }
+}
+
 /** How much of an image model's download is in the Hugging Face cache `hubDir` (see `hubDownload`). */
 export function imageModelDownload(
   hubDir: string | undefined,
@@ -118,15 +142,6 @@ const REQUIRED_COMMAND_MODELS = ['klein', 'z-image-turbo'] as const
 
 /** Whether mflux can run here, and the first thing that stops it if not. */
 export function mfluxReady(machine: Machine): ImageReady {
-  if (computerKind(machine.platform, machine.arch) === 'linux') {
-    return {
-      ok: false,
-      reason: 'platform',
-      notYet: true,
-      message: "Images can't be made on this computer yet.",
-      fix: 'The takes already made can still be looked at and chosen.',
-    }
-  }
   if (computerKind(machine.platform, machine.arch) !== 'mac') {
     return {
       ok: false,
@@ -245,64 +260,98 @@ export function createMfluxGenerator({
       const { command, out } = build(
         mfluxArguments(request, join(tmpdir(), `content-studio-image-${randomUUID()}.png`)),
       )
-      try {
-        const { proc, forget } = stopWithStudio(() => {
-          try {
-            return Bun.spawn(command, { stdout: 'ignore', stderr: 'pipe', detached: true })
-          } catch {
-            // The program is not there: an mflux too old to have this model's command.
-            const what = request.editing
-              ? 'patches'
-              : `${imageModel(request.model as ImageModelId).name} images`
-            throw new Error(
-              `The installed mflux cannot make ${what}; update it with uv tool install --upgrade mflux, then Try again.`,
-            )
-          }
-        })
-        void proc.exited.then(forget)
-        let stopped = ''
-        const stop = (why: string) => {
-          stopped = why
-          killGroup(proc.pid, 'SIGTERM')
-        }
-        const onAbort = () => stop('The image generator was stopped.')
-        signal?.addEventListener('abort', onAbort, { once: true })
-        const timer = setTimeout(
-          () =>
-            stop(
-              `The image generator took longer than ${Math.round(timeoutMs / 60_000)} minutes and was stopped.`,
-            ),
-          timeoutMs,
-        )
-        try {
-          const [code, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()])
-          if (stopped) throw new Error(stopped)
-          if (code === 137 || proc.signalCode === 'SIGKILL') {
-            throw new Error(
-              'The image generator was stopped by the computer, most likely because it ran out of memory. Close other programs, then Try again.',
-            )
-          }
-          if (code !== 0) {
-            const output = quietLines(stderr).trim()
-            log(`Content Studio: ${command[0]} failed (exit code ${code}):\n${output}`)
-            throw new ImageToolError(
-              request.editing && isEditModel(request.model)
-                ? editFailureReason(request.model, code, output)
-                : imageFailureReason(request.model as ImageModelId, code, output),
-              output.split('\n').at(-1) ?? '',
-            )
-          }
-        } finally {
-          clearTimeout(timer)
-          signal?.removeEventListener('abort', onAbort)
-        }
-        const png = await readFile(out).catch(() => null)
-        if (!png) throw new Error('The image generator made no image.')
-        return { png: new Uint8Array(png), seed: request.seed }
-      } finally {
-        await rm(out, { force: true })
-      }
+      return runImageProcess({
+        command,
+        out,
+        seed: request.seed,
+        signal,
+        timeoutMs,
+        missing() {
+          // The program is not there: an mflux too old to have this model's command.
+          const what = request.editing
+            ? 'patches'
+            : `${imageModel(request.model as ImageModelId).name} images`
+          return new Error(
+            `The installed mflux cannot make ${what}; update it with uv tool install --upgrade mflux, then Try again.`,
+          )
+        },
+        failed(code, output) {
+          log(`Content Studio: ${command[0]} failed (exit code ${code}):\n${output}`)
+          return new ImageToolError(
+            request.editing && isEditModel(request.model)
+              ? editFailureReason(request.model, code, output)
+              : imageFailureReason(request.model as ImageModelId, code, output),
+            output.split('\n').at(-1) ?? '',
+          )
+        },
+      })
     },
+  }
+}
+
+/**
+ * Runs the process of one take, which writes its picture to `out`: ends it on `signal` or after
+ * `timeoutMs`, reads the PNG and removes the file. `missing` makes the error for a program that is
+ * not there, `failed` for one that ended with an error (from its exit code and its own output).
+ */
+export async function runImageProcess({
+  command,
+  out,
+  seed,
+  signal,
+  timeoutMs,
+  missing,
+  failed,
+}: {
+  command: string[]
+  out: string
+  seed: number
+  signal?: AbortSignal
+  timeoutMs: number
+  missing: () => Error
+  failed: (code: number, output: string) => Error | Promise<Error>
+}): Promise<GeneratedImage> {
+  try {
+    const { proc, forget } = stopWithStudio(() => {
+      try {
+        return Bun.spawn(command, { stdout: 'ignore', stderr: 'pipe', detached: true })
+      } catch {
+        throw missing()
+      }
+    })
+    void proc.exited.then(forget)
+    let stopped = ''
+    const stop = (why: string) => {
+      stopped = why
+      killGroup(proc.pid, 'SIGTERM')
+    }
+    const onAbort = () => stop('The image generator was stopped.')
+    signal?.addEventListener('abort', onAbort, { once: true })
+    const timer = setTimeout(
+      () =>
+        stop(
+          `The image generator took longer than ${Math.round(timeoutMs / 60_000)} minutes and was stopped.`,
+        ),
+      timeoutMs,
+    )
+    try {
+      const [code, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()])
+      if (stopped) throw new Error(stopped)
+      if (code === 137 || proc.signalCode === 'SIGKILL') {
+        throw new Error(
+          'The image generator was stopped by the computer, most likely because it ran out of memory. Close other programs, then Try again.',
+        )
+      }
+      if (code !== 0) throw await failed(code, quietLines(stderr).trim())
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', onAbort)
+    }
+    const png = await readFile(out).catch(() => null)
+    if (!png) throw new Error('The image generator made no image.')
+    return { png: new Uint8Array(png), seed }
+  } finally {
+    await rm(out, { force: true })
   }
 }
 

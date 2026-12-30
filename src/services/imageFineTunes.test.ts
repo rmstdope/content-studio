@@ -1,3 +1,4 @@
+import type { ImagePart } from '../core/pcImages'
 import { describe, expect, it } from 'bun:test'
 import {
   chmodSync,
@@ -90,7 +91,10 @@ function setup({
   hold,
   patches: listed = inn.patches,
   ready,
+  notBuilt,
 }: {
+  /** What the computer cannot do yet (a Linux PC). */
+  notBuilt?: ImagePart[]
   /** Holds the fake generator's readiness check. */
   ready?: () => Promise<void>
   chosen?: boolean
@@ -125,6 +129,7 @@ function setup({
   const generator: ImageGenerator = {
     ready: async () => (await ready?.(), { ok: true }),
     installed: (model) => here[model as EditModelId] ?? true,
+    ...(notBuilt && { notBuilt, runs: (m: string) => m === 'klein' }),
     async generate(request) {
       requests.push(request)
       await hold?.(request)
@@ -1616,5 +1621,27 @@ describe('a fine-tune that is to look like another image', () => {
       words,
       like: { image: 'cat', title: 'Patches', take: 5 },
     })
+  })
+})
+
+describe('fine-tunes on a computer they are not built for', () => {
+  it('says so, lists no model it cannot run, and makes none', async () => {
+    const { file, tunes, requests } = setup({ notBuilt: ['fine-tunes'] })
+    const message = "Fine-tunes can't be made on this computer yet."
+
+    expect(await tunes.view(file, 'inn')).toMatchObject({
+      maker: {
+        ok: false,
+        message,
+        fix: 'The ones already made can still be looked at and chosen.',
+        notYet: true,
+      },
+      hidden: ['qwen-edit'],
+    })
+    expect(await tunes.make(file, 'inn', { count: 1, words: 'a cat', area: null })).toMatchObject({
+      ok: false,
+      message,
+    })
+    expect(requests).toEqual([])
   })
 })

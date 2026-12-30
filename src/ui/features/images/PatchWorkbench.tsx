@@ -841,7 +841,7 @@ export function PatchWorkbench({
           <h3 className="patch-title">{title}</h3>
           {words}
           {markLine && <span className="muted small patch-mark-line">{markLine}</span>}
-          {!view.maker.ok && (
+          {!view.maker.ok && !view.maker.notYet && (
             <span className="takes-missing small" role="status">
               {view.maker.message}
             </span>
@@ -881,6 +881,7 @@ export function PatchWorkbench({
             wordsOnly={!!like}
             onChange={onModel}
             downloads={view.models}
+            hidden={view.hidden}
             failed={work.failedModels}
             label="Model for new takes"
             why={menuWhy}

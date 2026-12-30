@@ -123,3 +123,14 @@ describe('forTakesText', () => {
     expect(forTakesText({ seconds: 20, guess: false }, 10)).toBe('about 3 min for 10 takes')
   })
 })
+
+describe('figuresOf with this computer’s own guesses', () => {
+  it('uses them until a time is measured', () => {
+    const starting = { klein: 90 }
+    expect(figuresOf({}, undefined, starting).klein).toEqual({ seconds: 90, guess: true })
+    expect(figuresOf({ klein: [12] }, undefined, starting).klein).toEqual({
+      seconds: 12,
+      guess: false,
+    })
+  })
+})

@@ -26,7 +26,10 @@ export function EditModelMenu({
   visible = false,
   why,
   wordsOnly = false,
+  hidden = [],
 }: {
+  /** Models this computer can't run, which the menu leaves out. */
+  hidden?: EditModelId[]
   /** The patch is to look like a picture, which Qwen Image Edit cannot take: its entry is greyed. */
   wordsOnly?: boolean
   value: EditModelId
@@ -59,7 +62,7 @@ export function EditModelMenu({
           {...off(why)}
           onChange={(event) => onChange(event.target.value as EditModelId)}
         >
-          {EDIT_MODEL_IDS.map((id) =>
+          {EDIT_MODEL_IDS.filter((id) => !hidden.includes(id)).map((id) =>
             wordsOnly && id === 'qwen-edit' ? (
               <option key={id} value={id} disabled>
                 {WORDS_ONLY_ENTRY}

@@ -28,6 +28,7 @@ export function makeAllHeading(takes: number, imageCount: number): string {
 
 /** Why Setup's model is not used, as the end of the question's first sentence. */
 const WHY: Record<OtherModelReason, string> = {
+  'cannot-run': "can't run on this computer",
   absent: "isn't on this computer",
   partial: 'is only partly downloaded',
   failed: 'failed on its last take',

@@ -223,12 +223,9 @@ describe('mfluxReady', () => {
     })
     // An mflux without the Qwen-Image command still runs the other two.
     expect(mfluxReady({ ...mac, which: (c) => c !== 'mflux-generate-qwen' })).toEqual({ ok: true })
-    expect(mfluxReady({ ...mac, platform: 'linux' })).toEqual({
+    expect(mfluxReady({ ...mac, platform: 'linux' })).toMatchObject({
       ok: false,
-      reason: 'platform',
-      notYet: true,
-      message: "Images can't be made on this computer yet.",
-      fix: 'The takes already made can still be looked at and chosen.',
+      message: 'Image takes are made on macOS with Apple silicon only.',
     })
     expect(mfluxReady({ ...mac, platform: 'win32' })).toMatchObject({
       ok: false,

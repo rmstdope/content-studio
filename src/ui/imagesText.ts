@@ -1,3 +1,4 @@
+import { NOT_YET_HEADING } from '../core/pcImages'
 import {
   namedChanges,
   type ActStyleNames,
@@ -662,12 +663,12 @@ export function patchMakeWhy(now: {
 /** Why an image's take count and model menu are off: the generator, takes being made, words saving. */
 export function imageMenuWhy(now: {
   generatorOk: boolean
-  /** Said instead of naming Setup, where images are not built for this computer. */
-  notYet?: string
+  /** Why no take can be made here, said as the red box says it (a PC). */
+  why?: string
   making: boolean
   savingWords: boolean
 }): string | null {
-  if (!now.generatorOk) return now.notYet ?? GENERATOR_MISSING
+  if (!now.generatorOk) return generatorMissing(now.why)
   if (now.making)
     return 'Takes are being made for this image. Change this when they are done, or Stop.'
   if (now.savingWords) return 'The image’s words are being saved. This turns on when they are.'
@@ -677,16 +678,19 @@ export function imageMenuWhy(now: {
 /** Why an image's Make button is off, in the same order. */
 export function imageMakeWhy(now: {
   generatorOk: boolean
-  notYet?: string
+  why?: string
   making: boolean
   savingWords: boolean
 }): string | null {
-  if (!now.generatorOk) return now.notYet ?? GENERATOR_MISSING
+  if (!now.generatorOk) return generatorMissing(now.why)
   if (now.making)
     return 'Takes are being made for this image. Make more when they are done, or Stop.'
   if (now.savingWords) return 'The image’s words are being saved. Make turns on when they are.'
   return null
 }
+
+/** Why nothing can be made: what the red box says, else that no image model can run here. */
+const generatorMissing = (why?: string) => (why ? `${NOT_YET_HEADING} ${why}` : GENERATOR_MISSING)
 
 /** Why nothing can be made: no image model can run here. */
 const GENERATOR_MISSING = 'No image model can run on this computer. Setup says what is missing.'

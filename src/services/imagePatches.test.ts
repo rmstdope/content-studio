@@ -1,3 +1,4 @@
+import type { ImagePart } from '../core/pcImages'
 import { describe, expect, it, spyOn } from 'bun:test'
 import {
   chmodSync,
@@ -103,7 +104,10 @@ function setup({
   now,
   list = inn as object,
   takeSide = TAKE_SIDE,
+  notBuilt,
 }: {
+  /** What the computer cannot do yet (a Linux PC). */
+  notBuilt?: ImagePart[]
   chosen?: boolean
   picture?: boolean
   ready?: ImageReady
@@ -135,6 +139,7 @@ function setup({
     ready: () => ready,
     installed: (model) => here[model as EditModelId] ?? installed,
     ...(canEdit === undefined ? {} : { canEdit: () => canEdit }),
+    ...(notBuilt && { notBuilt, runs: (m: string) => m === 'klein' }),
     async generate(request) {
       requests.push(request)
       return { png: makes(request), seed: request.seed }
@@ -838,11 +843,21 @@ describe('takes of a declared patch', () => {
       ok: false,
       message,
     })
-    const linux = setup({
-      ready: { ok: false, reason: 'platform', notYet: true, message, fix: '' },
+    // A Linux PC: not built yet, whatever its card, with the models it cannot run left out.
+    const pc = setup({ notBuilt: ['patches'] })
+    const sentence = "Patches can't be made on this computer yet."
+    expect(await pc.patches.view(pc.file, 'inn')).toMatchObject({
+      maker: {
+        ok: false,
+        message: sentence,
+        fix: 'The ones already made can still be looked at and chosen.',
+        notYet: true,
+      },
+      hidden: ['qwen-edit'],
     })
-    expect(await linux.patches.view(linux.file, 'inn')).toMatchObject({
-      maker: { ok: false, message, notYet: true },
+    expect(await pc.patches.make(pc.file, 'inn', 'door', { count: 1, area })).toEqual({
+      ok: false,
+      message: sentence,
     })
     const old = setup({ canEdit: false })
     const cannot =

@@ -13,6 +13,7 @@ import { createFakeEffects } from '../services/effectsFake'
 import { elevenLabsApiKey } from '../services/env'
 import { onGpu, onGpuFree } from '../services/gpu'
 import { createMfluxGenerator } from '../services/images'
+import { createPcImageGenerator } from '../services/pcImages'
 import { createFakeImages } from '../services/imagesFake'
 import { thisComputersFolders, type ModelFolders } from '../services/modelFolders'
 import { createAceStepWorker, createMusicRouter, type MusicGenerator } from '../services/music'
@@ -117,9 +118,11 @@ export function localWorkers(
     voicePrinter: sharedVoice(),
     music,
     effects: fakeEffects ? createFakeEffects() : sharedEffects(music, folders.hub),
-    images: fakeImages ? createFakeImages() : createMfluxGenerator({ hubDir: folders.hub }),
+    images: fakeImages
+      ? createFakeImages()
+      : (pc ? createPcImageGenerator : createMfluxGenerator)({ hubDir: folders.hub }),
     upscaler: fakeImages ? createFakeUpscaler() : sharedUpscaler(folders.upscaler),
-    checker: fakeImages ? createFakeChecker(1500) : sharedChecker(folders.hub),
+    checker: fakeImages ? createFakeChecker(1500) : pc ? undefined : sharedChecker(folders.hub),
     meter: fakeMusic ? createFakeMeter(1500) : sharedMeter(folders.hub),
     matcher: fakeEffects ? createFakeMatcher(800) : sharedMatcher(folders.hub),
   } satisfies Partial<ServerOptions>

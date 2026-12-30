@@ -1303,26 +1303,44 @@ describe('what can go wrong', () => {
     expect(isOff(s.button('Drop'))).toBe(false)
   })
 
-  it('on a computer images are not built for, says so with no way to Setup', async () => {
+  it('on a PC with no card, says why in the red box, and why on the buttons', async () => {
+    const why = 'No NVIDIA card was found. Setup says what is missing.'
     const s = await show(
       view({
         generator: {
           ok: false,
-          notYet: true,
-          message: "Images can't be made on this computer yet.",
-          fix: 'The takes already made can still be looked at and chosen.',
+          why,
+          message: `Images can't be made yet. ${why}`,
+          fix: 'Setup says what is missing.',
         },
         takes: three,
       }),
     )
-    expect(s.text()).toContain("Images can't be made on this computer yet.")
-    expect(s.text()).toContain('The takes already made can still be looked at and chosen.')
-    expect(s.text()).not.toContain('Setup')
-    expect(isOff(s.button('Make 4 takes'))).toBe(true)
+    expect(s.text()).toContain("Images can't be made yet.")
+    expect(s.text()).toContain(why)
+    expect(s.container.querySelector('a')?.getAttribute('href')).toBe('#/setup')
     expect(s.button('Make 4 takes').getAttribute('data-why')).toBe(
-      "Images can't be made on this computer yet.",
+      `Images can't be made yet. ${why}`,
     )
     expect(isOff(s.button('Choose'))).toBe(false)
+  })
+
+  it('on a PC, says takes are not checked, and keeps models it cannot run out of the menu', async () => {
+    const models = view({}).models.map((m) =>
+      m.id === 'klein' ? m : { ...m, cannotRun: true as const },
+    )
+    const s = await show(view({ unchecked: true, models, projectModel: 'z-image-turbo' }))
+    expect(s.text()).toContain(
+      "Takes aren't checked for lettering, frames and missing things on this computer yet.",
+    )
+    expect(s.text()).toContain(
+      "Z-Image-Turbo, the project's image model, can't run on this computer, so these takes use FLUX.2 klein.",
+    )
+    expect(
+      [...s.container.querySelectorAll<HTMLOptionElement>('select.takes-model option')].map(
+        (o) => o.value,
+      ),
+    ).toEqual(['klein'])
   })
 
   it('while the lock cannot be read, nothing is chosen or dropped', async () => {

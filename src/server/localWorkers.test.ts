@@ -10,7 +10,7 @@ afterAll(() => rmSync(home, { recursive: true, force: true }))
 
 describe('localWorkers', () => {
   it('names every local worker and the model folders of the home it is given', () => {
-    const workers = localWorkers(join(home, 'content-studio.json'), {}, home)
+    const workers = localWorkers(join(home, 'content-studio.json'), {}, home, 'mac')
 
     for (const name of [
       'transcriber',
@@ -28,6 +28,20 @@ describe('localWorkers', () => {
     expect(workers.folders.upscaler).toBe(join(home, '.cache', 'realesrgan'))
   })
 
+  it('makes images on a Linux PC with its own worker, and checks no takes there', () => {
+    const file = join(home, 'content-studio.json')
+    const pc = localWorkers(file, {}, home, 'linux')
+
+    expect(pc.images.notBuilt).toContain('checks')
+    expect(pc.images.runs?.('klein')).toBe(true)
+    expect(pc.images.runs?.('qwen-image')).toBe(false)
+    expect(pc.checker).toBeUndefined()
+
+    const mac = localWorkers(file, {}, home, 'mac')
+    expect(mac.images.notBuilt).toBeUndefined()
+    expect(mac.checker).toBeDefined()
+  })
+
   it('takes stand-ins where the environment asks for them', async () => {
     const workers = localWorkers(
       join(home, 'content-studio.json'),
@@ -37,6 +51,7 @@ describe('localWorkers', () => {
         CONTENT_STUDIO_FAKE_EFFECTS: '1',
       },
       home,
+      'mac',
     )
 
     expect((await workers.images.ready()).ok).toBe(true)
@@ -54,7 +69,7 @@ describe('localWorkers', () => {
     }
     put('.cache/stable-audio/stable-audio-open-1.0/.keep')
     put('.cache/huggingface/hub/models--black-forest-labs--FLUX.2-klein-4B/blobs/a.incomplete')
-    const workers = localWorkers(join(home, 'content-studio.json'), {}, home)
+    const workers = localWorkers(join(home, 'content-studio.json'), {}, home, 'mac')
 
     expect(await workers.music.installed('balanced')).toBe(true)
     expect(await workers.effects.download('open-1')).toBe('whole')

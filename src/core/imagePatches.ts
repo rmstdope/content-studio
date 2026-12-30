@@ -226,7 +226,9 @@ export interface ImagePatchesView {
   /** The chosen take whose picture is lost, so nothing is painted on it. */
   chosenLost?: ChosenLost
   /** Whether takes of patches can be made on this computer, and why not if they cannot. */
-  maker: { ok: true } | { ok: false; message: string; notYet?: true }
+  maker: { ok: true } | { ok: false; message: string; fix?: string; notYet?: true }
+  /** Edit models this computer can't run, which no menu lists. */
+  hidden?: EditModelId[]
   /** How much of each edit model's download is on this computer. */
   models: Record<EditModelId, ImageDownload>
   /** The image's patches the game lists, each with its takes. */

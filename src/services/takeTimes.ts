@@ -27,10 +27,13 @@ export async function readTakeTimes(projectFile: string): Promise<TakeTimes> {
  * The figures of every thing timed for the project at `projectFile`, its guesses for takes of the
  * size the project file sets (the default size when the file cannot be read).
  */
-export async function takeFigures(projectFile: string): Promise<Figures> {
+export async function takeFigures(
+  projectFile: string,
+  starting?: Partial<Record<TimeKey, number>>,
+): Promise<Figures> {
   const opened = await openProject(projectFile)
   const longSide = opened.ok ? opened.project.images?.takeSize?.longSide : undefined
-  return figuresOf(await readTakeTimes(projectFile), longSide)
+  return figuresOf(await readTakeTimes(projectFile), longSide, starting)
 }
 
 /**

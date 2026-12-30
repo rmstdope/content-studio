@@ -246,6 +246,8 @@ export type ImageDownload = 'whole' | 'partial' | 'absent'
 export interface ImageModelState {
   download: ImageDownload
   failed: boolean
+  /** This computer makes no takes with it, whatever is downloaded (a Linux PC). */
+  cannotRun?: boolean
 }
 
 /**
