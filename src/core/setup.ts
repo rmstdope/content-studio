@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import { PC_DOWNLOAD } from './pcImages'
 import { cardsSentence, installCommand, type NvidiaCard } from './computer'
 import { pcWhisperName } from './whisperModels'
 import {
@@ -104,7 +105,9 @@ export interface SetupFacts {
   /** The image models, or null when the project has no `images` section. */
   images: {
     /** Whether mflux, which runs them, can run here. */
-    mflux: { ok: true } | { ok: false; reason: 'platform' | 'mflux'; message: string; fix: string }
+    mflux:
+      | { ok: true }
+      | { ok: false; reason: 'platform' | 'mflux' | 'card' | 'uv'; message: string; fix: string }
     /** The project's main image model. */
     model: ImageModelId
     /** How much of the optional patch model, Qwen Image Edit, is here: it only makes patches. */
@@ -223,14 +226,14 @@ export function setupChecks(facts: SetupFacts): SetupCheck[] {
     pc ? pcMusic(facts) : musicWithMeter(facts),
     // The PC never gets the Stable Audio music models, so it has no row for them.
     ...(pc ? [] : [stableAudio(facts)]),
-    pc && facts.images ? NOT_YET.images : imageModels(facts),
+    pc && facts.images ? pcImageModels(facts, facts.images, pc.cards) : imageModels(facts),
     pc ? pcEffectModels(facts) : effectModels(facts),
     elevenlabsKey(facts),
     elevenlabs(facts),
   ]
 }
 
-/** The rows of what is not built for a Linux PC yet. */
+/** The row of what is not built for a Linux PC yet. */
 const NOT_YET = {
   music: {
     id: 'music',
@@ -238,13 +241,6 @@ const NOT_YET = {
     state: 'off',
     label: 'Not yet',
     detail: "Music can't be made on this computer yet.",
-  },
-  images: {
-    id: 'imageModels',
-    title: 'Image models',
-    state: 'off',
-    label: 'Not yet',
-    detail: "Images can't be made on this computer yet.",
   },
 } satisfies Record<string, SetupCheck>
 
@@ -262,11 +258,18 @@ function card(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
   const base = { id: 'card' as const, title: 'NVIDIA card' }
   if (cards.length) return { ...base, state: 'ok', detail: cardsSentence(cards) }
   const none = 'No NVIDIA card was found.'
-  if (facts.transcriber === 'none') return { ...base, state: 'off', detail: none }
+  const checks = facts.transcriber !== 'none'
+  const images = Boolean(facts.images)
+  if (!checks && !images) return { ...base, state: 'off', detail: none }
+  const needs = !images
+    ? 'The check of what each take says needs one.'
+    : checks
+      ? 'Images and the check of what each take says need one.'
+      : 'Images need one.'
   return {
     ...base,
     state: 'problem',
-    detail: `${none} The check of what each take says needs one.`,
+    detail: `${none} ${needs}`,
     steps: {
       list: [
         { parts: ["Install NVIDIA's driver, then restart the computer."] },
@@ -306,6 +309,85 @@ function pcWhisper(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
     ...base,
     state: 'ok',
     detail: 'uv found; the model is downloaded on the first take, which takes a while.',
+  }
+}
+
+/** The Image models row of a Linux PC: the card, then uv, then klein, the one model it runs. */
+function pcImageModels(
+  facts: SetupFacts,
+  images: NonNullable<SetupFacts['images']>,
+  cards: NvidiaCard[],
+): SetupCheck {
+  const base = { id: 'imageModels' as const, title: 'Image models' }
+  if (!cards.length) {
+    return { ...base, state: 'off', label: 'Not set up', detail: 'Needs the NVIDIA card, above.' }
+  }
+  if (!facts.uv) {
+    return {
+      ...base,
+      state: 'problem',
+      detail: 'uv is not on the PATH. It runs the image models and installs what they need.',
+      steps: installStep('uv'),
+    }
+  }
+  return withUpscaler(pcKlein(images), images.upscaler)
+}
+
+/** The row's model: klein's download and last take, and a project model the PC cannot run. */
+function pcKlein(images: NonNullable<SetupFacts['images']>): SetupCheck {
+  const base = { id: 'imageModels' as const, title: 'Image models' }
+  const klein = imageModel('klein')
+  const { download, failure } = images.models.klein
+  const main = images.model === 'klein'
+  const cannot = main
+    ? []
+    : [`The project's image model, ${imageModel(images.model).name}, can't run on this computer.`]
+  const whose = main ? `The project's image model, ${klein.name},` : klein.name
+  const steps = (step: SetupStep) => ({ list: [step], note: 'Then press Check again.' })
+  if (download !== 'whole') {
+    const absent = download === 'absent'
+    const partly = main
+      ? `${whose} is only partly downloaded, so it can't run.`
+      : `${klein.name}'s download is incomplete, so it can't run.`
+    const sentence = absent ? `${whose} is not on this computer.` : partly
+    return {
+      ...base,
+      state: 'problem',
+      detail: [...cannot, sentence].join(' '),
+      steps: steps({
+        parts: [
+          absent
+            ? `Download it, once (about ${klein.gigabytes} GB):`
+            : 'Finish the download (it picks up where it stopped):',
+        ],
+        commands: [PC_DOWNLOAD],
+      }),
+    }
+  }
+  const meanwhile = main
+    ? []
+    : [`${klein.name} is in place: an image's takes can use it meanwhile.`]
+  if (failure) {
+    const on = failure.image ? ` on ${failure.image.title}` : ''
+    return {
+      ...base,
+      state: 'problem',
+      detail: cannot.join(' '),
+      failures: [
+        {
+          sentence: `The last take with ${klein.name}${main ? ", the project's image model," : ''} failed${on}.`,
+          error: failure.error,
+          ...(failure.image ? { link: openImage(failure.image) } : {}),
+          clears: `This clears when a take with ${klein.name} works.`,
+        },
+      ],
+    }
+  }
+  if (!main) return { ...base, state: 'problem', detail: [...cannot, ...meanwhile].join(' ') }
+  return {
+    ...base,
+    state: 'ok',
+    detail: `${klein.name} is fully downloaded on this computer; a model loads on its first take. Fine-tunes and patches can't be made, and takes aren't checked, on this computer yet.`,
   }
 }
 
@@ -659,9 +741,15 @@ const EXTRA_IMAGE_MODEL: ImageModelId = 'qwen-image'
  * and the upscaler's weights for them are not on this computer (as-lneo).
  */
 function imageModels(facts: SetupFacts): SetupCheck {
-  const check = imageModelRow(facts)
-  const missing = facts.images?.upscaler ?? []
-  const checker = facts.images?.checkerMissing === true
+  return withUpscaler(
+    imageModelRow(facts),
+    facts.images?.upscaler ?? [],
+    facts.images?.checkerMissing === true,
+  )
+}
+
+/** The image models row with the upscaler's weights the pictures need, and the checking model. */
+function withUpscaler(check: SetupCheck, missing: UpscaleFactor[], checker = false): SetupCheck {
   if (!missing.length && !checker) return check
   const sentences = [
     ...(missing.length ? ['The upscaler for the game’s pictures is not on this computer.'] : []),
@@ -749,6 +837,12 @@ function extraDownload(
     ? download
     : 'none-run'
 }
+
+/** The link to the image a failed take was made for. */
+const openImage = (image: { id: string; title: string }) => ({
+  text: `Open ${image.title}`,
+  href: `#/images/items/${encodeURIComponent(image.id)}`,
+})
 
 function mainImageModels(facts: SetupFacts): SetupCheck {
   const title = 'Image models'
@@ -840,12 +934,7 @@ function mainImageModels(facts: SetupFacts): SetupCheck {
   const single = affected.length === 1
   const mainAffected = affected.includes(model)
   const link = (failure: NonNullable<typeof models.klein.failure>) =>
-    failure.image
-      ? {
-          text: `Open ${failure.image.title}`,
-          href: `#/images/items/${encodeURIComponent(failure.image.id)}`,
-        }
-      : undefined
+    failure.image ? openImage(failure.image) : undefined
   /** The models that are in place, to close what is said about the affected ones. */
   const inPlace = IMAGE_MODEL_IDS.filter(
     (id) => models[id].download === 'whole' && !models[id].failure,
