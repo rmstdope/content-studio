@@ -10,7 +10,7 @@ afterAll(() => rmSync(home, { recursive: true, force: true }))
 
 describe('localWorkers', () => {
   it('names every local worker and the model folders of the home it is given', () => {
-    const workers = localWorkers(join(home, 'content-studio.json'), {}, home)
+    const workers = localWorkers(join(home, 'content-studio.json'), {}, home, 'mac')
 
     for (const name of [
       'transcriber',
@@ -51,6 +51,7 @@ describe('localWorkers', () => {
         CONTENT_STUDIO_FAKE_EFFECTS: '1',
       },
       home,
+      'mac',
     )
 
     expect((await workers.images.ready()).ok).toBe(true)
@@ -68,7 +69,7 @@ describe('localWorkers', () => {
     }
     put('.cache/stable-audio/stable-audio-open-1.0/.keep')
     put('.cache/huggingface/hub/models--black-forest-labs--FLUX.2-klein-4B/blobs/a.incomplete')
-    const workers = localWorkers(join(home, 'content-studio.json'), {}, home)
+    const workers = localWorkers(join(home, 'content-studio.json'), {}, home, 'mac')
 
     expect(await workers.music.installed('balanced')).toBe(true)
     expect(await workers.effects.download('open-1')).toBe('whole')
