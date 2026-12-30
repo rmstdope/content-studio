@@ -320,7 +320,8 @@ export function rowOrder<T extends { n: number }>(
 }
 
 /** Whether takes can be made on this computer, and what is missing if not. */
-export type ImageGeneratorView = { ok: true } | { ok: false; message: string; fix: string }
+export type ImageGeneratorView =
+  { ok: true } | { ok: false; message: string; fix: string; notYet?: true }
 
 /** An image's takes as its page shows them. */
 export interface ImageTakesView {

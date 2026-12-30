@@ -135,7 +135,16 @@ export type MakeCostResult = SpendCheck | Exclude<MakeResult, { ok: true }>
 
 /** The project's music model, and whether takes can be made with it now (`message` says what is missing). */
 export type ModelStateResult =
-  { ok: true; model: MusicModelId; ready: boolean; message: string | null } | ProjectFailure | null
+  | {
+      ok: true
+      model: MusicModelId
+      ready: boolean
+      message: string | null
+      /** Music is not built for this computer yet: `message` says so. */
+      notYet?: true
+    }
+  | ProjectFailure
+  | null
 
 /** What dropping a take answered; null for a track the project does not list. */
 export type DropResult =
@@ -1123,6 +1132,10 @@ export function createMusicTakes({
       const { music } = opened.project
       if (!music) return null
       const model = music.model ?? DEFAULT_MUSIC_MODEL
+      const answer = await generator.ready(model)
+      if (!answer.ok && answer.notYet) {
+        return { ok: true, model, ready: false, message: answer.message, notYet: true }
+      }
       if (!(await generator.installed(model))) {
         const { name } = musicModel(model)
         return {
@@ -1134,8 +1147,7 @@ export function createMusicTakes({
             : `${name} needs an ElevenLabs key.`,
         }
       }
-      const ready = await generator.ready(model)
-      return { ok: true, model, ready: ready.ok, message: ready.ok ? null : ready.message }
+      return { ok: true, model, ready: answer.ok, message: answer.ok ? null : answer.message }
     },
 
     async stop(projectFile, id) {

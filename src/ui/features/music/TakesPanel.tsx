@@ -201,8 +201,16 @@ export function TakesPanel({
   const length = { kind: view.kind, seconds: track.seconds }
   const tooLong = tooLongOnTrack(model, length.kind, length.seconds)
   const waitWhy = makeWaitWhy({ making: view.making.length > 0, savingBrief: waitingForBrief })
+  // What stops any take being made, in words: a computer music is not built for has nothing on
+  // Setup to point to.
+  const notYet = !generator.ok && generator.notYet === true
+  const generatorWhy = generator.ok
+    ? null
+    : notYet
+      ? generator.message
+      : `${generator.message} Setup says what is missing.`
   const makeWhy = musicMakeWhy({
-    generator: generator.ok ? null : generator.message,
+    generator: generatorWhy,
     tooLong,
     missing: here ? null : missingOnTrack(model),
     pending: make.isPending,
@@ -289,7 +297,7 @@ export function TakesPanel({
   // While a press is on its way, its choices cannot be closed.
   const likePending = like.open !== null && (likeMake.isPending || waitingForLike)
   const likeWhy =
-    (!generator.ok && `${generator.message} Setup says what is missing.`) ||
+    generatorWhy ||
     (view.making.length > 0 &&
       musicMakeWhy({
         generator: null,
@@ -464,12 +472,14 @@ export function TakesPanel({
       {!generator.ok && (
         <div className="errbox" role="alert">
           <div className="errbox-text">
-            <strong>Music can't be made yet.</strong>
-            <span className="muted small">{`${generator.message} Setup says what is missing.`}</span>
+            <strong>{notYet ? generator.message : "Music can't be made yet."}</strong>
+            <span className="muted small">{notYet ? generator.fix : generatorWhy}</span>
           </div>
-          <a className="btn" href={routeHref({ view: 'setup' })}>
-            Open Setup
-          </a>
+          {!notYet && (
+            <a className="btn" href={routeHref({ view: 'setup' })}>
+              Open Setup
+            </a>
+          )}
         </div>
       )}
       {view.failed.map((failed) => (
@@ -489,7 +499,7 @@ export function TakesPanel({
             className="btn"
             {...off(
               failed.like && failed.like.state !== 'here' && goneWhy(failed.like.n),
-              !generator.ok && `${generator.message} Setup says what is missing.`,
+              generatorWhy,
               make.isPending && WAIT_FOR_CHANGE,
               waitingForBrief && 'The brief is being saved. Try again turns on when it is.',
             )}

@@ -662,10 +662,12 @@ export function patchMakeWhy(now: {
 /** Why an image's take count and model menu are off: the generator, takes being made, words saving. */
 export function imageMenuWhy(now: {
   generatorOk: boolean
+  /** Said instead of naming Setup, where images are not built for this computer. */
+  notYet?: string
   making: boolean
   savingWords: boolean
 }): string | null {
-  if (!now.generatorOk) return GENERATOR_MISSING
+  if (!now.generatorOk) return now.notYet ?? GENERATOR_MISSING
   if (now.making)
     return 'Takes are being made for this image. Change this when they are done, or Stop.'
   if (now.savingWords) return 'The image’s words are being saved. This turns on when they are.'
@@ -675,10 +677,11 @@ export function imageMenuWhy(now: {
 /** Why an image's Make button is off, in the same order. */
 export function imageMakeWhy(now: {
   generatorOk: boolean
+  notYet?: string
   making: boolean
   savingWords: boolean
 }): string | null {
-  if (!now.generatorOk) return GENERATOR_MISSING
+  if (!now.generatorOk) return now.notYet ?? GENERATOR_MISSING
   if (now.making)
     return 'Takes are being made for this image. Make more when they are done, or Stop.'
   if (now.savingWords) return 'The image’s words are being saved. Make turns on when they are.'

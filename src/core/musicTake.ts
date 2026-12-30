@@ -260,7 +260,7 @@ export interface MusicTakesView {
   ok: true
   kind: 'loop' | 'stinger'
   /** Whether takes can be made on this computer, and what is missing if not. */
-  generator: { ok: true } | { ok: false; message: string }
+  generator: { ok: true } | { ok: false; message: string; fix?: string; notYet?: true }
   /** The music model the project makes takes with unless a track asks for another. */
   defaultModel: MusicModelId
   /** Every music model, and whether this computer has its files. */
