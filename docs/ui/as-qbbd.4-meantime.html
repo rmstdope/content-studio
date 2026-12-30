@@ -1,0 +1,723 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      What does Setup say about the parts that aren&#39;t built yet? · On your Linux PC, every
+      recorded line is checked for what was actually said
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.4 Geist,
+          system-ui,
+          sans-serif;
+        padding: 22px 20px;
+        border-radius: 12px;
+      }
+      .cs * {
+        box-sizing: border-box;
+      }
+      .cs .crumb {
+        font-size: 12.5px;
+        color: #8a91a0;
+      }
+      .cs .head {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .cs h1 {
+        font-size: 28px;
+        font-weight: 600;
+        letter-spacing: -0.03em;
+        margin: 4px 0;
+        color: #eceef3;
+      }
+      .cs h2 {
+        font-size: 16px;
+        font-weight: 600;
+        margin: 0 0 6px;
+        color: #eceef3;
+      }
+      .cs .f {
+        color: #8a91a0;
+      }
+      .cs .s {
+        font-size: 12px;
+      }
+      .cs .btn {
+        font-size: 13px;
+        font-weight: 500;
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        padding: 0 14px;
+        border-radius: 11px;
+        border: 1px solid rgb(255 255 255/8%);
+        background: rgb(255 255 255/3.5%);
+        white-space: nowrap;
+      }
+      .cs .p {
+        padding: 18px 20px;
+        border-radius: 20px;
+        background: rgb(255 255 255/3.5%);
+        border: 1px solid rgb(255 255 255/8%);
+        margin-bottom: 10px;
+      }
+      .cs .r {
+        display: grid;
+        grid-template-columns: 130px 1fr;
+        gap: 16px;
+      }
+      .cs .new {
+        border-color: #7aa7ff;
+      }
+      .cs .st {
+        font-size: 12px;
+        font-weight: 500;
+        padding-top: 2px;
+      }
+      .cs .ok {
+        color: #3ddc97;
+      }
+      .cs .w {
+        color: #ffc24b;
+      }
+      .cs .t {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+      }
+      .cs code {
+        display: block;
+        width: fit-content;
+        max-width: 100%;
+        font:
+          12px ui-monospace,
+          Menlo,
+          monospace;
+        color: #eceef3;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: #0d0f14;
+        border: 1px solid rgb(255 255 255/7%);
+        margin-top: 6px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .cs ol {
+        margin: 0;
+        padding-left: 20px;
+        font-size: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .cs .mr {
+        border-top: 1px solid rgb(255 255 255/7%);
+        padding: 12px 0;
+      }
+      .cs .mr:first-of-type {
+        border-top: 0;
+      }
+      .cs .face {
+        display: inline-block;
+        font-size: 13px;
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/11%);
+        border-radius: 9px;
+        padding: 8px 12px;
+        min-width: min(260px, 100%);
+      }
+      .cs .line {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .cs .menu {
+        background: #191c24;
+        border: 1px solid rgb(255 255 255/18%);
+        border-radius: 9px;
+        padding: 6px 0;
+        font-size: 13px;
+        max-width: 460px;
+      }
+      .cs .menu div {
+        padding: 5px 14px;
+      }
+      .cs .menu .g {
+        color: #8a91a0;
+        font-size: 12px;
+      }
+      .cs .menu .on {
+        background: #2c313d;
+      }
+      .cs .menu .no {
+        color: #5e6575;
+      }
+      .cs .err {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: #2e1720;
+        border: 1px solid #ff94a8;
+        color: #ff94a8;
+        margin-bottom: 10px;
+      }
+      .cs .err > div {
+        flex: 1 1 220px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .cs .err .btn {
+        color: #eceef3;
+      }
+      .cap {
+        font:
+          13px system-ui,
+          sans-serif;
+        color: #555;
+        margin: 14px 0 6px;
+      }
+      @media (max-width: 600px) {
+        .cs {
+          padding: 16px 12px;
+        }
+        .cs .r {
+          grid-template-columns: 1fr;
+          gap: 4px;
+        }
+      }
+
+      .cs .lab {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #8a91a0;
+      }
+      .cs .gh {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      .cs .gh > div {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .cs .gh strong {
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .cs .gen {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .cs .pri {
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        color: #1a0a02;
+        border-color: transparent;
+      }
+      .cs .dis {
+        opacity: 0.45;
+      }
+      .cs .bar {
+        height: 8px;
+        border-radius: 99px;
+        background: #ff6b2c;
+      }
+      .cs ul {
+        margin: 0;
+        padding-left: 18px;
+        font-size: 12.5px;
+      }
+      .cs .bad {
+        color: #ff94a8;
+      }
+      .cs .row {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+        border-top: 1px solid rgb(255 255 255/7%);
+        padding: 10px 0;
+        font-size: 13px;
+      }
+      .cs .row .tx {
+        flex: 1 1 160px;
+      }
+      .cs .who {
+        width: 52px;
+        color: #8a91a0;
+      }
+      .cs .pill {
+        font-size: 11.5px;
+        padding: 2px 9px;
+        border-radius: 99px;
+        background: #10291f;
+        color: #3ddc97;
+      }
+      .cs .pill.m {
+        background: #142033;
+        color: #8fb5ff;
+      }
+      .cs .note {
+        border-color: rgb(255 194 75/45%);
+        background: #2d2412;
+        color: #ffc24b;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">
+          On your Linux PC, every recorded line is checked for what was actually said
+        </div>
+        <h1 class="ux-heading">What does Setup say about the parts that aren&#39;t built yet?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Grey, not yet<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Left out until built
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="C"
+            id="ux-tab-C"
+            aria-controls="ux-panel-C"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            C — As today
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Grey, not yet<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">
+            Rows you can do nothing about stay on the page until their part is built.
+          </p>
+          <p class="ux-why">
+            Recommended: It is honest about what is coming, and none of it counts as something to
+            fix.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="head">
+              <div>
+                <span class="crumb">Project</span>
+                <h1>Setup</h1>
+              </div>
+              <span class="btn">Check again</span>
+            </div>
+            <div class="p r">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>NVIDIA card</strong
+                ><span class="f">2 × GeForce RTX 5060 Ti, 16 GB each.</span>
+              </div>
+            </div>
+            <div class="p r">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>ffmpeg</strong><span class="f">Found: clips can be encoded.</span>
+              </div>
+            </div>
+            <div class="p r">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>Whisper (checks what each take says)</strong
+                ><span class="f"
+                  >uv found; the model is downloaded on the first take, which takes a while.</span
+                >
+              </div>
+            </div>
+            <div class="p r new">
+              <span class="st f">Not yet</span>
+              <div class="t">
+                <strong>Music generator (ACE-Step)</strong
+                ><span class="f">Music can't be made on this computer yet.</span>
+              </div>
+            </div>
+            <div class="p r new">
+              <span class="st f">Not yet</span>
+              <div class="t">
+                <strong>Image models</strong
+                ><span class="f">Images can't be made on this computer yet.</span>
+              </div>
+            </div>
+            <div class="p r new">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>Sound-effect models</strong
+                ><span class="f"
+                  >Stable Audio 3 Small SFX is in place. Stable Audio Open 1.0 can't make effects on
+                  this computer yet.</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Left out until built</h2>
+          <p class="ux-cost">
+            Setup looks finished, and you only learn that music can&#39;t be made on the music page.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="head">
+              <div>
+                <span class="crumb">Project</span>
+                <h1>Setup</h1>
+              </div>
+              <span class="btn">Check again</span>
+            </div>
+            <div class="p r">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>NVIDIA card</strong
+                ><span class="f">2 × GeForce RTX 5060 Ti, 16 GB each.</span>
+              </div>
+            </div>
+            <div class="p r">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>ffmpeg</strong><span class="f">Found: clips can be encoded.</span>
+              </div>
+            </div>
+            <div class="p r">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>Whisper (checks what each take says)</strong
+                ><span class="f"
+                  >uv found; the model is downloaded on the first take, which takes a while.</span
+                >
+              </div>
+            </div>
+            <div class="p r">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>Sound-effect models</strong
+                ><span class="f">Stable Audio 3 Small SFX is in place.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-C" aria-labelledby="ux-tab-C" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">C — As today</h2>
+          <p class="ux-cost">
+            Amber rows, counted as things to fix, that nothing on this computer can fix.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <div class="head">
+              <div>
+                <span class="crumb">Project</span>
+                <h1>Setup</h1>
+              </div>
+              <span class="btn">Check again</span>
+            </div>
+            <div class="p r">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>NVIDIA card</strong
+                ><span class="f">2 × GeForce RTX 5060 Ti, 16 GB each.</span>
+              </div>
+            </div>
+            <div class="p r">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>ffmpeg</strong><span class="f">Found: clips can be encoded.</span>
+              </div>
+            </div>
+            <div class="p r">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>Whisper (checks what each take says)</strong
+                ><span class="f"
+                  >uv found; the model is downloaded on the first take, which takes a while.</span
+                >
+              </div>
+            </div>
+            <div class="p r">
+              <span class="st w">⚠ Needs attention</span>
+              <div class="t">
+                <strong>Music generator (ACE-Step)</strong
+                ><span class="f">ACE-Step runs on macOS with Apple silicon only.</span
+                ><code
+                  >Music is made on a Mac with Apple silicon; there is nothing to install on this
+                  computer.</code
+                >
+              </div>
+            </div>
+            <div class="p r">
+              <span class="st w">⚠ Needs attention</span>
+              <div class="t">
+                <strong>Image models</strong
+                ><span class="f">Image takes are made on macOS with Apple silicon only.</span
+                ><code
+                  >Images are made on a Mac with Apple silicon; there is nothing to install on this
+                  computer.</code
+                >
+              </div>
+            </div>
+            <div class="p r">
+              <span class="st ok">✓ Ready</span>
+              <div class="t">
+                <strong>Sound-effect models</strong
+                ><span class="f">Stable Audio 3 Small SFX is in place.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
