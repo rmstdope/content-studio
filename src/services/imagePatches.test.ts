@@ -838,6 +838,12 @@ describe('takes of a declared patch', () => {
       ok: false,
       message,
     })
+    const linux = setup({
+      ready: { ok: false, reason: 'platform', notYet: true, message, fix: '' },
+    })
+    expect(await linux.patches.view(linux.file, 'inn')).toMatchObject({
+      maker: { ok: false, message, notYet: true },
+    })
     const old = setup({ canEdit: false })
     const cannot =
       'This mflux cannot edit pictures. Update it with uv tool install --upgrade mflux, then start the studio again.'

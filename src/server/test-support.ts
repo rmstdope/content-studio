@@ -53,16 +53,16 @@ export const encode = async (wav: Uint8Array, file: string) => {
   writeFileSync(file, wav)
 }
 
-/**
- * Starts the studio on a temporary repository with one narrated part, for the tests of one file;
- * the server stops when that file's tests are done.
- */
 /** A Mac with this computer's own tools, for what Setup says, so it reads the same everywhere. */
 export const MAC: Computer = {
   machine: { which: (command) => Bun.which(command) !== null, platform: 'darwin', arch: 'arm64' },
   environment: process.env,
 }
 
+/**
+ * Starts the studio on a temporary repository with one narrated part, for the tests of one file;
+ * the server stops when that file's tests are done.
+ */
 export function startBase(computer?: Computer) {
   const root = tempRepo({
     'content-studio.json': projectJson(),

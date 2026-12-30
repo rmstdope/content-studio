@@ -179,6 +179,7 @@ describe('the Generate panel after lines were not checked', () => {
     await act(() => button('Measure 1 clip')!.click())
     await until(() => started.length === 1)
     expect(started[0]).toMatchObject({ kind: 'measure', keys: ['elder-03'] })
+    await until(() => (container.textContent ?? '').includes('stop here'))
     await act(() => root.unmount())
   })
 

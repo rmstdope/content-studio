@@ -95,6 +95,8 @@ export function createLineWorker({
   env,
 }: LineWorkerOptions): LineWorker {
   let worker: Running | null = null
+  /** Processes that said they are going and have not exited yet: `close` ends them too. */
+  const going = new Set<Running>()
   let counter = 0
 
   function start(): Running {
@@ -132,6 +134,7 @@ export function createLineWorker({
     })()
     void proc.exited.then((code) => {
       forget()
+      going.delete(current)
       if (worker === current) worker = null
       const why = stderr.trim().split('\n').slice(-3).join(' ')
       const wasKilled = code === 137 || current.proc.signalCode === 'SIGKILL'
@@ -168,7 +171,10 @@ export function createLineWorker({
     }
     current.pending.delete(message.id)
     // A worker that says it is going is not asked again: the next request starts a new one.
-    if (message.restart === true && worker === current) worker = null
+    if (message.restart === true && worker === current) {
+      going.add(current)
+      worker = null
+    }
     const { id: _id, restart: _restart, ...rest } = message
     if (message.error) waiting.reject(new Error(`${name}: ${message.error}`))
     else waiting.resolve(rest)
@@ -215,10 +221,10 @@ export function createLineWorker({
       })
     },
     async close() {
-      const closing = worker
+      const closing = worker ? [...going, worker] : [...going]
       worker = null
-      if (closing) killGroup(closing.proc.pid, 'SIGTERM')
-      await closing?.proc.exited
+      for (const each of closing) killGroup(each.proc.pid, 'SIGTERM')
+      await Promise.all(closing.map((each) => each.proc.exited))
     },
   }
 }

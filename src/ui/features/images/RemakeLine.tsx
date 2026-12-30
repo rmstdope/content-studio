@@ -344,7 +344,9 @@ export function RemakeLine({
         {painted.length > 0 && keepButton(painted, mixed)}
       </div>
       {blocked && <span className="muted small">{blocked}</span>}
-      {!modelHere && <span className="faint small">{EDIT_SETUP_LINE}</span>}
+      {!modelHere && !(!view.maker.ok && view.maker.notYet) && (
+        <span className="faint small">{EDIT_SETUP_LINE}</span>
+      )}
       <span className="faint small">{REMAKE_USES}</span>
       {plan.leftOut.length > 0 && <span className="faint small">{left}</span>}
       {likeLines}
