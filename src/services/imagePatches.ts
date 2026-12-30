@@ -603,7 +603,7 @@ export function createImagePatches({
 
   /** `workOf`, told which takes are being cut or kept while it reads. */
   async function readWork(image: Image, recuts: ReadonlyMap<string, number>) {
-    const figures = await takeFigures(image.projectFile)
+    const figures = await takeFigures(image.projectFile, generator.startingSeconds)
     const patches: PatchWorkView[] = []
     const earlier: Record<string, PatchArea> = {}
     const reads = new Map<string, TakeRead<Entry, PatchBoard, ReadonlySet<EditModelId>>>()
@@ -760,7 +760,7 @@ export function createImagePatches({
   ): Promise<RemakePressView | ProjectFailure | null> {
     const press = presses.get(`${image.projectFile}\0${image.id}`)
     if (!press) return null
-    const figures = await takeFigures(image.projectFile)
+    const figures = await takeFigures(image.projectFile, generator.startingSeconds)
     let total = 0
     let made = 0
     let running = 0

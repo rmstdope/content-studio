@@ -572,7 +572,7 @@ export function createImageFineTunes({
         .filter((e) => e.base !== image.base && e.state !== 'failed')
         .map((e) => e.n)
       const { size: picture, lost } = await pictureSize(image)
-      const figures = await takeFigures(projectFile)
+      const figures = await takeFigures(projectFile, generator.startingSeconds)
       const problem = await makerProblem()
       // Each image looked like is looked at once, however many fine-tunes were made from it.
       const likes = new Map<string, Promise<PatchLike>>()

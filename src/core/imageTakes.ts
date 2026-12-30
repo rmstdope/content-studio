@@ -321,7 +321,7 @@ export function rowOrder<T extends { n: number }>(
 
 /** Whether takes can be made on this computer, and what is missing if not. */
 export type ImageGeneratorView =
-  { ok: true } | { ok: false; message: string; fix: string; notYet?: true }
+  { ok: true } | { ok: false; message: string; fix: string; why?: string; notYet?: true }
 
 /** An image's takes as its page shows them. */
 export interface ImageTakesView {
@@ -337,7 +337,11 @@ export interface ImageTakesView {
     download: 'whole' | 'partial' | 'absent'
     /** Its last take failed (Setup says how). */
     failed: boolean
+    /** This computer makes no takes with it, so no menu lists it. */
+    cannotRun?: true
   }[]
+  /** The takes of this computer are not checked (not built for it yet). */
+  unchecked?: true
   /** Present, with the reason, while the checking model is not on this computer. */
   checker?: { ok: false; message: string }
   takes: ImageTakeView[]

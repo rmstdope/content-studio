@@ -61,10 +61,17 @@ export function recordTime(times: TakeTimes, key: TimeKey, seconds: number): Tak
   return cleanTimes({ ...times, [key]: [...(times[key] ?? []), rounded] })
 }
 
-/** The middle (median) of the last five finished takes, or the starting guess when there are none. */
-export function figureOf(times: TakeTimes, key: TimeKey): Figure {
+/**
+ * The middle (median) of the last five finished takes, or the starting guess when there are none:
+ * `starting` holds this computer's guesses where they differ (a Linux PC).
+ */
+export function figureOf(
+  times: TakeTimes,
+  key: TimeKey,
+  starting: Partial<Record<TimeKey, number>> = {},
+): Figure {
   const taken = times[key] ?? []
-  if (taken.length === 0) return { seconds: STARTING_SECONDS[key], guess: true }
+  if (taken.length === 0) return { seconds: starting[key] ?? STARTING_SECONDS[key], guess: true }
   const sorted = [...taken].sort((a, b) => a - b)
   const mid = sorted.length >> 1
   const seconds = sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
@@ -75,11 +82,15 @@ export function figureOf(times: TakeTimes, key: TimeKey): Figure {
  * Every thing timed with its figure. A guess is for a take of the default size: with takes painted
  * at `longSide` it grows (or shrinks) with the number of pixels. A time measured here is as measured.
  */
-export function figuresOf(times: TakeTimes, longSide: number = DEFAULT_TAKE_LONG_SIDE): Figures {
+export function figuresOf(
+  times: TakeTimes,
+  longSide: number = DEFAULT_TAKE_LONG_SIDE,
+  starting: Partial<Record<TimeKey, number>> = {},
+): Figures {
   const pixels = (longSide / DEFAULT_TAKE_LONG_SIDE) ** 2
   return Object.fromEntries(
     TIME_KEYS.map((key) => {
-      const figure = figureOf(times, key)
+      const figure = figureOf(times, key, starting)
       return [
         key,
         figure.guess ? { ...figure, seconds: Math.round(figure.seconds * pixels) } : figure,

@@ -124,7 +124,7 @@ import {
 import { assertPictureReadable, chosenPicture } from './chosenPicture'
 import { adoptImageAreas } from './imageEdits'
 import { createImageHealth, type ImageHealthStore } from './imageHealth'
-import { downloadOf, ImageToolError, makeImageTake, type ImageGenerator } from './images'
+import { CardError, downloadOf, ImageToolError, makeImageTake, type ImageGenerator } from './images'
 import {
   patchesInGame,
   changePatchBoard,
@@ -404,6 +404,8 @@ export type ImageModelStateResult =
       states: Record<ImageModelId, ImageModelState>
       /** Images are not built for this computer yet: what to say instead of naming Setup. */
       notYet?: string
+      /** Why takes can't be made, where the usual sentence does not say (a PC). */
+      why?: string
     }
   | ProjectFailure
 
@@ -604,6 +606,15 @@ export function createImageTakes({
   }
 
   /** Every image model, and whether this computer has its weights. */
+  /** Notes `n` takes of an image as stopped, for the summary of a press. */
+  function countStopped(projectFile: string, id: string, n: number): void {
+    const key = `${projectFile}\0${id}`
+    stoppedCount.set(key, (stoppedCount.get(key) ?? 0) + n)
+  }
+
+  /** Whether this computer makes takes with the model at all. */
+  const runs = (model: ImageModelId) => generator.runs?.(model) ?? true
+
   async function installedModels() {
     return Promise.all(
       IMAGE_MODEL_IDS.map(async (id) => {
@@ -634,7 +645,10 @@ export function createImageTakes({
     const failures = await health.read(projectFile)
     const states = {} as Record<ImageModelId, ImageModelState>
     for (const m of await installedModels())
-      states[m.id] = { download: m.download, failed: Boolean(failures[m.id]) }
+      // A model this computer can't run is as good as not there when one is picked.
+      states[m.id] = runs(m.id)
+        ? { download: m.download, failed: Boolean(failures[m.id]) }
+        : { download: 'absent', failed: false }
     return states
   }
 
@@ -716,7 +730,7 @@ export function createImageTakes({
 
   /** What a take is expected to take (seconds), as timed on this computer. */
   const secondsFor = async (projectFile: string) => {
-    const figures = await takeFigures(projectFile)
+    const figures = await takeFigures(projectFile, generator.startingSeconds)
     return (take: Pick<Entry, 'model' | 'like'>) =>
       figures[timeKeyOfTake(take.model, take.like)].seconds
   }
@@ -1173,7 +1187,14 @@ export function createImageTakes({
         )
           .catch(async (error: unknown) => {
             // Only a take the model failed to make is the model's failure; saving it is not.
-            if (!stop.aborted && !(error instanceof WriteRefused)) {
+            if (error instanceof CardError) {
+              // A card that is gone: making stops. This take says why, those waiting leave. Marked
+              // decided first, so it is not among those stopped.
+              if (error.kind === 'lost' && !stop.aborted) {
+                entry.decided = true
+                engine.stopIn(found.projectFile, (id) => countStopped(found.projectFile, id, 1))
+              }
+            } else if (!stop.aborted && !(error instanceof WriteRefused)) {
               const message = describeFailure(error)
               const line = error instanceof ImageToolError ? error.lastLine.trim() : ''
               await health
@@ -1562,6 +1583,7 @@ export function createImageTakes({
       ready: ready.ok,
       states,
       ...(!ready.ok && ready.notYet && { notYet: ready.message }),
+      ...(!ready.ok && ready.why && { why: ready.why }),
     }
   }
 
@@ -1580,12 +1602,16 @@ export function createImageTakes({
         main: state.main,
         states: state.states,
         ready: state.ready,
-        figures: await takeFigures(projectFile),
+        figures: await takeFigures(projectFile, generator.startingSeconds),
       })
       if (plan.kind === 'not-ready') {
         return {
           ok: false,
-          message: state.notYet ?? "Images can't be made yet. Setup says what is missing.",
+          message:
+            state.notYet ??
+            (state.why
+              ? `Images can't be made yet. ${state.why}`
+              : "Images can't be made yet. Setup says what is missing."),
         }
       }
       if (plan.kind === 'lock-unread') {
@@ -1751,7 +1777,12 @@ export function createImageTakes({
                 fix: 'See Setup for how to download them.',
               },
         projectModel: found.config.model ?? DEFAULT_IMAGE_MODEL,
-        models: models.map((m) => ({ ...m, failed: Boolean(failures[m.id]) })),
+        models: models.map((m) => ({
+          ...m,
+          failed: Boolean(failures[m.id]),
+          ...(!runs(m.id) && { cannotRun: true as const }),
+        })),
+        ...(generator.notBuilt?.includes('checks') && { unchecked: true as const }),
         ...(checker && checkerOff
           ? { checker: { ok: false as const, message: checks.unavailable()! } }
           : {}),
@@ -1828,6 +1859,9 @@ export function createImageTakes({
         const model = like
           ? LIKE_MODEL
           : (request.model ?? defaultTakeModel(found.config.model ?? DEFAULT_IMAGE_MODEL, states))
+        if (!runs(model)) {
+          return { ok: false, message: `${imageModel(model).name} can't run on this computer.` }
+        }
         if (!installed[model]) {
           return like ? { ok: false, message: LIKE_MODEL_MISSING } : notHere(model)
         }
@@ -1875,7 +1909,7 @@ export function createImageTakes({
       const found = await resolve(projectFile, id)
       if (!found || !('row' in found)) return found
       const stopped = engine.stop(projectFile, id)
-      if (stopped) stoppedCount.set(found.key, (stoppedCount.get(found.key) ?? 0) + stopped)
+      if (stopped) countStopped(projectFile, id, stopped)
       return { ok: true, stopped }
     },
 

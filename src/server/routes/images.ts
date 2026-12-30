@@ -47,7 +47,15 @@ import {
 
 /** The images routes. */
 export function imagesRoutes(c: RouteContext) {
-  const { fromOwnPage, guard, imageFineTunes, imagePatches, imageTakes, projectFile } = c
+  const {
+    fromOwnPage,
+    guard,
+    imageFineTunes,
+    imageGenerator,
+    imagePatches,
+    imageTakes,
+    projectFile,
+  } = c
   /** The refusal while fine-tune `n` is being put in on the image. */
   const waits = async (id: string, n: number) => {
     const message = await imageFineTunes.refusal(projectFile, id, n)
@@ -221,7 +229,9 @@ export function imagesRoutes(c: RouteContext) {
       GET: guard(async () => Response.json(await imageTakes.making(projectFile))),
     },
     '/api/images/take-times': {
-      GET: guard(async () => Response.json(await takeFigures(projectFile))),
+      GET: guard(async () =>
+        Response.json(await takeFigures(projectFile, imageGenerator.startingSeconds)),
+      ),
     },
     '/api/images/notices': {
       GET: guard(async () => {
