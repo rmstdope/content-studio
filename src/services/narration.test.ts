@@ -23,6 +23,7 @@ import type { VoiceCheck } from './voiceCheck'
 import { acceptLine, measureLine, recordLine, removeOrphans, voiceLine } from './narration'
 import { inPartTurn } from './partFiles'
 import { adoptPart, loadPart } from './workspace'
+import { pcCard } from '../../test/pcCard'
 
 /** A WAV of `seconds` of silence at 1000 Hz. */
 function silence(seconds: number): Uint8Array {
@@ -1824,5 +1825,145 @@ describe('the voice of a recorded line', () => {
     })
     expect(result).toEqual({ ok: true, key: 'k4', heard: 1, duration: 1.25 })
     expect(lock()).toMatchObject({ heard: 1, alike: 0.88 })
+  })
+})
+
+describe('recordLine on a Linux PC, when the check of a paid take fails', () => {
+  const heardAll: Transcriber = {
+    transcribe: async () => [
+      {
+        start: 0,
+        end: 1,
+        words: ['El-ee-or', 'wakes', 'up.'].map((word, i) => ({
+          word,
+          start: i * 0.3,
+          end: i * 0.3 + 0.3,
+        })),
+      },
+    ],
+    close: () => {},
+  }
+  const failing = (message: string, before: () => void = () => {}): Transcriber => ({
+    transcribe: async () => {
+      before()
+      throw new Error(message)
+    },
+    close: () => {},
+  })
+  const memory = 'Whisper: OutOfMemoryError: CUDA out of memory.'
+  const run = (root: string, transcriber: Transcriber, fish: FishClient, pc = pcCard()) =>
+    recordLine(join(root, 'content-studio.json'), 'act1', 'k1', async () => fish, {
+      encode: keepWav,
+      limiter: createLimiter(),
+      transcriber,
+      pc,
+    })
+  const lockOf = (root: string) =>
+    JSON.parse(readFileSync(join(root, 'content-studio/narration/act1.lock.json'), 'utf8'))
+
+  it('keeps the recording as the line’s clip, unchecked, after one take', async () => {
+    const root = tempRepo(files)
+    const { fish, requests } = fakeFish()
+    const result = await run(root, failing(memory), fish)
+    expect(result).toEqual({
+      ok: true,
+      key: 'k1',
+      duration: 1,
+      unchecked:
+        'The NVIDIA card ran out of memory. Close other programs that use it, then measure the clip.',
+    })
+    expect(requests).toHaveLength(1)
+    expect(lockOf(root).k1.heard).toBeUndefined()
+    expect(existsSync(join(root, 'audio/act1/k1.mp3'))).toBe(true)
+    const manifest = JSON.parse(readFileSync(join(root, 'audio/act1/manifest.json'), 'utf8'))
+    expect(manifest.k1.words).toHaveLength(3)
+  })
+
+  it('gives another reason as it is', async () => {
+    const root = tempRepo(files)
+    const result = await run(root, failing('Whisper: ValueError: bad clip'), fakeFish().fish)
+    expect(result).toMatchObject({ unchecked: 'Whisper: ValueError: bad clip.' })
+  })
+
+  it('says the card was lost, and keeps the take it was checking', async () => {
+    const root = tempRepo(files)
+    const pc = pcCard()
+    const result = await run(root, failing('Whisper stopped', pc.lose), fakeFish().fish, pc)
+    expect(result).toEqual({
+      ok: true,
+      key: 'k1',
+      duration: 1,
+      cardLost: true,
+      unchecked: 'No NVIDIA card was found. Measure the clip once it is found.',
+    })
+  })
+
+  it('asks Fish for nothing once the card is gone', async () => {
+    const root = tempRepo(files)
+    const pc = pcCard()
+    pc.lose()
+    const { fish, requests } = fakeFish()
+    const result = await run(root, heardAll, fish, pc)
+    expect(result).toEqual({
+      ok: false,
+      reason: 'no-card',
+      message: 'No NVIDIA card was found. Setup says what is missing.',
+      cardLost: true,
+    })
+    expect(requests).toHaveLength(0)
+  })
+
+  it('keeps the best checked take when a later take cannot be checked', async () => {
+    const root = tempRepo(files)
+    let calls = 0
+    const once: Transcriber = {
+      transcribe: async () => {
+        if (calls++) throw new Error(memory)
+        return [{ start: 0, end: 1, words: [{ word: 'Elior', start: 0, end: 0.5 }] }]
+      },
+      close: () => {},
+    }
+    const result = await run(root, once, fakeFish().fish)
+    expect(result).toMatchObject({ ok: true, key: 'k1' })
+    expect(result).not.toHaveProperty('unchecked')
+    expect(lockOf(root).k1.heard).toBeDefined()
+  })
+
+  it('measures the unchecked clip later, or says why it could not', async () => {
+    const root = tempRepo(files)
+    const projectFile = join(root, 'content-studio.json')
+    await run(root, failing(memory), fakeFish().fish)
+    const measure = (transcriber: Transcriber, pc = pcCard()) =>
+      measureLine(projectFile, 'act1', 'k1', {
+        transcriber,
+        pc,
+        decode: async () => ({ wav: silence(1), seconds: 1 }),
+      })
+    expect(await measure(failing(memory))).toEqual({
+      ok: false,
+      reason: 'transcribe',
+      message:
+        'not measured. The NVIDIA card ran out of memory. Close other programs that use it, then try again.',
+    })
+    const gone = pcCard()
+    expect(await measure(failing('Whisper stopped', gone.lose), gone)).toMatchObject({
+      message: 'not measured. No NVIDIA card was found. Try again once it is found.',
+      cardLost: true,
+    })
+    expect(await measure(heardAll, gone)).toMatchObject({ reason: 'no-card', cardLost: true })
+    expect(await measure(heardAll)).toMatchObject({ ok: true, heard: 1 })
+  })
+
+  it('on a Mac, records nothing when the check fails, as before', async () => {
+    const root = tempRepo(files)
+    const result = await recordLine(
+      join(root, 'content-studio.json'),
+      'act1',
+      'k1',
+      async () => fakeFish().fish,
+      { encode: keepWav, limiter: createLimiter(), transcriber: failing(memory) },
+    )
+    expect(result).toEqual({ ok: false, reason: 'transcribe', message: memory })
+    expect(existsSync(join(root, 'audio/act1/k1.mp3'))).toBe(false)
   })
 })

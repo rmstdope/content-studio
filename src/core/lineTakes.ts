@@ -28,6 +28,8 @@ export const LineTakeSchema = z.object({
   timed: z.array(z.object({ word: z.string(), start: z.number(), end: z.number() })),
   words: z.array(z.string()),
   missed: z.array(z.number().int().min(0)),
+  /** Why a take that should have been checked was not (a Linux PC); absent on any other. */
+  notChecked: z.string().optional(),
 })
 
 /** One of a line's extra takes, as kept. */
@@ -39,6 +41,8 @@ export interface LineTakeView {
   at: string
   seconds: number
   heard: number | null
+  /** Why the check failed, on a take kept unchecked. */
+  notChecked?: string
   /** How alike the take sounds to the cast voice; null when not checked. */
   alike: number | null
   /** The take's pace over the character's usual one (1 is usual); null when not judged. */
@@ -78,6 +82,7 @@ export function takesView(takes: LineTake[], fp: string, now?: LineNow): LineTak
         at,
         seconds,
         heard,
+        ...(take.notChecked !== undefined && { notChecked: take.notChecked }),
         alike,
         pace,
         current,

@@ -28,6 +28,10 @@ export interface JobState {
    */
   skipped: number
   failed: { key: string; message: string }[]
+  /** On a PC: lines recorded and kept though their check failed, each with why. */
+  unchecked: { key: string; message: string }[]
+  /** On a PC: the job stopped by itself because the card was lost. */
+  stopped: boolean
   /** Voices checked that were not like their cast voice (a voices job only). */
   unlike: number
   /** Lines being recorded right now. */
@@ -93,6 +97,7 @@ export function createJobs(): Jobs {
   const snapshot = ({ state }: Running): JobState => ({
     ...state,
     failed: [...state.failed],
+    unchecked: [...state.unchecked],
     recording: [...state.recording],
   })
 
@@ -120,6 +125,8 @@ export function createJobs(): Jobs {
           done: 0,
           skipped: 0,
           failed: [],
+          unchecked: [],
+          stopped: false,
           unlike: 0,
           recording: [],
           removed: 0,
@@ -175,17 +182,27 @@ async function run(job: Running, options: JobOptions): Promise<void> {
       const key = job.queue.shift()
       if (key === undefined) return
       state.recording.push(key)
+      // A line never started for want of a card is left as it was: neither done nor failed.
+      let started = true
       try {
         const result = await options.record(key)
-        const why = failure(result)
+        if (result && 'cardLost' in result && result.cardLost) {
+          state.stopped = true
+          if (state.status === 'running') state.status = 'cancelling'
+          started = !(!result.ok && 'reason' in result && result.reason === 'no-card')
+        }
+        const why = started ? failure(result) : null
         if (why) state.failed.push({ key, message: why })
         else if (result?.ok && 'skipped' in result) state.skipped++
         else if (result?.ok && 'unlike' in result && result.unlike) state.unlike++
+        if (result?.ok && 'unchecked' in result && result.unchecked) {
+          state.unchecked.push({ key, message: result.unchecked })
+        }
       } catch (error) {
         state.failed.push({ key, message: errorText(error) })
       } finally {
         state.recording = state.recording.filter((k) => k !== key)
-        state.done++
+        if (started) state.done++
       }
     }
   }

@@ -62,6 +62,7 @@ import { createMusicTakes } from '../services/musicTakes'
 import { createImageHealth } from '../services/imageHealth'
 import { createImageTakes } from '../services/imageTakes'
 import type { Transcriber } from '../services/transcriber'
+import { waitSentence } from '../core/lineChecking'
 import { noEffects, noImages, noMusic, noUpscaler } from '../services/noWorkers'
 import { castTakeFiles, createVoiceCheck, type VoiceCheck } from '../services/voiceCheck'
 import { declaredLanguage } from '../core/project'
@@ -108,6 +109,7 @@ export function createContext({
   fish,
   encode,
   transcriber,
+  lineChecking,
   voicePrinter,
   music,
   elevenlabs,
@@ -672,6 +674,19 @@ export function createContext({
     return transcriber ?? null
   }
 
+  /** A Linux PC's card around checking lines; null on any other computer. */
+  const pc = lineChecking ?? null
+
+  /** Why no line can be recorded or checked now, as the red box says it; null when they can. */
+  async function linesWait(): Promise<string | null> {
+    if (!pc) return null
+    const opened = await openProject(projectFile)
+    // An unreadable project says so where it is read; nothing waits for the card.
+    if (!opened.ok) return null
+    const wait = await pc.wait(opened.project.narration)
+    return wait && waitSentence(wait)
+  }
+
   /** The voice check of this project; none when the studio was given no voice printer. */
   function voiceCheckFor(): VoiceCheck | null {
     return voicePrinter ? createVoiceCheck(projectFile, voicePrinter) : null
@@ -933,6 +948,8 @@ export function createContext({
     sittings,
     spendLog,
     transcriberFor,
+    pc,
+    linesWait,
     voiceCheckFor,
     unknownUse,
     whileGoing,

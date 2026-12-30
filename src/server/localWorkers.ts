@@ -22,7 +22,10 @@ import { createFakeMeter } from '../services/musicMeterFake'
 import { createStableAudioWorker } from '../services/stableAudio'
 import { sharedChecker } from '../services/takeChecker'
 import { createFakeChecker } from '../services/takeCheckerFake'
-import { createWhisperWorker, type Transcriber } from '../services/transcriber'
+import { createPcWhisper, createWhisperWorker, type Transcriber } from '../services/transcriber'
+import { createLineChecking } from '../services/lineChecking'
+import { readCards } from '../services/nvidia'
+import { computerKind, type ComputerKind } from '../core/computer'
 import { sharedUpscaler } from '../services/upscaler'
 import { createFakeUpscaler } from '../services/upscalerFake'
 import { createVoiceWorker, type VoicePrinter } from '../services/voicePrint'
@@ -47,10 +50,10 @@ function sharedEffects(music: MusicGenerator, hubDir: string): EffectGenerator {
  * reload never leaves a worker and its model behind. It starts on its first take and exits when
  * the studio does.
  */
-function sharedWhisper(): Transcriber {
+function sharedWhisper(pc: boolean): Transcriber {
   const state = globalThis as { contentStudioWhisper?: Transcriber }
   if (!state.contentStudioWhisper) {
-    state.contentStudioWhisper = createWhisperWorker()
+    state.contentStudioWhisper = pc ? createPcWhisper() : createWhisperWorker()
     onGpuFree(() => state.contentStudioWhisper?.close())
   }
   return state.contentStudioWhisper
@@ -99,7 +102,9 @@ export function localWorkers(
   projectFile: string,
   env: Record<string, string | undefined> = process.env,
   home: string = homedir(),
+  computer: ComputerKind = computerKind(process.platform, process.arch),
 ) {
+  const pc = computer === 'linux'
   const folders = thisComputersFolders(env, home)
   const fakeImages = env.CONTENT_STUDIO_FAKE_IMAGES === '1'
   const fakeMusic = env.CONTENT_STUDIO_FAKE_MUSIC === '1'
@@ -107,7 +112,8 @@ export function localWorkers(
   const music = fakeMusic ? createFakeMusic() : sharedMusic(projectFile, folders)
   return {
     folders,
-    transcriber: onGpu(sharedWhisper()),
+    transcriber: onGpu(sharedWhisper(pc)),
+    lineChecking: pc ? createLineChecking(() => readCards()) : undefined,
     voicePrinter: sharedVoice(),
     music,
     effects: fakeEffects ? createFakeEffects() : sharedEffects(music, folders.hub),

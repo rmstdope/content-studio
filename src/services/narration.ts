@@ -47,6 +47,8 @@ import {
 } from './files'
 import type { Limiter } from './limit'
 import type { Transcriber } from './transcriber'
+import type { LineChecking } from './lineChecking'
+import { troubleWords, waitSentence } from '../core/lineChecking'
 import type { VoiceCheck } from './voiceCheck'
 import { weakReasons } from '../core/lineChecks'
 import { paceCheck } from '../core/pace'
@@ -72,7 +74,17 @@ export const GAP_SECONDS = 0.25
 /** A recorded line, or why it was not recorded. Null for an unknown part or line. */
 export type RecordResult =
   /** Recorded; with how well the kept take was heard, and how many takes it took, when checked. */
-  | { ok: true; key: string; duration: number; heard?: number; takes?: number }
+  | {
+      ok: true
+      key: string
+      duration: number
+      heard?: number
+      takes?: number
+      /** On a PC: why the kept recording was not checked, and what to do about it. */
+      unchecked?: string
+      /** On a PC: the card was lost, so a run records nothing more. */
+      cardLost?: true
+    }
   /** Asked to record only if needed, and the line is up to date by now: nothing was done. */
   | { ok: true; key: string; skipped: true }
   | {
@@ -88,7 +100,10 @@ export type RecordResult =
         | 'transcribe'
         | 'encode'
         | 'write'
+        /** On a PC with no card: nothing was asked of Fish or ElevenLabs. */
+        | 'no-card'
       message: string
+      cardLost?: true
     }
   | { ok: false; problems: Problem[] }
   | ProjectFailure
@@ -137,6 +152,11 @@ export interface RecordOptions {
   elevenLimiter?: Limiter
   /** Checks each take (unless the project's `generate.transcriber` is "none"); none: unchecked. */
   transcriber?: Transcriber | null
+  /**
+   * A Linux PC's card: asked before each take, and a paid take whose check fails is then kept,
+   * unchecked. Absent (a Mac): a failed check records nothing.
+   */
+  pc?: LineChecking | null
   /** The language to record (the source language when absent or not declared). */
   language?: string
   /** Compares each take with the cast voice; none: the voice is not checked. */
@@ -248,6 +268,7 @@ export async function recordLine(
     onlyIfNeeded = false,
     retakeWeak = false,
     transcriber = null,
+    pc = null,
     voiceCheck = null,
     budget = FREE_ONLY,
     credits = NO_CREDITS,
@@ -370,7 +391,16 @@ export async function recordLine(
     let bestReasons = 0
     let takes = 0
     const usual = partPaces(read.input)
+    // On a PC: why the kept take was not checked, and whether the card went meanwhile.
+    let unchecked: string | null = null
+    let cardLost = false
     for (let take = 1; take <= (checker ? narration.generate.takes : 1); take++) {
+      // Nothing is paid for that can't be checked.
+      if (pc && checker && !(await pc.cardThere())) {
+        cardLost = true
+        if (best) break
+        return { ok: false, reason: 'no-card', message: waitSentence('no-card'), cardLost: true }
+      }
       const made = await makeTake(take)
       // A later take that cannot be made keeps the best one already paid for.
       if (!made.ok) {
@@ -381,8 +411,13 @@ export async function recordLine(
       try {
         attempt = await checkTake(checker, made.clip, line, cast, narration, read.ears)
       } catch (error) {
+        const trouble = pc ? await pc.trouble(error) : null
+        if (trouble?.kind === 'no-card') cardLost = true
         if (best) break
-        return { ok: false, reason: 'transcribe', message: errorText(error) }
+        if (!trouble) return { ok: false, reason: 'transcribe', message: errorText(error) }
+        // Paid for already: kept as the line's clip, its words spread evenly, to be measured later.
+        attempt = await checkTake(null, made.clip, line, cast, narration, read.ears)
+        unchecked = troubleWords(trouble, 'recorded')
       }
       if (voiceCheck) {
         attempt.alike = await alikeOf(voiceCheck, line.speaker, read.language, made.clip.wav)
@@ -411,10 +446,10 @@ export async function recordLine(
         best = attempt
         bestReasons = reasons
       }
-      if (reasons === 0) break
+      if (reasons === 0 || unchecked !== null) break
     }
     if (!best) return null
-    return commitClip({
+    const committed = await commitClip({
       projectFile,
       partId,
       line,
@@ -429,6 +464,13 @@ export async function recordLine(
       takes,
       finalFp,
     })
+    if (!committed?.ok || 'skipped' in committed) return committed
+    return {
+      ...committed,
+      // The take kept may be an earlier one, checked.
+      ...(unchecked !== null && best.heard === null && { unchecked }),
+      ...(cardLost && { cardLost: true as const }),
+    }
   }
 }
 
@@ -1005,8 +1047,10 @@ export type MeasureResult =
   | { ok: true; key: string; skipped: true }
   | {
       ok: false
-      reason: 'not-recorded' | 'unchecked' | 'decode' | 'transcribe' | 'voice'
+      reason: 'not-recorded' | 'unchecked' | 'decode' | 'transcribe' | 'voice' | 'no-card'
       message: string
+      /** On a PC: the card was lost, so a run measures nothing more. */
+      cardLost?: true
     }
   | { ok: false; problems: Problem[] }
   | ProjectFailure
@@ -1015,6 +1059,8 @@ export type MeasureResult =
 /** How clips are measured: Whisper, and how a clip is decoded to WAV (ffmpeg unless replaced). */
 export interface MeasureOptions {
   transcriber: Transcriber | null
+  /** A Linux PC's card, as in `RecordOptions`. */
+  pc?: LineChecking | null
   /** Check a clip Whisper already checked again (Check again), with the rules of today. */
   again?: boolean
   /** With `again`: the voice is checked too, against the cast voice's take; none: it is not. */
@@ -1039,6 +1085,7 @@ export async function measureLine(
   key: string,
   {
     transcriber,
+    pc = null,
     decode = decodeClip,
     again = false,
     voiceCheck = null,
@@ -1065,7 +1112,9 @@ export async function measureLine(
   // What plans offer: up-to-date clips never measured (adopted, or recorded unchecked); asked
   // again, weak lines (an accepted one is ok as it is).
   const checked = before?.heard !== undefined
-  const fits = again ? state?.status === 'weak' : state?.status === 'ok' && !checked
+  // On a PC a clip kept unchecked may be weak by its voice or pace, and is measured all the same.
+  const unmeasured = state?.status === 'ok' || (pc !== null && state?.status === 'weak')
+  const fits = again ? state?.status === 'weak' : unmeasured && !checked
   if (!fits || !entry || !before) {
     // Accepted, checked or recorded again since the job began: nothing left to do for it.
     if (onlyIfNeeded && state) return { ok: true, key, skipped: true }
@@ -1079,6 +1128,9 @@ export async function measureLine(
   }
   const root = dirname(projectFile)
   const clip = resolveInRoot(root, join(read.paths.clipsPath, entry.file))
+  if (pc && !(await pc.cardThere())) {
+    return { ok: false, reason: 'no-card', message: waitSentence('no-card'), cardLost: true }
+  }
 
   let decoded: { wav: Uint8Array; seconds: number }
   try {
@@ -1112,7 +1164,14 @@ export async function measureLine(
     )
     words = heardNow.map((w) => w.word.trim())
   } catch (error) {
-    return { ok: false, reason: 'transcribe', message: errorText(error) }
+    if (!pc) return { ok: false, reason: 'transcribe', message: errorText(error) }
+    const trouble = await pc.trouble(error)
+    return {
+      ok: false,
+      reason: 'transcribe',
+      message: `not measured. ${troubleWords(trouble, 'measuring')}`,
+      ...(trouble.kind === 'no-card' && { cardLost: true as const }),
+    }
   }
   const duration = pyRound(seconds)
   const heard = pyRound(aligned.ratio)

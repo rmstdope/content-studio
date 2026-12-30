@@ -52,6 +52,7 @@ export const READABLE: readonly Readable[] = [
     '/api/parts/:part',
     'a part: its lines, takes and what is stale; ?language= reads another language',
   ),
+  state('Narration', '/api/line-checks', 'why no line can be recorded on this computer now, if so'),
   state('Narration', '/api/parts/:part/lines/:key/heard', 'what was last heard of a line'),
   state(
     'Narration',

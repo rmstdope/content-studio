@@ -21,6 +21,7 @@ import { createLimiter, type Limiter } from './limit'
 import { dropLineTake, lineTakeFile, listLineTakes, takeLine, useLineTake } from './lineTakes'
 import type { Transcriber } from './transcriber'
 import { loadPart } from './workspace'
+import { pcCard } from '../../test/pcCard'
 
 const files = {
   'content-studio.json': projectJson(),
@@ -98,6 +99,54 @@ const take = (
     transcriber,
     budget,
   })
+
+describe('takeLine on a Linux PC', () => {
+  const failing: Transcriber = {
+    transcribe: async () => {
+      throw new Error('Whisper: OutOfMemoryError: CUDA out of memory.')
+    },
+    close() {},
+  }
+  const onPc = (root: string, fish: FishClient, pc = pcCard()) =>
+    takeLine(projectFileOf(root), 'act1', 'k1', async () => fish, {
+      limiter: createLimiter(),
+      transcriber: failing,
+      budget: free,
+      pc,
+    })
+
+  it('keeps a take whose check failed, says why, and can use it', async () => {
+    const root = tempRepo(files)
+    const result = await onPc(root, fakeFish().fish)
+    if (!result?.ok) throw new Error(JSON.stringify(result))
+    expect(result.take).toMatchObject({
+      heard: null,
+      notChecked: 'The NVIDIA card ran out of memory.',
+    })
+    const listed = await listLineTakes(projectFileOf(root), 'act1', 'k1')
+    expect(listed).toEqual({ ok: true, takes: [result.take] })
+    const used = await useLineTake(projectFileOf(root), 'act1', 'k1', result.take.id, {
+      encode: keepWav,
+    })
+    expect(used).toMatchObject({ ok: true, key: 'k1' })
+    expect(await dropLineTake(projectFileOf(root), 'act1', 'k1', result.take.id)).toEqual({
+      ok: true,
+    })
+  })
+
+  it('asks Fish for nothing with no card', async () => {
+    const root = tempRepo(files)
+    const pc = pcCard()
+    pc.lose()
+    const { fish, requests } = fakeFish()
+    expect(await onPc(root, fish, pc)).toEqual({
+      ok: false,
+      reason: 'no-card',
+      message: 'No NVIDIA card was found. Setup says what is missing.',
+    })
+    expect(requests).toHaveLength(0)
+  })
+})
 
 describe('takeLine', () => {
   it('records a take of the line into the cache, checked, and lists it as current', async () => {

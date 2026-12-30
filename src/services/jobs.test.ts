@@ -1,7 +1,7 @@
 import { describe, expect, it, spyOn } from 'bun:test'
 import { refusedSentence } from '../../test/helpers'
 import { WriteRefused } from './files'
-import { createJobs, type JobState } from './jobs'
+import { createJobs, type JobState, type StepResult } from './jobs'
 
 const tick = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -289,6 +289,70 @@ describe('jobs, cancel with every line under way', () => {
     const done = await finished(() => jobs.get(job.id))
     expect(done).toMatchObject({ status: 'cancelled', done: 2 })
     expect(removeCalled).toBe(false)
+  })
+})
+
+describe('jobs on a PC', () => {
+  const run = async (record: (key: string) => Promise<StepResult>) => {
+    const jobs = createJobs()
+    let removed = false
+    const job = jobs.start({
+      part: 'act1',
+      speaker: null,
+      keys: ['a', 'b', 'c'],
+      orphans: ['x'],
+      parallel: 1,
+      record,
+      removeOrphans: async () => {
+        removed = true
+        return 1
+      },
+    })
+    if ('error' in job) throw new Error(job.error)
+    return { job: await finished(() => jobs.get(job.id)), removed: () => removed }
+  }
+
+  it('lists the lines recorded but not checked, and goes on', async () => {
+    const { job } = await run(async (key) => ({
+      ok: true,
+      key,
+      duration: 1,
+      ...(key === 'b' && { unchecked: 'The card ran out of memory.' }),
+    }))
+    expect(job).toMatchObject({ status: 'done', done: 3, stopped: false, failed: [] })
+    expect(job.unchecked).toEqual([{ key: 'b', message: 'The card ran out of memory.' }])
+  })
+
+  it('stops when the card is lost: the line kept, the rest left as they were', async () => {
+    const asked: string[] = []
+    const { job, removed } = await run(async (key) => {
+      asked.push(key)
+      return { ok: true, key, duration: 1, cardLost: true, unchecked: 'No card.' }
+    })
+    expect(asked).toEqual(['a'])
+    expect(job).toMatchObject({ status: 'cancelled', done: 1, total: 3, stopped: true })
+    expect(removed()).toBe(false)
+  })
+
+  it('does not count a line it never started for want of a card', async () => {
+    const { job } = await run(async () => ({
+      ok: false,
+      reason: 'no-card',
+      message: 'No card.',
+      cardLost: true,
+    }))
+    expect(job).toMatchObject({ status: 'cancelled', done: 0, stopped: true, failed: [] })
+  })
+
+  it('lists a clip that could not be measured when the card went during it', async () => {
+    const { job } = await run(async () => ({
+      ok: false,
+      reason: 'transcribe',
+      message: 'not measured. No card.',
+      cardLost: true,
+    }))
+    expect(job).toMatchObject({ status: 'cancelled', done: 1, stopped: true })
+    expect(job.failed).toEqual([{ key: 'a', message: 'not measured. No card.' }])
   })
 })
 

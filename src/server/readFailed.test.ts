@@ -51,6 +51,7 @@ const IDS: Record<string, string> = {
 const NEVER_MEET_THEM = [
   '/api/project/opening',
   '/api/jobs/narrator',
+  '/api/line-checks',
   '/api/settings',
   '/api/settings/effect',
   '/api/agent-changes',

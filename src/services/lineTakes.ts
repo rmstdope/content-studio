@@ -31,6 +31,8 @@ import {
 } from './narration'
 import type { ElevenLabsFactory } from './elevenlabs'
 import type { Transcriber } from './transcriber'
+import type { LineChecking } from './lineChecking'
+import { waitSentence } from '../core/lineChecking'
 import type { VoiceCheck } from './voiceCheck'
 import { DEFAULT_ELEVEN_MODEL } from '../core/elevenSpeech'
 import { providerOf } from '../core/voices'
@@ -52,7 +54,16 @@ export type TakeLineResult =
   | { ok: true; take: LineTakeView }
   | {
       ok: false
-      reason: 'uncast' | 'no-key' | 'speed' | 'spend' | 'fish' | 'audio' | 'transcribe' | 'write'
+      reason:
+        | 'uncast'
+        | 'no-key'
+        | 'speed'
+        | 'spend'
+        | 'fish'
+        | 'audio'
+        | 'transcribe'
+        | 'write'
+        | 'no-card'
       message: string
     }
   | { ok: false; problems: Problem[] }
@@ -100,6 +111,7 @@ export async function takeLine(
     limiter,
     elevenLimiter = limiter,
     transcriber = null,
+    pc = null,
     voiceCheck = null,
     budget,
     credits = NO_CREDITS,
@@ -110,6 +122,8 @@ export async function takeLine(
     limiter: Limiter
     elevenLimiter?: Limiter
     transcriber?: Transcriber | null
+    /** A Linux PC's card: asked first, and a take whose check fails is kept, unchecked. */
+    pc?: LineChecking | null
     /** Compares the take with the cast voice; none: the voice is not checked. */
     voiceCheck?: VoiceCheck | null
     /** What a Fish line's take may spend, in dollars. */
@@ -145,6 +159,11 @@ export async function takeLine(
     elevenlabs,
   })
   if (!speaker.ok) return speaker
+  const checker = narration.generate.transcriber === 'none' ? null : transcriber
+  // Nothing is paid for that can't be checked.
+  if (pc && checker && !(await pc.cardThere())) {
+    return { ok: false, reason: 'no-card', message: waitSentence('no-card') }
+  }
   const id = randomBytes(8).toString('hex')
   const eleven = providerOf(inputs.voice) === 'elevenlabs'
   const spoken = await speakLine({
@@ -158,13 +177,14 @@ export async function takeLine(
     limiterKey: `line-take\n${projectFile}\n${partId}\n${read.language}\n${key}\n${id}`,
   })
   if (!spoken.ok) return spoken
-  const checker = narration.generate.transcriber === 'none' ? null : transcriber
   let checked
+  let notChecked: string | null = null
   try {
     checked = await checkTake(checker, spoken.clip, line, read.input.cast, narration, read.ears)
   } catch (error) {
-    const message = errorText(error)
-    return { ok: false, reason: 'transcribe', message }
+    if (!pc) return { ok: false, reason: 'transcribe', message: errorText(error) }
+    notChecked = (await pc.trouble(error)).cause
+    checked = await checkTake(null, spoken.clip, line, read.input.cast, narration, read.ears)
   }
   const take: LineTake = {
     version: 1,
@@ -183,6 +203,7 @@ export async function takeLine(
     timed: checked.timed,
     words: checked.words,
     missed: checked.missed,
+    ...(notChecked !== null && { notChecked }),
   }
   const folder = takesFolder(read.cacheName, key)
   // The WAV first: a take file without its audio would be listed but could not be heard.
