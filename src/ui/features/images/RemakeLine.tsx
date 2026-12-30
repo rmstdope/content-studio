@@ -310,6 +310,7 @@ export function RemakeLine({
           value={model}
           onChange={onModel}
           downloads={view.models}
+          hidden={view.hidden}
           failed={view.remake.failedModels}
           label="Model for the new takes of each patch"
           why={put}

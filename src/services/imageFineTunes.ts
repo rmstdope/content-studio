@@ -1,3 +1,4 @@
+import { notBuiltText } from '../core/pcImages'
 import { actStyleName } from '../core/title'
 import { lostTakeText, type ChosenLost } from '../core/chosenPicture'
 import { keyOnBase } from './wornTrim'
@@ -342,6 +343,7 @@ export function createImageFineTunes({
 
   /** Why fine-tunes cannot be made on this computer, or null when they can. */
   async function makerProblem(model?: EditModelId): Promise<string | null> {
+    if (generator.notBuilt?.includes('fine-tunes')) return notBuiltText('fine-tunes').message
     const ready = await generator.ready()
     if (!ready.ok) return ready.message
     if (model && !(await generator.installed(model))) {
@@ -607,9 +609,6 @@ export function createImageFineTunes({
           EDIT_MODEL_IDS.map(async (m) => [m, await downloadOf(generator, m)] as const),
         ),
       ) as Record<EditModelId, ImageDownload>
-      // Images on this computer not built yet: Setup has nothing to say about their models.
-      const ready = await generator.ready()
-      const notYet = !ready.ok && ready.notYet
       return {
         ok: true,
         picture: !picture
@@ -622,10 +621,14 @@ export function createImageFineTunes({
                 height: picture.height,
               }
             : { kind: 'game', width: picture.width, height: picture.height },
-        maker:
-          problem === null
+        maker: generator.notBuilt?.includes('fine-tunes')
+          ? { ok: false, ...notBuiltText('fine-tunes'), notYet: true }
+          : problem === null
             ? { ok: true }
-            : { ok: false, message: problem, ...(notYet && { notYet }) },
+            : { ok: false, message: problem },
+        ...(generator.runs && {
+          hidden: EDIT_MODEL_IDS.filter((m) => !generator.runs!(m)),
+        }),
         models: downloads,
         tunes,
         making: split.pending.map((e) => ({

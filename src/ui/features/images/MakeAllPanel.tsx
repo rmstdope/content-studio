@@ -1,3 +1,4 @@
+import { NOT_YET_HEADING } from '../../../core/pcImages'
 import type { ReactNode } from 'react'
 import { imageModel } from '../../../core/imageModels'
 import type { ImagesAct } from '../../../core/images'
@@ -167,16 +168,12 @@ export function MakeAllPanel({ act, children }: { act: ImagesAct; children: Reac
   } else if (plan?.kind === 'not-ready') {
     action = (
       <div className="make-all-line">
-        {state?.ok && state.notYet ? (
-          <span className="muted">{state.notYet}</span>
-        ) : (
-          <>
-            <span className="muted">
-              Images can&apos;t be made yet. Setup says what is missing.
-            </span>
-            {setup}
-          </>
-        )}
+        <span className="muted">
+          {state?.ok && state.why
+            ? `${NOT_YET_HEADING} ${state.why}`
+            : "Images can't be made yet. Setup says what is missing."}
+        </span>
+        {setup}
       </div>
     )
   } else if (plan?.kind === 'ready') {

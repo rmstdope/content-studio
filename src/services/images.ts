@@ -59,8 +59,6 @@ export type ImageReady =
       fix: string
       /** The second sentence of the red box, where `message` alone does not say it (a PC). */
       why?: string
-      /** Not built for this computer yet: nothing on Setup would help. */
-      notYet?: true
     }
 
 /** Makes images from a prompt. Behind an interface, so tests use a fake. */
@@ -139,15 +137,6 @@ const REQUIRED_COMMAND_MODELS = ['klein', 'z-image-turbo'] as const
 
 /** Whether mflux can run here, and the first thing that stops it if not. */
 export function mfluxReady(machine: Machine): ImageReady {
-  if (computerKind(machine.platform, machine.arch) === 'linux') {
-    return {
-      ok: false,
-      reason: 'platform',
-      notYet: true,
-      message: "Images can't be made on this computer yet.",
-      fix: 'The takes already made can still be looked at and chosen.',
-    }
-  }
   if (computerKind(machine.platform, machine.arch) !== 'mac') {
     return {
       ok: false,

@@ -1,3 +1,4 @@
+import { cannotRunLine, NOT_YET_HEADING, UNCHECKED_LINE } from '../../../core/pcImages'
 import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { chosenOf, type Chosen } from '../../../core/lockRead'
 import { fieldOwnsKeys, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
@@ -394,11 +395,15 @@ export function TakesSection({
 
   const { generator, takes, making, failed, lookError } = ready
   const unread = !ready.chosen.known
-  const states = Object.fromEntries(ready.models.map((m) => [m.id, m])) as Record<
+  // A model this computer can't run is as good as not there when one is picked, and in no menu.
+  const offered = ready.models.map((m) =>
+    m.cannotRun ? { ...m, installed: false, download: 'absent' as const, failed: false } : m,
+  )
+  const states = Object.fromEntries(offered.map((m) => [m.id, m])) as Record<
     ImageModelId,
     ImageTakesView['models'][number]
   >
-  const installed = Object.fromEntries(ready.models.map((m) => [m.id, m.installed])) as Record<
+  const installed = Object.fromEntries(offered.map((m) => [m.id, m.installed])) as Record<
     ImageModelId,
     boolean
   >
@@ -424,7 +429,9 @@ export function TakesSection({
   const movedLine = likeModelMissing ?? (makeLike.pick && stood !== LIKE_MODEL && movedFrom(stood))
   // The switched line names the fallback, so it is said only while the takes use it: not while the
   // menu is moved by hand, nor while a picture to look like holds it (as-ol9d).
-  const otherInUse = used === fallback && !makeLike.pick && fallback !== ready.projectModel
+  const cannotRun = ready.models.some((m) => m.id === ready.projectModel && m.cannotRun)
+  const otherInUse =
+    used === fallback && !makeLike.pick && fallback !== ready.projectModel && !cannotRun
   const chosen = takes.find((t) => t.n === inGame)
   const hiddenLine = hiddenTakesLine(chains, unread ? 'unknown' : inGame)
   const rightTake = takes.find((t) => t.n === onRight)
@@ -432,7 +439,7 @@ export function TakesSection({
   const busy = making.length > 0
   const why = {
     generatorOk: generator.ok,
-    notYet: !generator.ok && generator.notYet ? generator.message : undefined,
+    why: generator.ok ? undefined : generator.why,
     making: busy || make.isPending,
     savingWords: waitingForWords,
   }
@@ -794,14 +801,16 @@ export function TakesSection({
           {...off(menuWhy)}
           onChange={(event) => setPicked(event.target.value as ImageModelId)}
         >
-          {IMAGE_MODEL_IDS.map((id) => {
-            const wordsOnly = !!makeLike.pick && id !== LIKE_MODEL
-            return (
-              <option key={id} value={id} disabled={wordsOnly || !installed[id]}>
-                {wordsOnly ? wordsOnlyEntry(id) : imageMenuEntry(id, states[id], timed)}
-              </option>
-            )
-          })}
+          {IMAGE_MODEL_IDS.filter((id) => !ready.models.find((m) => m.id === id)?.cannotRun).map(
+            (id) => {
+              const wordsOnly = !!makeLike.pick && id !== LIKE_MODEL
+              return (
+                <option key={id} value={id} disabled={wordsOnly || !installed[id]}>
+                  {wordsOnly ? wordsOnlyEntry(id) : imageMenuEntry(id, states[id], timed)}
+                </option>
+              )
+            },
+          )}
         </select>
       </MenuFace>
       {movedLine && <span className="faint small takes-moved">{movedLine}</span>}
@@ -884,18 +893,15 @@ export function TakesSection({
       {!generator.ok && (
         <div className="errbox" role="alert">
           <div className="errbox-text">
-            <strong>{generator.notYet ? generator.message : "Images can't be made yet."}</strong>
+            <strong>{NOT_YET_HEADING}</strong>
             <span className="muted small">
-              {generator.notYet
-                ? generator.fix
-                : 'No image model can run on this computer. Setup says what is missing.'}
+              {generator.why ??
+                'No image model can run on this computer. Setup says what is missing.'}
             </span>
           </div>
-          {!generator.notYet && (
-            <a className="btn" href={routeHref({ view: 'setup' })}>
-              Open Setup
-            </a>
-          )}
+          <a className="btn" href={routeHref({ view: 'setup' })}>
+            Open Setup
+          </a>
         </div>
       )}
       {copyOpen && (
@@ -937,6 +943,16 @@ export function TakesSection({
                   : states[ready.projectModel].download === 'partial'
                     ? `${imageModel(ready.projectModel).short}, the project's image model, is only partly downloaded, so these takes use ${imageModel(fallback).short}. Setup says how to finish it.`
                     : `${imageModel(ready.projectModel).short}, the project's image model, isn't on this computer, so these takes use ${imageModel(fallback).short}. Setup says how to download it.`}
+              </span>
+            )}
+            {cannotRun && generator.ok && (
+              <span className="takes-missing small" role="status">
+                {cannotRunLine(ready.projectModel, fallback)}
+              </span>
+            )}
+            {ready.unchecked && generator.ok && (
+              <span className="takes-missing small" role="status">
+                {UNCHECKED_LINE}
               </span>
             )}
             {ready.checker && (

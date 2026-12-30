@@ -1,3 +1,4 @@
+import { notBuiltText } from '../core/pcImages'
 import type { Problem } from '../core/project'
 import { keyOnBase, trimOfBoardTake } from './wornTrim'
 import { CHOSEN_UNPATCHABLE } from '../core/chosenPicture'
@@ -340,6 +341,7 @@ export function createImagePatches({
 
   /** Why takes cannot be made on this computer, or null when they can. */
   async function makerProblem(model?: EditModelId): Promise<string | null> {
+    if (generator.notBuilt?.includes('patches')) return notBuiltText('patches').message
     const ready = await generator.ready()
     if (!ready.ok) return ready.message
     if (model && !(await generator.installed(model))) return notHere(model)
@@ -825,9 +827,6 @@ export function createImagePatches({
       const press = await pressOf(image)
       if (press && 'ok' in press) return press
       const problem = await makerProblem()
-      // Images on this computer not built yet: Setup has nothing to say about their models.
-      const ready = await generator.ready()
-      const notYet = !ready.ok && ready.notYet
       const downloads = Object.fromEntries(
         await Promise.all(
           EDIT_MODEL_IDS.map(async (id) => [id, await downloadOf(generator, id)] as const),
@@ -853,10 +852,14 @@ export function createImagePatches({
         lookKey:
           image.row.look.key && (await keyOnBase(image.root, id, image.base, image.row.look.key)),
         ...(answer && !picture && answer.lost && { chosenLost: answer.lost }),
-        maker:
-          problem === null
+        maker: generator.notBuilt?.includes('patches')
+          ? { ok: false, ...notBuiltText('patches'), notYet: true }
+          : problem === null
             ? { ok: true }
-            : { ok: false, message: problem, ...(notYet && { notYet }) },
+            : { ok: false, message: problem },
+        ...(generator.runs && {
+          hidden: EDIT_MODEL_IDS.filter((m) => !generator.runs!(m)),
+        }),
         models: downloads,
         patches: got.work,
         remake: {
