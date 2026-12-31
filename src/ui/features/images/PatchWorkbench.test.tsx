@@ -522,14 +522,15 @@ describe('an open patch with no takes', () => {
     expect(button(host, 'Make 2 takes')!.dataset.why).toBe(message)
   })
 
-  it('points at Setup for a missing model only where images can be made', async () => {
-    const shown = async (notYet: boolean) => {
+  it('leaves the way to Setup to the card box, where one stands', async () => {
+    const shown = async (boxed: boolean) => {
+      const why = 'No NVIDIA card was found. Setup says what is missing.'
       const { host } = await render([patchRow('a')], () =>
         view([work('a')], {
           maker: {
             ok: false,
-            message: "Images can't be made on this computer yet.",
-            ...(notYet && { notYet: true as const }),
+            message: `Patches can't be made yet. ${why}`,
+            ...(boxed && { box: { heading: "Patches can't be made yet.", why } }),
           },
           models: { 'qwen-edit': 'absent', klein: 'absent' },
         }),

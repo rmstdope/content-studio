@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { PC_DOWNLOAD } from './pcImages'
+import { PC_DOWNLOAD, UNCHECKED_LINE } from './pcImages'
 import { cardsSentence, installCommand, type NvidiaCard } from './computer'
 import { pcWhisperName } from './whisperModels'
 import {
@@ -387,7 +387,7 @@ function pcKlein(images: NonNullable<SetupFacts['images']>): SetupCheck {
   return {
     ...base,
     state: 'ok',
-    detail: `${klein.name} is fully downloaded on this computer; a model loads on its first take. Fine-tunes and patches can't be made, and takes aren't checked, on this computer yet.`,
+    detail: `${klein.name} is fully downloaded on this computer; a model loads on its first take. ${UNCHECKED_LINE}`,
   }
 }
 

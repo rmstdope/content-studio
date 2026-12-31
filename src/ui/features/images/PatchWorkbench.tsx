@@ -433,8 +433,8 @@ export function PatchWorkbench({
   const moved = !!like && model === 'qwen-edit'
   const likeWhy = likeSaving ? WAIT_FOR_CHANGE : like ? likeMakeOff(like) : null
   const modelHere = view.models[used] === 'whole'
-  // Setup only says "Not yet" where images can't be made at all.
-  const absentLine = modelHere || (!view.maker.ok && view.maker.notYet) ? null : EDIT_SETUP_LINE
+  // A PC's card box sends the person to Setup already.
+  const absentLine = modelHere || (!view.maker.ok && view.maker.box) ? null : EDIT_SETUP_LINE
   const menuWhy =
     put ??
     patchMenuWhy({
@@ -841,7 +841,7 @@ export function PatchWorkbench({
           <h3 className="patch-title">{title}</h3>
           {words}
           {markLine && <span className="muted small patch-mark-line">{markLine}</span>}
-          {!view.maker.ok && !view.maker.notYet && (
+          {!view.maker.ok && !view.maker.box && (
             <span className="takes-missing small" role="status">
               {view.maker.message}
             </span>

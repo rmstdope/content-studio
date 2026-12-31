@@ -344,8 +344,11 @@ export function RemakeLine({
         </button>
         {painted.length > 0 && keepButton(painted, mixed)}
       </div>
-      {blocked && <span className="muted small">{blocked}</span>}
-      {!modelHere && !(!view.maker.ok && view.maker.notYet) && (
+      {/* A PC's card is told once, in the box above the patches. */}
+      {blocked && !(!view.maker.ok && view.maker.box) && (
+        <span className="muted small">{blocked}</span>
+      )}
+      {!modelHere && !(!view.maker.ok && view.maker.box) && (
         <span className="faint small">{EDIT_SETUP_LINE}</span>
       )}
       <span className="faint small">{REMAKE_USES}</span>

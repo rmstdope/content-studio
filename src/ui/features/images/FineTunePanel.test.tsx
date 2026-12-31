@@ -2350,16 +2350,28 @@ describe('a fine-tune dropped with D leaves the page at once (as-6lvp)', () => {
   })
 })
 
-describe('FineTunePanel where fine-tunes are not built', () => {
-  it('opens with the red box, once, with no way to Setup, and lists klein alone', async () => {
-    const message = "Fine-tunes can't be made on this computer yet."
-    const fix = 'The ones already made can still be looked at and chosen.'
+describe('FineTunePanel on a PC with no uv', () => {
+  const why = 'uv is not on the PATH. Setup says what is missing.'
+  const heading = "Fine-tunes can't be made yet."
+  const message = `${heading} ${why}`
+
+  it('has the red box with Open Setup once, turns Make off, and lists klein alone', async () => {
     const { host } = await render(() =>
-      view({ maker: { ok: false, message, fix, notYet: true }, hidden: ['qwen-edit'] }),
+      view({
+        maker: { ok: false, message, box: { heading, why } },
+        models: { 'qwen-edit': 'absent', klein: 'absent' },
+        hidden: ['qwen-edit'],
+      }),
     )
-    expect(host.querySelector('.errbox')!.textContent).toBe(message + fix)
-    expect(host.textContent!.split(message)).toHaveLength(2)
-    expect(host.textContent).not.toContain('Open Setup')
+    const box = host.querySelector('.errbox')!
+    expect(box.textContent).toBe(`${heading}${why}Open Setup`)
+    expect(box.querySelector('a')!.getAttribute('href')).toBe('#/setup')
+    expect(host.textContent!.split(heading)).toHaveLength(2)
+    expect(host.querySelector('.takes-missing')).toBeNull()
+    expect(host.textContent).not.toContain('Setup says how to download')
+    const make = button(host, 'Make 4 fine-tunes')!
+    expect(make.getAttribute('aria-disabled')).toBe('true')
+    expect(make.getAttribute('data-why')).toBe(message)
     expect(
       [...host.querySelectorAll<HTMLOptionElement>('.edit-model option')].map((o) => o.value),
     ).toEqual(['klein'])

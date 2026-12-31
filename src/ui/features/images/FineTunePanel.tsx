@@ -1,4 +1,4 @@
-import { NotBuiltBox } from './NotBuiltBox'
+import { CardBox } from './CardBox'
 import { ReadFailedBox, ReadFailedLine, useReadError } from '../../components/ReadFailedNotice'
 import { lookedCard, useFollowsLooked } from './useFollowsLooked'
 import { lostTakeText } from '../../../core/chosenPicture'
@@ -473,7 +473,7 @@ export function FineTunePanel({
     return (
       <section className="panel fine-tune" aria-label="Fine-tune the picture">
         <h2 className="sr-only">Fine-tune the picture</h2>
-        <NotBuiltBox maker={view.maker} />
+        <CardBox maker={view.maker} />
         <p className="muted">
           {view.picture.chosenLost === undefined
             ? "There's no picture to fine-tune yet. Make takes and choose one, then change it here."
@@ -731,7 +731,7 @@ export function FineTunePanel({
   return (
     <section className="panel fine-tune" aria-label="Fine-tune the picture">
       <h2 className="sr-only">Fine-tune the picture</h2>
-      <NotBuiltBox maker={view.maker} />
+      <CardBox maker={view.maker} />
       {unread && <ReadFailedBox what="The takes could not be read" error={unread} shown />}
       {cameHere && (
         <section className="notice notice-ok came-notice" aria-label="Fine-tune used" role="status">
@@ -919,10 +919,10 @@ export function FineTunePanel({
             </div>
             {moved && <span className="faint small patch-moved">{MOVED_FROM_WORDS_ONLY}</span>}
           </div>
-          {!modelHere && !(!view.maker.ok && view.maker.notYet) && (
+          {!modelHere && !(!view.maker.ok && view.maker.box) && (
             <span className="faint small">{EDIT_SETUP_LINE}</span>
           )}
-          {!view.maker.ok && !view.maker.notYet && (
+          {!view.maker.ok && !view.maker.box && (
             <span className="takes-missing small" role="status">
               {view.maker.message}
             </span>
