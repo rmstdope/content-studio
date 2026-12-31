@@ -49,6 +49,14 @@ class Stub(MagicMock):
                 return DEFAULT
 
             child.side_effect = generate
+        # Which chip a take's diffusion runs on.
+        if name == "generate_diffusion_cond":
+
+            def diffuse(*args, **options):
+                record({"device": options.get("device")})
+                return DEFAULT
+
+            child.side_effect = diffuse
         # librosa's answers that a worker unpacks into two.
         if name in {"load", "beat_track"} and owner.startswith("librosa"):
             child.side_effect = lambda *args, **options: (Stub(), Stub())
