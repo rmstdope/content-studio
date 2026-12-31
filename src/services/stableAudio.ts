@@ -7,13 +7,7 @@ import { join } from 'node:path'
 import { musicModel, type MusicModelId } from '../core/musicModels'
 import { musicPrompt } from '../core/requestWording'
 import { createLineWorker } from './lineWorker'
-import {
-  MUSIC_NOT_YET,
-  modelRequests,
-  withHome,
-  type MusicGenerator,
-  type MusicReady,
-} from './music'
+import { modelRequests, withHome, type MusicGenerator, type MusicReady } from './music'
 import type { Machine } from './setup'
 import { withStartingSound } from './startingSound'
 
@@ -39,7 +33,6 @@ export function stableAudioReady(
   dir: string | undefined,
   model: MusicModelId,
 ): MusicReady {
-  if (computerKind(machine.platform, machine.arch) === 'linux') return MUSIC_NOT_YET
   if (computerKind(machine.platform, machine.arch) !== 'mac') {
     return {
       ok: false,

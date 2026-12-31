@@ -48,7 +48,7 @@ function run(
     }
     // A worker whose every load failed has logged its imports only.
     const lines = readFileSync(log, 'utf8').trim().split('\n')
-    return lines.map((line) => JSON.parse(line) as Record<string, string | number | null>)
+    return lines.map((line) => JSON.parse(line) as Record<string, string | number | boolean | null>)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
