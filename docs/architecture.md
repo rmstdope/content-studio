@@ -3399,6 +3399,13 @@ game stays there, with no notice about the picture until one is chosen. The Mesh
 whenever a mesh is chosen or it holds takes, ones being made or failed ones, with only Make off;
 with none of these it is dimmed again ("Choose a picture first").
 
+**The record names the mesh's own picture** (as-015l). Putting a mesh in the game, choosing it again
+included, also chooses the picture it was made from: the picture file and the lock's `picture` are
+written with it, and put back with it if a write fails. That picture's prompt, seed and models are
+kept with its take alone, so when the take is dropped, or its file is not on this computer, the mesh
+is chosen all the same and the chosen picture stays. A humanoid's choice waiting for its poses
+changes neither.
+
 A humanoid's mesh chosen but not yet through Poses is noted on its board alone: what is in the game
 stays until a choice in Poses replaces it, is still counted and marked as in the game, and cannot be
 dropped. The kind the game lists now decides where a choice goes, not the kind the take was made
@@ -3419,7 +3426,7 @@ studio's.
   from the person's own. The person's own rewording is not a change by the game. The agreed sentence
   names no old and new value: an exception to §4's rule.
 - A mesh made from another picture than the chosen one says "Made from picture 2, not the chosen
-  picture 3."
+  picture 3.": after another picture is chosen over it, or when its own could not be chosen with it.
 - Either way the mesh stays in the game until another is chosen. Neither a new model nor a new
   version of a step marks anything: the lock records what was used.
 
