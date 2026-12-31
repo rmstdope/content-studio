@@ -6,9 +6,14 @@ that fails leaves the finished files as they were. A step that fails stops the r
 starts again at that step with the files already made, given the same words and numbers as before.
 A folder that holds another mesh, or files of the finished files' names, is refused.
 
+The studio runs one step at a time with --only <step>, in a folder that holds what the step reads
+in work/: nothing is recorded, checked or copied out. It ends with status 0 when the step is done,
+3 when the mesh is refused and 1 when it failed, saying why on the last line of its errors. The
+extra step uncoloured-views renders the views of a refused mesh.
+
 Usage: python3 worker/mesh/make_mesh.py --id <name> --text "<what to draw>" --seed <n>
            --kind prop|humanoid|creature --height <metres> --folder <folder>
-           [--mesh-seed <n>] [--triangles <count>] [--turn <degrees>] [--from <step>]
+           [--mesh-seed <n>] [--triangles <count>] [--turn <degrees>] [--from <step> | --only <step>]
 
 The TRELLIS.2 Mac port is looked for in $TRELLIS_MAC, then beside this repository as trellis-mac.
 The steps and what each needs are in README.md beside this file.
@@ -19,6 +24,7 @@ import dataclasses
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -30,6 +36,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[1]
 # The Blender scripts have a licence of their own, so they have a folder of their own.
 BLENDER_SCRIPTS = REPOSITORY / "blender"
+# The status of a step that refused the mesh (colour_from_picture.py).
+REFUSED = 3
 # The triangles of a finished mesh.
 KINDS = {"prop": 3000, "humanoid": 6000, "creature": 6000}
 # The side of a finished mesh's colour texture, in pixels.
@@ -138,7 +146,7 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
         return [WORK + "/" + file for file in files]
 
     def sheet(source: str, target: str) -> list[str]:
-        return BLENDER + [str(BLENDER_SCRIPTS / "render_views.py"), "--", at(source), at(target)]
+        return render_views(job, source, target)
 
     raw = "mesh.glb"
     coloured = "coloured.glb"
@@ -198,7 +206,7 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
             made("clean.glb"),
         ),
         Step(
-            "sheets",
+            "views",
             [sheet(coloured, "sheet_mesh.png"), sheet("clean.glb", "sheet_clean.png")],
             made("sheet_mesh.png", "sheet_clean.png"),
         ),
@@ -213,6 +221,19 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
             sys.exit("Unknown step %s. This job has: %s." % (start, ", ".join(known)))
         plan = plan[known.index(start) :]
     return plan
+
+
+def render_views(job: Job, source: str, target: str) -> list[str]:
+    """The command that renders the views of a mesh of the work folder into a picture there."""
+    work = pathlib.Path(job.folder) / WORK
+    script = str(BLENDER_SCRIPTS / "render_views.py")
+    return BLENDER + [script, "--", str(work / source), str(work / target)]
+
+
+def uncoloured_views(job: Job) -> Step:
+    """The views of the generated mesh, for one the colour step refused."""
+    command = render_views(job, "mesh.glb", "sheet_mesh.png")
+    return Step("uncoloured-views", [command], [WORK + "/sheet_mesh.png"])
 
 
 def changed_since(before: dict, job: Job, start: str, order: list[str]) -> list[str]:
@@ -317,22 +338,69 @@ def run(
     for step in plan:
         began = time.monotonic()
         again = "Start again with --from %s" % step.name
-        for command in step.commands:
-            status, said = execute(command)
-            if status != 0:
-                print(said)
-                sys.exit("%s: the %s step failed. %s" % (job.id, step.name, again))
-        missing = [output for output in step.outputs if not (folder / output).is_file()]
+        status, said = run_step(job, step, execute)
+        if status != 0:
+            print(said)
+            sys.exit("%s: the %s step failed. %s" % (job.id, step.name, again))
+        missing = missing_outputs(job, step)
         if missing:
             sys.exit(
                 "%s: the %s step did not write %s. %s"
                 % (job.id, step.name, ", ".join(missing), again)
             )
-        if step.name == "mesh":
-            # The port also writes the mesh as text, at ten times the size. It is not used.
-            (folder / WORK / "mesh.obj").unlink(missing_ok=True)
         print("STEP %s %s %.0f s" % (job.id, step.name, time.monotonic() - began), flush=True)
     place(job)
+
+
+def run_step(job: Job, step: Step, execute: Callable[[list[str]], tuple[int, str]]) -> tuple[int, str]:
+    """Runs a step's commands. Returns the first status that is not 0, and what was printed."""
+    for command in step.commands:
+        status, said = execute(command)
+        if status != 0:
+            return status, said
+    if step.name == "mesh":
+        # The port also writes the mesh as text, at ten times the size. It is not used.
+        (pathlib.Path(job.folder) / WORK / "mesh.obj").unlink(missing_ok=True)
+    return 0, ""
+
+
+def missing_outputs(job: Job, step: Step) -> list[str]:
+    """The files the step should have left and did not."""
+    return [output for output in step.outputs if not (pathlib.Path(job.folder) / output).is_file()]
+
+
+def last_line(said: str) -> str:
+    """The last thing a program said, without its progress bars: why it stopped."""
+    lines = [line.strip() for line in re.split(r"[\r\n]+", said)]
+    lines = [line for line in lines if line and "%|" not in line]
+    return lines[-1] if lines else "No reason was given."
+
+
+def the_step(job: Job, name: str, trellis: pathlib.Path) -> Step:
+    """The one step of that name, of a job or for its refusal."""
+    if name == "uncoloured-views":
+        return uncoloured_views(job)
+    return steps(job, trellis, name)[0]
+
+
+def only(
+    job: Job,
+    name: str,
+    trellis: pathlib.Path,
+    execute: Callable[[list[str]], tuple[int, str]] = execute,
+) -> None:
+    """Runs one step for the studio, ending with a status and a line that says why."""
+    step = the_step(job, name, trellis)
+    for output in step.outputs:
+        (pathlib.Path(job.folder) / output).unlink(missing_ok=True)
+    status, said = run_step(job, step, execute)
+    if status != 0:
+        print(last_line(said), file=sys.stderr)
+        sys.exit(REFUSED if status == REFUSED else 1)
+    missing = missing_outputs(job, step)
+    if missing:
+        print("The %s step did not write %s." % (name, ", ".join(missing)), file=sys.stderr)
+        sys.exit(1)
 
 
 def port_places(root: pathlib.Path, shared_git: str, environment: dict) -> list[pathlib.Path]:
@@ -384,18 +452,24 @@ def main() -> None:
     parser.add_argument("--mesh-seed", type=int, default=-1)
     parser.add_argument("--triangles", type=int, default=0)
     parser.add_argument("--turn", type=float, default=0.0)
-    parser.add_argument("--from", dest="start", default="")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--from", dest="start", default="")
+    group.add_argument("--only", default="")
     options = vars(parser.parse_args())
-    start = options.pop("start")
+    start, one = options.pop("start"), options.pop("only")
     job = Job(**options)
-    plan = steps(job, pathlib.Path("port"), start)
+    unused = pathlib.Path("port")
+    plan = [the_step(job, one, unused)] if one else steps(job, unused, start)
     absent = sorted(name for name in programs(plan) if shutil.which(name) is None)
     if absent:
         sys.exit("Not found: %s" % ", ".join(absent))
     # The port is only looked for when the mesh is to be made.
     meshing = "mesh" in [step.name for step in plan]
-    port = find_port(REPOSITORY) if meshing else pathlib.Path("port")
-    run(job, port, start)
+    port = find_port(REPOSITORY) if meshing else unused
+    if one:
+        only(job, one, port)
+    else:
+        run(job, port, start)
 
 
 if __name__ == "__main__":
