@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { imageModel } from '../core/imageModels'
-import { meshName, type MeshEntry, type MeshLock } from '../core/meshes'
+import { meshName, type MeshEntry, type MeshLockEntry, type MeshLock } from '../core/meshes'
 import {
   meshFailure,
   LIKE_STRENGTH,
@@ -222,6 +222,45 @@ export function createMeshTakes({
     at: new Date(now()).toISOString(),
   })
 
+  /**
+   * The picture a mesh take was made from, as choosing it writes it; undefined when it cannot be
+   * chosen any more: its take is dropped, or its file is not on this computer.
+   */
+  async function pictureChoice(
+    root: string,
+    id: string,
+    board: MeshBoard,
+    { take: n, sha }: MeshTake['picture'],
+  ) {
+    const take = board.pictures.find((t) => t.n === n && t.sha === sha)
+    const file = resolveInRoot(root, `${takeDir(id, 'picture', n)}/${STEP_FILES.cutout.cutout!}`)
+    if (!take || !existsSync(file)) return undefined
+    const bytes = await bytesAt(file)
+    if (shaOf(bytes) !== sha) return undefined
+    const { height: _h, seen: _s, at: _a, n: _n, from: _f, ...made } = take
+    return {
+      lock: { ...made, take: n, at: new Date(now()).toISOString() },
+      file: { path: chosenPictureFile(id), bytes },
+    }
+  }
+
+  /**
+   * `entry`, the lock's, with a mesh's own picture chosen beside it, and the picture file to write
+   * with it, which puts a missing one back. An entry that names that picture already is left as it
+   * is, and so is all of it when the picture cannot be chosen.
+   */
+  const withPicture = (
+    entry: MeshLockEntry | undefined,
+    picture: Awaited<ReturnType<typeof pictureChoice>>,
+  ) =>
+    picture
+      ? {
+          lock:
+            entry?.picture?.sha === picture.lock.sha ? entry : { ...entry, picture: picture.lock },
+          also: picture.file,
+        }
+      : { lock: entry }
+
   /** Takes a humanoid's waiting choice off the board; a failure when the board cannot be used. */
   async function forgetChoice(projectFile: string, root: string, id: string, only?: number) {
     const changed = await engines.mesh.changeBoard(
@@ -244,16 +283,23 @@ export function createMeshTakes({
     const of = posed(projectFile, root, mesh.id, take.n)
     if (posing.stateOf(of).state !== 'made') return refused('Its poses are not made yet.')
     const bytes = await bytesAt(riggedFile(of.folder))
+    const board = await readBoard(root, mesh.id)
+    if ('ok' in board) return board
+    const picture = await pictureChoice(root, mesh.id, board, take.picture)
     const written = await writeMeshRecords({
       root,
       projectFile,
       meshes,
       id: mesh.id,
       file: { path: gameFile(meshes, mesh.id), bytes },
-      change: (was) => ({
-        manifest: { file: `${mesh.id}.glb`, kind: mesh.kind, height: take.height },
-        lock: { ...was.lock, mesh: lockedMesh(take, shaOf(bytes), take.sha) },
-      }),
+      change: (was) => {
+        const { lock, also } = withPicture(was.lock, picture)
+        return {
+          manifest: { file: `${mesh.id}.glb`, kind: mesh.kind, height: take.height },
+          lock: { ...lock, mesh: lockedMesh(take, shaOf(bytes), take.sha) },
+          also,
+        }
+      },
     })
     if (!written.ok) return written
     return (await forgetChoice(projectFile, root, mesh.id, take.n)) ?? written
@@ -850,18 +896,17 @@ export function createMeshTakes({
 
       if (stage === 'picture') {
         const take = board.pictures.find((t) => t.n === n)
-        const bytes = take && (await bytesOf(STEP_FILES.cutout.cutout!, take.sha))
-        if (!take || !bytes) return refused(GONE)
-        const { height: _h, seen: _s, at: _a, n: _n, from: _f, ...made } = take
+        const picture = take && (await pictureChoice(root, id, board, { take: n, sha: take.sha }))
+        if (!picture) return refused(GONE)
         return writeMeshRecords({
           root,
           projectFile,
           meshes,
           id,
-          file: { path: chosenPictureFile(id), bytes },
+          file: picture.file,
           change: (was) => ({
             manifest: was.manifest,
-            lock: { ...was.lock, picture: { ...made, take: n, at: new Date(now()).toISOString() } },
+            lock: { ...was.lock, picture: picture.lock },
           }),
         })
       }
@@ -871,6 +916,9 @@ export function createMeshTakes({
       if (take.sha === undefined) return refused(REFUSED)
       const bytes = await bytesOf(STEP_FILES.clean.clean!, take.sha)
       if (!bytes) return refused('Its file is not on this computer.')
+      // The record names the picture the mesh in the game was made from, so choosing the mesh
+      // chooses it too.
+      const picture = await pictureChoice(root, id, board, take.picture)
       // What the game says the mesh is now decides, not what it was when the take was made. A
       // humanoid goes to its poses; one already in the game without a skeleton falls through,
       // which puts a missing file back.
@@ -899,7 +947,15 @@ export function createMeshTakes({
         if (lock[id]!.mesh!.takeSha !== undefined) {
           const stuck = await forgetChoice(projectFile, root, id)
           if (stuck) return stuck
-          if (existsSync(resolveInRoot(root, gameFile(meshes, id)))) return { ok: true }
+          if (existsSync(resolveInRoot(root, gameFile(meshes, id)))) {
+            return writeMeshRecords({
+              root,
+              projectFile,
+              meshes,
+              id,
+              change: (was) => ({ manifest: was.manifest, ...withPicture(was.lock, picture) }),
+            })
+          }
           if (posing.stateOf(of).state === 'made') return putRigged(projectFile, at, take)
           await tryPoses()
           return { ok: true }
@@ -916,16 +972,20 @@ export function createMeshTakes({
         meshes,
         id,
         file: { path: gameFile(meshes, id), bytes },
-        change: (was) => ({
-          manifest: {
-            file: `${id}.glb`,
-            // A humanoid gets here only to put back what is in the game, which has no skeleton:
-            // the game keeps being told what it was told before.
-            kind: inGame ? (was.manifest?.kind ?? take.kind) : mesh.kind,
-            height: take.height,
-          },
-          lock: { ...was.lock, mesh: lockedMesh(take, sha) },
-        }),
+        change: (was) => {
+          const { lock, also } = withPicture(was.lock, picture)
+          return {
+            manifest: {
+              file: `${id}.glb`,
+              // A humanoid gets here only to put back what is in the game, which has no skeleton:
+              // the game keeps being told what it was told before.
+              kind: inGame ? (was.manifest?.kind ?? take.kind) : mesh.kind,
+              height: take.height,
+            },
+            lock: { ...lock, mesh: lockedMesh(take, sha) },
+            also,
+          }
+        },
       })
     },
 

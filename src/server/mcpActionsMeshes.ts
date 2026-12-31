@@ -53,7 +53,7 @@ export const MESH_ACTIONS: readonly Action[] = [
   ),
   mesh('mark a take as seen', '/api/meshes/:id/seen', MeshTakeBody),
   mesh(
-    'choose a take: a picture is what meshes are made from, a prop’s or creature’s mesh goes in the game, and a humanoid’s goes on to Poses, which are made at once',
+    'choose a take: a picture is what meshes are made from, a prop’s or creature’s mesh goes in the game, and a humanoid’s goes on to Poses, which are made at once; a mesh in the game makes the picture it was made from the chosen one, when that can still be chosen',
     '/api/meshes/:id/choose',
     MeshTakeBody,
   ),
@@ -74,7 +74,7 @@ export const MESH_ACTIONS: readonly Action[] = [
   ),
   mesh('cancel the Poses being made', '/api/meshes/:id/poses/cancel', MeshPosesBody),
   mesh(
-    'choose in Poses: the humanoid’s mesh goes in the game with its skeleton',
+    'choose in Poses: the humanoid’s mesh goes in the game with its skeleton, and the picture it was made from becomes the chosen one when it still can',
     '/api/meshes/:id/poses/choose',
     MeshPosesBody,
   ),

@@ -82,6 +82,11 @@ export interface MeshFileChange {
   bytes: Uint8Array | null
 }
 
+/** What the records are to say of one mesh after a change, and a second file that changes with them. */
+export interface MeshRecordChange extends MeshRecord {
+  also?: MeshFileChange
+}
+
 /** Writes or removes the file, and answers how to put back what was there. */
 async function changeFile(root: string, { path, bytes }: MeshFileChange) {
   const file = resolveInRoot(root, path)
@@ -100,9 +105,10 @@ function withEntry<T>(record: Record<string, T>, id: string, entry: T | undefine
 
 /**
  * Changes what the manifest and lock say of one mesh: in the project's turn, `change` is given
- * what they say now and answers what they are to say. `file` is changed first, the manifest then
- * and the lock last, and a write that fails puts back what was changed. Only a file whose entry
- * changes is written. Nothing is written while either cannot be read. A failure is answered, never thrown,
+ * what they say now and answers what they are to say. `file` and the answer's `also` are changed
+ * first, the manifest then and the lock last, and a write that fails puts back what was changed.
+ * Of the manifest and lock, only one whose entry changes is written. Nothing is written while
+ * either cannot be read. A failure is answered, never thrown,
  * with `gameChanged` when the manifest was changed and could not be put back.
  */
 export async function writeMeshRecords({
@@ -119,7 +125,7 @@ export async function writeMeshRecords({
   meshes: MeshesConfig
   id: string
   file?: MeshFileChange
-  change: (was: MeshRecord) => MeshRecord
+  change: (was: MeshRecord) => MeshRecordChange
 }): Promise<CommitResult> {
   return choices().run(`mesh-choice\0${projectFile}`, async (): Promise<CommitResult> => {
     const undo: (() => Promise<void>)[] = []
@@ -136,7 +142,9 @@ export async function writeMeshRecords({
       // Parsed before writing: a wrong entry is refused, and its fields come in the schema's order.
       const manifest = MeshManifestSchema.parse(withEntry(records.manifest, id, next.manifest))
       const lock = MeshLockSchema.parse(withEntry(records.lock, id, next.lock))
-      if (changing) undo.push(await changeFile(root, changing))
+      for (const one of [changing, next.also]) {
+        if (one) undo.push(await changeFile(root, one))
+      }
       if (differs(was.manifest, next.manifest)) {
         const file = resolveInRoot(root, meshes.manifest)
         // Only a manifest that is not there is none: one that cannot be read stops the change.

@@ -5,7 +5,13 @@ import { tempRepo } from '../../test/helpers'
 import type { MeshLockEntry, MeshManifestEntry } from '../core/meshes'
 import type { Problem, MeshesConfig } from '../core/project'
 import * as files from './files'
-import { readMeshList, readMeshRecords, writeMeshRecords, type MeshRecord } from './meshRecords'
+import {
+  readMeshList,
+  readMeshRecords,
+  writeMeshRecords,
+  type MeshRecord,
+  type MeshRecordChange,
+} from './meshRecords'
 
 const meshes: MeshesConfig = {
   from: { shared: 'tts/meshes.json' },
@@ -41,7 +47,7 @@ const mesh: NonNullable<MeshLockEntry['mesh']> = {
 const listed: MeshManifestEntry = { file: 'oak-chest.glb', kind: 'prop', height: 0.6 }
 
 const read = (root: string, path: string) => readFileSync(join(root, path), 'utf8')
-const change = (root: string, id: string, next: MeshRecord) =>
+const change = (root: string, id: string, next: MeshRecordChange) =>
   writeMeshRecords({ root, meshes, id, change: () => next })
 
 describe('reading the game’s mesh list', () => {
@@ -110,6 +116,26 @@ describe('the meshes manifest and lock', () => {
     const { take, ...rest } = picture
     await change(root, 'oak-chest', { lock: { picture: { ...rest, take } } })
     expect(read(root, LOCK)).toStartWith('{\n "oak-chest": {"picture":{"take":1,"seed":7,')
+  })
+
+  it('puts back the second file of a change when the lock cannot be written', async () => {
+    const root = tempRepo({ 'content-studio/meshes/pictures/oak-chest.png': 'before' })
+    const png = 'content-studio/meshes/pictures/oak-chest.png'
+    const real = files.writeOrRefuse
+    const spy = spyOn(files, 'writeOrRefuse').mockImplementation(async (...args) => {
+      if (args[1] === LOCK) throw new files.WriteRefused(args[1], 'the disk is full', null)
+      return real(...args)
+    })
+    try {
+      const result = await change(root, 'oak-chest', {
+        lock: { picture },
+        also: { path: png, bytes: new TextEncoder().encode('after') },
+      })
+      expect(result.ok).toBe(false)
+      expect(read(root, png)).toBe('before')
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('says the game’s files changed when the manifest cannot be put back', async () => {

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join, basename } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { meshInGame } from '../core/meshes'
+import type { MeshLockEntry } from '../core/meshes'
 import type { MeshPageView } from '../core/meshTakes'
 import type { MeshJobs, MeshRequest } from './meshJob'
 import { createFakeMeshJobs } from './meshJobFake'
@@ -40,8 +41,15 @@ async function settled(takes: MeshTakes, file: string, id = 'oak-chest'): Promis
   }
 }
 
+/** Seeds that count up, so no two takes draw the same stand-in picture, as two random ones may. */
+let seeds = 0
 const service = (jobs: MeshJobs = createFakeMeshJobs(), ready = true) =>
-  createMeshTakes({ jobs, painter: createFakeImages(0), ready: async () => ready })
+  createMeshTakes({
+    jobs,
+    painter: createFakeImages(0),
+    ready: async () => ready,
+    seed: () => ++seeds,
+  })
 
 const json = (root: string, path: string) =>
   JSON.parse(readFileSync(join(root, path), 'utf8')) as Record<string, never>
@@ -257,6 +265,78 @@ describe('choosing', () => {
       anotherPicture: 2,
       fileExists: false,
     })
+  })
+
+  /** Picture 1 chosen, and a mesh take made from picture 2, which was chosen only while it was made. */
+  async function meshOfPicture2(takes: MeshTakes, file: string, id = 'oak-chest') {
+    await withPicture(takes, file, id)
+    await takes.make(file, id, { stage: 'picture', count: 1 })
+    await settled(takes, file, id)
+    await takes.choose(file, id, { stage: 'picture', n: 2 })
+    await takes.make(file, id, { stage: 'mesh', count: 1 })
+    await settled(takes, file, id)
+    await takes.choose(file, id, { stage: 'picture', n: 1 })
+  }
+  const committed = (root: string, id = 'oak-chest') =>
+    readFileSync(join(root, `content-studio/meshes/pictures/${id}.png`))
+  const cutout = (root: string, n: number, id = 'oak-chest') =>
+    readFileSync(join(root, `content-studio/cache/mesh-takes/${id}/picture-${n}/work/cutout.png`))
+
+  it('chooses the picture a chosen mesh was made from, in the lock and the committed file', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await meshOfPicture2(takes, file)
+    expect(await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })).toEqual({ ok: true })
+    const entry = json(root, LOCK)['oak-chest'] as unknown as MeshLockEntry
+    expect(entry.picture).toMatchObject({ take: 2, sha: entry.mesh!.picture.sha })
+    expect(committed(root)).toEqual(cutout(root, 2))
+    const view = await settled(takes, file)
+    expect(view.chosen.ok && view.chosen.mesh).toMatchObject({ anotherPicture: null, madeFrom: 2 })
+  })
+
+  it('puts the missing picture file back, the lock naming the mesh’s picture already', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await meshOfPicture2(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'picture', n: 2 })
+    const before = (json(root, LOCK)['oak-chest'] as unknown as MeshLockEntry).picture
+    rmSync(join(root, 'content-studio/meshes/pictures/oak-chest.png'))
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    expect(committed(root)).toEqual(cutout(root, 2))
+    expect((json(root, LOCK)['oak-chest'] as unknown as MeshLockEntry).picture).toEqual(before!)
+  })
+
+  it('chooses the mesh’s picture when none is chosen', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await meshOfPicture2(takes, file)
+    await takes.unchoose(file, 'oak-chest', { stage: 'picture' })
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    expect(json(root, LOCK)['oak-chest']).toMatchObject({ picture: { take: 2 } })
+    expect(committed(root)).toEqual(cutout(root, 2))
+  })
+
+  it('keeps the chosen picture when the mesh’s own picture has been dropped', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await meshOfPicture2(takes, file)
+    expect(await takes.drop(file, 'oak-chest', { stage: 'picture', n: 2 })).toEqual({ ok: true })
+    expect(await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })).toEqual({ ok: true })
+    expect(existsSync(join(root, GLB))).toBe(true)
+    expect(json(root, LOCK)['oak-chest']).toMatchObject({ picture: { take: 1 }, mesh: { take: 1 } })
+    expect(committed(root)).toEqual(cutout(root, 1))
+    const view = await settled(takes, file)
+    expect(view.chosen.ok && view.chosen.mesh).toMatchObject({ anotherPicture: 1, madeFrom: 2 })
+  })
+
+  it('keeps the chosen picture when the mesh’s own picture file is not on this computer', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await meshOfPicture2(takes, file)
+    rmSync(join(root, 'content-studio/cache/mesh-takes/oak-chest/picture-2/work/cutout.png'))
+    expect(await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })).toEqual({ ok: true })
+    expect(json(root, LOCK)['oak-chest']).toMatchObject({ picture: { take: 1 }, mesh: { take: 1 } })
+    expect(committed(root)).toEqual(cutout(root, 1))
   })
 
   it('does not take another computer’s take number for its own', async () => {
@@ -1042,6 +1122,26 @@ describe('a humanoid’s poses', () => {
     expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
     expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses.png')
     expect(existsSync(join(root, GAME))).toBe(false)
+  })
+
+  it('chooses the picture the mesh was made from once it goes in the game, not before', async () => {
+    const { root, file, takes } = await chosenGuard()
+    await takes.make(file, 'guard', { stage: 'picture', count: 1 })
+    await settled(takes, file, 'guard')
+    await takes.choose(file, 'guard', { stage: 'picture', n: 2 })
+    // Only the board holds the mesh chosen so far: the committed record stays.
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 1 })
+    expect(json(root, LOCK)['guard']).toMatchObject({ picture: { take: 2 } })
+    await settled(takes, file, 'guard')
+    expect(await takes.choosePoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
+    expect(json(root, LOCK)['guard']).toMatchObject({ picture: { take: 1 }, mesh: { take: 1 } })
+    expect(readFileSync(join(root, 'content-studio/meshes/pictures/guard.png'))).toEqual(
+      readFileSync(join(root, 'content-studio/cache/mesh-takes/guard/picture-1/work/cutout.png')),
+    )
+    // Choosing the take in the game again brings its picture back too.
+    await takes.choose(file, 'guard', { stage: 'picture', n: 2 })
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 1 })
+    expect(json(root, LOCK)['guard']).toMatchObject({ picture: { take: 1 }, mesh: { take: 1 } })
   })
 
   it('put the mesh in the game with its skeleton when chosen', async () => {
