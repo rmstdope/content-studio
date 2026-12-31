@@ -10,18 +10,22 @@ function standInPng(sheet: boolean, seed: number): Uint8Array {
 
 /**
  * Stand-in mesh jobs for tests: the studio's own order, cancel and results, with each step
- * writing its files at once and no program run. `refuse` refuses the mesh with that reason;
- * `failAt` fails that step.
+ * writing its files at once and no program run. `refuse` refuses the mesh with that reason,
+ * `noSkeleton` the skeleton; `failAt` fails that step.
  */
 export function createFakeMeshJobs({
   refuse,
+  noSkeleton,
   failAt,
-}: { refuse?: string; failAt?: MeshStep } = {}): MeshJobs {
+}: { refuse?: string; noSkeleton?: string; failAt?: MeshStep } = {}): MeshJobs {
   const jobs = createMeshJobs({
     queue: createSerial(),
     free: () => {},
     async runStep({ step, request }) {
       if (step === 'colour' && refuse !== undefined) return { status: REFUSED_STATUS, said: refuse }
+      if (step === 'rig' && noSkeleton !== undefined) {
+        return { status: REFUSED_STATUS, said: noSkeleton }
+      }
       if (step === failAt) return { status: 1, said: `The stand-in failed at ${step}.` }
       const files =
         step === 'uncoloured-views'

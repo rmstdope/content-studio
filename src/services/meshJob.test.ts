@@ -45,7 +45,7 @@ if (at === step && how === 'hang') {
 const files = {
   concept: ['concept.png'], cutout: ['cutout.png'], mesh: ['mesh.glb'], colour: ['coloured.glb'],
   solid: ['solid.ply'], clean: ['clean.glb'], views: ['sheet_mesh.png', 'sheet_clean.png'],
-  'uncoloured-views': ['sheet_mesh.png'], rig: ['rigged.glb', 'sheet_poses.png'],
+  'uncoloured-views': ['sheet_mesh.png'], rig: ['rigged.glb'], poses: ['sheet_poses.png'],
 }
 for (const file of files[step]) writeFileSync(folder + '/work/' + file, step)
 `
@@ -176,6 +176,44 @@ describe('a mesh job', () => {
       },
     })
     expect(readFileSync(join(folder, 'work/clean.glb'), 'utf8')).toBe('the chosen mesh')
+  })
+
+  it('says no skeleton fits as a refusal, with nothing else run', async () => {
+    const folder = tempDir()
+    const chosen = join(tempDir(), 'clean.glb')
+    writeFileSync(chosen, 'refuse:rig')
+    const jobs = createMeshJobs({
+      queue: createSerial(),
+      free: () => {},
+      runStep: async ({ step }) => ({ status: step === 'rig' ? 3 : 0, said: 'No foot.' }),
+    })
+    const { result, heard } = await run(jobs, { ...asset, folder, stage: 'poses', mesh: chosen })
+    expect(result).toEqual({ status: 'refused', reason: 'No foot.', files: {} })
+    expect(heard.map((h) => h.step)).toEqual(['rig'])
+  })
+
+  it('tries poses without waiting for the meshes being made', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => (release = resolve))
+    const started: string[] = []
+    const jobs = createMeshJobs({
+      queue: createSerial(),
+      free: () => {},
+      runStep: async ({ request }) => {
+        started.push(request.stage)
+        if (request.stage !== 'poses') await held
+        return { status: 1, said: 'enough' }
+      },
+    })
+    const chosen = join(tempDir(), 'clean.glb')
+    writeFileSync(chosen, 'a mesh')
+    const making = run(jobs, picture(tempDir()))
+    const posed = await run(jobs, { ...asset, folder: tempDir(), stage: 'poses', mesh: chosen })
+
+    expect(posed.result).toMatchObject({ status: 'failed', step: 'rig' })
+    expect(started).toEqual(['picture', 'poses'])
+    release()
+    await making
   })
 
   it('answers a refused mesh with the reason and the views of it uncoloured', async () => {
