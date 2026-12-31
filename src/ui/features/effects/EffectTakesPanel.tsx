@@ -19,6 +19,7 @@ import {
 } from '../../../core/effectMatch'
 import { useKeepFocus } from '../../useKeepFocus'
 import { EffectMatchMark } from './EffectMatch'
+import { GIT_MISSING_WHY } from '../../../core/computer'
 import { NO_CARD_WHY } from '../../../core/pcImages'
 import type { EffectRow } from '../../../core/effects'
 import {
@@ -203,7 +204,16 @@ export function EffectTakesPanel({
   const canMake = view.canMake
   // Nothing can run, and the card is why the project's model can't.
   const noCard = !canMake && view.uv && mainState.noCard === true
-  const makeState = { canMake, noCard, busy, waitingForWords, pending: make.isPending }
+  // Or git is: the project's model lacks it, or a model that is otherwise ready does.
+  const noGit =
+    !canMake &&
+    view.uv &&
+    !noCard &&
+    (mainState.noGit === true ||
+      EFFECT_MODEL_IDS.some(
+        (id) => states[id].noGit && !states[id].noCard && states[id].download === 'whole',
+      ))
+  const makeState = { canMake, noCard, noGit, busy, waitingForWords, pending: make.isPending }
   const makeWhy = effectsMakeWhy(makeState)
   const countWhy = effectsMakeWhy({ ...makeState, pending: false })
   /** Takes are made from the saved words, so `ask` waits until they are the words in the fields. */
@@ -304,7 +314,8 @@ export function EffectTakesPanel({
   const likeWhy =
     likeBusy ||
     (fading !== null && effectFadesOpenWhy(fading)) ||
-    (!EFFECT_MODEL_IDS.some(usableLike) && (noCard ? NO_CARD_WHY : NO_LIKE_MODEL)) ||
+    (!EFFECT_MODEL_IDS.some(usableLike) &&
+      (noCard ? NO_CARD_WHY : noGit ? GIT_MISSING_WHY : NO_LIKE_MODEL)) ||
     effectsMakeWhy({ canMake: true, busy: false, waitingForWords, pending: false }) ||
     (likePending && EFFECTS_PENDING)
   const openLike = (n: number) => {
@@ -329,7 +340,13 @@ export function EffectTakesPanel({
         ? switchedLine(
             effectModel(made).name,
             effectModel(opensOn).name,
-            states[made].noCard ? 'card' : canStartFromTake(made) ? 'absent' : 'cant',
+            states[made].noCard
+              ? 'card'
+              : states[made].noGit
+                ? 'git'
+                : canStartFromTake(made)
+                  ? 'absent'
+                  : 'cant',
           )
         : null
     const failure = likeMake.isError
@@ -445,9 +462,14 @@ export function EffectTakesPanel({
           <div className="errbox-text">
             <strong>Sound effects can&apos;t be made yet.</strong>
             <span className="muted small">
-              {noCard
-                ? NO_CARD_WHY
-                : 'Neither sound-effects model can run on this computer. Setup says what is missing.'}
+              {effectsMakeWhy({
+                canMake,
+                noCard,
+                noGit,
+                busy: false,
+                waitingForWords: false,
+                pending: false,
+              })}
             </span>
           </div>
           <a className="btn" href={routeHref({ view: 'setup' })}>
@@ -473,9 +495,11 @@ export function EffectTakesPanel({
             {...off(
               failed.like && failed.like.state !== 'here' && goneWhy(failed.like.n),
               failed.needsCard && NO_CARD_WHY,
+              failed.needsGit && GIT_MISSING_WHY,
               effectsMakeWhy({
                 canMake,
                 noCard,
+                noGit,
                 busy: false,
                 waitingForWords,
                 pending: make.isPending,

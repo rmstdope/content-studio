@@ -570,6 +570,17 @@ describe('the Sound effects row of the Models panel', () => {
     expect(page.container.querySelector('.warnline')!.textContent).toBe('needs the NVIDIA card')
   })
 
+  it('says a model needs git, beside the menu, and it cannot be picked', () => {
+    const noGit = { ...whole, noGit: true } as const
+    const page = render(
+      answer(null, null, effects('small-sfx', { 'small-sfx': noGit, 'open-1': whole })),
+    )
+    const small = [...menuOf(page.container).options][0]!
+    expect(small.textContent).toBe('Stable Audio 3 Small SFX — about 2 s a take — needs git')
+    expect(small.disabled).toBe(true)
+    expect(page.container.querySelector('.warnline')!.textContent).toBe('needs git')
+  })
+
   it('marks a model whose last effect failed, which can be picked', () => {
     const failed = { download: 'whole', failed: true } as const
     const page = render(

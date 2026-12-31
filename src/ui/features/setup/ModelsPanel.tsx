@@ -21,6 +21,7 @@ import {
   type Question,
   type Stage,
 } from '../../../core/models'
+import { NEEDS_GIT } from '../../../core/computer'
 import { failureBody, RETIRED_MODEL } from '../../../core/retirement'
 import {
   MUSIC_GROUPS,
@@ -245,9 +246,11 @@ function MusicRow({ file, music }: { file: string; music: NonNullable<View['musi
     ? "can't run on this computer"
     : music.noCard?.includes(shown)
       ? NEEDS_CARD
-      : here
-        ? null
-        : lacking(shown)
+      : music.noGit?.includes(shown)
+        ? NEEDS_GIT
+        : here
+          ? null
+          : lacking(shown)
   // Setup has no track: a Stable Audio model says what it can make, an ACE-Step model whose times
   // the menu states.
   const faintLine = cannot(shown)
@@ -388,8 +391,8 @@ function EffectsRow({ file, effects }: { file: string; effects: NonNullable<View
   )
 }
 
-/** What a model's menu entry says of it: its download, and on a PC whether it lacks the card. */
-type MenuState = { download: ImageDownload; failed: boolean; noCard?: true }
+/** What a model's menu entry says of it: its download, and on a PC whether it lacks the card or git. */
+type MenuState = { download: ImageDownload; failed: boolean; noCard?: true; noGit?: true }
 
 /**
  * A row for a local model that is picked from a menu and saved at once: a model this computer

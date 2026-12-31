@@ -592,6 +592,28 @@ describe('the Takes panel on a Linux PC', () => {
     expect(reasons).toContain('No NVIDIA card was found. Setup says what is missing.')
   })
 
+  it('greys what needs git, says so above Make, and keeps Try again off', () => {
+    const without = models().map((m) => (m.id === 'eleven' ? m : { ...m, noGit: true as const }))
+    const failed = {
+      n: 2,
+      message: 'git was not found.',
+      model: 'Careful · XL sft · 4B',
+      modelId: 'careful' as const,
+      needsGit: true as const,
+    }
+    const page = panel({ models: without, failed: [failed] })
+    const [balanced, careful, eleven] = [...page.menu.options]
+    expect([balanced!.disabled, careful!.disabled, eleven!.disabled]).toEqual([true, true, false])
+    expect(careful!.getAttribute('label')).toBe('Careful — needs git')
+    expect(page.line()).toBe(
+      'Careful needs git, which was not found. Pick another model for these takes, or see Setup for what is missing.',
+    )
+    expect(isOff(page.button('Make'))).toBe(true)
+    expect(page.button('Try again').getAttribute('data-why')).toBe(
+      'git was not found. Setup says what is missing.',
+    )
+  })
+
   it('says music cannot be made, with the way to Setup', () => {
     const page = panel({
       models: models(true).filter((m) => m.id !== 'eleven'),
