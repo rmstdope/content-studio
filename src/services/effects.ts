@@ -149,11 +149,13 @@ export function createEffectsWorker({
   command = ['uv', 'run', '--quiet', '--script', EFFECTS_WORKER],
   timeoutMs = 10 * 60_000,
   hubDir,
+  hasUv = () => Bun.which('uv') !== null,
   hasGit,
 }: {
   command?: string[]
   timeoutMs?: number
   hubDir?: string
+  hasUv?: () => boolean
   /** Asked on a Linux PC, where uv installs the model's library from a git address. */
   hasGit?: () => boolean
 } = {}): ModelEffects {
@@ -173,7 +175,7 @@ export function createEffectsWorker({
     about: async () => (noGit() ? { noGit: true as const } : {}),
     ready() {
       const { name } = effectModel('small-sfx')
-      if (!Bun.which('uv')) {
+      if (!hasUv()) {
         return { ok: false, message: `uv, which runs ${name}, is not on the PATH.` }
       }
       if (noGit()) return { ok: false, message: GIT_NOT_FOUND }

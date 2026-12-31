@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from 'bun:test'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { tempRepo } from '../../test/helpers'
-import { localWorkers } from './localWorkers'
+import { localWorkers, smallSfxWorker } from './localWorkers'
 
 // An empty folder for a home: the workers are made, none is started.
 const home = tempRepo({})
@@ -47,10 +47,18 @@ describe('localWorkers', () => {
 
     const pc = localWorkers(file, {}, home, 'linux')
     expect(await pc.effects.about!('open-1')).toMatchObject({ onCard: true })
-    expect(await pc.effects.about!('small-sfx')).toEqual({})
+    expect(await pc.effects.about!('small-sfx')).not.toHaveProperty('onCard')
 
     const mac = localWorkers(file, {}, home, 'mac')
     expect(await mac.effects.about!('open-1')).toEqual({})
+  })
+
+  it('looks for git for Small SFX on a Linux PC only', async () => {
+    const without = () => false
+    const pc = smallSfxWorker(home, true, without)
+    expect(await pc.about!()).toEqual({ noGit: true })
+    const mac = smallSfxWorker(home, false, without)
+    expect(await mac.about!()).toEqual({})
   })
 
   it('makes music on a Linux PC’s card, and not the models it has no worker for', async () => {

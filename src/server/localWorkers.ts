@@ -41,6 +41,18 @@ import { openProject } from '../services/workspace'
 import type { ServerOptions } from './index'
 
 /**
+ * Small SFX's worker. A Linux PC's needs git, which uv fetches its library with; a Mac is never
+ * asked. `hasGit` replaces the lookup (tests).
+ */
+export function smallSfxWorker(
+  hubDir: string | undefined,
+  pc: boolean,
+  hasGit: () => boolean = () => Bun.which('git') !== null,
+) {
+  return createEffectsWorker({ hubDir, ...(pc && { hasGit }) })
+}
+
+/**
  * The process's one sound effects generator of each kind of computer, kept across `--dev` reloads
  * like the music workers: Small SFX's worker, and Open 1.0 on the music's Stable Audio worker
  * (`music`) on a Mac, on a worker of its own on a Linux PC's card, which an image take frees. Each
@@ -61,10 +73,7 @@ function sharedEffects(
     const open = pc ? createPcOpenEffects({ dir: folders.stableAudio }) : createOpenEffects(music)
     if (pc) onGpuFree(() => open.close())
     shared = generators[kind] = createEffectGenerator({
-      'small-sfx': createEffectsWorker({
-        hubDir: folders.hub,
-        ...(pc && { hasGit: () => Bun.which('git') !== null }),
-      }),
+      'small-sfx': smallSfxWorker(folders.hub, pc),
       'open-1': open,
     })
   }

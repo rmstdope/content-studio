@@ -1616,6 +1616,16 @@ describe('Small SFX on a Linux PC without git', () => {
     expect(button('Try again').getAttribute('data-why')).toBe(why)
   })
 
+  it('turns More like this off for want of git when nothing can run', () => {
+    const data = view({
+      canMake: false,
+      models: pc('absent'),
+      takes: [take(1, { model: 'Stable Audio 3 Small SFX', modelId: 'small-sfx' })],
+    })
+    const { button } = render(row({ status: 'not-chosen' }), data)
+    expect(button('More like this…').getAttribute('data-why')).toBe(why)
+  })
+
   it('keeps Try again off for a take whose model needs git while another can run', () => {
     const data = view({
       models: pc(),

@@ -103,6 +103,8 @@ describe('the Music row of the Models panel', () => {
     expect(page.container.querySelector('.mrow .warnline')!.textContent).toBe(
       'needs the NVIDIA card',
     )
+    const noGit = render(answer({ ...pc, noCard: [], noGit: ['balanced', 'careful'] }))
+    expect(noGit.container.querySelector('.mrow .warnline')!.textContent).toBe('needs git')
     const named = render(answer({ ...pc, model: 'quick', noCard: [] }))
     expect(named.menu()!.value).toBe('quick')
     expect(named.menu()!.selectedOptions[0]!.textContent).toBe('Quick · XL turbo · 1.7B')

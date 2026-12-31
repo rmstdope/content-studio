@@ -89,8 +89,13 @@ describe('createEffectsWorker', () => {
 
   it('says git is missing where its library needs it, as on a Linux PC', async () => {
     let git = false
-    const worker = createEffectsWorker({ command, hasGit: () => git })
+    const worker = createEffectsWorker({ command, hasUv: () => true, hasGit: () => git })
     expect(await worker.ready()).toEqual({ ok: false, message: 'git was not found.' })
+    // uv is said before git.
+    const bare = createEffectsWorker({ command, hasUv: () => false, hasGit: () => false })
+    expect(await bare.ready()).toMatchObject({
+      message: 'uv, which runs Stable Audio 3 Small SFX, is not on the PATH.',
+    })
     expect(await worker.about!()).toEqual({ noGit: true })
     git = true
     expect(await worker.about!()).toEqual({})

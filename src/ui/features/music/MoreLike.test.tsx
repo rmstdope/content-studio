@@ -293,3 +293,26 @@ describe('where a take came from', () => {
     )
   })
 })
+
+describe('More like this… on a Linux PC without git', () => {
+  const noGit = { installed: true, noGit: true as const }
+
+  it('switches from a model that needs git, saying why', async () => {
+    const { buttons, click, text } = render({
+      takes: [take(3)],
+      models: [
+        { id: 'balanced', ...noGit },
+        { id: 'quick', installed: true },
+      ],
+    })
+    await click(buttons('More like this…')[0]!)
+    expect(text()).toContain('Balanced needs git, so these are made with Quick.')
+  })
+
+  it('is off for want of git when no model can make one', () => {
+    const { buttons } = render({ takes: [take(3)], models: [{ id: 'balanced', ...noGit }] })
+    expect(buttons('More like this…')[0]!.getAttribute('data-why')).toBe(
+      'git was not found. Setup says what is missing.',
+    )
+  })
+})
