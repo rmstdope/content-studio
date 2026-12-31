@@ -1065,6 +1065,19 @@ export function createMeshTakes({
       return names.map((name) => join(folder, name)).find((file) => existsSync(file)) ?? null
     },
 
+    /**
+     * The GLB of a mesh take, the one its sheet of views is of: the clean mesh, or for a refused
+     * take the uncoloured one; null when it is not there.
+     */
+    async modelFile(projectFile: string, id: string, n: number): Promise<string | null> {
+      const at = await open(projectFile, id)
+      if (!at?.ok) return null
+      const folder = resolveInRoot(at.root, takeDir(id, 'mesh', n))
+      const clean = existsSync(join(folder, STEP_FILES.views.views!))
+      const file = join(folder, clean ? STEP_FILES.clean.clean! : STEP_FILES.mesh.mesh!)
+      return existsSync(file) ? file : null
+    },
+
     /** The chosen picture's file; null when there is none. */
     async pictureFile(projectFile: string, id: string): Promise<string | null> {
       const at = await open(projectFile, id)

@@ -81,6 +81,12 @@ export function meshesRoutes(c: RouteContext) {
         meshTakes.pictureFile(projectFile, request.params.id),
       ),
     },
+    '/api/meshes/:id/takes/mesh/:n/model': {
+      GET: fileRoute(guard, async (request) => {
+        const { id, n } = request.params
+        return /^\d+$/.test(n!) ? meshTakes.modelFile(projectFile, id!, Number(n)) : null
+      }),
+    },
     '/api/meshes/:id/takes/:stage/:n': {
       GET: fileRoute(guard, async (request) => {
         const { id, stage, n } = request.params
