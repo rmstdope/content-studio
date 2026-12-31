@@ -17,7 +17,7 @@ from unittest.mock import DEFAULT, MagicMock
 
 worker, log = sys.argv[1], sys.argv[2]
 LIBRARIES = {"librosa", "numpy", "torch", "soundfile", "transformers", "mlx_vlm", "stable_audio_3", "stable_audio_tools", "einops", "acestep", "PIL"}
-LOADERS = {"from_pretrained", "load", "load_config", "initialize_service", "load_ckpt_state_dict"}
+LOADERS = {"from_pretrained", "load", "load_config", "initialize", "initialize_service", "load_ckpt_state_dict"}
 
 
 def record(entry: dict) -> None:
@@ -37,6 +37,11 @@ class Stub(MagicMock):
                 if os.environ.get("FAIL_LOAD"):
                     raise RuntimeError("the model could not be loaded")
                 record({"load": child.__dict__["path"], "what": args[0] if args else None})
+                # ACE-Step's two loads answer how it went, and are told where the model goes.
+                if name in {"initialize_service", "initialize"}:
+                    keys = ("device", "backend", "offload_to_cpu", "offload_dit_to_cpu", "use_mlx_dit")
+                    record({"init": name, **{k: options[k] for k in keys if k in options}})
+                    return ("out of memory", False) if os.environ.get("FAIL_INIT") else ("ready", True)
                 return (MagicMock(), MagicMock()) if owner == "mlx_vlm" else Stub()
 
             child.side_effect = load

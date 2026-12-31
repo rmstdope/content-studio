@@ -87,6 +87,9 @@ export interface MusicGenerator {
 /** The worker script, run with uv (which installs ACE-Step the first time). */
 export const MUSIC_WORKER = join(import.meta.dir, '../../worker/music.py')
 
+/** The same worker on a Linux PC's NVIDIA card, with the libraries a card needs. */
+export const PC_MUSIC_WORKER = join(import.meta.dir, '../../worker/music_cuda.py')
+
 /**
  * Sends takes to a music worker, saying when one has to load its model first: when no process
  * runs, or the running one last said it had another model (`key`) loaded, or none. The worker
