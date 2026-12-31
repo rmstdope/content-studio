@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, basename } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { meshInGame } from '../core/meshes'
 import type { MeshPageView } from '../core/meshTakes'
@@ -153,6 +153,20 @@ describe('making takes', () => {
     expect(steps.at(-1)).toBe('clean')
     expect(view.mesh.failed).toEqual([])
     expect(view.mesh.takes).toMatchObject([{ n: 1, seen: false }])
+  })
+
+  it('has the model its sheet of views is of: the clean mesh, or a refused take’s own', async () => {
+    for (const [jobs, name] of [
+      [createFakeMeshJobs(), 'clean.glb'],
+      [createFakeMeshJobs({ refuse: 'It does not line up.' }), 'mesh.glb'],
+    ] as const) {
+      const { file } = repo()
+      const takes = service(jobs)
+      await withPicture(takes, file)
+      await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+      await settled(takes, file)
+      expect(basename((await takes.modelFile(file, 'oak-chest', 1))!)).toBe(name)
+    }
   })
 
   it('keeps a refused mesh as a take that cannot be chosen', async () => {

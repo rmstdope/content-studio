@@ -384,6 +384,10 @@ describe('the Mesh tab', () => {
     await view.settle()
     expect(view.text()).toContain('Take 1 is chosen, but its file is no longer in the game.')
     expect(view.text()).toContain('File missing')
+    await view.key('f')
+    await view.key('ArrowLeft')
+    const dialog = document.querySelector('[role="dialog"]')!
+    expect(dialog.getAttribute('aria-label')).toBe('Take 1 · Front')
   })
 
   it('says why Make was refused', async () => {
@@ -620,6 +624,25 @@ describe('the Mesh tab', () => {
     const view = shown(page({ ready: false, chosen: { ok: true, picture, mesh: null } }))
     await view.settle()
     expect(view.text()).toContain('Something needed to make meshes is missing. See Setup.')
+  })
+
+  it('says in full screen which take is in the game, and which does not match', async () => {
+    const mesh = stage([], {
+      takes: [
+        { n: 1, seen: true },
+        { n: 2, seen: true, refused: 'no' },
+      ],
+    })
+    const view = shown(page({ chosen: { ok: true, picture, mesh: chosenMesh }, mesh }))
+    await view.settle()
+    await view.key('f')
+    const dialog = () => document.querySelector('[role="dialog"]')!
+    await view.key('ArrowRight')
+    expect(dialog().getAttribute('aria-label')).toBe('Take 2 · Front')
+    expect(dialog().textContent).toContain('Does not match its picture')
+    await view.key('ArrowRight')
+    expect(dialog().getAttribute('aria-label')).toBe('Take 1 · In the game · Front')
+    expect(dialog().textContent).not.toContain('Does not match its picture')
   })
 
   it('fills the screen with a view, and the arrows turn it', async () => {

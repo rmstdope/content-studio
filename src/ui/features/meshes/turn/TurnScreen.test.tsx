@@ -112,10 +112,17 @@ async function open({
   const pressed = () =>
     [...dialog().querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent)
   const stage = () => dialog().querySelector<HTMLElement>('.mesh-turn-stage')!
-  const pointer = (type: string, on: Element, x = 0, y = 0, id = 1) =>
+  const pointer = (type: string, on: Element, x = 0, y = 0, button = 0, buttons = 1) =>
     act(() => {
       on.dispatchEvent(
-        new window.PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: id }),
+        new window.PointerEvent(type, {
+          bubbles: true,
+          clientX: x,
+          clientY: y,
+          pointerId: 1,
+          button,
+          buttons,
+        }),
       )
     })
   const click = async (on: Element) => {
@@ -183,6 +190,29 @@ describe('a mesh take full screen', () => {
     expect(view.pressed()).toEqual([])
   })
 
+  it('turns only with the main button held', async () => {
+    const view = await open()
+    await view.ready(3)
+    const still = view.drawn.at(-1)
+    // A right press: its context menu may swallow the release.
+    view.pointer('pointerdown', view.stage(), 100, 100, 2, 2)
+    view.pointer('pointermove', view.stage(), 160, 100, -1, 2)
+    // A press whose release never came: the next move has no button down.
+    view.pointer('pointerdown', view.stage(), 100, 100)
+    view.pointer('pointermove', view.stage(), 160, 100, -1, 0)
+    view.pointer('pointermove', view.stage(), 220, 100, -1, 1)
+    await wait()
+    expect(view.drawn.at(-1)).toEqual(still!)
+  })
+
+  it('hides the still from a screen reader once the mesh is there', async () => {
+    const view = await open()
+    const still = () => view.dialog().querySelector('.mesh-view')!.closest('[aria-hidden="true"]')
+    expect(still()).toBeNull()
+    await view.ready(3)
+    expect(still()).not.toBeNull()
+  })
+
   it('zooms with the wheel and the keys, and a view button shows the whole mesh again', async () => {
     const view = await open()
     await view.ready(3)
@@ -238,6 +268,11 @@ describe('a mesh take full screen', () => {
     expect(view.text()).not.toContain('Getting it ready')
     await view.press('Left')
     expect(view.title()).toBe('Take 3 · Left')
+    // Away and back: it is got ready again only when asked.
+    await view.key('ArrowLeft')
+    await view.key('ArrowRight')
+    expect(view.asked.filter((url) => url.includes('/3/'))).toHaveLength(1)
+    expect(view.text()).toContain('Take 3 could not be turned.')
     await view.press('Try again')
     expect(view.text()).toContain('Getting it ready to turn…')
     expect(document.activeElement).toBe(view.dialog())

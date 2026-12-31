@@ -324,6 +324,8 @@ export function StageTab({
   }
 
   const shown = items.filter((item) => item.take).map((item) => item.n)
+  // The take in the game, when its take is here: the chosen one, or the one behind a waiting choice.
+  const inGameN = chosenMesh?.inGame ? rowN : behindN
   const closeFull = (last: number) => {
     setFull(null)
     // Closed on the picture being changed, shown before the one looked at: both stay.
@@ -1168,7 +1170,7 @@ export function StageTab({
           id={id}
           takes={shown}
           from={full}
-          inGame={chosenMesh?.inGame && !fileGone(chosenN!) ? rowN : behindN}
+          inGame={inGameN !== null && !fileGone(inGameN) ? inGameN : null}
           refused={made.takes.filter((t) => t.refused !== undefined).map((t) => t.n)}
           onClose={closeFull}
         />

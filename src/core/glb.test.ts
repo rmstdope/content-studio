@@ -89,6 +89,32 @@ describe('a mesh file', () => {
     expect(mesh.max).toEqual([3, 4, 3])
   })
 
+  it('follows a turn, a matrix and a parent node, and joins its parts', () => {
+    const half = Math.SQRT1_2
+    const turned = triangle({ rotation: [0, 0, half, half] })
+    const quarter = parseGlb(glb(turned.json, turned.out))
+    expect(quarter.max.map((v) => Math.round(v) + 0)).toEqual([0, 1, 0])
+    expect(quarter.min.map((v) => Math.round(v) + 0)).toEqual([-1, 0, 0])
+
+    const { json, out } = triangle({ matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 5, 0, 0, 1] })
+    const nodes = [{ children: [1], translation: [0, 0, 2] }, ...json.nodes]
+    const primitives = [json.meshes[0]!.primitives[0]!, json.meshes[0]!.primitives[0]!]
+    const mesh = parseGlb(glb({ ...json, nodes, meshes: [{ primitives }] }, out))
+    expect(mesh.min).toEqual([5, 0, 2])
+    expect([...mesh.indices]).toEqual([0, 1, 2, 3, 4, 5])
+  })
+
+  it('reads numbers that lie apart', () => {
+    const { json, out } = triangle()
+    // Every other corner of the positions, as if something lay between them.
+    const views = json.bufferViews.map((view, i) => (i === 0 ? { ...view, byteStride: 24 } : view))
+    const accessors = json.accessors.map((a, i) => (i < 2 ? { ...a, count: 2 } : a))
+    const uv = accessors.map((a, i) => (i === 2 ? { ...a, count: 2 } : a))
+    const indices = uv.map((a, i) => (i === 3 ? { ...a, count: 0 } : a))
+    const mesh = parseGlb(glb({ ...json, bufferViews: views, accessors: indices }, out))
+    expect([...mesh.positions]).toEqual([0, 0, 0, 0, 1, 0])
+  })
+
   it('is grey where it has no picture', () => {
     const { json, out } = triangle()
     const plain = {

@@ -50,22 +50,24 @@ export function TurnScreen({
   const [n, setN] = useState(from.n)
   const [turn, setTurn] = useState<Turn>(() => atView(from.view))
   const [supported, setSupported] = useState(() => kit.supported())
+  // A canvas that has lost its drawing stays lost, so trying again takes a new one.
+  const [attempt, setAttempt] = useState(0)
   // The take that was got ready but could not be drawn.
   const [undrawn, setUndrawn] = useState<number | null>(null)
   const [, setResized] = useState(0)
   const model = useQuery({
     // A take's number is never used again, so what is read once holds while the page is open.
     queryKey: ['mesh-model', id, n],
-    queryFn: () => kit.load(`${takeUrl(id, 'mesh', n)}/model`),
+    // A failure is kept as null, so that only Try again reads the take anew.
+    queryFn: () => kit.load(`${takeUrl(id, 'mesh', n)}/model`).catch(() => null),
     enabled: supported,
     staleTime: Infinity,
     gcTime: Infinity,
-    retry: false,
-    retryOnMount: false,
   })
-  const cannot = !supported ? 'browser' : model.isError || undrawn === n ? 'file' : null
-  const loaded = cannot ? undefined : model.data
-  const ready = loaded !== undefined
+  const unread = model.data === null && !model.isFetching
+  const cannot = !supported ? 'browser' : unread || undrawn === n ? 'file' : null
+  const loaded = cannot ? null : (model.data ?? null)
+  const ready = loaded !== null
 
   const box = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
@@ -91,6 +93,12 @@ export function TurnScreen({
       setUndrawn(n)
     }
   })
+  useEffect(() => {
+    const drawn = canvas.current
+    const lost = () => setUndrawn(n)
+    drawn?.addEventListener('webglcontextlost', lost)
+    return () => drawn?.removeEventListener('webglcontextlost', lost)
+  }, [n, attempt])
   useEffect(() => {
     const onResize = () => setResized((times) => times + 1)
     window.addEventListener('resize', onResize)
@@ -120,6 +128,8 @@ export function TurnScreen({
   const drag = (event: React.PointerEvent) => {
     const was = fingers.current.get(event.pointerId)
     if (!was) return
+    // A release that never came (a context menu took it): no button is held any more.
+    if (!(event.buttons & 1)) return lift(event)
     const spread = () => {
       const [a, b] = [...fingers.current.values()]
       return Math.hypot(a![0] - b![0], a![1] - b![1])
@@ -188,6 +198,7 @@ export function TurnScreen({
     renderer.current?.dispose()
     renderer.current = null
     setUndrawn(null)
+    setAttempt((times) => times + 1)
     void model.refetch()
   }
 
@@ -232,15 +243,19 @@ export function TurnScreen({
             ref={stage}
             className={ready ? 'mesh-turn-stage mesh-turn-live' : 'mesh-turn-stage'}
             onPointerDown={(event) => {
+              if (event.button !== 0) return
               event.currentTarget.setPointerCapture?.(event.pointerId)
               fingers.current.set(event.pointerId, [event.clientX, event.clientY])
             }}
             onPointerMove={drag}
             onPointerUp={lift}
             onPointerCancel={lift}
+            onLostPointerCapture={lift}
           >
-            <MeshView sheet={takeUrl(id, 'mesh', n)} view={shownView(turn)} label={title} />
-            <canvas ref={canvas} role="img" aria-label={title} hidden={!ready} />
+            <div aria-hidden={ready || undefined}>
+              <MeshView sheet={takeUrl(id, 'mesh', n)} view={shownView(turn)} label={title} />
+            </div>
+            <canvas key={attempt} ref={canvas} role="img" aria-label={title} hidden={!ready} />
           </div>
           <div className="mesh-turn-cant" role="status">
             {cannot && (
