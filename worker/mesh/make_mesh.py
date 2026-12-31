@@ -269,7 +269,8 @@ def refuse_anothers_folder(job: Job) -> None:
     theirs = [name for name in KEPT + KEPT_OF_A_RIG if (folder / name).exists()]
     if theirs:
         sys.exit(
-            "%s already holds %s, which this did not make. Choose another folder."
+            "%s already holds %s, with no record that this made them. Move them or choose "
+            "another folder."
             % (job.folder, ", ".join(theirs))
         )
 
