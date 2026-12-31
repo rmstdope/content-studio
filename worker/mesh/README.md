@@ -40,7 +40,8 @@ not make, or a file of one of the finished files' names with no record that the 
 With `--only <step>` (and no `--from`), that step alone runs in the folder, reading what it needs
 from `work/`: no record is kept, no folder is refused and nothing is copied out. It ends with status
 0, with 3 when the colour step refuses the mesh or `rig` cannot find an arm or a foot, or with 1
-when it failed, and the last line of its errors says why. `--only uncoloured-views` renders
+when it failed, and the last line of its errors says why (a Blender that was ended before it was
+done is said to have closed, since it gives no reason of its own). `--only uncoloured-views` renders
 `work/mesh.glb` into `work/sheet_mesh.png`, for a refused mesh.
 
 Tests: `bun test test/meshPipeline.test.ts` (part of `bun run check`; needs uv). One prop with the

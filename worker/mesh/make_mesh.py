@@ -398,6 +398,19 @@ def last_line(said: str) -> str:
     return lines[-1] if lines else "No reason was given."
 
 
+def closed_early(command: list[str], status: int, said: str) -> bool:
+    """Whether Blender was ended before its script was done, so that nothing it said is why.
+
+    A signal gives a status below 0, or above 128 by way of a wrapper. An interrupt ends Blender
+    with status 1 and an abort even with 0, so otherwise only a script that raised has said why.
+    """
+    if command[0] != BLENDER[0]:
+        return False
+    if status < 0 or status > 128:
+        return True
+    return status in (0, 1) and "Error: script failed" not in said and "Traceback" not in said
+
+
 def the_step(job: Job, name: str, trellis: pathlib.Path) -> Step:
     """The one step of that name, of a job or for its refusal."""
     if name == "uncoloured-views":
@@ -415,11 +428,22 @@ def only(
     step = the_step(job, name, trellis)
     for output in step.outputs:
         (pathlib.Path(job.folder) / output).unlink(missing_ok=True)
-    status, said = run_step(job, step, execute)
+    ran: list[tuple[list[str], int, str]] = []
+
+    def noted(command: list[str]) -> tuple[int, str]:
+        status, said = execute(command)
+        ran.append((command, status, said))
+        return status, said
+
+    status, said = run_step(job, step, noted)
+    missing = [] if status != 0 else missing_outputs(job, step)
+    # With status 0 it is the files that tell whether Blender got to the end.
+    if (status != 0 or missing) and any(closed_early(*one) for one in ran):
+        print("Blender closed before it was done.", file=sys.stderr)
+        sys.exit(1)
     if status != 0:
         print(last_line(said), file=sys.stderr)
         sys.exit(REFUSED if status == REFUSED else 1)
-    missing = missing_outputs(job, step)
     if missing:
         print("The %s step did not write %s." % (name, ", ".join(missing)), file=sys.stderr)
         sys.exit(1)
