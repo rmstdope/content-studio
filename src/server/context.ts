@@ -121,6 +121,7 @@ export function createContext({
   matcher,
   effects,
   meshes,
+  meshPainter,
   meshesReady = async () => false,
   sceneRender,
   sceneAudio,
@@ -181,7 +182,11 @@ export function createContext({
     },
   })
   /** The Fish client: the one given (tests), else made from the project's API key on every use. */
-  const meshTakes = createMeshTakes({ jobs: meshes ?? noMeshes(), ready: meshesReady })
+  const meshTakes = createMeshTakes({
+    jobs: meshes ?? noMeshes(),
+    painter: meshPainter ?? imageGenerator,
+    ready: meshesReady,
+  })
   // What a job the studio was stopped in left behind goes now.
   void meshTakes.sweep(projectFile).catch((error: unknown) => {
     console.warn(`Note: could not clear unfinished mesh takes (${errorText(error)}).`)

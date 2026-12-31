@@ -84,12 +84,17 @@ class Job:
     turn: float = 0.0
     # Below zero means: the same seed as the picture.
     mesh_seed: int = -1
+    # A picture the new one starts from, and how much of it stays (the studio's "More like this").
+    start_from: str = ""
+    strength: float = 0.0
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
             sys.exit("Unknown kind %s. Use one of %s." % (self.kind, ", ".join(KINDS)))
         # The programs are given whole paths: the mesh model's runs from its own folder.
         self.folder = os.path.abspath(self.folder)
+        if self.start_from:
+            self.start_from = os.path.abspath(self.start_from)
         # A number that cannot be meant is refused here, before a minute of work is spent on it.
         wrong = [
             name
@@ -159,6 +164,7 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
                 + ["--steps", str(PICTURE["steps"]), "--seed", str(job.seed)]
                 + ["--width", str(PICTURE["width"]), "--height", str(PICTURE["height"])]
                 + ["--output", at("concept.png"), "--prompt", job.text]
+                + (["--image", job.start_from, str(job.strength)] if job.start_from else [])
             ],
             made("concept.png"),
         ),
@@ -452,6 +458,8 @@ def main() -> None:
     parser.add_argument("--height", type=float, required=True)
     parser.add_argument("--folder", required=True)
     parser.add_argument("--mesh-seed", type=int, default=-1)
+    parser.add_argument("--start-from", default="")
+    parser.add_argument("--strength", type=float, default=0.0)
     parser.add_argument("--triangles", type=int, default=0)
     parser.add_argument("--turn", type=float, default=0.0)
     group = parser.add_mutually_exclusive_group()

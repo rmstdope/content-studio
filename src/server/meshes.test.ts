@@ -74,6 +74,20 @@ describe('server, the meshes', () => {
     expect(project.summary.meshes.inGame).toBe(1)
   })
 
+  it('saves a mesh’s own words from its own page only, and takes a change to a picture', async () => {
+    const words = { words: 'A low chest' }
+    expect((await post('/api/meshes/oak-chest/words', words, 'https://evil.example')).status).toBe(
+      403,
+    )
+    expect((await post('/api/meshes/oak-chest/words', { words: 1 })).status).toBe(400)
+    expect((await post('/api/meshes/oak-chest/words', words)).status).toBe(200)
+    expect((await settled()).words.text).toBe('A low chest')
+    const change = { take: 1, instruction: 'x', area: { x: 0, y: 0, width: 2, height: 1 } }
+    expect(
+      (await post('/api/meshes/oak-chest/make', { stage: 'picture', count: 1, change })).status,
+    ).toBe(400)
+  })
+
   it('asks the game for its list again and says what changed', async () => {
     const response = await post('/api/meshes/refresh')
     expect(await response.json()).toMatchObject({

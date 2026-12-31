@@ -6,22 +6,30 @@ import { imageModel } from '../core/imageModels'
 import { meshName, type MeshEntry, type MeshLock } from '../core/meshes'
 import {
   meshFailure,
+  LIKE_STRENGTH,
   meshPrompt,
   partOfStep,
   partStates,
   takeSecondsLeft,
+  type MakeMeshTakes,
   type MeshActivity,
   type MeshBoard,
+  type MeshFrom,
   type MeshPageView,
   type MeshStageView,
   type MeshTake,
   type MeshTakeStage,
   type PictureTake,
 } from '../core/meshTakes'
+import { meshWords } from '../core/meshWords'
+import { goneWhy } from '../core/moreLike'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, MESH_PICTURES_DIR, type MeshesConfig, type Problem } from '../core/project'
 import type { TimeKey } from '../core/takeTimes'
 import { assertFolderReadable, unread, writeOrRefuse } from './files'
+import type { ImageGenerator } from './images'
+import { drawMeshChange } from './meshChange'
+import { readMeshEdits, saveMeshWords, type WordsChange } from './meshEdits'
 import { STAGE_STEPS, STEP_FILES, type MeshJobs, type MeshRequest, type MeshStep } from './meshJob'
 import {
   boardFile,
@@ -56,6 +64,8 @@ const BEING_MADE = 'Takes are being made for this mesh.'
 const MISSING = 'Something needed to make meshes is missing. See Setup.'
 const NO_PICTURE = 'Choose a picture first'
 const GONE = 'That take is not there any more.'
+const ELSEWHERE = 'Its take is not on this computer, so nothing can be made from it.'
+const SOURCE = 'source.png'
 
 /** A take waiting, being made or failed, with what it is made from. */
 interface Entry extends TakeEntry {
@@ -65,6 +75,11 @@ interface Entry extends TakeEntry {
   seed: number
   /** For a mesh: the picture it is made from, and its words. */
   picture?: { take: number; sha: string; words: string }
+  /** For a picture: the words it is made from, and the game's words they were written over. */
+  words?: string
+  gameWords?: string
+  /** For a picture made from another take. */
+  from?: MeshFrom
   done: Set<MeshStep>
   step: MeshStep | null
   stepStartedAt: number
@@ -93,11 +108,14 @@ export type MeshTakes = ReturnType<typeof createMeshTakes>
  */
 export function createMeshTakes({
   jobs,
+  painter,
   ready,
   now = () => Date.now(),
   seed = () => randomInt(2 ** 31),
 }: {
   jobs: MeshJobs
+  /** Paints a change of part of a picture. */
+  painter: ImageGenerator
   /** Whether this computer has what making a take needs. */
   ready: (projectFile: string) => Promise<boolean>
   now?: () => number
@@ -162,6 +180,9 @@ export function createMeshTakes({
       queued: true,
       job: async (signal, began) => {
         const from = entry.failedStep
+        const takeFolder = takeDir(mesh.id, stage, n)
+        const origin = entry.from
+        const words = entry.words ?? mesh.text
         const request: MeshRequest = {
           id: mesh.id,
           kind: mesh.kind,
@@ -170,7 +191,29 @@ export function createMeshTakes({
           seed: entry.seed,
           ...(from && { from }),
           ...(stage === 'picture'
-            ? { stage, prompt: meshPrompt(mesh.text, mesh.kind) }
+            ? {
+                stage,
+                prompt: meshPrompt(words, mesh.kind),
+                ...(origin?.how === 'like' && {
+                  start: { file: join(folder, SOURCE), strength: LIKE_STRENGTH[origin.closeness] },
+                }),
+                ...(origin?.how === 'change' && {
+                  draw: async (stop?: AbortSignal) => {
+                    const { nothing } = await drawMeshChange(
+                      painter,
+                      {
+                        root,
+                        folder: takeFolder,
+                        instruction: origin.instruction,
+                        ...(origin.area && { area: origin.area }),
+                        seed: entry.seed,
+                      },
+                      stop,
+                    )
+                    entry.from = { ...origin, nothing }
+                  },
+                }),
+              }
             : { stage, picture: join(folder, STEP_FILES.cutout.cutout!) }),
         }
         const result = await jobs.run(request, {
@@ -184,7 +227,8 @@ export function createMeshTakes({
               entry.done.add(progress.step)
               entry.step = null
               // A skeleton is not timed: it has no page yet.
-              if (progress.step !== 'rig' && !jobs.standIn) {
+              // A take made from another takes another time than one made from words.
+              if (progress.step !== 'rig' && !jobs.standIn && !entry.from) {
                 void recordTakeTime(projectFile, `mesh-${progress.step}`, progress.seconds)
               }
             }
@@ -200,8 +244,8 @@ export function createMeshTakes({
         const bytes = async (path: string) => new Uint8Array(await Bun.file(path).bytes())
         const take = {
           n,
-          words: entry.picture?.words ?? mesh.text,
-          gameWords: mesh.text,
+          words: entry.picture?.words ?? words,
+          gameWords: entry.gameWords ?? mesh.text,
           kind: mesh.kind,
           height: mesh.height,
           seed: entry.seed,
@@ -213,8 +257,12 @@ export function createMeshTakes({
             ? await (async () => {
                 const picture: PictureTake = {
                   ...take,
-                  prompt: meshPrompt(mesh.text, mesh.kind),
+                  prompt:
+                    entry.from?.how === 'change'
+                      ? entry.from.instruction
+                      : meshPrompt(words, mesh.kind),
                   models: PICTURE_MODELS,
+                  ...(entry.from && { from: entry.from }),
                   sha: shaOf(await bytes(file!.cutout!)),
                 }
                 return (board: MeshBoard) => void board.pictures.push(picture)
@@ -249,13 +297,13 @@ export function createMeshTakes({
     stage: MeshTakeStage,
     mesh: MeshEntry,
     n: number,
-    picture?: Entry['picture'],
+    of: Pick<Entry, 'picture' | 'words' | 'gameWords' | 'from'> = {},
   ): Entry => ({
     n,
     stage,
     mesh,
     seed: seed(),
-    ...(picture && { picture }),
+    ...of,
     state: 'waiting',
     startedAt: now(),
     message: '',
@@ -274,6 +322,7 @@ export function createMeshTakes({
     board: MeshBoard,
     entries: Entry[],
     figure: (step: string) => number,
+    words: string,
   ): MeshStageView {
     const takes: (PictureTake | MeshTake)[] = stage === 'picture' ? board.pictures : board.meshes
     const { pending, failed } = engines[stage].split(entries, takes)
@@ -291,6 +340,8 @@ export function createMeshTakes({
         n: take.n,
         seen: take.seen,
         ...('refused' in take && take.refused !== undefined && { refused: take.refused }),
+        ...(stage === 'picture' && take.words !== words && { words: take.words }),
+        ...('from' in take && take.from && { from: take.from }),
       })),
       making: pending.length
         ? {
@@ -298,6 +349,7 @@ export function createMeshTakes({
               ? {
                   n: current.n,
                   ...(current.picture && { picture: current.picture.take }),
+                  ...(current.from && { from: current.from }),
                   parts: partStates(stage, current.done, current.step),
                 }
               : null,
@@ -310,6 +362,8 @@ export function createMeshTakes({
         reason: entry.message,
         part: partOfStep(stage, entry.failedStep ?? STAGE_STEPS[stage][0]!),
         parts: partStates(stage, entry.done, null),
+        ...(entry.from && { from: entry.from }),
+        ...(entry.from && !takes.some((take) => take.n === entry.from!.take) && { gone: true }),
       })),
       secondsPerTake: takeSecondsLeft(stage, figure, new Set(), null, 0),
     }
@@ -330,21 +384,26 @@ export function createMeshTakes({
     const { board } = read.board
     const problems: Problem[] = []
     const lock = await lockOf(root, meshes, problems)
+    const wordsProblems: Problem[] = []
+    const edits = await readMeshEdits(root, wordsProblems)
+    const words = meshWords(edits?.[id], mesh.text)
     const figures = await takeFigures(projectFile)
     const figure = (step: string) => figures[`mesh-${step}` as TimeKey].seconds
-    const picture = stageView('picture', board, read.entries, figure)
-    const model = stageView('mesh', board, read.also, figure)
+    const picture = stageView('picture', board, read.entries, figure, words.text)
+    const model = stageView('mesh', board, read.also, figure, words.text)
+    const standing = lock && chosenState(root, meshes, mesh, board, lock[id])
+    const lockWords = lock?.[id]?.picture?.words
+    if (standing?.picture && lockWords !== words.text) standing.picture.words = lockWords
     return {
       id,
       name: meshName(mesh),
       kind: mesh.kind,
       height: mesh.height,
-      words: mesh.text,
+      words,
+      ...(!edits && { wordsProblems }),
       picture,
       mesh: model,
-      chosen: lock
-        ? { ok: true, ...chosenState(root, meshes, mesh, board, lock[id]) }
-        : { ok: false, problems },
+      chosen: standing ? { ok: true, ...standing } : { ok: false, problems },
       // Not asked while takes are being made, which is when the page asks again each second: the
       // answer starts programs.
       ready: Boolean(picture.making || model.making) || (await ready(projectFile)),
@@ -359,7 +418,7 @@ export function createMeshTakes({
     async make(
       projectFile: string,
       id: string,
-      { stage, count }: { stage: MeshTakeStage; count: number },
+      { stage, count, like, change }: MakeMeshTakes,
     ): Promise<MeshAnswer> {
       const at = await open(projectFile, id)
       if (!at?.ok) return at
@@ -376,6 +435,26 @@ export function createMeshTakes({
         }
         picture = { take: chosen.take, sha: chosen.sha, words: chosen.words }
       }
+      let of: Pick<Entry, 'picture' | 'words' | 'gameWords' | 'from'> = { picture }
+      let source: string | undefined
+      if (stage === 'picture') {
+        const wordsProblems: Problem[] = []
+        const edits = await readMeshEdits(root, wordsProblems)
+        if (!edits) return refused(unread('The meshes edits could not be read.', wordsProblems))
+        of = { words: meshWords(edits[id], mesh.text).text }
+        const asked = like ?? change
+        if (asked) {
+          const board = await readBoard(root, id)
+          if ('ok' in board) return board
+          const take = board.pictures.find((t) => t.n === asked.take)
+          source = `${takeDir(id, stage, asked.take)}/${STEP_FILES.concept.concept}`
+          if (!take || !existsSync(resolveInRoot(root, source))) return refused(ELSEWHERE)
+          // A change keeps the picture, so it keeps the words the picture was made from.
+          of = like
+            ? { words: of.words, from: { how: 'like', ...like } }
+            : { words: take.words, gameWords: take.gameWords, from: { how: 'change', ...change! } }
+        }
+      }
       if (underWay(projectFile, id, stage)) return refused(BEING_MADE)
       const taken = (stage === 'picture' ? lock?.[id]?.picture : lock?.[id]?.mesh)?.take
       const reserved = await engines[stage].reserve(
@@ -383,19 +462,19 @@ export function createMeshTakes({
         id,
         access(root, id, stage, taken),
         count,
-        (n) => newEntry(stage, mesh, n, picture),
+        (n) => newEntry(stage, mesh, n, of),
       )
       if (!Array.isArray(reserved)) return reserved
-      if (stage === 'mesh') {
+      if (stage === 'mesh' || source) {
         try {
           for (const entry of reserved) {
-            // Copied now, so choosing another picture meanwhile does not change what it is made from.
-            const cutout = resolveInRoot(
+            // Copied now, so choosing or dropping meanwhile does not change what it is made from.
+            const to = resolveInRoot(
               root,
-              `${takeDir(id, stage, entry.n)}/${STEP_FILES.cutout.cutout}`,
+              `${takeDir(id, stage, entry.n)}/${source ? SOURCE : STEP_FILES.cutout.cutout}`,
             )
-            await mkdir(dirname(cutout), { recursive: true })
-            await copyFile(resolveInRoot(root, chosenPictureFile(id)), cutout)
+            await mkdir(dirname(to), { recursive: true })
+            await copyFile(resolveInRoot(root, source ?? chosenPictureFile(id)), to)
           }
         } catch (error) {
           // No job has begun: nothing may be left waiting for one, or on disk.
@@ -421,6 +500,14 @@ export function createMeshTakes({
       if (!at?.ok) return at
       if (!(await ready(projectFile))) return refused(MISSING)
       if (underWay(projectFile, id, stage)) return refused(BEING_MADE)
+      const from = engines[stage].entriesOf(projectFile, id).find((e) => e.n === n)?.from
+      if (from) {
+        const board = await readBoard(at.root, id)
+        if ('ok' in board) return board
+        if (!board.pictures.some((take) => take.n === from.take)) {
+          return refused(goneWhy(from.take))
+        }
+      }
       const entry = engines[stage].retry(projectFile, id, n, '')
       if (!entry) return refused(GONE)
       const steps = STAGE_STEPS[stage]
@@ -428,6 +515,13 @@ export function createMeshTakes({
       entry.step = null
       run(projectFile, at.root, entry)
       return { ok: true }
+    },
+
+    /** Saves the person's words for a mesh, or keeps them over the game's new ones. */
+    async words(projectFile: string, id: string, change: WordsChange): Promise<MeshAnswer> {
+      const at = await open(projectFile, id)
+      if (!at?.ok) return at
+      return saveMeshWords(at.root, id, at.mesh.text, change)
     },
 
     /** Cancels takes waiting or being made; the takes already made stay. */
@@ -524,7 +618,7 @@ export function createMeshTakes({
         const take = board.pictures.find((t) => t.n === n)
         const bytes = take && (await bytesOf(STEP_FILES.cutout.cutout!, take.sha))
         if (!take || !bytes) return refused(GONE)
-        const { height: _h, seen: _s, at: _a, n: _n, ...made } = take
+        const { height: _h, seen: _s, at: _a, n: _n, from: _f, ...made } = take
         return writeMeshRecords({
           root,
           projectFile,

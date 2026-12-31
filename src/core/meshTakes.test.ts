@@ -88,3 +88,27 @@ describe('MakeMeshTakesBody', () => {
     expect(MakeMeshTakesBody.safeParse({ stage: 'mesh', count: 5 }).success).toBe(false)
   })
 })
+
+describe('a request for takes made from a take', () => {
+  const like = { take: 3, closeness: 'similar' }
+  const change = { take: 3, instruction: 'Make the lock dark iron' }
+  const area = { x: 0.4, y: 0.4, width: 0.1, height: 0.1 }
+
+  it('takes one way of one picture take', () => {
+    expect(MakeMeshTakesBody.safeParse({ stage: 'picture', count: 4, like }).success).toBe(true)
+    expect(
+      MakeMeshTakesBody.safeParse({ stage: 'picture', count: 4, change: { ...change, area } })
+        .success,
+    ).toBe(true)
+  })
+
+  it('refuses both ways, a mesh made from a take and words that say nothing', () => {
+    for (const body of [
+      { stage: 'picture', count: 1, like, change },
+      { stage: 'mesh', count: 1, like },
+      { stage: 'picture', count: 1, change: { take: 3, instruction: '  ' } },
+    ]) {
+      expect(MakeMeshTakesBody.safeParse(body).success).toBe(false)
+    }
+  })
+})

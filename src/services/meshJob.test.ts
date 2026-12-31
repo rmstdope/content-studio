@@ -338,3 +338,53 @@ describe('the stand-in mesh jobs', () => {
     })
   })
 })
+
+describe('a picture made from another', () => {
+  it('gives the program the picture to start from and how much of it stays', async () => {
+    const folder = tempDir()
+    const { jobs } = standIn()
+    await run(jobs, {
+      ...picture(folder),
+      stage: 'picture',
+      start: { file: '/takes/source.png', strength: 0.5 },
+    } as MeshRequest)
+    expect(asked(folder)[0]).toMatchObject({ 'start-from': '/takes/source.png', strength: '0.5' })
+    expect(asked(folder)[1]).not.toHaveProperty('start-from', 'x')
+  })
+
+  it('draws the picture itself in place of the picture model, then cuts it out', async () => {
+    const folder = tempDir()
+    const { jobs, freed } = standIn()
+    const drawn: string[] = []
+    const { result, done } = await run(jobs, {
+      ...picture(folder),
+      stage: 'picture',
+      draw: async () => {
+        drawn.push('drawn')
+        writeFileSync(join(folder, 'work/concept.png'), 'drawn')
+      },
+    } as MeshRequest)
+    expect(result.status).toBe('done')
+    expect(drawn).toEqual(['drawn'])
+    expect(freed).toEqual(['freed'])
+    expect(done).toEqual(['concept', 'cutout'])
+    expect(asked(folder).map((a) => a.only)).toEqual(['cutout'])
+    expect(readFileSync(join(folder, 'work/concept.png'), 'utf8')).toBe('drawn')
+  })
+
+  it('fails at the picture step when drawing throws', async () => {
+    const { jobs } = standIn()
+    const { result } = await run(jobs, {
+      ...picture(tempDir()),
+      stage: 'picture',
+      draw: async () => {
+        throw new Error('It ran out of memory.')
+      },
+    } as MeshRequest)
+    expect(result).toMatchObject({
+      status: 'failed',
+      step: 'concept',
+      reason: 'It ran out of memory.',
+    })
+  })
+})

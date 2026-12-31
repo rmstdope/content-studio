@@ -75,6 +75,8 @@ export interface ServerOptions {
   effects?: EffectGenerator
   /** The mesh jobs; left out, none. */
   meshes?: MeshJobs
+  /** What paints a change of part of a mesh's picture; left out, the image generator. */
+  meshPainter?: ImageGenerator
   /** Whether this computer has what making meshes needs; left out, it does not. */
   meshesReady?: (projectFile: string) => Promise<boolean>
   /** Where the models' weights are looked for; a folder left out holds none. */

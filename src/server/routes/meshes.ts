@@ -3,6 +3,7 @@ import {
   MakeMeshTakesBody,
   MeshStageBody,
   MeshTakeBody,
+  MeshWordsBody,
   MESH_STAGES,
 } from '../../core/meshTakes'
 import { readMeshesList } from '../../services/meshList'
@@ -53,6 +54,7 @@ export function meshesRoutes(c: RouteContext) {
         return Response.json(view, { status: 'ok' in view ? 409 : 200 })
       }),
     },
+    '/api/meshes/:id/words': change(MeshWordsBody, meshTakes.words),
     '/api/meshes/:id/make': change(MakeMeshTakesBody, meshTakes.make),
     '/api/meshes/:id/retry': change(MeshTakeBody, meshTakes.retry),
     '/api/meshes/:id/cancel': change(CancelMeshTakesBody, meshTakes.cancel),
