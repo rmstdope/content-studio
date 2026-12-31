@@ -227,7 +227,7 @@ export function setupChecks(facts: SetupFacts): SetupCheck[] {
     // The PC never gets the Stable Audio music models, so it has no row for them.
     ...(pc ? [] : [stableAudio(facts)]),
     pc && facts.images ? pcImageModels(facts, facts.images, pc.cards) : imageModels(facts),
-    pc ? pcEffectModels(facts) : effectModels(facts),
+    pc ? pcEffectModels(facts, pc.cards) : effectModels(facts),
     elevenlabsKey(facts),
     elevenlabs(facts),
   ]
@@ -260,10 +260,9 @@ function card(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
   const none = 'No NVIDIA card was found.'
   const checks = facts.transcriber !== 'none'
   const images = Boolean(facts.images)
-  if (!checks && !images) return { ...base, state: 'off', detail: none }
-  const needs = images
-    ? 'Images and the checks of takes need one.'
-    : 'The check of what each take says needs one.'
+  const open = facts.effects.model === 'open-1'
+  if (!checks && !images && !open) return { ...base, state: 'off', detail: none }
+  const needs = cardNeeds(images, open, checks)
   return {
     ...base,
     state: 'problem',
@@ -276,6 +275,20 @@ function card(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
       note: 'Then press Check again.',
     },
   }
+}
+
+/** What needs a PC's card, in a sentence: only what the studio runs on one and the project uses. */
+function cardNeeds(images: boolean, open: boolean, checks: boolean): string {
+  if (!open) {
+    return images
+      ? 'Images and the checks of takes need one.'
+      : 'The check of what each take says needs one.'
+  }
+  const effects = `${effectModel('open-1').name}'s sound effects`
+  if (images) return `Images, ${effects} and the checks of takes need one.`
+  return checks
+    ? `${effects} and the check of what each take says need one.`
+    : `${effects} need one.`
 }
 
 /** The Whisper row of a Linux PC that checks its takes: the card, then the model, then uv. */
@@ -395,15 +408,34 @@ function pcMusic(facts: SetupFacts): SetupCheck {
   return NOT_YET.music
 }
 
-/** The sound-effect row of a Linux PC: judged by Small SFX, which runs there; Open 1.0 does not yet. */
-function pcEffectModels(facts: SetupFacts): SetupCheck {
+/**
+ * The sound-effect row of a Linux PC: with a card, as on a Mac. Without one, Open 1.0 waits for
+ * it, and the row is Small SFX's, grey when the project's model is Open 1.0.
+ */
+function pcEffectModels(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
+  const effects = { ...facts.effects, computer: 'linux' as const }
+  // Without uv neither model can run, card or not.
+  if (cards.length || !facts.effects.uv) {
+    return withMatcher(effectModelsRow(effects, EFFECT_FAMILY), facts)
+  }
   const small = effectModel('small-sfx')
-  const effects = { ...facts.effects, model: small.id }
-  const check = effectModelsRow({ ...effects, computer: 'linux' }, { models: [small] })
-  const inPlace = check.state === 'ok' ? `${small.name} is in place.` : check.detail
-  const waits = `${effectModel('open-1').name} can't make effects on this computer yet.`
-  const row = { ...check, detail: inPlace ? `${inPlace} ${waits}` : waits }
-  return withMatcher(row, facts)
+  const own = facts.effects.model === small.id
+  const check = effectModelsRow(
+    { ...effects, model: small.id, ...(!own && { standIn: true as const }) },
+    { models: [small] },
+  )
+  const { download } = facts.effects.models[small.id]
+  const optional = facts.effects.listed ? '' : "Optional: for the game's sound effects. "
+  const found =
+    check.state === 'ok'
+      ? `${small.name} is in place.`
+      : download === 'absent'
+        ? `${optional}${small.name} is not on this computer.`
+        : check.detail
+  const waits = `${effectModel('open-1').name} needs the NVIDIA card, above.`
+  const waiting =
+    facts.effects.model === 'open-1' ? { state: 'off' as const, label: 'Not set up' } : {}
+  return withMatcher({ ...check, ...waiting, detail: found ? `${found} ${waits}` : waits }, facts)
 }
 
 function ffmpeg(facts: SetupFacts): SetupCheck {
@@ -1030,6 +1062,8 @@ const EFFECT_FAMILY: EffectFamily = { models: EFFECT_MODEL_IDS.map(effectModel) 
 interface EffectFamilyFacts {
   /** The computer, where it changes how uv is installed. */
   computer?: 'linux'
+  /** The row's one model stands in for the project's: it is not called the project's, nor optional. */
+  standIn?: true
   uv: boolean
   listed: boolean
   model: string
@@ -1181,9 +1215,10 @@ export function effectModelsRow(facts: EffectFamilyFacts, family: EffectFamily):
       ? ` ${listed(inPlace)} ${isAre(inPlace.length)} in place: an effect's takes can use ${inPlace.length > 1 ? 'them' : 'it'} meanwhile.`
       : ` ${listed(inPlace)} ${isAre(inPlace.length)} in place.`
   }
-  const lead = (id: string) => (single && id !== model && gameListsEffects ? 'Optional: ' : '')
+  const lead = (id: string) =>
+    single && id !== model && gameListsEffects && !facts.standIn ? 'Optional: ' : ''
   const downloadSentence = (m: EffectFamilyModel) => {
-    const main = m.id === model
+    const main = m.id === model && !facts.standIn
     if (models[m.id]!.download === 'absent') {
       return main
         ? `The project's sound-effects model, ${m.name}, is not on this computer.`
@@ -1201,7 +1236,7 @@ export function effectModelsRow(facts: EffectFamilyFacts, family: EffectFamily):
     const failure = models[m.id]!.failure!
     const on = failure.effect ? ` on ${failure.effect.title}` : ''
     const head =
-      m.id === model
+      m.id === model && !facts.standIn
         ? `The last effect with ${m.name}, the project's sound-effects model, failed${on}.`
         : `${lead(m.id) ? 'Optional: the' : 'The'} last effect with ${m.name} failed${on}.`
     return {

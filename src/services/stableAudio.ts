@@ -20,6 +20,9 @@ import { withStartingSound } from './startingSound'
 /** The worker script, run with uv (which installs stable-audio-tools the first time). */
 export const STABLE_AUDIO_WORKER = join(import.meta.dir, '../../worker/stable_audio.py')
 
+/** The same worker on a Linux PC's NVIDIA card, with the libraries a card needs. */
+export const PC_STABLE_AUDIO_WORKER = join(import.meta.dir, '../../worker/stable_audio_cuda.py')
+
 /**
  * The folders of a model that are not in `dir`, the models' own folder, one named folder per
  * model. The studio never reads a token or a licence answer from anywhere. All, with no `dir`.
@@ -73,24 +76,31 @@ export function createStableAudioWorker({
   dir,
   machine = { which: (c) => Bun.which(c) !== null, platform: process.platform, arch: process.arch },
   ready = (model) => stableAudioReady(machine, dir, model),
+  name = 'The music generator',
+  needs = 'uv and Apple silicon',
+  killedAdvice = 'Close other music jobs, then Try again.',
 }: {
   command?: string[]
   timeoutMs?: number
   dir?: string
   machine?: Machine
   ready?: (model: MusicModelId) => MusicReady
+  /** What the worker is called in what it says went wrong. */
+  name?: string
+  /** What the worker needs, as said when it cannot start. */
+  needs?: string
+  /** What to do when the computer stopped the worker. */
+  killedAdvice?: string
 } = {}): MusicGenerator {
   const worker = createLineWorker({
-    name: 'The music generator',
+    name,
     command,
     timeoutMs,
     // The Stable Audio models come from their folders; only the public t5-base text encoder both
     // load is fetched on the first take, with no token (the studio gives the worker none).
     env: { HF_HUB_DISABLE_TELEMETRY: '1' },
-    couldNotStart: (why) =>
-      `The music generator could not start (${why}). It needs uv and Apple silicon.`,
-    killed:
-      'The music generator was stopped by the computer, most likely because it ran out of memory. Close other music jobs, then Try again.',
+    couldNotStart: (why) => `${name} could not start (${why}). It needs ${needs}.`,
+    killed: `${name} was stopped by the computer, most likely because it ran out of memory. ${killedAdvice}`,
   })
   const send = modelRequests(worker)
   return {

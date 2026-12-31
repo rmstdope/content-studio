@@ -81,7 +81,7 @@ export async function modelsView(
   installed: (model: MusicModelId) => boolean | Promise<boolean> = () => true,
   images: Pick<ImageGenerator, 'installed' | 'download' | 'runs'> = { installed: () => true },
   health: Pick<ImageHealthStore, 'read'> = createImageHealth(),
-  effects: Pick<EffectGenerator, 'download'> = { download: () => 'absent' },
+  effects: Pick<EffectGenerator, 'download' | 'about'> = { download: () => 'absent' },
   effectHealth: Pick<EffectHealthStore, 'read'> = createEffectHealth(),
 ): Promise<ModelsView> {
   const opened = await openProject(projectFile)
@@ -190,7 +190,7 @@ async function imageStates(
 /** Each effect model's download, and whether its last effect failed. */
 async function effectStates(
   projectFile: string,
-  effects: Pick<EffectGenerator, 'download'>,
+  effects: Pick<EffectGenerator, 'download' | 'about'>,
   health: Pick<EffectHealthStore, 'read'>,
 ): Promise<Record<EffectModelId, EffectModelState>> {
   const failures = await health.read(projectFile)
@@ -198,7 +198,11 @@ async function effectStates(
     await Promise.all(
       EFFECT_MODEL_IDS.map(async (id) => [
         id,
-        { download: await effects.download(id), failed: Boolean(failures[id]) },
+        {
+          download: await effects.download(id),
+          failed: Boolean(failures[id]),
+          ...(await effects.about?.(id)),
+        },
       ]),
     ),
   ) as Record<EffectModelId, EffectModelState>

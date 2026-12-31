@@ -533,12 +533,17 @@ export function createTakeEngine<E extends TakeEntry, B extends TakeBoard>({
     },
 
     /** Stops every take of the project, whichever id; how many. */
-    stopIn(projectFile: string, onStopped?: (id: string, entry: E) => void): number {
+    stopIn(
+      projectFile: string,
+      onStopped?: (id: string, entry: E) => void,
+      /** Stops only the takes this answers true for. */
+      only: (entry: E) => boolean = () => true,
+    ): number {
       const prefix = `${projectFile}\0`
       let stopped = 0
       for (const [key, entries] of active) {
         if (!key.startsWith(prefix)) continue
-        for (const entry of [...entries.values()]) {
+        for (const entry of [...entries.values()].filter(only)) {
           if (stopEntry(entries, entry, (e) => onStopped?.(key.slice(prefix.length), e))) stopped++
         }
       }

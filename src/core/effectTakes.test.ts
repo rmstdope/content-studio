@@ -231,6 +231,15 @@ describe('words for making takes', () => {
     expect(
       effectTimeLeft({ state: 'waiting', elapsed: 0, expected: 100, chip: { using: null } }),
     ).toBe('waiting for the graphics chip')
+    // A PC names no chip: "waiting", with what is made first under it.
+    expect(
+      effectTimeLeft({
+        state: 'waiting',
+        elapsed: 0,
+        expected: 30,
+        chip: { using: 'music', unnamed: true },
+      }),
+    ).toBe('waiting')
     expect(effectChipLine('music')).toBe('Music is being made first.')
     expect(effectChipLine('image')).toBe('An image is being made first.')
     expect(effectChipLine('effect')).toBe('Another effect is being made first.')

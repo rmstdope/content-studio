@@ -533,6 +533,19 @@ describe('the Sound effects row of the Models panel', () => {
     expect(page.container.querySelector('.warnline')!.textContent).toBe('not on this computer')
   })
 
+  it('says a model needs the NVIDIA card, in amber beside the menu, and it cannot be picked', () => {
+    const noCard = { ...whole, onCard: true, noCard: true, seconds: 30 } as const
+    const page = render(
+      answer(null, null, effects('open-1', { 'small-sfx': whole, 'open-1': noCard })),
+    )
+    const open = [...menuOf(page.container).options][1]!
+    expect(open.textContent).toBe(
+      'Stable Audio Open 1.0 — about 30 s a take — needs the NVIDIA card',
+    )
+    expect(open.disabled).toBe(true)
+    expect(page.container.querySelector('.warnline')!.textContent).toBe('needs the NVIDIA card')
+  })
+
   it('marks a model whose last effect failed, which can be picked', () => {
     const failed = { download: 'whole', failed: true } as const
     const page = render(

@@ -1358,20 +1358,76 @@ describe('setupChecks on a Linux PC', () => {
     expect(byId({ ...pc, music: eleven }).music!.detail).toContain('ElevenLabs')
   })
 
-  it('judges sound effects by Small SFX, and says Open 1.0 waits', () => {
-    const effects = effectFacts({ model: 'open-1', open: { download: 'absent' } })
-    expect(byId({ ...pc, effects }).effectModels).toMatchObject({
+  it('judges sound effects as a Mac does, by the project’s own model', () => {
+    expect(byId({ ...pc, effects: effectFacts({ model: 'open-1' }) }).effectModels).toMatchObject({
       state: 'ok',
       detail:
-        "Stable Audio 3 Small SFX is in place. Stable Audio Open 1.0 can't make effects on this computer yet.",
+        'Stable Audio 3 Small SFX and Stable Audio Open 1.0 are fully downloaded on this computer; a model loads on its first effect.',
     })
-    const none = effectFacts({ small: { download: 'absent' } })
-    const row = byId({ ...pc, effects: none }).effectModels!
+    const absent = effectFacts({ model: 'open-1', open: { download: 'absent' } })
+    const row = byId({ ...pc, effects: absent }).effectModels!
     expect(row.state).toBe('problem')
     expect(row.detail).toBe(
-      "Sound effects can't be made: Stable Audio 3 Small SFX is not on this computer. Stable Audio Open 1.0 can't make effects on this computer yet.",
+      "The project's sound-effects model, Stable Audio Open 1.0, is not on this computer. Stable Audio 3 Small SFX is in place: an effect's takes can use it meanwhile.",
     )
+    expect(row.steps!.list).toHaveLength(3)
+  })
+
+  it('leaves Open 1.0 without a card as not set up, saying why', () => {
+    const open = effectFacts({ model: 'open-1' })
+    expect(byId({ ...noCard, effects: open }).effectModels).toMatchObject({
+      state: 'off',
+      label: 'Not set up',
+      detail:
+        'Stable Audio 3 Small SFX is in place. Stable Audio Open 1.0 needs the NVIDIA card, above.',
+    })
+    const none = effectFacts({ model: 'open-1', small: { download: 'absent' } })
+    const row = byId({ ...noCard, effects: none }).effectModels!
+    expect(row).toMatchObject({
+      state: 'off',
+      label: 'Not set up',
+      detail:
+        'Stable Audio 3 Small SFX is not on this computer. Stable Audio Open 1.0 needs the NVIDIA card, above.',
+    })
+    expect(JSON.stringify(row.steps)).toContain('stable-audio-3-small-sfx')
     expect(JSON.stringify(row.steps)).not.toContain('stable-audio-open')
+  })
+
+  it('does not call Small SFX the project’s model when it is only standing in', () => {
+    const effects = effectFacts({
+      model: 'open-1',
+      small: { failure: { error: 'x', effect: null } },
+    })
+    const row = byId({ ...noCard, effects }).effectModels!
+    expect(row.failures![0]!.sentence).toBe('The last effect with Stable Audio 3 Small SFX failed.')
+    const partly = effectFacts({ model: 'open-1', small: { download: 'partial' } })
+    expect(byId({ ...noCard, effects: partly }).effectModels!.detail).toBe(
+      "Sound effects can't be made: Stable Audio 3 Small SFX's download is incomplete. Stable Audio Open 1.0 needs the NVIDIA card, above.",
+    )
+  })
+
+  it('judges a project on Small SFX by Small SFX when there is no card', () => {
+    expect(byId({ ...noCard, effects: effectFacts({}) }).effectModels).toMatchObject({
+      state: 'ok',
+      detail:
+        'Stable Audio 3 Small SFX is in place. Stable Audio Open 1.0 needs the NVIDIA card, above.',
+    })
+    const none = effectFacts({ small: { download: 'absent' } })
+    expect(byId({ ...noCard, effects: none }).effectModels!.state).toBe('problem')
+  })
+
+  it('names Open 1.0’s sound effects as needing the card when they are the project’s', () => {
+    const effects = effectFacts({ model: 'open-1' })
+    expect(byId({ ...noCard, effects }).card!.detail).toBe(
+      "No NVIDIA card was found. Images, Stable Audio Open 1.0's sound effects and the checks of takes need one.",
+    )
+    expect(byId({ ...noCard, effects, images: null }).card!.detail).toBe(
+      "No NVIDIA card was found. Stable Audio Open 1.0's sound effects and the check of what each take says need one.",
+    )
+    expect(byId({ ...noCard, effects, images: null, transcriber: 'none' }).card).toMatchObject({
+      state: 'problem',
+      detail: "No NVIDIA card was found. Stable Audio Open 1.0's sound effects need one.",
+    })
   })
 
   it('makes one thing to fix of no card, with its two steps', () => {

@@ -2420,6 +2420,26 @@ GPU treat it as the music's. `createEffectGenerator` sends each request, readine
 download check to its model's generator. Open 1.0's download is whole or absent, since a folder
 can't be told whole from half (`effectDownload`).
 
+**Stable Audio Open 1.0 on a Linux PC with an NVIDIA card (as-qbbd.3).** The PC's effects are made by
+a Stable Audio worker of their own, `createPcOpenEffects` (`services/pcEffects.ts`) over
+`worker/stable_audio_cuda.py`, which is `stable_audio.py` with the device `cuda`, on the card with
+the most free memory, never on the processor in its place; the music's worker stays the Mac's. It has
+its own uv header, since `stable-audio-tools` pins torch 2.7.1, whose wheels on PyPI (CUDA 12.6) have
+nothing for an RTX 50 card: torch, torchaudio and torchvision come from PyTorch's CUDA 12.8 index.
+After any error the worker answers with the error's type and ends, so the card gets its memory back,
+and an image take closes it too (`onGpuFree`). The card is never remembered: it is asked for on each
+view, press and take (`about()`, `ready()`). With none, the model's entry says "needs the NVIDIA
+card", new takes start on Small SFX with a line saying why, and Make all and "More like this…" do
+the same; only when Small SFX cannot run either is there a red box. A take whose card is out of
+memory says so, and one whose card is gone says that and stops every waiting Open 1.0 take of every
+effect (`CardError`, as image takes do); neither is recorded against the model. Any other failure
+says the plain sentence on the take, and the tool's last line goes to the health file. A waiting take
+says "waiting", not "waiting for the graphics chip" (`chip.unnamed`). Setup judges the row as on a
+Mac, by the project's model; with no card it is Small SFX's row plus "Stable Audio Open 1.0 needs
+the NVIDIA card, above.", grey "Not set up" when the project's model is Open 1.0, and the NVIDIA
+card row names these sound effects as needing it. A take's time on a PC is `PC_OPEN_SECONDS` (30 s),
+an estimate: the worker has not been run on an NVIDIA card (as-wr82).
+
 **One GPU, and what is using it** (`services/gpu.ts`): music takes on this computer, image takes,
 Whisper's checks and Open 1.0 effect takes all run on the one GPU queue, one at a time. `holdGpu`
 names the use while a job runs (`gpuInUse()`: music, image, effect, recording), so the first waiting
@@ -3293,8 +3313,7 @@ Images' and scenes' routes are described with them:
   ffmpeg, uv for Whisper (off when `generate.transcriber` is `none`; a problem off Apple silicon
   and Linux). A Linux PC (as-qbbd.4) has a first row for its NVIDIA card (`services/nvidia.ts`:
   what `nvidia-smi` reports), needed for Whisper; the Ubuntu commands for ffmpeg and uv in place
-  of brew; music grey "Not yet" and not counted; the image models row as §8.7 says for a PC; and sound effects judged by Small SFX,
-  since Stable Audio Open 1.0 does not run there yet,
+  of brew; music grey "Not yet" and not counted; the image models row as §8.7 says for a PC; and the sound-effect models row as §8.8 says for a PC,
   the Fish key in the environment or the env file (read on every check, as `env` above says), whether
   Fish answers (the server's credit
   lookup, only with a key), Requests at once (`generate.parallel` against the Fish account's limit

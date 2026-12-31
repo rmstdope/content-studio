@@ -84,8 +84,9 @@ export function likeModel<M extends string>(
 export type Passed = 'cant' | 'absent' | 'long'
 
 /** The line saying the choices opened on another model than the one that made the take. */
-export function switchedLine(made: string, to: string, why: Passed): string {
+export function switchedLine(made: string, to: string, why: Passed | 'card'): string {
   const reason = {
+    card: 'needs the NVIDIA card',
     cant: 'can’t start from a take',
     absent: 'isn’t on this computer',
     long: 'can’t make a track this long',

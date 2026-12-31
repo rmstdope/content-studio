@@ -2,8 +2,7 @@ import { changedAdviceText, lengthsText, type Change } from './whatChanged'
 import type { Chosen } from './lockRead'
 import { z } from 'zod'
 import { FadesSchema, hasFades, type Fades } from './fades'
-import { EFFECT_MODEL_IDS, type EffectModelId } from './effectModels'
-import type { ImageDownload } from './imageModels'
+import { EFFECT_MODEL_IDS, type EffectModelId, type EffectModelState } from './effectModels'
 import { CLOSENESS, LikeSchema, type LikeView } from './moreLike'
 import { TrimSchema } from './musicTrim'
 import { LevelSchema } from './effectLevel'
@@ -385,7 +384,11 @@ export interface EffectMakingView {
    * Set on the first waiting take of the effect that waits for the graphics chip, with what is
    * using the chip now; absent on the takes behind it, which say "waiting".
    */
-  chip?: { using: GpuUse | null }
+  chip?: {
+    using: GpuUse | null
+    /** A Linux PC: the take says "waiting", naming no chip. */
+    unnamed?: true
+  }
   like?: LikeView
 }
 
@@ -393,6 +396,8 @@ export interface EffectMakingView {
 export interface EffectFailedView {
   n: number
   message: string
+  /** Its model needs the NVIDIA card and none is found, so it cannot be tried again. */
+  needsCard?: true
   like?: LikeView
 }
 
@@ -407,8 +412,8 @@ export interface EffectModelsView {
   uv: boolean
   /** Whether the matching model is here, so Small SFX makes more takes than are shown and puts them in order. */
   matching?: boolean
-  /** Each model: how much of it is on this computer, and whether its last effect failed. */
-  models: { id: EffectModelId; download: ImageDownload; failed: boolean }[]
+  /** Each model: its download, whether its last effect failed, and what this computer says of it. */
+  models: ({ id: EffectModelId } & EffectModelState)[]
 }
 
 /** An effect's takes as its page shows them. */
@@ -455,7 +460,9 @@ export function waitOf(seconds: number): string {
 export function effectTimeLeft(
   making: Pick<EffectMakingView, 'state' | 'elapsed' | 'expected' | 'chip'>,
 ): string {
-  if (making.state === 'waiting') return making.chip ? 'waiting for the graphics chip' : 'waiting'
+  if (making.state === 'waiting') {
+    return making.chip && !making.chip.unnamed ? 'waiting for the graphics chip' : 'waiting'
+  }
   const left = Math.max(1, Math.floor(making.expected - making.elapsed))
   return `making · about ${waitOf(left)} left`
 }

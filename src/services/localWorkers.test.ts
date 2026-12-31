@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LOCAL_MODELS } from '../core/localModels'
 import { MUSIC_WORKER } from './music'
-import { STABLE_AUDIO_WORKER } from './stableAudio'
+import { PC_STABLE_AUDIO_WORKER, STABLE_AUDIO_WORKER } from './stableAudio'
 import { CHECK_WORKER, PC_CHECK_WORKER } from './takeChecker'
 import { EFFECTS_WORKER } from './effects'
 import { MATCH_WORKER } from './effectMatcher'
@@ -84,6 +84,25 @@ describe("a Linux PC's checking worker", () => {
   it('writes its answer under no repetition penalty, as the Mac’s model does', () => {
     const log = run(PC_CHECK_WORKER, { image: 'x.png', prompt: 'well?' })
     expect(log.filter((entry) => entry.penalty !== undefined)).toEqual([{ penalty: 1 }])
+  })
+})
+
+describe("a Linux PC's Stable Audio worker", () => {
+  const request = { brief: 'a', seconds: 1, seed: 1, out: 'take.wav' }
+
+  it('makes a take on the card, and a Mac on its own chip', () => {
+    const devices = (worker: string) =>
+      run(worker, request).filter((entry) => entry.device !== undefined)
+    expect(devices(PC_STABLE_AUDIO_WORKER)).toEqual([{ device: 'cuda' }])
+    expect(devices(STABLE_AUDIO_WORKER)).toEqual([{ device: 'mps' }])
+  })
+
+  it('names the error and says it is going, so the card gets its memory back', () => {
+    const answers: Record<string, unknown>[] = []
+    run(PC_STABLE_AUDIO_WORKER, request, answers, { FAIL_LOAD: '1' })
+    expect(answers).toEqual([
+      { id: '1', error: 'RuntimeError: the model could not be loaded', restart: true },
+    ])
   })
 })
 

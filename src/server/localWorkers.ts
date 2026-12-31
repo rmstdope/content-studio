@@ -13,6 +13,7 @@ import { createFakeEffects } from '../services/effectsFake'
 import { elevenLabsApiKey } from '../services/env'
 import { onGpu, onGpuFree } from '../services/gpu'
 import { createMfluxGenerator } from '../services/images'
+import { createPcOpenEffects } from '../services/pcEffects'
 import { createPcImageGenerator } from '../services/pcImages'
 import { createFakeImages } from '../services/imagesFake'
 import { thisComputersFolders, type ModelFolders } from '../services/modelFolders'
@@ -34,16 +35,31 @@ import { openProject } from '../services/workspace'
 import type { ServerOptions } from './index'
 
 /**
- * The process's one sound effects generator, kept across `--dev` reloads like the music workers:
- * Small SFX's worker and Open 1.0 on the music's Stable Audio worker (`music`), each started with
- * its first effect and ended with the studio.
+ * The process's one sound effects generator of each kind of computer, kept across `--dev` reloads
+ * like the music workers: Small SFX's worker, and Open 1.0 on the music's Stable Audio worker
+ * (`music`) on a Mac, on a worker of its own on a Linux PC's card, which an image take frees. Each
+ * starts with its first effect and ends with the studio.
  */
-function sharedEffects(music: MusicGenerator, hubDir: string): EffectGenerator {
-  const state = globalThis as { contentStudioEffects?: EffectGenerator }
-  return (state.contentStudioEffects ??= createEffectGenerator({
-    'small-sfx': createEffectsWorker({ hubDir }),
-    'open-1': createOpenEffects(music),
-  }))
+function sharedEffects(
+  music: MusicGenerator,
+  folders: ReturnType<typeof thisComputersFolders>,
+  pc: boolean,
+): EffectGenerator {
+  const state = globalThis as {
+    contentStudioEffects?: Partial<Record<'mac' | 'pc', EffectGenerator>>
+  }
+  const generators = (state.contentStudioEffects ??= {})
+  const kind = pc ? 'pc' : 'mac'
+  let shared = generators[kind]
+  if (!shared) {
+    const open = pc ? createPcOpenEffects({ dir: folders.stableAudio }) : createOpenEffects(music)
+    if (pc) onGpuFree(() => open.close())
+    shared = generators[kind] = createEffectGenerator({
+      'small-sfx': createEffectsWorker({ hubDir: folders.hub }),
+      'open-1': open,
+    })
+  }
+  return shared
 }
 
 /**
@@ -117,7 +133,7 @@ export function localWorkers(
     lineChecking: pc ? createLineChecking(() => readCards()) : undefined,
     voicePrinter: sharedVoice(),
     music,
-    effects: fakeEffects ? createFakeEffects() : sharedEffects(music, folders.hub),
+    effects: fakeEffects ? createFakeEffects() : sharedEffects(music, folders, pc),
     images: fakeImages
       ? createFakeImages()
       : (pc ? createPcImageGenerator : createMfluxGenerator)({ hubDir: folders.hub }),

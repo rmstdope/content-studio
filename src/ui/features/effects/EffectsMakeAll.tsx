@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { EffectsSummary } from '../../../core/effects'
 import {
   defaultEffectModel,
+  effectSwitchReason,
   type EffectModelId,
   type EffectModelState,
 } from '../../../core/effectModels'
@@ -126,13 +127,7 @@ export function EffectsMakeAll({ effects }: { effects: EffectsSummary }) {
       )
     }
     const perEffect = makeAllPerEffect(
-      defaultEffectModel(
-        models.projectModel,
-        Object.fromEntries(
-          models.models.map(({ id, download, failed }) => [id, { download, failed }]),
-        ) as Record<EffectModelId, EffectModelState>,
-        models.uv,
-      ),
+      defaultEffectModel(models.projectModel, statesOf(models.models), models.uv),
       models.matching === true,
     )
     return (
@@ -194,6 +189,16 @@ export function EffectsMakeAll({ effects }: { effects: EffectsSummary }) {
   )
 }
 
+/** Each model's state by its id. */
+function statesOf(
+  models: ({ id: EffectModelId } & EffectModelState)[],
+): Record<EffectModelId, EffectModelState> {
+  return Object.fromEntries(models.map(({ id, ...state }) => [id, state])) as Record<
+    EffectModelId,
+    EffectModelState
+  >
+}
+
 /** The question inside the panel: what is made, on which model, for how long, and for whom. */
 function Question({
   plan,
@@ -207,7 +212,7 @@ function Question({
     projectModel: EffectModelId
     uv: boolean
     matching?: boolean
-    models: { id: EffectModelId; download: EffectModelState['download']; failed: boolean }[]
+    models: ({ id: EffectModelId } & EffectModelState)[]
   }
   pending: boolean
   onCancel: () => void
@@ -215,19 +220,10 @@ function Question({
 }) {
   const make = useRef<HTMLButtonElement | null>(null)
   useEffect(() => make.current?.focus(), [])
-  const states = Object.fromEntries(
-    models.models.map(({ id, download, failed }) => [id, { download, failed }]),
-  ) as Record<EffectModelId, EffectModelState>
+  const states = statesOf(models.models)
   const model = defaultEffectModel(models.projectModel, states, models.uv)
   const main = states[models.projectModel]
-  const reason =
-    model === models.projectModel
-      ? null
-      : main.download === 'absent'
-        ? 'absent'
-        : main.download === 'partial'
-          ? 'partial'
-          : 'failed'
+  const reason = model === models.projectModel ? null : effectSwitchReason(main)
   const takes = plan.startable.length * makeAllPerEffect(model, models.matching === true)
   const heading = makeAllHeading(takes, plan.startable.length)
   return (
@@ -238,7 +234,9 @@ function Question({
       {...containerKeys({ onEscape: pending ? undefined : onCancel })}
     >
       <h2 className="section-title">{heading}</h2>
-      <p className="muted">{makeAllModelLine(models.projectModel, model, reason, takes)}</p>
+      <p className="muted">
+        {makeAllModelLine(models.projectModel, model, reason, takes, states[model].seconds)}
+      </p>
       <ul className="confirm-effects">
         {plan.startable.map((row) => (
           <li key={row.id}>{row.name}</li>

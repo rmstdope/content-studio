@@ -19,6 +19,7 @@ import type { EffectGenerator, EffectReady, EffectRequest } from './effects'
 import type { EffectModelId } from '../core/effectModels'
 import type { ImageDownload } from '../core/imageModels'
 import { holdGpu } from './gpu'
+import { CardError, ImageToolError } from './images'
 import type { EffectHealthStore } from './effectHealth'
 import { createSerial, type Serial } from './serial'
 
@@ -1736,5 +1737,143 @@ describe('more takes like one of an effect’s takes (as-lijm)', () => {
       ok: false,
       message: 'The sound of Take 1 is missing, so nothing can be made from it.',
     })
+  })
+})
+
+describe("a Linux PC's card, for Stable Audio Open 1.0", () => {
+  const list = [
+    { id: 'door-creak', text: 'A door', seconds: 1 },
+    { id: 'coins', text: 'Coins', seconds: 1 },
+  ]
+
+  /** The studio on a PC: Open 1.0 on the card, which `card` says is there or not; `fails` is what its take does. */
+  function onPc(options: { fails?: () => Error; card?: boolean } = {}) {
+    const state = { card: options.card ?? true }
+    const inner = fakeGenerator()
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const generator: EffectGenerator = {
+      ...inner.generator,
+      about: async (model) =>
+        model === 'open-1'
+          ? { onCard: true, seconds: 30, ...(!state.card && { noCard: true as const }) }
+          : {},
+      ready: (model) =>
+        model === 'open-1' && !state.card
+          ? { ok: false, message: 'No NVIDIA card was found. Setup says what is missing.' }
+          : { ok: true },
+      async generate(request, signal) {
+        if (request.model !== 'open-1') return inner.generator.generate(request, signal)
+        await gate
+        const error = options.fails?.()
+        if (error) {
+          if (error instanceof CardError && error.kind === 'lost') state.card = false
+          throw error
+        }
+        return inner.generator.generate(request, signal)
+      },
+    }
+    const root = tempRepo({
+      'content-studio.json': projectJson({ effects: { ...effects, model: 'open-1' } }),
+      'tts/effects.json': list,
+    })
+    const file = join(root, 'content-studio.json')
+    const { health, calls } = fakeHealth()
+    const takes = createEffectTakes({
+      generator,
+      health,
+      queue: createSerial(),
+      gpu: createSerial(),
+      hasUv: () => true,
+      newSeed: () => 1,
+    })
+    async function view(id: string) {
+      const read = await takes.view(file, id)
+      if (!read || !('making' in read)) throw new Error('expected a view')
+      return read
+    }
+    async function settled(id: string) {
+      for (let i = 0; i < 200; i++) {
+        const read = await view(id)
+        if (!read.making.length && !(await takes.making(file))[id]) return read
+        await new Promise((resolve) => setTimeout(resolve, 5))
+      }
+      throw new Error('takes never finished')
+    }
+    return { file, takes, view, settled, calls, release: () => release(), state }
+  }
+
+  it('gives the PC’s time, and says "waiting" without naming a chip', async () => {
+    const pc = onPc()
+    await pc.takes.make(pc.file, 'coins', { count: 1 })
+    await pc.takes.make(pc.file, 'door-creak', { count: 2 })
+    const view = await pc.view('door-creak')
+    expect(view.models).toContainEqual(
+      expect.objectContaining({ id: 'open-1', onCard: true, seconds: 30 }),
+    )
+    expect(view.making.map((m) => [m.expected, m.chip?.unnamed])).toEqual([
+      [30, true],
+      [30, undefined],
+    ])
+    expect((await pc.takes.making(pc.file))['door-creak']).toEqual({ takes: 2, left: 60 })
+    pc.release()
+    await pc.settled('door-creak')
+  })
+
+  it('starts takes on Small SFX when no card is found, and refuses Open 1.0', async () => {
+    const pc = onPc({ card: false })
+    const view = await pc.view('coins')
+    expect(view.canMake).toBe(true)
+    expect(view.models).toContainEqual(expect.objectContaining({ id: 'open-1', noCard: true }))
+    expect(await pc.takes.make(pc.file, 'coins', { count: 1, model: 'open-1' })).toEqual({
+      ok: false,
+      message: 'No NVIDIA card was found. Setup says what is missing.',
+    })
+    await pc.takes.make(pc.file, 'coins', { count: 1 })
+    expect((await pc.settled('coins')).takes.map((t) => t.modelId)).toEqual(['small-sfx'])
+  })
+
+  it('keeps a card out of memory to the take, not the model', async () => {
+    let first = true
+    const pc = onPc({
+      fails: () => {
+        const error = first
+          ? new CardError('The NVIDIA card ran out of memory.', 'memory')
+          : (undefined as unknown as Error)
+        first = false
+        return error
+      },
+    })
+    await pc.takes.make(pc.file, 'coins', { count: 2 })
+    pc.release()
+    const view = await pc.settled('coins')
+    expect(view.failed).toEqual([{ n: 1, message: 'The NVIDIA card ran out of memory.' }])
+    expect(view.takes.map((t) => t.n)).toEqual([2])
+    expect(pc.calls).toEqual(['clear open-1'])
+  })
+
+  it('stops the takes waiting for a lost card, on every effect, and keeps Small SFX’s', async () => {
+    const pc = onPc({ fails: () => new CardError('No NVIDIA card was found.', 'lost') })
+    await pc.takes.make(pc.file, 'door-creak', { count: 2 })
+    await pc.takes.make(pc.file, 'coins', { count: 2 })
+    await pc.takes.make(pc.file, 'coins', { count: 1, model: 'small-sfx' })
+    pc.release()
+    const coins = await pc.settled('coins')
+    const door = await pc.settled('door-creak')
+    expect(door.failed).toEqual([{ n: 1, message: 'No NVIDIA card was found.', needsCard: true }])
+    expect(coins.failed).toEqual([])
+    expect(coins.takes.map((t) => t.modelId)).toEqual(['small-sfx'])
+    expect(pc.calls).toEqual(['clear small-sfx'])
+  })
+
+  it('keeps the tool’s last line of another failure for Setup', async () => {
+    const pc = onPc({
+      fails: () => new ImageToolError('The plain sentence.', 'ValueError: bad'),
+    })
+    await pc.takes.make(pc.file, 'coins', { count: 1 })
+    pc.release()
+    const view = await pc.settled('coins')
+    expect(view.failed).toEqual([{ n: 1, message: 'The plain sentence.' }])
+    expect(pc.calls).toEqual(['record open-1 ValueError: bad on coins'])
   })
 })

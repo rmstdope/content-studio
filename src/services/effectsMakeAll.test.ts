@@ -56,6 +56,10 @@ function setup(
     mkdirSync(dirname(out), { recursive: true })
     writeFileSync(out, 'mp3')
   }
+  /** How often a model's download was asked for: once per model says the model was chosen once. */
+  const asked: EffectModelId[] = []
+  const download = generator.download
+  generator.download = (model) => (asked.push(model), download(model))
   const takes = createEffectTakes({
     generator,
     encode,
@@ -73,7 +77,7 @@ function setup(
     }
     throw new Error('takes never finished')
   }
-  return { root, file, takes, requests, release: () => release(), idle }
+  return { asked, root, file, takes, requests, release: () => release(), idle }
 }
 
 describe('makeAll', () => {
@@ -287,5 +291,14 @@ describe('models', () => {
         { id: 'open-1', download: 'partial', failed: false },
       ],
     })
+  })
+})
+
+describe('the model of a press of Make all', () => {
+  it('is chosen once for all of its effects', async () => {
+    const { file, takes, asked } = setup({ hold: true })
+    await takes.makeAll(file, ['door-creak', 'coins', 'thunder'])
+    expect(asked).toEqual(['small-sfx', 'open-1'])
+    await takes.stopAll(file)
   })
 })

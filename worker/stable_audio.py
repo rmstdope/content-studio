@@ -34,6 +34,8 @@ sys.stdout = sys.stderr
 loaded = None
 model = None
 config = None
+# The chip the model runs on: a Mac's, unless stable_audio_cuda.py says a PC's NVIDIA card.
+DEVICE = "mps"
 
 
 def answer(payload: dict) -> None:
@@ -55,14 +57,14 @@ def load(model_dir: str):
         from stable_audio_tools.models.utils import load_ckpt_state_dict
 
         try:
-            torch.mps.empty_cache()
+            (torch.cuda if DEVICE == "cuda" else torch.mps).empty_cache()
         except Exception:
             pass
         with open(os.path.join(model_dir, "model_config.json")) as file:
             config = json.load(file)
         net = create_model_from_config(config)
         net.load_state_dict(load_ckpt_state_dict(os.path.join(model_dir, "model.safetensors")))
-        model = net.to("mps").eval().requires_grad_(False)
+        model = net.to(DEVICE).eval().requires_grad_(False)
         loaded = model_dir
     return model, config
 
@@ -86,7 +88,7 @@ def make(request: dict) -> int:
     if request.get("init_audio"):
         sound, sound_rate = soundfile.read(request["init_audio"], dtype="float32", always_2d=True)
         start = {
-            "init_audio": (sound_rate, torch.from_numpy(sound.T).to("mps")),
+            "init_audio": (sound_rate, torch.from_numpy(sound.T).to(DEVICE)),
             "init_noise_level": float(request["init_strength"]),
         }
     audio = generate_diffusion_cond(
@@ -99,7 +101,7 @@ def make(request: dict) -> int:
         # 0.0.20 guides with APG by default, which needs float64, and MPS has none: plain guidance,
         # as the models were released with.
         apg_scale=0.0,
-        device="mps",
+        device=DEVICE,
         seed=request["seed"],
         **start,
     )
@@ -112,11 +114,24 @@ def make(request: dict) -> int:
     return int(request["seed"])
 
 
-for line in sys.stdin:
-    if not line.strip():
-        continue
-    request = json.loads(line)
-    try:
-        answer({"id": request["id"], "seed": make(request)})
-    except Exception as error:  # report it to the studio, keep serving
-        answer({"id": request["id"], "error": str(error) or type(error).__name__})
+def serve(card_errors: bool = False) -> None:
+    """Makes a take for each request line. With `card_errors` (a PC) an error is named by its type,
+    so running out of the card's memory can be told apart, and the worker says it is going and
+    ends, which gives the card its memory back."""
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        request = json.loads(line)
+        try:
+            answer({"id": request["id"], "seed": make(request)})
+        except Exception as error:  # report it to the studio
+            if card_errors:
+                message = f"{type(error).__name__}: {error}"
+                answer({"id": request["id"], "error": message, "restart": True})
+                return
+            # Keep serving.
+            answer({"id": request["id"], "error": str(error) or type(error).__name__})
+
+
+if __name__ == "__main__":
+    serve()

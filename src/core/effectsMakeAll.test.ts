@@ -165,3 +165,16 @@ describe('Make all with the matching model', () => {
     expect(makeAllPerEffect('open-1', true)).toBe(4)
   })
 })
+
+describe("Make all's question with no NVIDIA card", () => {
+  it('says the card is why the takes use Small SFX', () => {
+    expect(makeAllModelLine('open-1', 'small-sfx', 'card', 16)).toBe(
+      "Four takes each, on Stable Audio 3 Small SFX. Stable Audio Open 1.0, the project's sound-effects model, needs the NVIDIA card, and none was found, so these takes use Stable Audio 3 Small SFX. Setup says what is missing. About 1 min in all — they are made one after another, and you can leave the page.",
+    )
+  })
+
+  it("gives the time from the computer's own seconds for a take", () => {
+    expect(makeAllTime(16, 'open-1', 30)).toBe('About 8 min in all')
+    expect(makeAllModelLine('open-1', 'open-1', null, 4, 30)).toContain('About 2 min in all')
+  })
+})
