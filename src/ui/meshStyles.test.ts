@@ -51,8 +51,9 @@ describe('the Meshes pages’ look', () => {
   it('keeps a mesh’s lines close together in the narrow list', () => {
     expect(rule('.mesh-table td')).toContain('padding: 1px 12px;')
     expect(rule('.mesh-table tr')).toContain('padding: 6px 0;')
-    // In the query that stacks the rows, so the wide table keeps its own spacing.
-    const stacked = css.slice(css.indexOf('/* Rows stack into cards'))
-    expect(stacked.slice(0, stacked.indexOf('\n}\n'))).toContain('.mesh-table td')
+    // In a narrow panel only, so the wide table keeps its own spacing.
+    const section = css.slice(css.indexOf('/* ===== Meshes ===== */'))
+    const narrow = section.slice(section.indexOf('@container panel (max-width: 700px)'))
+    expect(narrow.slice(0, narrow.indexOf('\n}\n'))).toContain('.mesh-table td')
   })
 })

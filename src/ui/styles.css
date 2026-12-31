@@ -2152,12 +2152,6 @@ textarea[aria-disabled='true'][data-why] {
   .music-orphans-table tr {
     padding: 8px 0;
   }
-  .mesh-table td {
-    padding: 1px 12px;
-  }
-  .mesh-table tr {
-    padding: 6px 0;
-  }
 }
 .scene-level {
   font-variant-numeric: tabular-nums;
@@ -9468,6 +9462,15 @@ button.cue-chip[aria-expanded='true'] {
 
   .mesh-views {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The lines of each mesh in the stacked list, as close as drawn. */
+  .mesh-table td {
+    padding: 1px 12px;
+  }
+
+  .mesh-table tr {
+    padding: 6px 0;
   }
 }
 
