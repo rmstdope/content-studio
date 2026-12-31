@@ -19,12 +19,16 @@ import {
 } from '../../../core/effectMatch'
 import { useKeepFocus } from '../../useKeepFocus'
 import { EffectMatchMark } from './EffectMatch'
+import { NO_CARD_WHY } from '../../../core/pcImages'
 import type { EffectRow } from '../../../core/effects'
 import {
   EFFECT_MODEL_IDS,
   defaultEffectModel,
   effectMenuEntry,
   effectModel,
+  effectPickable,
+  effectSecondsOf,
+  effectSwitchReason,
   effectSwitchedLine,
   type EffectModelId,
   type EffectModelState,
@@ -165,21 +169,16 @@ export function EffectTakesPanel({
   if (!('making' in view)) {
     return <Problems title="The takes could not be listed" problems={view.problems} />
   }
-  const states = Object.fromEntries(
-    view.models.map(({ id, download, failed }) => [id, { download, failed }]),
-  ) as Record<EffectModelId, EffectModelState>
+  const states = Object.fromEntries(view.models.map(({ id, ...state }) => [id, state])) as Record<
+    EffectModelId,
+    EffectModelState
+  >
   const fallback = defaultEffectModel(view.projectModel, states, view.uv)
-  const model = picked && states[picked].download === 'whole' ? picked : fallback
+  const model = picked && effectPickable(states[picked]) ? picked : fallback
   // Why new takes start on the other model, when Setup's cannot run; none once a pick moves off it.
   const mainState = states[view.projectModel]
   const switchedReason =
-    fallback === view.projectModel || model !== fallback
-      ? null
-      : mainState.download === 'absent'
-        ? 'absent'
-        : mainState.download === 'partial'
-          ? 'partial'
-          : 'failed'
+    fallback === view.projectModel || model !== fallback ? null : effectSwitchReason(mainState)
   // The chosen take is shown above, in the game's block; the cards are the others.
   // While the lock cannot be read no take is known to be in the game: every take is a card.
   const inGame = view.chosen.known ? view.chosen.take : null
@@ -202,7 +201,9 @@ export function EffectTakesPanel({
   const none = !others.length && !view.making.length
   const busy = view.making.length > 0
   const canMake = view.canMake
-  const makeState = { canMake, busy, waitingForWords, pending: make.isPending }
+  // Nothing can run, and the card is why the project's model can't.
+  const noCard = !canMake && view.uv && mainState.noCard === true
+  const makeState = { canMake, noCard, busy, waitingForWords, pending: make.isPending }
   const makeWhy = effectsMakeWhy(makeState)
   const countWhy = effectsMakeWhy({ ...makeState, pending: false })
   /** Takes are made from the saved words, so `ask` waits until they are the words in the fields. */
@@ -230,7 +231,7 @@ export function EffectTakesPanel({
         onChange={(event) => setPicked(event.target.value as EffectModelId)}
       >
         {EFFECT_MODEL_IDS.map((id) => (
-          <option key={id} value={id} disabled={states[id].download !== 'whole'}>
+          <option key={id} value={id} disabled={!effectPickable(states[id])}>
             {effectMenuEntry(id, states[id])}
           </option>
         ))}
@@ -296,14 +297,14 @@ export function EffectTakesPanel({
   const changes = row.changes
   /** Whether a model can make a take from another take, here. */
   const usableLike = (model: EffectModelId) =>
-    view.uv && states[model].download === 'whole' && canStartFromTake(model)
+    view.uv && effectPickable(states[model]) && canStartFromTake(model)
   // While a press is on its way, its choices cannot be closed.
   const likePending = like.open !== null && (likeMake.isPending || waitingForLike)
   const likeBusy = effectsMakeWhy({ canMake: true, busy, waitingForWords: false, pending: false })
   const likeWhy =
     likeBusy ||
     (fading !== null && effectFadesOpenWhy(fading)) ||
-    (!EFFECT_MODEL_IDS.some(usableLike) && NO_LIKE_MODEL) ||
+    (!EFFECT_MODEL_IDS.some(usableLike) && (noCard ? NO_CARD_WHY : NO_LIKE_MODEL)) ||
     effectsMakeWhy({ canMake: true, busy: false, waitingForWords, pending: false }) ||
     (likePending && EFFECTS_PENDING)
   const openLike = (n: number) => {
@@ -328,7 +329,7 @@ export function EffectTakesPanel({
         ? switchedLine(
             effectModel(made).name,
             effectModel(opensOn).name,
-            canStartFromTake(made) ? 'absent' : 'cant',
+            states[made].noCard ? 'card' : canStartFromTake(made) ? 'absent' : 'cant',
           )
         : null
     const failure = likeMake.isError
@@ -444,7 +445,9 @@ export function EffectTakesPanel({
           <div className="errbox-text">
             <strong>Sound effects can&apos;t be made yet.</strong>
             <span className="muted small">
-              Neither sound-effects model can run on this computer. Setup says what is missing.
+              {noCard
+                ? NO_CARD_WHY
+                : 'Neither sound-effects model can run on this computer. Setup says what is missing.'}
             </span>
           </div>
           <a className="btn" href={routeHref({ view: 'setup' })}>
@@ -469,7 +472,14 @@ export function EffectTakesPanel({
             className="btn"
             {...off(
               failed.like && failed.like.state !== 'here' && goneWhy(failed.like.n),
-              effectsMakeWhy({ canMake, busy: false, waitingForWords, pending: make.isPending }),
+              failed.needsCard && NO_CARD_WHY,
+              effectsMakeWhy({
+                canMake,
+                noCard,
+                busy: false,
+                waitingForWords,
+                pending: make.isPending,
+              }),
             )}
             onClick={() => afterSaved(() => make.mutate({ retry: failed.n }))}
           >
@@ -549,8 +559,8 @@ export function EffectTakesPanel({
           <div className="takes-empty">
             <strong>{chosen ? 'No other takes yet' : 'No takes yet'}</strong>
             <span className="muted">
-              Each take is a new sound made from the description, about {effectModel(model).seconds}{' '}
-              seconds each.
+              Each take is a new sound made from the description, about{' '}
+              {effectSecondsOf(model, states[model].seconds)} seconds each.
               <br />
               {chosen
                 ? 'Make a few more to compare with the chosen one.'

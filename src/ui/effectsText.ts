@@ -1,4 +1,5 @@
 import { effectSeconds, type EffectsSummary } from '../core/effects'
+import { NO_CARD_WHY } from '../core/pcImages'
 
 /** The line under the Sound effects title: how many are chosen, and how many could not be read. */
 export function effectsSubtitle(effects: EffectsSummary): string {
@@ -72,12 +73,17 @@ export function effectFadesOpenWhy(fading: number): string {
  */
 export function effectsMakeWhy(state: {
   canMake: boolean
+  /** Nothing can run, and the project's model lacks a PC's card. */
+  noCard?: boolean
   busy: boolean
   waitingForWords: boolean
   pending: boolean
 }): string | null {
-  if (!state.canMake)
-    return 'Neither sound-effects model can run on this computer. Setup says what is missing.'
+  if (!state.canMake) {
+    return state.noCard
+      ? NO_CARD_WHY
+      : 'Neither sound-effects model can run on this computer. Setup says what is missing.'
+  }
   if (state.waitingForWords)
     return 'The effect’s words are being saved. This turns on when they are.'
   if (state.busy)

@@ -367,6 +367,9 @@ function EffectsRow({ file, effects }: { file: string; effects: NonNullable<View
   )
 }
 
+/** What a model's menu entry says of it: its download, and on a PC whether it lacks the card. */
+type MenuState = { download: ImageDownload; failed: boolean; noCard?: true }
+
 /**
  * A row for a local model that is picked from a menu and saved at once: a model this computer
  * lacks is listed but cannot be picked, one whose last job failed can. A failed save goes back to
@@ -395,9 +398,9 @@ function LocalModelRow<Id extends string>({
   menuLabel: string
   ids: readonly Id[]
   current: Id
-  states: Record<Id, { download: ImageDownload; failed: boolean }>
-  entry: (id: Id, state: { download: ImageDownload; failed: boolean }) => string
-  warning: (state: { download: ImageDownload; failed: boolean }, id: Id) => string | null
+  states: Record<Id, MenuState>
+  entry: (id: Id, state: MenuState) => string
+  warning: (state: MenuState, id: Id) => string | null
   nameOf: (id: Id) => string
   failureHeading: (id: string) => string
   save: (model: string, was: string) => Promise<ModelsChange>
@@ -450,7 +453,7 @@ function LocalModelRow<Id extends string>({
       }
     >
       {ids.map((id) => (
-        <option key={id} value={id} disabled={states[id].download !== 'whole'}>
+        <option key={id} value={id} disabled={states[id].download !== 'whole' || states[id].noCard}>
           {entry(id, states[id])}
         </option>
       ))}

@@ -1580,3 +1580,100 @@ describe('More like this… on a sound effect take (as-lijm)', () => {
     )
   })
 })
+
+describe('Stable Audio Open 1.0 on a Linux PC', () => {
+  const open = 'Stable Audio Open 1.0'
+  /** The models of a PC whose project uses Open 1.0: with no card unless `card`. */
+  const pc = (card: boolean, small: 'whole' | 'absent' = 'whole'): EffectTakesView['models'] => [
+    { id: 'small-sfx', download: small, failed: false },
+    {
+      id: 'open-1',
+      download: 'whole',
+      failed: false,
+      onCard: true,
+      seconds: 30,
+      ...(!card && { noCard: true as const }),
+    },
+  ]
+  const menu = (container: HTMLElement) =>
+    container.querySelector<HTMLSelectElement>('select[aria-label="Model for new takes"]')!
+
+  it('gives the PC’s time for a take', () => {
+    const { container, text } = render(row(), view({ projectModel: 'open-1', models: pc(true) }))
+    expect(menu(container).value).toBe('open-1')
+    expect(menu(container).options[1]!.textContent).toBe(`${open} — about 30 s a take`)
+    expect(text()).toContain('about 30 seconds each')
+    expect(text()).not.toContain('NVIDIA')
+  })
+
+  it('starts on Small SFX without a card, and says why', () => {
+    const { container, text, button } = render(
+      row(),
+      view({ projectModel: 'open-1', models: pc(false) }),
+    )
+    expect(menu(container).value).toBe('small-sfx')
+    expect(menu(container).options[1]!.textContent).toBe(
+      `${open} — about 30 s a take — needs the NVIDIA card`,
+    )
+    expect(menu(container).options[1]!.disabled).toBe(true)
+    expect(text()).toContain(
+      "Stable Audio Open 1.0, the project's sound-effects model, needs the NVIDIA card, and none was found, so these takes use Stable Audio 3 Small SFX. Setup says what is missing.",
+    )
+    expect(isOff(button('Make 4 takes'))).toBe(false)
+  })
+
+  it('stands the red box only when Small SFX cannot run either', () => {
+    const { text, button } = render(
+      row(),
+      view({ projectModel: 'open-1', canMake: false, models: pc(false, 'absent') }),
+    )
+    expect(text()).toContain(
+      "Sound effects can't be made yet.No NVIDIA card was found. Setup says what is missing.",
+    )
+    expect(isOff(button('Make 4 takes'))).toBe(true)
+  })
+
+  it('keeps Try again off for a take whose card is gone', () => {
+    const data = view({
+      projectModel: 'open-1',
+      models: pc(false),
+      failed: [{ n: 2, message: 'No NVIDIA card was found.', needsCard: true }],
+    })
+    const { button } = render(row(), data)
+    expect(isOff(button('Try again'))).toBe(true)
+  })
+
+  it('says a take made with it cannot be continued without the card', async () => {
+    const data = view({
+      projectModel: 'open-1',
+      models: pc(false),
+      takes: [take(1, { model: open, modelId: 'open-1' })],
+    })
+    const { text, button, click } = render(row({ status: 'not-chosen' }), data)
+    await click(button('More like this…'))
+    expect(text()).toContain(
+      'Stable Audio Open 1.0 needs the NVIDIA card, so these are made with Stable Audio 3 Small SFX.',
+    )
+  })
+
+  it('says "waiting" with what is made first, naming no chip', () => {
+    const data = view({
+      projectModel: 'open-1',
+      models: pc(true),
+      making: [
+        {
+          n: 1,
+          state: 'waiting',
+          elapsed: 0,
+          expected: 30,
+          model: open,
+          chip: { using: 'music', unnamed: true },
+        },
+      ],
+      busy: true,
+    })
+    const { text } = render(row(), data)
+    expect(text()).toContain('waitingMusic is being made first.')
+    expect(text()).not.toContain('graphics chip')
+  })
+})

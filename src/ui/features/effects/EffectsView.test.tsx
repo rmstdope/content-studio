@@ -936,6 +936,30 @@ describe('Make all, on the Sound effects list', () => {
     expect(container.querySelectorAll('tbody tr')).toHaveLength(4)
   })
 
+  it('asks on Small SFX when the card is missing, saying why, with the PC’s time', () => {
+    const pc = {
+      ...models(),
+      projectModel: 'open-1',
+      models: [
+        { id: 'small-sfx', download: 'whole', failed: false },
+        { id: 'open-1', download: 'whole', failed: false, onCard: true, noCard: true, seconds: 30 },
+      ],
+    }
+    const { text, button } = render(
+      list,
+      effects({ rows: four }),
+      undefined,
+      seeds().map(([key, value]) => (key[0] === 'effect-models' ? [key, pc] : [key, value])) as [
+        readonly unknown[],
+        unknown,
+      ][],
+    )
+    act(() => button('Make 4 takes each').click())
+    expect(text()).toContain(
+      "Four takes each, on Stable Audio 3 Small SFX. Stable Audio Open 1.0, the project's sound-effects model, needs the NVIDIA card, and none was found, so these takes use Stable Audio 3 Small SFX. Setup says what is missing. About 1 min in all — they are made one after another, and you can leave the page.",
+    )
+  })
+
   it('names the left-out effects in the question', () => {
     const rows = [row('a'), chosen('door-creak'), chosen('footsteps')]
     const { text, button } = render(list, effects({ rows }), undefined, seeds())
