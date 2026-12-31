@@ -151,6 +151,12 @@ export const NOT_READABLE: readonly { path: string; reason: string }[] = [
     reason:
       'the count open pages poll to read again after an agent’s step; it shows nothing of the project',
   },
+  // Meshes are not offered through MCP yet: their own part of the family (as-hbbz.7) lists them.
+  { path: '/api/meshes', reason: 'meshes are not offered to agents yet' },
+  { path: '/api/meshes/making', reason: 'meshes are not offered to agents yet' },
+  { path: '/api/meshes/:id', reason: 'meshes are not offered to agents yet' },
+  { path: '/api/meshes/:id/picture', reason: 'meshes are not offered to agents yet' },
+  { path: '/api/meshes/:id/takes/:stage/:n', reason: 'meshes are not offered to agents yet' },
 ]
 
 const SEGMENT = /^[^/?#%\\\s\p{Cc}]+$/u

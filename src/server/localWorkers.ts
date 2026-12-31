@@ -14,6 +14,11 @@ import { elevenLabsApiKey } from '../services/env'
 import { onGpu, onGpuFree } from '../services/gpu'
 import { createMfluxGenerator } from '../services/images'
 import { createPcOpenEffects } from '../services/pcEffects'
+import { createMeshJobs, pythonStepRunner, type MeshJobs } from '../services/meshJob'
+import { createFakeMeshJobs } from '../services/meshJobFake'
+import { meshMakerDir, meshesReady } from '../services/meshSetup'
+import { thisMachine } from '../services/setup'
+import { downloadOf, type ImageGenerator } from '../services/images'
 import { createPcImageGenerator } from '../services/pcImages'
 import { createPcAceStep, pcCannotRun } from '../services/pcMusic'
 import { createFakeImages } from '../services/imagesFake'
@@ -118,9 +123,22 @@ function sharedMusic(projectFile: string, folders: ModelFolders, pc: boolean): M
 }
 
 /**
+ * The process's one queue of mesh jobs, kept across `--dev` reloads. The mesh maker is where
+ * Setup finds it, beside the game's folder.
+ */
+function sharedMeshes(projectFile: string, env: Record<string, string | undefined>): MeshJobs {
+  const state = globalThis as { contentStudioMeshJobs?: MeshJobs }
+  return (state.contentStudioMeshJobs ??= createMeshJobs({
+    runStep: pythonStepRunner({
+      env: () => ({ TRELLIS_MAC: meshMakerDir(dirname(projectFile), env).path }),
+    }),
+  }))
+}
+
+/**
  * The local workers and model folders of this computer, for the studio's production start: the
  * one place that names them, so a studio started any other way has none. None is started before
- * its first use. `CONTENT_STUDIO_FAKE_MUSIC=1`, `_IMAGES=1` and `_EFFECTS=1` swap those of a
+ * its first use. `CONTENT_STUDIO_FAKE_MUSIC=1`, `_IMAGES=1`, `_EFFECTS=1` and `_MESHES=1` swap those of a
  * kind for stand-ins, for working on the pages.
  */
 export function localWorkers(
@@ -134,17 +152,30 @@ export function localWorkers(
   const fakeImages = env.CONTENT_STUDIO_FAKE_IMAGES === '1'
   const fakeMusic = env.CONTENT_STUDIO_FAKE_MUSIC === '1'
   const fakeEffects = env.CONTENT_STUDIO_FAKE_EFFECTS === '1'
+  const fakeMeshes = env.CONTENT_STUDIO_FAKE_MESHES === '1'
   const music = fakeMusic ? createFakeMusic() : sharedMusic(projectFile, folders, pc)
+  const images: ImageGenerator = fakeImages
+    ? createFakeImages()
+    : (pc ? createPcImageGenerator : createMfluxGenerator)({ hubDir: folders.hub })
   return {
     folders,
+    meshes: fakeMeshes ? createFakeMeshJobs() : sharedMeshes(projectFile, env),
+    meshesReady: fakeMeshes
+      ? async () => true
+      : () =>
+          meshesReady({
+            root: dirname(projectFile),
+            machine: thisMachine,
+            environment: env,
+            hub: folders.hub,
+            picture: (model) => downloadOf(images, model),
+          }),
     transcriber: onGpu(sharedWhisper(pc)),
     lineChecking: pc ? createLineChecking(() => readCards()) : undefined,
     voicePrinter: sharedVoice(),
     music,
     effects: fakeEffects ? createFakeEffects() : sharedEffects(music, folders, pc),
-    images: fakeImages
-      ? createFakeImages()
-      : (pc ? createPcImageGenerator : createMfluxGenerator)({ hubDir: folders.hub }),
+    images,
     upscaler: fakeImages ? createFakeUpscaler() : sharedUpscaler(folders.upscaler),
     checker: fakeImages ? createFakeChecker(1500) : sharedChecker(folders.hub, pc),
     meter: fakeMusic ? createFakeMeter(1500) : sharedMeter(folders.hub),

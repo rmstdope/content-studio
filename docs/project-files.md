@@ -516,6 +516,7 @@ content-studio/
     lock.json             the chosen take of each image
   meshes/
     lock.json             the chosen picture and mesh of each mesh
+    pictures/<id>.png     each chosen picture, which the mesh is made from
   effects/
     edits.json            the studio's changes to the effects
     lock.json             the chosen take of each effect

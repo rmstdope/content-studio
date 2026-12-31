@@ -110,6 +110,7 @@ const sectionNames = [
   'Spending',
   'Setup',
   'Settings',
+  'Meshes',
   'End of the sections',
 ]
 
@@ -135,6 +136,7 @@ const sectionOfFolder: Record<string, string> = {
   spending: 'Spending',
   setup: 'Setup',
   settings: 'Settings',
+  meshes: 'Meshes',
 }
 
 /** The UI's source files that are not tests, by their path from `src/ui/`. */

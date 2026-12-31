@@ -59,11 +59,12 @@ import { fishFromEnv, NO_KEY, type CreditResult } from '../services/fish'
 import { createEffectHealth } from '../services/effectHealth'
 import { createEffectTakes } from '../services/effectTakes'
 import { createMusicTakes } from '../services/musicTakes'
+import { createMeshTakes } from '../services/meshTakes'
 import { createImageHealth } from '../services/imageHealth'
 import { createImageTakes } from '../services/imageTakes'
 import type { Transcriber } from '../services/transcriber'
 import { waitSentence } from '../core/lineChecking'
-import { noEffects, noImages, noMusic, noUpscaler } from '../services/noWorkers'
+import { noEffects, noImages, noMeshes, noMusic, noUpscaler } from '../services/noWorkers'
 import { castTakeFiles, createVoiceCheck, type VoiceCheck } from '../services/voiceCheck'
 import { declaredLanguage } from '../core/project'
 import { cacheNameFor, loadProject, openProject, readPart } from '../services/workspace'
@@ -119,6 +120,8 @@ export function createContext({
   meter,
   matcher,
   effects,
+  meshes,
+  meshesReady = async () => false,
   sceneRender,
   sceneAudio,
   computer,
@@ -178,6 +181,11 @@ export function createContext({
     },
   })
   /** The Fish client: the one given (tests), else made from the project's API key on every use. */
+  const meshTakes = createMeshTakes({ jobs: meshes ?? noMeshes(), ready: meshesReady })
+  // What a job the studio was stopped in left behind goes now.
+  void meshTakes.sweep(projectFile).catch((error: unknown) => {
+    console.warn(`Note: could not clear unfinished mesh takes (${errorText(error)}).`)
+  })
   const fishFor: FishFactory = fish !== undefined ? async () => fish : fishFromEnv
   /** The ElevenLabs client: the one given (tests; null for none), else made from the project's key on every use. */
   const elevenFor: ElevenLabsFactory =
@@ -935,6 +943,7 @@ export function createContext({
     loggedOne,
     musicGenerator,
     musicTakes,
+    meshTakes,
     planFor,
     projectFile,
     putStageModel,

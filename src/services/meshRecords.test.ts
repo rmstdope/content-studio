@@ -1,5 +1,5 @@
 import { describe, expect, it, spyOn } from 'bun:test'
-import { chmodSync, existsSync, readFileSync } from 'node:fs'
+import { chmodSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tempRepo } from '../../test/helpers'
 import type { MeshLockEntry, MeshManifestEntry } from '../core/meshes'
@@ -192,4 +192,47 @@ describe('the meshes manifest and lock', () => {
       }
     },
   )
+})
+
+describe('the file that goes with a record', () => {
+  const file = `${meshes.clips}/oak-chest.glb`
+  const commit = (root: string, bytes: Uint8Array | null, next: MeshRecord) =>
+    writeMeshRecords({
+      root,
+      meshes,
+      id: 'oak-chest',
+      file: { path: file, bytes },
+      change: () => next,
+    })
+  const bytes = new TextEncoder().encode('new mesh')
+
+  it('is written with the records, and leaves no hidden file behind', async () => {
+    const root = tempRepo({})
+    expect(await commit(root, bytes, { lock: { picture, mesh }, manifest: listed })).toEqual({
+      ok: true,
+    })
+    expect(read(root, file)).toBe('new mesh')
+    expect(readdirSync(join(root, meshes.clips)).sort()).toEqual(['manifest.json', 'oak-chest.glb'])
+  })
+
+  it('is removed with no bytes', async () => {
+    const root = tempRepo({ [file]: 'old mesh' })
+    await commit(root, null, {})
+    expect(existsSync(join(root, file))).toBe(false)
+  })
+
+  it('is put back when the lock cannot be written', async () => {
+    const root = tempRepo({ [file]: 'old mesh', [LOCK]: '{}\n' })
+    const spy = spyOn(console, 'error').mockImplementation(() => {})
+    chmodSync(join(root, 'content-studio/meshes'), 0o500)
+    try {
+      const result = await commit(root, bytes, { lock: { picture, mesh }, manifest: listed })
+      expect(result.ok).toBe(false)
+      expect(read(root, file)).toBe('old mesh')
+      expect(existsSync(join(root, meshes.manifest))).toBe(false)
+    } finally {
+      chmodSync(join(root, 'content-studio/meshes'), 0o700)
+      spy.mockRestore()
+    }
+  })
 })

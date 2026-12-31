@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { readListEntries } from './entryList'
+import type { MeshStanding } from './meshTakes'
 import type { Problem } from './project'
 
 /** What a mesh is: it decides how the mesh is made, and only a humanoid gets a skeleton. */
@@ -114,3 +115,59 @@ export type MeshLock = z.infer<typeof MeshLockSchema>
 export type MeshManifest = z.infer<typeof MeshManifestSchema>
 /** A mesh's entry in the manifest. */
 export type MeshManifestEntry = MeshManifest[string]
+
+/** The name the studio shows for a mesh: the game's title, else its id as words. */
+export function meshName({ id, title }: Pick<MeshEntry, 'id' | 'title'>): string {
+  if (title !== undefined) return title
+  const words = id.replaceAll('-', ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** A mesh as the Meshes list shows it. */
+export interface MeshRow {
+  id: string
+  name: string
+  words: string
+  kind: MeshEntry['kind']
+  height: number
+  /** What is chosen of it, and whether it has any take. */
+  standing: MeshStanding
+}
+
+/** The Meshes pages of a project. */
+export type MeshesSummary = {
+  /** The game's list can be asked for again. */
+  canRefresh: boolean
+} & (
+  | { status: 'missing' }
+  | { status: 'invalid'; problems: Problem[] }
+  | {
+      status: 'ok'
+      rows: MeshRow[]
+      /** What could not be read: entries of the list, and the records. */
+      problems: Problem[]
+      /** How many entries of the list were left out. */
+      unreadable: number
+      /** How many meshes are in the game; null when that cannot be read. */
+      inGame: number | null
+    }
+)
+
+/** Whether a mesh is in the game: chosen, not only for a later step, and its file there. */
+export function meshInGame({ chosen }: MeshStanding): boolean {
+  const mesh = chosen?.mesh
+  return Boolean((mesh?.inGame && mesh.fileExists) || mesh?.behind?.fileExists)
+}
+
+/** What a refresh of the game's list changed: the ids added and removed. */
+export function meshesDiff(
+  before: readonly MeshEntry[],
+  after: readonly MeshEntry[],
+): { added: string[]; removed: string[] } {
+  const had = new Set(before.map((m) => m.id))
+  const has = new Set(after.map((m) => m.id))
+  return {
+    added: after.filter((m) => !had.has(m.id)).map((m) => m.id),
+    removed: before.filter((m) => !has.has(m.id)).map((m) => m.id),
+  }
+}

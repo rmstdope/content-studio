@@ -1,3 +1,4 @@
+import { figuresOf } from '../../../core/takeTimes'
 import { chosenAmong, type Marked } from '../../../../test/chosen'
 import { chosenOf } from '../../../core/lockRead'
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
@@ -1459,6 +1460,7 @@ describe('the Takes section’s model menu', () => {
     const s = await show(view({ takes: three }))
     await act(async () => {
       s.client.setQueryData(['image-take-times'], {
+        ...figuresOf({}),
         klein: { seconds: 23, guess: false },
         'z-image-turbo': { seconds: 60, guess: true },
         'qwen-image': { seconds: 240, guess: true },

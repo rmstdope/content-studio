@@ -1,0 +1,230 @@
+import { useEffect, useRef, useState } from 'react'
+import { MESH_VIEWS, type MakingStage, type MeshTakeStage } from '../../../core/meshTakes'
+import { Overlay } from '../../components/Overlay'
+import { off } from '../../off'
+import { timeLeftLine, waitingLine } from '../../meshesText'
+
+/** Where a take's picture, or its sheet of views, is read from. */
+export const takeUrl = (id: string, stage: MeshTakeStage, n: number) =>
+  `/api/meshes/${encodeURIComponent(id)}/takes/${stage}/${n}`
+
+/** Where the chosen picture is read from, which is there also when its take is not. */
+export const chosenPictureUrl = (id: string, n: number) =>
+  `/api/meshes/${encodeURIComponent(id)}/picture?v=${n}`
+
+/** One side of a mesh, cut from the take's sheet, which holds the four side by side. */
+export function MeshView({ sheet, view, label }: { sheet: string; view: number; label: string }) {
+  return (
+    <span
+      className="mesh-view"
+      role="img"
+      aria-label={label}
+      style={{
+        backgroundImage: `url("${sheet}")`,
+        backgroundPosition: `${(view * 100) / (MESH_VIEWS.length - 1)}% 0`,
+      }}
+    />
+  )
+}
+
+/** A mesh take as a row of its four views, each opening full screen. */
+export function MeshViews({
+  id,
+  n,
+  onFull,
+}: {
+  id: string
+  n: number
+  onFull: (view: number) => void
+}) {
+  return (
+    <div className="mesh-views">
+      {MESH_VIEWS.map((name, view) => (
+        <button key={name} className="mesh-shot" type="button" onClick={() => onFull(view)}>
+          <MeshView
+            sheet={takeUrl(id, 'mesh', n)}
+            view={view}
+            label={`${name} view of take ${n}`}
+          />
+          <span className="muted">{name}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** The band above the takes: the take being made, its parts, the time left and Cancel. */
+export function MakingBand({
+  making,
+  onCancel,
+}: {
+  making: MakingStage
+  onCancel: (ns: number[]) => void
+}) {
+  const { current, waiting, secondsLeft } = making
+  const done = current?.parts.filter((part) => part.state === 'done').length ?? 0
+  const takes = waiting.length + (current ? 1 : 0)
+  return (
+    <section className="panel mesh-band" aria-label="Takes being made">
+      {current && (
+        <>
+          <div className="mesh-band-head">
+            <strong>
+              Making take {current.n}
+              {current.picture !== undefined && ` from picture ${current.picture}`}
+            </strong>
+            <button className="btn" type="button" onClick={() => onCancel([current.n])}>
+              Cancel
+            </button>
+          </div>
+          <progress className="mesh-bar" value={done} max={current.parts.length} />
+          <ul className="mesh-parts">
+            {current.parts.map((part) => (
+              <li key={part.name} className={`mesh-part-${part.state}`}>
+                {part.state === 'done' ? '✓ ' : part.state === 'now' ? '● ' : ''}
+                {part.name}
+              </li>
+            ))}
+          </ul>
+          <span className="muted">{timeLeftLine(secondsLeft, takes)}</span>
+        </>
+      )}
+      {waiting.length > 0 && (
+        <div className="mesh-band-head">
+          <span>{waitingLine(waiting)}</span>
+          <button className="btn" type="button" onClick={() => onCancel(waiting)}>
+            Cancel
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** What full screen shows: a take, and for a mesh one of its views. */
+export interface FullScreenAt {
+  n: number
+  view: number
+}
+
+/**
+ * One view of one take filling the screen, for looking only: ← → show the same side of the other
+ * takes, ↑ ↓ the other views; Esc, F or a press goes back.
+ */
+export function MeshFullScreen({
+  id,
+  stage,
+  takes,
+  from,
+  onClose,
+}: {
+  id: string
+  stage: MeshTakeStage
+  /** The takes that can be shown, in order. */
+  takes: number[]
+  from: FullScreenAt
+  onClose: (last: number) => void
+}) {
+  const [at, setAt] = useState(from)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => box.current?.focus(), [])
+  const views = stage === 'mesh' ? MESH_VIEWS.length : 1
+  const stepTake = (by: number) =>
+    setAt((was) => {
+      const index = takes.indexOf(was.n)
+      return { ...was, n: takes[(index + by + takes.length) % takes.length]! }
+    })
+  const stepView = (by: number) =>
+    setAt((was) => ({ ...was, view: (was.view + by + views) % views }))
+  const title = stage === 'mesh' ? `Take ${at.n} · ${MESH_VIEWS[at.view]}` : `Take ${at.n}`
+  return (
+    <Overlay>
+      <div
+        ref={box}
+        className="mesh-full"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        onClick={() => onClose(at.n)}
+        onKeyDown={(event) => {
+          const keys: Record<string, () => void> = {
+            ArrowLeft: () => stepTake(-1),
+            ArrowRight: () => stepTake(1),
+            ArrowUp: () => stepView(-1),
+            ArrowDown: () => stepView(1),
+            Escape: () => onClose(at.n),
+            f: () => onClose(at.n),
+            F: () => onClose(at.n),
+          }
+          const act = keys[event.key]
+          if (!act || event.ctrlKey || event.metaKey || event.altKey) return
+          event.preventDefault()
+          event.stopPropagation()
+          act()
+        }}
+      >
+        {stage === 'mesh' ? (
+          <MeshView sheet={takeUrl(id, 'mesh', at.n)} view={at.view} label={title} />
+        ) : (
+          <img className="mesh-full-picture" src={takeUrl(id, 'picture', at.n)} alt={title} />
+        )}
+        <strong>{title}</strong>
+        <span className="muted">
+          {stage === 'mesh' ? '← → takes · ↑ ↓ views · Esc back' : '← → takes · Esc back'}
+        </span>
+      </div>
+    </Overlay>
+  )
+}
+
+/** The menu of how many takes to make and its button, with the estimate under it. */
+export function MakeTakes({
+  stage,
+  most,
+  start,
+  more,
+  estimate,
+  why,
+  onMake,
+}: {
+  stage: MeshTakeStage
+  most: number
+  start: number
+  /** There are takes already, so these are more. */
+  more: boolean
+  estimate: (count: number) => string
+  /** Why Make is off, if it is. */
+  why: React.ReactNode
+  onMake: (count: number) => void
+}) {
+  const [count, setCount] = useState(start)
+  const noun = count === 1 ? 'take' : 'takes'
+  return (
+    <>
+      <div className="mesh-make">
+        <select
+          aria-label={stage === 'picture' ? 'Picture takes to make' : 'Mesh takes to make'}
+          value={count}
+          onChange={(event) => setCount(Number(event.target.value))}
+        >
+          {Array.from({ length: most }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {n === 1 ? '1 take' : `${n} takes`}
+            </option>
+          ))}
+        </select>
+        <button
+          className="btn btn-primary"
+          type="button"
+          {...off(why ? 'Make is off; the reason is below.' : false)}
+          onClick={() => onMake(count)}
+        >
+          Make {count} {more ? 'more ' : ''}
+          {noun}
+        </button>
+      </div>
+      <span className="muted">{why || estimate(count)}</span>
+    </>
+  )
+}

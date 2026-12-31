@@ -3134,17 +3134,37 @@ of its saved state, so a reload or Back returns to the same place, silent.
   are the pager's, with its focus rules and greyed ends; the walk does not go round or on into the
   next act.
 
-### 8.15 Meshes (as-hbbz): the records, the programs and the job are built, the rest designed
+### 8.15 Meshes (as-hbbz): props and creatures are made and put in the game, the rest designed
 
 The Meshes workspace makes the 3D meshes the game asks for, one step at a time: at each step the
 person chooses a take or tries again. What a person sees, its words and its states are agreed on
 epic as-hbbz and drawn in `docs/ui/as-hbbz-*.html` (journey: the pages; shared: words and states;
 compare: one take above the other; sketches: a tab for each step). This section is what the parts of
-that epic are built against. Built so far (as-hbbz.3): the `meshes` section of the project file,
-the list, manifest and lock formats ([docs/project-files.md](project-files.md), `core/meshes.ts`)
-and reading and writing them (`services/meshRecords.ts`), and the job that makes a stage
-(as-hbbz.5, `services/meshJob.ts`). Nothing in the studio calls them yet; Settings shows the
-section. Setup checks what a mesh job needs (as-hbbz.4, below).
+that epic are built against. Built so far: the `meshes` section of the project file, the list,
+manifest and lock formats ([docs/project-files.md](project-files.md), `core/meshes.ts`,
+as-hbbz.3), the job that makes a stage (as-hbbz.5), Setup's row (as-hbbz.4), and the Meshes pages
+with the Picture and Mesh stages (as-hbbz.6, below). Not yet: Poses and skeletons, words of your
+own, settings, 3D turning and the MCP.
+
+**The pages** (as-hbbz.6; `ui/features/meshes/`, screens `docs/ui/as-hbbz.6-*.html`). Meshes is a
+side-menu entry. Its list (`GET /api/meshes`, from the same read as the project summary) has one
+row per mesh with one status, the first that applies of: being made, file missing, changed since
+chosen, made from another picture, in the game or mesh chosen, could not be made, picture chosen,
+not chosen, none yet (`meshStatus` in `core/meshTakes.ts`). What is being made is polled apart
+(`GET /api/meshes/making`), and the list is read again when the number falls. A mesh's page has the
+Picture and Mesh tabs, the same pane for both: the chosen take, the one looked at beside or under
+it, every take in a row, and Make. It polls while takes are being made. A mesh take's four views
+are one picture, the sheet Blender renders, cut into quarters in the browser. Looking at a take not
+seen before is told to the server, which keeps the "new" mark across a reload. Which take is looked
+at and the count menu are not kept.
+
+`services/meshTakes.ts` owns the takes: a board per mesh in
+`content-studio/cache/mesh-boards/<id>.json` and a folder per take in
+`content-studio/cache/mesh-takes/<id>/<stage>-<n>/`. The routes are `GET /api/meshes/:id`,
+`POST :id/{make,retry,cancel,drop,seen,choose,unchoose}`, `GET :id/picture` (the chosen one) and
+`GET :id/takes/:stage/:n`. A humanoid's chosen mesh stays on the board until Poses is built, and
+the page says why it is not in the game. `CONTENT_STUDIO_FAKE_MESHES=1` runs the stand-in job
+with no Setup check, for trying the pages without the models.
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read
@@ -3261,11 +3281,14 @@ take stays.
 Choosing a picture writes its file the same way and then the lock's `picture`. Choosing another
 replaces both. Un-choosing it asks nothing, takes both out and keeps the take. A mesh already in the
 game stays there, with no notice about the picture until one is chosen. The Mesh tab still opens
-whenever it holds takes, with only Make off; with none it is dimmed again ("Choose a picture
-first").
+whenever a mesh is chosen or it holds takes, ones being made or failed ones, with only Make off;
+with none of these it is dimmed again ("Choose a picture first").
 
 A humanoid's mesh chosen but not yet through Poses is noted on its board alone: what is in the game
-stays until a choice in Poses replaces it.
+stays until a choice in Poses replaces it, is still counted and marked as in the game, and cannot be
+dropped. The kind the game lists now decides where a choice goes, not the kind the take was made
+as. Choosing the take already in the game, for a humanoid too, ends the waiting choice and writes
+its file again.
 
 **The studio runs no game engine.** It writes the GLB and the manifest and nothing else. Importing
 the file, its import settings and a humanoid's bone map are the game's, done by the game's own
@@ -3289,7 +3312,7 @@ studio's.
 
 **When a takes page asks again** (as-eo97). The takes view of music, of sound effects and of images each says `busy`: whether anything is still running for those takes. The service sets it from the same read that builds the view: takes waiting or being made, and the background jobs on the takes (music's measuring, sound effects' comparing, images' checking and bringing to the game's look). One rule, `takesPoll` in `src/ui/api/takeHooks.ts`, reads the takes again each second while it is true. A new background job on takes is added to the service's `busy`; the page needs no change. The patches and fine-tunes queries, the list status queries and Make all have their own conditions.
 
-Every route is in `src/server/routes/`, one file per medium (`narration`, `music`, `images`, `effects`, `scenes`, `setup`), composed in `startServer`; what they share is built once in `context.ts`. The take actions of music and of sound effects (list, make, serve, drop, fades, choose, trim, un-choose, accept, stop) are declared once, in `src/server/takeRoutes.ts` (`takeRoutes(c, { base, service, bodies })`), and their client hooks once, in `src/ui/api/takeHooks.ts` (`takeActions`, `useTakeAction`); each medium's file instantiates them and keeps its own extras (music's move and remove). Make all, its batch, Close and Stop all, which music, sound effects and images all have, are declared once in `src/server/makeAllRoutes.ts` (`makeAllRoutes(c, { base, stop, service, body?, stopRefuses? })`) and `src/ui/api/batchHooks.ts` (`useBatch`, `useMakeAllRequest`, `useStopAllRequest`, over a `MakeAllMedium`; the server's is `MakeAllRoutesMedium`). A file served as it is goes through `fileResponse` in `shared.ts`. Images share the part that goes by the image id alone (`takeListRoutes`: list, make, un-choose, accept, stop, and the same four client hooks on `useTakeAction`, with `alsoStale` naming the patches and fine-tunes queries); their numbered takes (choose, drop, serve, game, seen), patches and fine-tunes differ in shape and keep their own routes and hooks beside them. Tests follow the same split (`src/server/<medium>.test.ts`, with `test-support.ts`), and the client's hooks are in `src/ui/api/<medium>.ts`, so a change to one medium touches that medium's files; a new rule of the stylesheet goes at the end of its feature's section, nothing follows the line that ends the sections, and a rule with a class that only one section's folders of `ui/features/` name stands in that section and nowhere else, above the sections or in another (`styles.test.ts` reads the UI's sources for this, so a component's classes belong to the folder it is in, even where another feature draws it). Changes (POST, PUT, PATCH, DELETE) are taken only from
+Every route is in `src/server/routes/`, one file per medium (`narration`, `music`, `images`, `meshes`, `effects`, `scenes`, `setup`), composed in `startServer`; what they share is built once in `context.ts`. The take actions of music and of sound effects (list, make, serve, drop, fades, choose, trim, un-choose, accept, stop) are declared once, in `src/server/takeRoutes.ts` (`takeRoutes(c, { base, service, bodies })`), and their client hooks once, in `src/ui/api/takeHooks.ts` (`takeActions`, `useTakeAction`); each medium's file instantiates them and keeps its own extras (music's move and remove). Make all, its batch, Close and Stop all, which music, sound effects and images all have, are declared once in `src/server/makeAllRoutes.ts` (`makeAllRoutes(c, { base, stop, service, body?, stopRefuses? })`) and `src/ui/api/batchHooks.ts` (`useBatch`, `useMakeAllRequest`, `useStopAllRequest`, over a `MakeAllMedium`; the server's is `MakeAllRoutesMedium`). A file served as it is goes through `fileResponse` in `shared.ts`. Images share the part that goes by the image id alone (`takeListRoutes`: list, make, un-choose, accept, stop, and the same four client hooks on `useTakeAction`, with `alsoStale` naming the patches and fine-tunes queries); their numbered takes (choose, drop, serve, game, seen), patches and fine-tunes differ in shape and keep their own routes and hooks beside them. Tests follow the same split (`src/server/<medium>.test.ts`, with `test-support.ts`), and the client's hooks are in `src/ui/api/<medium>.ts`, so a change to one medium touches that medium's files; a new rule of the stylesheet goes at the end of its feature's section, nothing follows the line that ends the sections, and a rule with a class that only one section's folders of `ui/features/` name stands in that section and nowhere else, above the sections or in another (`styles.test.ts` reads the UI's sources for this, so a component's classes belong to the folder it is in, even where another feature draws it). Changes (POST, PUT, PATCH, DELETE) are taken only from
 the studio's own page (§2). A running job's progress is polled (`GET /api/parts/:part/jobs/latest`,
 `GET /api/jobs/:id`); nothing is pushed to the page, and the UI reads the project again when its
 window regains focus.

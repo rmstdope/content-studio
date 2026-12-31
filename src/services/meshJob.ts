@@ -94,6 +94,8 @@ export type MeshResult =
 
 /** Makes the stages of meshes. Behind an interface, so tests use a fake. */
 export interface MeshJobs {
+  /** Its steps run no program, so how long they take says nothing about this computer. */
+  readonly standIn?: boolean
   /**
    * Makes a stage, after the jobs asked for before it, telling `onProgress` of each step.
    * Aborting `signal` ends the step running, or the wait, and answers `cancelled`; the folder is
@@ -125,7 +127,13 @@ export type MeshStepRunner = (
 export function pythonStepRunner({
   command = ['python3', MESH_PROGRAM],
   timeoutMs = 60 * 60_000,
-}: { command?: string[]; timeoutMs?: number } = {}): MeshStepRunner {
+  env = () => ({}),
+}: {
+  command?: string[]
+  timeoutMs?: number
+  /** What the program's environment holds besides the studio's own, asked at each step. */
+  env?: () => Record<string, string>
+} = {}): MeshStepRunner {
   return async ({ step, request }, signal) => {
     // Each value is joined to its name: words that begin with a dash are not read as an option.
     const given = {
@@ -140,6 +148,7 @@ export function pythonStepRunner({
     const { proc, forget } = stopWithStudio(() =>
       Bun.spawn([...command, ...Object.entries(given).map(([k, v]) => `--${k}=${v}`)], {
         cwd: WORKERS_DIR,
+        env: { ...process.env, ...env() },
         stdin: 'ignore',
         // What a step says is in its errors: the program ends them with why it stopped.
         stdout: 'ignore',

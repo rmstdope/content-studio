@@ -1,0 +1,85 @@
+import { afterAll, describe, expect, it } from 'bun:test'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { projectJson, tempRepo } from '../../test/helpers'
+import type { MeshPageView } from '../core/meshTakes'
+import { createFakeMeshJobs } from '../services/meshJobFake'
+import { startServer } from './index'
+import { encode, fish } from './test-support'
+
+describe('server, the meshes', () => {
+  const listed = [{ id: 'oak-chest', text: 'An oak chest', kind: 'prop', height: 0.6 }]
+  const grown = [...listed, { id: 'hay-cart', text: 'A cart', kind: 'prop', height: 1.6 }]
+  const root = tempRepo({
+    'content-studio.json': projectJson({
+      refresh: { shared: `printf '%s' '${JSON.stringify(grown)}' > tts/meshes.json` },
+      meshes: {
+        from: { shared: 'tts/meshes.json' },
+        clips: 'web/meshes',
+        manifest: 'web/meshes/manifest.json',
+      },
+    }),
+    'content-studio/narration/cast.json': { speakers: {} },
+    'tts/meshes.json': listed,
+  })
+  const studio = startServer({
+    projectFile: join(root, 'content-studio.json'),
+    port: 0,
+    fish,
+    encode,
+    meshes: createFakeMeshJobs(),
+    meshesReady: async () => true,
+  })
+  afterAll(() => studio.stop(true))
+  const get = async <T>(path: string) =>
+    (await (await fetch(new URL(path, studio.url))).json()) as T
+  const post = (path: string, body?: unknown, origin = studio.url.origin) =>
+    fetch(new URL(path, studio.url), {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json' },
+      body: JSON.stringify(body ?? {}),
+    })
+  const settled = async () => {
+    for (;;) {
+      const view = await get<MeshPageView>('/api/meshes/oak-chest')
+      if (!view.busy) return view
+      await Bun.sleep(2)
+    }
+  }
+
+  it('takes a listed prop to the game, one step at a time, from its own page only', async () => {
+    const make = { stage: 'picture', count: 1 }
+    expect((await post('/api/meshes/oak-chest/make', make, 'https://evil.example')).status).toBe(
+      403,
+    )
+    expect((await post('/api/meshes/oak-chest/make', { stage: 'picture' })).status).toBe(400)
+    expect((await post('/api/meshes/nope/make', make)).status).toBe(404)
+    expect((await post('/api/meshes/oak-chest/make', make)).status).toBe(200)
+    await settled()
+    const picture = await fetch(new URL('/api/meshes/oak-chest/takes/picture/1', studio.url))
+    expect(picture.status).toBe(200)
+    expect((await post('/api/meshes/oak-chest/choose', { stage: 'picture', n: 1 })).status).toBe(
+      200,
+    )
+    expect((await fetch(new URL('/api/meshes/oak-chest/picture', studio.url))).status).toBe(200)
+    expect((await post('/api/meshes/oak-chest/make', { stage: 'mesh', count: 1 })).status).toBe(200)
+    await settled()
+    expect((await post('/api/meshes/oak-chest/choose', { stage: 'mesh', n: 1 })).status).toBe(200)
+    expect(existsSync(join(root, 'web/meshes/oak-chest.glb'))).toBe(true)
+    expect((await post('/api/meshes/oak-chest/drop', { stage: 'mesh', n: 1 })).status).toBe(409)
+    expect(await get('/api/meshes/making')).toEqual({})
+    const project = await get<{ summary: { meshes: { inGame: number; rows: unknown[] } } }>(
+      '/api/project',
+    )
+    expect(project.summary.meshes.inGame).toBe(1)
+  })
+
+  it('asks the game for its list again and says what changed', async () => {
+    const response = await post('/api/meshes/refresh')
+    expect(await response.json()).toMatchObject({
+      ok: true,
+      meshes: 2,
+      change: { added: ['hay-cart'], removed: [] },
+    })
+  })
+})

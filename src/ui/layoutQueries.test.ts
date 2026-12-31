@@ -59,6 +59,7 @@ describe('the page column holds no fixed overlay (as-4rfy)', () => {
     // .why-tip is portalled by WhyTip itself.
     expect(fixed.sort()).toEqual([
       '.look-full',
+      '.mesh-full',
       '.modal-back',
       '.scene-leave-backdrop',
       '.toast',

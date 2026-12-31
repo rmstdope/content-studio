@@ -140,6 +140,20 @@ export function imagesCount(images: ProjectSummary['images']): WorkspaceCount | 
   )
 }
 
+/** Meshes' count: those in the game out of those listed; none with no list, an empty one or unread records. */
+export function meshesCount(meshes: ProjectSummary['meshes']): WorkspaceCount | null {
+  if (meshes?.status !== 'ok' || !meshes.rows.length || meshes.inGame === null) return null
+  const count = doneCount({ done: meshes.inGame, total: meshes.rows.length })
+  return {
+    text: count.text,
+    tone: count.tone,
+    warn: false,
+    tip: 'Meshes in the game, out of all',
+    railTip: `Meshes · ${count.text} meshes in the game`,
+    dot: railDot(meshes.inGame, meshes.rows.length),
+  }
+}
+
 /** Sound effects' count as the folded rail shows it; the unfolded row keeps its own. */
 export function effectsCount(effects: ProjectSummary['effects']): WorkspaceCount | null {
   if (effects?.status !== 'ok') return null

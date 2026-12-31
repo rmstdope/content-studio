@@ -73,6 +73,9 @@
   --keep-on-bg: #163b2b;
   --keep-on-line: #2e8a62;
   --drop-on-bg: #3a1a20;
+  /* What a mesh and its picture were drawn on, and the dark of full screen */
+  --paper: #f4f4f2;
+  --full-dark: #000;
   --drop-on-line: #8a3443;
   --accent-soft-line: #5a3218;
   --own-bg: #16223a;
@@ -9043,6 +9046,263 @@ button.cue-chip[aria-expanded='true'] {
 
   .setting-actions {
     justify-content: flex-start;
+  }
+}
+
+/* ===== Meshes ===== */
+
+.mesh-list-row {
+  cursor: pointer;
+}
+
+.mesh-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+
+.mesh-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 2px;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.mesh-tabs a[aria-current='page'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.mesh-tabs a[aria-disabled='true'] {
+  opacity: 0.55;
+}
+
+.mesh-cols {
+  max-width: 980px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 12px;
+  align-items: start;
+}
+
+.mesh-main,
+.mesh-stack,
+.mesh-box,
+.mesh-side,
+.mesh-band,
+.mesh-failed,
+.mesh-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mesh-empty {
+  align-items: center;
+  text-align: center;
+}
+
+.mesh-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.mesh-hint {
+  justify-content: center;
+  text-align: center;
+  padding: 24px 12px;
+}
+
+.mesh-cap,
+.mesh-band-head,
+.mesh-make {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.mesh-make {
+  justify-content: flex-start;
+}
+
+.mesh-cap-title {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.mesh-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mesh-shot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: zoom-in;
+  min-width: 0;
+}
+
+/* The take pictures stand on white, as they were drawn. */
+.mesh-picture,
+.mesh-full-picture,
+.mesh-thumb img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: var(--paper);
+  border-radius: 8px;
+}
+
+.mesh-from {
+  max-width: 110px;
+}
+
+.mesh-views {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* A view is a quarter of the take's sheet, which holds the four side by side. */
+.mesh-view {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background-size: 400% 100%;
+  border-radius: 8px;
+}
+
+.mesh-bar {
+  width: 100%;
+}
+
+.mesh-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.mesh-part-done {
+  color: var(--ok);
+}
+
+.mesh-part-now {
+  color: var(--text);
+}
+
+.mesh-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 3px;
+}
+
+.mesh-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 92px;
+  padding: 4px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.mesh-thumb-chosen {
+  border-color: var(--ok);
+}
+
+.mesh-thumb-looked {
+  border-color: var(--accent);
+}
+
+.mesh-thumb-failed {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  text-align: center;
+}
+
+.mesh-notice,
+.mesh-notice-bad {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.mesh-notice-ok {
+  border-color: var(--ok);
+}
+
+.mesh-notice-warn {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.mesh-notice-bad {
+  border-color: var(--danger-ink);
+  color: var(--danger-ink);
+}
+
+.mesh-full {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+  background: var(--full-dark);
+  color: var(--text);
+  cursor: zoom-out;
+}
+
+.mesh-full .mesh-view,
+.mesh-full-picture {
+  width: min(90vw, 80vh);
+}
+
+@container panel (max-width: 700px) {
+  .mesh-cols,
+  .mesh-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mesh-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

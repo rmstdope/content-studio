@@ -22,6 +22,8 @@ import index from '../ui/index.html'
 import { allowedHosts, notFound } from './shared'
 import { createContext, type RouteContext } from './context'
 import { effectsRoutes } from './routes/effects'
+import { meshesRoutes } from './routes/meshes'
+import type { MeshJobs } from '../services/meshJob'
 import { imagesRoutes } from './routes/images'
 import { mcpRoutes } from './mcp'
 import { musicRoutes } from './routes/music'
@@ -71,6 +73,10 @@ export interface ServerOptions {
   matcher?: EffectMatcher
   /** The sound effects generator; left out, none. */
   effects?: EffectGenerator
+  /** The mesh jobs; left out, none. */
+  meshes?: MeshJobs
+  /** Whether this computer has what making meshes needs; left out, it does not. */
+  meshesReady?: (projectFile: string) => Promise<boolean>
   /** Where the models' weights are looked for; a folder left out holds none. */
   folders?: ModelFolders
   /** What Setup looks at for tools and keys (tests); by default this computer. */
@@ -89,6 +95,7 @@ export function studioRoutes(context: RouteContext) {
     ...musicRoutes(context),
     ...imagesRoutes(context),
     ...effectsRoutes(context),
+    ...meshesRoutes(context),
     ...scenesRoutes(context),
     ...mcpRoutes(context),
     '/api/*': guard(notFound),

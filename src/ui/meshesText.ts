@@ -1,0 +1,145 @@
+import { meshInGame, type MeshRow, type MeshesSummary } from '../core/meshes'
+import {
+  meshStatus,
+  meshTimeText,
+  type ChosenMeshState,
+  type MeshActivity,
+  type MeshPageView,
+  type MeshStatus,
+  type MeshTakeStage,
+} from '../core/meshTakes'
+
+/** The kinds as the pages name them. */
+export const KIND_LABEL = { prop: 'Prop', humanoid: 'Humanoid', creature: 'Creature' } as const
+
+/** The status column's words; "Making 2 takes" says its own number. */
+const STATUS_WORDS: Record<Exclude<MeshStatus['kind'], 'making'>, string> = {
+  missing: 'File missing',
+  changed: 'Changed since chosen',
+  'another-picture': 'Another picture chosen',
+  'in-game': 'In the game',
+  'mesh-chosen': 'Mesh chosen',
+  failed: 'Could not be made',
+  'picture-chosen': 'Picture chosen',
+  'not-chosen': 'Not chosen',
+  'none-yet': 'none yet',
+  unknown: '—',
+}
+
+/** "1 take", "2 takes". */
+export const takesText = (n: number) => `${n} ${n === 1 ? 'take' : 'takes'}`
+
+/** A row's status, as words and the chip's class. */
+export function rowStatus(row: MeshRow, activity?: MeshActivity): { text: string; chip: string } {
+  const status = meshStatus(row.standing, activity)
+  if (status.kind === 'making') {
+    return { text: `Making ${takesText(status.takes)}`, chip: 'chip chip-accent' }
+  }
+  const warn = ['missing', 'changed', 'another-picture'].includes(status.kind)
+  const chip = warn
+    ? 'chip chip-warn'
+    : status.kind === 'in-game'
+      ? 'chip chip-ok'
+      : status.kind === 'failed'
+        ? 'chip chip-danger'
+        : 'chip'
+  return { text: STATUS_WORDS[status.kind], chip }
+}
+
+/** The line under the list's title. */
+export function meshesSubtitle(meshes: MeshesSummary | null): string {
+  const lead = 'The meshes the game asks for.'
+  if (meshes?.status !== 'ok' || !meshes.rows.length || meshes.inGame === null) return lead
+  const inGame = meshes.rows.filter((row) => meshInGame(row.standing)).length
+  const unread = meshes.unreadable ? `; ${meshes.unreadable} could not be read` : ''
+  return `${lead} ${inGame} of ${meshes.rows.length} in the game${unread}.`
+}
+
+/** The headline and lists of the panel after Refresh from the game. */
+export function meshesRefreshSummary(
+  total: number,
+  change: { added: string[]; removed: string[] } | null,
+): { headline: string; added: string[]; removed: string[] } {
+  const count = `${total} ${total === 1 ? 'mesh' : 'meshes'}`
+  if (!change) return { headline: `${count} · what changed is not known`, added: [], removed: [] }
+  const parts = [
+    change.added.length ? `${change.added.length} added` : null,
+    change.removed.length ? `${change.removed.length} removed` : null,
+  ].filter(Boolean)
+  return {
+    headline: [count, ...(parts.length ? parts : ['no changes'])].join(' · '),
+    added: change.added,
+    removed: change.removed,
+  }
+}
+
+/** A tab's status: the chip beside its name, or none while what is chosen cannot be read. */
+export function tabStatus(
+  view: MeshPageView,
+  stage: MeshTakeStage,
+): { text: string; chip: string } | null {
+  const { chosen, picture, mesh } = view
+  if (!chosen.ok) return null
+  const made = stage === 'picture' ? picture : mesh
+  if (made.making) {
+    const takes = made.making.waiting.length + (made.making.current ? 1 : 0)
+    return { text: `Making ${takesText(takes)}`, chip: 'chip chip-accent' }
+  }
+  if (stage === 'picture') {
+    return chosen.picture
+      ? { text: `Take ${chosen.picture.n} chosen`, chip: 'chip chip-ok' }
+      : { text: 'No take chosen', chip: 'chip' }
+  }
+  if (!chosen.picture && !made.takes.length && !chosen.mesh) {
+    return { text: 'Choose a picture first', chip: 'chip' }
+  }
+  if (!chosen.mesh) return { text: 'No take chosen', chip: 'chip' }
+  if (!chosen.mesh.fileExists || chosen.mesh.behind?.fileExists === false)
+    return { text: 'File missing', chip: 'chip chip-warn' }
+  return {
+    text: `Take ${chosen.mesh.n} ${chosen.mesh.inGame ? 'in the game' : 'chosen'}`,
+    chip: 'chip chip-ok',
+  }
+}
+
+/** What is wrong or not yet done about the chosen mesh, as the amber line says it; null if nothing. */
+export function meshNotice(mesh: ChosenMeshState | null): string | null {
+  if (!mesh) return null
+  const take = `Take ${mesh.n}`
+  if (mesh.behind?.fileExists === false) {
+    return `Take ${mesh.behind.n} is chosen, but its file is no longer in the game.`
+  }
+  if (!mesh.inGame) {
+    return `${take} is chosen, but not in the game. A humanoid needs a skeleton first, and the studio cannot give it one yet.`
+  }
+  if (!mesh.fileExists) return `${take} is chosen, but its file is no longer in the game.`
+  if (mesh.changed) {
+    return `${take} is in the game. The game has changed this since the take was made.`
+  }
+  if (mesh.anotherPicture !== null) {
+    return `${take} is in the game. Made from picture ${mesh.madeFrom}, not the chosen picture ${mesh.anotherPicture}.`
+  }
+  return null
+}
+
+/** The estimate under a Make button: "about 4 min", "about 8 min for 2". */
+export function makeEstimate(stage: MeshTakeStage, secondsPerTake: number, count: number): string {
+  const time = `about ${meshTimeText(secondsPerTake * count)}`
+  if (stage === 'picture') return `${time} for ${count}`
+  return count === 1 ? time : `${time} for ${count}`
+}
+
+/** The band's line under the parts of the work. */
+export function timeLeftLine(seconds: number, takes: number): string {
+  const time = `about ${meshTimeText(seconds)} left`
+  return takes > 1
+    ? `${time} for all ${takes}. You can leave this page; they keep going.`
+    : `${time}. You can leave this page; it keeps going.`
+}
+
+/** The line of the takes waiting: "Takes 3 and 4 · Waiting for another take to finish". */
+export function waitingLine(ns: number[]): string {
+  const [last, ...rest] = [...ns].reverse()
+  const which = rest.length ? `Takes ${rest.reverse().join(', ')} and ${last}` : `Take ${last}`
+  return `${which} · Waiting for another take to finish`
+}

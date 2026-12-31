@@ -1,3 +1,4 @@
+import { createMeshJobs, type MeshJobs } from './meshJob'
 import type { EffectGenerator } from './effects'
 import type { ImageGenerator } from './images'
 import type { MusicGenerator } from './music'
@@ -38,4 +39,12 @@ export function noImages(): ImageGenerator {
 /** No upscaler: no picture is upscaled. */
 export function noUpscaler(): Upscaler {
   return { upscale: () => Promise.reject(new Error(NONE)) }
+}
+
+/** No mesh jobs: every step fails, saying so. */
+export function noMeshes(): MeshJobs {
+  return createMeshJobs({
+    free: () => {},
+    runStep: async () => ({ status: 1, said: 'This studio has no mesh pipeline.' }),
+  })
 }

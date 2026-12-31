@@ -60,6 +60,25 @@ export function ImageIcon() {
   )
 }
 
+/** Meshes workspace: a box seen from a corner. */
+export function CubeIcon() {
+  return (
+    <svg
+      width={16}
+      height={16}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+      <path d="M4 7.5l8 4.5 8-4.5M12 12v9" />
+    </svg>
+  )
+}
+
 /** Sound effects workspace. */
 export function SpeakerIcon() {
   return (

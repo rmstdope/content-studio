@@ -4,6 +4,7 @@
  */
 export * from './api/effects'
 export * from './api/images'
+export * from './api/meshes'
 export * from './api/music'
 export * from './api/narration'
 export * from './api/scenes'
