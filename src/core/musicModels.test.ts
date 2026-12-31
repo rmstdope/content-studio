@@ -417,3 +417,25 @@ describe('how long a take of a track takes', () => {
     for (const id of ['short', 'shortest', 'eleven'] as const) expect(setupTimeLine(id)).toBeNull()
   })
 })
+
+describe('a PC’s menu words', () => {
+  const time = { seconds: 100, perSecond: 0.5 }
+  const loop = { kind: 'loop' as const, seconds: 60 }
+
+  test('state the time measured there', () => {
+    expect(takeSeconds('balanced', loop, time)).toBe(100)
+    expect(takeSeconds('balanced', { kind: 'loop', seconds: 80 }, time)).toBe(110)
+    expect(menuEntry('balanced', true, loop, { time })).toBe(
+      'Balanced · XL turbo · 4B — about 1¾ min a take',
+    )
+    expect(eachWords('balanced', loop, time)).toBe('about 1¾ minutes each')
+  })
+
+  test('say a model waits for the card, whether or not it is downloaded', () => {
+    const here = { noCard: true as const }
+    expect(menuEntry('careful', false, loop, here)).toBe(
+      'Careful · XL sft · 4B — about 4 min a take — needs the NVIDIA card',
+    )
+    expect(shortMenuLabel('careful', true, loop, here)).toBe('Careful — needs the NVIDIA card')
+  })
+})

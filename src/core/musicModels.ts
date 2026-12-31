@@ -208,6 +208,9 @@ export function onThisComputer(id: MusicModelId): boolean {
   return musicModel(id).family !== 'elevenlabs'
 }
 
+/** What a menu says of a model that waits for a PC's card. */
+export const NEEDS_CARD = 'needs the NVIDIA card'
+
 /** What a model needs that it lacks, in a menu: its key for ElevenLabs, its files for the others. */
 export function lacking(id: MusicModelId): string {
   return musicModel(id).family === 'elevenlabs' ? 'needs an ElevenLabs key' : 'not on this computer'
@@ -232,6 +235,18 @@ export function modelOfRecipe(recipe: string | undefined): MusicModel | null {
 export function modelLine(recipe: string | undefined): string {
   const model = modelOfRecipe(recipe)
   return model ? `${model.name} · ${model.generator}` : (recipe ?? '')
+}
+
+/** A take's time: `seconds` for a loop that plays 60 s, and `perSecond` more for each generated second more. */
+export interface TakeTime {
+  seconds: number
+  perSecond: number
+}
+
+/** What this computer changes of a model in a menu: a card it waits for, and the time measured on it. */
+export interface HereFacts {
+  noCard?: boolean
+  time?: TakeTime
 }
 
 /** A track as the menus need it: its kind and the seconds it plays. */
@@ -296,9 +311,16 @@ export function makeTakesWords(count: number, later: boolean): string {
 /** The track whose times are stated where there is none: a loop that plays 1:00. */
 const USUAL_TRACK: TrackLength = { kind: 'loop', seconds: 60 }
 
-/** About how long a take of this track takes with the model, in seconds. */
-export function takeSeconds(id: MusicModelId, track: TrackLength = USUAL_TRACK): number {
-  const { seconds, perSecond } = musicModel(id)
+/**
+ * About how long a take of this track takes with the model, in seconds; `time` replaces the
+ * model's own where another computer's was measured.
+ */
+export function takeSeconds(
+  id: MusicModelId,
+  track: TrackLength = USUAL_TRACK,
+  time?: TakeTime,
+): number {
+  const { seconds, perSecond } = time ?? musicModel(id)
   if (perSecond === null) return seconds
   const more =
     generatedSeconds(track.kind, track.seconds) -
@@ -320,13 +342,13 @@ export function takeTimeWords(seconds: number): string {
 }
 
 /** The words after "about" for a take of this track: "3¼ min". */
-function timeFor(id: MusicModelId, track?: TrackLength): string {
-  return musicModel(id).fixedWords ?? takeTimeWords(takeSeconds(id, track))
+function timeFor(id: MusicModelId, track?: TrackLength, time?: TakeTime): string {
+  return musicModel(id).fixedWords ?? takeTimeWords(takeSeconds(id, track, time))
 }
 
 /** How long a take takes, and for a paid model what it costs: "about 1 min and $0.31 a take". */
-function perTake(id: MusicModelId, track?: TrackLength): string {
-  const minutes = timeFor(id, track)
+function perTake(id: MusicModelId, track?: TrackLength, time?: TakeTime): string {
+  const minutes = timeFor(id, track, time)
   const price = track ? takePrice(id, track) : null
   if (price !== null) return `about ${minutes} and ${cents(price)} a take`
   const perMinute = perMinuteWords(id)
@@ -372,12 +394,18 @@ export function lengthReason(
  * cannot make its length says why in place of the time (and that wins over its being missing),
  * and a model whose files are missing says so.
  */
-export function menuEntry(id: MusicModelId, installed: boolean, track?: TrackLength): string {
+export function menuEntry(
+  id: MusicModelId,
+  installed: boolean,
+  track?: TrackLength,
+  here?: HereFacts,
+): string {
   const model = musicModel(id)
   const heading = `${model.name} · ${model.generator}`
   const reason = track ? lengthReason(id, track.kind, track.seconds) : null
   if (reason) return `${heading} — ${reason}`
-  const base = `${heading} — ${perTake(id, track)}`
+  const base = `${heading} — ${perTake(id, track, here?.time)}`
+  if (here?.noCard) return `${base} — ${NEEDS_CARD}`
   return installed ? base : `${base} — ${lacking(id)}`
 }
 
@@ -385,15 +413,21 @@ export function menuEntry(id: MusicModelId, installed: boolean, track?: TrackLen
  * The closed menu's label: the plain name, then the time, or in its place why the model can't be
  * used (too short for the track wins over missing); the generator's names stay in the opened list.
  */
-export function shortMenuLabel(id: MusicModelId, installed: boolean, track?: TrackLength): string {
+export function shortMenuLabel(
+  id: MusicModelId,
+  installed: boolean,
+  track?: TrackLength,
+  here?: HereFacts,
+): string {
   const { name } = musicModel(id)
   if (track && !canMake(id, track.kind, track.seconds)) return `${name} — ${makes(id)}`
-  return installed ? `${name} — ${perTake(id, track)}` : `${name} — ${lacking(id)}`
+  if (here?.noCard) return `${name} — ${NEEDS_CARD}`
+  return installed ? `${name} — ${perTake(id, track, here?.time)}` : `${name} — ${lacking(id)}`
 }
 
 /** What an empty track says a take takes with this model: "about 1¾ minutes each". */
-export function eachWords(id: MusicModelId, track?: TrackLength): string {
-  const minutes = timeFor(id, track)
+export function eachWords(id: MusicModelId, track?: TrackLength, time?: TakeTime): string {
+  const minutes = timeFor(id, track, time)
   if (minutes === '1 s') return 'about 1 second each'
   if (minutes.endsWith(' s')) return `about ${minutes.replace(' s', ' seconds')} each`
   return `about ${minutes === '1 min' ? '1 minute' : minutes.replace(' min', ' minutes')} each`
