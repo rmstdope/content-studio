@@ -4,7 +4,7 @@ import { readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ImageDownload } from '../core/imageModels'
-import { effectModel, type EffectModelId } from '../core/effectModels'
+import { effectModel, type EffectModelId, type EffectModelState } from '../core/effectModels'
 import { readWav, trimTrailingSilence, writeWav } from '../core/wav'
 import { effectPrompt } from '../core/requestWording'
 import { createLineWorker } from './lineWorker'
@@ -41,10 +41,15 @@ export interface EffectTake {
 /** Whether effects can be made with a model on this computer, and what is missing if not. */
 export type EffectReady = { ok: true } | { ok: false; message: string }
 
+/** What a computer says of a model beyond its download: the card it lacks, its time for a take. */
+export type EffectAbout = Pick<EffectModelState, 'onCard' | 'noCard' | 'seconds'>
+
 /** Makes sound effects with one model. Behind an interface, so tests use a fake. */
 export interface ModelEffects {
   /** How much of the model's weights are on this computer. */
   download(): ImageDownload | Promise<ImageDownload>
+  /** What this computer says of the model, where it differs from a Mac (a Linux PC). */
+  about?(): Promise<EffectAbout>
   /** Whether effects can be made with the model on this computer, and what is missing if not. */
   ready(): EffectReady | Promise<EffectReady>
   /**
@@ -61,6 +66,8 @@ export interface ModelEffects {
 export interface EffectGenerator {
   /** How much of a model's weights are on this computer. */
   download(model: EffectModelId): ImageDownload | Promise<ImageDownload>
+  /** What this computer says of a model, where it differs from a Mac (a Linux PC). */
+  about?(model: EffectModelId): Promise<EffectAbout>
   /** Whether effects can be made with a model on this computer, and what is missing if not. */
   ready(model: EffectModelId): EffectReady | Promise<EffectReady>
   /** One effect with `request.model`; see `ModelEffects.generate`. */
@@ -78,6 +85,7 @@ export function createEffectGenerator(
 ): EffectGenerator {
   return {
     download: (model) => models[model].download(),
+    about: async (model) => (await models[model].about?.()) ?? {},
     ready: (model) => models[model].ready(),
     generate: ({ model, ...request }, signal) => models[model].generate(request, signal),
     close: async () => {

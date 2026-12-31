@@ -9,6 +9,7 @@ import {
   EFFECT_MODEL_IDS,
   defaultEffectModel,
   effectModel,
+  effectSecondsOf,
   type EffectModelId,
   type EffectModelState,
 } from '../core/effectModels'
@@ -51,6 +52,7 @@ import {
 import { readEffects } from './effectsLists'
 import type { EffectGenerator } from './effects'
 import type { EffectHealthStore } from './effectHealth'
+import { CardError, ImageToolError } from './images'
 import { gpuInUse, gpuQueue, GPU, holdGpu } from './gpu'
 import { createTakeChecks } from './takeChecks'
 import type { EffectMatcher } from './effectMatcher'
@@ -505,8 +507,21 @@ export function createEffectTakes({
         // Put in its place as soon as it is compared; the takes made later wait behind it.
         matches.schedule(projectFile, found.id, made.n, true)
       },
-      async failed() {
-        const last = entry.message.split('\n').filter(Boolean).pop() ?? entry.message
+      async failed(error) {
+        if (error instanceof CardError) {
+          // A card's trouble is not the model's. One that is gone stops making: this take says
+          // why, and those waiting for the card leave, on every effect.
+          if (error.kind === 'lost') {
+            engine.stopIn(
+              projectFile,
+              (id, waiting) => countStopped(projectFile, id, waiting.n),
+              (waiting) => waiting.model === 'open-1',
+            )
+          }
+          return
+        }
+        const said = error instanceof ImageToolError ? error.lastLine : entry.message
+        const last = said.split('\n').filter(Boolean).pop() ?? entry.message
         await health
           ?.record(projectFile, entry.model, { error: last, effect: found.id })
           .catch(() => {})
@@ -519,7 +534,11 @@ export function createEffectTakes({
     const failures = (await health?.read(projectFile)) ?? {}
     const states = {} as Record<EffectModelId, EffectModelState>
     for (const id of EFFECT_MODEL_IDS) {
-      states[id] = { download: await generator.download(id), failed: Boolean(failures[id]) }
+      states[id] = {
+        download: await generator.download(id),
+        failed: Boolean(failures[id]),
+        ...(await generator.about?.(id)),
+      }
     }
     return states
   }
@@ -738,6 +757,8 @@ export function createEffectTakes({
       }
       const split = engine.split(entries, takes)
       const { pending } = split
+      const modelsView = await modelsOf(projectFile, found.projectModel)
+      const stateOf = (id: EffectModelId) => modelsView.models.find((m) => m.id === id)!
       // The first Open 1.0 take that waits for the chip says so and what is using it, unless one
       // of this effect's own takes is making: then the takes behind it say "waiting".
       const first = pending.some((entry) => entry.state === 'making')
@@ -747,18 +768,25 @@ export function createEffectTakes({
         n: entry.n,
         state: entry.state as 'waiting' | 'making',
         elapsed: entry.state === 'making' ? Math.max(0, (now() - entry.startedAt) / 1000) : 0,
-        expected: effectModel(entry.model).seconds,
+        expected: effectSecondsOf(entry.model, stateOf(entry.model).seconds),
         model: modelName(entry.model),
-        ...(entry === first ? { chip: { using: gpuInUse() } } : {}),
+        ...(entry === first
+          ? {
+              chip: {
+                using: gpuInUse(),
+                ...(stateOf(entry.model).onCard && { unnamed: true as const }),
+              },
+            }
+          : {}),
         ...(entry.like && { like: asLike(entry.like) }),
       }))
       // Whatever words they failed on: Try again makes them from the words as they are now.
       const failed: EffectFailedView[] = split.failed.map((entry) => ({
         n: entry.n,
         message: entry.message,
+        ...(stateOf(entry.model).noCard && { needsCard: true as const }),
         ...(entry.like && { like: asLike(entry.like) }),
       }))
-      const modelsView = await modelsOf(projectFile, found.projectModel)
       return {
         ...modelsView,
         takes,
@@ -1151,17 +1179,21 @@ export function createEffectTakes({
     },
 
     async making(projectFile) {
+      // Only the models with takes under way are asked what a take takes here.
+      const seconds = {} as Partial<Record<EffectModelId, number>>
+      const underWay = Object.values(engine.making(projectFile, (entries) => entries)).flat()
+      for (const model of new Set(underWay.map((entry) => entry.model))) {
+        seconds[model] = (await generator.about?.(model))?.seconds
+      }
       return engine.making(projectFile, (entries) => {
         let takes = 0
         let left = 0
         for (const entry of entries) {
           if (entry.state === 'failed') continue
           takes++
-          const { seconds } = effectModel(entry.model)
+          const each = effectSecondsOf(entry.model, seconds[entry.model])
           left +=
-            entry.state === 'waiting'
-              ? seconds
-              : Math.max(0, seconds - (now() - entry.startedAt) / 1000)
+            entry.state === 'waiting' ? each : Math.max(0, each - (now() - entry.startedAt) / 1000)
         }
         return takes ? { takes, left } : null
       })

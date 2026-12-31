@@ -81,7 +81,9 @@ export function effectPerTake(id: EffectModelId, seconds?: number): string {
 export interface EffectModelState {
   download: ImageDownload
   failed: boolean
-  /** A Linux PC's model that runs on the NVIDIA card, and none was found. */
+  /** The model runs on a Linux PC's NVIDIA card. */
+  onCard?: true
+  /** A model of the card, and none was found. */
   noCard?: true
   /** About how long a take takes on this computer, where it is not the model's own figure. */
   seconds?: number
