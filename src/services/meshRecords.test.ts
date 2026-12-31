@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'bun:test'
+import { describe, expect, it, spyOn } from 'bun:test'
 import { chmodSync, existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tempRepo } from '../../test/helpers'
 import type { MeshLockEntry, MeshManifestEntry } from '../core/meshes'
 import type { Problem, MeshesConfig } from '../core/project'
-import { WriteRefused } from './files'
+import * as files from './files'
 import { readMeshList, readMeshRecords, writeMeshRecords, type MeshRecord } from './meshRecords'
 
 const meshes: MeshesConfig = {
@@ -105,6 +105,33 @@ describe('the meshes manifest and lock', () => {
     expect(JSON.parse(read(root, LOCK))).toEqual({ 'oak-chest': { picture } })
   })
 
+  it('writes each entry’s fields in one order, however they are given', async () => {
+    const root = tempRepo({})
+    const { take, ...rest } = picture
+    await change(root, 'oak-chest', { lock: { picture: { ...rest, take } } })
+    expect(read(root, LOCK)).toStartWith('{\n "oak-chest": {"picture":{"take":1,"seed":7,')
+  })
+
+  it('says the game’s files changed when the manifest cannot be put back', async () => {
+    const root = tempRepo({ [LOCK]: {}, [meshes.manifest]: {} })
+    const real = files.writeOrRefuse
+    let writes = 0
+    const spy = spyOn(files, 'writeOrRefuse').mockImplementation(async (...args) => {
+      // The manifest goes in; the lock is refused, and then so is the put-back.
+      if (writes++ === 0) return real(...args)
+      throw new files.WriteRefused(args[1], 'the disk is full', null)
+    })
+    try {
+      expect(await change(root, 'oak-chest', { lock: { mesh }, manifest: listed })).toEqual({
+        ok: false,
+        message: `${LOCK} could not be written: the disk is full, and the game’s files could not be put back.`,
+        gameChanged: true,
+      })
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('writes no manifest for a picture alone', async () => {
     const root = tempRepo({})
     await change(root, 'oak-chest', { lock: { picture } })
@@ -114,12 +141,12 @@ describe('the meshes manifest and lock', () => {
   it.each([LOCK, meshes.manifest])('writes nothing while %s cannot be read', async (broken) => {
     const root = tempRepo({ [broken]: '{ nonsense' })
     const result = await change(root, 'oak-chest', { lock: { mesh }, manifest: listed })
-    expect(!result.ok && result.problems[0]!.file).toBe(broken)
+    expect(result).toEqual({ ok: false, message: 'the meshes manifest or lock could not be read' })
     expect(read(root, broken)).toBe('{ nonsense')
     expect(existsSync(join(root, broken === LOCK ? meshes.manifest : LOCK))).toBe(false)
     const problems: Problem[] = []
     expect(await readMeshRecords(root, meshes, problems)).toBeNull()
-    expect(problems).toHaveLength(1)
+    expect(problems.map((problem) => problem.file)).toEqual([broken])
   })
 
   it.skipIf(process.getuid?.() === 0)(
@@ -134,7 +161,10 @@ describe('the meshes manifest and lock', () => {
           lock: { mesh: { ...mesh, take: 3 } },
           manifest: { ...listed, height: 2 },
         })
-        await expect(refused).rejects.toBeInstanceOf(WriteRefused)
+        expect(await refused).toMatchObject({
+          ok: false,
+          message: `${LOCK} could not be written: permission denied.`,
+        })
         expect(read(root, meshes.manifest)).toBe(manifestWas)
       } finally {
         chmodSync(join(root, 'content-studio/meshes'), 0o700)
@@ -149,7 +179,10 @@ describe('the meshes manifest and lock', () => {
       chmodSync(join(root, 'content-studio/meshes'), 0o500)
       try {
         const refused = change(root, 'oak-chest', { lock: { mesh }, manifest: listed })
-        await expect(refused).rejects.toBeInstanceOf(WriteRefused)
+        expect(await refused).toMatchObject({
+          ok: false,
+          message: `${LOCK} could not be written: permission denied.`,
+        })
         expect(existsSync(join(root, meshes.manifest))).toBe(false)
       } finally {
         chmodSync(join(root, 'content-studio/meshes'), 0o700)

@@ -9,7 +9,7 @@ three acts in English, Swedish and German, with values added where the sample le
 default, so that every field is shown.
 
 > **Status.** This is version 2 of the format, and every part of it is in effect: the project
-> file (its top level and the `narration`, `music`, `images`, `effects` and `scenes` sections),
+> file (its top level and the `narration`, `music`, `images`, `meshes`, `effects` and `scenes` sections),
 > the game's lists, the studio folder `content-studio/` with its `.gitignore`, edits, locks and
 > cache, and what the game plays. The studio reads no earlier version (epic as-6u9).
 

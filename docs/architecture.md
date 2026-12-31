@@ -278,7 +278,7 @@ longer holds; nothing is made, mixed or recorded again.
 
 `content-studio.json` in the consumer repo root. Path templates use `{part}`, so a part only needs
 an id and a title. Its top level, the studio folder and the cache (as-6u9.2), the `narration`
-section (as-6u9.3), the `music` section (as-6u9.4), the `images` section (as-6u9.5), the `effects` section (as-6u9.6) and the `scenes` section (as-6u9.7) are version 2.
+section (as-6u9.3), the `music` section (as-6u9.4), the `images` section (as-6u9.5), the `effects` section (as-6u9.6), the `scenes` section (as-6u9.7) and the `meshes` section (as-hbbz.3) are version 2.
 
 ```json
 {

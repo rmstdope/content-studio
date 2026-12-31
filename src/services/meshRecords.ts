@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import {
   MeshLockSchema,
@@ -12,8 +13,17 @@ import {
 import { resolveInRoot } from '../core/paths'
 import { MESHES_LOCK_FILE, type MeshesConfig, type Problem } from '../core/project'
 import { pythonJson } from '../core/pyjson'
-import { formatEntriesPerLine, readJson, readResource, refuseWrite, writeOrRefuse } from './files'
-import { choices, sorted } from './musicClips'
+import {
+  formatEntriesPerLine,
+  readJson,
+  readResource,
+  refusalSentence,
+  refuseWrite,
+  unread,
+  writeOrRefuse,
+} from './files'
+import { choices, commitFailure, sorted, type CommitResult } from './musicClips'
+import { errorText } from '../core/failure'
 
 /** What reading the game's mesh list gave. */
 export type MeshListState =
@@ -74,7 +84,8 @@ function withEntry<T>(record: Record<string, T>, id: string, entry: T | undefine
  * Changes what the manifest and lock say of one mesh: in the project's turn, `change` is given
  * what they say now and answers what they are to say. The manifest is written first and the lock
  * last, and a lock that cannot be written puts the manifest back. Only a file whose entry changes
- * is written. Nothing is written while either cannot be read; the problems say which.
+ * is written. Nothing is written while either cannot be read. A failure is answered, never thrown,
+ * with `gameChanged` when the manifest was changed and could not be put back.
  */
 export async function writeMeshRecords({
   root,
@@ -89,38 +100,50 @@ export async function writeMeshRecords({
   meshes: MeshesConfig
   id: string
   change: (was: MeshRecord) => MeshRecord
-}): Promise<{ ok: true } | { ok: false; problems: Problem[] }> {
-  return choices().run(`mesh-choice\0${projectFile}`, async () => {
-    const problems: Problem[] = []
-    const records = await readMeshRecords(root, meshes, problems)
-    if (!records) return { ok: false, problems }
-    const was = { lock: records.lock[id], manifest: records.manifest[id] }
-    const next = change(was)
-    const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b)
-    // Parsed before writing: a wrong entry is refused, and its fields come in the schema's order.
-    const manifest = MeshManifestSchema.parse(withEntry(records.manifest, id, next.manifest))
-    const lock = MeshLockSchema.parse(withEntry(records.lock, id, next.lock))
-    const manifestChanges = differs(was.manifest, next.manifest)
-    const file = resolveInRoot(root, meshes.manifest)
-    const before = manifestChanges
-      ? await Bun.file(file)
-          .bytes()
-          .catch(() => null)
-      : null
-    if (manifestChanges) {
-      await writeOrRefuse(root, meshes.manifest, `${pythonJson(manifest)}\n`)
-    }
-    if (differs(was.lock, next.lock)) {
-      try {
-        await writeOrRefuse(root, MESHES_LOCK_FILE, formatEntriesPerLine(lock))
-      } catch (error) {
-        if (manifestChanges) {
-          if (before) await writeOrRefuse(root, meshes.manifest, before)
-          else await rm(file, { force: true }).catch(refuseWrite(meshes.manifest))
+}): Promise<CommitResult> {
+  return choices().run(`mesh-choice\0${projectFile}`, async (): Promise<CommitResult> => {
+    let putBack: (() => Promise<void>) | undefined
+    try {
+      const problems: Problem[] = []
+      const records = await readMeshRecords(root, meshes, problems)
+      if (!records) {
+        return {
+          ok: false,
+          message: unread('the meshes manifest or lock could not be read', problems),
         }
-        throw error
       }
+      const was = { lock: records.lock[id], manifest: records.manifest[id] }
+      const next = change(was)
+      const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b)
+      // Parsed before writing: a wrong entry is refused, and its fields come in the schema's order.
+      const manifest = MeshManifestSchema.parse(withEntry(records.manifest, id, next.manifest))
+      const lock = MeshLockSchema.parse(withEntry(records.lock, id, next.lock))
+      if (differs(was.manifest, next.manifest)) {
+        const file = resolveInRoot(root, meshes.manifest)
+        // Only a manifest that is not there is none: one that cannot be read stops the change.
+        const before = existsSync(file) ? await Bun.file(file).bytes() : null
+        await writeOrRefuse(root, meshes.manifest, `${pythonJson(manifest)}\n`)
+        putBack = before
+          ? () => writeOrRefuse(root, meshes.manifest, before)
+          : () => rm(file, { force: true }).catch(refuseWrite(meshes.manifest))
+      }
+      if (differs(was.lock, next.lock)) {
+        await writeOrRefuse(root, MESHES_LOCK_FILE, formatEntriesPerLine(lock))
+      }
+      return { ok: true }
+    } catch (error) {
+      try {
+        await putBack?.()
+      } catch (stuck) {
+        console.error('putting the game’s files back failed', stuck)
+        const sentence = (refusalSentence(error) ?? errorText(error)).replace(/\.$/, '')
+        return {
+          ok: false,
+          message: `${sentence}, and the game’s files could not be put back.`,
+          gameChanged: true,
+        }
+      }
+      return commitFailure(error)
     }
-    return { ok: true }
   })
 }
