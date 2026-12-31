@@ -73,6 +73,17 @@ jobs:
           ffmpeg -hide_banner -version >/dev/null
           ffprobe -hide_banner -version >/dev/null
 
+      # The mesh pipeline's Python tests run through uv, with the libraries cached between runs.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: test/meshPipeline.test.ts
+
+      # The test skips without uv, so its absence fails the job here.
+      - name: Check uv is on the path
+        run: uv --version
+
       # One worker process per core, each test file in its own global.
       - name: Test
         run: bun run test

@@ -1,0 +1,97 @@
+"""Tests of the solid step. Run with: python3 -m unittest discover -s worker/mesh
+
+They need numpy, scipy, trimesh and scikit-image and are skipped without them; test/meshPipeline.test.ts
+runs them with those libraries.
+"""
+
+import unittest
+
+try:
+    import numpy as np
+    from scipy import ndimage
+
+    import solidify
+except ImportError:
+    solidify = None
+
+LOWEST = solidify.PADDING if solidify else 0
+
+
+def empty() -> "np.ndarray":
+    return np.zeros((40, 40, 40), dtype=bool)
+
+
+def box_open_underneath() -> "np.ndarray":
+    """The shell of a box that stands on the ground and has no underside. Y is up."""
+    grid = empty()
+    grid[10:30, LOWEST:20, 10:30] = True
+    grid[11:29, LOWEST:19, 11:29] = False
+    return grid
+
+
+def table(clearance: int) -> "np.ndarray":
+    """A filled top on four filled legs that stand apart, the top so far above the ground."""
+    grid = empty()
+    top = LOWEST + clearance
+    for x in (8, 28):
+        for z in (8, 28):
+            grid[x : x + 4, LOWEST:top, z : z + 4] = True
+    grid[8:32, top : top + 3, 8:32] = True
+    return grid
+
+
+@unittest.skipIf(solidify is None, "needs numpy, scipy, trimesh and scikit-image")
+class StoodOnTheGround(unittest.TestCase):
+    def test_a_box_with_no_underside_is_filled_to_the_ground(self) -> None:
+        open_box = box_open_underneath()
+        self.assertEqual(ndimage.binary_fill_holes(open_box).sum(), open_box.sum())
+
+        solid = solidify.stood_on_the_ground(open_box, LOWEST)
+
+        whole = empty()
+        whole[10:30, LOWEST:20, 10:30] = True
+        self.assertTrue(np.array_equal(solid, whole))
+
+    def test_a_box_whose_rim_is_a_layer_short_of_the_ground_in_places_is_filled(self) -> None:
+        ragged = box_open_underneath()
+        ragged[10:20, LOWEST, :] = False
+
+        solid = solidify.stood_on_the_ground(ragged, LOWEST)
+
+        self.assertTrue(solid[11:29, LOWEST + 1 : 19, 11:29].all())
+
+    def test_the_space_under_a_table_stays_open_however_low_the_table(self) -> None:
+        for clearance in (1, 2, 3, 6, 14):
+            with self.subTest(clearance=clearance):
+                low = table(clearance)
+
+                self.assertTrue(np.array_equal(solidify.stood_on_the_ground(low, LOWEST), low))
+
+    def test_a_solid_that_is_closed_already_is_left_as_it_is(self) -> None:
+        block = empty()
+        block[10:30, LOWEST:20, 10:30] = True
+
+        self.assertTrue(np.array_equal(solidify.stood_on_the_ground(block, LOWEST), block))
+
+
+@unittest.skipIf(solidify is None, "needs numpy, scipy, trimesh and scikit-image")
+class Closed(unittest.TestCase):
+    def test_closing_gaps_does_not_fill_under_a_low_table(self) -> None:
+        low = table(3)
+
+        solid = solidify.closed(low, 4)
+
+        self.assertFalse(solid[14:26, LOWEST : LOWEST + 3, 14:26].any())
+
+    def test_a_shell_with_a_small_hole_is_filled_once_the_hole_is_closed(self) -> None:
+        shell = empty()
+        shell[10:30, 10:30, 10:30] = True
+        shell[11:29, 11:29, 11:29] = False
+        shell[20, 29, 20] = False
+
+        self.assertFalse(ndimage.binary_fill_holes(shell)[11:29, 11:29, 11:29].any())
+        self.assertTrue(solidify.closed(shell, 1)[11:29, 11:29, 11:29].all())
+
+
+if __name__ == "__main__":
+    unittest.main()

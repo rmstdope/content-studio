@@ -168,7 +168,9 @@ content-studio/
 │                           (Stable Audio Open), effects.py (Stable Audio 3 Small SFX),
 │                           upscale.py (Real-ESRGAN), voice.py (SpeechBrain ECAPA-TDNN speaker prints),
 │                           measure_take.py, match_take.py, check_take.py; models.json (the local
-│                           models the person downloads) and local_models.py (their loader)
+│                           models the person downloads) and local_models.py (their loader);
+│                           mesh/ (the mesh pipeline, §8.15: one program per step, and make_mesh.py)
+├── blender/                the mesh pipeline's Blender scripts, under the GPL (its LICENSE)
 ├── scripts/schema.ts       writes schema/content-studio.schema.json (`bun run schema`)
 ├── schema/                 the project file's JSON Schema, from core/projectSchema.ts
 ├── test/                   helpers.ts (tempRepo, projectJson, fakes), fixtures/ (the sample project
@@ -3108,7 +3110,7 @@ of its saved state, so a reload or Back returns to the same place, silent.
   are the pager's, with its focus rules and greyed ends; the walk does not go round or on into the
   next act.
 
-### 8.15 Meshes (as-hbbz): records built, the rest designed
+### 8.15 Meshes (as-hbbz): the records and the programs are built, the rest designed
 
 The Meshes workspace makes the 3D meshes the game asks for, one step at a time: at each step the
 person chooses a take or tries again. What a person sees, its words and its states are agreed on
@@ -3160,9 +3162,13 @@ a take chosen in the one before.
 **The job.** One interface in `src/services/` (as-hbbz.5), with a fake in tests: start a stage of a
 mesh with a seed (and later the words of part 3, the take to steer from, and the settings of part
 4), report each step as it finishes, cancel, and end with the take's files, with a refusal (the
-files it has and the reason), or with a failure (the reason). The step logic and the Python and
-Blender programs live in this repository (as-hbbz.2); the Blender scripts are GPL, in a folder of
-their own with the licence, and run as separate programs. Each step is one process, so a cancel
+files it has and the reason), or with a failure (the reason). The step logic and the Python
+programs are in `worker/mesh/`; the Blender scripts are in `blender/`, a folder of their own with
+the GPL licence, and run as separate programs. `worker/mesh/make_mesh.py` makes one mesh by hand,
+from the words to the views (and a humanoid's rig), and writes nothing outside the folder it is
+given (`worker/mesh/README.md`). The studio does not call it yet. Its `sheets` step makes the
+views. It ends a refused mesh and a failure alike: the refusal's exit code of its own comes with
+the job. Each step is one process, so a cancel
 kills the one running and no model stays in memory between steps.
 
 - **One at a time.** Mesh jobs run one after another; the concept and mesh steps also hold the GPU
@@ -3214,8 +3220,8 @@ stays until a choice in Poses replaces it.
 
 **The studio runs no game engine.** It writes the GLB and the manifest and nothing else. Importing
 the file, its import settings and a humanoid's bone map are the game's, done by the game's own
-tools. So the batch command's `import` and `bones` steps do not move here, and its `lock` step is
-the studio's lock above.
+tools. So the batch command has no `import` or `bones` step, and no `lock` step: the lock above is the
+studio's.
 
 **What is compared** (the out-of-date notices, §4). Nothing is made again by itself.
 
