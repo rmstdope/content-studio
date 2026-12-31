@@ -733,6 +733,25 @@ describe('the words', () => {
     expect(box('What the mesh is').value).toBe('An oak chest')
   })
 
+  it('leaves the focus in the words box after use the game’s takes the link away', async () => {
+    let now = page({ words: mine, picture: stage([1]) })
+    const view = render(onMesh(), { '/api/meshes/oak-chest': () => now })
+    await view.settle()
+    act(() => view.button('use the game’s').focus())
+    now = page({ picture: stage([1]) })
+    await view.press('use the game’s')
+    expect(view.text()).toContain('from the game')
+    expect(document.activeElement === box('What the mesh is')).toBe(true)
+  })
+
+  it('sets the box that the words could not be read apart from the panels under it', async () => {
+    const problem = { file: 'content-studio/meshes/edits.json', path: '', message: 'not JSON' }
+    const view = shown(page({ picture: stage([1]), wordsProblems: [problem] }), 'picture')
+    await view.settle()
+    expect(view.text()).toContain('The words could not be read')
+    expect(document.querySelector('.mesh-stage > .problems')).not.toBeNull()
+  })
+
   it('asks which words to use when the game has changed its own', async () => {
     const view = shown(page({ words: { ...mine, before: 'A chest' }, picture: stage([1]) }))
     await view.settle()

@@ -9336,6 +9336,11 @@ button.cue-chip[aria-expanded='true'] {
   margin-bottom: 10px;
 }
 
+/* The words that could not be read: the gap of the notices beside it. */
+.mesh-stage > .problems {
+  margin-bottom: 10px;
+}
+
 .mesh-notice-ok {
   border-color: var(--ok);
 }
