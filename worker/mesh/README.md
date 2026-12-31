@@ -18,7 +18,8 @@ python3 worker/mesh/make_mesh.py --id chest --text "A wooden chest." --seed 31 \
 | solid   | `solidify.py`             | uv                                           | `solid.ply`                         |
 | clean   | `blender/normalise.py`    | `blender` on the path                        | `clean.glb`                         |
 | views   | `blender/render_views.py` | `blender`                                    | `sheet_mesh.png`, `sheet_clean.png` |
-| rig     | `blender/rig_humanoid.py` | `blender` (humanoids only)                   | `rigged.glb`, `sheet_poses.png`     |
+| rig     | `blender/rig_humanoid.py` | `blender` (humanoids only)                   | `rigged.glb`                        |
+| poses   | `blender/pose_views.py`   | `blender` (humanoids only)                   | `sheet_poses.png`                   |
 
 The port is looked for in `$TRELLIS_MAC`, then beside this repository as `trellis-mac`. It loads a
 background remover licensed for non-commercial use only; `trellis_generate.py` keeps it from being
@@ -38,9 +39,9 @@ not make, or a file of one of the finished files' names with no record that the 
 
 With `--only <step>` (and no `--from`), that step alone runs in the folder, reading what it needs
 from `work/`: no record is kept, no folder is refused and nothing is copied out. It ends with status
-0, with 3 when the colour step refuses the mesh, or with 1 when it failed, and the last line of its
-errors says why. `--only uncoloured-views` renders `work/mesh.glb` into `work/sheet_mesh.png`, for a
-refused mesh.
+0, with 3 when the colour step refuses the mesh or `rig` cannot find an arm or a foot, or with 1
+when it failed, and the last line of its errors says why. `--only uncoloured-views` renders
+`work/mesh.glb` into `work/sheet_mesh.png`, for a refused mesh.
 
 Tests: `bun test test/meshPipeline.test.ts` (part of `bun run check`; needs uv). One prop with the
 real models: `CONTENT_STUDIO_LIVE_MESH=1 bun test src/services/meshJobLive.test.ts`.

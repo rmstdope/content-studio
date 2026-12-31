@@ -1,6 +1,8 @@
 import {
   CancelMeshTakesBody,
   MakeMeshTakesBody,
+  MeshPosesBody,
+  MeshPosesUnchooseBody,
   MeshSettingsBody,
   MeshStageBody,
   MeshTakeBody,
@@ -64,6 +66,16 @@ export function meshesRoutes(c: RouteContext) {
     '/api/meshes/:id/seen': change(MeshTakeBody, meshTakes.seen),
     '/api/meshes/:id/choose': change(MeshTakeBody, meshTakes.choose),
     '/api/meshes/:id/unchoose': change(MeshStageBody, meshTakes.unchoose),
+    '/api/meshes/:id/poses': change(MeshPosesBody, meshTakes.poses),
+    '/api/meshes/:id/poses/cancel': change(MeshPosesBody, meshTakes.cancelPoses),
+    '/api/meshes/:id/poses/choose': change(MeshPosesBody, meshTakes.choosePoses),
+    '/api/meshes/:id/poses/unchoose': change(MeshPosesUnchooseBody, meshTakes.unchoosePoses),
+    '/api/meshes/:id/poses/:n': {
+      GET: fileRoute(guard, async (request) => {
+        const { id, n } = request.params
+        return /^\d+$/.test(n!) ? meshTakes.posesFile(projectFile, id!, Number(n)) : null
+      }),
+    },
     '/api/meshes/:id/picture': {
       GET: fileRoute(guard, async (request) =>
         meshTakes.pictureFile(projectFile, request.params.id),

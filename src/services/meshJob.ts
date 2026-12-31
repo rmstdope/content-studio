@@ -17,7 +17,7 @@ export type MeshStage = 'picture' | 'mesh' | 'poses'
 
 /** A step of a mesh job. */
 export type MeshStep =
-  'concept' | 'cutout' | 'mesh' | 'colour' | 'solid' | 'clean' | 'views' | 'rig'
+  'concept' | 'cutout' | 'mesh' | 'colour' | 'solid' | 'clean' | 'views' | 'rig' | 'poses'
 
 /** A file a mesh job makes. */
 export type MeshFile =
@@ -39,7 +39,7 @@ export type MeshFiles = Partial<Record<MeshFile, string>>
 export const STAGE_STEPS: Record<MeshStage, readonly MeshStep[]> = {
   picture: ['concept', 'cutout'],
   mesh: ['mesh', 'colour', 'solid', 'clean', 'views'],
-  poses: ['rig'],
+  poses: ['rig', 'poses'],
 }
 
 /** The files each step leaves, named from the take's folder; the program writes them in `work/`. */
@@ -51,17 +51,21 @@ export const STEP_FILES: Record<MeshStep, MeshFiles> = {
   solid: { solid: 'work/solid.ply' },
   clean: { clean: 'work/clean.glb' },
   views: { meshViews: 'work/sheet_mesh.png', views: 'work/sheet_clean.png' },
-  rig: { rigged: 'work/rigged.glb', poseViews: 'work/sheet_poses.png' },
+  rig: { rigged: 'work/rigged.glb' },
+  poses: { poseViews: 'work/sheet_poses.png' },
 }
 
 /** The steps that run a model, which wait their turn on the GPU queue. */
 const GPU_STEPS: ReadonlySet<MeshStep> = new Set<MeshStep>(['concept', 'mesh'])
 
-/** The status the program ends with when the colour step refuses the mesh. */
+/** The status the program ends with when the colour step or the skeleton refuses the mesh. */
 export const REFUSED_STATUS = 3
 
 /** The key mesh jobs queue under: one runs at a time. */
 const MESH_JOBS = 'mesh-job'
+
+/** The key poses queue under: they do not wait for meshes being made. */
+const POSE_JOBS = 'mesh-poses'
 
 /** What one stage of a mesh is made from. */
 export type MeshRequest = {
@@ -107,7 +111,7 @@ export type MeshProgress =
 /** How a mesh job ended. */
 export type MeshResult =
   | { status: 'done'; files: MeshFiles }
-  /** The mesh does not match its picture: a result, not a failure. */
+  /** The mesh does not match its picture, or no skeleton fits it: a result, not a failure. */
   | { status: 'refused'; reason: string; files: MeshFiles }
   | { status: 'failed'; step: MeshStep; reason: string; files: MeshFiles }
   | { status: 'cancelled' }
@@ -261,9 +265,10 @@ async function prepare(request: MeshRequest): Promise<void> {
 }
 
 /**
- * The studio's mesh jobs: one after another, the steps that run a model also in their turn on the
- * GPU `queue`, with the workers that hold its memory closed first (`free`). `runStep` runs a step;
- * the mesh pipeline's program unless a test or a stand-in gives its own.
+ * The studio's mesh jobs: one after another, poses apart from the rest, the steps that run a model
+ * also in their turn on the GPU `queue`, with the workers that hold its memory closed first
+ * (`free`). `runStep` runs a step; the mesh pipeline's program unless a test or a stand-in gives its
+ * own.
  */
 export function createMeshJobs({
   runStep = pythonStepRunner(),
@@ -321,6 +326,9 @@ export function createMeshJobs({
               if (signal?.aborted) return cancelled
               return { status: 'refused', reason: ran.said, files: filesOf(request.folder, all) }
             }
+            if (step === 'rig' && ran.status === REFUSED_STATUS) {
+              return { status: 'refused', reason: ran.said, files: filesOf(request.folder, all) }
+            }
             if (ran.status !== 0) return failed(ran.said)
             onProgress?.({ step, state: 'done', seconds: ran.seconds })
           }
@@ -330,7 +338,8 @@ export function createMeshJobs({
         }
       }
 
-      return (await inTurn(queue, MESH_JOBS, signal, make)) ?? cancelled
+      const key = request.stage === 'poses' ? POSE_JOBS : MESH_JOBS
+      return (await inTurn(queue, key, signal, make)) ?? cancelled
     },
   }
 }

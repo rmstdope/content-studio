@@ -31,9 +31,12 @@ export async function readMeshBoard(root: string, id: string): Promise<MeshBoard
   return board === 'invalid' ? { ok: false, file: path, problems } : board
 }
 
+/** The checksum of the take's mesh in the game, whether or not a skeleton was added to it. */
+export const takeShaInGame = (mesh: NonNullable<MeshLockEntry['mesh']>) => mesh.takeSha ?? mesh.sha
+
 /** Whether a take is the one the lock says is in the game. */
 export const isInGame = (take: { n: number; sha?: string }, entry: MeshLockEntry | undefined) =>
-  entry?.mesh?.take === take.n && entry.mesh.sha === take.sha
+  entry?.mesh?.take === take.n && takeShaInGame(entry.mesh) === take.sha
 
 /**
  * A humanoid's choice that waits on the board while what is in the game stays; undefined when there
@@ -83,7 +86,7 @@ export function chosenState(
       ...(entry?.mesh && {
         behind: {
           n: entry.mesh.take,
-          here: here(board.meshes, entry.mesh.take, entry.mesh.sha),
+          here: here(board.meshes, entry.mesh.take, takeShaInGame(entry.mesh)),
           fileExists: fileExists(),
         },
       }),
@@ -92,12 +95,13 @@ export function chosenState(
     const chosen = entry.mesh
     model = {
       n: chosen.take,
-      here: here(board.meshes, chosen.take, chosen.sha),
+      here: here(board.meshes, chosen.take, takeShaInGame(chosen)),
       inGame: true,
       fileExists: fileExists(),
       changed: changedSince(chosen, mesh),
       anotherPicture: another(chosen.picture.sha),
       madeFrom: chosen.picture.take,
+      ...(chosen.takeSha !== undefined && { skeleton: true as const }),
     }
   }
   return {

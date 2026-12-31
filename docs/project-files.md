@@ -888,11 +888,13 @@ it was made at, in metres, and the `picture` it was made from (its `take` and `s
 when not as usual: `gameHeight` (what the game said, when the mesh was made another height),
 `detail` (`low` or `high`), `colour` (`own`) and `turn`, the degrees (90, 180 or 270) it was turned
 from how it was generated.
+A humanoid's GLB is its take's mesh with a skeleton added: then `sha` is the checksum of the file
+written and `takeSha` that of the take's mesh, which says which take is in the game.
 
 <!-- prettier-ignore -->
 ```json
 {
- "oak-chest": {"picture":{"take":2,"seed":4217,"words":"An oak chest","gameWords":"An oak chest with iron bands","kind":"prop","prompt":"An oak chest, whole, from the front, on plain white","models":[{"name":"FLUX.2 klein","licence":"Apache-2.0"}],"sha":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","at":"2026-11-04T09:56:41.790Z"},"mesh":{"take":3,"seed":88,"picture":{"take":2,"sha":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},"words":"An oak chest","gameWords":"An oak chest with iron bands","kind":"prop","height":0.8,"gameHeight":0.6,"detail":"high","colour":"own","turn":90,"models":[{"name":"TRELLIS.2","licence":"MIT"}],"sha":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","at":"2026-11-04T10:05:31.480Z"}}
+ "oak-chest": {"picture":{"take":2,"seed":4217,"words":"An oak chest","gameWords":"An oak chest with iron bands","kind":"prop","prompt":"An oak chest, whole, from the front, on plain white","models":[{"name":"FLUX.2 klein","licence":"Apache-2.0"}],"sha":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","at":"2026-11-04T09:56:41.790Z"},"mesh":{"take":3,"seed":88,"picture":{"take":2,"sha":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},"words":"An oak chest","gameWords":"An oak chest with iron bands","kind":"prop","height":0.8,"gameHeight":0.6,"detail":"high","colour":"own","turn":90,"models":[{"name":"TRELLIS.2","licence":"MIT"}],"sha":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","takeSha":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","at":"2026-11-04T10:05:31.480Z"}}
 }
 ```
 

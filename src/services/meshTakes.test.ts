@@ -986,3 +986,186 @@ describe('adjusting a take', () => {
     expect(requests.at(-1)).toMatchObject({ from: 'clean', height: 0.8, turn: 270 })
   })
 })
+
+describe('a humanoid’s poses', () => {
+  const GAME = 'web/meshes/guard.glb'
+  const BOARD = 'content-studio/cache/mesh-boards/guard.json'
+  const FOLDER = 'content-studio/cache/mesh-takes/guard/mesh-1/work'
+  const posesOf = async (takes: MeshTakes, file: string) =>
+    (await settled(takes, file, 'guard')).poses
+  const chosenOf = async (takes: MeshTakes, file: string) => {
+    const view = await settled(takes, file, 'guard')
+    return view.chosen.ok ? view.chosen.mesh : undefined
+  }
+
+  /** A guard with mesh take 1 chosen, so that its poses have been asked for. */
+  async function chosenGuard(jobs?: MeshJobs, ready = true) {
+    const { root, file } = repo()
+    const takes = service(jobs)
+    await withPicture(takes, file, 'guard')
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    const chooser = ready ? takes : service(jobs, false)
+    expect(await chooser.choose(file, 'guard', { stage: 'mesh', n: 1 })).toEqual({ ok: true })
+    return { root, file, takes }
+  }
+
+  /** The stand-in job, noting what each poses request starts from, and failing while told to. */
+  function posing(fail: { at?: 'rig' | 'poses' }) {
+    const asked: (string | undefined)[] = []
+    const jobs: MeshJobs = {
+      run: (request, options) => {
+        if (request.stage === 'poses') asked.push(request.from)
+        const real = createFakeMeshJobs(fail.at ? { failAt: fail.at } : {})
+        return real.run(request, options)
+      },
+    }
+    return { jobs, asked }
+  }
+
+  it('come by themselves when its mesh is chosen, and put nothing in the game', async () => {
+    const { root, file, takes } = await chosenGuard()
+    expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses.png')
+    expect(existsSync(join(root, GAME))).toBe(false)
+  })
+
+  it('put the mesh in the game with its skeleton when chosen', async () => {
+    const { root, file, takes } = await chosenGuard()
+    await settled(takes, file, 'guard')
+    expect(await takes.choosePoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
+    expect(readFileSync(join(root, GAME), 'utf8')).toBe('rig')
+    expect(json(root, 'web/meshes/manifest.json')['guard']).toEqual({
+      file: 'guard.glb',
+      kind: 'humanoid',
+      height: 1.8,
+    } as never)
+    const locked = json(root, LOCK)['guard'] as unknown as {
+      mesh: { sha: string; takeSha: string }
+    }
+    expect(locked.mesh.takeSha).not.toBe(locked.mesh.sha)
+    expect(await chosenOf(takes, file)).toMatchObject({ n: 1, inGame: true, skeleton: true })
+    expect(json(root, BOARD)).not.toHaveProperty('chosenMesh')
+    expect(await takes.drop(file, 'guard', { stage: 'mesh', n: 1 })).toMatchObject({ ok: false })
+  })
+
+  it('take only that step back on un-choose: the mesh stays chosen', async () => {
+    const { root, file, takes } = await chosenGuard()
+    await settled(takes, file, 'guard')
+    await takes.choosePoses(file, 'guard', { n: 1 })
+    expect(await takes.unchoosePoses(file, 'guard')).toEqual({ ok: true })
+    expect(existsSync(join(root, GAME))).toBe(false)
+    expect(json(root, LOCK)['guard']).not.toHaveProperty('mesh')
+    expect(await chosenOf(takes, file)).toMatchObject({ n: 1, inGame: false })
+    expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
+    expect(await takes.choosePoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
+    expect(existsSync(join(root, GAME))).toBe(true)
+  })
+
+  it('say no skeleton fits, with nothing to choose and nothing to try again', async () => {
+    const said = 'One of its feet could not be found.'
+    const { file, takes } = await chosenGuard(createFakeMeshJobs({ noSkeleton: said }))
+    const failed = { 1: { state: 'failed', reason: said, retry: false } } as const
+    expect(await posesOf(takes, file)).toEqual(failed)
+    expect(await takes.choosePoses(file, 'guard', { n: 1 })).toMatchObject({ ok: false })
+    await takes.poses(file, 'guard', { n: 1 })
+    expect(await posesOf(takes, file)).toEqual(failed)
+  })
+
+  it('try again from the part that failed', async () => {
+    const fail: { at?: 'rig' | 'poses' } = { at: 'poses' }
+    const { jobs, asked } = posing(fail)
+    const { file, takes } = await chosenGuard(jobs)
+    expect(await posesOf(takes, file)).toEqual({
+      1: {
+        state: 'failed',
+        reason: 'Taking the poses stopped: The stand-in failed at poses.',
+        retry: true,
+      },
+    })
+    delete fail.at
+    expect(await takes.poses(file, 'guard', { n: 1 })).toEqual({ ok: true })
+    expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
+    expect(asked).toEqual([undefined, 'poses'])
+  })
+
+  it('show their parts while being made, and Cancel leaves none', async () => {
+    const real = createFakeMeshJobs()
+    const held: MeshJobs = {
+      run: (request, options) => {
+        if (request.stage !== 'poses') return real.run(request, options)
+        options?.onProgress?.({ step: 'rig', state: 'started' })
+        return new Promise((resolve) => {
+          options?.signal?.addEventListener('abort', () => resolve({ status: 'cancelled' }))
+        })
+      },
+    }
+    const { root, file, takes } = await chosenGuard(held)
+    const view = (await takes.view(file, 'guard')) as MeshPageView
+    expect(view.busy).toBe(true)
+    expect(view.poses).toEqual({
+      1: {
+        state: 'making',
+        parts: [
+          { name: 'Giving it a skeleton', state: 'now' },
+          { name: 'Taking the poses', state: 'todo' },
+        ],
+      },
+    })
+    expect(await takes.choosePoses(file, 'guard', { n: 1 })).toMatchObject({ ok: false })
+    expect(await takes.cancelPoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
+    expect(await posesOf(takes, file)).toEqual({ 1: { state: 'none' } })
+    expect(existsSync(join(root, FOLDER, 'rigged.glb'))).toBe(false)
+  })
+
+  it('are not started with something missing, and then not offered', async () => {
+    const { file, takes } = await chosenGuard(undefined, false)
+    expect(await posesOf(takes, file)).toEqual({ 1: { state: 'none' } })
+    expect(await service(undefined, false).poses(file, 'guard', { n: 1 })).toMatchObject({
+      ok: false,
+    })
+  })
+
+  it('keep the one in the game while another is chosen and tried', async () => {
+    const { root, file, takes } = await chosenGuard()
+    await settled(takes, file, 'guard')
+    await takes.choosePoses(file, 'guard', { n: 1 })
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    const game = readFileSync(join(root, GAME))
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 2 })
+    expect(await chosenOf(takes, file)).toMatchObject({ n: 2, inGame: false, behind: { n: 1 } })
+    expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' }, 2: { state: 'made' } })
+    expect(readFileSync(join(root, GAME))).toEqual(game)
+    // Un-choosing the one in the game leaves the new one chosen.
+    await takes.unchoosePoses(file, 'guard')
+    expect(await chosenOf(takes, file)).toMatchObject({ n: 2, inGame: false })
+    expect(existsSync(join(root, GAME))).toBe(false)
+  })
+
+  it('put a missing file back, rigged, with Choose again on either tab', async () => {
+    const { root, file, takes } = await chosenGuard()
+    await settled(takes, file, 'guard')
+    await takes.choosePoses(file, 'guard', { n: 1 })
+    rmSync(join(root, GAME))
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 1 })
+    expect(readFileSync(join(root, GAME), 'utf8')).toBe('rig')
+  })
+
+  it('put a mesh that is in the game without a skeleton in again with one', async () => {
+    const { root, file } = repo()
+    writeFileSync(join(root, LIST), JSON.stringify([{ ...guard, kind: 'prop' }]))
+    const takes = service()
+    await withPicture(takes, file, 'guard')
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 1 })
+    writeFileSync(join(root, LIST), JSON.stringify([guard]))
+    expect(await chosenOf(takes, file)).not.toHaveProperty('skeleton')
+    expect(await posesOf(takes, file)).toEqual({ 1: { state: 'none' } })
+    await takes.poses(file, 'guard', { n: 1 })
+    await settled(takes, file, 'guard')
+    expect(await takes.choosePoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
+    expect(await chosenOf(takes, file)).toMatchObject({ inGame: true, skeleton: true })
+  })
+})

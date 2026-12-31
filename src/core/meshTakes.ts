@@ -204,6 +204,20 @@ export const MeshTakeBody = z.object(takeRef).strict()
 /** The body that names a stage: un-choose. */
 export const MeshStageBody = z.object({ stage: z.enum(MESH_STAGES) }).strict()
 
+/** The body that names a mesh take whose poses are meant: make, cancel, choose. */
+export const MeshPosesBody = z.object({ n: count }).strict()
+
+/** The body that takes a humanoid's mesh out of the game again. */
+export const MeshPosesUnchooseBody = z.object({}).strict()
+
+/** Where the poses of one mesh take stand. */
+export type PosesState =
+  | { state: 'none' }
+  | { state: 'made' }
+  | { state: 'making'; parts: PartState[] }
+  /** `retry` is false when no skeleton fits, which trying again would not change. */
+  | { state: 'failed'; reason: string; retry: boolean }
+
 /** The body that cancels takes waiting or being made. */
 export const CancelMeshTakesBody = z
   .object({ stage: z.enum(MESH_STAGES), ns: z.array(count).max(100) })
@@ -229,8 +243,11 @@ export interface MeshPart {
   steps: readonly string[]
 }
 
+/** A stage of a mesh that is made in parts: the two with takes, and a humanoid's poses. */
+export type MeshWorkStage = MeshTakeStage | 'poses'
+
 /** The parts of each stage's work, in order. */
-export const MESH_PARTS: Record<MeshTakeStage, readonly MeshPart[]> = {
+export const MESH_PARTS: Record<MeshWorkStage, readonly MeshPart[]> = {
   picture: [
     { name: 'Drawing the picture', steps: ['concept'] },
     { name: 'Cutting it out', steps: ['cutout'] },
@@ -242,15 +259,19 @@ export const MESH_PARTS: Record<MeshTakeStage, readonly MeshPart[]> = {
     { name: 'Cleaning it up', steps: ['solid', 'clean'] },
     { name: 'Taking its views', steps: ['views'] },
   ],
+  poses: [
+    { name: 'Giving it a skeleton', steps: ['rig'] },
+    { name: 'Taking the poses', steps: ['poses'] },
+  ],
 }
 
 /** The part of the work a step of the job belongs to. */
-export function partOfStep(stage: MeshTakeStage, step: string): string {
+export function partOfStep(stage: MeshWorkStage, step: string): string {
   return MESH_PARTS[stage].find((part) => part.steps.includes(step))?.name ?? step
 }
 
 /** Why a take could not be made, as the page says it. */
-export function meshFailure(stage: MeshTakeStage, step: string, reason: string): string {
+export function meshFailure(stage: MeshWorkStage, step: string, reason: string): string {
   if (step === 'concept' && /out of memory/i.test(reason)) {
     return 'The picture model ran out of memory.'
   }
@@ -266,7 +287,7 @@ export interface PartState {
 
 /** The parts of a take being made, from the steps done and the one running (null: none yet). */
 export function partStates(
-  stage: MeshTakeStage,
+  stage: MeshWorkStage,
   done: ReadonlySet<string>,
   now: string | null,
 ): PartState[] {
@@ -364,6 +385,8 @@ export interface ChosenMeshState {
   anotherPicture: number | null
   /** The picture the mesh was made from. */
   madeFrom: number
+  /** The file in the game has the skeleton the studio gave it. */
+  skeleton?: true
   /** The take that stays in the game while a humanoid's choice waits over it. */
   behind?: { n: number; here: boolean; fileExists: boolean }
 }
@@ -477,6 +500,8 @@ export interface MeshPageView {
   wordsProblems?: Problem[]
   picture: MeshStageView
   mesh: MeshStageView
+  /** For a humanoid: the poses of the chosen take and of the one in the game, by take number. */
+  poses?: Record<number, PosesState>
   /** What is chosen; when it cannot be read, why. */
   chosen:
     | { ok: true; picture: ChosenPictureState | null; mesh: ChosenMeshState | null }

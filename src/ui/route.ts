@@ -29,7 +29,7 @@ export type EffectsRoute =
 /** The Meshes pages: the list, or one mesh with the tab open. */
 export type MeshesRoute =
   | { view: 'meshes'; page: null }
-  | { view: 'meshes'; page: 'mesh'; mesh: string; tab?: 'picture' | 'mesh' }
+  | { view: 'meshes'; page: 'mesh'; mesh: string; tab?: 'picture' | 'mesh' | 'poses' }
 
 /** The Scenes pages: none chosen (the first act), or an act's scenes with the open one. */
 export type ScenesRoute =
@@ -105,7 +105,7 @@ export function parseRoute(hash: string): Route {
           view: 'meshes',
           page: 'mesh',
           mesh: decodeURIComponent(third),
-          ...(tab === 'picture' || tab === 'mesh' ? { tab } : {}),
+          ...(tab === 'picture' || tab === 'mesh' || tab === 'poses' ? { tab } : {}),
         }
       : { view: 'meshes', page: null }
   }

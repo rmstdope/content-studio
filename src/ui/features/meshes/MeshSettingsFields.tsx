@@ -98,7 +98,7 @@ export function HeightSetting({
 }
 
 /** A row of choices of which one is picked; the arrow keys move between them. */
-function Choices<T extends string>({
+export function Choices<T extends string>({
   label,
   options,
   value,

@@ -37,7 +37,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[1]
 # The Blender scripts have a licence of their own, so they have a folder of their own.
 BLENDER_SCRIPTS = REPOSITORY / "blender"
-# The status of a step that refused the mesh (colour_from_picture.py).
+# The status of a step that refused the mesh (colour_from_picture.py, rig_humanoid.py).
 REFUSED = 3
 # The triangles of a finished mesh.
 KINDS = {"prop": 3000, "humanoid": 6000, "creature": 6000}
@@ -232,8 +232,9 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
     ]
     if job.kind == "humanoid":
         rig = BLENDER + [str(BLENDER_SCRIPTS / "rig_humanoid.py"), "--", at("clean.glb")]
-        rigged = [at("rigged.glb"), at("sheet_poses.png")]
-        plan.append(Step("rig", [rig + rigged], made("rigged.glb", "sheet_poses.png")))
+        plan.append(Step("rig", [rig + [at("rigged.glb")]], made("rigged.glb")))
+        poses = BLENDER + [str(BLENDER_SCRIPTS / "pose_views.py"), "--", at("rigged.glb")]
+        plan.append(Step("poses", [poses + [at("sheet_poses.png")]], made("sheet_poses.png")))
     if start:
         known = [step.name for step in plan]
         if start not in known:

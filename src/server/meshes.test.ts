@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from 'bun:test'
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import type { MeshPageView } from '../core/meshTakes'
@@ -104,5 +104,40 @@ describe('server, the meshes', () => {
       meshes: 2,
       change: { added: ['hay-cart'], removed: [] },
     })
+  })
+
+  it('tries a humanoid in its poses and puts it in the game, from its own page only', async () => {
+    writeFileSync(
+      join(root, 'tts/meshes.json'),
+      JSON.stringify([...listed, { id: 'guard', text: 'A guard', kind: 'humanoid', height: 1.8 }]),
+    )
+    const done = async () => {
+      for (;;) {
+        const view = await get<MeshPageView>('/api/meshes/guard')
+        if (!view.busy) return view
+        await Bun.sleep(2)
+      }
+    }
+    await post('/api/meshes/guard/make', { stage: 'picture', count: 1 })
+    await done()
+    await post('/api/meshes/guard/choose', { stage: 'picture', n: 1 })
+    await post('/api/meshes/guard/make', { stage: 'mesh', count: 1 })
+    await done()
+    await post('/api/meshes/guard/choose', { stage: 'mesh', n: 1 })
+    expect((await done()).poses).toEqual({ 1: { state: 'made' } })
+    const sheet = await fetch(new URL('/api/meshes/guard/poses/1', studio.url))
+    expect(sheet.status).toBe(200)
+    for (const path of ['poses', 'poses/cancel', 'poses/choose', 'poses/unchoose']) {
+      const refused = await post(`/api/meshes/guard/${path}`, { n: 1 }, 'https://evil.example')
+      expect(refused.status).toBe(403)
+    }
+    expect((await post('/api/meshes/guard/poses', {})).status).toBe(400)
+    expect((await post('/api/meshes/guard/poses', { n: 1 })).status).toBe(200)
+    expect((await post('/api/meshes/guard/poses/cancel', { n: 1 })).status).toBe(200)
+    expect((await post('/api/meshes/guard/poses/choose', { n: 1 })).status).toBe(200)
+    expect(existsSync(join(root, 'web/meshes/guard.glb'))).toBe(true)
+    expect((await post('/api/meshes/guard/poses/unchoose', {})).status).toBe(200)
+    expect(existsSync(join(root, 'web/meshes/guard.glb'))).toBe(false)
+    expect((await post('/api/meshes/guard/poses/choose', { n: 9 })).status).toBe(409)
   })
 })

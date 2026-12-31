@@ -102,12 +102,34 @@ export function tabStatus(
     return { text: 'Choose a picture first', chip: 'chip' }
   }
   if (!chosen.mesh) return { text: 'No take chosen', chip: 'chip' }
+  // What a humanoid has in the game is the Poses tab's to say.
+  if (view.kind === 'humanoid')
+    return { text: `Take ${chosen.mesh.n} chosen`, chip: 'chip chip-ok' }
   if (!chosen.mesh.fileExists || chosen.mesh.behind?.fileExists === false)
     return { text: 'File missing', chip: 'chip chip-warn' }
   return {
     text: `Take ${chosen.mesh.n} ${chosen.mesh.inGame ? 'in the game' : 'chosen'}`,
     chip: 'chip chip-ok',
   }
+}
+
+/** The Poses tab's status: the chip beside its name, or none while what is chosen cannot be read. */
+export function posesStatus(view: MeshPageView): { text: string; chip: string } | null {
+  if (!view.chosen.ok) return null
+  const { mesh } = view.chosen
+  if (!mesh) return { text: 'Choose a mesh first', chip: 'chip' }
+  if ((mesh.inGame && !mesh.fileExists) || mesh.behind?.fileExists === false) {
+    return { text: 'File missing', chip: 'chip chip-warn' }
+  }
+  const state = view.poses?.[mesh.n]?.state ?? 'none'
+  if (state === 'making') return { text: 'Making poses', chip: 'chip chip-accent' }
+  if (state === 'failed') return { text: 'Could not be made', chip: 'chip chip-danger' }
+  if (mesh.inGame && (mesh.skeleton || !mesh.here)) {
+    return { text: `Take ${mesh.n} in the game`, chip: 'chip chip-ok' }
+  }
+  return state === 'none'
+    ? { text: 'No poses yet', chip: 'chip' }
+    : { text: 'Not chosen', chip: 'chip' }
 }
 
 /** What is wrong or not yet done about the chosen mesh, as the amber line says it; null if nothing. */
@@ -118,7 +140,8 @@ export function meshNotice(mesh: ChosenMeshState | null): string | null {
     return `Take ${mesh.behind.n} is chosen, but its file is no longer in the game.`
   }
   if (!mesh.inGame) {
-    return `${take} is chosen, but not in the game. A humanoid needs a skeleton first, and the studio cannot give it one yet.`
+    const still = mesh.behind ? `; take ${mesh.behind.n} still is` : ''
+    return `${take} is chosen, but not in the game yet${still}.`
   }
   if (!mesh.fileExists) return `${take} is chosen, but its file is no longer in the game.`
   if (mesh.changed) {

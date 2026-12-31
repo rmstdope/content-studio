@@ -3152,7 +3152,7 @@ of its saved state, so a reload or Back returns to the same place, silent.
   are the pager's, with its focus rules and greyed ends; the walk does not go round or on into the
   next act.
 
-### 8.15 Meshes (as-hbbz): props and creatures are made and put in the game, the rest designed
+### 8.15 Meshes (as-hbbz): made and put in the game; 3D turning and the MCP designed
 
 The Meshes workspace makes the 3D meshes the game asks for, one step at a time: at each step the
 person chooses a take or tries again. What a person sees, its words and its states are agreed on
@@ -3162,8 +3162,8 @@ that epic are built against. Built so far: the `meshes` section of the project f
 manifest and lock formats ([docs/project-files.md](project-files.md), `core/meshes.ts`,
 as-hbbz.3), the job that makes a stage (as-hbbz.5), Setup's row (as-hbbz.4), the Meshes pages
 with the Picture and Mesh stages (as-hbbz.6, below), and words of your own and steering from a
-picture take (as-hbbz.8, below), and how a mesh is made (as-hbbz.9, below). Not yet: Poses and
-skeletons, 3D turning and the MCP.
+picture take (as-hbbz.8, below), how a mesh is made (as-hbbz.9, below), and a humanoid's skeleton
+and poses (as-hbbz.10, below). Not yet: 3D turning and the MCP.
 
 **The pages** (as-hbbz.6; `ui/features/meshes/`, screens `docs/ui/as-hbbz.6-*.html`). Meshes is a
 side-menu entry. Its list (`GET /api/meshes`, from the same read as the project summary) has one
@@ -3181,8 +3181,8 @@ at and the count menu are not kept.
 `content-studio/cache/mesh-boards/<id>.json` and a folder per take in
 `content-studio/cache/mesh-takes/<id>/<stage>-<n>/`. The routes are `GET /api/meshes/:id`,
 `POST :id/{make,retry,cancel,drop,seen,choose,unchoose,words}`, `GET :id/picture` (the chosen one) and
-`GET :id/takes/:stage/:n`, and `POST :id/settings`. A humanoid's chosen mesh stays on the board until Poses is built, and
-the page says why it is not in the game. `CONTENT_STUDIO_FAKE_MESHES=1` runs the stand-in job
+`GET :id/takes/:stage/:n`, `POST :id/settings`, and for a humanoid's poses `POST :id/poses{,/cancel,/choose,/unchoose}` and
+`GET :id/poses/:n` (the take's sheet). `CONTENT_STUDIO_FAKE_MESHES=1` runs the stand-in job
 with no Setup check, for trying the pages without the models.
 
 **Words of your own** (as-hbbz.8; `core/meshWords.ts`, `services/meshEdits.ts`; screens
@@ -3235,6 +3235,26 @@ doubled), colour (`picture`, or `own`: the mesh model's colours, cleaned from `m
   keeps the source's `gameHeight`. The manifest says the height the mesh was made at; the heading
   and the list keep the game's.
 
+**A humanoid's poses** (as-hbbz.10; `services/meshPoses.ts`, `ui/features/meshes/PosesTab.tsx`;
+screens `docs/ui/as-hbbz.10-states.html`). A humanoid's page has a third tab, open while a mesh is
+chosen or in the game. Choosing a humanoid's mesh records the choice on its board, starts the poses
+and opens the tab. The job's `rig` step (`blender/rig_humanoid.py`) gives a copy of the clean mesh
+a skeleton, and `poses` (`blender/pose_views.py`) renders one sheet: the eight poses side by side,
+the front above the back, cut up in the browser.
+
+- The skeleton and the sheet are kept in the mesh take's folder, so choosing the take again shows
+  them at once and dropping it throws them away. Pose jobs queue apart from the takes being made and
+  wait for neither them nor the GPU.
+- A mesh with an arm or foot that cannot be found is refused (the job's status 3): nothing can be
+  chosen and there is no Try again. Any other failure keeps its reason, and Try again starts at the
+  step that failed. Both are kept in memory until the studio restarts.
+- **Choose** (`poses/choose`) writes the rigged GLB as the chosen mesh. The lock's `mesh` then
+  records `takeSha`, the take's own mesh, beside `sha`, the file written, so the two can be told
+  apart. **Un-choose** there takes the mesh out of the game and leaves the take chosen on the board.
+  Un-choose on the Mesh tab takes back both when that take is in the game.
+- A mesh in the game without a skeleton, one the game has since made a humanoid, shows its poses
+  with Choose, which writes it again with its skeleton.
+
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read
 only, written by `refresh.shared` (§5), and read entry by entry as the effects list is (§8.9). The
@@ -3253,7 +3273,7 @@ a take chosen in the one before.
 | ------- | ------------------------------------ | --------------------------------- | ---------------------------------------------------- |
 | Picture | the words, the kind, a seed          | concept, cutout                   | opens Mesh; nothing is made until Make               |
 | Mesh    | the chosen picture, a seed, settings | mesh, colour, solid, clean, views | prop, creature: into the game; humanoid: opens Poses |
-| Poses   | the chosen mesh (humanoids only)     | rig, the pose views               | into the game                                        |
+| Poses   | the chosen mesh (humanoids only)     | rig, poses                        | into the game                                        |
 
 - **Picture.** The studio puts the words in use in a fixed framing of its own by kind (the whole
   subject from the front on plain white; a humanoid in an A-pose, hands empty). The concept is made
