@@ -91,7 +91,7 @@ export type RefreshMeshesResult =
     }
   | { ok: false; reason: 'none'; message: string }
   | { ok: false; reason: 'failed'; message: string; output: string }
-  | { ok: false; problems: Problem[]; output?: string }
+  | { ok: false; problems: Problem[]; output: string }
   | ProjectFailure
 
 /** What refreshing the sound effects (with `refresh.shared`) did, or why it did not. */

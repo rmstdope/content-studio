@@ -17,6 +17,7 @@ import { CharacterView } from './features/characters/CharacterView'
 import { CharactersView } from './features/characters/CharactersView'
 import { LinesView } from './features/lines/LinesView'
 import { EffectsView } from './features/effects/EffectsView'
+import { MeshesView } from './features/meshes/MeshesView'
 import { ImagesView } from './features/images/ImagesView'
 import { MusicView } from './features/music/MusicView'
 import { ScenesView } from './features/scenes/ScenesView'
@@ -134,6 +135,8 @@ export function App() {
               <SpendingView summary={summary} />
             ) : route.view === 'music' ? (
               <MusicView summary={summary} route={route} />
+            ) : route.view === 'meshes' ? (
+              <MeshesView route={route} />
             ) : route.view === 'effects' ? (
               <EffectsView summary={summary} route={route} />
             ) : route.view === 'scenes' ? (

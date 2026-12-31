@@ -5,6 +5,7 @@ import {
   MeshTakeBody,
   MESH_STAGES,
 } from '../../core/meshTakes'
+import { readMeshesList } from '../../services/meshList'
 import { refreshMeshes } from '../../services/refresh'
 import type { MeshAnswer } from '../../services/meshTakes'
 import type { z } from 'zod'
@@ -30,6 +31,12 @@ export function meshesRoutes(c: RouteContext) {
   })
 
   return {
+    '/api/meshes': {
+      GET: guard(async () => {
+        const result = await readMeshesList(projectFile)
+        return Response.json(result, { status: result.ok ? 200 : 409 })
+      }),
+    },
     '/api/meshes/refresh': {
       POST: fromOwnPage(async () => {
         const result = await refreshMeshes(projectFile)

@@ -2,6 +2,8 @@ import { meshInGame, meshName, type MeshRow, type MeshesSummary } from '../core/
 import type { Problem, Project } from '../core/project'
 import { chosenState, readMeshBoard } from './meshBoards'
 import { readMeshList, readMeshRecords } from './meshRecords'
+import { openProject, type ProjectFailure } from './workspace'
+import { dirname } from 'node:path'
 
 /**
  * The Meshes pages of a project, read fresh from disk. Null without a `meshes` section. Records
@@ -47,4 +49,14 @@ export async function readMeshes(
     unreadable: list.unreadable,
     inGame: records ? rows.filter((row) => meshInGame(row.standing)).length : null,
   }
+}
+
+/** What the Meshes list reads: the pages' summary (null with no section), or why the project cannot be read. */
+export type MeshesListResult = { ok: true; meshes: MeshesSummary | null } | ProjectFailure
+
+/** The Meshes list of the project at `projectFile`, read fresh. */
+export async function readMeshesList(projectFile: string): Promise<MeshesListResult> {
+  const opened = await openProject(projectFile)
+  if (!opened.ok) return opened
+  return { ok: true, meshes: await readMeshes(dirname(projectFile), opened.project, []) }
 }

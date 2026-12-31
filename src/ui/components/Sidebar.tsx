@@ -7,6 +7,7 @@ import { routeHref, type Route } from '../route'
 import {
   HeadphonesIcon,
   ImageIcon,
+  CubeIcon,
   MicIcon,
   MusicIcon,
   PeopleIcon,
@@ -30,6 +31,7 @@ import { languageName } from '../../core/languages'
 import {
   effectsCount,
   imagesCount,
+  meshesCount,
   musicCount,
   narrationCount,
   type WorkspaceCount,
@@ -71,6 +73,7 @@ export function Sidebar({
     music: musicCount(summary.music),
     images: imagesCount(summary.images),
     effects: effectsCount(summary.effects),
+    meshes: meshesCount(summary.meshes),
   }
   const [folded, toggleFolded] = useSidebarFolded()
   if (folded) {
@@ -246,6 +249,14 @@ export function Sidebar({
             </a>
           </>
         )}
+        <a
+          className="nav-item nav-workspace"
+          href={routeHref({ view: 'meshes', page: null })}
+          aria-current={route.view === 'meshes' ? 'page' : undefined}
+        >
+          <CubeIcon /> <span className="grow">Meshes</span>
+          {counts.meshes && <WorkspaceCountMeta count={counts.meshes} />}
+        </a>
         <a
           className="nav-item nav-workspace"
           href={routeHref({ view: 'effects', page: null })}

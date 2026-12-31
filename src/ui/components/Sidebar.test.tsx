@@ -390,10 +390,11 @@ describe('the folded rail’s workspace dots', () => {
       i.getAttribute('title'),
       i.querySelector('.rail-dot')?.getAttribute('data-dot') ?? null,
     ])
-    expect(items.slice(0, 4)).toEqual([
+    expect(items.slice(0, 5)).toEqual([
       ['Narration', 'Narration', null],
       ['Music', 'Music · 2/4 tracks done', 'some'],
       ['Images', 'Images · 2/5 images finished', 'some'],
+      ['Meshes', 'Meshes', null],
       ['Effects', 'Sound effects · 0/8 sound effects done', 'none'],
     ])
   })
@@ -422,6 +423,7 @@ describe('folding the sidebar', () => {
       'Narration',
       'Music',
       'Images',
+      'Meshes',
       'Effects',
       'Scenes',
       'Walk',
@@ -445,6 +447,7 @@ describe('folding the sidebar', () => {
       'Narration',
       'Music · 2/4 tracks done',
       'Images · 2/5 images finished',
+      'Meshes',
       'Sound effects · 0/8 sound effects done',
       'Scenes',
       'Walk through',

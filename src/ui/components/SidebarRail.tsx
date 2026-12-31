@@ -10,6 +10,7 @@ import {
   HeadphonesIcon,
   ImageIcon,
   LayersIcon,
+  CubeIcon,
   MicIcon,
   MusicIcon,
   PeopleIcon,
@@ -80,7 +81,7 @@ export function SidebarRail({
   activePart: string | null
   acts: RailAct[]
   /** Each workspace's count over the whole game, for its dot and tip; none while not known. */
-  counts: Record<'narration' | 'music' | 'images' | 'effects', WorkspaceCount | null>
+  counts: Record<'narration' | 'music' | 'images' | 'meshes' | 'effects', WorkspaceCount | null>
   markTip: string
   problems: { count: number; tip: string }
   onUnfold: () => void
@@ -107,6 +108,13 @@ export function SidebarRail({
       tip: 'Images',
       href: routeHref({ view: 'images', page: null }),
       icon: <ImageIcon />,
+    },
+    {
+      key: 'meshes',
+      name: 'Meshes',
+      tip: 'Meshes',
+      href: routeHref({ view: 'meshes', page: null }),
+      icon: <CubeIcon />,
     },
     {
       key: 'effects',
@@ -161,7 +169,11 @@ export function SidebarRail({
               tip={countOf(w.key)?.railTip ?? w.tip}
               dot={countOf(w.key)?.dot}
               href={w.href}
-              current={open === w.key || (w.key === 'effects' && route.view === 'effects')}
+              current={
+                open === w.key ||
+                (w.key === 'effects' && route.view === 'effects') ||
+                (w.key === 'meshes' && route.view === 'meshes')
+              }
               icon={w.icon}
             />
             {open === w.key && acts.length > 0 && (

@@ -491,7 +491,6 @@ export function createMeshTakes({
       const { root, meshes } = at
       const board = await readBoard(root, id)
       if ('ok' in board) return board
-      const couldNot = `Take ${n} could not be put in the game.`
       const chosenAt = new Date(now()).toISOString()
       const bytesOf = async (name: string, sha: string | undefined) => {
         const file = resolveInRoot(root, `${takeDir(id, stage, n)}/${name}`)
@@ -522,7 +521,7 @@ export function createMeshTakes({
       if (!take) return refused(GONE)
       if (take.sha === undefined) return refused('This take does not match its picture.')
       const bytes = await bytesOf(STEP_FILES.clean.clean!, take.sha)
-      if (!bytes) return refused(`${couldNot} Its file is not on this computer.`)
+      if (!bytes) return refused('Its file is not on this computer.')
       if (take.kind === 'humanoid') {
         const problems: Problem[] = []
         if (!(await lockOf(root, meshes, problems))) {

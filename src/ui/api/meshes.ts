@@ -1,0 +1,86 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { MeshActivity, MeshPageView, MeshTakeStage } from '../../core/meshTakes'
+import type { MeshesListResult } from '../../services/meshList'
+import type { MeshAnswer } from '../../services/meshTakes'
+import type { RefreshMeshesResult } from '../../services/refresh'
+import type { ProjectFailure } from '../../services/workspace'
+import { fetchStudio, getJson, useRefreshRun, useStudioMutation } from './core'
+
+/** The Meshes list, read on its own so the page can say it is loading or could not. */
+export function useMeshes() {
+  return useQuery({
+    queryKey: ['meshes'],
+    queryFn: () => getJson<MeshesListResult>('/api/meshes'),
+  })
+}
+
+/** What is being made and what failed, by mesh; asked again each second while something is. */
+export function useMeshesMaking() {
+  return useQuery({
+    queryKey: ['meshes-making'],
+    queryFn: () => getJson<Record<string, MeshActivity>>('/api/meshes/making'),
+    refetchInterval: (query) =>
+      Object.values(query.state.data ?? {}).some((activity) => activity.making) ? 1000 : false,
+  })
+}
+
+/** One mesh's page; asked again each second while a take is waiting or being made. */
+export function useMeshPage(id: string) {
+  return useQuery({
+    queryKey: ['mesh', id],
+    queryFn: () =>
+      getJson<MeshPageView | ProjectFailure | { error: string }>(
+        `/api/meshes/${encodeURIComponent(id)}`,
+      ),
+    refetchInterval: (query) => {
+      const data = query.state.data
+      return data && 'busy' in data && data.busy ? 1000 : false
+    },
+  })
+}
+
+/** A step on a mesh's takes: what the page posts, and the address' last word. */
+export type MeshStep =
+  | { do: 'make'; stage: MeshTakeStage; count: number }
+  | { do: 'retry' | 'drop' | 'seen' | 'choose'; stage: MeshTakeStage; n: number }
+  | { do: 'cancel'; stage: MeshTakeStage; ns: number[] }
+  | { do: 'unchoose'; stage: MeshTakeStage }
+
+/** Does one step on a mesh's takes, then reads the mesh, the list and the project again. */
+export function useMeshAction(id: string) {
+  const client = useQueryClient()
+  return useStudioMutation({
+    scope: { id: `mesh-${id}` },
+    mutationFn: async ({ do: step, ...body }: MeshStep) => {
+      const response = await fetchStudio(`/api/meshes/${encodeURIComponent(id)}/${step}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (!response.ok && response.status !== 409) {
+        throw new Error(`${step} answered ${response.status}`)
+      }
+      return (await response.json()) as NonNullable<MeshAnswer>
+    },
+    onSettled: (_result, _error, { do: step }) =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: ['mesh', id] }),
+        client.invalidateQueries({ queryKey: ['meshes'] }),
+        client.invalidateQueries({ queryKey: ['meshes-making'] }),
+        // Only these change what is in the game, which the sidebar counts.
+        ...(step === 'choose' || step === 'unchoose'
+          ? [client.invalidateQueries({ queryKey: ['project'] })]
+          : []),
+      ]),
+  })
+}
+
+/** Refreshing the meshes with the project's `refresh.shared`: see `useRefreshRun`. */
+export function useRefreshMeshes() {
+  return useRefreshRun<RefreshMeshesResult>(['refresh-meshes'], '/api/meshes/refresh', (client) =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: ['meshes'] }),
+      client.invalidateQueries({ queryKey: ['project'] }),
+    ]),
+  )
+}

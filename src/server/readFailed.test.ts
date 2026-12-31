@@ -59,6 +59,8 @@ const NEVER_MEET_THEM = [
   '/api/music/making',
   '/api/effects/making',
   '/api/meshes/making',
+  // The project here lists no meshes.
+  '/api/meshes',
   '/api/scene-loudness',
   '/api/images/model-state',
   '/api/music/lists/lantern-hall/batch',
