@@ -1445,6 +1445,8 @@ describe('the music row of a Linux PC', () => {
     const cloud = facts('eleven').music!
     const eleven = row(facts('eleven', none, { uv: false, music: { ...cloud, meterMissing } }))
     expect(eleven.steps!.list.map((step) => step.commands)).toEqual([uvStep, [METER_DOWNLOAD]])
+    // Nothing else on that row names uv, so "it" would read as the tools.
+    expect(eleven.steps!.list[0]!.parts).toEqual(['Install uv, which downloads them:'])
     const local = facts('careful').music!
     const acestep = row(facts('careful', none, { uv: false, music: { ...local, meterMissing } }))
     expect(acestep.steps!.list.map((step) => step.commands)).toEqual([uvStep, [METER_DOWNLOAD]])

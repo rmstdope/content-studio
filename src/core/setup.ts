@@ -454,7 +454,10 @@ function pcMusicWaiting(facts: SetupFacts): SetupCheck {
 /** `withMeter` on a PC, with uv's install step first: the download of the tools is a uv command. */
 function withPcMeter(check: SetupCheck, facts: SetupFacts): SetupCheck {
   const needsUv = facts.music?.meterMissing === true && !facts.uv && !check.steps
-  return withMeter(needsUv ? { ...check, steps: installStep('uv') } : check, facts)
+  if (!needsUv) return withMeter(check, facts)
+  const { list, note } = installStep('uv')
+  const named = list.map((step) => ({ ...step, parts: ['Install uv, which downloads them:'] }))
+  return withMeter({ ...check, steps: { list: named, note } }, facts)
 }
 
 /** What a PC's ACE-Step row says of the models it has and lacks. */
