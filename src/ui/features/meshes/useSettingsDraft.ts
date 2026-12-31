@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { parseHeight, type MeshSettings } from '../../../core/meshSettings'
 import { useMeshAction } from '../../api'
 
@@ -15,23 +15,40 @@ export function useSettingsDraft(id: string, saved: MeshSettings, gameHeight: nu
   const [draft, setDraft] = useState<Draft>({})
   const [refusal, setRefusal] = useState<string | null>(null)
 
-  /** The settings a draft stands for; an unusable height leaves the saved one. */
+  // What is on its way to the server, and the save it is: until that ends, the page's `saved` is
+  // older than what the file will say.
+  const sent = useRef<{ settings: MeshSettings; done: Promise<boolean> } | null>(null)
+  const base = () => sent.current?.settings ?? saved
+
+  /** The settings a draft stands for; an unusable height leaves the one that is saved. */
   const settingsOf = (of: Draft): MeshSettings => {
     const typed = of.height === undefined ? null : parseHeight(of.height)
     return {
-      height: typed === null ? saved.height : typed === gameHeight ? null : typed,
-      detail: of.detail ?? saved.detail,
-      colour: of.colour ?? saved.colour,
+      height: typed === null ? base().height : typed === gameHeight ? null : typed,
+      detail: of.detail ?? base().detail,
+      colour: of.colour ?? base().colour,
     }
   }
   const text = draft.height ?? String(saved.height ?? gameHeight)
   const height = parseHeight(text)
-  const { detail, colour } = settingsOf(draft)
+  const detail = draft.detail ?? saved.detail
+  const colour = draft.colour ?? saved.colour
 
-  /** Saves what `next` stands for; false when it could not be. */
-  const save = async (next: Draft = draft): Promise<boolean> => {
-    const settings = settingsOf(next)
-    if (JSON.stringify(settings) === JSON.stringify(saved)) return true
+  /**
+   * Takes down what is saved, which is read again, so the page need not hold it: a height then
+   * follows the game's. Anything set meanwhile, or a height that cannot be saved, stays.
+   */
+  const settled = (of: Draft) => {
+    setRefusal(null)
+    setDraft((now) => ({
+      ...(now.height !== undefined &&
+        (now.height !== of.height || parseHeight(now.height) === null) && { height: now.height }),
+      ...(now.detail !== of.detail && { detail: now.detail }),
+      ...(now.colour !== of.colour && { colour: now.colour }),
+    }))
+  }
+
+  const post = async (settings: MeshSettings, of: Draft): Promise<boolean> => {
     try {
       const result = await action.mutateAsync({ do: 'settings', ...settings })
       if (!result.ok) {
@@ -45,17 +62,23 @@ export function useSettingsDraft(id: string, saved: MeshSettings, gameHeight: nu
     } catch {
       return false
     }
-    setRefusal(null)
-    // What is saved is read again, so the page need not hold it: a height then follows the game's.
-    // Anything set meanwhile, or a height that cannot be saved, stays.
-    setDraft((now) => ({
-      ...(now.height !== next.height || parseHeight(now.height ?? '') === null
-        ? now.height !== undefined && { height: now.height }
-        : {}),
-      ...(now.detail !== next.detail && { detail: now.detail }),
-      ...(now.colour !== next.colour && { colour: now.colour }),
-    }))
+    settled(of)
     return true
+  }
+
+  /** Saves what `next` stands for; false when it could not be. */
+  const save = (next: Draft = draft): Promise<boolean> => {
+    const settings = settingsOf(next)
+    if (JSON.stringify(settings) === JSON.stringify(base())) {
+      if (sent.current) return sent.current.done
+      settled(next)
+      return Promise.resolve(true)
+    }
+    const done = post(settings, next).finally(() => {
+      if (sent.current?.done === done) sent.current = null
+    })
+    sent.current = { settings, done }
+    return done
   }
 
   /** Puts a change on the page, and answers the draft with it. */

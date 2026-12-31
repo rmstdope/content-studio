@@ -35,6 +35,7 @@ export function AdjustPanel({
   gameHeight,
   picture,
   why,
+  busy,
   seconds,
   onChange,
   onCancel,
@@ -48,6 +49,8 @@ export function AdjustPanel({
   picture: number | null
   /** Why no take can be made now, if none can. */
   why: React.ReactNode
+  /** A change to the takes is being sent, a press of Make among them. */
+  busy: boolean
   /** About how long the new take takes. */
   seconds: number
   onChange: (adjustment: Adjustment) => void
@@ -111,7 +114,10 @@ export function AdjustPanel({
         <button
           className="btn btn-primary"
           type="button"
-          {...off(reason ? 'Make is off; the reason is below.' : false)}
+          {...off(
+            reason ? 'Make is off; the reason is below.' : false,
+            busy && 'Wait for the current change to finish.',
+          )}
           onClick={() => height !== null && onMake(height)}
         >
           Make 1 take

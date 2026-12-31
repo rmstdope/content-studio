@@ -9366,16 +9366,6 @@ button.cue-chip[aria-expanded='true'] {
   font-size: 13px;
 }
 
-.mesh-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-}
-
 .mesh-height {
   display: flex;
   align-items: center;

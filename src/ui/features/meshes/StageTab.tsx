@@ -351,7 +351,12 @@ export function StageTab({
     const from = made.takes.find((take) => take.n === n)?.made
     if (!from) return
     clear()
-    if (adjust?.take === n) return setFocus({ on: 'height' })
+    if (adjust?.take === n) {
+      const height = root.current?.querySelector<HTMLInputElement>('#mesh-height')
+      height?.focus()
+      height?.select()
+      return
+    }
     setAdjust(adjustmentOf(n, from))
   }
   const closeAdjust = () => {
@@ -418,9 +423,10 @@ export function StageTab({
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  /** "Adjust this…" of one mesh take. */
-  const adjustButton = (n: number) => {
-    const take = made.takes.find((t) => t.n === n)
+  /** "Adjust this…" of one mesh take; `here` is false for a chosen take that is elsewhere. */
+  const adjustButton = (n: number, here = true) => {
+    // Another computer's take of the same number is not it.
+    const take = here ? made.takes.find((t) => t.n === n) : undefined
     const why =
       take?.refused !== undefined
         ? 'Does not match its picture.'
@@ -431,7 +437,7 @@ export function StageTab({
       <button
         className="btn"
         type="button"
-        data-adjust={n}
+        data-adjust={here ? n : undefined}
         {...off(why)}
         onClick={() => !why && openAdjust(n)}
       >
@@ -648,7 +654,7 @@ export function StageTab({
                 Choose again
               </button>
             )}
-            {adjustButton(chosenN)}
+            {adjustButton(chosenN, mesh.here)}
             {unchooseButton}
           </span>,
         )}
@@ -853,7 +859,7 @@ export function StageTab({
     <span className="mesh-was">
       changed here ·{' '}
       <button
-        className="mesh-link"
+        className="link-button"
         type="button"
         onClick={() => {
           act()
@@ -969,26 +975,17 @@ export function StageTab({
               gameHeight={view.height}
               picture={chosenPicture?.n ?? null}
               why={blocked}
+              busy={busy}
               seconds={view.secondsPerAdjust}
               onChange={setAdjust}
               onCancel={closeAdjust}
               onMake={(height) => {
                 const { take, detail, colour, facing } = adjust
                 const asked = { take, height, detail, colour, facing }
-                clear()
-                action.mutate(
-                  { do: 'make', stage: 'mesh', count: 1, adjust: asked },
-                  {
-                    onSuccess: (result) => {
-                      if (!result.ok) {
-                        setRefusal('message' in result ? result.message : 'Nothing was made.')
-                        return
-                      }
-                      setAdjust(null)
-                      setFocus({ on: 'band' })
-                    },
-                  },
-                )
+                ask({ do: 'make', stage: 'mesh', count: 1, adjust: asked }, () => {
+                  setAdjust(null)
+                  setFocus({ on: 'band' })
+                })
               }}
             />
           ) : (

@@ -1140,7 +1140,7 @@ describe('adjusting a take', () => {
     expect(view.text()).toContain(
       'Take 1 is in the game, but its take is not on this computer, so there are no views to show and it cannot be adjusted.',
     )
-    expect(isOff(adjustButton(1))).toBe(true)
+    expect(isOff(view.button('Adjust this…'))).toBe(true)
     await press(view, view.container.querySelector<HTMLElement>('[data-take="2"]')!)
     expect(isOff(adjustButton(2))).toBe(true)
   })
@@ -1168,5 +1168,125 @@ describe('adjusting a take', () => {
     )
     expect(view.container.querySelector('[data-take="2"]')!.textContent).toContain('from take 1')
     expect(view.container.querySelectorAll('.mesh-facts')).toHaveLength(1)
+  })
+})
+
+/** Holds every POST back until released, as a slow server does. */
+function holding(view: ReturnType<typeof render>) {
+  const read = globalThis.fetch
+  const waiting: (() => void)[] = []
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    if (init?.method !== 'POST') return read(url, init)
+    const answer = read(url, init)
+    return new Promise((resolve) => waiting.push(() => resolve(answer)))
+  }) as typeof fetch
+  return async () => {
+    while (waiting.length) {
+      waiting.shift()!()
+      await view.settle()
+    }
+  }
+}
+
+describe('settings saved over a slow connection', () => {
+  const chosen = { ok: true, picture: { n: 3, here: true }, mesh: null } as const
+
+  it('saves a setting put back while the change is still being saved, before Make', async () => {
+    const view = saving(page({ chosen }))
+    await view.settle()
+    const release = holding(view)
+    await press(view, radio('High'))
+    await press(view, radio('Normal'))
+    await view.press('Make 1 take')
+    await release()
+    expect(view.posts.map((post) => post.url.split('/').at(-1))).toEqual([
+      'settings',
+      'settings',
+      'make',
+    ])
+    expect(view.posts[1]!.body).toMatchObject({ detail: 'normal' })
+  })
+
+  it('goes back to the game’s height pressed while the typed one is being saved', async () => {
+    const view = saving(page({ chosen }))
+    await view.settle()
+    const release = holding(view)
+    await typeHeight(view, '0.8')
+    await view.press('use the game’s')
+    await release()
+    expect(view.posts.at(-1)!.body).toMatchObject({ height: null })
+  })
+
+  it('follows the game again once its own height has been typed', async () => {
+    let height = 0.6
+    const view = render(onMesh(), {
+      '/api/meshes/oak-chest': () => page({ chosen, height }),
+    })
+    await view.settle()
+    await typeHeight(view, '0.60')
+    height = 0.4
+    await view.press('Make 1 take')
+    await view.settle()
+    expect(heightBox().value).toBe('0.4')
+    expect(view.text()).not.toContain('changed here')
+  })
+
+  it('takes a failed save’s words down once there is nothing left to save', async () => {
+    const view = shown(page({ chosen }))
+    await view.settle()
+    const read = globalThis.fetch
+    const message = 'The settings could not be saved: it cannot be written.'
+    globalThis.fetch = ((url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Promise.resolve(Response.json({ ok: false, message }, { status: 409 }))
+        : read(url, init)) as typeof fetch
+    await press(view, radio('High'))
+    expect(view.text()).toContain(message)
+    await press(view, radio('Normal'))
+    expect(view.text()).not.toContain(message)
+  })
+})
+
+describe('adjusting, the awkward cases', () => {
+  it('leaves off the Adjust of a take that is elsewhere, though one here has its number', async () => {
+    const view = shown(
+      adjustable({
+        chosen: {
+          ok: true,
+          picture: { n: 3, here: true },
+          mesh: { ...chosenMesh, here: false },
+        },
+      }),
+    )
+    await view.settle()
+    const button = view.container.querySelector<HTMLElement>('.mesh-box button[aria-disabled]')!
+    expect(button.textContent).toBe('Adjust this…')
+  })
+
+  it('makes one take for a double press, and goes back to Make a mesh', async () => {
+    const view = shown(adjustable())
+    await view.settle()
+    await openAdjust(view, 2)
+    await press(view, radio('High'))
+    const release = holding(view)
+    const make = () =>
+      [...document.querySelectorAll<HTMLButtonElement>('.mesh-side button')].find(
+        (b) => b.textContent === 'Make 1 take',
+      )!
+    await press(view, make())
+    expect(isOff(make())).toBe(true)
+    await release()
+    expect(document.querySelector('.mesh-side')!.textContent).toContain('Make a mesh')
+  })
+
+  it('selects the height again when Adjust this… is pressed on the same take', async () => {
+    const view = shown(adjustable())
+    await view.settle()
+    await openAdjust(view, 2)
+    act(() => heightBox().setSelectionRange(0, 0))
+    act(() => heightBox().blur())
+    await openAdjust(view, 2)
+    expect(document.activeElement).toBe(heightBox())
+    expect([heightBox().selectionStart, heightBox().selectionEnd]).toEqual([0, 3])
   })
 })
