@@ -16,6 +16,7 @@ import {
   type MeshBoard,
   type MeshFrom,
   type MeshPageView,
+  type PosesState,
   type MeshStageView,
   type MeshTake,
   type MeshTakeMade,
@@ -41,6 +42,7 @@ import {
   readMeshBoard as readBoard,
   waitingChoice,
 } from './meshBoards'
+import { createMeshPoses, posesSheet, riggedFile, type PosedTake } from './meshPoses'
 import { readMeshList, readMeshRecords, writeMeshRecords } from './meshRecords'
 import type { CommitResult } from './musicClips'
 import { createSerial } from './serial'
@@ -143,6 +145,7 @@ export function createMeshTakes({
   seed?: () => number
 }) {
   const boards = createSerial()
+  const posing = createMeshPoses(jobs)
   const engines = {
     picture: createTakeEngine<Entry, StageBoard>({
       slot: 'contentStudioMeshPictures',
@@ -189,6 +192,96 @@ export function createMeshTakes({
     (await readMeshRecords(root, meshes, problems))?.lock ?? null
 
   const refused = (message: string) => ({ ok: false as const, message })
+
+  /** A mesh take as its poses know it. */
+  const posed = (projectFile: string, root: string, id: string, n: number): PosedTake => ({
+    projectFile,
+    id,
+    n,
+    folder: resolveInRoot(root, takeDir(id, 'mesh', n)),
+  })
+
+  const bytesAt = async (file: string) => new Uint8Array(await Bun.file(file).bytes())
+
+  /** What the lock says of a take put in the game as `sha`, without or with a skeleton. */
+  const lockedMesh = (take: MeshTake, sha: string, takeSha?: string) => ({
+    take: take.n,
+    seed: take.seed,
+    picture: take.picture,
+    words: take.words,
+    gameWords: take.gameWords,
+    kind: take.kind,
+    height: take.height,
+    ...(take.gameHeight !== undefined && { gameHeight: take.gameHeight }),
+    ...(take.detail && { detail: take.detail }),
+    ...(take.colour && { colour: take.colour }),
+    ...(take.turn && { turn: take.turn }),
+    models: take.models,
+    sha,
+    ...(takeSha !== undefined && { takeSha }),
+    at: new Date(now()).toISOString(),
+  })
+
+  /** Takes a humanoid's waiting choice off the board; a failure when the board cannot be used. */
+  async function forgetChoice(projectFile: string, root: string, id: string, only?: number) {
+    const changed = await engines.mesh.changeBoard(
+      projectFile,
+      id,
+      access(root, id, 'mesh'),
+      ({ board }) => {
+        if (only === undefined || board.chosenMesh === only) delete board.chosenMesh
+      },
+    )
+    return changed && 'ok' in changed ? changed : null
+  }
+
+  /** Puts a take with its skeleton in the game, from the files its poses left. */
+  async function putRigged(
+    projectFile: string,
+    { root, meshes, mesh }: { root: string; meshes: MeshesConfig; mesh: MeshEntry },
+    take: MeshTake,
+  ): Promise<MeshAnswer> {
+    const of = posed(projectFile, root, mesh.id, take.n)
+    if (posing.stateOf(of).state !== 'made') return refused('Its poses are not made yet.')
+    const bytes = await bytesAt(riggedFile(of.folder))
+    const written = await writeMeshRecords({
+      root,
+      projectFile,
+      meshes,
+      id: mesh.id,
+      file: { path: gameFile(meshes, mesh.id), bytes },
+      change: (was) => ({
+        manifest: { file: `${mesh.id}.glb`, kind: mesh.kind, height: take.height },
+        lock: { ...was.lock, mesh: lockedMesh(take, shaOf(bytes), take.sha) },
+      }),
+    })
+    if (!written.ok) return written
+    return (await forgetChoice(projectFile, root, mesh.id, take.n)) ?? written
+  }
+
+  /** The take `n` of a humanoid that has a mesh, to try in its poses, or what to answer instead. */
+  async function humanoidTake(
+    projectFile: string,
+    id: string,
+    n: number,
+  ): Promise<
+    | { answer: MeshAnswer }
+    | {
+        answer?: undefined
+        at: { root: string; meshes: MeshesConfig; mesh: MeshEntry }
+        take: MeshTake
+        of: PosedTake
+      }
+  > {
+    const at = await open(projectFile, id)
+    if (!at?.ok) return { answer: at }
+    if (at.mesh.kind !== 'humanoid') return { answer: refused('Only a humanoid has poses.') }
+    const board = await readBoard(at.root, id)
+    if ('ok' in board) return { answer: board }
+    const take = board.meshes.find((t) => t.n === n)
+    if (!take?.sha) return { answer: refused(take ? REFUSED : GONE) }
+    return { at, take, of: posed(projectFile, at.root, id, n) }
+  }
 
   /** Makes a waiting take, and puts it on the board when it is made. */
   function run(projectFile: string, root: string, entry: Entry): void {
@@ -259,10 +352,16 @@ export function createMeshTakes({
             } else {
               entry.done.add(progress.step)
               entry.step = null
-              // A skeleton is not timed: it has no page yet.
-              // A take made from another takes another time than one made from words.
-              if (progress.step !== 'rig' && !jobs.standIn && (!entry.from || adjusted)) {
-                void recordTakeTime(projectFile, `mesh-${progress.step}`, progress.seconds)
+              // A take made from another takes another time than one made from words. The
+              // steps of the poses, which are not timed, are never a take's.
+              const { step } = progress
+              if (
+                step !== 'rig' &&
+                step !== 'poses' &&
+                !jobs.standIn &&
+                (!entry.from || adjusted)
+              ) {
+                void recordTakeTime(projectFile, `mesh-${step}`, progress.seconds)
               }
             }
           },
@@ -491,6 +590,15 @@ export function createMeshTakes({
     const standing = lock && chosenState(root, meshes, mesh, board, lock[id])
     const lockWords = lock?.[id]?.picture?.words
     if (standing?.picture && lockWords !== words.text) standing.picture.words = lockWords
+    let poses: Record<number, PosesState> | undefined
+    if (mesh.kind === 'humanoid') {
+      const shown = [standing?.mesh?.n, standing?.mesh?.behind?.n].filter((n) => n !== undefined)
+      poses = Object.fromEntries(
+        shown.map((n) => [n, posing.stateOf(posed(projectFile, root, id, n))]),
+      )
+    }
+    const tried = Object.values(poses ?? {}).some((p) => p.state === 'making')
+    const busy = Boolean(picture.making || model.making) || tried
     return {
       id,
       name: meshName(mesh),
@@ -502,11 +610,12 @@ export function createMeshTakes({
       ...(!edits && { wordsProblems }),
       picture,
       mesh: model,
+      ...(poses && { poses }),
       chosen: standing ? { ok: true, ...standing } : { ok: false, problems },
       // Not asked while takes are being made, which is when the page asks again each second: the
       // answer starts programs.
-      ready: Boolean(picture.making || model.making) || (await ready(projectFile)),
-      busy: Boolean(picture.making || model.making),
+      ready: busy || (await ready(projectFile)),
+      busy,
     }
   }
 
@@ -671,7 +780,7 @@ export function createMeshTakes({
       const problems: Problem[] = []
       const lock = await lockOf(root, meshes, problems)
       if (!lock) return refused(unread('The meshes lock could not be read.', problems))
-      const chosen = stage === 'picture' ? lock[id]?.picture : lock[id]?.mesh
+      const chosen = lock[id]?.picture
       let kept = false
       const changed = await engines[stage].changeBoard(
         projectFile,
@@ -683,7 +792,9 @@ export function createMeshTakes({
           const index = takes.findIndex((take) => take.n === n)
           if (index < 0) return
           kept =
-            (chosen?.take === n && chosen.sha === takes[index]!.sha) ||
+            (stage === 'mesh'
+              ? isInGame(takes[index]!, lock[id])
+              : chosen?.take === n && chosen.sha === takes[index]!.sha) ||
             (stage === 'mesh' && waitingChoice(mesh, board, lock[id])?.n === n)
           if (kept) return
           takes.splice(index, 1)
@@ -693,6 +804,7 @@ export function createMeshTakes({
       if (changed && 'ok' in changed) return changed
       if (kept) return refused('A chosen take cannot be dropped.')
       engines[stage].discard(projectFile, id, n)
+      if (stage === 'mesh') posing.discard(posed(projectFile, root, id, n))
       await rm(resolveInRoot(root, takeDir(id, stage, n)), { recursive: true, force: true })
       return { ok: true }
     },
@@ -729,7 +841,6 @@ export function createMeshTakes({
       const { root, meshes, mesh } = at
       const board = await readBoard(root, id)
       if ('ok' in board) return board
-      const chosenAt = new Date(now()).toISOString()
       const bytesOf = async (name: string, sha: string | undefined) => {
         const file = resolveInRoot(root, `${takeDir(id, stage, n)}/${name}`)
         if (!existsSync(file)) return null
@@ -750,7 +861,7 @@ export function createMeshTakes({
           file: { path: chosenPictureFile(id), bytes },
           change: (was) => ({
             manifest: was.manifest,
-            lock: { ...was.lock, picture: { ...made, take: n, at: chosenAt } },
+            lock: { ...was.lock, picture: { ...made, take: n, at: new Date(now()).toISOString() } },
           }),
         })
       }
@@ -761,32 +872,43 @@ export function createMeshTakes({
       const bytes = await bytesOf(STEP_FILES.clean.clean!, take.sha)
       if (!bytes) return refused('Its file is not on this computer.')
       // What the game says the mesh is now decides, not what it was when the take was made. A
-      // humanoid's take already in the game falls through, which puts a missing file back.
+      // humanoid goes to its poses; one already in the game without a skeleton falls through,
+      // which puts a missing file back.
       let inGame = false
       if (mesh.kind === 'humanoid') {
         const problems: Problem[] = []
         const lock = await lockOf(root, meshes, problems)
         if (!lock) return refused(unread('The meshes lock could not be read.', problems))
         inGame = isInGame(take, lock[id])
-      }
-      if (mesh.kind === 'humanoid' && !inGame) {
-        const changed = await engines.mesh.changeBoard(
-          projectFile,
-          id,
-          access(root, id, stage),
-          ({ board }) => void (board.chosenMesh = n),
-        )
-        return changed && 'ok' in changed ? changed : { ok: true }
+        const of = posed(projectFile, root, id, n)
+        const tryPoses = async () => {
+          if (await ready(projectFile)) posing.start(of, mesh)
+        }
+        if (!inGame) {
+          const changed = await engines.mesh.changeBoard(
+            projectFile,
+            id,
+            access(root, id, stage),
+            ({ board }) => void (board.chosenMesh = n),
+          )
+          if (changed && 'ok' in changed) return changed
+          // A try that failed is kept as it was, for its own Try again.
+          if (posing.stateOf(of).state === 'none') await tryPoses()
+          return { ok: true }
+        }
+        if (lock[id]!.mesh!.takeSha !== undefined) {
+          const stuck = await forgetChoice(projectFile, root, id)
+          if (stuck) return stuck
+          if (existsSync(resolveInRoot(root, gameFile(meshes, id)))) return { ok: true }
+          if (posing.stateOf(of).state === 'made') return putRigged(projectFile, at, take)
+          await tryPoses()
+          return { ok: true }
+        }
       }
       const sha = take.sha
       if (board.chosenMesh !== undefined) {
-        const changed = await engines.mesh.changeBoard(
-          projectFile,
-          id,
-          access(root, id, stage),
-          ({ board }) => void delete board.chosenMesh,
-        )
-        if (changed && 'ok' in changed) return changed
+        const stuck = await forgetChoice(projectFile, root, id)
+        if (stuck) return stuck
       }
       return writeMeshRecords({
         root,
@@ -802,27 +924,74 @@ export function createMeshTakes({
             kind: inGame ? (was.manifest?.kind ?? take.kind) : mesh.kind,
             height: take.height,
           },
-          lock: {
-            ...was.lock,
-            mesh: {
-              take: n,
-              seed: take.seed,
-              picture: take.picture,
-              words: take.words,
-              gameWords: take.gameWords,
-              kind: take.kind,
-              height: take.height,
-              ...(take.gameHeight !== undefined && { gameHeight: take.gameHeight }),
-              ...(take.detail && { detail: take.detail }),
-              ...(take.colour && { colour: take.colour }),
-              ...(take.turn && { turn: take.turn }),
-              models: take.models,
-              sha,
-              at: chosenAt,
-            },
-          },
+          lock: { ...was.lock, mesh: lockedMesh(take, sha) },
         }),
       })
+    },
+
+    /** Makes a humanoid take's poses, or tries again from the part that failed. */
+    async poses(projectFile: string, id: string, { n }: { n: number }): Promise<MeshAnswer> {
+      const found = await humanoidTake(projectFile, id, n)
+      if (found.answer !== undefined) return found.answer
+      if (!(await ready(projectFile))) return refused(MISSING)
+      posing.start(found.of, found.at.mesh)
+      return { ok: true }
+    },
+
+    /** Cancels a take's poses being made. */
+    async cancelPoses(projectFile: string, id: string, { n }: { n: number }): Promise<MeshAnswer> {
+      const at = await open(projectFile, id)
+      if (!at?.ok) return at
+      await posing.cancel(posed(projectFile, at.root, id, n))
+      return { ok: true }
+    },
+
+    /** Puts a humanoid take in the game with its skeleton. */
+    async choosePoses(projectFile: string, id: string, { n }: { n: number }): Promise<MeshAnswer> {
+      const found = await humanoidTake(projectFile, id, n)
+      if (found.answer !== undefined) return found.answer
+      return putRigged(projectFile, found.at, found.take)
+    },
+
+    /** Takes a humanoid's mesh out of the game; it stays chosen, unless another is chosen. */
+    async unchoosePoses(projectFile: string, id: string): Promise<MeshAnswer> {
+      const at = await open(projectFile, id)
+      if (!at?.ok) return at
+      const { root, meshes } = at
+      const problems: Problem[] = []
+      const lock = await lockOf(root, meshes, problems)
+      if (!lock) return refused(unread('The meshes lock could not be read.', problems))
+      const entry = lock[id]
+      if (!entry?.mesh) return { ok: true }
+      const changed = await engines.mesh.changeBoard(
+        projectFile,
+        id,
+        access(root, id, 'mesh'),
+        ({ board }) => {
+          if (board.chosenMesh !== undefined) return
+          const take = board.meshes.find((t) => isInGame(t, entry))
+          if (take) board.chosenMesh = take.n
+        },
+      )
+      if (changed && 'ok' in changed) return changed
+      return writeMeshRecords({
+        root,
+        projectFile,
+        meshes,
+        id,
+        file: { path: gameFile(meshes, id), bytes: null },
+        change: (was) => ({
+          ...(was.lock?.picture && { lock: { picture: was.lock.picture } }),
+        }),
+      })
+    },
+
+    /** The sheet of a mesh take's poses; null when there is none. */
+    async posesFile(projectFile: string, id: string, n: number): Promise<string | null> {
+      const at = await open(projectFile, id)
+      if (!at?.ok) return null
+      const file = posesSheet(posed(projectFile, at.root, id, n).folder)
+      return existsSync(file) ? file : null
     },
 
     /** Takes a chosen take back; the take is kept. */
