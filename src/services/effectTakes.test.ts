@@ -1748,7 +1748,7 @@ describe("a Linux PC's card, for Stable Audio Open 1.0", () => {
 
   /** The studio on a PC: Open 1.0 on the card, which `card` says is there or not; `fails` is what its take does. */
   function onPc(options: { fails?: () => Error; card?: boolean } = {}) {
-    const state = { card: options.card ?? true }
+    const state = { card: options.card ?? true, git: true }
     const inner = fakeGenerator()
     let release = () => {}
     const gate = new Promise<void>((resolve) => (release = resolve))
@@ -1756,7 +1756,13 @@ describe("a Linux PC's card, for Stable Audio Open 1.0", () => {
       ...inner.generator,
       about: async (model) =>
         model === 'open-1'
-          ? { onCard: true, seconds: 30, ...(!state.card && { noCard: true as const }) }
+          ? {
+              onCard: true,
+              seconds: 30,
+              ...(!state.card && { noCard: true as const }),
+              // git stands in for whatever its maker needs: the view only passes it on.
+              ...(!state.git && { noGit: true as const }),
+            }
           : {},
       ready: (model) =>
         model === 'open-1' && !state.card
@@ -1864,6 +1870,15 @@ describe("a Linux PC's card, for Stable Audio Open 1.0", () => {
     expect(coins.failed).toEqual([])
     expect(coins.takes.map((t) => t.modelId)).toEqual(['small-sfx'])
     expect(pc.calls).toEqual(['clear small-sfx'])
+  })
+
+  it('says a failed take’s model waits for git', async () => {
+    const pc = onPc({ fails: () => new Error('broke') })
+    pc.release()
+    await pc.takes.make(pc.file, 'coins', { count: 1 })
+    await pc.settled('coins')
+    pc.state.git = false
+    expect((await pc.view('coins')).failed[0]).toMatchObject({ needsGit: true })
   })
 
   it('keeps the tool’s last line of another failure for Setup', async () => {

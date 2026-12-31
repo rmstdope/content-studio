@@ -85,6 +85,8 @@ export interface EffectModelState {
   onCard?: true
   /** A model of the card, and none was found. */
   noCard?: true
+  /** Its library is installed with git, which is not there. */
+  noGit?: true
   /** About how long a take takes on this computer, where it is not the model's own figure. */
   seconds?: number
 }

@@ -61,7 +61,10 @@ function sharedEffects(
     const open = pc ? createPcOpenEffects({ dir: folders.stableAudio }) : createOpenEffects(music)
     if (pc) onGpuFree(() => open.close())
     shared = generators[kind] = createEffectGenerator({
-      'small-sfx': createEffectsWorker({ hubDir: folders.hub }),
+      'small-sfx': createEffectsWorker({
+        hubDir: folders.hub,
+        ...(pc && { hasGit: () => Bun.which('git') !== null }),
+      }),
       'open-1': open,
     })
   }

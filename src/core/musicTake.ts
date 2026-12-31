@@ -255,6 +255,8 @@ export interface FailedView {
   modelId: MusicModelId
   /** Try again waits for the card, which is not found. */
   needsCard?: true
+  /** Try again waits for git, which is not found. */
+  needsGit?: true
   like?: LikeView
 }
 
@@ -277,6 +279,7 @@ export interface MusicTakesView {
     installed: boolean
     cannotRun?: true
     noCard?: true
+    noGit?: true
     time?: TakeTime
   }[]
   /** Set while the measuring tools are not on this computer: why takes are not measured. */

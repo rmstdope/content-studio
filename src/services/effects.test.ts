@@ -87,6 +87,17 @@ describe('createEffectsWorker', () => {
     await missing.close()
   })
 
+  it('says git is missing where its library needs it, as on a Linux PC', async () => {
+    let git = false
+    const worker = createEffectsWorker({ command, hasGit: () => git })
+    expect(await worker.ready()).toEqual({ ok: false, message: 'git was not found.' })
+    expect(await worker.about!()).toEqual({ noGit: true })
+    git = true
+    expect(await worker.about!()).toEqual({})
+    // A Mac is never asked for git.
+    expect(await createEffectsWorker({ command }).about!()).toEqual({})
+  })
+
   it('stops at once when aborted', async () => {
     const worker = createEffectsWorker({ command })
     const stop = new AbortController()

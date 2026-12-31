@@ -139,11 +139,22 @@ describe('modelsView', () => {
       undefined,
       undefined,
       (model) =>
-        model === 'quick' ? { cannotRun: true } : model === 'careful' ? { noCard: true, time } : {},
+        model === 'quick'
+          ? { cannotRun: true }
+          : model === 'careful'
+            ? { noCard: true, time }
+            : model === 'balanced'
+              ? { noGit: true }
+              : {},
     )
     expect(view).toMatchObject({
       ok: true,
-      music: { cannotRun: ['quick'], noCard: ['careful'], times: { careful: time } },
+      music: {
+        cannotRun: ['quick'],
+        noCard: ['careful'],
+        noGit: ['balanced'],
+        times: { careful: time },
+      },
     })
   })
 
