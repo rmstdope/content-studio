@@ -411,6 +411,115 @@ describe('the Mesh tab', () => {
     expect(view.posts).toEqual([])
   })
 
+  it('offers to compare under the take in the game, when there is another', async () => {
+    const hint = 'Press another take to compare it with this one.'
+    const chosen = { ok: true as const, picture, mesh: chosenMesh }
+    const two = shown(page({ chosen, mesh: stage([1, 2]) }))
+    await two.settle()
+    expect(two.text()).toContain(hint)
+    act(() => two.container.querySelector<HTMLElement>('[data-take="2"]')!.click())
+    expect(two.text()).not.toContain(hint)
+  })
+
+  it('offers no comparing with only the take in the game, or with its file gone', async () => {
+    for (const [mesh, takes] of [
+      [chosenMesh, [1]],
+      [{ ...chosenMesh, fileExists: false }, [1, 2]],
+    ] as const) {
+      const view = shown(page({ chosen: { ok: true, picture, mesh }, mesh: stage([...takes]) }))
+      await view.settle()
+      expect(view.text()).not.toContain('compare')
+      cleanups.splice(0).forEach((c) => c())
+    }
+  })
+
+  it('does not call a take whose file is gone in the game, in the row either', async () => {
+    const view = shown(
+      page({
+        chosen: { ok: true, picture, mesh: { ...chosenMesh, fileExists: false } },
+        mesh: stage([1, 2]),
+      }),
+    )
+    await view.settle()
+    const first = view.container.querySelector<HTMLElement>('[data-take="1"]')!
+    expect(first.textContent).toBe('Take 1')
+    expect(first.className).toContain('mesh-thumb-chosen')
+  })
+
+  it('still says a picture is chosen when the mesh’s file is gone', async () => {
+    const view = shown(
+      page({
+        chosen: { ok: true, picture, mesh: { ...chosenMesh, fileExists: false } },
+        picture: stage([picture.n]),
+        mesh: stage([1]),
+      }),
+      'picture',
+    )
+    await view.settle()
+    const row = view.container.querySelector<HTMLElement>(`[data-take="${picture.n}"]`)!
+    expect(row.textContent).toBe(`Take ${picture.n}Chosen`)
+  })
+
+  it('offers no comparing with a take that failed, or beside the Un-choose question', async () => {
+    const chosen = { ok: true as const, picture, mesh: chosenMesh }
+    const failed = [{ n: 2, reason: 'It stopped.', part: 'Cleaning it up', parts: [] }]
+    const only = shown(page({ chosen, mesh: stage([1], { failed }) }))
+    await only.settle()
+    expect(only.text()).not.toContain('compare')
+    cleanups.splice(0).forEach((c) => c())
+    const asked = shown(page({ chosen, mesh: stage([1, 2]) }))
+    await asked.settle()
+    await asked.press('Un-choose')
+    expect(asked.text()).not.toContain('compare')
+  })
+
+  it('shows what failed: the reason, the part it stopped at, and the take in the row', async () => {
+    const reason = 'Cleaning it up stopped: Blender closed before it was done.'
+    const view = shown(
+      page({
+        chosen: { ok: true, picture, mesh: null },
+        mesh: stage([], {
+          failed: [
+            {
+              n: 2,
+              reason,
+              part: 'Cleaning it up',
+              parts: [
+                { name: 'Colouring it', state: 'done' },
+                { name: 'Cleaning it up', state: 'todo' },
+                { name: 'Taking its views', state: 'todo' },
+              ],
+            },
+          ],
+        }),
+      }),
+    )
+    await view.settle()
+    const box = view.container.querySelector<HTMLElement>('.mesh-failed')!
+    expect([...box.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      '✓ Colouring it',
+      '! Cleaning it up',
+      'Taking its views',
+    ])
+    expect(box.querySelector('.mesh-part-failed')!.textContent).toBe('! Cleaning it up')
+    expect(box.textContent!.indexOf(reason)).toBeLessThan(box.textContent!.indexOf('Colouring it'))
+    const thumb = view.container.querySelector<HTMLElement>('[data-take="2"]')!
+    expect(thumb.className).toContain('mesh-thumb-bad')
+    expect(thumb.querySelector('.mesh-thumb-failed')!.textContent).toBe('!')
+    expect(thumb.textContent).toBe('!Take 2Could not be made')
+  })
+
+  it('marks a take that does not match its picture red in the row', async () => {
+    const view = shown(
+      page({
+        chosen: { ok: true, picture, mesh: null },
+        mesh: stage([], { takes: [{ n: 1, seen: true, refused: 'no match' }] }),
+      }),
+    )
+    await view.settle()
+    expect(view.container.querySelector('[data-take="1"]')!.className).toContain('mesh-thumb-bad')
+  })
+
   it('says why a take could not be made and tries again', async () => {
     const view = shown(
       page({

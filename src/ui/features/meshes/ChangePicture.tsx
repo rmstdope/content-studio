@@ -139,32 +139,37 @@ export function FailedBox({
   return (
     <div className="panel mesh-failed" role="status">
       <strong>Could not be made</strong>
-      <ul className="mesh-parts">
-        {failed.parts.map((part) => (
-          <li key={part.name} className={`mesh-part-${part.state}`}>
-            {part.state === 'done' ? '✓ ' : ''}
-            {part.name}
-          </li>
-        ))}
-      </ul>
       <span>{failed.reason}</span>
-      <span className="muted">Starts again at {failed.part}.</span>
+      <ul className="mesh-parts">
+        {failed.parts.map((part) => {
+          const stopped = part.name === failed.part
+          return (
+            <li key={part.name} className={`mesh-part-${stopped ? 'failed' : part.state}`}>
+              {stopped ? '! ' : part.state === 'done' ? '✓ ' : ''}
+              {part.name}
+            </li>
+          )
+        })}
+      </ul>
       {gone && (
         <span className="muted">
           Take {failed.from!.take} is no longer here, so this take cannot be made again.
         </span>
       )}
-      <button
-        className="btn"
-        type="button"
-        {...off(
-          !ready && 'Something needed to make meshes is missing.',
-          Boolean(gone) && 'Its take is no longer here.',
-        )}
-        onClick={() => ready && !gone && onRetry()}
-      >
-        Try again
-      </button>
+      <div className="mesh-make">
+        <button
+          className="btn mesh-retry"
+          type="button"
+          {...off(
+            !ready && 'Something needed to make meshes is missing.',
+            Boolean(gone) && 'Its take is no longer here.',
+          )}
+          onClick={() => ready && !gone && onRetry()}
+        >
+          Try again
+        </button>
+        <span className="muted">Starts again at {failed.part}.</span>
+      </div>
     </div>
   )
 }
@@ -248,6 +253,7 @@ export function ChangePanel({
       )}
       <div className="mesh-make">
         <select
+          className="btn mesh-count"
           aria-label="Takes to make of the change"
           value={count}
           onChange={(event) => onCount(Number(event.target.value))}

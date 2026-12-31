@@ -89,6 +89,7 @@ export function LikePanel({
       )}
       <div className="mesh-make">
         <select
+          className="btn mesh-count"
           aria-label="Takes to make like it"
           value={choice.count}
           onChange={(event) => onChoice({ ...choice, count: Number(event.target.value) })}

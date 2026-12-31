@@ -36,6 +36,8 @@ import {
 import { LikePanel, type LikeChoice } from './LikePanel'
 import { GameWordsChanged, MeshWordsBox, useWordsDraft } from './MeshWordsBox'
 
+const COMPARE = 'Press another take to compare it with this one.'
+
 /** A take in the row: one that was made, or one that could not be. */
 type Item = { n: number; take?: MeshTakeView; failed?: FailedMeshTake }
 
@@ -118,6 +120,10 @@ export function StageTab({
   // The take still in the game behind a humanoid's waiting choice.
   const behind = stage === 'mesh' ? chosenMesh?.behind : undefined
   const behindN = behind?.here ? behind.n : null
+  // The game's file of this take was removed by something else, so the row does not call it that.
+  const fileGone = (n: number) =>
+    (stage === 'mesh' && n === rowN && Boolean(chosenMesh?.inGame) && !chosenMesh?.fileExists) ||
+    (n === behindN && behind?.fileExists === false)
 
   const items: Item[] = [
     ...made.takes.map((take) => ({ n: take.n, take })),
@@ -614,12 +620,21 @@ export function StageTab({
         </div>
       )
     }
+    // Under the take in the game, while there is another to hold up to it (as drawn).
+    if (
+      stage === 'mesh' &&
+      chosenN !== null &&
+      chosenMesh?.here &&
+      !asking &&
+      !fileGone(chosenN) &&
+      items.some((item) => item.take && item.n !== rowN)
+    ) {
+      return <span className="muted">{COMPARE}</span>
+    }
     if (stage === 'picture' && chosenN !== null) {
       return (
         <div className="mesh-box mesh-hint muted">
-          {items.some((item) => item.n !== rowN)
-            ? 'Press another take to compare it with this one.'
-            : 'Make takes to compare them here.'}
+          {items.some((item) => item.n !== rowN) ? COMPARE : 'Make takes to compare them here.'}
         </div>
       )
     }
@@ -637,6 +652,7 @@ export function StageTab({
               className={[
                 'mesh-thumb',
                 item.n === rowN || item.n === behindN ? 'mesh-thumb-chosen' : '',
+                item.failed || item.take?.refused !== undefined ? 'mesh-thumb-bad' : '',
                 item.n === current?.n ? 'mesh-thumb-looked' : '',
               ]
                 .filter(Boolean)
@@ -645,7 +661,9 @@ export function StageTab({
               onClick={() => look(item.n)}
             >
               {item.failed ? (
-                <span className="mesh-thumb-failed">Could not be made</span>
+                <span className="mesh-thumb-failed" aria-hidden="true">
+                  !
+                </span>
               ) : stage === 'picture' ? (
                 <img src={takeUrl(id, 'picture', item.n)} alt="" />
               ) : (
@@ -658,16 +676,17 @@ export function StageTab({
               {(item.take?.from ?? item.failed?.from) && (
                 <span className="muted">{fromShort((item.take?.from ?? item.failed?.from)!)}</span>
               )}
-              {item.n === behindN && <span className="chip chip-ok">In the game</span>}
-              {item.n === rowN && (
+              {item.failed && <span>Could not be made</span>}
+              {item.n === behindN && !fileGone(item.n) && (
+                <span className="chip chip-ok">In the game</span>
+              )}
+              {item.n === rowN && !fileGone(item.n) && (
                 <span className="chip chip-ok">
                   {chosenMesh?.inGame && stage === 'mesh' ? 'In the game' : 'Chosen'}
                 </span>
               )}
               {item.take && !item.take.seen && <span className="chip chip-new">new</span>}
-              {item.take?.refused !== undefined && (
-                <span className="chip chip-danger">Does not match its picture</span>
-              )}
+              {item.take?.refused !== undefined && <span>Does not match its picture</span>}
             </button>
           </div>
         ))}
