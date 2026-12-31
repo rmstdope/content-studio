@@ -1,0 +1,1175 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      The states — the list of meshes · Making a prop step by step until it is in the game
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .st {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid #23262f;
+        margin: 6px 0 4px;
+      }
+      .st * {
+        box-sizing: border-box;
+      }
+      .st .fr {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr);
+      }
+      .st nav {
+        background: #0a0b12;
+        border-right: 1px solid #1b1e27;
+        padding: 12px 8px;
+        font-size: 13px;
+        color: #c7ccd6;
+      }
+      .st nav div {
+        padding: 6px 8px;
+        border-radius: 7px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .st nav .on {
+        background: #191c24;
+        color: #fff;
+      }
+      .st nav i {
+        font:
+          12px ui-monospace,
+          monospace;
+        color: #ffc24b;
+      }
+      .st main {
+        padding: 16px 18px;
+        min-width: 0;
+      }
+      .st .crumb {
+        color: #8a91a0;
+        font-size: 12px;
+      }
+      .st h3 {
+        margin: 2px 0 0;
+        font-size: 23px;
+        line-height: 1.25;
+        color: #fff;
+      }
+      .st .sub {
+        color: #8a91a0;
+        font-size: 13px;
+      }
+      .st .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        border-bottom: 1px solid #20232c;
+        margin: 12px 0;
+      }
+      .st .tabs span {
+        padding: 7px 2px;
+        border-bottom: 2px solid transparent;
+        color: #c7ccd6;
+      }
+      .st .tabs .on {
+        border-color: #ff6b2c;
+        color: #fff;
+      }
+      .st .tabs .no {
+        color: #6c7382;
+      }
+      .st .pill {
+        font-size: 12px;
+        border-radius: 20px;
+        padding: 1px 8px;
+        margin-left: 5px;
+        white-space: nowrap;
+        background: #1a1d26;
+        color: #a9b0bd;
+      }
+      .st .ok {
+        background: #10291f;
+        color: #5be3ae;
+      }
+      .st .warn {
+        background: #2d2412;
+        color: #ffc24b;
+      }
+      .st .bad {
+        background: #2e1720;
+        color: #ff94a8;
+      }
+      .st .new {
+        background: #2a1b12;
+        color: #ff9a6b;
+      }
+      .st .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 250px;
+        gap: 12px;
+      }
+      .st .card {
+        background: #10121a;
+        border: 1px solid #20232c;
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .st .card h4 {
+        margin: 0 0 6px;
+        font-size: 14px;
+      }
+      .st .in {
+        background: #0d0f14;
+        border: 1px solid #2a2d37;
+        border-radius: 8px;
+        padding: 7px 9px;
+        margin: 4px 0 8px;
+        font-size: 13px;
+      }
+      .st .b {
+        display: inline-block;
+        border: 1px solid #2f333e;
+        background: #191c24;
+        border-radius: 8px;
+        padding: 6px 11px;
+        margin: 3px 4px 3px 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .st .go {
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        border-color: transparent;
+        color: #1a0a02;
+      }
+      .st .off {
+        opacity: 0.45;
+      }
+      .st .lnk {
+        color: #ff9a6b;
+        text-decoration: underline;
+        font-size: 13px;
+      }
+      .st em {
+        font-style: normal;
+      }
+      .st .pair.keep .cap {
+        min-height: 76px;
+        align-content: flex-end;
+      }
+      .st .dim {
+        color: #8a91a0;
+        font-size: 12.5px;
+      }
+      .st .pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .st .cap {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+        min-height: 36px;
+        font-size: 13px;
+      }
+      .st .pic {
+        background: #bdbdbd;
+        border-radius: 9px;
+        display: block;
+        width: 100%;
+      }
+      .st .white {
+        background: #f4f4f2;
+      }
+      .st .views {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .st .views.two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .st .strip {
+        display: flex;
+        gap: 7px;
+        margin-top: 12px;
+        overflow-x: auto;
+      }
+      .st .th {
+        width: 84px;
+        flex: none;
+        border: 2px solid #2a2d37;
+        border-radius: 8px;
+        overflow: hidden;
+        font-size: 11.5px;
+        text-align: center;
+        color: #c7ccd6;
+      }
+      .st .th.sel {
+        border-color: #ff6b2c;
+      }
+      .st .th.cho {
+        border-color: #3ddc97;
+      }
+      .st .th.err {
+        border-color: #8a3443;
+        color: #ff94a8;
+      }
+      .st .th b {
+        display: block;
+        font-weight: 500;
+        padding: 2px;
+      }
+      .st table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      .st th {
+        text-align: left;
+        color: #8a91a0;
+        font-weight: 500;
+        font-size: 12px;
+      }
+      .st td,
+      .st th {
+        padding: 7px 6px;
+        border-top: 1px solid #1b1e27;
+        vertical-align: middle;
+      }
+      .st .bar {
+        height: 7px;
+        border-radius: 5px;
+        background: #23262f;
+        margin: 8px 0;
+        overflow: hidden;
+      }
+      .st .bar i {
+        display: block;
+        height: 100%;
+        width: 55%;
+        background: #ff6b2c;
+      }
+      .st .stp {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 14px;
+        font-size: 12.5px;
+        color: #8a91a0;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+      .st .stp .d {
+        color: #5be3ae;
+      }
+      .st .stp .n {
+        color: #fff;
+      }
+      .jn {
+        font:
+          600 15px system-ui,
+          sans-serif;
+        margin: 20px 0 2px;
+        color: #222;
+      }
+      .jp {
+        font:
+          13px/1.45 system-ui,
+          sans-serif;
+        color: #555;
+        margin: 0 0 6px;
+        max-width: 760px;
+      }
+      @media (max-width: 640px) {
+        .st .fr {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st nav {
+          display: none;
+        }
+        .st .cols {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st main {
+          padding: 12px;
+        }
+        .st .hide {
+          display: none;
+        }
+        .st .pair.keep {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      .st .fr > nav {
+        min-width: 0;
+      }
+      .st .amb {
+        background: #2d2412;
+        color: #ffc24b;
+        border: 1px solid #5a4413;
+        border-radius: 9px;
+        padding: 8px 11px;
+        margin: 0 0 10px;
+        font-size: 13px;
+      }
+      .st .grn {
+        background: #10291f;
+        color: #eceef3;
+        border: 1px solid #1d5a41;
+        border-radius: 9px;
+        padding: 8px 11px;
+        margin: 0 0 10px;
+        font-size: 13px;
+      }
+      .st .redb {
+        background: #2e1720;
+        color: #ff94a8;
+        border: 1px solid #6d2c3c;
+        border-radius: 9px;
+        padding: 9px 11px;
+        margin: 0 0 10px;
+        font-size: 13px;
+      }
+      .st .red {
+        color: #ff94a8;
+      }
+      .st kbd {
+        font:
+          11px ui-monospace,
+          monospace;
+        border: 1px solid #3a3e4a;
+        border-radius: 4px;
+        padding: 0 4px;
+        opacity: 0.8;
+      }
+      .st .band {
+        margin: 0 0 12px;
+      }
+      .st .ph {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        background: #0d0f14;
+        color: #8a91a0;
+        font-size: 12px;
+        border-radius: 9px;
+        text-align: center;
+        padding: 4px;
+      }
+      .st .fs {
+        background: #000;
+        padding: 18px;
+        min-height: 420px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      .st .fs .pic {
+        width: min(100%, 430px);
+      }
+      .st .q {
+        background: #10121a;
+        border: 1px solid #3a3e4a;
+        border-radius: 12px;
+        padding: 14px;
+        margin: 0 0 10px;
+      }
+      .st td.w {
+        white-space: nowrap;
+      }
+      .st .gap {
+        display: grid;
+        gap: 12px;
+      }
+      .st p {
+        margin: 4px 0;
+      }
+      @media (max-width: 700px) {
+        .st .fr {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st nav {
+          display: flex;
+          overflow-x: auto;
+          border-right: 0;
+          border-bottom: 1px solid #1b1e27;
+          padding: 6px;
+        }
+        .st nav div {
+          white-space: nowrap;
+          gap: 6px;
+        }
+        .st .cols,
+        .st .pair {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st .views {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .st main {
+          padding: 12px;
+        }
+        .st table.l,
+        .st table.l tbody,
+        .st table.l tr,
+        .st table.l td {
+          display: block;
+        }
+        .st table.l thead {
+          display: none;
+        }
+        .st table.l tr {
+          border-top: 1px solid #1b1e27;
+          padding: 6px 0;
+        }
+        .st table.l td {
+          border: 0;
+          padding: 1px 4px;
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Making a prop step by step until it is in the game</div>
+        <h1 class="ux-heading">The states — the list of meshes</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="1"
+            id="ux-tab-1"
+            aria-controls="ux-panel-1"
+            aria-selected="true"
+            tabindex="0"
+          >
+            Normal
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="2"
+            id="ux-tab-2"
+            aria-controls="ux-panel-2"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Look again
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="3"
+            id="ux-tab-3"
+            aria-controls="ux-panel-3"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Refreshed
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="4"
+            id="ux-tab-4"
+            aria-controls="ux-panel-4"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Empty
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="5"
+            id="ux-tab-5"
+            aria-controls="ux-panel-5"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Loading
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="6"
+            id="ux-tab-6"
+            aria-controls="ux-panel-6"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Couldn&#39;t read
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="7"
+            id="ux-tab-7"
+            aria-controls="ux-panel-7"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            One bad entry
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="8"
+            id="ux-tab-8"
+            aria-controls="ux-panel-8"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            Not set up
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-1" aria-labelledby="ux-tab-1">
+        <div class="ux-intro">
+          <h2 class="ux-name">Normal</h2>
+          <p class="ux-cost">
+            The whole row opens the mesh. The side menu counts what is in the game.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="st">
+            <div class="fr">
+              <nav>
+                <div class="">Narration <i></i></div>
+                <div class="">Music <i></i></div>
+                <div class="">Images <i></i></div>
+                <div class="on">Meshes <i>1/6</i></div>
+                <div class="">Sound effects <i></i></div>
+                <div class="">Scenes <i></i></div>
+              </nav>
+              <main>
+                <div class="cap">
+                  <div>
+                    <h3>Meshes</h3>
+                    <div class="sub">The meshes the game asks for. 1 of 6 in the game.</div>
+                  </div>
+                  <span class="b">Refresh from the game</span>
+                </div>
+                <table class="l">
+                  <thead>
+                    <tr>
+                      <th>Mesh</th>
+                      <th>What it is</th>
+                      <th>Kind</th>
+                      <th>Height</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><b>Oak chest</b></td>
+                      <td>An oak chest with iron bands and a brass lock</td>
+                      <td>Prop</td>
+                      <td class="w">0.6 m</td>
+                      <td class="w"><em class="pill ok">In the game</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Barrel</b></td>
+                      <td>A stout wooden barrel with dark iron hoops</td>
+                      <td>Prop</td>
+                      <td class="w">1.1 m</td>
+                      <td class="w"><em class="pill new">Making 2 takes</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Lantern</b></td>
+                      <td>A tin lantern with four small panes</td>
+                      <td>Prop</td>
+                      <td class="w">0.3 m</td>
+                      <td class="w"><em class="pill warn">Picture chosen</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Town guard</b></td>
+                      <td>A guard in a green jacket and brown trousers</td>
+                      <td>Humanoid</td>
+                      <td class="w">1.8 m</td>
+                      <td class="w"><em class="pill warn">Mesh chosen</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Hay cart</b></td>
+                      <td>A two-wheeled cart loaded with hay</td>
+                      <td>Prop</td>
+                      <td class="w">1.6 m</td>
+                      <td class="w"><em class="pill">Not chosen</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Grey wolf</b></td>
+                      <td>A lean grey wolf, standing</td>
+                      <td>Creature</td>
+                      <td class="w">0.9 m</td>
+                      <td class="w"><em class="pill">none yet</em></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </main>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-2" aria-labelledby="ux-tab-2" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Look again</h2>
+          <p class="ux-cost">
+            Amber where the mesh in the game may not be what the user wants any more. It stays in
+            the game.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="st">
+            <div class="fr">
+              <nav>
+                <div class="">Narration <i></i></div>
+                <div class="">Music <i></i></div>
+                <div class="">Images <i></i></div>
+                <div class="on">Meshes <i>2/4</i></div>
+                <div class="">Sound effects <i></i></div>
+                <div class="">Scenes <i></i></div>
+              </nav>
+              <main>
+                <div class="cap">
+                  <div>
+                    <h3>Meshes</h3>
+                    <div class="sub">The meshes the game asks for. 2 of 4 in the game.</div>
+                  </div>
+                  <span class="b">Refresh from the game</span>
+                </div>
+                <table class="l">
+                  <thead>
+                    <tr>
+                      <th>Mesh</th>
+                      <th>What it is</th>
+                      <th>Kind</th>
+                      <th>Height</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><b>Oak chest</b></td>
+                      <td>A small oak chest with iron bands</td>
+                      <td>Prop</td>
+                      <td class="w">0.4 m</td>
+                      <td class="w"><em class="pill warn">Changed since chosen</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Barrel</b></td>
+                      <td>A stout wooden barrel with dark iron hoops</td>
+                      <td>Prop</td>
+                      <td class="w">1.1 m</td>
+                      <td class="w"><em class="pill warn">Another picture chosen</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Lantern</b></td>
+                      <td>A tin lantern with four small panes</td>
+                      <td>Prop</td>
+                      <td class="w">0.3 m</td>
+                      <td class="w"><em class="pill warn">File missing</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Hay cart</b></td>
+                      <td>A two-wheeled cart loaded with hay</td>
+                      <td>Prop</td>
+                      <td class="w">1.6 m</td>
+                      <td class="w"><em class="pill bad">Could not be made</em></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </main>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-3" aria-labelledby="ux-tab-3" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Refreshed</h2>
+          <p class="ux-cost">
+            Refresh from the game asks the game for its list again and says what changed. A mesh the
+            game no longer asks for leaves the list; its file is not deleted.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="st">
+            <div class="fr">
+              <nav>
+                <div class="">Narration <i></i></div>
+                <div class="">Music <i></i></div>
+                <div class="">Images <i></i></div>
+                <div class="on">Meshes <i>1/6</i></div>
+                <div class="">Sound effects <i></i></div>
+                <div class="">Scenes <i></i></div>
+              </nav>
+              <main>
+                <div class="cap">
+                  <div>
+                    <h3>Meshes</h3>
+                    <div class="sub">The meshes the game asks for. 1 of 6 in the game.</div>
+                  </div>
+                  <span class="b">Refresh from the game</span>
+                </div>
+                <div class="q">
+                  <div class="cap" style="min-height: 0">
+                    <span class="dim">Meshes refreshed</span><span class="b">Close</span>
+                  </div>
+                  <b>6 meshes · 1 added · 1 removed</b>
+                  <div class="dim">Added: hay-cart</div>
+                  <div class="dim">Removed: old-lamp</div>
+                </div>
+                <table class="l">
+                  <thead>
+                    <tr>
+                      <th>Mesh</th>
+                      <th>What it is</th>
+                      <th>Kind</th>
+                      <th>Height</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><b>Oak chest</b></td>
+                      <td>An oak chest with iron bands and a brass lock</td>
+                      <td>Prop</td>
+                      <td class="w">0.6 m</td>
+                      <td class="w"><em class="pill ok">In the game</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Barrel</b></td>
+                      <td>A stout wooden barrel with dark iron hoops</td>
+                      <td>Prop</td>
+                      <td class="w">1.1 m</td>
+                      <td class="w"><em class="pill new">Making 2 takes</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Lantern</b></td>
+                      <td>A tin lantern with four small panes</td>
+                      <td>Prop</td>
+                      <td class="w">0.3 m</td>
+                      <td class="w"><em class="pill warn">Picture chosen</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Town guard</b></td>
+                      <td>A guard in a green jacket and brown trousers</td>
+                      <td>Humanoid</td>
+                      <td class="w">1.8 m</td>
+                      <td class="w"><em class="pill warn">Mesh chosen</em></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </main>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-4" aria-labelledby="ux-tab-4" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Empty</h2>
+        </div>
+        <div class="ux-draw">
+          <div class="st">
+            <div class="fr">
+              <nav>
+                <div class="">Narration <i></i></div>
+                <div class="">Music <i></i></div>
+                <div class="">Images <i></i></div>
+                <div class="on">Meshes <i></i></div>
+                <div class="">Sound effects <i></i></div>
+                <div class="">Scenes <i></i></div>
+              </nav>
+              <main>
+                <div class="cap">
+                  <div>
+                    <h3>Meshes</h3>
+                    <div class="sub">The meshes the game asks for.</div>
+                  </div>
+                  <span class="b">Refresh from the game</span>
+                </div>
+                <div class="card dim">The game asks for no meshes yet.</div>
+              </main>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-5" aria-labelledby="ux-tab-5" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Loading</h2>
+        </div>
+        <div class="ux-draw">
+          <div class="st">
+            <div class="fr">
+              <nav>
+                <div class="">Narration <i></i></div>
+                <div class="">Music <i></i></div>
+                <div class="">Images <i></i></div>
+                <div class="on">Meshes <i></i></div>
+                <div class="">Sound effects <i></i></div>
+                <div class="">Scenes <i></i></div>
+              </nav>
+              <main>
+                <h3>Meshes</h3>
+                <div class="card dim" style="margin-top: 12px">Loading meshes…</div>
+              </main>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-6" aria-labelledby="ux-tab-6" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Couldn&#39;t read</h2>
+        </div>
+        <div class="ux-draw">
+          <div class="st">
+            <div class="fr">
+              <nav>
+                <div class="">Narration <i></i></div>
+                <div class="">Music <i></i></div>
+                <div class="">Images <i></i></div>
+                <div class="on">Meshes <i></i></div>
+                <div class="">Sound effects <i></i></div>
+                <div class="">Scenes <i></i></div>
+              </nav>
+              <main>
+                <div class="cap">
+                  <div>
+                    <h3>Meshes</h3>
+                    <div class="sub">The meshes the game asks for.</div>
+                  </div>
+                  <span class="b">Refresh from the game</span>
+                </div>
+                <div class="redb">
+                  <div class="cap" style="min-height: 0">
+                    <b>The meshes could not be read.</b><span class="b">Try again</span>
+                  </div>
+                  tts/meshes.json: permission denied
+                </div>
+              </main>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-7" aria-labelledby="ux-tab-7" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">One bad entry</h2>
+          <p class="ux-cost">The rest of the list still works.</p>
+        </div>
+        <div class="ux-draw">
+          <div class="st">
+            <div class="fr">
+              <nav>
+                <div class="">Narration <i></i></div>
+                <div class="">Music <i></i></div>
+                <div class="">Images <i></i></div>
+                <div class="on">Meshes <i>1/5</i></div>
+                <div class="">Sound effects <i></i></div>
+                <div class="">Scenes <i></i></div>
+              </nav>
+              <main>
+                <div class="cap">
+                  <div>
+                    <h3>Meshes</h3>
+                    <div class="sub">
+                      The meshes the game asks for. 1 of 5 in the game; 1 could not be read.
+                    </div>
+                  </div>
+                  <span class="b">Refresh from the game</span>
+                </div>
+                <div class="amb">
+                  <b>Some meshes could not be read</b><br />tts/meshes.json [3].kind: expected prop,
+                  humanoid or creature
+                </div>
+                <table class="l">
+                  <thead>
+                    <tr>
+                      <th>Mesh</th>
+                      <th>What it is</th>
+                      <th>Kind</th>
+                      <th>Height</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td><b>Oak chest</b></td>
+                      <td>An oak chest with iron bands and a brass lock</td>
+                      <td>Prop</td>
+                      <td class="w">0.6 m</td>
+                      <td class="w"><em class="pill ok">In the game</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Barrel</b></td>
+                      <td>A stout wooden barrel with dark iron hoops</td>
+                      <td>Prop</td>
+                      <td class="w">1.1 m</td>
+                      <td class="w"><em class="pill new">Making 2 takes</em></td>
+                    </tr>
+                    <tr>
+                      <td><b>Lantern</b></td>
+                      <td>A tin lantern with four small panes</td>
+                      <td>Prop</td>
+                      <td class="w">0.3 m</td>
+                      <td class="w"><em class="pill warn">Picture chosen</em></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </main>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-8" aria-labelledby="ux-tab-8" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">Not set up</h2>
+          <p class="ux-cost">A project whose file says nothing of meshes.</p>
+        </div>
+        <div class="ux-draw">
+          <div class="st">
+            <div class="fr">
+              <nav>
+                <div class="">Narration <i></i></div>
+                <div class="">Music <i></i></div>
+                <div class="">Images <i></i></div>
+                <div class="on">Meshes <i></i></div>
+                <div class="">Sound effects <i></i></div>
+                <div class="">Scenes <i></i></div>
+              </nav>
+              <main>
+                <div class="crumb">Meshes</div>
+                <h3>Meshes</h3>
+                <div class="card" style="margin-top: 12px">
+                  <b>This project has no meshes yet</b>
+                  <p class="dim">
+                    Add a meshes section to content-studio.json to say where the game lists its
+                    meshes, then reload.
+                  </p>
+                  <span class="b">How to set it up</span>
+                </div>
+              </main>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
