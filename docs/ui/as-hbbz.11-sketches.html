@@ -1,0 +1,347 @@
+<!doctype html>
+<!--
+  A starter sheet for one round of concept sketches (skills/agree-experience, "Sketching the idea
+  first"; the agreed look is docs/ui/cb-icwi-concept-sketches.html). Copy it to the scratchpad as
+  <id>-sketches-<round>.html, set TITLE and IDEAS, and replace each idea's draw function. Two to
+  four ideas, never one and never more. Set AGREED to the agreed idea's letter only for the copy
+  kept in docs/ui/: it circles that idea in red and writes "agreed" beside it.
+
+  The look is marker on a whiteboard: wobbly doubled strokes, a handwriting typeface, real words on
+  the screen, one blue accent plus hatched fill for what the idea is about, red notes and arrows in
+  the margin. Rectangles and words only; no styling, no exact sizes.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sketches, round 1 · Turning a mesh in 3D</title>
+    <meta
+      name="claude:search"
+      content="Rough whiteboard sketches comparing three ways to turn a 3D mesh around while reviewing it in a studio app."
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        margin: 0;
+        background: #fdfcf8;
+        font-family: system-ui, sans-serif;
+        color: #222;
+      }
+      header {
+        padding: 14px 20px;
+        border-bottom: 1px solid #ddd;
+        background: #fff;
+      }
+      h1 {
+        margin: 0;
+        font-size: 18px;
+      }
+      p {
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: #555;
+      }
+      /* One idea above the other, each at full width, so a sheet reads on a narrow screen (cb-395b). */
+      main {
+        padding: 20px;
+        max-width: 900px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 24px;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: #fffef9;
+        border: 1px solid #e6e2d6;
+        border-radius: 4px;
+      }
+    </style>
+    <script>
+      // The hand-drawn helper. Every stroke is drawn twice with a little jitter; the seed is fixed so a
+      // sheet looks the same each time it is opened.
+      const BLUE = '#1971c2',
+        RED = '#c92a2a',
+        INK = '#1e1e1e'
+      function Sketch(svg, o) {
+        this.svg = svg
+        this.o = Object.assign(
+          { stroke: INK, w: 2.4, jit: 1.4, double: true, font: "'Caveat', cursive" },
+          o || {},
+        )
+        this.seed = 7
+      }
+      Sketch.prototype.r = function () {
+        this.seed = (this.seed * 9301 + 49297) % 233280
+        return this.seed / 233280 - 0.5
+      }
+      Sketch.prototype.add = function (tag, attrs, text) {
+        const e = document.createElementNS('http://www.w3.org/2000/svg', tag)
+        for (const k in attrs) e.setAttribute(k, attrs[k])
+        if (text) e.textContent = text
+        this.svg.appendChild(e)
+        return e
+      }
+      Sketch.prototype.line = function (x1, y1, x2, y2, o) {
+        o = Object.assign({}, this.o, o || {})
+        for (let p = 0; p < (o.double ? 2 : 1); p++) {
+          const j = o.jit,
+            mx = (x1 + x2) / 2 + this.r() * j * 2,
+            my = (y1 + y2) / 2 + this.r() * j * 2
+          this.add('path', {
+            d: `M${x1 + this.r() * j},${y1 + this.r() * j} Q${mx},${my} ${x2 + this.r() * j},${y2 + this.r() * j}`,
+            fill: 'none',
+            stroke: o.stroke,
+            'stroke-width': o.w * (p ? 0.7 : 1),
+            'stroke-linecap': 'round',
+            opacity: p ? 0.6 : 1,
+          })
+        }
+      }
+      Sketch.prototype.rect = function (x, y, w, h, o) {
+        this.line(x, y, x + w, y, o)
+        this.line(x + w, y, x + w, y + h, o)
+        this.line(x + w, y + h, x, y + h, o)
+        this.line(x, y + h, x, y, o)
+      }
+      Sketch.prototype.hachure = function (x, y, w, h, color, gap) {
+        gap = gap || 8
+        for (let i = -h; i < w; i += gap) {
+          const ax = Math.max(x, x + i),
+            ay = y + Math.max(0, -i),
+            bx = Math.min(x + w, x + i + h),
+            by = y + Math.min(h, w - i)
+          this.line(ax, ay, bx, by, { stroke: color || BLUE, w: 1.3, double: false, jit: 0.8 })
+        }
+      }
+      Sketch.prototype.text = function (x, y, s, o) {
+        o = Object.assign({ size: 22, fill: this.o.stroke, anchor: 'start' }, o || {})
+        this.add(
+          'text',
+          {
+            x,
+            y,
+            'font-family': this.o.font,
+            'font-size': o.size,
+            fill: o.fill,
+            'text-anchor': o.anchor,
+          },
+          s,
+        )
+      }
+      Sketch.prototype.arrow = function (x1, y1, x2, y2, o) {
+        this.line(x1, y1, x2, y2, o)
+        const a = Math.atan2(y2 - y1, x2 - x1)
+        this.line(x2, y2, x2 - 12 * Math.cos(a - 0.5), y2 - 12 * Math.sin(a - 0.5), o)
+        this.line(x2, y2, x2 - 12 * Math.cos(a + 0.5), y2 - 12 * Math.sin(a + 0.5), o)
+      }
+      Sketch.prototype.note = function (x, y, s) {
+        this.text(x, y, s, { fill: RED })
+      }
+      // A loose hand-drawn loop, squarish so it takes in a box's corners: the kept sheet's mark on the agreed idea.
+      Sketch.prototype.ring = function (cx, cy, rx, ry) {
+        const f = (t) => Math.sign(t) * Math.pow(Math.abs(t), 0.3)
+        let d = ''
+        for (let a = 0; a <= 6.75; a += 0.12) {
+          const k = 1 + this.r() * 0.025 + (a > 6.3 ? 0.04 : 0)
+          d +=
+            (a ? ' L' : 'M') + (cx + rx * k * f(Math.cos(a))) + ',' + (cy + ry * k * f(Math.sin(a)))
+        }
+        this.add('path', {
+          d,
+          fill: 'none',
+          stroke: RED,
+          'stroke-width': 3,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        })
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <h1 id="title"></h1>
+      <p>Rough sketches of the idea. Which idea do we build on?</p>
+    </header>
+    <main id="sheet"></main>
+    <script>
+      // ---- Edit from here --------------------------------------------------------------------------
+      const TITLE = 'Turning a mesh in 3D'
+      const AGREED = 'A' // '' while asking; the agreed letter on the kept copy
+      // A chest seen three-quarter, in a box of w by h at x, y.
+      function chest(s, x, y, w, h, o) {
+        o = Object.assign({ w: 1.8, double: false }, o || {})
+        const p = (a, b) => [x + a * w, y + b * h],
+          L = (a, b) => s.line(a[0], a[1], b[0], b[1], o)
+        const A = p(0, 0.42),
+          B = p(0.55, 0.5),
+          C = p(0.55, 1),
+          D = p(0, 0.86),
+          E = p(1, 0.36),
+          F = p(1, 0.8),
+          G = p(0.12, 0.1),
+          H = p(0.62, 0),
+          I = p(0.9, 0.06)
+        L(A, B)
+        L(B, C)
+        L(C, D)
+        L(D, A)
+        L(B, E)
+        L(E, F)
+        L(F, C)
+        L(A, G)
+        L(G, H)
+        L(H, B)
+        L(H, I)
+        L(I, E)
+        s.rect(x + 0.24 * w, y + 0.43 * h, 0.1 * w, 0.16 * h, o)
+      }
+      // The curved arrow that means: drag to turn.
+      function turn(s, cx, cy, r) {
+        const o = { stroke: BLUE, w: 2.4, double: false }
+        const n = 8,
+          pt = (i) => {
+            const a = Math.PI * (0.9 - (0.8 * i) / n)
+            return [cx + r * Math.cos(a), cy + r * 0.32 * Math.sin(a)]
+          }
+        for (let i = 0; i < n; i++) {
+          const a = pt(i),
+            b = pt(i + 1)
+          if (i === n - 1) s.arrow(a[0], a[1], b[0], b[1], o)
+          else s.line(a[0], a[1], b[0], b[1], o)
+        }
+        const a = pt(1),
+          b = pt(0)
+        s.arrow(a[0], a[1], b[0], b[1], o)
+      }
+      function views(s, x, y, w, label) {
+        s.text(x, y, label, { size: 19 })
+        const g = w / 4
+        for (let i = 0; i < 4; i++) {
+          s.rect(x + i * g, y + 8, g - 7, 50, { double: false })
+          chest(s, x + i * g + 9, y + 18, g - 25, 28, { w: 1.3 })
+        }
+      }
+      const IDEAS = [
+        {
+          letter: 'A',
+          name: 'turn it in full screen',
+          cost: 'one take on screen at a time (recommended)',
+          draw(s) {
+            s.rect(10, 10, 220, 340)
+            s.text(22, 34, 'Oak chest', { size: 22 })
+            views(s, 20, 66, 204, 'In the game · Take 1')
+            views(s, 20, 156, 204, 'Looking at · Take 3')
+            s.note(20, 250, 'The page stays as it is.')
+            s.note(20, 274, 'Press any view…')
+            s.arrow(142, 268, 246, 268, { stroke: RED, w: 1.8 })
+            s.rect(254, 10, 276, 340, { stroke: BLUE })
+            chest(s, 322, 90, 140, 116, { w: 2.4 })
+            turn(s, 392, 222, 88)
+            s.text(392, 286, 'Take 3', { size: 22, anchor: 'middle' })
+            s.text(392, 310, 'drag to turn · scroll to zoom', {
+              size: 18,
+              anchor: 'middle',
+              fill: BLUE,
+            })
+            s.text(392, 334, '← → other takes, same angle', {
+              size: 18,
+              anchor: 'middle',
+              fill: BLUE,
+            })
+            s.note(268, 40, '…it opens from that side,')
+            s.note(268, 62, 'and now it turns')
+          },
+        },
+        {
+          letter: 'B',
+          name: 'turn it on the page',
+          cost: 'small, and the four sides are a press away',
+          draw(s) {
+            s.rect(10, 10, 520, 340)
+            s.text(24, 36, 'Oak chest', { size: 24 })
+            s.rect(214, 18, 76, 26)
+            s.text(252, 37, 'Views', { size: 19, anchor: 'middle' })
+            s.rect(290, 18, 76, 26, { stroke: BLUE })
+            s.text(328, 37, 'Turn', { size: 21, anchor: 'middle', fill: BLUE })
+            s.hachure(290, 18, 14, 26, BLUE, 6)
+            s.hachure(352, 18, 14, 26, BLUE, 6)
+            s.line(380, 10, 380, 350)
+            s.text(394, 74, 'Make a mesh', { size: 20 })
+            s.rect(394, 88, 122, 30)
+            s.text(455, 109, 'Make 1 take', { size: 18, anchor: 'middle' })
+            s.text(24, 70, 'In the game · Take 1', { size: 19 })
+            s.rect(24, 78, 342, 112, { double: false })
+            chest(s, 150, 88, 86, 66)
+            turn(s, 194, 164, 56)
+            s.text(24, 214, 'Looking at · Take 3', { size: 19 })
+            s.rect(24, 222, 342, 112, { double: false })
+            chest(s, 150, 232, 86, 66)
+            turn(s, 194, 308, 56)
+            s.note(394, 188, 'turn one and')
+            s.note(394, 212, 'the other')
+            s.note(394, 236, 'turns with it')
+            s.arrow(390, 200, 262, 160, { stroke: RED, w: 1.6 })
+            s.arrow(390, 228, 262, 270, { stroke: RED, w: 1.6 })
+          },
+        },
+        {
+          letter: 'C',
+          name: 'both, side by side in full screen',
+          cost: 'each is half as wide, and more to learn',
+          draw(s) {
+            s.rect(10, 10, 520, 340, { stroke: BLUE })
+            s.line(270, 10, 270, 262)
+            s.text(140, 42, 'In the game · Take 1', { size: 21, anchor: 'middle' })
+            s.text(400, 42, 'Take 3', { size: 21, anchor: 'middle' })
+            chest(s, 84, 78, 112, 92, { w: 2.2 })
+            turn(s, 140, 190, 72)
+            chest(s, 344, 78, 112, 92, { w: 2.2 })
+            turn(s, 400, 190, 72)
+            s.note(180, 250, 'drag either')
+            s.note(276, 250, 'and both turn')
+            s.line(10, 262, 530, 262)
+            s.text(270, 292, 'drag to turn · scroll to zoom · ← → other takes on the right', {
+              size: 19,
+              anchor: 'middle',
+              fill: BLUE,
+            })
+            s.note(30, 326, 'Nothing in the game yet? The one take fills the screen, as in A.')
+          },
+        },
+      ]
+      // ---- to here ---------------------------------------------------------------------------------
+      document.title = 'Sketches, round 1 · ' + TITLE
+      document.getElementById('title').textContent = TITLE
+      ;(function () {
+        // Each idea gets its own SVG, stacked down the page.
+        const sheet = document.getElementById('sheet'),
+          x = 30,
+          scale = 0.7,
+          w = 460,
+          h = 390
+        IDEAS.forEach((idea) => {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+          svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
+          sheet.appendChild(svg)
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+          g.setAttribute('transform', `translate(${x},28) scale(${scale})`)
+          svg.appendChild(g)
+          idea.draw(new Sketch(g))
+          const s = new Sketch(svg)
+          s.text(x + 5, 308, `${idea.letter} — ${idea.name}`, { size: 24 })
+          s.text(x + 5, 333, idea.cost, { size: 20, fill: '#666' })
+          if (AGREED === idea.letter) {
+            s.ring(x + 190, 184, 214, 176)
+            s.text(x + 330, 378, 'agreed', { size: 26, fill: RED })
+          }
+        })
+      })()
+    </script>
+  </body>
+</html>

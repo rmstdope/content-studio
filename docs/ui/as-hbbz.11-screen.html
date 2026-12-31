@@ -1,0 +1,1083 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>What does the user see while turning it? · Turning a mesh in 3D</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .st {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid #23262f;
+        margin: 6px 0 4px;
+      }
+      .st *,
+      .full * {
+        box-sizing: border-box;
+      }
+      .st .fr {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr);
+      }
+      .st nav {
+        background: #0a0b12;
+        border-right: 1px solid #1b1e27;
+        padding: 12px 8px;
+        font-size: 13px;
+        color: #c7ccd6;
+      }
+      .st nav div {
+        padding: 6px 8px;
+        border-radius: 7px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .st nav .on {
+        background: #191c24;
+        color: #fff;
+      }
+      .st nav i {
+        font:
+          12px ui-monospace,
+          monospace;
+        color: #ffc24b;
+      }
+      .st main {
+        padding: 16px 18px;
+        min-width: 0;
+      }
+      .st .crumb {
+        color: #8a91a0;
+        font-size: 12px;
+      }
+      .st h3 {
+        margin: 2px 0 0;
+        font-size: 23px;
+        line-height: 1.25;
+        color: #fff;
+      }
+      .st .sub,
+      .st .dim,
+      .full .dim {
+        color: #8a91a0;
+        font-size: 12.5px;
+      }
+      .st .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        border-bottom: 1px solid #20232c;
+        margin: 12px 0;
+      }
+      .st .tabs span {
+        padding: 7px 2px;
+        border-bottom: 2px solid transparent;
+        color: #c7ccd6;
+      }
+      .st .tabs .on {
+        border-color: #ff6b2c;
+        color: #fff;
+      }
+      .st .pill {
+        font-size: 12px;
+        border-radius: 20px;
+        padding: 1px 8px;
+        margin-left: 5px;
+        white-space: nowrap;
+        background: #10291f;
+        color: #5be3ae;
+      }
+      .st .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 230px;
+        gap: 12px;
+      }
+      .st .card {
+        background: #10121a;
+        border: 1px solid #20232c;
+        border-radius: 12px;
+        padding: 12px;
+        font-size: 13px;
+      }
+      .st .card h4 {
+        margin: 10px 0 6px;
+        font-size: 14px;
+      }
+      .st .in {
+        background: #0d0f14;
+        border: 1px solid #2a2d37;
+        border-radius: 8px;
+        padding: 7px 9px;
+        margin: 4px 0 8px;
+      }
+      .st .b,
+      .full .b {
+        display: inline-block;
+        border: 1px solid #2f333e;
+        background: #191c24;
+        color: #eceef3;
+        border-radius: 8px;
+        padding: 6px 10px;
+        font:
+          600 13px/1.4 system-ui,
+          sans-serif;
+        cursor: pointer;
+      }
+      .st .go {
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        border-color: transparent;
+        color: #1a0a02;
+      }
+      .st .off {
+        opacity: 0.45;
+      }
+      .st .cap {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+        min-height: 36px;
+        margin-top: 8px;
+        font-size: 13px;
+      }
+      .st .cap > span {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+      }
+      .st .views {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .st .shot {
+        position: relative;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: #8a91a0;
+        font:
+          12px system-ui,
+          sans-serif;
+        cursor: zoom-in;
+        display: block;
+      }
+      .pic {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        border-radius: 9px;
+        background: #bdbdbd;
+      }
+      .st .shot svg {
+        position: absolute;
+        right: 6px;
+        top: 6px;
+        width: 24px;
+        height: 24px;
+        padding: 4px;
+        border-radius: 7px;
+        background: rgba(6, 7, 12, 0.72);
+        color: #fff;
+      }
+      .st .strip {
+        display: flex;
+        gap: 7px;
+        margin: 12px 0 8px;
+        overflow-x: auto;
+      }
+      .st .th {
+        width: 84px;
+        flex: none;
+        border: 2px solid #2a2d37;
+        border-radius: 8px;
+        overflow: hidden;
+        font:
+          500 11.5px/1.4 system-ui,
+          sans-serif;
+        text-align: center;
+        color: #c7ccd6;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+      }
+      .st .th {
+        align-self: stretch;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+      }
+      .st .th .pic {
+        border-radius: 0;
+      }
+      .st .th.sel {
+        border-color: #ff6b2c;
+      }
+      .st .th.cho {
+        border-color: #3ddc97;
+      }
+      .st .th.err {
+        border-color: #8a3443;
+        color: #ff94a8;
+      }
+      .st kbd,
+      .full kbd {
+        font:
+          11px ui-monospace,
+          monospace;
+        border: 1px solid #3a3f4c;
+        border-radius: 4px;
+        padding: 0 4px;
+        color: #c7ccd6;
+      }
+      .full {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 18px;
+        background: #000;
+        color: #eceef3;
+        font:
+          14px/1.6 system-ui,
+          sans-serif;
+        border-radius: 14px;
+        outline: none;
+      }
+      .full .stage {
+        position: relative;
+        width: min(100%, 520px);
+        aspect-ratio: 1;
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+      }
+      .full .stage.held {
+        cursor: grabbing;
+      }
+      .full .stage.flat {
+        cursor: default;
+      }
+      .full canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 9px;
+        outline: none;
+      }
+      .full .cant {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        margin: 0;
+        padding: 8px 12px;
+        border-radius: 8px;
+        background: #2d2412;
+        color: #ffc24b;
+        font-size: 13px;
+        text-align: center;
+      }
+      .full .cant[hidden] {
+        display: none;
+      }
+      .full .close {
+        position: absolute;
+        right: 14px;
+        top: 14px;
+        z-index: 1;
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        font-size: 15px;
+      }
+      .full .seg {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        border: 1px solid #2f333e;
+        border-radius: 9px;
+        overflow: hidden;
+      }
+      .full .seg button {
+        border: 0;
+        border-left: 1px solid #2f333e;
+        background: #10121a;
+        color: #c7ccd6;
+        font:
+          13px/1.4 system-ui,
+          sans-serif;
+        padding: 7px 14px;
+        cursor: pointer;
+      }
+      .full .seg button:first-child {
+        border-left: 0;
+      }
+      .full .seg [aria-pressed='true'] {
+        background: #3a1f12;
+        color: #ff9a6b;
+        font-weight: 600;
+      }
+      .full .keys {
+        text-align: center;
+        min-height: 40px;
+      }
+      .say {
+        font:
+          600 14px/1.4 system-ui,
+          sans-serif;
+        color: #18181b;
+        margin: 18px 0 2px;
+      }
+      .say small {
+        display: block;
+        font-weight: 400;
+        font-size: 13px;
+        color: #52525b;
+      }
+      button:focus-visible,
+      .full:focus-visible {
+        outline: 2px solid #ff9a6b;
+        outline-offset: 2px;
+      }
+      @media (max-width: 760px) {
+        .st .fr {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st nav {
+          display: flex;
+          overflow-x: auto;
+          border-right: 0;
+          border-bottom: 1px solid #1b1e27;
+          padding: 6px;
+        }
+        .st nav div {
+          flex: none;
+          gap: 6px;
+        }
+        .st .cols {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st .views {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .full {
+          padding: 60px 10px 14px;
+        }
+        .full .seg button {
+          padding: 9px 10px;
+        }
+      }
+    </style>
+    <script>
+      // A small chest drawn in 3D on a canvas, so the drawing turns as the built thing will.
+      const VIEWS = ['Front', 'Left', 'Back', 'Three-quarter']
+      const SIDES = [
+        [0, 0.06],
+        [Math.PI / 2, 0.06],
+        [Math.PI, 0.06],
+        [-0.62, 0.36],
+      ]
+      const LOOKS = {
+        1: {
+          wood: [104, 66, 36],
+          lid: [122, 80, 46],
+          iron: [58, 60, 68],
+          lock: [205, 168, 70],
+          rise: 0.3,
+        },
+        2: {
+          wood: [128, 128, 128],
+          lid: [146, 146, 146],
+          iron: [96, 96, 96],
+          lock: [112, 112, 112],
+          rise: 0.16,
+          bent: 0.28,
+        },
+        3: {
+          wood: [112, 62, 26],
+          lid: [152, 92, 46],
+          iron: [52, 54, 64],
+          lock: [222, 182, 74],
+          rise: 0.4,
+        },
+        4: {
+          wood: [92, 72, 50],
+          lid: [128, 110, 82],
+          iron: [48, 52, 60],
+          lock: [214, 176, 80],
+          rise: 0.36,
+        },
+      }
+      function chestFaces(look) {
+        const faces = []
+        const bend = ([x, y, z]) =>
+          look.bent
+            ? [x + look.bent * y * (z + 0.4), y - look.bent * x * 0.5, z + look.bent * x * y]
+            : [x, y, z]
+        const add = (points, colour) => faces.push({ points: points.map(bend), colour })
+        const box = (x0, x1, y0, y1, z0, z1, c) => {
+          add(
+            [
+              [x0, y0, z1],
+              [x1, y0, z1],
+              [x1, y1, z1],
+              [x0, y1, z1],
+            ],
+            c,
+          )
+          add(
+            [
+              [x1, y0, z0],
+              [x0, y0, z0],
+              [x0, y1, z0],
+              [x1, y1, z0],
+            ],
+            c,
+          )
+          add(
+            [
+              [x1, y0, z1],
+              [x1, y0, z0],
+              [x1, y1, z0],
+              [x1, y1, z1],
+            ],
+            c,
+          )
+          add(
+            [
+              [x0, y0, z0],
+              [x0, y0, z1],
+              [x0, y1, z1],
+              [x0, y1, z0],
+            ],
+            c,
+          )
+          add(
+            [
+              [x0, y1, z1],
+              [x1, y1, z1],
+              [x1, y1, z0],
+              [x0, y1, z0],
+            ],
+            c,
+          )
+          add(
+            [
+              [x0, y0, z0],
+              [x1, y0, z0],
+              [x1, y0, z1],
+              [x0, y0, z1],
+            ],
+            c,
+          )
+        }
+        const lid = (x0, x1, y, r, d, c) => {
+          const n = 12
+          const at = (i) => {
+            const a = (Math.PI * i) / n
+            return [y + r * Math.sin(a), d * Math.cos(a)]
+          }
+          for (let i = 0; i < n; i++) {
+            const [ya, za] = at(i),
+              [yb, zb] = at(i + 1)
+            add(
+              [
+                [x0, ya, za],
+                [x1, ya, za],
+                [x1, yb, zb],
+                [x0, yb, zb],
+              ],
+              c,
+            )
+            add(
+              [
+                [x1, y, 0],
+                [x1, yb, zb],
+                [x1, ya, za],
+              ],
+              c,
+            )
+            add(
+              [
+                [x0, y, 0],
+                [x0, ya, za],
+                [x0, yb, zb],
+              ],
+              c,
+            )
+          }
+        }
+        const dark = look.wood.map((v) => v * 0.55)
+        box(-0.8, 0.8, -0.6, 0.12, -0.48, 0.48, look.wood)
+        for (const y of [-0.36, -0.12]) {
+          box(-0.805, 0.805, y, y + 0.014, -0.485, 0.485, dark)
+        }
+        lid(-0.8, 0.8, 0.12, look.rise, 0.48, look.lid)
+        box(-0.82, 0.82, 0.05, 0.16, -0.5, 0.5, look.iron)
+        for (const x of [-0.56, 0.44]) {
+          box(x, x + 0.12, -0.61, 0.12, -0.5, 0.5, look.iron)
+          lid(x, x + 0.12, 0.12, look.rise + 0.02, 0.5, look.iron)
+        }
+        box(-0.12, 0.12, -0.12, 0.18, 0.48, 0.55, look.lock)
+        box(-0.03, 0.03, -0.06, 0.04, 0.55, 0.556, [40, 34, 24])
+        box(-0.87, -0.8, -0.22, -0.14, -0.2, 0.2, look.iron)
+        box(0.8, 0.87, -0.22, -0.14, -0.2, 0.2, look.iron)
+        return faces
+      }
+      const FACES = Object.fromEntries(
+        Object.entries(LOOKS).map(([n, look]) => [n, chestFaces(look)]),
+      )
+      /** Draws take n on the canvas from this angle, this close. */
+      function drawMesh(canvas, n, yaw, pitch, zoom = 1) {
+        const size = canvas.width,
+          g = canvas.getContext('2d')
+        const image = g.createImageData(size, size),
+          px = image.data,
+          depth = new Float32Array(size * size).fill(-1e9)
+        for (let i = 0; i < px.length; i += 4) {
+          px[i] = px[i + 1] = px[i + 2] = 189
+          px[i + 3] = 255
+        }
+        const cy = Math.cos(yaw),
+          sy = Math.sin(yaw),
+          cp = Math.cos(pitch),
+          sp = Math.sin(pitch)
+        const eye = 5.4,
+          scale = size * 0.44 * zoom * eye * 0.93
+        const project = ([x, y, z]) => {
+          const X = x * cy + z * sy,
+            Z = -x * sy + z * cy,
+            h = y + 0.08
+          const Y = h * cp - Z * sp,
+            D = h * sp + Z * cp,
+            k = scale / (eye - D)
+          return [size / 2 + X * k, size / 2 - Y * k, D, X, Y]
+        }
+        for (const face of FACES[n]) {
+          const p = face.points.map(project)
+          const ax = p[1][3] - p[0][3],
+            ay = p[1][4] - p[0][4],
+            az = p[1][2] - p[0][2]
+          const last = p.length - 1
+          const bx = p[last][3] - p[0][3],
+            by = p[last][4] - p[0][4],
+            bz = p[last][2] - p[0][2]
+          let nx = ay * bz - az * by,
+            ny = az * bx - ax * bz,
+            nz = ax * by - ay * bx
+          const len = Math.hypot(nx, ny, nz) || 1
+          if (nz < 0) {
+            nx = -nx
+            ny = -ny
+            nz = -nz
+          }
+          const lit = 0.52 + 0.62 * Math.max(0, (nx * -0.35 + ny * 0.6 + nz * 0.72) / len)
+          const colour = face.colour.map((v) => Math.min(255, v * lit))
+          for (let t = 1; t < p.length - 1; t++) {
+            const [a, b, c] = [p[0], p[t], p[t + 1]]
+            const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            if (Math.abs(area) < 1e-6) continue
+            const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))),
+              x1 = Math.min(size - 1, Math.ceil(Math.max(a[0], b[0], c[0])))
+            const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]))),
+              y1 = Math.min(size - 1, Math.ceil(Math.max(a[1], b[1], c[1])))
+            for (let y = y0; y <= y1; y++)
+              for (let x = x0; x <= x1; x++) {
+                const u = ((b[0] - x) * (c[1] - y) - (b[1] - y) * (c[0] - x)) / area
+                const v = ((c[0] - x) * (a[1] - y) - (c[1] - y) * (a[0] - x)) / area
+                const w = 1 - u - v
+                if (u < -0.001 || v < -0.001 || w < -0.001) continue
+                const d = u * a[2] + v * b[2] + w * c[2],
+                  i = y * size + x
+                if (d <= depth[i]) continue
+                depth[i] = d
+                px[i * 4] = colour[0]
+                px[i * 4 + 1] = colour[1]
+                px[i * 4 + 2] = colour[2]
+              }
+          }
+        }
+        g.putImageData(image, 0, 0)
+      }
+      /** Fills every <canvas data-mesh="take" data-side="0..3"> with that still view. */
+      function drawStills(root = document) {
+        for (const canvas of root.querySelectorAll('canvas[data-mesh]')) {
+          canvas.width = canvas.height = 260
+          drawMesh(canvas, canvas.dataset.mesh, ...SIDES[canvas.dataset.side ?? 3])
+        }
+      }
+      const still = (n, side) =>
+        `<canvas class="pic" data-mesh="${n}" data-side="${side}" role="img" aria-label="${VIEWS[side]} view of take ${n}"></canvas>`
+
+      /**
+       * Full screen, for turning. o: take, takes, inGame, side or angle [yaw, pitch], zoom,
+       * plain (no buttons; a press goes back), state ('loading' | 'cannot'), onClose(take), autofocus.
+       */
+      function fullScreen(el, o) {
+        const s = { take: o.take ?? 3, side: o.angle ? null : (o.side ?? 3), zoom: o.zoom ?? 1 }
+        let [yaw, pitch] = o.angle ?? SIDES[s.side]
+        const takes = o.takes ?? [1, 2, 3]
+        const state = () => (typeof o.state === 'function' ? o.state(s.take) : o.state)
+        el.classList.add('full')
+        el.innerHTML = `
+    ${o.plain ? '' : '<button class="b close" type="button" aria-label="Close">✕</button>'}
+    <div class="stage"><canvas tabindex="-1"></canvas><p class="cant" hidden>This take could not be opened for turning. You can still see its four views.</p></div>
+    ${o.plain ? '' : `<div class="seg" role="group" aria-label="Views">${VIEWS.map((v) => `<button type="button">${v}</button>`).join('')}</div>`}
+    <strong class="title" aria-live="polite"></strong>
+    <span class="dim keys"></span>`
+        const canvas = el.querySelector('canvas'),
+          stage = el.querySelector('.stage')
+        canvas.width = canvas.height = 620
+        let queued = false
+        const paint = () => {
+          queued = false
+          const now = state()
+          drawMesh(canvas, s.take, yaw, pitch, s.zoom)
+          el.querySelectorAll('.seg button').forEach((b, i) =>
+            b.setAttribute('aria-pressed', String(i === s.side)),
+          )
+          el.querySelector('.title').textContent = [
+            `Take ${s.take}`,
+            s.take === o.inGame && 'In the game',
+            s.side !== null && VIEWS[s.side],
+          ]
+            .filter(Boolean)
+            .join(' · ')
+          el.querySelector('.cant').hidden = now !== 'cannot'
+          stage.classList.toggle('flat', Boolean(now))
+          el.querySelector('.keys').innerHTML =
+            now === 'loading'
+              ? 'Getting it ready to turn…'
+              : (now === 'cannot'
+                  ? ''
+                  : o.plain
+                    ? 'Drag to turn · Scroll to zoom<br>'
+                    : 'Drag to turn, or <kbd>Shift</kbd> and the arrows · Scroll to zoom, or <kbd>+</kbd> <kbd>−</kbd><br>') +
+                (takes.length > 1 ? '<kbd>←</kbd> <kbd>→</kbd> takes · ' : '') +
+                '<kbd>↑</kbd> <kbd>↓</kbd> views · ' +
+                (o.plain ? 'Press to go back' : '<kbd>Esc</kbd> back')
+        }
+        const draw = () => {
+          if (!queued) {
+            queued = true
+            requestAnimationFrame(paint)
+          }
+        }
+        const toSide = (i) => {
+          s.side = i
+          ;[yaw, pitch] = SIDES[i]
+          s.zoom = 1
+          draw()
+        }
+        const turnBy = (dx, dy) => {
+          if (state()) return
+          yaw += dx
+          pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, pitch + dy))
+          s.side = null
+          draw()
+        }
+        const zoomBy = (k) => {
+          if (state()) return
+          s.zoom = Math.max(1, Math.min(4, s.zoom * k))
+          draw()
+        }
+        const nearest = () => {
+          if (s.side !== null) return s.side
+          const off = (i) =>
+            Math.abs(Math.atan2(Math.sin(yaw - SIDES[i][0]), Math.cos(yaw - SIDES[i][0])))
+          return [0, 1, 2, 3].reduce((a, b) => (off(b) < off(a) ? b : a))
+        }
+        const close = () => o.onClose?.(s.take)
+        const fingers = new Map()
+        let moved = 0
+        stage.addEventListener('pointerdown', (e) => {
+          stage.setPointerCapture(e.pointerId)
+          fingers.set(e.pointerId, [e.clientX, e.clientY])
+          if (fingers.size === 1) moved = 0
+          stage.classList.add('held')
+        })
+        stage.addEventListener('pointermove', (e) => {
+          const was = fingers.get(e.pointerId)
+          if (!was) return
+          const spread = () => {
+            const [a, b] = [...fingers.values()]
+            return Math.hypot(a[0] - b[0], a[1] - b[1])
+          }
+          const before = fingers.size === 2 ? spread() : 0
+          fingers.set(e.pointerId, [e.clientX, e.clientY])
+          moved += Math.abs(e.clientX - was[0]) + Math.abs(e.clientY - was[1])
+          if (before) return zoomBy(spread() / before)
+          if (moved > 3) turnBy((e.clientX - was[0]) * 0.011, (e.clientY - was[1]) * 0.011)
+        })
+        const up = (e) => {
+          fingers.delete(e.pointerId)
+          if (!fingers.size) stage.classList.remove('held')
+        }
+        stage.addEventListener('pointerup', up)
+        stage.addEventListener('pointercancel', up)
+        stage.addEventListener(
+          'wheel',
+          (e) => {
+            e.preventDefault()
+            zoomBy(Math.exp(-e.deltaY * 0.0025))
+          },
+          { passive: false },
+        )
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('.close')) return close()
+          if (e.target.closest('.seg')) return
+          if (o.plain ? moved <= 3 : e.target === el) close()
+        })
+        el.querySelectorAll('.seg button').forEach((b, i) =>
+          b.addEventListener('click', () => toSide(i)),
+        )
+        el.tabIndex = -1
+        el.addEventListener('keydown', (e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return
+          const step = (by) => {
+            s.take = takes[(takes.indexOf(s.take) + by + takes.length) % takes.length]
+            o.onTake?.(s.take, draw)
+            draw()
+          }
+          const a = Math.PI / 12
+          const keys = e.shiftKey
+            ? {
+                ArrowLeft: () => turnBy(-a, 0),
+                ArrowRight: () => turnBy(a, 0),
+                ArrowUp: () => turnBy(0, -a),
+                ArrowDown: () => turnBy(0, a),
+                '+': () => zoomBy(1.25),
+                F: close,
+              }
+            : {
+                ArrowLeft: () => step(-1),
+                ArrowRight: () => step(1),
+                ArrowUp: () => toSide((nearest() + 3) % 4),
+                ArrowDown: () => toSide((nearest() + 1) % 4),
+                '+': () => zoomBy(1.25),
+                '=': () => zoomBy(1.25),
+                '-': () => zoomBy(0.8),
+                Escape: close,
+                f: close,
+                F: close,
+              }
+          if (!keys[e.key]) return
+          e.preventDefault()
+          e.stopPropagation()
+          keys[e.key]()
+        })
+        paint()
+        if (o.autofocus) el.focus()
+        return { draw }
+      }
+    </script>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Turning a mesh in 3D</div>
+        <h1 class="ux-heading">What does the user see while turning it?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Buttons for the views<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Only the mesh
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Buttons for the views<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">a row of four buttons and a ✕ on what was a bare screen</p>
+          <p class="ux-why">
+            Recommended: after turning, one press brings back a known view, also without a keyboard,
+            and a stray press on the mesh never closes it
+          </p>
+        </div>
+        <div class="ux-draw">
+          <p class="say">
+            Try it: drag the chest, scroll on it, press a view.<small
+              >A press beside the grey square goes back to the page, and so do ✕, Esc and F. A press
+              on the mesh does nothing.</small
+            >
+          </p>
+          <div id="a-full"></div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Only the mesh</h2>
+          <p class="ux-cost">
+            a press that was meant as a drag closes it, and only the keyboard finds the front again
+          </p>
+        </div>
+        <div class="ux-draw">
+          <p class="say">
+            Try it: drag the chest, scroll on it.<small
+              >As full screen is today: a press anywhere, without dragging, goes back to the
+              page.</small
+            >
+          </p>
+          <div id="b-full"></div>
+          <script>
+            drawStills()
+            const closed = (id, o) => {
+              const el = document.getElementById(id)
+              fullScreen(el, {
+                ...o,
+                inGame: 1,
+                onClose: () => {
+                  const again = document.createElement('button')
+                  again.className = 'b'
+                  again.type = 'button'
+                  again.textContent = 'Back on the page. Open it again'
+                  const fresh = document.createElement('div')
+                  fresh.id = id
+                  fresh.className = 'full'
+                  fresh.append(again)
+                  el.replaceWith(fresh)
+                  again.onclick = () => {
+                    fresh.replaceWith(Object.assign(document.createElement('div'), { id }))
+                    closed(id, o)
+                  }
+                },
+              })
+            }
+            closed('a-full', {})
+            closed('b-full', { plain: true })
+          </script>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
