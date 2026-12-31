@@ -141,7 +141,10 @@ describe('the meshes manifest and lock', () => {
   it.each([LOCK, meshes.manifest])('writes nothing while %s cannot be read', async (broken) => {
     const root = tempRepo({ [broken]: '{ nonsense' })
     const result = await change(root, 'oak-chest', { lock: { mesh }, manifest: listed })
-    expect(result).toEqual({ ok: false, message: 'the meshes manifest or lock could not be read' })
+    expect(result).toEqual({
+      ok: false,
+      message: `the meshes ${broken === LOCK ? 'lock' : 'manifest'} could not be read`,
+    })
     expect(read(root, broken)).toBe('{ nonsense')
     expect(existsSync(join(root, broken === LOCK ? meshes.manifest : LOCK))).toBe(false)
     const problems: Problem[] = []

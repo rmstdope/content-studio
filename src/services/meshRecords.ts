@@ -107,10 +107,8 @@ export async function writeMeshRecords({
       const problems: Problem[] = []
       const records = await readMeshRecords(root, meshes, problems)
       if (!records) {
-        return {
-          ok: false,
-          message: unread('the meshes manifest or lock could not be read', problems),
-        }
+        const broken = problems[0]?.file === meshes.manifest ? 'manifest' : 'lock'
+        return { ok: false, message: unread(`the meshes ${broken} could not be read`, problems) }
       }
       const was = { lock: records.lock[id], manifest: records.manifest[id] }
       const next = change(was)
