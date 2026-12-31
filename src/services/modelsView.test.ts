@@ -120,6 +120,33 @@ describe('modelsView', () => {
     expect(view.music).toMatchObject({ model: 'balanced', loops: [90, 25] })
   })
 
+  it('says which music models this computer can’t run or waits for the card with, and their times', async () => {
+    const root = tempRepo({
+      'content-studio.json': projectJson({
+        music: {
+          from: { part: 'tts/{part}/music.json' },
+          clips: 'audio/music',
+          manifest: 'audio/music/manifest.json',
+        },
+      }),
+    })
+    const time = { seconds: 90, perSecond: 0.3 }
+    const view = await modelsView(
+      join(root, 'content-studio.json'),
+      () => true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      (model) =>
+        model === 'quick' ? { cannotRun: true } : model === 'careful' ? { noCard: true, time } : {},
+    )
+    expect(view).toMatchObject({
+      ok: true,
+      music: { cannotRun: ['quick'], noCard: ['careful'], times: { careful: time } },
+    })
+  })
+
   it('has no music for a project without a music section', async () => {
     const view = await modelsView(
       join(tempRepo({ 'content-studio.json': projectJson() }), 'content-studio.json'),

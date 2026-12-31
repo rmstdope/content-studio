@@ -1537,7 +1537,9 @@ describe('setupChecks on a Linux PC', () => {
     expect(byId({ ...noCard, effects, images: null }).card!.detail).toBe(
       "No NVIDIA card was found. Music, Stable Audio Open 1.0's sound effects and the check of what each take says need one.",
     )
-    expect(byId({ ...noCard, effects, images: null, transcriber: 'none' }).card).toMatchObject({
+    expect(
+      byId({ ...noCard, effects, images: null, transcriber: 'none', music: null }).card,
+    ).toMatchObject({
       state: 'problem',
       detail: "No NVIDIA card was found. Stable Audio Open 1.0's sound effects need one.",
     })

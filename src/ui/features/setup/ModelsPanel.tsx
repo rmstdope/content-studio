@@ -31,6 +31,7 @@ import {
   setupShortLine,
   setupTimeLine,
   musicModel,
+  NEEDS_CARD,
   saveFailureHeading,
   type MusicModelId,
 } from '../../../core/musicModels'
@@ -230,9 +231,28 @@ function MusicRow({ file, music }: { file: string; music: NonNullable<View['musi
 
   const shown = (state.phase === 'saving' ? state.to : current) as MusicModelId
   const here = music.installed[shown]
+  // Only the project's own choice is listed of the models this computer can't run.
+  const cannot = (id: MusicModelId) => music.cannotRun?.includes(id) ?? false
+  const groups = MUSIC_GROUPS.map((group) => ({
+    ...group,
+    ids: group.ids.filter((id) => !cannot(id) || id === current),
+  })).filter((group) => group.ids.length)
+  const entry = (id: MusicModelId) =>
+    cannot(id)
+      ? `${musicModel(id).name} · ${musicModel(id).generator}`
+      : menuEntry(id, music.installed[id], undefined, { time: music.times?.[id] })
+  const warning = cannot(shown)
+    ? "can't run on this computer"
+    : music.noCard?.includes(shown)
+      ? NEEDS_CARD
+      : here
+        ? null
+        : lacking(shown)
   // Setup has no track: a Stable Audio model says what it can make, an ACE-Step model whose times
   // the menu states.
-  const faintLine = setupShortLine(shown, music.loops) ?? setupTimeLine(shown)
+  const faintLine = cannot(shown)
+    ? null
+    : (setupShortLine(shown, music.loops) ?? setupTimeLine(shown))
   return (
     <div className="mrow">
       <div className="mname">Music</div>
@@ -243,7 +263,7 @@ function MusicRow({ file, music }: { file: string; music: NonNullable<View['musi
             : "Loops and stingers, made by ElevenLabs in the cloud. A track's takes can use another."}
         </span>
         <div className="mmenu">
-          <MenuFace text={menuEntry(shown, here)}>
+          <MenuFace text={entry(shown)}>
             <select
               ref={menu}
               aria-label="Music model"
@@ -253,11 +273,11 @@ function MusicRow({ file, music }: { file: string; music: NonNullable<View['musi
                 dispatch({ type: 'pick', to: event.target.value, change: { kind: 'save' } })
               }
             >
-              {MUSIC_GROUPS.map((group) => (
+              {groups.map((group) => (
                 <optgroup key={group.heading} label={group.heading}>
                   {group.ids.map((id) => (
                     <option key={id} value={id}>
-                      {menuEntry(id, music.installed[id])}
+                      {entry(id)}
                     </option>
                   ))}
                 </optgroup>
@@ -269,7 +289,7 @@ function MusicRow({ file, music }: { file: string; music: NonNullable<View['musi
           ) : (
             <span className="price">{perMinuteWords(shown) ?? 'Paid'}</span>
           )}
-          {!here && <span className="warnline">{lacking(shown)}</span>}
+          {warning && <span className="warnline">{warning}</span>}
           {pending && <span className="muted">Saving…</span>}
         </div>
         {faintLine && <span className="mshort">{faintLine}</span>}

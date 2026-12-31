@@ -1,6 +1,12 @@
 import { basename, dirname } from 'node:path'
 import type { Dialog, Recorded, StageModels } from '../core/models'
-import { DEFAULT_MUSIC_MODEL, MUSIC_MODELS, type MusicModelId } from '../core/musicModels'
+import {
+  DEFAULT_MUSIC_MODEL,
+  MUSIC_MODELS,
+  type MusicModelId,
+  type TakeTime,
+} from '../core/musicModels'
+import type { ModelAbout } from './music'
 import {
   IMAGE_MODEL_IDS,
   DEFAULT_IMAGE_MODEL,
@@ -48,6 +54,12 @@ export type ModelsView =
 export interface MusicModels {
   model: MusicModelId
   installed: Record<MusicModelId, boolean>
+  /** Models this computer makes no takes with, which no menu lists unless the project names one. */
+  cannotRun?: MusicModelId[]
+  /** Models that wait for a PC's NVIDIA card, which is not found. */
+  noCard?: MusicModelId[]
+  /** A take's time as measured on this computer, where it differs from the Mac's. */
+  times?: Partial<Record<MusicModelId, TakeTime>>
   /** The length in seconds of every loop track, as it is in force (the studio's changes included). */
   loops: number[]
 }
@@ -83,6 +95,7 @@ export async function modelsView(
   health: Pick<ImageHealthStore, 'read'> = createImageHealth(),
   effects: Pick<EffectGenerator, 'download' | 'about'> = { download: () => 'absent' },
   effectHealth: Pick<EffectHealthStore, 'read'> = createEffectHealth(),
+  aboutMusic: (model: MusicModelId) => ModelAbout | Promise<ModelAbout> = () => ({}),
 ): Promise<ModelsView> {
   const opened = await openProject(projectFile)
   if (!opened.ok) return opened
@@ -152,6 +165,7 @@ export async function modelsView(
           installed: Object.fromEntries(
             await Promise.all(MUSIC_MODELS.map(async ({ id }) => [id, await installed(id)])),
           ) as Record<MusicModelId, boolean>,
+          ...(await musicAbout(aboutMusic)),
         }
       : null,
     images: project.images
@@ -206,4 +220,19 @@ async function effectStates(
       ]),
     ),
   ) as Record<EffectModelId, EffectModelState>
+}
+
+/** What this computer changes of the music models, as the Models panel reads it; nothing on a Mac. */
+async function musicAbout(
+  about: (model: MusicModelId) => ModelAbout | Promise<ModelAbout>,
+): Promise<Pick<MusicModels, 'cannotRun' | 'noCard' | 'times'>> {
+  const all = await Promise.all(MUSIC_MODELS.map(async ({ id }) => ({ id, ...(await about(id)) })))
+  const cannotRun = all.filter((m) => m.cannotRun).map((m) => m.id)
+  const noCard = all.filter((m) => m.noCard).map((m) => m.id)
+  const times = all.flatMap((m) => (m.time ? [[m.id, m.time] as const] : []))
+  return {
+    ...(cannotRun.length && { cannotRun }),
+    ...(noCard.length && { noCard }),
+    ...(times.length && { times: Object.fromEntries(times) }),
+  }
 }
