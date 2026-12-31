@@ -537,6 +537,35 @@ describe('the words', () => {
     expect(view.posts[0]!.body).toEqual({ words: 'A low chest' })
   })
 
+  it('shows the game’s words of now after going back to them, also when they changed', async () => {
+    let now = page({ words: mine, picture: stage([1]) })
+    const view = render(onMesh(), { '/api/meshes/oak-chest': () => now })
+    await view.settle()
+    now = page({
+      words: { text: 'A pine chest', game: 'A pine chest', mine: false },
+      picture: stage([1]),
+    })
+    await view.press('use the game’s')
+    expect(box('What the mesh is').value).toBe('A pine chest')
+    await view.press('Make 4 more takes')
+    expect(view.posts.map((p) => p.body)).not.toContainEqual({ words: 'An oak chest' })
+  })
+
+  it('does not write the old game words as the person’s own when Make follows at once', async () => {
+    const view = shown(page({ words: mine, picture: stage([1]) }))
+    await view.settle()
+    const answer = globalThis.fetch
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      const response = await answer(url, init)
+      if (String(url).endsWith('/words')) await new Promise((r) => setTimeout(r, 50))
+      return response
+    }) as typeof fetch
+    act(() => view.button('use the game’s').click())
+    await view.press('Make 4 more takes')
+    await act(async () => void (await new Promise((r) => setTimeout(r, 80))))
+    expect(view.posts.map((p) => p.url.split('/').at(-1))).toEqual(['words', 'make'])
+  })
+
   it('makes nothing when the words cannot be saved, and keeps what was typed', async () => {
     const view = shown(page({ picture: stage([1]) }))
     await view.settle()
@@ -776,6 +805,14 @@ describe('Change part of it', () => {
     expect(document.querySelector('[role="dialog"]')!.innerHTML).toContain('picture/2')
   })
 
+  it('steps on from the take looked at while Before shows', async () => {
+    const view = await change({ picture: stage([1, 2, 3]) })
+    look(view, 1)
+    await view.key('s')
+    await view.key('ArrowRight')
+    expect(view.text()).toContain('Looking at · Take 2')
+  })
+
   it('announces a take that is finished or could not be made', async () => {
     let now = page({ picture: stage([1]) })
     const view = render(onMesh(), { '/api/meshes/oak-chest': () => now })
@@ -787,6 +824,10 @@ describe('Change part of it', () => {
     await view.press('Make 4 more takes')
     expect(said()).toContain('Take 2 is ready.')
     expect(said()).toContain('Take 3 could not be made.')
+    // Tried again and failed again: said again.
+    now = page({ picture: stage([1, 2]) })
+    await view.press('Make 4 more takes')
+    expect(said()).not.toContain('could not be made.')
   })
 
   it('says where a changed take came from, and when nothing changed', async () => {

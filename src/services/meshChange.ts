@@ -34,21 +34,30 @@ function pixelsOf(mark: MeshMark, size: { width: number; height: number }): Patc
 /** The most pixels a change fades in over, from a side of its mark. */
 const MARK_FADE = 8
 
-/**
- * The patch with everything outside the mark transparent, fading in from the mark's sides so that
- * no straight line shows there; a side on the picture's edge has nothing to fade into.
- */
+/** The patch with everything outside the mark transparent. */
 function keepInside(patch: Pixels, { x, y, width, height }: PatchArea): Pixels {
+  const data = new Uint8Array(patch.data.length)
+  for (let row = y; row < y + height; row++) {
+    const from = (row * patch.width + x) * 4
+    data.set(patch.data.subarray(from, from + width * 4), from)
+  }
+  return { width: patch.width, height: patch.height, data }
+}
+
+/**
+ * The patch faded in from the mark's sides, so that no straight line shows there; a side on the
+ * picture's edge has nothing to fade into.
+ */
+function fadeIn(patch: Pixels, { x, y, width, height }: PatchArea): Pixels {
   const fade = Math.min(MARK_FADE, Math.floor(Math.min(width, height) / 4))
   const ramp = (from: number, at: number, long: number, whole: number) => {
     const near = from > 0 ? at : fade
     const far = from + long < whole ? long - 1 - at : fade
     return Math.min(1, (Math.min(near, far) + 1) / (fade + 1))
   }
-  const data = new Uint8Array(patch.data.length)
+  const data = new Uint8Array(patch.data)
   for (let row = 0; row < height; row++) {
     const start = ((y + row) * patch.width + x) * 4
-    data.set(patch.data.subarray(start, start + width * 4), start)
     const down = ramp(y, row, height, patch.height)
     for (let column = 0; column < width; column++) {
       const alpha = start + column * 4 + 3
@@ -93,9 +102,15 @@ export async function drawMeshChange(
   )
   if (!made) return { nothing: false }
   const painted = decodePng(made.png)
+  if (!area) {
+    await writeOrRefuse(root, `${folder}/work/concept.png`, made.png)
+    return { nothing: false }
+  }
   // Only the marked part changes, also where the edit grew something past it.
-  const patch = area ? keepInside(painted, pixelsOf(area, source)) : painted
-  const picture = area ? layOver(source, patch) : patch
+  const mark = pixelsOf(area, source)
+  const patch = keepInside(painted, mark)
+  const picture = layOver(source, fadeIn(patch, mark))
   await writeOrRefuse(root, `${folder}/work/concept.png`, encodePng(picture))
-  return { nothing: Boolean(area) && changeOf(patch) !== null }
+  // Judged before the fade, which would take a small mark's change for none.
+  return { nothing: changeOf(patch) !== null }
 }

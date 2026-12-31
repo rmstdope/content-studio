@@ -67,7 +67,8 @@ function useNews(stage: MeshTakeStage, made: MeshStageView): string {
       ...takes.filter((n) => !was.takes.includes(n)).map((n) => `Take ${n} is ready.`),
       ...failed.filter((n) => !was.failed.includes(n)).map((n) => `Take ${n} could not be made.`),
     ]
-    if (said.length) setNews(said.join(' '))
+    // Emptied when nothing is new, so that the same thing happening again is said again.
+    setNews(said.join(' '))
   }, [key])
   return news
 }
@@ -347,8 +348,8 @@ export function StageTab({
       }
       if (typing(event.target)) return
       const before = Boolean(changing?.before)
-      // The take on screen: the one being changed while it shows in place of the one looked at.
-      const at = before ? changing!.source : (current?.n ?? (changing ? null : rowN))
+      // The take the row has: what the arrows step from, also while the one changed shows.
+      const at = current?.n ?? (changing ? null : rowN)
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
       if (key === 'ArrowLeft' || key === 'ArrowRight') {
         if (!numbers.length) return
@@ -359,8 +360,9 @@ export function StageTab({
         const next = numbers[(from + by + numbers.length) % numbers.length]!
         look(next)
       } else if (key === 'f') {
-        if (at === null || !shown.includes(at)) return
-        setFull({ n: at, view: 0 })
+        const onScreen = before ? changing!.source : at
+        if (onScreen === null || !shown.includes(onScreen)) return
+        setFull({ n: onScreen, view: 0 })
       } else if (key === 's' && changing) {
         toggleBefore()
       } else if (key === 'c' && !event.repeat) {

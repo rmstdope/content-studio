@@ -668,6 +668,37 @@ describe('takes made from a take', () => {
     expect(Math.abs(moved(side))).toBeLessThan(Math.abs(moved(inner)) / 3)
   })
 
+  it('does not say nothing changed of a small mark that was painted', async () => {
+    const { file } = repo()
+    const all: ImageGenerator = {
+      ...createFakeImages(0),
+      generate: async (request) => {
+        const given = decodePng(new Uint8Array(readFileSync(request.editing!)))
+        // All but a ring of the crop, by which the edit's drift is judged.
+        for (let y = 2; y < given.height - 2; y++) {
+          for (let x = 2; x < given.width - 2; x++) {
+            given.data.set([0, 255, 255, 255], (y * given.width + x) * 4)
+          }
+        }
+        return { png: encodePng(given), seed: request.seed }
+      },
+    }
+    const takes = createMeshTakes({
+      jobs: createFakeMeshJobs(),
+      painter: all,
+      ready: async () => true,
+    })
+    await picture(takes, file)
+    const side = 20 / 64
+    await takes.make(file, 'oak-chest', {
+      stage: 'picture',
+      count: 1,
+      change: { take: 1, instruction: 'x', area: { x: 0.25, y: 0.25, width: side, height: side } },
+    })
+    const view = await settled(takes, file)
+    expect(view.picture.takes.at(-1)!.from).not.toMatchObject({ nothing: true })
+  })
+
   it('says when the marked part was left as it was', async () => {
     const { file } = repo()
     const still: ImageGenerator = {

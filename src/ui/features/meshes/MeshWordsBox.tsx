@@ -28,7 +28,10 @@ export function useWordsDraft(id: string, words: MeshWords): WordsDraft {
   const saved = useRef(words.text)
   const typed = useRef(words.text)
   typed.current = text
-  const running = useRef<{ text: string; done: Promise<boolean> } | null>(null)
+  const games = useRef(words.game)
+  games.current = words.game
+  // What is being saved, and what the box showed when it was asked for.
+  const running = useRef<{ text: string; shown: string; done: Promise<boolean> } | null>(null)
 
   useEffect(() => {
     if (words.text === saved.current) return
@@ -56,19 +59,19 @@ export function useWordsDraft(id: string, words: MeshWords): WordsDraft {
     }
   }
 
-  const write = (next: string) => {
-    if (running.current?.text === next) return running.current.done
+  const write = (next: string, shown = next) => {
+    if (running.current?.shown === shown) return running.current.done
     const done = send({ words: next }).then((ok) => {
       running.current = null
       if (ok) {
         const now = next.trim()
-        saved.current = !now || now === words.game.trim() ? words.game : now
+        saved.current = !now || now === games.current.trim() ? games.current : now
         // Unless more was typed meanwhile, the box shows what is saved.
-        if (typed.current === next) setText(saved.current)
+        if (typed.current === shown) setText(saved.current)
       }
       return ok
     })
-    running.current = { text: next, done }
+    running.current = { text: next, shown, done }
     return done
   }
 
@@ -77,13 +80,14 @@ export function useWordsDraft(id: string, words: MeshWords): WordsDraft {
     setText,
     save: () => {
       if (text === saved.current && !failure) return running.current?.done ?? Promise.resolve(true)
-      return write(text)
+      // The box as it was when that save was asked for: nothing new to write.
+      return running.current?.shown === text ? running.current.done : write(text)
     },
     useGames: () => {
       setText(words.game)
       typed.current = words.game
       // Nothing is the game's words, also when they have changed since the page read them.
-      void write('')
+      void write('', words.game)
     },
     keepMine: () => void send({ keep: true }),
     failure,
