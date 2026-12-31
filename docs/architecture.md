@@ -3206,7 +3206,9 @@ the source leaves the new take whole (a failed one can then not be tried again).
   inside the same GPU turn, with the image model's patch edit (§8.7). With a mark, only pixels
   inside it change, blended at its edge; without one the whole picture may. A marked part that comes
   back as it was is recorded (`nothing`). The new take keeps the source's words. The stand-in uses a
-  painter that needs no model.
+  painter that needs no model. In the big picture, a failed take that is tried again is said to be
+  waiting or being made in the picture's place until it has one; cancelled, the take being changed
+  is looked at again.
 
 The cut-out then runs as for any picture take.
 

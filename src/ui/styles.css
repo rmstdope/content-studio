@@ -9527,6 +9527,17 @@ button.cue-chip[aria-expanded='true'] {
   display: block;
 }
 
+/* A take tried again holds the big picture's place until it is made. */
+.mesh-coming {
+  display: grid;
+  place-content: center;
+  align-self: center;
+  width: min(100%, 56vh);
+  aspect-ratio: 1;
+  text-align: center;
+  color: var(--muted);
+}
+
 .mesh-mark {
   position: absolute;
   border: 2px dashed var(--accent);
