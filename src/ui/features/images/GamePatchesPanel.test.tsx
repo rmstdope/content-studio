@@ -1,5 +1,6 @@
 import { chosenAmong } from '../../../../test/chosen'
 import { chosenOf } from '../../../core/lockRead'
+import { CHOSEN_UNPATCHABLE } from '../../../core/chosenPicture'
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ImageRow, PatchRow } from '../../../core/images'
@@ -666,6 +667,22 @@ describe('GamePatchesPanel on a PC with no card', () => {
   const message = `${heading} ${why}`
   const area = { x: 0, y: 0, width: 64, height: 64 }
 
+  it('still says in the Remake line that the chosen take cannot be patched', async () => {
+    const { host } = await render(
+      [patch('sign', { paintedEarlier: 1 })],
+      undefined,
+      {
+        maker: { ok: false, message, box: { heading, why } },
+        chosenLost: { take: 2, why: 'unlisted' },
+        lookError: null,
+        remake: { earlier: { sign: area }, press: null, failedModels: [] },
+        patches: [{ id: 'sign', takes: [], making: [], failed: [], failedModels: [] }],
+      } as unknown as Record<string, unknown>,
+      { chosenTake: 2 },
+    )
+    expect(host.querySelector('.remake')!.textContent).toContain(CHOSEN_UNPATCHABLE)
+  })
+
   it('has the red box with Open Setup once, and turns off what would make takes', async () => {
     const { host } = await render(
       // The sign was painted on an earlier take, so it is offered for Remake.
@@ -704,7 +721,10 @@ describe('GamePatchesPanel on a PC with no card', () => {
       /^(Make \d|Remake|Try again)/.test(e.textContent ?? ''),
     )
     expect(off.length).toBeGreaterThan(2)
-    for (const control of off) {
+    // The menus too, Remake's as well as the open patch's.
+    const menus = [...host.querySelectorAll('.edit-model select, select.takes-count')]
+    expect(menus).toHaveLength(4)
+    for (const control of [...off, ...menus]) {
       expect(control.getAttribute('aria-disabled')).toBe('true')
       expect(control.getAttribute('data-why')).toBe(message)
     }

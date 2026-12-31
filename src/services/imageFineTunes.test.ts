@@ -1668,18 +1668,30 @@ describe('fine-tunes on a Linux PC', () => {
     expect(view.failedModels).toEqual([])
   })
 
-  it('stops making when the card is lost', async () => {
-    const { file, tunes, requests, settled } = setup({
+  it('stops making when the card is lost, on every image', async () => {
+    let release = () => {}
+    const queue = createSerial()
+    void queue.run(GPU, () => new Promise<void>((resolve) => (release = resolve)))
+    const cat = { ...inn, id: 'cat', title: 'Cat', file: 'web/images/cat-own.png', patches: [] }
+    const { root, file, tunes, requests, settled } = setup({
       pc: true,
+      queue,
+      extra: { 'tts/act1/images.json': [inn, cat] },
       makes: () => {
         throw new CardError('No NVIDIA card was found. Setup says what is missing.', 'lost')
       },
     })
-    await tunes.make(file, 'inn', { count: 3, words: 'a cat', area: null })
+    writeFileSync(join(root, 'web/images/cat-own.png'), fakePng(320, 200, 5))
+    await tunes.make(file, 'inn', { count: 2, words: 'a cat', area: null })
+    expect(await tunes.make(file, 'cat', { count: 2, words: 'a dog', area: null })).toEqual({
+      ok: true,
+    })
+    release()
     const view = await settled()
     expect(requests).toHaveLength(1)
     expect(view.failed.map((f) => f.n)).toEqual([1])
     expect(view.making).toEqual([])
     expect(view.failedModels).toEqual([])
+    expect(await tunes.view(file, 'cat')).toMatchObject({ making: [], failed: [] })
   })
 })

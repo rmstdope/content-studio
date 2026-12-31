@@ -490,13 +490,10 @@ export function createImagePatches({
           if (onBoard) saved = true
         },
         failed(error) {
-          // A card that ran out of memory, or is gone, is not the model's failure.
-          if (error instanceof CardError) {
-            unmark()
-            return
-          }
-          // Called right after the entry shows failed with no await between, so a view never shows the failed take without its model's warning.
           unmark()
+          // A card that ran out of memory, or is gone, is not the model's failure.
+          if (error instanceof CardError) return
+          // Called right after the entry shows failed with no await between, so a view never shows the failed take without its model's warning.
           const failedHere = failedModels.get(found.key) ?? new Set<EditModelId>()
           failedHere.add(entry.model)
           failedModels.set(found.key, failedHere)
