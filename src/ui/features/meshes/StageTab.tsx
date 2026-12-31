@@ -751,9 +751,6 @@ export function StageTab({
       {stage === 'picture' && view.wordsProblems && (
         <Problems title="The words could not be read" problems={view.wordsProblems} />
       )}
-      {stage === 'picture' && view.words.before !== undefined && !changing && (
-        <GameWordsChanged words={view.words} draft={words} />
-      )}
       {failure && (
         <div className="mesh-notice mesh-notice-bad" role="alert">
           <strong>
@@ -769,6 +766,9 @@ export function StageTab({
       )}
       <div className="mesh-cols">
         <div className="mesh-main">
+          {stage === 'picture' && view.words.before !== undefined && !changing && (
+            <GameWordsChanged words={view.words} draft={words} />
+          )}
           {changing && big()}
           {made.making && (
             <MakingBand making={made.making} onCancel={(ns) => ask({ do: 'cancel', stage, ns })} />

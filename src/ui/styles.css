@@ -9319,7 +9319,15 @@ button.cue-chip[aria-expanded='true'] {
 
 .mesh-game-words p {
   margin: 4px 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--inset);
   color: var(--text);
+}
+
+.mesh-game-words .mesh-pair {
+  width: 100%;
 }
 
 .mesh-close {
