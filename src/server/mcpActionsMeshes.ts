@@ -53,14 +53,20 @@ export const MESH_ACTIONS: readonly Action[] = [
   ),
   mesh('mark a take as seen', '/api/meshes/:id/seen', MeshTakeBody),
   mesh(
-    'choose a take: a picture is what meshes are made from, a prop’s or creature’s mesh goes in the game, and a humanoid’s goes on to Poses',
+    'choose a take: a picture is what meshes are made from, a prop’s or creature’s mesh goes in the game, and a humanoid’s goes on to Poses, which are made at once',
     '/api/meshes/:id/choose',
     MeshTakeBody,
   ),
-  asking(
-    mesh('un-choose the chosen take of a stage', '/api/meshes/:id/unchoose', MeshStageBody),
-    'un-chooses the chosen take: a mesh in the game comes out of it, and a picture or mesh whose take is not on this computer is gone for good',
-  ),
+  {
+    ...mesh('un-choose the chosen take of a stage', '/api/meshes/:id/unchoose', MeshStageBody),
+    confirm: {
+      when: 'always',
+      line: (body) =>
+        (body as { stage?: unknown } | null)?.stage === 'picture'
+          ? 'un-chooses the chosen picture: one whose take is not on this computer is gone for good'
+          : 'un-chooses the chosen mesh: one in the game comes out of it, unless another is only waiting in Poses, when what is in the game stays; one whose take is not on this computer is gone for good',
+    },
+  },
   mesh(
     'make the Poses of a humanoid’s mesh take, or try them again',
     '/api/meshes/:id/poses',

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
+import { bodyText } from '../core/bodyText'
+import { MakeMeshTakesBody } from '../core/meshTakes'
 import { createContext } from './context'
 import { studioRoutes } from './index'
 import { confirmLine, matchAction } from './mcpActions'
@@ -33,6 +35,17 @@ describe('the Meshes steps an agent may do', () => {
       '/api/meshes/:id/poses/unchoose',
       '/api/meshes/:id/unchoose',
     ])
+  })
+
+  it('asks about what the stage being un-chosen would lose', () => {
+    const unchoose = matchAction('POST', '/api/meshes/oak-chest/unchoose')!
+    expect(confirmLine(unchoose, { stage: 'picture' })).not.toContain('game')
+    expect(confirmLine(unchoose, { stage: 'mesh' })).toContain('only waiting in Poses')
+  })
+
+  it('says what facing and height mean in an adjustment', () => {
+    expect(bodyText(MakeMeshTakesBody)).toContain('where the front of the take points now')
+    expect(bodyText(MakeMeshTakesBody)).toContain('height is in metres')
   })
 
   it('speaks of meshes in the agreed words', () => {

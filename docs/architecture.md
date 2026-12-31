@@ -3163,8 +3163,8 @@ manifest and lock formats ([docs/project-files.md](project-files.md), `core/mesh
 as-hbbz.3), the job that makes a stage (as-hbbz.5), Setup's row (as-hbbz.4), the Meshes pages
 with the Picture and Mesh stages (as-hbbz.6, below), and words of your own and steering from a
 picture take (as-hbbz.8, below), how a mesh is made (as-hbbz.9, below), and a humanoid's skeleton
-and poses (as-hbbz.10, below). Turning a mesh in 3D (as-hbbz.11, below) is built too, and so are the steps of these pages
-through the MCP (as-hbbz.7, §9).
+and poses (as-hbbz.10, below). Turning a mesh in 3D (as-hbbz.11, below) is built
+too, and so are the steps of these pages through the MCP (as-hbbz.7, below).
 
 **The pages** (as-hbbz.6; `ui/features/meshes/`, screens `docs/ui/as-hbbz.6-*.html`). Meshes is a
 side-menu entry. Its list (`GET /api/meshes`, from the same read as the project summary) has one
@@ -3277,7 +3277,7 @@ sheet of Poses. The mesh file is not handed over: `studio_fetch` answers picture
 steps go to the pages' routes, so the refusals are theirs. Drop and both Un-choose steps need
 `confirmed: true` every time, though the page asks only in some states and not for Drop: no take is
 deleted unconfirmed (as-uxzq), and the registry cannot see the state. Nothing else asks, and nothing
-here spends credit.
+here spends credit. The un-choose question says what that stage would lose.
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read

@@ -7,7 +7,7 @@ import { MUSIC_ACTIONS } from './mcpActionsMusic'
 import { SETUP_AND_NARRATION_ACTIONS } from './mcpActionsNarration'
 import { fitsTemplate } from './mcpReadable'
 
-/** The pages of the web UI an agent can act on so far. */
+/** The pages of the web UI an agent can act on. */
 export type ActionPage =
   'Images' | 'Meshes' | 'Music and Stingers' | 'Narration' | 'Scenes' | 'Setup' | 'Sound effects'
 

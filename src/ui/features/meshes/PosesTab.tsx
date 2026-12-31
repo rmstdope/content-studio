@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChosenMeshState, MeshPageView, PosesState } from '../../../core/meshTakes'
+import {
+  MESH_POSES,
+  type ChosenMeshState,
+  type MeshPageView,
+  type PosesState,
+} from '../../../core/meshTakes'
 import { useMeshAction, type MeshStep } from '../../api'
 import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { Confirm } from '../../components/Confirm'
@@ -9,18 +14,6 @@ import { off } from '../../off'
 import { routeHref } from '../../route'
 import { Choices } from './MeshSettingsFields'
 import { MeshView, takeUrl } from './MeshPieces'
-
-/** The eight poses, in the order the sheet has them. */
-const POSES = [
-  'At rest',
-  'Arms up',
-  'Arms down',
-  'Arms forward',
-  'Elbows bent',
-  'Stepping',
-  'Crouching',
-  'Bowing and twisting',
-]
 
 const SIDES = ['Front', 'Back'] as const
 type Side = (typeof SIDES)[number]
@@ -34,10 +27,10 @@ function Pose({ sheet, pose, side, n }: { sheet: string; pose: number; side: Sid
     <span
       className="mesh-pose"
       role="img"
-      aria-label={`${POSES[pose]}, ${side}, take ${n}`}
+      aria-label={`${MESH_POSES[pose]}, ${side}, take ${n}`}
       style={{
         backgroundImage: `url("${sheet}")`,
-        backgroundPosition: `${(pose * 100) / (POSES.length - 1)}% ${side === 'Back' ? 100 : 0}%`,
+        backgroundPosition: `${(pose * 100) / (MESH_POSES.length - 1)}% ${side === 'Back' ? 100 : 0}%`,
       }}
     />
   )
@@ -348,7 +341,7 @@ export function PosesTab({
         )}
         {made ? (
           <div className="mesh-poses">
-            {POSES.map((name, pose) => (
+            {MESH_POSES.map((name, pose) => (
               <button
                 key={name}
                 type="button"
@@ -528,8 +521,8 @@ function PosesFullScreen({
   const [pose, setPose] = useState(from)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => box.current?.focus(), [])
-  const step = (by: number) => setPose((was) => (was + by + POSES.length) % POSES.length)
-  const title = `Take ${n} · ${POSES[pose]} · ${side}`
+  const step = (by: number) => setPose((was) => (was + by + MESH_POSES.length) % MESH_POSES.length)
+  const title = `Take ${n} · ${MESH_POSES[pose]} · ${side}`
   return (
     <Overlay>
       <div

@@ -14,6 +14,11 @@ describe('what an agent may read', () => {
     expect(matchReadable('/api/meshes/oak-chest')?.kind).toBe('state')
     expect(matchReadable('/api/meshes/oak-chest/takes/mesh/1')?.kind).toBe('file')
     expect(matchReadable('/api/meshes/oak-chest/poses/1')?.page).toBe('Meshes')
+    // How the sheets are laid out, which the page shows by cutting them up.
+    expect(matchReadable('/api/meshes/oak-chest/takes/mesh/1')?.about).toContain(
+      'Front, Left, Back, Three-quarter',
+    )
+    expect(matchReadable('/api/meshes/oak-chest/poses/1')?.about).toContain('At rest, Arms up')
     // The mesh file itself is neither a picture nor a sound.
     expect(matchReadable('/api/meshes/oak-chest/takes/mesh/1/model')).toBeNull()
   })

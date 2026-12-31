@@ -24,6 +24,18 @@ export const TAKE_COUNTS: Record<MeshTakeStage, { most: number; start: number }>
   mesh: { most: 4, start: 1 },
 }
 
+/** The poses a humanoid's skeleton is tried in, in the order the job's sheet holds them. */
+export const MESH_POSES = [
+  'At rest',
+  'Arms up',
+  'Arms down',
+  'Arms forward',
+  'Elbows bent',
+  'Stepping',
+  'Crouching',
+  'Bowing and twisting',
+] as const
+
 /** The four views of a mesh take, in the order the job's sheet holds them. */
 export const MESH_VIEWS = ['Front', 'Left', 'Back', 'Three-quarter'] as const
 
@@ -161,7 +173,10 @@ export const MakeMeshTakesBody = z
         height: z.number().positive(),
         detail: z.enum(MESH_DETAILS),
         colour: z.enum(MESH_COLOURS),
-        facing: z.enum(MESH_FACINGS),
+        facing: z.enum(MESH_FACINGS).meta({
+          description:
+            'where the front of the take points now, seen from above with the viewer below, not which way to turn it; towards leaves it as it is',
+        }),
       })
       .strict()
       .optional(),
@@ -180,7 +195,7 @@ export const MakeMeshTakesBody = z
     error: 'only one mesh take is adjusted at a time',
   })
   .meta({
-    description: `count is at most ${TAKE_COUNTS.picture.most} pictures or ${TAKE_COUNTS.mesh.most} meshes. like (More like this) or change (Change part of it), never both, makes a picture from a picture take; area is the part to change, as fractions of the picture. adjust makes one mesh take, with count 1, from another's shape`,
+    description: `count is at most ${TAKE_COUNTS.picture.most} pictures or ${TAKE_COUNTS.mesh.most} meshes. like (More like this) or change (Change part of it), never both, makes a picture from a picture take; area is the part to change, as fractions of the picture. adjust makes one mesh take, with count 1, from another's shape; its height is in metres`,
   })
 
 /** What a request for takes asks. */
