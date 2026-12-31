@@ -2395,9 +2395,9 @@ interrupted and absent downloads are told apart by `hubDownload` (`src/services/
 
 **One table for the models the person downloads** (as-krc7; `worker/models.json`,
 `worker/local_models.py`, typed for TypeScript by `src/core/localModels.ts`). The music meter's
-classifier, the effects' matching model, the image checking model and Small SFX each have their
+classifier, the effects' matching model, the image checking model (a Mac's and a PC's) and Small SFX each have their
 repository and what of it must be on this computer (`needs`, a `HubNeeds`) there and nowhere else.
-The studio's download checks judge by it, and the four workers load by it through `local_models`,
+The studio's download checks judge by it, and the five workers load by it through `local_models`,
 which takes the Hugging Face libraries offline (`HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`) before
 any is imported, so none of them fetches anything; a needed file that is missing is said by Setup
 instead. `needs.files` names the files a worker cannot load without, and

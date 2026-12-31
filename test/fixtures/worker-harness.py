@@ -13,10 +13,10 @@ import os
 import runpy
 import sys
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import DEFAULT, MagicMock
 
 worker, log = sys.argv[1], sys.argv[2]
-LIBRARIES = {"librosa", "numpy", "torch", "soundfile", "transformers", "mlx_vlm", "stable_audio_3", "stable_audio_tools", "einops", "acestep"}
+LIBRARIES = {"librosa", "numpy", "torch", "soundfile", "transformers", "mlx_vlm", "stable_audio_3", "stable_audio_tools", "einops", "acestep", "PIL"}
 LOADERS = {"from_pretrained", "load", "load_config", "initialize_service", "load_ckpt_state_dict"}
 
 
@@ -40,6 +40,15 @@ class Stub(MagicMock):
                 return (MagicMock(), MagicMock()) if owner == "mlx_vlm" else Stub()
 
             child.side_effect = load
+        # What a checking model is told when it writes an answer.
+        if name == "generate":
+
+            def generate(*args, **options):
+                if "max_new_tokens" in options:
+                    record({"penalty": options.get("repetition_penalty")})
+                return DEFAULT
+
+            child.side_effect = generate
         # librosa's answers that a worker unpacks into two.
         if name in {"load", "beat_track"} and owner.startswith("librosa"):
             child.side_effect = lambda *args, **options: (Stub(), Stub())

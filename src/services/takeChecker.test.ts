@@ -220,11 +220,23 @@ describe('createPcChecker', () => {
   })
 
   it('calls the card lost when it stops answering during a check', async () => {
-    const { checker, pc } = pcChecker()
-    const check = failure(checker.check(new Uint8Array([1]), 'slow fail'))
-    await Bun.sleep(20)
-    pc.there = false
-    expect(await check).toEqual(['lost', NO_CARD_WHY])
+    // It answers when asked before the request, and never after.
+    let asked = 0
+    const checker = createPcChecker({
+      command: [process.execPath, fake],
+      hubDir: pcHub,
+      hasUv: () => true,
+      cards: async () => (asked++ ? [] : [card]),
+    })
+    expect(await failure(checker.check(new Uint8Array([1]), 'fail'))).toEqual(['lost', NO_CARD_WHY])
+    await checker.close()
+  })
+
+  it('does not blame the card for a worker the computer stopped', async () => {
+    const { checker } = pcChecker()
+    expect(await failure(checker.check(new Uint8Array([1]), 'A starved computer'))).toBe(
+      'Error: The checking model was stopped by the computer, most likely because it ran out of memory.',
+    )
     await checker.close()
   })
 

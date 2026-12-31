@@ -50,7 +50,6 @@ def read(repo: str) -> tuple:
     return model, AutoProcessor.from_pretrained(repo, local_files_only=True)
 
 
-@torch.no_grad()
 def look(request: dict) -> str:
     model, processor = local_models.load("checkerCuda", read)
     with Image.open(request["image"]) as source:
@@ -60,7 +59,9 @@ def look(request: dict) -> str:
         [{"role": "user", "content": content}], tokenize=False, add_generation_prompt=True
     )
     inputs = processor(text=[text], images=[picture], return_tensors="pt").to(model.device)
-    output = model.generate(**inputs, max_new_tokens=400, do_sample=False)
+    # The repository asks for a repetition penalty, which the Mac's model has none of: it would push
+    # down the very words of the question, and the marks would differ.
+    output = model.generate(**inputs, max_new_tokens=400, do_sample=False, repetition_penalty=1.0)
     written = output[0][inputs["input_ids"].shape[1] :]
     return processor.decode(written, skip_special_tokens=True)
 

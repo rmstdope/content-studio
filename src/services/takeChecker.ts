@@ -186,7 +186,8 @@ export function createPcChecker({
       } catch (error) {
         // A card that no longer answers is the reason, however the worker worded its end.
         if (await noCard(cards)) throw lost()
-        if (/out of memory/i.test(errorText(error))) {
+        // PyTorch's own words: a worker the computer killed for want of its memory says neither.
+        if (/CUDA out of memory|OutOfMemoryError/.test(errorText(error))) {
           throw new CardError(PC_CHECK_OUT_OF_MEMORY, 'memory')
         }
         throw error
