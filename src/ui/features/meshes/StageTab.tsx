@@ -12,7 +12,15 @@ import { Problems } from '../../components/Problems'
 import { useMeshAction, type MeshStep } from '../../api'
 import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { Confirm } from '../../components/Confirm'
-import { fromLine, fromShort, madeFromLine, makeEstimate, meshNotice } from '../../meshesText'
+import {
+  fromLine,
+  fromShort,
+  madeFromLine,
+  makeEstimate,
+  meshNotice,
+  shapesEstimate,
+  takeFacts,
+} from '../../meshesText'
 import { off } from '../../off'
 import { routeHref } from '../../route'
 import {
@@ -34,6 +42,9 @@ import {
   type ChangeDraft,
 } from './ChangePicture'
 import { LikePanel, type LikeChoice } from './LikePanel'
+import { AdjustPanel, adjustmentOf, type Adjustment } from './AdjustPanel'
+import { ColourSetting, DetailSetting, HeightSetting } from './MeshSettingsFields'
+import { useSettingsDraft } from './useSettingsDraft'
 import { GameWordsChanged, MeshWordsBox, useWordsDraft } from './MeshWordsBox'
 
 const COMPARE = 'Press another take to compare it with this one.'
@@ -43,7 +54,8 @@ type Item = { n: number; take?: MeshTakeView; failed?: FailedMeshTake }
 
 /** Where focus goes once what it goes to is drawn. */
 type FocusOn =
-  { on: 'take' | 'like' | 'change'; n: number } | { on: 'heading' | 'unchoose' | 'box' | 'band' }
+  | { on: 'take' | 'like' | 'change' | 'adjust'; n: number }
+  | { on: 'heading' | 'unchoose' | 'box' | 'band' | 'height' | 'detail' | 'colour' }
 
 /** The big picture: the take being changed, the one looked at, and what is asked of it. */
 interface Changing {
@@ -150,6 +162,11 @@ export function StageTab({
   const [like, setLike] = useState<number | null>(null)
   const [changing, setChanging] = useState<Changing | null>(null)
   const box = useRef<HTMLTextAreaElement>(null)
+  const settings = useSettingsDraft(id, view.settings, view.height)
+  // The take Adjust is open for, with what is set in it.
+  const [adjust, setAdjust] = useState<Adjustment | null>(null)
+  const adjusted =
+    stage === 'mesh' && adjust ? made.takes.find((take) => take.n === adjust.take)?.made : undefined
 
   const current = changing
     ? (items.find((item) => item.n === changing.looked) ?? null)
@@ -173,6 +190,9 @@ export function StageTab({
             unchoose: '[data-unchoose]',
             box: '#mesh-change',
             band: '[data-band]',
+            height: '#mesh-height',
+            detail: '[data-setting="detail"] [aria-checked="true"]',
+            colour: '[data-setting="colour"] [aria-checked="true"]',
           }[focus.on]
     const element = root.current?.querySelector<HTMLElement>(at)
     if (element) {
@@ -265,6 +285,7 @@ export function StageTab({
     const next = numbers[index - 1] ?? numbers[index + 1] ?? null
     ask({ do: 'drop', stage, n })
     if (like === n) setLike(null)
+    if (adjust?.take === n) setAdjust(null)
     let to = next
     if (changing) {
       // With the picture being changed gone, the one looked at next is changed: the nearest
@@ -332,6 +353,26 @@ export function StageTab({
     }
   }
 
+  const openAdjust = (n: number) => {
+    const from = made.takes.find((take) => take.n === n)?.made
+    if (!from) return
+    clear()
+    if (adjust?.take === n) {
+      const height = root.current?.querySelector<HTMLInputElement>('#mesh-height')
+      height?.focus()
+      height?.select()
+      return
+    }
+    setAdjust(adjustmentOf(n, from))
+  }
+  const closeAdjust = () => {
+    if (!adjust) return
+    const { take } = adjust
+    // Its button is on the page only under its own views; else its place in the row.
+    setFocus({ on: take === current?.n || take === rowN ? 'adjust' : 'take', n: take })
+    setAdjust(null)
+  }
+
   /**
    * Saves the words in the box, then asks for takes; nothing is made if the saving failed. A
    * change keeps the words of its picture, so it saves none.
@@ -339,6 +380,9 @@ export function StageTab({
   const make = async (step: MeshStep) => {
     const boxed = stage === 'picture' && !(step.do === 'make' && step.change)
     if (boxed && !(await words.save())) return
+    // New shapes are made with the saved settings.
+    const shapes = step.do === 'make' && step.stage === 'mesh' && !step.adjust
+    if (shapes && !(await settings.save())) return
     ask(step, () => setFocus({ on: 'band' }))
   }
 
@@ -346,9 +390,10 @@ export function StageTab({
     const onKey = (event: KeyboardEvent) => {
       if (full || asking || event.defaultPrevented) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
-      if (event.key === 'Escape' && (changing || like !== null)) {
+      if (event.key === 'Escape' && (changing || like !== null || adjusted)) {
         event.preventDefault()
         if (changing) closeChange()
+        else if (adjusted) closeAdjust()
         else closeLike()
         return
       }
@@ -384,9 +429,33 @@ export function StageTab({
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  /** "Adjust this…" of one mesh take; `here` is false for a chosen take that is elsewhere. */
+  const adjustButton = (n: number, here = true) => {
+    // Another computer's take of the same number is not it.
+    const take = here ? made.takes.find((t) => t.n === n) : undefined
+    const why =
+      take?.refused !== undefined
+        ? 'Does not match its picture.'
+        : !take?.made?.here
+          ? ELSEWHERE
+          : false
+    return (
+      <button
+        className="btn"
+        type="button"
+        data-adjust={here ? n : undefined}
+        {...off(why)}
+        onClick={() => !why && openAdjust(n)}
+      >
+        Adjust this…
+      </button>
+    )
+  }
+
   /** The buttons of the take being looked at. */
   const buttons = (item: Item) => (
     <span className="mesh-buttons">
+      {stage === 'mesh' && item.take && adjustButton(item.n)}
       <button
         className="btn btn-ghost"
         type="button"
@@ -466,6 +535,13 @@ export function StageTab({
     take?.from?.how === 'change' &&
     take.from.nothing && <span className="chip chip-warn">Changed nothing</span>
 
+  /** The line under a mesh take's views. */
+  const facts = (n: number) => {
+    const take = made.takes.find((t) => t.n === n)
+    const line = take && takeFacts(take, view.height)
+    return line && <span className="muted mesh-facts">{line}</span>
+  }
+
   const takeBody = (item: Item) => {
     if (item.failed) {
       return (
@@ -496,6 +572,7 @@ export function StageTab({
           </p>
         )}
         <MeshViews id={id} n={item.n} onFull={(at) => setFull({ n: item.n, view: at })} />
+        {facts(item.n)}
       </>
     )
   }
@@ -583,15 +660,19 @@ export function StageTab({
                 Choose again
               </button>
             )}
+            {adjustButton(chosenN, mesh.here)}
             {unchooseButton}
           </span>,
         )}
         {mesh.here ? (
-          <MeshViews id={id} n={chosenN} onFull={(at) => setFull({ n: chosenN, view: at })} />
+          <>
+            <MeshViews id={id} n={chosenN} onFull={(at) => setFull({ n: chosenN, view: at })} />
+            {facts(chosenN)}
+          </>
         ) : (
           <p className="panel muted">
             Take {chosenN} is in the game, but its take is not on this computer, so there are no
-            views to show.
+            views to show and it cannot be adjusted.
           </p>
         )}
       </div>
@@ -771,20 +852,43 @@ export function StageTab({
   const noPictureHint = stage === 'picture' && chosenN === null && items.length > 0
 
   const making = made.making !== null
-  const why = !view.ready ? (
+  // What stops Make in both panels of the Mesh tab, and in the others.
+  const blocked = !view.ready ? (
     <>
       Something needed to make meshes is missing.{' '}
       <a href={routeHref({ view: 'setup' })}>See Setup.</a>
     </>
   ) : making ? (
     'Takes are being made for this mesh.'
-  ) : stage === 'picture' && view.wordsProblems ? (
+  ) : view.wordsProblems ? (
     'The meshes edits could not be read.'
   ) : stage === 'mesh' && !records ? (
     'What is chosen could not be read.'
-  ) : stage === 'mesh' && !chosenPicture ? (
-    'Choose a picture first'
   ) : null
+  const why =
+    blocked ??
+    (stage !== 'mesh'
+      ? null
+      : !chosenPicture
+        ? 'Choose a picture first'
+        : settings.height === null
+          ? 'Give a height above 0.'
+          : null)
+  const changedHere = (on: 'height' | 'detail' | 'colour', back: string, act: () => void) => (
+    <span className="mesh-was">
+      changed here ·{' '}
+      <button
+        className="link-button"
+        type="button"
+        onClick={() => {
+          act()
+          setFocus({ on })
+        }}
+      >
+        {back}
+      </button>
+    </span>
+  )
 
   const notice = stage === 'mesh' ? meshNotice(chosenMesh) : null
   return (
@@ -883,6 +987,26 @@ export function StageTab({
                 })
               }}
             />
+          ) : adjust && adjusted ? (
+            <AdjustPanel
+              adjustment={adjust}
+              made={adjusted}
+              gameHeight={view.height}
+              picture={chosenPicture?.n ?? null}
+              why={blocked}
+              busy={busy}
+              seconds={view.secondsPerAdjust}
+              onChange={setAdjust}
+              onCancel={closeAdjust}
+              onMake={(height) => {
+                const { take, detail, colour, facing } = adjust
+                const asked = { take, height, detail, colour, facing }
+                ask({ do: 'make', stage: 'mesh', count: 1, adjust: asked }, () => {
+                  setAdjust(null)
+                  setFocus({ on: 'band' })
+                })
+              }}
+            />
           ) : (
             <>
               {stage === 'picture' ? (
@@ -908,7 +1032,42 @@ export function StageTab({
                     </span>
                   )}
                   <h2 className="section-title">Make a mesh</h2>
-                  <span className="muted">{meshHeight(view.height)} tall, from the game</span>
+                  <HeightSetting
+                    text={settings.text}
+                    usable={settings.height !== null}
+                    game={
+                      settings.height === view.height
+                        ? null
+                        : `The game says ${meshHeight(view.height)}.`
+                    }
+                    tag={
+                      settings.height === view.height ? (
+                        <span className="muted">from the game</span>
+                      ) : (
+                        changedHere('height', 'use the game’s', settings.useGames)
+                      )
+                    }
+                    onType={settings.type}
+                    onDone={() => void settings.save()}
+                  />
+                  <DetailSetting
+                    value={settings.detail}
+                    tag={
+                      settings.detail !== 'normal' &&
+                      changedHere('detail', 'use Normal', () => settings.pick({ detail: 'normal' }))
+                    }
+                    onChange={(detail) => settings.pick({ detail })}
+                  />
+                  <ColourSetting
+                    value={settings.colour}
+                    tag={
+                      settings.colour !== 'picture' &&
+                      changedHere('colour', 'use the picture’s', () =>
+                        settings.pick({ colour: 'picture' }),
+                      )
+                    }
+                    onChange={(colour) => settings.pick({ colour })}
+                  />
                 </>
               )}
               {like !== null ? (
@@ -938,10 +1097,20 @@ export function StageTab({
                   start={TAKE_COUNTS[stage].start}
                   more={items.length > 0}
                   why={why}
-                  estimate={(count) => makeEstimate(stage, made.secondsPerTake, count)}
+                  estimate={(count) =>
+                    stage === 'mesh'
+                      ? shapesEstimate(made.secondsPerTake, count, items.length > 0)
+                      : makeEstimate(stage, made.secondsPerTake, count)
+                  }
                   onMake={(count) => void make({ do: 'make', stage, count })}
                 />
               )}
+              {stage === 'mesh' && settings.refusal && (
+                <span className="adopt-error" role="alert">
+                  {settings.refusal}
+                </span>
+              )}
+              {stage === 'mesh' && <ActionFailedLine of={[settings.action]} />}
             </>
           )}
         </aside>

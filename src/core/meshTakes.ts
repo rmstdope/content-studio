@@ -1,5 +1,13 @@
 import { z } from 'zod'
 import { MESH_KINDS, type MeshEntry } from './meshes'
+import {
+  MESH_COLOURS,
+  MESH_DETAILS,
+  MESH_FACINGS,
+  type MeshColour,
+  type MeshDetail,
+  type MeshSettings,
+} from './meshSettings'
 import type { MeshWords } from './meshWords'
 import { CLOSENESS, type Closeness } from './moreLike'
 import type { Problem } from './project'
@@ -67,8 +75,11 @@ const FromSchema = z.discriminatedUnion('how', [
   }),
 ])
 
+/** A mesh take made from another's shape, with other settings. */
+const AdjustedSchema = z.object({ how: z.literal('adjust'), take: count })
+
 /** Where a take made from another came from. */
-export type MeshFrom = z.output<typeof FromSchema>
+export type MeshFrom = z.output<typeof FromSchema> | z.output<typeof AdjustedSchema>
 
 /** How much of the picture it starts from a "More like this" take keeps, 1 being all of it
  * (measured with FLUX.2 klein: nearly the same, its own turns, its own way). */
@@ -93,6 +104,17 @@ const MeshTakeSchema = z.object({
   picture: z.object({ take: count, sha }),
   sha: sha.optional(),
   refused: z.string().optional(),
+  /** The game's height when it was asked for, when the mesh was not made that tall. */
+  gameHeight: z.number().positive().optional(),
+  /** How finely it was shaped, when not as usual. */
+  detail: z.enum(['low', 'high']).optional(),
+  /** It has the mesh model's own colours, not the picture's. */
+  colour: z.literal('own').optional(),
+  /** The degrees it was turned from how it was generated. */
+  turn: z.union([z.literal(90), z.literal(180), z.literal(270)]).optional(),
+  /** Its own making turned it. */
+  turned: z.literal(true).optional(),
+  from: AdjustedSchema.optional(),
 })
 
 /** A mesh's board, `content-studio/cache/mesh-boards/<id>.json`: its takes. */
@@ -132,6 +154,17 @@ export const MakeMeshTakesBody = z
       .strict()
       .optional(),
     change: z.object({ take: count, instruction, area: MarkSchema.optional() }).strict().optional(),
+    /** One mesh take from another's shape, with these settings and turned so its front faces. */
+    adjust: z
+      .object({
+        take: count,
+        height: z.number().positive(),
+        detail: z.enum(MESH_DETAILS),
+        colour: z.enum(MESH_COLOURS),
+        facing: z.enum(MESH_FACINGS),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
   .refine(({ stage, count }) => count <= TAKE_COUNTS[stage].most, {
@@ -143,6 +176,9 @@ export const MakeMeshTakesBody = z
       error: 'only a picture is made from another, and in one way',
     },
   )
+  .refine(({ stage, count, adjust }) => !adjust || (stage === 'mesh' && count === 1), {
+    error: 'only one mesh take is adjusted at a time',
+  })
 
 /** What a request for takes asks. */
 export type MakeMeshTakes = z.output<typeof MakeMeshTakesBody>
@@ -152,6 +188,15 @@ export const MeshWordsBody = z.union([
   z.object({ words: z.string().max(4000) }).strict(),
   z.object({ keep: z.literal(true) }).strict(),
 ])
+
+/** The body that saves how new shapes of a mesh are made. */
+export const MeshSettingsBody = z
+  .object({
+    height: z.number().positive().nullable(),
+    detail: z.enum(MESH_DETAILS),
+    colour: z.enum(MESH_COLOURS),
+  })
+  .strict()
 
 /** The body that names one take: choose, drop, seen, try again. */
 export const MeshTakeBody = z.object(takeRef).strict()
@@ -359,6 +404,21 @@ export interface MeshTakeView {
   from?: MeshFrom
   /** Why it cannot be chosen; absent when it can. */
   refused?: string
+  /** For a mesh take: how it was made. */
+  made?: MeshTakeMade
+}
+
+/** How a mesh take was made. */
+export interface MeshTakeMade {
+  height: number
+  detail: MeshDetail
+  colour: MeshColour
+  /** Its own making turned it. */
+  turned?: true
+  /** The picture its shape was made from. */
+  picture: number
+  /** Its shape's files are on this computer, so it can be adjusted. */
+  here: boolean
 }
 
 /** A take being made now. */
@@ -409,6 +469,10 @@ export interface MeshPageView {
   kind: MeshEntry['kind']
   height: number
   words: MeshWords
+  /** How new shapes are made. */
+  settings: MeshSettings
+  /** About how long adjusting a take takes on this computer. */
+  secondsPerAdjust: number
   /** The edits could not be read, so the game's words are shown and no picture is made. */
   wordsProblems?: Problem[]
   picture: MeshStageView
