@@ -1,0 +1,116 @@
+import { z } from 'zod'
+import { readListEntries } from './entryList'
+import type { Problem } from './project'
+
+/** What a mesh is: it decides how the mesh is made, and only a humanoid gets a skeleton. */
+export const MESH_KINDS = ['prop', 'humanoid', 'creature'] as const
+
+const kind = z.enum(MESH_KINDS)
+
+/** A mesh as the game lists it. The id names the mesh everywhere, so it is a slug. */
+export const MeshEntrySchema = z.object({
+  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'use lower-case letters, digits and - only'),
+  /** What the studio calls the mesh; absent, a name is made from the id. */
+  title: z.string().min(1).optional(),
+  /** What the mesh is, in the game's words. */
+  text: z.string().min(1),
+  kind,
+  /** How tall the mesh stands, in metres. */
+  height: z.number().positive(),
+})
+
+/** A mesh of the game's list. */
+export type MeshEntry = z.output<typeof MeshEntrySchema>
+
+/** What reading the game's mesh list gave. */
+export type MeshesRead =
+  | {
+      ok: true
+      /** The entries that can be used, in the game's order. */
+      meshes: MeshEntry[]
+      problems: Problem[]
+      /** How many entries were left out for a problem. */
+      unreadable: number
+      /** Every id the list mentions, readable or not. */
+      seenIds: Set<string>
+    }
+  | { ok: false; problems: Problem[] }
+
+/** The entries of the game's mesh list, read one by one as `readListEntries` does. */
+export function readMeshEntries(json: unknown, file: string): MeshesRead {
+  const read = readListEntries(json, file, MeshEntrySchema, 'expected a list of meshes')
+  if (!read.ok) return read
+  const { entries, ...rest } = read
+  return { ...rest, meshes: entries }
+}
+
+/** The manifest in the meshes folder, which the game reads: `{ mesh: { file, kind, height } }`. */
+export const MeshManifestSchema = z.record(
+  z.string(),
+  z.object({ file: z.string(), kind, height: z.number().positive() }),
+)
+
+/** A SHA-256 as hexadecimal: the checksum of a file the studio wrote. */
+const sha = z.string().regex(/^[0-9a-f]{64}$/, 'use a SHA-256 checksum')
+
+const take = z.number().int().positive()
+const seed = z.number().int().nonnegative()
+/** The models that made a take, each with the licence its output was made under. */
+const models = z.array(z.object({ name: z.string().min(1), licence: z.string().min(1) })).min(1)
+
+/** The chosen picture of a mesh, `content-studio/meshes/pictures/<id>.png`. Written in this order. */
+const MeshPictureSchema = z.object({
+  take,
+  seed,
+  /** The words it was made from. */
+  words: z.string().min(1),
+  /** The game's words when the take was made, also when it was made from the person's own. */
+  gameWords: z.string().min(1),
+  kind,
+  /** The whole prompt sent. */
+  prompt: z.string().min(1),
+  models,
+  /** The checksum of the picture file. */
+  sha,
+  /** When it was chosen (ISO time). */
+  at: z.string(),
+})
+
+/** The mesh in the game, `<clips>/<id>.glb`. Written in this order. */
+const MeshModelSchema = z.object({
+  take,
+  seed,
+  /** The picture it was made from. */
+  picture: z.object({ take, sha }),
+  /** That picture's words. */
+  words: z.string().min(1),
+  /** The game's words when the take was made. */
+  gameWords: z.string().min(1),
+  kind,
+  /** The game's height, in metres, when the take was made. */
+  height: z.number().positive(),
+  models,
+  /** The checksum of the GLB. */
+  sha,
+  /** When it was chosen (ISO time). */
+  at: z.string(),
+})
+
+/** A mesh's entry in the lock: its chosen picture, what is in the game, or both. */
+export const MeshLockEntrySchema = z
+  .object({ picture: MeshPictureSchema.optional(), mesh: MeshModelSchema.optional() })
+  .refine((entry) => entry.picture !== undefined || entry.mesh !== undefined, {
+    error: 'name the picture, the mesh or both',
+  })
+
+/** `content-studio/meshes/lock.json`, by mesh id. */
+export const MeshLockSchema = z.record(z.string(), MeshLockEntrySchema)
+
+/** A mesh's entry in the lock. */
+export type MeshLockEntry = z.infer<typeof MeshLockEntrySchema>
+/** The meshes lock. */
+export type MeshLock = z.infer<typeof MeshLockSchema>
+/** The meshes manifest. */
+export type MeshManifest = z.infer<typeof MeshManifestSchema>
+/** A mesh's entry in the manifest. */
+export type MeshManifestEntry = MeshManifest[string]

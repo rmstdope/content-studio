@@ -633,6 +633,48 @@
       ],
       "additionalProperties": false
     },
+    "meshes": {
+      "title": "Meshes",
+      "description": "The game's meshes.",
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "object",
+          "properties": {
+            "shared": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Meshes",
+              "description": "The game's one list of meshes."
+            }
+          },
+          "required": [
+            "shared"
+          ],
+          "title": "Lists from the game",
+          "description": "The lists the game writes for meshes.",
+          "additionalProperties": false
+        },
+        "clips": {
+          "type": "string",
+          "minLength": 1,
+          "title": "Meshes folder",
+          "description": "The folder the chosen meshes are written to."
+        },
+        "manifest": {
+          "type": "string",
+          "minLength": 1,
+          "title": "Manifest",
+          "description": "The list in the meshes folder that the game reads."
+        }
+      },
+      "required": [
+        "from",
+        "clips",
+        "manifest"
+      ],
+      "additionalProperties": false
+    },
     "effects": {
       "title": "Sound effects",
       "description": "The game's sound effects.",

@@ -20,6 +20,7 @@ import {
   type ImageManifestEntry,
   type ManifestPatch,
 } from './images'
+import { MeshEntrySchema, MeshLockSchema, MeshManifestSchema } from './meshes'
 import { BriefsSchema, TrackSchema } from './music'
 import { MusicLockSchema, MusicManifestSchema } from './musicChoose'
 import { MusicStyleSchema } from './musicStyle'
@@ -125,6 +126,7 @@ const FILES: Record<string, Documented> = {
       '`narration`',
       '`music`',
       '`images`',
+      '`meshes`',
       '`effects`',
       '`scenes`',
       'The project file: `content-studio.json`',
@@ -133,6 +135,7 @@ const FILES: Record<string, Documented> = {
   'the dialog list': list(LineSchema, 'A line'),
   'the music lists': list(TrackSchema, 'A track'),
   'the images list': list(ImageSchema, 'An image'),
+  'the mesh list': list(MeshEntrySchema, 'A mesh'),
   'the effects list': list(EffectEntrySchema, 'A sound effect'),
   'the scenes list': list(SceneDeclarationSchema, 'A scene'),
   'the cast': edits(CastSchema, '`narration/cast.json`'),
@@ -144,6 +147,7 @@ const FILES: Record<string, Documented> = {
   'the narration lock': lock(LockSchema, 'The narration lock'),
   'the music lock': lock(MusicLockSchema, 'The music lock'),
   'the images lock': lock(ImageLockSchema, 'The images lock'),
+  'the meshes lock': lock(MeshLockSchema, 'The meshes lock'),
   'the effects lock': lock(EffectLockSchema, 'The effects lock'),
   'the scenes locks': lock(SceneLockSchema, 'The scenes locks'),
   'the cleaned record': {
@@ -153,6 +157,7 @@ const FILES: Record<string, Documented> = {
   'the narration manifest': manifest(z.record(z.string(), clip), 'The narration manifest'),
   'the images manifest': manifest(z.record(z.string(), image), 'The images manifest'),
   'the music manifest': manifest(MusicManifestSchema, 'The music manifest'),
+  'the meshes manifest': manifest(MeshManifestSchema, 'The meshes manifest'),
   'the effects manifest': manifest(EffectManifestSchema, 'The effects manifest'),
   'the mix': {
     schema: z.object({ scenes: z.record(z.string(), SceneMixSchema) }),

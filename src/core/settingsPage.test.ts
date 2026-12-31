@@ -44,6 +44,7 @@ describe('the settings page’s cards', () => {
       'Narration',
       'Music',
       'Images',
+      'Meshes',
       'Sound effects',
       'Scenes',
     ])

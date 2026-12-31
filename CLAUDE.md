@@ -80,7 +80,7 @@ bundle breaks.
   `content-studio/` (narration's cast, edits and locks, the record of the lines cleaned in the game and the originals kept for them in `content-studio/narration/`, music's
   edits, style and lock in `content-studio/music/`, images' edits, which hold the image style, the
   studio's own and never a game file, and lock in `content-studio/images/`, sound effects' edits
-  and lock in `content-studio/effects/`, and the scenes' locks, one per part with the loudness each
+  and lock in `content-studio/effects/`, meshes' lock in `content-studio/meshes/`, and the scenes' locks, one per part with the loudness each
   scene was last measured at, in `content-studio/scenes/`), through
   `resolveInRoot` and `writeOrRefuse`; nothing outside the project root. Clips are the one exception to `writeOrRefuse` (and, when the user confirms cleaning a voice's lines in the game or putting them back, or setting the voice's level, a clip is replaced the same way, through a hidden temporary file in the clips folder and a rename): the encoder
   writes a hidden temporary file in the clips folder (through `resolveInRoot`), renamed into place
@@ -141,7 +141,7 @@ bundle breaks.
   on take pictures in `content-studio/cache/worn-rims.json`).
 - Write JSON with stable key order and small diffs (`formatLock` for narration's locks, `formatEntriesPerLine` for the
   scenes', `formatMusicLock` and `formatBriefs` for music's, `formatImageLock` and
-  `formatImageEdits` for images', `formatEffectLock` for effects').
+  `formatImageEdits` for images', `formatEffectLock` for effects', `formatEntriesPerLine` for meshes').
 - Never delete clips without the user confirming it in the UI; through the MCP, the same steps are done only on a call with `confirmed: true`, which the agent sets once the person has agreed.
 - Only changes from the studio's own page are accepted (the Origin check on every POST, PUT, PATCH and DELETE route); the one exception is `POST /mcp` (an agent's MCP client, which is no browser and sends no Origin), which carries changes only by calling the studio's own routes for the steps its registry lists, with the same checks as the page, and refuses any Origin that is not the studio's own, so no web page can reach it (§9).
 

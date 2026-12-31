@@ -801,3 +801,37 @@ describe('the images lists of no part (as-pann)', () => {
     ])
   })
 })
+
+describe('the meshes section', () => {
+  const section = (extra: Record<string, unknown> = {}) => ({
+    from: { shared: 'tts/meshes.json' },
+    clips: 'web/meshes',
+    manifest: 'web/meshes/manifest.json',
+    ...extra,
+  })
+  const meshes = (extra: Record<string, unknown> = {}) => projectJson({ meshes: section(extra) })
+
+  it('names the game’s list, the meshes folder and the manifest', () => {
+    expect(parse(meshes()).data!.meshes).toEqual(section())
+  })
+
+  it('is optional', () => {
+    expect(parse(projectJson()).data!.meshes).toBeUndefined()
+  })
+
+  it('refuses a path per part or per language: the meshes are the whole game’s', () => {
+    const bad = meshes({ clips: 'web/{part}', manifest: 'web/{language}/m.json' })
+    expect(problems(bad)).toEqual([
+      {
+        file: expect.any(String),
+        path: 'meshes.clips',
+        message: 'must not contain {language} or {part}: meshes are for the whole game',
+      },
+      {
+        file: expect.any(String),
+        path: 'meshes.manifest',
+        message: 'must not contain {language} or {part}: meshes are for the whole game',
+      },
+    ])
+  })
+})

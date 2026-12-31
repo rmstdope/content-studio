@@ -75,7 +75,7 @@ describe('the Settings page', () => {
 
   it('links to each section, and has a card for each, the unknown one last', async () => {
     const container = await render(read)
-    const names = ['Project', 'Narration', 'Music', 'Images', 'Sound effects', 'Scenes']
+    const names = ['Project', 'Narration', 'Music', 'Images', 'Meshes', 'Sound effects', 'Scenes']
     expect(textOf(container, '.settings-jumps a')).toEqual(names)
     expect(textOf(container, 'h2')).toEqual([...names, 'Not known to the studio'])
     expect(container.textContent).toContain("Settings in the file that the studio doesn't know.")
