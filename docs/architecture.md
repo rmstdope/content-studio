@@ -2448,6 +2448,19 @@ GPU treat it as the music's. `createEffectGenerator` sends each request, readine
 download check to its model's generator. Open 1.0's download is whole or absent, since a folder
 can't be told whole from half (`effectDownload`).
 
+**Without git (as-zooe).** uv installs ACE-Step's library, and Stable Audio 3 Small SFX's, from a
+git address, so on a Linux PC both need git; Stable Audio Open 1.0 and Eleven Music do not. Like the
+card, git is asked for on each view, press and take (`about()`: `noGit`; `ready()`), never
+remembered; a Mac is never asked. A model that lacks it is marked "needs git" (after "needs the
+NVIDIA card") and cannot be picked for takes; new effect takes start on Open 1.0 when that can run,
+with a line saying why, and a track with such a model picked says why above Make. The red box stands,
+and Make, Try again and Make all are off, only when no model can run. Setup has a "git" row under the
+NVIDIA card's: "Needs attention" with `sudo apt install git` while something the project uses needs
+it (ACE-Step's music; Small SFX when it is the project's effects model and the game lists effects),
+"Not set up" otherwise, "Ready" once found. The Music row then says "Needs git, above.", and the
+sound-effect row says Small SFX needs git, grey when that is the project's model, beside what it
+says of Open 1.0.
+
 **Stable Audio Open 1.0 on a Linux PC with an NVIDIA card (as-qbbd.3).** The PC's effects are made by
 a Stable Audio worker of their own, `createPcOpenEffects` (`services/pcEffects.ts`) over
 `worker/stable_audio_cuda.py`, which is `stable_audio.py` with the device `cuda`, on the card with
