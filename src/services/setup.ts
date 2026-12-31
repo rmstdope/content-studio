@@ -25,7 +25,8 @@ import {
   mfluxReady,
   type ImageGenerator,
 } from './images'
-import { aceStepReady } from './music'
+import { aceStepReady, withHome } from './music'
+import { missingPcFolders } from './pcMusic'
 import { accountOf, createElevenLabsClient } from './elevenlabs'
 import type { CreditResult } from './fish'
 import { openProject, type ProjectFailure } from './workspace'
@@ -126,8 +127,20 @@ export async function checkSetup(
     fishTier: (await readSettings(root, [])).fishTier ?? null,
     music: project.music
       ? {
-          ready: aceStepReady(machine, checkpoints, project.music.model),
-          checkpoints: checkpoints ?? '',
+          ...(computerKind(machine.platform, machine.arch) === 'linux'
+            ? {
+                // A PC's row is judged by what each model lacks.
+                ready: { ok: true as const },
+                checkpoints: withHome(checkpoints ?? '~/.cache/ace-step/checkpoints'),
+                pcMissing: {
+                  balanced: missingPcFolders(checkpoints, 'balanced'),
+                  careful: missingPcFolders(checkpoints, 'careful'),
+                },
+              }
+            : {
+                ready: aceStepReady(machine, checkpoints, project.music.model),
+                checkpoints: checkpoints ?? '',
+              }),
           model: project.music.model ?? DEFAULT_MUSIC_MODEL,
           ...(meterReady() ? {} : { meterMissing: true as const }),
           stableAudioMissing: MUSIC_MODELS.filter(

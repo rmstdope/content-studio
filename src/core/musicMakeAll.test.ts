@@ -143,3 +143,15 @@ describe('planMakeAll for stingers', () => {
     }
   })
 })
+
+test('counts a take’s time as measured on this computer', () => {
+  const plan = planMakeAll({
+    kind: 'loop',
+    tracks: [{ id: 'a', title: 'A', seconds: 60, status: 'not-chosen' }],
+    making: {},
+    model: 'balanced',
+    ready: true,
+    time: { seconds: 10, perSecond: 0 },
+  })
+  expect(plan.kind === 'ready' && plan.seconds).toBe(40)
+})

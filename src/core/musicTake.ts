@@ -7,6 +7,7 @@ import {
   generatedSeconds,
   musicModel,
   type MusicModelId,
+  type TakeTime,
 } from './musicModels'
 import { FadesSchema, type Fades } from './fades'
 import { StyleWordsSchema } from './musicStyle'
@@ -252,6 +253,8 @@ export interface FailedView {
   model: string
   /** That model's id, which Try again makes the take with again. */
   modelId: MusicModelId
+  /** Try again waits for the card, which is not found. */
+  needsCard?: true
   like?: LikeView
 }
 
@@ -260,11 +263,22 @@ export interface MusicTakesView {
   ok: true
   kind: 'loop' | 'stinger'
   /** Whether takes can be made on this computer, and what is missing if not. */
-  generator: { ok: true } | { ok: false; message: string; fix?: string; notYet?: true }
+  generator: { ok: true } | { ok: false; message: string; fix?: string }
   /** The music model the project makes takes with unless a track asks for another. */
   defaultModel: MusicModelId
-  /** Every music model, and whether this computer has its files. */
-  models: { id: MusicModelId; installed: boolean }[]
+  /** The project's model when this computer can't run it, and `defaultModel` stands in for it. */
+  standsFor?: MusicModelId
+  /**
+   * Every music model, and whether this computer has its files; on a PC also whether it can't
+   * run it, its card waits, and the time of a take there.
+   */
+  models: {
+    id: MusicModelId
+    installed: boolean
+    cannotRun?: true
+    noCard?: true
+    time?: TakeTime
+  }[]
   /** Set while the measuring tools are not on this computer: why takes are not measured. */
   meter?: { ok: false; message: string }
   takes: TakeView[]

@@ -1,6 +1,6 @@
 import type { TrackStatus } from './musicChoose'
 import type { MusicMakingSummary } from './musicTake'
-import { canMake, takePrice, takeSeconds, type MusicModelId } from './musicModels'
+import { canMake, takePrice, takeSeconds, type MusicModelId, type TakeTime } from './musicModels'
 
 /** How many takes one press of Make takes asks for on each track. */
 export const TAKES_EACH = 4
@@ -52,12 +52,15 @@ export function planMakeAll({
   making,
   model,
   ready,
+  time,
 }: {
   kind: 'loop' | 'stinger'
   tracks: readonly MakeAllTrack[]
   making: Readonly<Record<string, MusicMakingSummary>>
   model: MusicModelId
   ready: boolean
+  /** The model's time on this computer, where it differs from the Mac's. */
+  time?: TakeTime
 }): MakeAllPlan {
   const lacking = tracks.filter((t) => t.status === 'not-chosen')
   const chosen = tracks.filter((t) => t.status !== 'not-chosen' && t.status !== 'unknown')
@@ -86,7 +89,7 @@ export function planMakeAll({
       ? null
       : prices.reduce<number>((a, p) => a + p! * TAKES_EACH, 0),
     seconds: planned.reduce(
-      (all, track) => all + TAKES_EACH * takeSeconds(model, { kind, seconds: track.seconds }),
+      (all, track) => all + TAKES_EACH * takeSeconds(model, { kind, seconds: track.seconds }, time),
       0,
     ),
   }

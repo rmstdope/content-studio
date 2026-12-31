@@ -4,13 +4,10 @@ import { CARD_OUT_OF_MEMORY, NO_CARD_WHY } from '../core/pcImages'
 import { createOpenEffects, type ModelEffects } from './effects'
 import { CardError, ImageToolError } from './images'
 import type { MusicGenerator } from './music'
-import { noCard, readCards, type ReadCards } from './nvidia'
+import { createCardWatch, readCards, type ReadCards } from './nvidia'
 import { createStableAudioWorker, PC_STABLE_AUDIO_WORKER } from './stableAudio'
 
 const NAME = effectModel('open-1').name
-
-/** How long one answer of `nvidia-smi` stands for what the pages show. */
-const CARD_ASKED_FOR_MS = 2_000
 
 /** A take's line when the model failed for any other reason than the card. */
 export const PC_EFFECT_FAILED = `${NAME} could not make the sound; the details are in the studio's log.`
@@ -52,23 +49,11 @@ export function createPcOpenEffects({
 } = {}): ModelEffects {
   const open = createOpenEffects(music)
   const lost = () => new CardError(NO_CARD_WHY, 'lost')
-  // Whether the card is gone, as last asked: a page's read and its poll ask `nvidia-smi` once
-  // between them. A take asks afresh.
-  let asked: { at: number; gone: Promise<boolean> } | null = null
-  const gone = () => {
-    if (!asked || now() - asked.at >= CARD_ASKED_FOR_MS) {
-      asked = { at: now(), gone: noCard(cards) }
-    }
-    return asked.gone
-  }
-  const goneNow = () => {
-    asked = null
-    return gone()
-  }
+  const watch = createCardWatch(cards, now)
   return {
     download: () => open.download(),
     async ready() {
-      if (await gone()) return { ok: false, message: NO_CARD_WHY }
+      if (await watch.gone()) return { ok: false, message: NO_CARD_WHY }
       if (!hasUv()) return { ok: false, message: `uv, which runs ${NAME}, is not on the PATH.` }
       if ((await open.download()) !== 'whole') {
         return {
@@ -81,16 +66,16 @@ export function createPcOpenEffects({
     about: async () => ({
       onCard: true,
       seconds: PC_OPEN_SECONDS,
-      ...((await gone()) && { noCard: true as const }),
+      ...((await watch.gone()) && { noCard: true as const }),
     }),
     async generate(request, signal) {
-      if (await goneNow()) throw lost()
+      if (await watch.goneNow()) throw lost()
       try {
         return await open.generate(request, signal)
       } catch (error) {
         if (signal?.aborted) throw error
         // A card that no longer answers is the reason, however the worker worded its end.
-        if (await goneNow()) throw lost()
+        if (await watch.goneNow()) throw lost()
         const text = errorText(error)
         // PyTorch's own words. A worker the computer killed for want of the computer's memory
         // says "out of memory" too, and is not the card's.

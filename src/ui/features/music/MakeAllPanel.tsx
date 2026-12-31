@@ -75,6 +75,7 @@ export function MakeAllPanel({
           making,
           model: model.id,
           ready: state.ready,
+          time: state.time,
         })
       : null
   // A question gives way to the running line when takes start elsewhere, and does not come back.
@@ -169,14 +170,10 @@ export function MakeAllPanel({
   } else if (plan?.kind === 'not-ready') {
     action = (
       <div className="make-all-line">
-        {state?.ok && state.notYet ? (
-          <span className="muted">{state.message}</span>
-        ) : (
-          <>
-            <span className="muted">Music can't be made yet. Setup says what is missing.</span>
-            {setup}
-          </>
-        )}
+        <span className="muted">
+          {(state?.ok && state.line) || "Music can't be made yet. Setup says what is missing."}
+        </span>
+        {setup}
       </div>
     )
   } else if (plan?.kind === 'none-possible') {
@@ -221,7 +218,12 @@ export function MakeAllPanel({
       >
         <h3>{makeAllHeading(plan.takes, plan.tracks.length, noun)}</h3>
         <span className="muted">
-          {makeAllLine({ name: model.name, paid: model.perMinute !== null, seconds: plan.seconds })}
+          {makeAllLine({
+            name: model.name,
+            paid: model.perMinute !== null,
+            seconds: plan.seconds,
+            standsFor: state?.ok && state.standsFor ? musicModel(state.standsFor).name : undefined,
+          })}
         </span>
         <ul>
           {plan.tracks.map((t) => (

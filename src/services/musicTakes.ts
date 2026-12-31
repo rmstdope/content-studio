@@ -33,8 +33,11 @@ import {
   takeSeconds,
   tooLongOnTrack,
   type MusicModelId,
+  type TakeTime,
   type TrackLength,
 } from '../core/musicModels'
+import { needsCard, pcPageCardLine, standInModel } from '../core/pcMusic'
+import { CardError } from './images'
 import type { MusicSpend } from '../core/spending'
 import type { SpendCheck } from '../core/spendCheck'
 import { trackFor, type TrackRow } from '../core/music'
@@ -140,8 +143,12 @@ export type ModelStateResult =
       model: MusicModelId
       ready: boolean
       message: string | null
-      /** Music is not built for this computer yet: `message` says so. */
-      notYet?: true
+      /** The line a PC's list page shows while its card is missing and Eleven Music could be picked. */
+      line?: string
+      /** The project's model when this computer can't run it, and `model` stands in for it. */
+      standsFor?: MusicModelId
+      /** A take's time on this computer, where it differs from the Mac's. */
+      time?: TakeTime
     }
   | ProjectFailure
   | null
@@ -232,6 +239,8 @@ interface Entry extends TakeEntry {
   like?: Like
   /** The press of Make all that started it, which counts it if it is stopped; none if by hand. */
   press?: StoredBatch
+  /** A take's time on this computer, where it differs from the Mac's. */
+  time?: TakeTime
   /** Its model is loading: the time it is made in starts when that is over. */
   loading?: boolean
 }
@@ -555,6 +564,22 @@ export function createMusicTakes({
     return measureView({ standing: standing === 'checking' ? 'measuring' : standing })
   }
 
+  /**
+   * The model new takes start on: the project's, or where this computer can't run it, the one that
+   * stands in for it (and then `standsFor` is the project's).
+   */
+  async function startingModel(
+    project: MusicModelId,
+  ): Promise<{ model: MusicModelId; standsFor?: MusicModelId }> {
+    if (!(await generator.about?.(project))?.cannotRun) return { model: project }
+    const balanced = await generator.installed('balanced')
+    const careful = await generator.installed('careful')
+    return {
+      model: standInModel(project, (id) => (id === 'balanced' ? balanced : careful)),
+      standsFor: project,
+    }
+  }
+
   async function resolve(projectFile: string, id: string) {
     if (!SAFE_ID.test(id)) return null
     const opened = await openProject(projectFile)
@@ -582,7 +607,8 @@ export function createMusicTakes({
       styleReadable: row.style?.readable !== false,
       id,
       music: project.music,
-      model: project.music.model ?? DEFAULT_MUSIC_MODEL,
+      /** The project's model; `startingModel` says what new takes are made with. */
+      projectModel: project.music.model ?? DEFAULT_MUSIC_MODEL,
       listId: found.list.id,
       title: row.title,
       /** Every track of the game's music, where a take may have moved to. */
@@ -656,6 +682,19 @@ export function createMusicTakes({
         }
       })())
     await engine.run(projectFile, found.id, entry, {
+      // A card that is gone stops making: this take says why, and those waiting for the card
+      // leave, on every track, as when Stop is pressed. Eleven Music's carry on.
+      failed(error) {
+        if (error instanceof CardError && error.kind === 'lost') {
+          engine.stopIn(
+            projectFile,
+            (_, waiting) => {
+              if (waiting.press) waiting.press.stopped++
+            },
+            (waiting) => onThisComputer(waiting.model),
+          )
+        }
+      },
       async job(stop) {
         entry.loading = false
         const seed = newSeed()
@@ -749,13 +788,16 @@ export function createMusicTakes({
     })
     // A retry is made with the model the take was first asked with.
     const retried = 'retry' in request ? engine.entry(projectFile, id, request.retry) : undefined
+    const start = await startingModel(found.projectModel)
     const model =
-      retried?.model ?? ('retry' in request ? found.model : (request.model ?? found.model))
+      retried?.model ?? ('retry' in request ? start.model : (request.model ?? start.model))
     const like = 'retry' in request ? undefined : request.like
     const closeness = retried?.like?.closeness ?? like?.closeness
     if (closeness && likeStrength(model, closeness) === null) {
       return refused(`${musicModel(model).name} can’t start from a take.`)
     }
+    const about = await generator.about?.(model)
+    if (about?.cannotRun) return refused(`${musicModel(model).name} can't run on this computer.`)
     const tooLong = tooLongOnTrack(model, found.inputs.kind, found.inputs.seconds)
     if (tooLong) return refused(tooLong)
     if (!(await generator.installed(model))) {
@@ -788,7 +830,7 @@ export function createMusicTakes({
         return refused(noSoundWhy(take.n))
       }
     }
-    return { ok: true as const, found, model, from }
+    return { ok: true as const, found, model, time: about?.time, from }
   }
 
   /** What new takes keep of the source, which is given its identity on the board if it has none. */
@@ -870,6 +912,7 @@ export function createMusicTakes({
       const found = await resolve(projectFile, id)
       if (!found || !('inputs' in found)) return found
       const { root, inputs, folder } = found
+      const start = await startingModel(found.projectModel)
       await assertReadable(resolveInRoot(root, found.board))
       const read = await engine.read(projectFile, id, accessOf(found))
       if ('ok' in read) return read
@@ -926,31 +969,52 @@ export function createMusicTakes({
             : 0,
         ...(entry.state === 'making' && entry.loading && { loading: true as const }),
         model: lineOf(entry.model),
-        expected: takeSeconds(entry.model, entry.track),
+        expected: takeSeconds(entry.model, entry.track, entry.time),
         paid: musicModel(entry.model).perMinute !== null,
         ...(entry.like && { like: asLike(entry.like) }),
       }))
+      const models = await Promise.all(
+        MUSIC_MODELS.map(async ({ id }) => ({
+          id,
+          installed: await generator.installed(id),
+          ...(await generator.about?.(id)),
+        })),
+      )
       // Whatever brief they failed on: Try again makes them from the brief as it is now.
       const failed: FailedView[] = split.failed.map((entry) => ({
         n: entry.n,
         message: entry.message,
         model: lineOf(entry.model),
         modelId: entry.model,
+        ...(models.find((m) => m.id === entry.model)?.noCard && { needsCard: true as const }),
         ...(entry.like && { like: asLike(entry.like) }),
       }))
-      const models = await Promise.all(
-        MUSIC_MODELS.map(async ({ id }) => ({ id, installed: await generator.installed(id) })),
-      )
       // The project's model says whether music can be made when it can be used; else the first
       // model that is here says the rest (the machine and uv); with none, the project's model says
       // what is missing (its download, or for Eleven Music its key).
       const here =
-        models.find((m) => m.id === found.model && m.installed) ?? models.find((m) => m.installed)
+        models.find((m) => m.id === start.model && m.installed) ?? models.find((m) => m.installed)
+      let ready = await generator.ready(here?.id ?? start.model)
+      // A PC without its card: the red box stands only while no model can make takes.
+      if (
+        !ready.ok &&
+        ready.why === 'card' &&
+        models.some((m) => m.installed && !m.noCard && !m.cannotRun)
+      ) {
+        ready = { ok: true }
+      } else if (!ready.ok && ready.why === 'absent' && !start.standsFor) {
+        const { name } = musicModel(start.model)
+        ready = {
+          ...ready,
+          message: `${name}, the project's music model, is not on this computer.`,
+        }
+      }
       return {
         ok: true,
         kind: inputs.kind,
-        generator: await generator.ready(here?.id ?? found.model),
-        defaultModel: found.model,
+        generator: ready,
+        defaultModel: start.model,
+        ...(start.standsFor && { standsFor: start.standsFor }),
         models,
         ...(meterOff &&
           !meterOff.ok && { meter: { ok: false as const, message: meterOff.message } }),
@@ -969,7 +1033,7 @@ export function createMusicTakes({
       const press = pressing
       const checked = await checkMake(projectFile, id, request)
       if (!checked.ok) return checked.refusal
-      const { found, model, from } = checked
+      const { found, model, time, from } = checked
       const { inputs, hash } = found
       const track: TrackLength = { kind: inputs.kind, seconds: inputs.seconds }
       let like: Like | undefined
@@ -997,6 +1061,7 @@ export function createMusicTakes({
         // Another call may have taken it since the check.
         if (!failed) return didNotFail(request.retry)
         failed.track = track
+        failed.time = time
         queued = [failed]
       } else {
         const reserved = await engine.reserve(
@@ -1012,6 +1077,7 @@ export function createMusicTakes({
             hash,
             model,
             track,
+            ...(time && { time }),
             ...(like && { like }),
             ...(press && { press }),
           }),
@@ -1131,23 +1197,36 @@ export function createMusicTakes({
       if (!opened.ok) return opened
       const { music } = opened.project
       if (!music) return null
-      const model = music.model ?? DEFAULT_MUSIC_MODEL
+      const { model, standsFor } = await startingModel(music.model ?? DEFAULT_MUSIC_MODEL)
+      const about = await generator.about?.(model)
       const answer = await generator.ready(model)
-      if (!answer.ok && answer.notYet) {
-        return { ok: true, model, ready: false, message: answer.message, notYet: true }
+      const common = {
+        ok: true as const,
+        model,
+        ...(standsFor && { standsFor }),
+        ...(about?.time && { time: about.time }),
+      }
+      // A PC without its card: said before anything of the download, which it would not help.
+      if (!answer.ok && answer.why === 'card') {
+        return {
+          ...common,
+          ready: false,
+          message: answer.message,
+          ...(needsCard(model) &&
+            (await generator.installed('eleven')) && { line: pcPageCardLine(model) }),
+        }
       }
       if (!(await generator.installed(model))) {
         const { name } = musicModel(model)
         return {
-          ok: true,
-          model,
+          ...common,
           ready: false,
           message: onThisComputer(model)
             ? `${name} is not on this computer.`
             : `${name} needs an ElevenLabs key.`,
         }
       }
-      return { ok: true, model, ready: answer.ok, message: answer.ok ? null : answer.message }
+      return { ...common, ready: answer.ok, message: answer.ok ? null : answer.message }
     },
 
     async stop(projectFile, id) {
@@ -1568,7 +1647,7 @@ export function createMusicTakes({
             continue
           }
           takes++
-          const expected = takeSeconds(entry.model, entry.track)
+          const expected = takeSeconds(entry.model, entry.track, entry.time)
           if (entry.state === 'making' && entry.loading) loading = true
           left +=
             entry.state === 'waiting' || entry.loading

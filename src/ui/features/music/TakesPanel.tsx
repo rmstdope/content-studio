@@ -40,6 +40,7 @@ import {
   lengthReason,
   musicModel,
 } from '../../../core/musicModels'
+import { PC_NO_CARD, pcCannotRunLine, pcNeedsCardLine } from '../../../core/pcMusic'
 import {
   NO_LIKE_MODEL,
   canStartFromTake,
@@ -197,34 +198,47 @@ export function TakesPanel({
   const hasChosen = unsorted.length < view.takes.length
   const none = !others.length && !view.making.length
   const model = picked ?? view.defaultModel
-  const here = view.models.find((m) => m.id === model)?.installed ?? false
+  const about = (id: MusicModelId) => view.models.find((m) => m.id === id)
+  /** What this computer changes of a model in a menu: a PC's card and times. */
+  const facts = (id: MusicModelId) => about(id)
+  const here = about(model)?.installed ?? false
+  const noCard = about(model)?.noCard === true
+  // A PC lists only what it can run.
+  const groups = MUSIC_GROUPS.map((group) => ({
+    ...group,
+    ids: group.ids.filter((id) => !about(id)?.cannotRun),
+  })).filter((group) => group.ids.length)
   const length = { kind: view.kind, seconds: track.seconds }
   const tooLong = tooLongOnTrack(model, length.kind, length.seconds)
   const waitWhy = makeWaitWhy({ making: view.making.length > 0, savingBrief: waitingForBrief })
-  // What stops any take being made, in words: a computer music is not built for has nothing on
-  // Setup to point to.
-  const notYet = !generator.ok && generator.notYet === true
-  const generatorWhy = generator.ok
-    ? null
-    : notYet
-      ? generator.message
-      : `${generator.message} Setup says what is missing.`
+  // What stops any take being made, in words.
+  const generatorWhy = generator.ok ? null : `${generator.message} Setup says what is missing.`
   const makeWhy = musicMakeWhy({
     generator: generatorWhy,
     tooLong,
-    missing: here ? null : missingOnTrack(model),
+    missing: noCard ? pcNeedsCardLine(model) : here ? null : missingOnTrack(model),
     pending: make.isPending,
     making: view.making.length > 0,
     savingBrief: waitingForBrief,
   })
   // Only when some other model could be picked: with none installed, Setup is the answer above.
-  // A model too short for the track says so first: downloading it would not help.
-  const missing =
-    (tooLong || !here) && generator.ok ? (
-      <span className="takes-missing small" role="status">
-        {tooLong ?? missingOnTrack(model)}
-      </span>
-    ) : null
+  // A missing card comes first, then a model too short for the track: downloading would not help.
+  // On a PC the model that stands in for the project's own says so.
+  const notice = generator.ok
+    ? noCard
+      ? pcNeedsCardLine(model)
+      : (tooLong ??
+        (!here
+          ? missingOnTrack(model)
+          : view.standsFor && model === view.defaultModel
+            ? pcCannotRunLine(view.standsFor, model)
+            : null))
+    : null
+  const missing = notice ? (
+    <span className="takes-missing small" role="status">
+      {notice}
+    </span>
+  ) : null
   const menu: ReactNode = (
     <select
       className="takes-model"
@@ -237,21 +251,25 @@ export function TakesPanel({
       }}
       {...openTracking(setListOpen)}
     >
-      {MUSIC_GROUPS.map((group) => (
+      {groups.map((group) => (
         <optgroup key={group.heading} label={group.heading}>
           {group.ids.map((id) => {
-            const installed = view.models.find((m) => m.id === id)?.installed ?? false
+            const installed = about(id)?.installed ?? false
             return (
               <option
                 key={id}
                 value={id}
                 // The closed menu shows this; the browser lists the entry's own text when open.
                 label={
-                  id === model && !listOpen ? shortMenuLabel(id, installed, length) : undefined
+                  id === model && !listOpen
+                    ? shortMenuLabel(id, installed, length, facts(id))
+                    : undefined
                 }
-                disabled={!installed || !canMakeTrack(id, length.kind, length.seconds)}
+                disabled={
+                  !installed || facts(id)?.noCard || !canMakeTrack(id, length.kind, length.seconds)
+                }
               >
-                {menuEntry(id, installed, length)}
+                {menuEntry(id, installed, length, facts(id))}
               </option>
             )
           })}
@@ -290,7 +308,9 @@ export function TakesPanel({
   const makeBatch = () => afterBriefSaved(() => make.mutate({ count, model }))
   /** Whether a model can make a take of this track from another take, here. */
   const usableLike = (id: MusicModelId) =>
-    (view.models.find((m) => m.id === id)?.installed ?? false) &&
+    (about(id)?.installed ?? false) &&
+    !about(id)?.noCard &&
+    !about(id)?.cannotRun &&
     canMakeTrack(id, length.kind, length.seconds) &&
     canStartFromTake(id)
   const modelIds = MUSIC_MODELS.map((m) => m.id)
@@ -308,7 +328,10 @@ export function TakesPanel({
         savingBrief: false,
       })) ||
     (fading !== null && closeFadesFirst(fading)) ||
-    (!modelIds.some(usableLike) && NO_LIKE_MODEL) ||
+    (!modelIds.some(usableLike) &&
+      (view.models.some((m) => m.noCard)
+        ? `${PC_NO_CARD} Setup says what is missing.`
+        : NO_LIKE_MODEL)) ||
     (waitingForBrief && 'The brief is being saved. This turns on when it is.') ||
     (likePending && WAIT_FOR_CHANGE)
   const openLike = (n: number) => {
@@ -360,10 +383,10 @@ export function TakesPanel({
           }}
           {...openTracking(setLikeListOpen)}
         >
-          {MUSIC_GROUPS.map((group) => (
+          {groups.map((group) => (
             <optgroup key={group.heading} label={group.heading}>
               {group.ids.map((id) => {
-                const installed = view.models.find((m) => m.id === id)?.installed ?? false
+                const installed = about(id)?.installed ?? false
                 const cant = !canStartFromTake(id) && !lengthReason(id, length.kind, length.seconds)
                 return (
                   <option
@@ -371,12 +394,14 @@ export function TakesPanel({
                     value={id}
                     label={
                       id === chosenModel && !likeListOpen
-                        ? shortMenuLabel(id, installed, length)
+                        ? shortMenuLabel(id, installed, length, facts(id))
                         : undefined
                     }
                     disabled={!usableLike(id)}
                   >
-                    {cant ? cantStartEntry(musicModel(id).name) : menuEntry(id, installed, length)}
+                    {cant
+                      ? cantStartEntry(musicModel(id).name)
+                      : menuEntry(id, installed, length, facts(id))}
                   </option>
                 )
               })}
@@ -472,14 +497,12 @@ export function TakesPanel({
       {!generator.ok && (
         <div className="errbox" role="alert">
           <div className="errbox-text">
-            <strong>{notYet ? generator.message : "Music can't be made yet."}</strong>
-            <span className="muted small">{notYet ? generator.fix : generatorWhy}</span>
+            <strong>Music can't be made yet.</strong>
+            <span className="muted small">{generatorWhy}</span>
           </div>
-          {!notYet && (
-            <a className="btn" href={routeHref({ view: 'setup' })}>
-              Open Setup
-            </a>
-          )}
+          <a className="btn" href={routeHref({ view: 'setup' })}>
+            Open Setup
+          </a>
         </div>
       )}
       {view.failed.map((failed) => (
@@ -500,6 +523,7 @@ export function TakesPanel({
             {...off(
               failed.like && failed.like.state !== 'here' && goneWhy(failed.like.n),
               generatorWhy,
+              failed.needsCard && `${PC_NO_CARD} Setup says what is missing.`,
               make.isPending && WAIT_FOR_CHANGE,
               waitingForBrief && 'The brief is being saved. Try again turns on when it is.',
             )}
@@ -618,7 +642,8 @@ export function TakesPanel({
           <div className="takes-empty">
             <strong>{hasChosen ? 'No other takes yet' : 'No takes yet'}</strong>
             <span className="muted">
-              Each take is new music made from the brief, {eachWords(model, length)}.
+              Each take is new music made from the brief,{' '}
+              {eachWords(model, length, about(model)?.time)}.
               <br />
               {hasChosen
                 ? 'Make a few more to compare with the chosen one.'

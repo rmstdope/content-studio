@@ -31,6 +31,13 @@ CHECKPOINTS = os.environ["ACESTEP_CHECKPOINTS"]
 handlers = None
 loaded = None
 root = None
+# Where the models run and how they are loaded: a Mac's, unless music_cuda.py says a PC's NVIDIA card.
+DEVICE = "mps"
+LM_BACKEND = "mlx"
+DIT_OPTIONS: dict = {}
+LM_OPTIONS: dict = {}
+# Whether a load that reports failure is raised: a PC's, where it says what became of the card.
+CHECK_LOADS = False
 
 
 def answer(payload: dict) -> None:
@@ -50,7 +57,7 @@ def load(dit_model: str, lm_model: str):
         try:
             import torch
 
-            torch.mps.empty_cache()
+            (torch.cuda if DEVICE == "cuda" else torch.mps).empty_cache()
         except Exception:
             pass
         from acestep.handler import AceStepHandler  # noqa: E402  (after the redirect)
@@ -62,9 +69,15 @@ def load(dit_model: str, lm_model: str):
             root = tempfile.mkdtemp(prefix="content-studio-ace-")
             os.symlink(CHECKPOINTS, os.path.join(root, "checkpoints"))
         dit = AceStepHandler()
-        dit.initialize_service(project_root=root, config_path=dit_model, device="mps")
+        status, ok = dit.initialize_service(project_root=root, config_path=dit_model, device=DEVICE, **DIT_OPTIONS)
+        if CHECK_LOADS and not ok:
+            raise RuntimeError(status)
         lm = LLMHandler()
-        lm.initialize(checkpoint_dir=CHECKPOINTS, lm_model_path=lm_model, backend="mlx", device="mps")
+        status, ok = lm.initialize(
+            checkpoint_dir=CHECKPOINTS, lm_model_path=lm_model, backend=LM_BACKEND, device=DEVICE, **LM_OPTIONS
+        )
+        if CHECK_LOADS and not ok:
+            raise RuntimeError(status)
         handlers = (dit, lm)
         loaded = (dit_model, lm_model)
     return handlers
@@ -116,11 +129,24 @@ def make(request: dict) -> int:
         return int(take["params"].get("seed", request["seed"]))
 
 
-for line in sys.stdin:
-    if not line.strip():
-        continue
-    request = json.loads(line)
-    try:
-        answer({"id": request["id"], "seed": make(request)})
-    except Exception as error:  # report it to the studio, keep serving
-        answer({"id": request["id"], "error": str(error) or type(error).__name__})
+def serve(card_errors: bool = False) -> None:
+    """Makes a take for each request line. With `card_errors` (a PC) an error is named by its type,
+    so running out of the card's memory can be told apart, and the worker says it is going and
+    ends, which gives the card its memory back."""
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        request = json.loads(line)
+        try:
+            answer({"id": request["id"], "seed": make(request)})
+        except Exception as error:  # report it to the studio
+            if card_errors:
+                message = f"{type(error).__name__}: {error}"
+                answer({"id": request["id"], "error": message, "restart": True})
+                return
+            # Keep serving.
+            answer({"id": request["id"], "error": str(error) or type(error).__name__})
+
+
+if __name__ == "__main__":
+    serve()
