@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'bun:test'
+import {
+  atView,
+  framing,
+  nearestView,
+  shownView,
+  stepView,
+  turnBy,
+  turnCamera,
+  zoomAt,
+} from './meshTurn'
+
+const degrees = Math.PI / 180
+
+describe('turning a mesh', () => {
+  it('starts at a view with the whole mesh showing', () => {
+    expect(atView(1)).toEqual({
+      azimuth: 90 * degrees,
+      elevation: 0,
+      zoom: 1,
+      x: 0,
+      y: 0,
+      view: 1,
+    })
+  })
+
+  it('turns all the way round, and up and down as far as straight above and below', () => {
+    const turned = turnBy(atView(0), 7, 9)
+    expect(turned.azimuth).toBeCloseTo(-7)
+    expect(turned.elevation).toBeCloseTo(Math.PI / 2)
+    expect(turned.view).toBeNull()
+    expect(turnBy(turned, 0, -20).elevation).toBeCloseTo(-Math.PI / 2)
+  })
+
+  it('takes the camera against the drag, so the mesh follows it', () => {
+    // Dragged right: the camera goes left. Dragged down: the camera goes up, to see from above.
+    const turned = turnBy(atView(0), 0.5, 0.5)
+    expect(turned.azimuth).toBeLessThan(0)
+    expect(turned.elevation).toBeGreaterThan(0)
+  })
+
+  it('looks from the sides the stills were rendered from', () => {
+    const front = turnCamera(atView(0))
+    // Rounded, with no -0.
+    const whole = (value: number) => Math.round(value) + 0
+    expect(front.toCamera.map(whole)).toEqual([0, 0, 1])
+    expect(front.right.map(whole)).toEqual([1, 0, 0])
+    expect(front.up.map(whole)).toEqual([0, 1, 0])
+    const left = turnCamera(atView(1))
+    expect(left.toCamera[0]).toBeCloseTo(1)
+    expect(left.right[2]).toBeCloseTo(-1)
+    // From straight above it is still upright: the front is at the bottom.
+    const above = turnCamera(turnBy(atView(0), 0, 9))
+    expect(above.up[2]).toBeCloseTo(-1)
+  })
+
+  it('zooms where the pointer is, from the whole mesh to six times as close', () => {
+    const close = zoomAt(atView(0), 2, 0.25, -0.25)
+    expect(close).toMatchObject({ zoom: 2, x: -0.25, y: 0.25, view: 0 })
+    expect(zoomAt(close, 100, 0, 0).zoom).toBe(6)
+    expect(zoomAt(close, 0.01, 0.5, 0.5)).toMatchObject({ zoom: 1, x: 0, y: 0 })
+  })
+
+  it('cannot move the picture past its edges', () => {
+    const corner = zoomAt(atView(0), 3, 0.9, 0.9)
+    expect(corner.x).toBe(-1)
+    expect(corner.y).toBe(-1)
+  })
+
+  it('counts from the view nearest a turned mesh', () => {
+    const turned = turnBy(atView(0), -80 * degrees, 0.3)
+    expect(nearestView(turned)).toBe(1)
+    expect(shownView(turned)).toBe(1)
+    expect(stepView(turned, 1)).toEqual(atView(2))
+    expect(stepView(turned, -1)).toEqual(atView(0))
+    // Round the back of the circle.
+    expect(nearestView(turnBy(atView(0), 2 * Math.PI + 0.1, 0))).toBe(0)
+    expect(stepView(atView(0), -1)).toEqual(atView(3))
+  })
+
+  it('frames a mesh as its stills do', () => {
+    expect(framing([-1, 0, -2], [1, 2, 2])).toEqual({
+      centre: [0, 1, 0],
+      size: Math.hypot(2, 2, 4) * 1.05,
+    })
+  })
+})

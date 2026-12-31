@@ -1,0 +1,112 @@
+/**
+ * How a mesh is looked at while it is turned (§8.15): the angle and closeness, and what each
+ * gesture does to them. The views are the ones `blender/render_views.py` renders the stills from.
+ */
+
+/** The degrees round the up axis of the four still views, as `MESH_VIEWS` names them. */
+const VIEW_AZIMUTHS = [0, 90, 180, 35] as const
+
+/** How close it can be looked at, the whole mesh being 1. */
+export const MOST_ZOOM = 6
+
+/** A mesh as it is looked at. */
+export interface Turn {
+  /** Where the camera is round the up axis, in radians; 0 looks at the front. */
+  azimuth: number
+  /** Where the camera is up or down, in radians: π/2 is straight above. */
+  elevation: number
+  zoom: number
+  /** Where the middle of the picture is, in widths right of and below the middle of the square. */
+  x: number
+  y: number
+  /** The view it is at; null once turned. */
+  view: number | null
+}
+
+/** A view with the whole mesh showing. */
+export function atView(view: number): Turn {
+  return {
+    azimuth: (VIEW_AZIMUTHS[view]! * Math.PI) / 180,
+    elevation: 0,
+    zoom: 1,
+    x: 0,
+    y: 0,
+    view,
+  }
+}
+
+const clamp = (value: number, most: number) => Math.max(-most, Math.min(most, value))
+
+/**
+ * Turned as a drag does, `right` and `down` in radians: the mesh follows, so the camera goes the
+ * other way round it, and up to see it from above. It is never rolled.
+ */
+export function turnBy(turn: Turn, right: number, down: number): Turn {
+  return {
+    ...turn,
+    azimuth: turn.azimuth - right,
+    elevation: clamp(turn.elevation + down, Math.PI / 2),
+    view: null,
+  }
+}
+
+/**
+ * Closer or further by `factor` round the point `px`, `py` (widths from the middle of the square),
+ * which stays where it is, as long as the picture's edges stay outside the square.
+ */
+export function zoomAt(turn: Turn, factor: number, px: number, py: number): Turn {
+  const zoom = Math.max(1, Math.min(MOST_ZOOM, turn.zoom * factor))
+  const by = zoom / turn.zoom
+  const most = (zoom - 1) / 2
+  // `+ 0` so a picture pushed back to the middle is at 0, not at -0.
+  return {
+    ...turn,
+    zoom,
+    x: clamp(px - (px - turn.x) * by, most) + 0,
+    y: clamp(py - (py - turn.y) * by, most) + 0,
+  }
+}
+
+/** The still view closest to the side it is looked at from. */
+export function nearestView(turn: Turn): number {
+  const away = (view: number) => {
+    const by = turn.azimuth - atView(view).azimuth
+    return Math.abs(Math.atan2(Math.sin(by), Math.cos(by)))
+  }
+  return VIEW_AZIMUTHS.map((_, view) => view).reduce((a, b) => (away(b) < away(a) ? b : a))
+}
+
+/** The view it is at, or the nearest to it. */
+export const shownView = (turn: Turn) => turn.view ?? nearestView(turn)
+
+/** The view before or after the one shown. */
+export function stepView(turn: Turn, by: number): Turn {
+  const views = VIEW_AZIMUTHS.length
+  return atView((shownView(turn) + by + views) % views)
+}
+
+/** A direction in the mesh's own axes: x to its left seen from the front, y up, z to the front. */
+export type Vector = [number, number, number]
+
+/** Which way the picture's right and top, and the camera, lie from the mesh. */
+export function turnCamera({ azimuth, elevation }: Turn): {
+  right: Vector
+  up: Vector
+  toCamera: Vector
+} {
+  const [sa, ca] = [Math.sin(azimuth), Math.cos(azimuth)]
+  const [se, ce] = [Math.sin(elevation), Math.cos(elevation)]
+  return {
+    right: [ca, 0, -sa],
+    up: [-sa * se, ce, -ca * se],
+    toCamera: [sa * ce, se, ca * ce],
+  }
+}
+
+/** The middle of a mesh's box, and how much of the world the whole square holds, as the stills do. */
+export function framing(min: Vector, max: Vector): { centre: Vector; size: number } {
+  return {
+    centre: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2],
+    size: Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) * 1.05,
+  }
+}

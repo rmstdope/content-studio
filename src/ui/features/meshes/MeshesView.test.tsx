@@ -384,6 +384,10 @@ describe('the Mesh tab', () => {
     await view.settle()
     expect(view.text()).toContain('Take 1 is chosen, but its file is no longer in the game.')
     expect(view.text()).toContain('File missing')
+    await view.key('f')
+    await view.key('ArrowLeft')
+    const dialog = document.querySelector('[role="dialog"]')!
+    expect(dialog.getAttribute('aria-label')).toBe('Take 1 · Front')
   })
 
   it('says why Make was refused', async () => {
@@ -414,6 +418,8 @@ describe('the Mesh tab', () => {
     expect(view.text()).toContain('In the game · Take 1')
     for (const side of ['Front', 'Left', 'Back', 'Three-quarter']) {
       expect(view.container.querySelector(`[aria-label="${side} view of take 1"]`)).not.toBeNull()
+      const button = `button[aria-label="${side} view of take 1, press to turn it"]`
+      expect(view.container.querySelector(`${button} svg`)).not.toBeNull()
     }
     await view.press('Un-choose')
     expect(view.text()).toContain('Un-choose take 1?')
@@ -620,10 +626,31 @@ describe('the Mesh tab', () => {
     expect(view.text()).toContain('Something needed to make meshes is missing. See Setup.')
   })
 
+  it('says in full screen which take is in the game, and which does not match', async () => {
+    const mesh = stage([], {
+      takes: [
+        { n: 1, seen: true },
+        { n: 2, seen: true, refused: 'no' },
+      ],
+    })
+    const view = shown(page({ chosen: { ok: true, picture, mesh: chosenMesh }, mesh }))
+    await view.settle()
+    await view.key('f')
+    const dialog = () => document.querySelector('[role="dialog"]')!
+    await view.key('ArrowRight')
+    expect(dialog().getAttribute('aria-label')).toBe('Take 2 · Front')
+    expect(dialog().textContent).toContain('Does not match its picture')
+    await view.key('ArrowRight')
+    expect(dialog().getAttribute('aria-label')).toBe('Take 1 · In the game · Front')
+    expect(dialog().textContent).not.toContain('Does not match its picture')
+  })
+
   it('fills the screen with a view, and the arrows turn it', async () => {
     const view = shown(page({ chosen: { ok: true, picture, mesh: null }, mesh: stage([1, 2]) }))
     await view.settle()
+    expect(view.text()).toContain('← → takes · C choose · D drop · F full screen, to turn it')
     await view.key('f')
+    expect(document.querySelector('.mesh-turn-stage')).not.toBeNull()
     const dialog = () => document.querySelector('[role="dialog"]')
     expect(dialog()!.getAttribute('aria-label')).toBe('Take 2 · Front')
     await view.key('ArrowUp')

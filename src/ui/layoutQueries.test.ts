@@ -60,6 +60,7 @@ describe('the page column holds no fixed overlay (as-4rfy)', () => {
     expect(fixed.sort()).toEqual([
       '.look-full',
       '.mesh-full',
+      '.mesh-turn',
       '.modal-back',
       '.scene-leave-backdrop',
       '.toast',
@@ -68,6 +69,7 @@ describe('the page column holds no fixed overlay (as-4rfy)', () => {
     for (const file of [
       './features/audition/ShortlistBoard.tsx',
       './features/images/useFullScreenLook.tsx',
+      './features/meshes/turn/TurnScreen.tsx',
       './features/music/MoveTakeDialog.tsx',
       './features/scenes/LeaveDialog.tsx',
     ]) {

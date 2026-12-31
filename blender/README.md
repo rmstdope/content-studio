@@ -1,7 +1,8 @@
 # Blender scripts
 
 Headless Blender Python scripts of the mesh pipeline (`worker/mesh/`): the clean-up, the humanoid
-rig and the sheets of views. Each script's first lines give its usage.
+rig and the sheets of views, and `turn_light.py`, which measures how those sheets are lit so the
+studio's page can turn a mesh in the same light. Each script's first lines give its usage.
 
 ## Licence
 

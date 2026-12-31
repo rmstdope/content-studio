@@ -33,6 +33,7 @@ import {
   takeUrl,
   type FullScreenAt,
 } from './MeshPieces'
+import { TurnScreen } from './turn/TurnScreen'
 import {
   changeDraft,
   ChangePanel,
@@ -323,6 +324,14 @@ export function StageTab({
   }
 
   const shown = items.filter((item) => item.take).map((item) => item.n)
+  // The take in the game, when its take is here: the chosen one, or the one behind a waiting choice.
+  const inGameN = chosenMesh?.inGame ? rowN : behindN
+  const closeFull = (last: number) => {
+    setFull(null)
+    // Closed on the picture being changed, shown before the one looked at: both stay.
+    if (!(changing?.before && last === changing.source)) look(last)
+    setFocus({ on: 'take', n: last })
+  }
   const look = (n: number) => {
     if (changing) setChanging({ ...changing, looked: n, before: false })
     else setLooked(n === rowN ? null : n)
@@ -789,7 +798,9 @@ export function StageTab({
           </div>
         ))}
       </div>
-      <span className="muted mesh-keys">← → takes · C choose · D drop · F full screen</span>
+      <span className="muted mesh-keys">
+        ← → takes · C choose · D drop · F full screen{stage === 'mesh' && ', to turn it'}
+      </span>
     </>
   )
 
@@ -1154,19 +1165,18 @@ export function StageTab({
           )}
         </aside>
       </div>
-      {full && (
-        <MeshFullScreen
+      {full && stage === 'mesh' && (
+        <TurnScreen
           id={id}
-          stage={stage}
           takes={shown}
           from={full}
-          onClose={(last) => {
-            setFull(null)
-            // Closed on the picture being changed, shown before the one looked at: both stay.
-            if (!(changing?.before && last === changing.source)) look(last)
-            setFocus({ on: 'take', n: last })
-          }}
+          inGame={inGameN !== null && !fileGone(inGameN) ? inGameN : null}
+          refused={made.takes.filter((t) => t.refused !== undefined).map((t) => t.n)}
+          onClose={closeFull}
         />
+      )}
+      {full && stage === 'picture' && (
+        <MeshFullScreen id={id} takes={shown} from={full} onClose={closeFull} />
       )}
     </div>
   )
