@@ -3161,8 +3161,8 @@ kills the one running and no model stays in memory between steps.
 folder per take holding every file its steps made, the generated mesh and the solid included. A
 later job can then start from a later step, so a changed height or detail (part 4) need not shape
 the mesh again, and part 6 can turn the take's GLB in 3D. Numbers are never reused. Drop removes the
-take and its folder; a chosen take cannot be dropped. A folder no board lists (a job the studio was
-stopped in) is removed at start.
+take and its folder; a chosen take cannot be dropped. A folder that neither a board lists nor memory
+holds a waiting, running or failed take for (a job the studio was stopped in) is removed at start.
 
 **What is kept in the game's repository.**
 
@@ -3182,9 +3182,10 @@ manifest, the lock last, and a failed write puts back what was changed, as for s
 take stays.
 
 Choosing a picture writes its file the same way and then the lock's `picture`. Choosing another
-replaces both. Un-choosing it takes both out and keeps the take: the Mesh tab is dimmed again
-("Choose a picture first"), its takes are kept, and a mesh already in the game stays there, with no
-notice about the picture until one is chosen.
+replaces both. Un-choosing it asks nothing, takes both out and keeps the take. A mesh already in the
+game stays there, with no notice about the picture until one is chosen. The Mesh tab still opens
+whenever it holds takes, with only Make off; with none it is dimmed again ("Choose a picture
+first").
 
 A humanoid's mesh chosen but not yet through Poses is noted on its board alone: what is in the game
 stays until a choice in Poses replaces it.
@@ -3198,8 +3199,9 @@ the studio's lock above.
 
 - A take's picture inputs are the words and the kind; a mesh's are its picture, the height, the kind
   and the settings. A take says "The game has changed this since the take was made." when the game's
-  words (`gameWas` for a take made from the person's own), kind or height are no longer what the
-  take was made with. The person's own rewording is not a change by the game. The agreed sentence
+  words, kind or height are no longer what they were when the take was made. Each take keeps the
+  game's words of that moment, on the board and in both parts of the lock, also when it was made
+  from the person's own. The person's own rewording is not a change by the game. The agreed sentence
   names no old and new value: an exception to §4's rule.
 - A mesh made from another picture than the chosen one says "Made from picture 2, not the chosen
   picture 3."
