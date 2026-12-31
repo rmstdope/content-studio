@@ -1,0 +1,538 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Where does Setup say that git is missing? · Setup on Linux says when git is missing and how to
+      install it
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .cs {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px system-ui,
+          -apple-system,
+          sans-serif;
+        padding: 20px;
+        border-radius: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .cs * {
+        box-sizing: border-box;
+      }
+      .cs h3 {
+        margin: 0 0 4px;
+        font-size: 20px;
+      }
+      .cs .cap {
+        color: #7aa7ff;
+        font-size: 12px;
+        margin-top: 8px;
+      }
+      .cs .ck {
+        display: grid;
+        grid-template-columns: 150px 1fr;
+        gap: 16px;
+        padding: 18px 20px;
+        border-radius: 20px;
+        background: rgb(255 255 255/3.5%);
+        border: 1px solid rgb(255 255 255/8%);
+      }
+      .cs .st {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 12px;
+        font-weight: 500;
+        align-self: start;
+      }
+      .cs .st svg {
+        width: 15px;
+        height: 15px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        flex: none;
+      }
+      .cs .ok {
+        color: #3ddc97;
+      }
+      .cs .problem {
+        color: #ffc24b;
+      }
+      .cs .off {
+        color: #8a91a0;
+      }
+      .cs .tx {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+      }
+      .cs .m {
+        color: #8a91a0;
+      }
+      .cs .s {
+        font-size: 12px;
+      }
+      .cs ol {
+        margin: 0;
+        padding-left: 20px;
+        font-size: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .cs code {
+        display: block;
+        width: fit-content;
+        max-width: 100%;
+        margin-top: 6px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font:
+          12px ui-monospace,
+          Menlo,
+          monospace;
+        padding: 6px 10px;
+        border-radius: 8px;
+        background: #0d0f14;
+        border: 1px solid rgb(255 255 255/7%);
+      }
+      .cs .eb {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 14px;
+        border-radius: 12px;
+        background: #2e1720;
+        border: 1px solid #ff94a8;
+        color: #ff94a8;
+      }
+      .cs .eb > div {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .cs .b {
+        font-size: 13px;
+        font-weight: 500;
+        padding: 8px 14px;
+        border-radius: 11px;
+        border: 1px solid rgb(255 255 255/8%);
+        background: rgb(255 255 255/3.5%);
+        color: #eceef3;
+        white-space: nowrap;
+      }
+      .cs .pr {
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        color: #1a0a02;
+      }
+      .cs .dis {
+        opacity: 0.45;
+      }
+      .cs .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      @media (max-width: 640px) {
+        .cs {
+          padding: 14px 10px;
+        }
+        .cs .ck {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 8px;
+          padding: 16px;
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Setup on Linux says when git is missing and how to install it</div>
+        <h1 class="ux-heading">Where does Setup say that git is missing?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — A row of its own<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — In each row that needs it
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — A row of its own<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">one more row in the list on a Linux PC</p>
+          <p class="ux-why">
+            Recommended: said once with one command, the way the NVIDIA card&#39;s row already works
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <h3>Setup</h3>
+            <div class="ck">
+              <span class="st ok"
+                ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>Ready</span
+              >
+              <div class="tx">
+                <strong>NVIDIA card</strong><span class="m">GeForce RTX 5060 Ti, 16 GB.</span>
+              </div>
+            </div>
+            <div class="ck">
+              <span class="st problem"
+                ><svg viewBox="0 0 24 24">
+                  <path
+                    d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+                  /></svg
+                >Needs attention</span
+              >
+              <div class="tx">
+                <strong>git</strong
+                ><span class="m"
+                  >Not found on the PATH. It fetches part of the software that makes ACE-Step's
+                  music and Stable Audio 3 Small SFX's sound effects.</span
+                >
+                <ol>
+                  <li>Install it:<code>sudo apt install git</code></li>
+                </ol>
+                <span class="m s"
+                  >Then press Check again. If it is still not found, start the studio again.</span
+                >
+              </div>
+            </div>
+            <div class="ck">
+              <span class="st ok"
+                ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>Ready</span
+              >
+              <div class="tx">
+                <strong>ffmpeg</strong><span class="m">Found: clips can be encoded.</span>
+              </div>
+            </div>
+            <div class="cap">… further down, the rows that need it</div>
+            <div class="ck">
+              <span class="st off">Not set up</span>
+              <div class="tx">
+                <strong>Music generator (ACE-Step)</strong><span class="m">Needs git, above.</span>
+              </div>
+            </div>
+            <div class="ck">
+              <span class="st off">Not set up</span>
+              <div class="tx">
+                <strong>Sound-effect models</strong
+                ><span class="m"
+                  >Stable Audio 3 Small SFX needs git, above. Stable Audio Open 1.0 is in place: an
+                  effect's takes can use it meanwhile.</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — In each row that needs it</h2>
+          <p class="ux-cost">
+            the same message and command twice, and installing git once clears both
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="cs">
+            <h3>Setup</h3>
+            <div class="ck">
+              <span class="st ok"
+                ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>Ready</span
+              >
+              <div class="tx">
+                <strong>NVIDIA card</strong><span class="m">GeForce RTX 5060 Ti, 16 GB.</span>
+              </div>
+            </div>
+            <div class="ck">
+              <span class="st ok"
+                ><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></svg>Ready</span
+              >
+              <div class="tx">
+                <strong>ffmpeg</strong><span class="m">Found: clips can be encoded.</span>
+              </div>
+            </div>
+            <div class="cap">… further down, the rows that need it</div>
+            <div class="ck">
+              <span class="st problem"
+                ><svg viewBox="0 0 24 24">
+                  <path
+                    d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+                  /></svg
+                >Needs attention</span
+              >
+              <div class="tx">
+                <strong>Music generator (ACE-Step)</strong
+                ><span class="m"
+                  >git is not on the PATH. It fetches part of the software that makes the
+                  music.</span
+                >
+                <ol>
+                  <li>Install it:<code>sudo apt install git</code></li>
+                </ol>
+                <span class="m s"
+                  >Then press Check again. If it is still not found, start the studio again.</span
+                >
+              </div>
+            </div>
+            <div class="ck">
+              <span class="st problem"
+                ><svg viewBox="0 0 24 24">
+                  <path
+                    d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"
+                  /></svg
+                >Needs attention</span
+              >
+              <div class="tx">
+                <strong>Sound-effect models</strong
+                ><span class="m"
+                  >git is not on the PATH. It fetches part of the software that runs Stable Audio 3
+                  Small SFX. Stable Audio Open 1.0 is in place: an effect's takes can use it
+                  meanwhile.</span
+                >
+                <ol>
+                  <li>Install it:<code>sudo apt install git</code></li>
+                </ol>
+                <span class="m s"
+                  >Then press Check again. If it is still not found, start the studio again.</span
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
