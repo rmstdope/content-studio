@@ -205,6 +205,20 @@ describe('a mesh take full screen', () => {
     expect(view.drawn.at(-1)).toEqual(still!)
   })
 
+  it('keeps saying so for every take once the browser drops the drawing, until tried again', async () => {
+    const view = await open()
+    await view.ready(3)
+    const dropped = view.dialog().querySelector('canvas')!
+    act(() => void dropped.dispatchEvent(new window.Event('webglcontextlost')))
+    await wait()
+    await view.key('ArrowRight')
+    await view.ready(1)
+    expect(view.text()).toContain('Take 1 could not be turned. This browser cannot show 3D.')
+    await view.press('Try again')
+    expect(view.text()).not.toContain('could not be turned')
+    expect(view.dialog().querySelector('canvas')).not.toBe(dropped)
+  })
+
   it('hides the still from a screen reader once the mesh is there', async () => {
     const view = await open()
     const still = () => view.dialog().querySelector('.mesh-view')!.closest('[aria-hidden="true"]')

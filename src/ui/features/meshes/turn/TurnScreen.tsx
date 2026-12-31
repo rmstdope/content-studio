@@ -50,8 +50,9 @@ export function TurnScreen({
   const [n, setN] = useState(from.n)
   const [turn, setTurn] = useState<Turn>(() => atView(from.view))
   const [supported, setSupported] = useState(() => kit.supported())
-  // A canvas that has lost its drawing stays lost, so trying again takes a new one.
+  // A canvas that has lost its drawing stays lost, for every take, so trying again takes a new one.
   const [attempt, setAttempt] = useState(0)
+  const [dropped, setDropped] = useState(false)
   // The take that was got ready but could not be drawn.
   const [undrawn, setUndrawn] = useState<number | null>(null)
   const [, setResized] = useState(0)
@@ -65,7 +66,7 @@ export function TurnScreen({
     gcTime: Infinity,
   })
   const unread = model.data === null && !model.isFetching
-  const cannot = !supported ? 'browser' : unread || undrawn === n ? 'file' : null
+  const cannot = !supported || dropped ? 'browser' : unread || undrawn === n ? 'file' : null
   const loaded = cannot ? null : (model.data ?? null)
   const ready = loaded !== null
 
@@ -95,10 +96,10 @@ export function TurnScreen({
   })
   useEffect(() => {
     const drawn = canvas.current
-    const lost = () => setUndrawn(n)
+    const lost = () => setDropped(true)
     drawn?.addEventListener('webglcontextlost', lost)
     return () => drawn?.removeEventListener('webglcontextlost', lost)
-  }, [n, attempt])
+  }, [attempt])
   useEffect(() => {
     const onResize = () => setResized((times) => times + 1)
     window.addEventListener('resize', onResize)
@@ -198,8 +199,9 @@ export function TurnScreen({
     renderer.current?.dispose()
     renderer.current = null
     setUndrawn(null)
+    setDropped(false)
     setAttempt((times) => times + 1)
-    void model.refetch()
+    if (!model.data) void model.refetch()
   }
 
   // While the mesh is not shown, the whole still view nearest the angle is, so it is that one.
