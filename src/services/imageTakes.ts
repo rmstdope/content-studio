@@ -519,14 +519,16 @@ export function createImageTakes({
   const frameIsCut = (take: ImageBoardTake) => take.look !== undefined && isCutKey(take.look)
 
   /**
-   * Where a take's check stands, for its view; none while the checking model is missing. A take
-   * with no result and no place on the list yet (made before the check existed) is put on it.
+   * Where a take's check stands, for its view; none while takes can't be checked (`off`). A take
+   * with no result and no place on the list yet (made before the check existed) is put on it,
+   * unless it waits for the NVIDIA card (`cardGone`).
    */
   function checkOf(
     projectFile: string,
     id: string,
     take: ImageBoardTake,
     off: boolean,
+    cardGone: boolean,
   ): CheckView | undefined {
     if (take.check) {
       const cut = frameIsCut(take)
@@ -540,6 +542,8 @@ export function createImageTakes({
     }
     if (off) return undefined
     let standing = checks.standing(projectFile, id, take.n)
+    // A check that has failed stays failed; every other take without a result waits for the card.
+    if (cardGone && (standing === null || typeof standing === 'string')) return { state: 'no-card' }
     if (standing === null) {
       checks.schedule(projectFile, id, take.n, false)
       standing = 'waiting'
@@ -1684,7 +1688,10 @@ export function createImageTakes({
       const lock = await lockNow(found, problems)
       const chosen = lock?.[id]?.take
       const takes: ImageTakeView[] = []
-      const checkerOff = !checker || checks.unavailable() !== null
+      const checking = checker?.ready()
+      const checkerOff = !checking?.ok
+      const mflux = await generator.ready()
+      const cardGone = !mflux.ok && mflux.reason === 'card'
       let inGame: number | null = null
       if (chosen !== undefined) await assertPictureReadable(found.root, id, chosen)
       const answer =
@@ -1732,7 +1739,7 @@ export function createImageTakes({
                 window: rim,
               },
             }),
-          ...checkField(checkOf(projectFile, id, take, checkerOff)),
+          ...checkField(checkOf(projectFile, id, take, checkerOff, cardGone)),
           ...(take.like && { like: seenNow(found, take.like) }),
           ...(take.fineTunedFrom ? { fineTunedFrom: take.fineTunedFrom } : {}),
           ...(take.copiedFrom
@@ -1760,7 +1767,6 @@ export function createImageTakes({
       )
       const models = await installedModels()
       const failures = await health.read(projectFile)
-      const mflux = await generator.ready()
       // A picture with a place of its own stays chosen when that file is gone too (as-8axp).
       return {
         ok: true,
@@ -1780,10 +1786,9 @@ export function createImageTakes({
           failed: Boolean(failures[m.id]),
           ...(!runs(m.id) && { cannotRun: true as const }),
         })),
-        ...(generator.notBuilt?.includes('checks') && { unchecked: true as const }),
-        ...(checker && checkerOff
-          ? { checker: { ok: false as const, message: checks.unavailable()! } }
-          : {}),
+        ...(checking &&
+          !checking.ok &&
+          !checking.quiet && { checker: { ok: false as const, message: checking.message } }),
         takes,
         making,
         failed,

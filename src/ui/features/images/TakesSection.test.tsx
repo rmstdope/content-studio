@@ -1325,14 +1325,11 @@ describe('what can go wrong', () => {
     expect(isOff(s.button('Choose'))).toBe(false)
   })
 
-  it('on a PC, says takes are not checked, and keeps models it cannot run out of the menu', async () => {
+  it('on a PC, keeps models it cannot run out of the menu', async () => {
     const models = view({}).models.map((m) =>
       m.id === 'klein' ? m : { ...m, cannotRun: true as const },
     )
-    const s = await show(view({ unchecked: true, models, projectModel: 'z-image-turbo' }))
-    expect(s.text()).toContain(
-      "Takes aren't checked for lettering, frames and missing things on this computer yet.",
-    )
+    const s = await show(view({ models, projectModel: 'z-image-turbo' }))
     expect(s.text()).toContain(
       "Z-Image-Turbo, the project's image model, can't run on this computer, so these takes use FLUX.2 klein.",
     )
@@ -3153,6 +3150,17 @@ describe('what the check found, on the takes', () => {
     const thumbs = [...s.container.querySelectorAll('[data-strip] button')]
     expect(thumbs.map((t) => t.querySelectorAll('.chip-warn').length)).toEqual([1, 0, 0])
     expect(thumbs[0]!.textContent).toContain('frame')
+  })
+
+  it('says a take waits for the NVIDIA card in one faint line, with nothing to press', async () => {
+    const s = await show(view({ takes: [take(1, { check: { state: 'no-card' } })] }))
+    const note = s.container.querySelector('.take-check')!
+    expect(note.textContent).toBe(
+      'Not checked yet. It will be checked once the NVIDIA card is found.',
+    )
+    expect(note.className).toContain('faint')
+    expect(note.querySelector('button')).toBeNull()
+    expect(s.container.querySelector('[data-strip] .chip-warn')).toBeNull()
   })
 
   it('says in an amber line in Make takes that takes are not checked while the model is missing', async () => {

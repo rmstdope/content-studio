@@ -6,7 +6,10 @@ import { encodePng } from './png'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { createImageHealth } from './imageHealth'
 import { createImageTakes } from './imageTakes'
+import { PC_CHECK_OUT_OF_MEMORY } from '../core/takeChecks'
+import { CardError } from './images'
 import { createPcImageGenerator } from './pcImages'
+import type { TakeChecker } from './takeChecker'
 import { createSerial } from './serial'
 import { createFakeUpscaler } from './upscalerFake'
 
@@ -22,6 +25,7 @@ const card = { name: 'GeForce RTX 5060 Ti', memoryMiB: 16311 }
 function setup(
   model: 'klein' | 'z-image-turbo' = 'klein',
   prepare?: (signal?: AbortSignal) => Promise<void>,
+  checker?: TakeChecker,
 ) {
   const root = tempRepo({
     'content-studio.json': projectJson({ images: { ...images, model } }),
@@ -60,6 +64,7 @@ function setup(
     queue: createSerial(),
     free: () => {},
     health,
+    checker,
   })
   const view = async (id = 'inn') => {
     const got = await takes.view(file, id)
@@ -82,14 +87,13 @@ function setup(
 }
 
 describe('takes on a Linux PC', () => {
-  it('makes them with klein, says takes are not checked, and marks what cannot run', async () => {
+  it('makes them with klein, and marks what cannot run', async () => {
     const studio = setup()
     studio.release()
     expect(await studio.takes.make(studio.file, 'inn', { count: 1 })).toMatchObject({ ok: true })
     const view = await studio.settled()
     expect(view.takes).toHaveLength(1)
     expect(view.takes[0]!.model).toBe('klein')
-    expect(view.unchecked).toBe(true)
     expect(view.models.map((m) => [m.id, m.cannotRun ?? false])).toEqual([
       ['klein', false],
       ['z-image-turbo', true],
@@ -165,5 +169,96 @@ describe('the first take on a Linux PC', () => {
     expect((await studio.view()).making.map((m) => m.state)).toEqual(['waiting'])
     installed()
     expect((await studio.settled()).takes).toHaveLength(1)
+  })
+})
+
+describe('the check of takes on a Linux PC', () => {
+  /** A checker that finds a frame, or does what `look.fail` says, and counts what it is asked. */
+  function looking() {
+    const look = {
+      asked: 0,
+      missing: false as false | 'model' | 'uv',
+      fail: null as (() => Error) | null,
+    }
+    const checker: TakeChecker = {
+      ready: () =>
+        look.missing === false
+          ? { ok: true }
+          : { ok: false, message: 'gone', ...(look.missing === 'uv' && { quiet: true as const }) },
+      async check() {
+        look.asked++
+        if (look.fail) throw look.fail()
+        return { frame: true }
+      },
+    }
+    return { look, checker }
+  }
+
+  /** A studio with one take of the inn, made while takes could not be checked. */
+  async function oneUnchecked() {
+    const { look, checker } = looking()
+    const studio = setup('klein', undefined, checker)
+    look.missing = 'model'
+    studio.release()
+    await studio.takes.make(studio.file, 'inn', { count: 1 })
+    await studio.settled()
+    look.missing = false
+    const check = async () => (await studio.view()).takes[0]!.check
+    const becomes = (state: string) => studio.until(async () => (await check())?.state === state)
+    return { studio, look, check, becomes }
+  }
+
+  it('checks a take after it is made', async () => {
+    const { look, checker } = looking()
+    const studio = setup('klein', undefined, checker)
+    studio.release()
+    await studio.takes.make(studio.file, 'inn', { count: 1 })
+    await studio.settled()
+    await studio.until(async () => (await studio.view()).takes[0]!.check?.state === 'found')
+    expect(look.asked).toBe(1)
+  })
+
+  it('lets a take wait while no card is found, and checks it once one is', async () => {
+    const { studio, look, check, becomes } = await oneUnchecked()
+    studio.pc.there = false
+    expect(await check()).toEqual({ state: 'no-card' })
+    expect((await studio.view()).busy).toBe(false)
+    expect(look.asked).toBe(0)
+    studio.pc.there = true
+    await becomes('found')
+  })
+
+  it('puts a take back to waiting when the card is lost during its check', async () => {
+    const { studio, look, check, becomes } = await oneUnchecked()
+    look.fail = () => {
+      studio.pc.there = false
+      return new CardError(NO_CARD_WHY, 'lost')
+    }
+    await check()
+    await becomes('no-card')
+    look.fail = null
+    studio.pc.there = true
+    await becomes('found')
+  })
+
+  it('says a check ran out of memory, and does not try again by itself', async () => {
+    const { studio, look, check, becomes } = await oneUnchecked()
+    look.fail = () => new CardError(PC_CHECK_OUT_OF_MEMORY, 'memory')
+    await check()
+    await becomes('failed')
+    expect(await check()).toEqual({ state: 'failed', message: PC_CHECK_OUT_OF_MEMORY })
+    await check()
+    expect(look.asked).toBe(1)
+    expect(await studio.health.read(studio.file)).toEqual({})
+  })
+
+  it('tells the page of a missing model, and says nothing when it is uv', async () => {
+    const { studio, look, check } = await oneUnchecked()
+    look.missing = 'model'
+    expect((await studio.view()).checker).toEqual({ ok: false, message: 'gone' })
+    expect(await check()).toBeUndefined()
+    look.missing = 'uv'
+    expect((await studio.view()).checker).toBeUndefined()
+    expect(await check()).toBeUndefined()
   })
 })

@@ -26,3 +26,8 @@ export async function readCards(
     return []
   }
 }
+
+/** Whether no card answers, asked twice: one slow answer of nvidia-smi reads as none. */
+export async function noCard(cards: ReadCards): Promise<boolean> {
+  return !(await cards()).length && !(await cards()).length
+}

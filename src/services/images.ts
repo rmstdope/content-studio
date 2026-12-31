@@ -21,7 +21,6 @@ import { quietLines } from './lineWorker'
 import { hubDownload } from './hubCache'
 import { killGroup, stopWithStudio } from './stopWithStudio'
 import type { Serial } from './serial'
-import type { ImagePart } from '../core/pcImages'
 import type { TimeKey } from '../core/takeTimes'
 import type { Machine } from './setup'
 
@@ -67,8 +66,6 @@ export type ImageReady =
 export interface ImageGenerator {
   /** Whether this computer makes takes with the model at all; left out, it does with every one. */
   runs?(model: ImageModelId | EditModelId): boolean
-  /** What this computer cannot do yet (a Linux PC); left out, everything. */
-  readonly notBuilt?: readonly ImagePart[]
   /** The first guesses of this computer's takes, where they differ from a Mac's. */
   readonly startingSeconds?: Partial<Record<TimeKey, number>>
   /**

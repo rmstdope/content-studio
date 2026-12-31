@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { LOCAL_MODELS } from '../core/localModels'
 import { MUSIC_WORKER } from './music'
 import { STABLE_AUDIO_WORKER } from './stableAudio'
-import { CHECK_WORKER } from './takeChecker'
+import { CHECK_WORKER, PC_CHECK_WORKER } from './takeChecker'
 import { EFFECTS_WORKER } from './effects'
 import { MATCH_WORKER } from './effectMatcher'
 import { MEASURE_WORKER } from './musicMeter'
@@ -58,6 +58,7 @@ const workers = [
   { name: 'meter', worker: MEASURE_WORKER, request: { path: 'take.wav' } },
   { name: 'matcher', worker: MATCH_WORKER, request: { path: 'take.wav', text: 'a door' } },
   { name: 'checker', worker: CHECK_WORKER, request: { image: 'x.png', prompt: 'well?' } },
+  { name: 'checkerCuda', worker: PC_CHECK_WORKER, request: { image: 'x.png', prompt: 'well?' } },
   { name: 'effects', worker: EFFECTS_WORKER, request: { prompt: 'a', seconds: 1, seed: 1 } },
 ] as const
 
@@ -76,6 +77,13 @@ describe.each(workers)('the $name worker', ({ name, worker, request }) => {
     // Stable Audio's library takes its own name for the repository, which the worker looks up.
     const what = name === 'effects' ? 'sfx-alias' : LOCAL_MODELS[name].repo
     expect(loads.map((entry) => entry.what)).toEqual(loads.map(() => what))
+  })
+})
+
+describe("a Linux PC's checking worker", () => {
+  it('writes its answer under no repetition penalty, as the Mac’s model does', () => {
+    const log = run(PC_CHECK_WORKER, { image: 'x.png', prompt: 'well?' })
+    expect(log.filter((entry) => entry.penalty !== undefined)).toEqual([{ penalty: 1 }])
   })
 })
 

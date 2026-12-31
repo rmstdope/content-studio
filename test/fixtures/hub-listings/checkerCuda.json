@@ -1,0 +1,21 @@
+{
+  "repo": "unsloth/Qwen2.5-VL-7B-Instruct-bnb-4bit",
+  "revision": "c3bb6496a7042cd33129ff9fb17e69ab0dc922c4",
+  "files": [
+    ".gitattributes",
+    "README.md",
+    "added_tokens.json",
+    "chat_template.jinja",
+    "chat_template.json",
+    "config.json",
+    "generation_config.json",
+    "merges.txt",
+    "model.safetensors",
+    "preprocessor_config.json",
+    "special_tokens_map.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "video_preprocessor_config.json",
+    "vocab.json"
+  ]
+}

@@ -38,12 +38,11 @@ describe('createPcImageGenerator ready', () => {
     expect(await all.ready()).toEqual({ ok: true })
   })
 
-  it('makes takes and changes with klein only, checks none, and guesses the time of a change', () => {
+  it('makes takes and changes with klein only, and guesses the time of a change', () => {
     const generator = createPcImageGenerator({ cards: async () => [card], machine })
     expect(['klein', 'z-image-turbo', 'qwen-image', 'qwen-edit'].map((m) => generator.runs!(m as never))).toEqual(
       [true, false, false, false],
     ) // prettier-ignore
-    expect(generator.notBuilt).toEqual(['checks'])
     expect(generator.startingSeconds!['klein-edit']).toBe(30)
   })
 })

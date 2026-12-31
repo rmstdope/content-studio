@@ -38,6 +38,13 @@ export function TakeCheckNote({ id, take }: { id: string; take: ImageTakeView })
   if (check.state === 'waiting')
     return <p className="faint small take-check">Waiting to be checked.</p>
   if (check.state === 'checking') return <p className="faint small take-check">Checking…</p>
+  if (check.state === 'no-card') {
+    return (
+      <p className="faint small take-check">
+        Not checked yet. It will be checked once the NVIDIA card is found.
+      </p>
+    )
+  }
   if (check.state === 'failed') {
     return (
       <div className="take-check take-check-failed">

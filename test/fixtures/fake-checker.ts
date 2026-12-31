@@ -9,7 +9,12 @@ for await (const line of console) {
   if (!line.trim()) continue
   const r = JSON.parse(line)
   const followUp = r.prompt.startsWith('Can you see')
-  if (r.prompt.includes('fail') || (followUp && r.prompt.includes('ghost'))) {
+  // "crammed" runs out of the card's memory, as PyTorch words it.
+  // "starved" is killed by the computer, as a PC short of its own memory does it.
+  if (r.prompt.includes('starved')) process.kill(process.pid, 'SIGKILL')
+  if (r.prompt.includes('crammed')) {
+    console.log(JSON.stringify({ id: r.id, error: 'OutOfMemoryError: CUDA out of memory.' }))
+  } else if (r.prompt.includes('fail') || (followUp && r.prompt.includes('ghost'))) {
     console.log(JSON.stringify({ id: r.id, error: 'RuntimeError: no memory' }))
   } else if (r.prompt.includes('garbage')) {
     console.log(JSON.stringify({ id: r.id, text: 'I cannot tell.' }))

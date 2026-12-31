@@ -28,17 +28,17 @@ describe('localWorkers', () => {
     expect(workers.folders.upscaler).toBe(join(home, '.cache', 'realesrgan'))
   })
 
-  it('makes images on a Linux PC with its own worker, and checks no takes there', () => {
+  it('makes and checks images on a Linux PC with workers of its own', () => {
     const file = join(home, 'content-studio.json')
     const pc = localWorkers(file, {}, home, 'linux')
 
-    expect(pc.images.notBuilt).toContain('checks')
     expect(pc.images.runs?.('klein')).toBe(true)
     expect(pc.images.runs?.('qwen-image')).toBe(false)
-    expect(pc.checker).toBeUndefined()
+    // The PC's checker names its own model, or finds it: never the Mac's.
+    const ready = pc.checker!.ready()
+    expect(!ready.ok && ready.message).toContain('unsloth/Qwen2.5-VL-7B-Instruct-bnb-4bit')
 
     const mac = localWorkers(file, {}, home, 'mac')
-    expect(mac.images.notBuilt).toBeUndefined()
     expect(mac.checker).toBeDefined()
   })
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import type { Finding } from '../core/takeChecks'
 import { GPU } from './gpu'
 import { createSerial } from './serial'
+import { CardError } from './images'
 import { createTakeChecks } from './takeChecks'
 import type { TakeChecker } from './takeChecker'
 
@@ -31,6 +32,28 @@ function make(options: { hold?: Promise<void>; fail?: string; ready?: boolean } 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 
 describe('createTakeChecks', () => {
+  it('leaves a take unfailed when the card is lost, to be listed again', async () => {
+    let there = false
+    const checks = createTakeChecks({
+      checker: { ready: () => ({ ok: true }) },
+      queue: createSerial(),
+      look: async () => {
+        if (!there) throw new CardError('gone', 'lost')
+        return { frame: true as const }
+      },
+      load: async () => ({}),
+      save: async () => {},
+    })
+    checks.schedule('/p/l.json', 'a', 1, true)
+    checks.schedule('/p/l.json', 'a', 2, true)
+    await settle()
+    expect(checks.standing('/p/l.json', 'a', 1)).toBeNull()
+    expect(checks.standing('/p/l.json', 'a', 2)).toBeNull()
+    there = true
+    checks.schedule('/p/l.json', 'a', 1, false)
+    expect(checks.standing('/p/l.json', 'a', 1)).toBe('waiting')
+  })
+
   it('checks a take and saves what was found, leaving no standing', async () => {
     const { checks, asked, saved } = make()
     checks.schedule('/p/x.json', 'a', 1, true)
