@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'bun:test'
+import {
+  MakeMeshTakesBody,
+  meshFailure,
+  meshPrompt,
+  meshStatus,
+  meshTimeText,
+  partStates,
+  takeSecondsLeft,
+  type ChosenMeshState,
+  type MeshStanding,
+} from './meshTakes'
+
+const mesh: ChosenMeshState = {
+  n: 1,
+  here: true,
+  inGame: true,
+  fileExists: true,
+  changed: false,
+  anotherPicture: null,
+  madeFrom: 1,
+}
+const standing = (of: Partial<ChosenMeshState> | null, takes = true): MeshStanding => ({
+  chosen: { picture: { n: 1, here: true }, mesh: of && { ...mesh, ...of } },
+  takes,
+})
+
+describe('meshStatus', () => {
+  it('says the first thing that applies', () => {
+    const broken = standing({ fileExists: false, changed: true, anotherPicture: 2 })
+    expect(meshStatus(broken, { making: 2, failed: true })).toEqual({ kind: 'making', takes: 2 })
+    expect(meshStatus(broken)).toEqual({ kind: 'missing' })
+    expect(meshStatus(standing({ changed: true, anotherPicture: 2 }))).toEqual({ kind: 'changed' })
+    expect(meshStatus(standing({ anotherPicture: 2 }))).toEqual({ kind: 'another-picture' })
+    expect(meshStatus(standing({}), { making: 0, failed: true })).toEqual({ kind: 'in-game' })
+    expect(meshStatus(standing({ inGame: false }))).toEqual({ kind: 'mesh-chosen' })
+    expect(meshStatus(standing(null), { making: 0, failed: true })).toEqual({ kind: 'failed' })
+    expect(meshStatus(standing(null))).toEqual({ kind: 'picture-chosen' })
+    expect(meshStatus({ chosen: { picture: null, mesh: null }, takes: true })).toEqual({
+      kind: 'not-chosen',
+    })
+    expect(meshStatus({ chosen: { picture: null, mesh: null }, takes: false })).toEqual({
+      kind: 'none-yet',
+    })
+    expect(meshStatus({ chosen: null, takes: true })).toEqual({ kind: 'unknown' })
+  })
+})
+
+describe('the parts of a take', () => {
+  it('ticks the picture of a mesh from the start and marks the part running', () => {
+    const parts = partStates('mesh', new Set(['mesh', 'colour', 'solid']), 'clean')
+    expect(parts.map((p) => p.state)).toEqual(['done', 'done', 'done', 'now', 'todo'])
+  })
+
+  it('counts the time of the steps left, less the running one', () => {
+    const figure = () => 100
+    expect(takeSecondsLeft('picture', figure, new Set(), null, 0)).toBe(200)
+    expect(takeSecondsLeft('picture', figure, new Set(), 'concept', 40)).toBe(160)
+    expect(takeSecondsLeft('picture', figure, new Set(['concept']), 'cutout', 900)).toBe(5)
+  })
+})
+
+describe('the words', () => {
+  it('writes times as the pages do', () => {
+    expect(meshTimeText(80)).toBe('1 min 20 s')
+    expect(meshTimeText(240)).toBe('4 min')
+    expect(meshTimeText(42)).toBe('40 s')
+  })
+
+  it('says why a take could not be made', () => {
+    expect(meshFailure('mesh', 'solid', 'Blender closed before it was done.')).toBe(
+      'Cleaning it up stopped: Blender closed before it was done.',
+    )
+    expect(meshFailure('picture', 'concept', 'RuntimeError: [metal] Out of memory')).toBe(
+      'The picture model ran out of memory.',
+    )
+  })
+
+  it('frames the game’s words by kind', () => {
+    expect(meshPrompt('A guard.', 'humanoid')).toStartWith('A guard. The whole body')
+    expect(meshPrompt('A guard.', 'humanoid')).toContain('A-pose')
+  })
+})
+
+describe('MakeMeshTakesBody', () => {
+  it('allows ten pictures and four meshes at once', () => {
+    expect(MakeMeshTakesBody.safeParse({ stage: 'picture', count: 10 }).success).toBe(true)
+    expect(MakeMeshTakesBody.safeParse({ stage: 'mesh', count: 5 }).success).toBe(false)
+  })
+})

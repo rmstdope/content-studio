@@ -15,6 +15,13 @@ export const TIME_KEYS = [
   'klein-edit',
   'klein-like',
   'klein-layout',
+  'mesh-concept',
+  'mesh-cutout',
+  'mesh-mesh',
+  'mesh-colour',
+  'mesh-solid',
+  'mesh-clean',
+  'mesh-views',
 ] as const
 
 /** One of the things image takes are timed for. */
@@ -31,6 +38,14 @@ export const STARTING_SECONDS: Record<TimeKey, number> = {
   // difference was measured (docs/architecture.md §12, item 13).
   'klein-like': 25,
   'klein-layout': 20,
+  // The steps of a mesh job (as-hbbz): 20 s a picture and about 4 min a mesh on the development Mac.
+  'mesh-concept': 18,
+  'mesh-cutout': 2,
+  'mesh-mesh': 170,
+  'mesh-colour': 20,
+  'mesh-solid': 10,
+  'mesh-clean': 20,
+  'mesh-views': 20,
 }
 
 /** How many of a model's last finished takes its figure is the middle of. */
@@ -91,9 +106,12 @@ export function figuresOf(
   return Object.fromEntries(
     TIME_KEYS.map((key) => {
       const figure = figureOf(times, key, starting)
+      // A mesh step's guess does not go by the size of an image take.
       return [
         key,
-        figure.guess ? { ...figure, seconds: Math.round(figure.seconds * pixels) } : figure,
+        figure.guess && !key.startsWith('mesh-')
+          ? { ...figure, seconds: Math.round(figure.seconds * pixels) }
+          : figure,
       ]
     }),
   ) as Figures

@@ -74,6 +74,24 @@ export interface MeshRecord {
   manifest?: MeshManifestEntry
 }
 
+/** A file of one mesh that changes with its records: the game's GLB or the chosen picture. */
+export interface MeshFileChange {
+  /** The path in the project. */
+  path: string
+  /** What the file is to hold; null removes it. */
+  bytes: Uint8Array | null
+}
+
+/** Writes or removes the file, and answers how to put back what was there. */
+async function changeFile(root: string, { path, bytes }: MeshFileChange) {
+  const file = resolveInRoot(root, path)
+  const before = existsSync(file) ? await Bun.file(file).bytes() : null
+  const remove = () => rm(file, { force: true }).catch(refuseWrite(path))
+  if (bytes === null) await remove()
+  else await writeOrRefuse(root, path, bytes)
+  return before ? () => writeOrRefuse(root, path, before) : remove
+}
+
 /** `record` with `entry` at `id`, or without `id` when there is none. */
 function withEntry<T>(record: Record<string, T>, id: string, entry: T | undefined) {
   const { [id]: _was, ...rest } = record
@@ -82,9 +100,9 @@ function withEntry<T>(record: Record<string, T>, id: string, entry: T | undefine
 
 /**
  * Changes what the manifest and lock say of one mesh: in the project's turn, `change` is given
- * what they say now and answers what they are to say. The manifest is written first and the lock
- * last, and a lock that cannot be written puts the manifest back. Only a file whose entry changes
- * is written. Nothing is written while either cannot be read. A failure is answered, never thrown,
+ * what they say now and answers what they are to say. `file` is changed first, the manifest then
+ * and the lock last, and a write that fails puts back what was changed. Only a file whose entry
+ * changes is written. Nothing is written while either cannot be read. A failure is answered, never thrown,
  * with `gameChanged` when the manifest was changed and could not be put back.
  */
 export async function writeMeshRecords({
@@ -92,6 +110,7 @@ export async function writeMeshRecords({
   projectFile = root,
   meshes,
   id,
+  file: changing,
   change,
 }: {
   root: string
@@ -99,10 +118,11 @@ export async function writeMeshRecords({
   projectFile?: string
   meshes: MeshesConfig
   id: string
+  file?: MeshFileChange
   change: (was: MeshRecord) => MeshRecord
 }): Promise<CommitResult> {
   return choices().run(`mesh-choice\0${projectFile}`, async (): Promise<CommitResult> => {
-    let putBack: (() => Promise<void>) | undefined
+    const undo: (() => Promise<void>)[] = []
     try {
       const problems: Problem[] = []
       const records = await readMeshRecords(root, meshes, problems)
@@ -116,14 +136,17 @@ export async function writeMeshRecords({
       // Parsed before writing: a wrong entry is refused, and its fields come in the schema's order.
       const manifest = MeshManifestSchema.parse(withEntry(records.manifest, id, next.manifest))
       const lock = MeshLockSchema.parse(withEntry(records.lock, id, next.lock))
+      if (changing) undo.push(await changeFile(root, changing))
       if (differs(was.manifest, next.manifest)) {
         const file = resolveInRoot(root, meshes.manifest)
         // Only a manifest that is not there is none: one that cannot be read stops the change.
         const before = existsSync(file) ? await Bun.file(file).bytes() : null
         await writeOrRefuse(root, meshes.manifest, `${pythonJson(manifest)}\n`)
-        putBack = before
-          ? () => writeOrRefuse(root, meshes.manifest, before)
-          : () => rm(file, { force: true }).catch(refuseWrite(meshes.manifest))
+        undo.push(
+          before
+            ? () => writeOrRefuse(root, meshes.manifest, before)
+            : () => rm(file, { force: true }).catch(refuseWrite(meshes.manifest)),
+        )
       }
       if (differs(was.lock, next.lock)) {
         await writeOrRefuse(root, MESHES_LOCK_FILE, formatEntriesPerLine(lock))
@@ -131,7 +154,7 @@ export async function writeMeshRecords({
       return { ok: true }
     } catch (error) {
       try {
-        await putBack?.()
+        for (const back of undo.reverse()) await back()
       } catch (stuck) {
         console.error('putting the game’s files back failed', stuck)
         const sentence = (refusalSentence(error) ?? errorText(error)).replace(/\.$/, '')
