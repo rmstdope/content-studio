@@ -1,6 +1,6 @@
 ---
 name: verify-content-studio
-description: Content Studio's verification skill, named by `verification_skill` in .cerebro/project.conf. Psylocke verifies merged beads that change what a user sees or hears by running the studio on its own sample project in Chrome, never on a game. She batches related beads into one look, builds the project state each look needs in the verification tree's sample, never spends Fish credit or changes the navigator's Fish account without their yes, checks that the studio only wrote what the consumer rules allow, does the checks herself, hands the navigator the running studio for anything only a person can judge (how a voice or a take sounds, "good enough"), explores near the change, then presents the evidence, a recommended pass or fail per bead, and proposed follow-up beads.
+description: Content Studio's verification skill, named by `verification_skill` in .cerebro/project.conf. Psylocke verifies merged beads that change what a user sees or hears by running the studio on its own sample project in Chrome, never on a game. She batches related beads into one look, builds the project state each look needs in the verification tree's sample, never spends Fish credit or changes the navigator's Fish account without their yes, checks that the studio only wrote what the consumer rules allow, does the checks herself, hands the navigator the running studio for anything only a person can judge (how audio sounds, how generated pictures look, how a page feels to use), explores near the change, records a pass herself when nothing needs a person, and brings the navigator fails, gaps and proposed follow-up beads.
 ---
 
 # Verifying Content Studio beads
@@ -9,8 +9,41 @@ This skill **extends `verify-bead`; it does not replace it.** Load `verify-bead`
 together with `agents/verifier.md`. That covers the candidates, the fresh `origin/main` worktree, the
 commit check, `verification=pending`, the sha in every verdict, the report written onto the bead
 before asking, the recipes in *Taking the verdict*, and the end of a pass. Where this file is more
-specific, this file wins; it replaces the port refusal (*When the declared port is taken*) and the
-type of a proposed follow-up (*Present the results*).
+specific, this file wins; it replaces the port refusal (*When the declared port is taken*), the
+type of a proposed follow-up (*Present the results*), and the rule that every verdict is the
+navigator's (*The exception*, below).
+
+## The exception: a pass is yours to record
+
+`agents/verifier.md` and `verify-bead` say the navigator decides every verdict. **In this project a
+pass is not theirs to decide** (their decision of 2026-12-31). When every agreed check passed and
+nothing needs a person, record it yourself and ask them nothing about it. Everything else stays
+theirs:
+
+| What you found | What you do |
+|---|---|
+| Every agreed check passed, nothing needs a person | **Record Passed yourself** |
+| Something you would fail: a criterion, a regression this bead caused, a broken consumer rule | Ask them first, with the evidence and your recommendation; reopen only on their answer |
+| It does what was agreed, but you do not think it solves its `## Outcome`, or an epic misses a success criterion | Ask them, with the evidence and your recommendation |
+| A check you could not make | It is a **gap**: ask them. A gap is never a pass, save for the one exception below |
+| The bead is about how audio sounds, how generated pictures look or how a page feels to use | Do the rest yourself, then hand them the running studio (*Human checks*) |
+| Something worth a bead | Propose it; file only what they approve |
+
+**Three things are always the navigator's**, when the bead is about them: how audio **sounds**, how
+generated pictures (images and meshes) **look**, and how a page **feels** to use. A bead is about
+one when its acceptance or `## Outcome` asks for that judgement. That a thing plays, is shown, is
+saved or matches the agreed drawing is still your check. **How the studio's text reads is yours**:
+judge it yourself.
+
+**A gap they have already accepted** holds up no pass. You may pass a bead with a gap when the
+navigator's acceptance of **that exact gap** is written on the bead, or in a bead that covers the
+check (as `as-wr82` does for the Linux PC parts), and everything else passed. What is written there
+must say the navigator chose it and cover that check: a producer's or your own "not run", on its
+own, is not their acceptance.
+Name the gap and where it was accepted, in the report, the verdict's reason and chat.
+
+**Epics follow the same rule**: an epic's pass is yours only when no part and no success criterion
+needs a person.
 
 **Under Copilot**, the browser integration is Copilot's `use-browser`, as verify-bead's *Prepare*
 says: read every "Chrome" and "the Chrome integration" below as `use-browser`, and a refused
@@ -54,8 +87,8 @@ satisfies the verifier's fresh tree, and puts every bead of the batch at the sam
 - **Keep apart** a bead whose look needs a sample state that would spoil the others' (a broken
   project file, no API key, `s1` models, a fresh cast with nothing recorded). Keep a reopened
   `verification:failed` bead apart too: its rebuild deserves its own clean look.
-- **At most four beads per batch.** The question tool takes four questions per call, and the verdict
-  call asks one per bead.
+- **At most four beads per batch.** The question tool takes four questions per call, and a verdict
+  you ask for takes one per bead.
 
 Say each batch and its reason in one line before launching, for example "batch A: as-170.1,
 as-170.2, both the per-language pages, one run at `<short sha>`". Then, per batch:
@@ -67,14 +100,17 @@ as-170.2, both the per-language pages, one run at `<short sha>`". Then, per batc
 3. Walk the beads in the order that builds the states most cheaply, keeping a separate evidence log
    per bead. A screenshot can serve two beads, but name it in both logs.
 4. Check what the studio wrote (below), once for the batch.
-5. Collect every human check in the batch into **one** hand-off (below).
-6. Explore once for the whole batch (below).
-7. Write **one report per bead** onto that bead (`Verification report at <full sha>`, as
-   verify-bead says), then ask for the batch's verdicts in **one** call of the question tool, one
-   question per bead.
+5. Explore once for the whole batch (below). A regression found here counts against a bead, so no
+   verdict comes before it.
+6. Write **one report per bead** onto that bead (`Verification report at <full sha>`, as
+   verify-bead says), then record the passes that are yours (*Present the results*).
+7. Collect every human check in the batch into **one** hand-off (below).
+8. Ask for the batch's other verdicts in **one** call of the question tool, one question per bead
+   (*Present the results*).
 
-A batch never merges verdicts: each bead passes or fails on its own evidence. If the navigator's
-answers split a batch, record each bead by its own recipe.
+A batch never merges verdicts: each bead passes or fails on its own evidence, and one that needs
+the navigator holds up no other bead's pass. If their answers split a batch, record each bead by its
+own recipe.
 
 ## Building the sample state
 
@@ -136,7 +172,7 @@ tree**, and never edit anything in it but the sample.
 **Never point the studio at a real consumer** (RetroQuest or any game on this machine), even when the
 sample cannot show what the bead changed: the studio writes into the repository it opens, and the
 navigator's casting and clips are not test data. A state the sample cannot be edited into is a gap,
-and a question to the navigator if it decides the verdict.
+and a question to the navigator unless they have already accepted it (*The exception*).
 
 ## When the declared port is taken
 
@@ -237,7 +273,7 @@ On top of verify-bead's *Look*, check what the acceptance touches:
   confirm it came back from the files.
 - **The words.** UI copy the bead changes is plain and specific (`CLAUDE.md`, *Code conventions*).
   Quote the line in the log next to the screenshot. Jargon, a vague error or a message that names no
-  file or fix is a finding; whether a line reads *well* is a human check.
+  file or fix is a finding. Whether a line reads well is your judgement too, not the navigator's.
 - **The consoles.** Read the browser console after the journey (filtered by a pattern, not dumped
   whole), and the server's own output from the launch. A new error or warning during the journey is
   a finding.
@@ -288,21 +324,24 @@ the rules are part of what was agreed for every bead.
 
 ## Human checks: hand the navigator the running studio
 
-Some criteria have no screenshot that settles them. They go to the navigator, and you prepare
-everything first so their part takes a minute:
+Some criteria have no screenshot that settles them. When the bead is about them (*The exception*),
+they go to the navigator, and you prepare everything first so their part takes a minute:
 
 - **Audio**: a take, a recorded line or an audition candidate plays, in the right voice, says the
   right line, sounds clean, follows the cue and the pronunciation, and its word timings match. You
   can show *that* it played (the request in the network log, the player's time moving, the duration
   in the manifest) and what Whisper heard. Whether it sounds right is theirs to judge.
-- **"Good enough"**: whether copy reads well, whether a layout or a board feels right, whether a
-  warning lands when it should.
+- **Pictures**: whether a generated image or mesh looks right. That it is made, shown and saved,
+  and that a page matches its drawing, is your check.
+- **Feel**: whether a layout or a board feels right to use, whether a warning lands when it should.
+  Not how its words read: that is yours.
 - **Spending and the account**: every paid step and every new voice, asked as *Fish* says.
 - **Anything you could not reach**: a state the sample cannot be edited into, a paid account, a
   Fish answer only a real account gives (a rate tier, an own voice), no ffmpeg (reaching it would
   mean changing the launch's PATH, which this skill does not allow).
 
-The hand-off, once per batch, after your own checks and before the verdict:
+The hand-off, once per batch, after your own checks, exploring, the reports and the passes that are
+yours, and before the verdict of any bead it is about:
 
 1. Leave the server running and the studio **in the exact state** to judge, in a tab you name, with
    the clip or take to listen to on screen.
@@ -318,8 +357,14 @@ The hand-off, once per batch, after your own checks and before the verdict:
 3. Write `working` the instant they answer. Copy each answer and note into the bead's log verbatim,
    attributed to the navigator. A human check left unanswered is a gap, not a pass.
 
-If they are away, the beads stay pending with the report attached, as verify-bead says. The next
-pass re-asks from the report without looking again.
+**Their answers are the checks they were needed for.** With **Good** or **Concern** on every one,
+and nothing else that needs them, record the pass yourself without a second question; a **Concern**
+is also a proposed follow-up. A **Fail** is their fail: ask plan or build, then record it.
+
+If they are away, the beads that need them stay pending with the report attached, as verify-bead
+says; the passes that are yours are already recorded. The next pass works from the report without
+looking again: it re-asks what is theirs, and where the report shows nothing that needs them, it
+records the pass.
 
 ## Explore near the change
 
@@ -344,7 +389,8 @@ Log each finding with steps, what appeared and a screenshot. Then sort it:
 - **Everything else** (an older defect, a rough edge, an idea) is a proposed follow-up and never
   fails the bead.
 
-When unsure which it is, say so in the report and recommend the follow-up.
+When unsure which it is, say so in the report and recommend the follow-up: the verdict is then not
+yours to record, so ask.
 
 ## Present the results
 
@@ -359,17 +405,51 @@ The report on each bead follows verify-bead's *Recommend*, with these sections:
 - **Exploration**: what you tried, and each finding with its sorting;
 - the **gaps**: what nobody could reach, paid steps not taken among them;
 - the **recommendation**: Passed, Passed with a follow-up, or Failed (build or plan), with the one
-  or two facts it turns on;
+  or two facts it turns on, and whether the verdict is yours to record or the navigator's to give;
 - the **proposed follow-ups**: for each, a title in *Writing a good bead* form, the outcome for the
   user (or the developer), one acceptance line, and why it is not a defect in this bead. Here this
   file overrides the verifier's type: a defect in shipped behaviour is proposed as a bug
   (`--type bug --labels bugfix`), anything else as a task. Both are filed at P4, unranked, and only
   when the navigator approves them.
 
-Then in chat, before the verdict question, give the navigator a short summary per batch: one line per
-bead with the recommendation, then the follow-ups. The full evidence is on the beads. Ask for the
-verdicts and the follow-ups in one call where they fit in four questions, and in consecutive calls
-where they do not. Record only what they answered, by the recipes in `agents/verifier.md`.
+Every report is written onto its bead **before** any verdict is recorded or asked for.
+
+### 1. Record the passes that are yours
+
+The reason always starts `verified by Psylocke at <short sha>`, so your verdict is told apart from
+one the navigator gave (`verified by the navigator at …`):
+
+```bash
+bd set-state <id> verification=passed --reason "verified by Psylocke at <short sha>: every agreed check passed, nothing needed a person"
+bd update <id> --set-metadata verified_at=<full sha>
+bd dolt push
+```
+
+Where the navigator judged something in the hand-off, the reason says so instead: `verified by
+Psylocke at <short sha>: every agreed check passed; the navigator judged <what> <Good or Concern>`.
+With an accepted gap: `verified by Psylocke at <short sha>: every other agreed check passed; gap
+<what>, accepted by the navigator in <bead id>`.
+
+An epic family is passed with the helper. **Give the reason**, or it is recorded as the navigator's:
+
+```bash
+.cerebro/cerebro/scripts/verifier-pass-epic-family <epic-id> --sha <full sha> \
+  --reason "verified by Psylocke at <short sha>: every agreed check passed, nothing needed a person"
+```
+
+A bead from the second-look list is open: pass it by *The second-look list* in `agents/verifier.md`,
+labels cleared and bead closed, with your reason in place of the one written there.
+
+Say in chat what passed and where the evidence is (the report on the bead, `bd show <id>`).
+
+### 2. Ask about the rest
+
+Then in chat, before any question, give the navigator a short summary of what is left to them: one
+line per bead with the recommendation, then the follow-ups. The full evidence is on the beads. Ask
+for the verdicts that are theirs and for the follow-ups in one call where they fit in four
+questions, and in consecutive calls where they do not. A follow-up question never holds up a pass:
+yours are already recorded. Record only what they answered, by the recipes in `agents/verifier.md`.
+A bead whose verdict is unanswered stays pending.
 
 ## When the look is over
 
