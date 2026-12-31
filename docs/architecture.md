@@ -3093,16 +3093,20 @@ of its saved state, so a reload or Back returns to the same place, silent.
 The Meshes workspace makes the 3D meshes the game asks for, one step at a time: at each step the
 person chooses a take or tries again. What a person sees, its words and its states are agreed on
 epic as-hbbz and drawn in `docs/ui/as-hbbz-*.html` (journey: the pages; shared: words and states;
-compare: one take above the other; sketches: a tab for each step). This section is what the parts
-of that epic are built against. The exact formats join [docs/project-files.md](project-files.md)
-with the schemas that read them (as-hbbz.3).
+compare: one take above the other; sketches: a tab for each step). This section is what the parts of
+that epic are built against. The exact formats join [docs/project-files.md](project-files.md) with
+the schemas that read them (as-hbbz.3).
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
-words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is
-read only, written by `refresh.shared` (§5), and read entry by entry as the effects list is (§8.9).
-A `meshes` section of the project file names the list (`from.shared`), the folder chosen meshes are
-written to (`clips`, as the other media call theirs) and the `manifest`. No `{part}` or
-`{language}` in any of them.
+words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read
+only, written by `refresh.shared` (§5), and read entry by entry as the effects list is (§8.9). The
+words carry whatever the game wants of the look; there is no style of the studio's own for meshes.
+Words a person writes over the game's (part 3) are the studio's, in
+`content-studio/meshes/edits.json` with the game's words they were written over (`gameWas`), as the
+effects' descriptions are (§8.9); the **words in use** are those, else the game's. A `meshes`
+section of the project file names the list (`from.shared`), the folder chosen meshes are written to
+(`clips`, as the other media call theirs) and the `manifest`. No `{part}` or `{language}` in any of
+them.
 
 **Stages.** Each is a board of takes on the shared take engine (§4), and a later stage is made from
 a take chosen in the one before.
@@ -3113,18 +3117,21 @@ a take chosen in the one before.
 | Mesh    | the chosen picture, a seed, settings | mesh, colour, solid, clean, views | prop, creature: into the game; humanoid: opens Poses |
 | Poses   | the chosen mesh (humanoids only)     | rig, the pose views               | into the game                                        |
 
-- **Picture.** The studio puts the game's words in a fixed framing of its own by kind (the whole
+- **Picture.** The studio puts the words in use in a fixed framing of its own by kind (the whole
   subject from the front on plain white; a humanoid in an A-pose, hands empty). The concept is made
-  with FLUX.2 klein through mflux (§12 decision 8), and the cut-out makes the white transparent
-  with no model. The cut-out is what the mesh is made from: the mesh model's own background remover
-  is licensed for non-commercial use only and is never loaded.
-- **Mesh.** TRELLIS.2 through its Mac port shapes the mesh; colour carries the picture's colours
-  over to it; solid closes it; Blender cleans it (triangle budget by kind, colour baked, standing on
-  the ground, the list's height) and renders the four views. A prop takes about four minutes on the
-  development Mac, nearly all in the mesh step.
+  with FLUX.2 klein through mflux (§12 decision 8), and the cut-out makes the white transparent with
+  no model. The cut-out is what the mesh is made from: the mesh model's own background remover is
+  licensed for non-commercial use only and is never loaded.
+- **Mesh.** TRELLIS.2 through its Mac port shapes the mesh, reading the picture through DINOv3
+  (gated, under its own licence, which the lock records and Setup checks, as-hbbz.4); colour carries
+  the picture's colours over to it; solid closes it; Blender cleans it (triangle budget by kind,
+  colour baked, standing on the ground, the list's height) and renders the four views. A prop takes
+  about four minutes on the development Mac, nearly all in the mesh step.
 - **A mesh that does not match its picture** is refused by the colour step. That is a result, not a
-  failure: the job renders the views of the uncoloured mesh, and the take stays on the board as
-  "Does not match its picture", to be looked at or dropped, never chosen.
+  failure, and the step says which it is (its own exit code, not its message): a mesh that does not
+  line up, or one the picture shows too little of, is refused; anything else that stops it has
+  failed. For a refusal the job renders the views of the uncoloured mesh, and the take stays on the
+  board as "Does not match its picture", to be looked at or dropped, never chosen.
 - **Poses.** The skeleton is added to the chosen mesh and rendered in the pose views. It has no
   seed, so trying again means another mesh take. A creature gets no skeleton.
 
@@ -3138,19 +3145,24 @@ kills the one running and no model stays in memory between steps.
 
 - **One at a time.** Mesh jobs run one after another; the concept and mesh steps also hold the GPU
   queue (§8.8), so a take behind other work says "Waiting for another take to finish".
-- **Progress** is polled like every job (§9). A mesh is shown as three parts ticked off: "Shaping the
-  mesh" (mesh), "Colouring it" (colour), "Cleaning it up" (solid, clean, views). The time left comes
-  from how long each step has taken on this computer (`content-studio/cache/take-times.json`), with
-  built-in figures before there are any.
+- **Progress** is polled like every job (§9). A mesh take shows the five parts the journey draws:
+  "Picture cut out" (ticked from the start: the cut-out is the chosen picture), "Shaping the mesh"
+  (mesh), "Colouring it" (colour), "Cleaning it up" (solid, clean) and "Taking its views" (views).
+  The time left comes from how long each step has taken on this computer
+  (`content-studio/cache/take-times.json`), with built-in figures before there are any.
 - **Leaving the page** does not stop it: jobs are kept in memory as other takes are, surviving a
   `--dev` reload and not a restart.
 - **Cancel** removes the unfinished take and its files; takes already made stay. A step that fails
-  leaves "Could not be made" with its reason and Try again.
+  leaves "Could not be made" with its reason and Try again, which starts again at the step that
+  failed, with the same seed and the files already made, so a late failure does not shape the mesh
+  again.
 
 **Takes** are in `content-studio/cache/`: a board per mesh with its picture and mesh takes, and a
 folder per take holding every file its steps made, the generated mesh and the solid included. A
 later job can then start from a later step, so a changed height or detail (part 4) need not shape
-the mesh again, and part 6 can turn the take's GLB in 3D. Numbers are never reused.
+the mesh again, and part 6 can turn the take's GLB in 3D. Numbers are never reused. Drop removes the
+take and its folder; a chosen take cannot be dropped. A folder no board lists (a job the studio was
+stopped in) is removed at start.
 
 **What is kept in the game's repository.**
 
@@ -3159,16 +3171,23 @@ the mesh again, and part 6 can turn the take's GLB in 3D. Numbers are never reus
 - The chosen mesh: `<clips>/<id>.glb`, one file, the rigged one for a humanoid.
 - The manifest the game reads: `{ "<id>": { "file", "kind", "height" } }`.
 - The lock, `content-studio/meshes/lock.json`, one entry per mesh on a line in id order: `picture`
-  (the chosen picture: take, seed, words, kind, models and licences, checksum) and `mesh` (what is
-  in the game: take, seed, the picture's take and checksum, the words and kind of that picture, the
-  settings, models and licences, the checksums of the files written). It is the game's record of
-  where the mesh came from.
+  (the chosen picture: take, seed, words, kind, the whole prompt sent, models and licences,
+  checksum) and `mesh` (what is in the game: take, seed, the picture's take and checksum, the words
+  and kind of that picture, the height, the other settings, models and licences, the checksums of
+  the files written). It is the game's record of where the mesh came from.
 
 Choosing a mesh into the game writes the GLB through a hidden temporary file renamed in, then the
 manifest, the lock last, and a failed write puts back what was changed, as for sound effects
 (§8.10). Un-choose asks first and takes the manifest entry, the file and the lock's `mesh` out; the
-take stays. A humanoid's mesh chosen but not yet through Poses is noted on its board alone: what is
-in the game stays until a choice in Poses replaces it. A chosen take cannot be dropped.
+take stays.
+
+Choosing a picture writes its file the same way and then the lock's `picture`. Choosing another
+replaces both. Un-choosing it takes both out and keeps the take: the Mesh tab is dimmed again
+("Choose a picture first"), its takes are kept, and a mesh already in the game stays there, with no
+notice about the picture until one is chosen.
+
+A humanoid's mesh chosen but not yet through Poses is noted on its board alone: what is in the game
+stays until a choice in Poses replaces it.
 
 **The studio runs no game engine.** It writes the GLB and the manifest and nothing else. Importing
 the file, its import settings and a humanoid's bone map are the game's, done by the game's own
@@ -3178,8 +3197,10 @@ the studio's lock above.
 **What is compared** (the out-of-date notices, §4). Nothing is made again by itself.
 
 - A take's picture inputs are the words and the kind; a mesh's are its picture, the height, the kind
-  and the settings. A take made from other words, kind or height than the list asks for now says
-  "The game has changed this since the take was made."
+  and the settings. A take says "The game has changed this since the take was made." when the game's
+  words (`gameWas` for a take made from the person's own), kind or height are no longer what the
+  take was made with. The person's own rewording is not a change by the game. The agreed sentence
+  names no old and new value: an exception to §4's rule.
 - A mesh made from another picture than the chosen one says "Made from picture 2, not the chosen
   picture 3."
 - Either way the mesh stays in the game until another is chosen. Neither a new model nor a new
