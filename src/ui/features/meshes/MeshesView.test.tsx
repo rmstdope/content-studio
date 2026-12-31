@@ -169,6 +169,7 @@ describe('the Meshes list', () => {
     await view.settle()
     const pills = [...view.container.querySelectorAll('.mesh-table td:last-child > .chip')]
     expect(pills).toHaveLength(2)
+    expect(pills.map((pill) => pill.textContent)).toContain('Making 2 takes')
     for (const pill of pills) {
       expect(valuesInEveryWindow(pill, 'white-space')).toContainEqual(
         expect.stringMatching(/: nowrap$/),
