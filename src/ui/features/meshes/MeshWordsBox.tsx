@@ -82,7 +82,8 @@ export function useWordsDraft(id: string, words: MeshWords): WordsDraft {
     useGames: () => {
       setText(words.game)
       typed.current = words.game
-      void write(words.game)
+      // Nothing is the game's words, also when they have changed since the page read them.
+      void write('')
     },
     keepMine: () => void send({ keep: true }),
     failure,

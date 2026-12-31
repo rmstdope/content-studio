@@ -657,6 +657,15 @@ describe('takes made from a take', () => {
     }
     expect(changedOutside).toBe(0)
     expect(changedInside).toBeGreaterThan(0)
+    // The change fades in from the mark's side, with no hard line: along the middle row, where
+    // the source is one colour beside the mark's right side.
+    const row = Math.floor(height / 2) * width * 4
+    const moved = (x: number) => made.data[row + x * 4]! - source.data[row + x * 4]!
+    const side = (width * 3) / 4 - 1
+    const inner = side - 10
+    expect(moved(inner)).not.toBe(0)
+    expect(Math.abs(moved(side))).toBeGreaterThan(0)
+    expect(Math.abs(moved(side))).toBeLessThan(Math.abs(moved(inner)) / 3)
   })
 
   it('says when the marked part was left as it was', async () => {

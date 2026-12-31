@@ -4,6 +4,7 @@ import {
   meshHeight,
   type FailedMeshTake,
   type MeshPageView,
+  type MeshStageView,
   type MeshTakeStage,
   type MeshTakeView,
 } from '../../../core/meshTakes'
@@ -49,6 +50,26 @@ interface Changing {
   /** The take being changed is shown in place of the one looked at. */
   before: boolean
   draft: ChangeDraft
+}
+
+/** What to say aloud of the takes that have been finished, or not made, since the page was drawn. */
+function useNews(stage: MeshTakeStage, made: MeshStageView): string {
+  const takes = made.takes.map((take) => take.n)
+  const failed = made.failed.map((take) => take.n)
+  const key = `${stage}:${takes.join()}:${failed.join()}`
+  const seen = useRef({ stage, takes, failed })
+  const [news, setNews] = useState('')
+  useEffect(() => {
+    const was = seen.current
+    seen.current = { stage, takes, failed }
+    if (was.stage !== stage) return setNews('')
+    const said = [
+      ...takes.filter((n) => !was.takes.includes(n)).map((n) => `Take ${n} is ready.`),
+      ...failed.filter((n) => !was.failed.includes(n)).map((n) => `Take ${n} could not be made.`),
+    ]
+    if (said.length) setNews(said.join(' '))
+  }, [key])
+  return news
 }
 
 /** How close and how many of "More like this", and how many of a change. */
@@ -113,6 +134,7 @@ export function StageTab({
   const [failure, setFailure] = useState<{ n: number; message: string } | null>(null)
   const [full, setFull] = useState<FullScreenAt | null>(null)
   const [focus, setFocus] = useState<FocusOn | null>(null)
+  const news = useNews(stage, made)
   const root = useRef<HTMLDivElement>(null)
   const action = useMeshAction(id)
   const marking = useMeshAction(id)
@@ -162,11 +184,11 @@ export function StageTab({
     setSaid(null)
   }
   /** A step whose refusal is said above the takes. */
-  const ask = (step: MeshStep) => {
+  const ask = (step: MeshStep, done?: () => void) => {
     clear()
     action.mutate(step, {
       onSuccess: (result) => {
-        if (result.ok) return
+        if (result.ok) return done?.()
         setRefusal(
           'message' in result
             ? result.message
@@ -235,16 +257,24 @@ export function StageTab({
     const index = numbers.indexOf(n)
     const next = numbers[index - 1] ?? numbers[index + 1] ?? null
     ask({ do: 'drop', stage, n })
+    if (like === n) setLike(null)
+    let to = next
     if (changing) {
-      if (next === null) setChanging(null)
-      else {
-        // With the picture being changed gone, the one looked at next is changed.
-        const source = n === changing.source ? next : changing.source
-        setChanging({ ...changing, source, looked: next, before: false })
+      // With the picture being changed gone, the one looked at next is changed: the nearest
+      // that was made, as there is nothing to change in one that could not be.
+      let source: number | null = changing.source
+      if (n === changing.source) {
+        const made = (m: number) => m !== n && shown.includes(m)
+        source = numbers.slice(0, index).findLast(made) ?? numbers.slice(index).find(made) ?? null
+        to = source
       }
+      if (to === null || source === null) {
+        setChanging(null)
+        to = next
+      } else setChanging({ ...changing, source, looked: to, before: false })
     }
-    setLooked(next)
-    if (next !== null) setFocus({ on: 'take', n: next })
+    setLooked(to)
+    if (to !== null) setFocus({ on: 'take', n: to })
   }
 
   const shown = items.filter((item) => item.take).map((item) => item.n)
@@ -259,7 +289,8 @@ export function StageTab({
   }
   const closeLike = () => {
     if (like === null) return
-    setFocus({ on: 'like', n: like })
+    // Its button is on the page only under its own picture; else its place in the row.
+    setFocus({ on: like === current?.n || like === rowN ? 'like' : 'take', n: like })
     setLike(null)
   }
   const openChange = (n: number) => {
@@ -284,7 +315,7 @@ export function StageTab({
   const changeInstead = (n: number) => {
     if (!changing) return
     keepChangeDraft(id, n, changing.draft)
-    setChanging({ ...changing, source: n })
+    setChanging({ ...changing, source: n, before: false })
     setFocus({ on: 'box' })
     requestAnimationFrame(() => box.current?.select())
   }
@@ -294,11 +325,14 @@ export function StageTab({
     }
   }
 
-  /** Saves the words in the box, then asks for takes; nothing is made if the saving failed. */
+  /**
+   * Saves the words in the box, then asks for takes; nothing is made if the saving failed. A
+   * change keeps the words of its picture, so it saves none.
+   */
   const make = async (step: MeshStep) => {
-    if (stage === 'picture' && !(await words.save())) return
-    ask(step)
-    setFocus({ on: 'band' })
+    const boxed = stage === 'picture' && !(step.do === 'make' && step.change)
+    if (boxed && !(await words.save())) return
+    ask(step, () => setFocus({ on: 'band' }))
   }
 
   useEffect(() => {
@@ -313,7 +347,8 @@ export function StageTab({
       }
       if (typing(event.target)) return
       const before = Boolean(changing?.before)
-      const at = current?.n ?? (changing ? null : rowN)
+      // The take on screen: the one being changed while it shows in place of the one looked at.
+      const at = before ? changing!.source : (current?.n ?? (changing ? null : rowN))
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
       if (key === 'ArrowLeft' || key === 'ArrowRight') {
         if (!numbers.length) return
@@ -735,6 +770,9 @@ export function StageTab({
     <div ref={root}>
       {notice && <p className="mesh-notice mesh-notice-warn">{notice}</p>}
       <p className="sr-only" role="status">
+        {news}
+      </p>
+      <p className="sr-only" role="status">
         {said !== null && !humanoid ? `Take ${said} is in the game.` : ''}
       </p>
       {said !== null && !notice && !humanoid && (
@@ -799,7 +837,7 @@ export function StageTab({
           {changing ? (
             <ChangePanel
               source={changing.source}
-              looked={changing.looked}
+              looked={shown.includes(changing.looked) ? changing.looked : null}
               draft={changing.draft}
               onDraft={keepDraft}
               count={steer.change}
@@ -895,7 +933,8 @@ export function StageTab({
           from={full}
           onClose={(last) => {
             setFull(null)
-            look(last)
+            // Closed on the picture being changed, shown before the one looked at: both stay.
+            if (!(changing?.before && last === changing.source)) look(last)
             setFocus({ on: 'take', n: last })
           }}
         />

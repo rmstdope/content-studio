@@ -565,7 +565,8 @@ describe('the words', () => {
     expect(view.text()).toContain('changed here · use the game’s')
     expect(view.text()).toContain('Made from "An oak chest"')
     await view.press('use the game’s')
-    expect(view.posts.at(-1)!.body).toEqual({ words: 'An oak chest' })
+    // Empty words are the game's, whatever its words are by now.
+    expect(view.posts.at(-1)!.body).toEqual({ words: '' })
     expect(box('What the mesh is').value).toBe('An oak chest')
   })
 
@@ -632,6 +633,17 @@ describe('More like this', () => {
     await view.settle()
     expect(view.button('More like this…').getAttribute('aria-disabled')).toBe('true')
     expect(view.text()).toContain('nothing can be made from it')
+  })
+})
+
+describe('More like this, when its take goes', () => {
+  it('closes the panel when the take is dropped', async () => {
+    const view = shown(page({ picture: stage([1, 2]) }))
+    await view.settle()
+    await view.press('More like this…')
+    await view.key('d')
+    expect(view.text()).not.toContain('More like take')
+    expect(view.text()).toContain('Make pictures')
   })
 })
 
@@ -707,6 +719,74 @@ describe('Change part of it', () => {
     await view.key('s')
     await view.press('Change take 1 instead')
     expect(view.text()).toContain('Changing take 1')
+  })
+
+  const failedTake = (n: number) => ({
+    n,
+    reason: 'It failed.',
+    part: 'Drawing the picture',
+    parts: [],
+  })
+  const look = (view: { container: HTMLElement }, n: number) =>
+    act(() => view.container.querySelector<HTMLElement>(`[data-take="${n}"]`)!.click())
+
+  it('shows the take again when it is made the one to change while Before shows', async () => {
+    const view = await change()
+    look(view, 1)
+    await view.key('s')
+    await view.press('Change take 1 instead')
+    expect(view.text()).toContain('Looking at · Take 1')
+    expect(view.text()).not.toContain('Before ·')
+    expect(view.button('Drop D').getAttribute('aria-disabled')).not.toBe('true')
+  })
+
+  it('never changes a take that could not be made', async () => {
+    const view = await change({ picture: stage([1, 3], { failed: [failedTake(2)] }) })
+    look(view, 2)
+    expect(view.text()).not.toContain('Change take 2 instead')
+    look(view, 3)
+    await view.press('Drop D')
+    expect(view.text()).toContain('Changing take 1')
+  })
+
+  it('closes when the only picture that was made is dropped', async () => {
+    const view = shown(page({ picture: stage([1], { failed: [failedTake(2)] }) }))
+    await view.settle()
+    look(view, 1)
+    await view.press('Change part of it…')
+    await view.press('Drop D')
+    expect(view.text()).not.toContain('Changing take')
+  })
+
+  it('saves no words for a change, which keeps the words of its picture', async () => {
+    const view = shown(page({ picture: stage([1, 2]) }))
+    await view.settle()
+    type(view.container.querySelector<HTMLTextAreaElement>('.mesh-words')!, 'A pine chest')
+    await view.press('Change part of it…')
+    type(changeBox(), 'A red lid')
+    await view.press('Make 4 takes')
+    expect(view.posts.map((p) => p.url)).toEqual(['/api/meshes/oak-chest/make'])
+  })
+
+  it('opens the picture on screen full screen while Before shows', async () => {
+    const view = await change()
+    look(view, 1)
+    await view.key('s')
+    await view.key('f')
+    expect(document.querySelector('[role="dialog"]')!.innerHTML).toContain('picture/2')
+  })
+
+  it('announces a take that is finished or could not be made', async () => {
+    let now = page({ picture: stage([1]) })
+    const view = render(onMesh(), { '/api/meshes/oak-chest': () => now })
+    await view.settle()
+    const said = () =>
+      [...document.querySelectorAll('[role="status"]')].map((e) => e.textContent).join(' ')
+    expect(said()).not.toContain('ready')
+    now = page({ picture: stage([1, 2], { failed: [failedTake(3)] }) })
+    await view.press('Make 4 more takes')
+    expect(said()).toContain('Take 2 is ready.')
+    expect(said()).toContain('Take 3 could not be made.')
   })
 
   it('says where a changed take came from, and when nothing changed', async () => {

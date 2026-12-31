@@ -31,12 +31,29 @@ function pixelsOf(mark: MeshMark, size: { width: number; height: number }): Patc
   return { x: h.at, y: v.at, width: h.length, height: v.length }
 }
 
-/** The patch with everything outside the mark transparent. */
+/** The most pixels a change fades in over, from a side of its mark. */
+const MARK_FADE = 8
+
+/**
+ * The patch with everything outside the mark transparent, fading in from the mark's sides so that
+ * no straight line shows there; a side on the picture's edge has nothing to fade into.
+ */
 function keepInside(patch: Pixels, { x, y, width, height }: PatchArea): Pixels {
+  const fade = Math.min(MARK_FADE, Math.floor(Math.min(width, height) / 4))
+  const ramp = (from: number, at: number, long: number, whole: number) => {
+    const near = from > 0 ? at : fade
+    const far = from + long < whole ? long - 1 - at : fade
+    return Math.min(1, (Math.min(near, far) + 1) / (fade + 1))
+  }
   const data = new Uint8Array(patch.data.length)
-  for (let row = y; row < y + height; row++) {
-    const from = (row * patch.width + x) * 4
-    data.set(patch.data.subarray(from, from + width * 4), from)
+  for (let row = 0; row < height; row++) {
+    const start = ((y + row) * patch.width + x) * 4
+    data.set(patch.data.subarray(start, start + width * 4), start)
+    const down = ramp(y, row, height, patch.height)
+    for (let column = 0; column < width; column++) {
+      const alpha = start + column * 4 + 3
+      data[alpha] = Math.round(data[alpha]! * down * ramp(x, column, width, patch.width))
+    }
   }
   return { width: patch.width, height: patch.height, data }
 }
