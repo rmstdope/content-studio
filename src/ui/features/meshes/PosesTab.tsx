@@ -295,7 +295,7 @@ export function PosesTab({
     return (
       <div className="mesh-box">
         <div className="mesh-cap">
-          <span className="mesh-buttons">
+          <span className="mesh-buttons mesh-poses-bar">
             {both ? (
               <Choices
                 label="Which mesh"

@@ -902,15 +902,17 @@ export function StageTab({
     <div ref={root} className="mesh-stage">
       {notice && (
         <p className="mesh-notice mesh-notice-warn">
-          {notice}
-          {waiting && (
-            <>
-              {' '}
-              <a href={routeHref({ view: 'meshes', page: 'mesh', mesh: id, tab: 'poses' })}>
-                Check its poses
-              </a>
-            </>
-          )}
+          <span>
+            {notice}
+            {waiting && (
+              <>
+                {' '}
+                <a href={routeHref({ view: 'meshes', page: 'mesh', mesh: id, tab: 'poses' })}>
+                  Check its poses
+                </a>
+              </>
+            )}
+          </span>
         </p>
       )}
       <p className="sr-only" role="status">

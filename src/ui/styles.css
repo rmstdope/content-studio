@@ -9529,6 +9529,15 @@ button.cue-chip[aria-expanded='true'] {
   border-radius: 8px;
 }
 
+.mesh-poses-bar {
+  align-items: center;
+  gap: 12px;
+}
+
+.mesh-side .mesh-view {
+  max-width: 110px;
+}
+
 .mesh-full .mesh-pose {
   width: min(90vw, 80vh);
 }
@@ -9587,6 +9596,10 @@ button.cue-chip[aria-expanded='true'] {
   }
 
   .mesh-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mesh-poses {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
