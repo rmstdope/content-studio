@@ -1,0 +1,293 @@
+import { existsSync } from 'node:fs'
+import { copyFile, mkdir, rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { errorText } from '../core/failure'
+import type { MeshEntry } from '../core/meshes'
+import { freeGpu, GPU, gpuQueue } from './gpu'
+import { WORKERS_DIR } from './lineWorker'
+import type { Serial } from './serial'
+import { killGroup, stopWithStudio } from './stopWithStudio'
+
+/** The mesh pipeline's program (§8.15), which runs one step at a time for the studio. */
+export const MESH_PROGRAM = join(WORKERS_DIR, 'mesh/make_mesh.py')
+
+/** The stages a mesh is made in, each from a take chosen in the one before. */
+export type MeshStage = 'picture' | 'mesh' | 'poses'
+
+/** A step of a mesh job. */
+export type MeshStep =
+  'concept' | 'cutout' | 'mesh' | 'colour' | 'solid' | 'clean' | 'views' | 'rig'
+
+/** A file a mesh job makes. */
+export type MeshFile =
+  | 'concept'
+  | 'cutout'
+  | 'mesh'
+  | 'coloured'
+  | 'solid'
+  | 'clean'
+  | 'meshViews'
+  | 'views'
+  | 'rigged'
+  | 'poseViews'
+
+/** The files of a job that are on disk, as whole paths. */
+export type MeshFiles = Partial<Record<MeshFile, string>>
+
+/** The steps of each stage, in order. */
+export const STAGE_STEPS: Record<MeshStage, readonly MeshStep[]> = {
+  picture: ['concept', 'cutout'],
+  mesh: ['mesh', 'colour', 'solid', 'clean', 'views'],
+  poses: ['rig'],
+}
+
+/** The files each step leaves, named from the take's folder; the program writes them in `work/`. */
+export const STEP_FILES: Record<MeshStep, MeshFiles> = {
+  concept: { concept: 'work/concept.png' },
+  cutout: { cutout: 'work/cutout.png' },
+  mesh: { mesh: 'work/mesh.glb' },
+  colour: { coloured: 'work/coloured.glb' },
+  solid: { solid: 'work/solid.ply' },
+  clean: { clean: 'work/clean.glb' },
+  views: { meshViews: 'work/sheet_mesh.png', views: 'work/sheet_clean.png' },
+  rig: { rigged: 'work/rigged.glb', poseViews: 'work/sheet_poses.png' },
+}
+
+/** The steps that run a model, which wait their turn on the GPU queue. */
+const GPU_STEPS: ReadonlySet<MeshStep> = new Set<MeshStep>(['concept', 'mesh'])
+
+/** The status the program ends with when the colour step refuses the mesh. */
+export const REFUSED_STATUS = 3
+
+/** The key mesh jobs queue under: one runs at a time. */
+const MESH_JOBS = 'mesh-job'
+
+/** What one stage of a mesh is made from. */
+export type MeshRequest = {
+  id: string
+  kind: MeshEntry['kind']
+  /** How tall the mesh stands, in metres. */
+  height: number
+  /** The take's own folder, which holds every file its steps make. */
+  folder: string
+  /** The step to start again at, using the files the earlier steps left; absent: the first. */
+  from?: MeshStep
+} & (
+  | { stage: 'picture'; prompt: string; seed: number }
+  /** `picture` is the chosen picture's cut-out. */
+  | { stage: 'mesh'; picture: string; seed: number }
+  /** `mesh` is the chosen mesh's cleaned GLB. A skeleton has no seed. */
+  | { stage: 'poses'; mesh: string }
+)
+
+/** A step that has begun or ended; a job with none begun is waiting its turn. */
+export type MeshProgress =
+  { step: MeshStep; state: 'started' } | { step: MeshStep; state: 'done'; seconds: number }
+
+/** How a mesh job ended. */
+export type MeshResult =
+  | { status: 'done'; files: MeshFiles }
+  /** The mesh does not match its picture: a result, not a failure. */
+  | { status: 'refused'; reason: string; files: MeshFiles }
+  | { status: 'failed'; step: MeshStep; reason: string; files: MeshFiles }
+  | { status: 'cancelled' }
+
+/** Makes the stages of meshes. Behind an interface, so tests use a fake. */
+export interface MeshJobs {
+  /**
+   * Makes a stage, after the jobs asked for before it, telling `onProgress` of each step.
+   * Aborting `signal` ends the step running, or the wait, and answers `cancelled`; the folder is
+   * the caller's to remove.
+   */
+  run(
+    request: MeshRequest,
+    options?: { signal?: AbortSignal; onProgress?: (progress: MeshProgress) => void },
+  ): Promise<MeshResult>
+}
+
+/** One run of one step; `uncoloured-views` renders what there is of a refused mesh. */
+export interface MeshStepRun {
+  step: MeshStep | 'uncoloured-views'
+  request: MeshRequest
+}
+
+/** Runs a step to its end, giving its status and, when it is not 0, why. */
+export type MeshStepRunner = (
+  run: MeshStepRun,
+  signal?: AbortSignal,
+) => Promise<{ status: number; said: string }>
+
+/**
+ * Runs each step as one process of the mesh pipeline's program, in its own process group: a
+ * cancel or a step past `timeoutMs` kills the group, what the step started included, and no model
+ * stays in memory between steps. `command` replaces the program (tests).
+ */
+export function pythonStepRunner({
+  command = ['python3', MESH_PROGRAM],
+  timeoutMs = 60 * 60_000,
+}: { command?: string[]; timeoutMs?: number } = {}): MeshStepRunner {
+  return async ({ step, request }, signal) => {
+    // Each value is joined to its name: words that begin with a dash are not read as an option.
+    const given = {
+      id: request.id,
+      text: request.stage === 'picture' ? request.prompt : '',
+      seed: request.stage === 'poses' ? 0 : request.seed,
+      kind: request.kind,
+      height: request.height,
+      folder: request.folder,
+      only: step,
+    }
+    const { proc, forget } = stopWithStudio(() =>
+      Bun.spawn([...command, ...Object.entries(given).map(([k, v]) => `--${k}=${v}`)], {
+        cwd: WORKERS_DIR,
+        stdin: 'ignore',
+        // What a step says is in its errors: the program ends them with why it stopped.
+        stdout: 'ignore',
+        stderr: 'pipe',
+        detached: true,
+      }),
+    )
+    let tooLong = false
+    const stop = () => killGroup(proc.pid)
+    const limit = setTimeout(() => {
+      tooLong = true
+      stop()
+    }, timeoutMs)
+    signal?.addEventListener('abort', stop, { once: true })
+    if (signal?.aborted) stop()
+    try {
+      const [status, said] = await Promise.all([proc.exited, new Response(proc.stderr).text()])
+      if (tooLong) {
+        return { status: 1, said: `It took longer than ${timeoutMs / 1000} s; it was stopped.` }
+      }
+      // The program says why on its last line; anything before it is noise.
+      const why = said.trim().split('\n').at(-1)
+      return { status, said: why || `It stopped with status ${status}.` }
+    } finally {
+      clearTimeout(limit)
+      signal?.removeEventListener('abort', stop)
+      forget()
+    }
+  }
+}
+
+/**
+ * Runs `job` in its turn in `queue`; null when `signal` is aborted before the turn comes, at once
+ * and without running it.
+ */
+function inTurn<T>(
+  queue: Serial,
+  key: string,
+  signal: AbortSignal | undefined,
+  job: () => Promise<T>,
+): Promise<T | null> {
+  if (signal?.aborted) return Promise.resolve(null)
+  return new Promise((resolve, reject) => {
+    let begun = false
+    const leave = () => {
+      if (!begun) resolve(null)
+    }
+    signal?.addEventListener('abort', leave, { once: true })
+    queue
+      .run(key, async () => {
+        if (signal?.aborted) return null
+        begun = true
+        return job()
+      })
+      .then(resolve, reject)
+      .finally(() => signal?.removeEventListener('abort', leave))
+  })
+}
+
+/** The files of `steps` that are in the folder. */
+function filesOf(folder: string, steps: readonly MeshStep[]): MeshFiles {
+  const named = steps.flatMap((step) => Object.entries(STEP_FILES[step]))
+  return Object.fromEntries(
+    named.map(([file, path]) => [file, join(folder, path)]).filter(([, path]) => existsSync(path!)),
+  )
+}
+
+/** Puts in the take's folder what the stage is made from. */
+async function prepare(request: MeshRequest): Promise<void> {
+  await mkdir(join(request.folder, 'work'), { recursive: true })
+  const [source, step] =
+    request.stage === 'mesh'
+      ? [request.picture, 'cutout' as const]
+      : request.stage === 'poses'
+        ? [request.mesh, 'clean' as const]
+        : [null, null]
+  if (source === null) return
+  const target = join(request.folder, Object.values(STEP_FILES[step])[0]!)
+  if (source !== target) await copyFile(source, target)
+}
+
+/**
+ * The studio's mesh jobs: one after another, the steps that run a model also in their turn on the
+ * GPU `queue`, with the workers that hold its memory closed first (`free`). `runStep` runs a step;
+ * the mesh pipeline's program unless a test or a stand-in gives its own.
+ */
+export function createMeshJobs({
+  runStep = pythonStepRunner(),
+  queue = gpuQueue(),
+  free = freeGpu,
+}: {
+  runStep?: MeshStepRunner
+  queue?: Serial
+  free?: () => void | Promise<void>
+} = {}): MeshJobs {
+  return {
+    async run(request, { signal, onProgress } = {}) {
+      const all = STAGE_STEPS[request.stage]
+      const start = request.from === undefined ? 0 : all.indexOf(request.from)
+      if (start < 0) throw new Error(`The ${request.stage} stage has no step ${request.from}.`)
+      const cancelled: MeshResult = { status: 'cancelled' }
+
+      async function make(): Promise<MeshResult> {
+        let step = all[start]!
+        const failed = (reason: string): MeshResult => ({
+          status: 'failed',
+          step,
+          reason,
+          files: filesOf(request.folder, all),
+        })
+        try {
+          await prepare(request)
+          // What the steps to run left before goes first, so no file of an earlier try stays.
+          for (const later of all.slice(start)) {
+            for (const path of Object.values(STEP_FILES[later])) {
+              await rm(join(request.folder, path), { force: true })
+            }
+          }
+          for (step of all.slice(start)) {
+            const one = async () => {
+              onProgress?.({ step, state: 'started' })
+              const began = performance.now()
+              const ran = await runStep({ step, request }, signal)
+              return { ...ran, seconds: (performance.now() - began) / 1000 }
+            }
+            const ran = GPU_STEPS.has(step)
+              ? await inTurn(queue, GPU, signal, async () => {
+                  await free()
+                  return signal?.aborted ? null : one()
+                })
+              : await one()
+            if (!ran || signal?.aborted) return cancelled
+            if (step === 'colour' && ran.status === REFUSED_STATUS) {
+              // Views that cannot be rendered leave it refused all the same.
+              await runStep({ step: 'uncoloured-views', request }, signal)
+              if (signal?.aborted) return cancelled
+              return { status: 'refused', reason: ran.said, files: filesOf(request.folder, all) }
+            }
+            if (ran.status !== 0) return failed(ran.said)
+            onProgress?.({ step, state: 'done', seconds: ran.seconds })
+          }
+          return { status: 'done', files: filesOf(request.folder, all) }
+        } catch (error) {
+          return signal?.aborted ? cancelled : failed(errorText(error))
+        }
+      }
+
+      return (await inTurn(queue, MESH_JOBS, signal, make)) ?? cancelled
+    },
+  }
+}

@@ -1,5 +1,7 @@
 """Tests of the batch command's planning. Run with: python3 -m unittest discover -s worker/mesh"""
 
+import contextlib
+import io
 import json
 import pathlib
 import tempfile
@@ -33,14 +35,14 @@ class Planning(unittest.TestCase):
         found = names(make_mesh.steps(job(), TRELLIS))
         self.assertEqual(
             found,
-            ["concept", "cutout", "mesh", "colour", "solid", "clean", "sheets"],
+            ["concept", "cutout", "mesh", "colour", "solid", "clean", "views"],
         )
 
     def test_a_humanoid_is_also_rigged(self) -> None:
         found = names(make_mesh.steps(job(kind="humanoid"), TRELLIS))
         self.assertEqual(
             found,
-            ["concept", "cutout", "mesh", "colour", "solid", "clean", "sheets", "rig"],
+            ["concept", "cutout", "mesh", "colour", "solid", "clean", "views", "rig"],
         )
 
     def test_the_seed_and_the_words_reach_the_image_model(self) -> None:
@@ -73,14 +75,14 @@ class Planning(unittest.TestCase):
             self.assertIn(library, colour)
         self.assertIn(work + "coloured.glb", plan["clean"].commands[0])
         self.assertNotIn(work + "mesh.glb", plan["clean"].commands[0])
-        self.assertIn(work + "coloured.glb", plan["sheets"].commands[0])
+        self.assertIn(work + "coloured.glb", plan["views"].commands[0])
 
     def test_a_mesh_cleaned_at_another_texture_size_is_cleaned_again(self) -> None:
         order = [step.name for step in make_mesh.steps(job(), TRELLIS)]
         before = job().asked()
-        self.assertEqual(make_mesh.changed_since(before, job(), "sheets", order), [])
+        self.assertEqual(make_mesh.changed_since(before, job(), "views", order), [])
         before.pop("texture")
-        self.assertEqual(make_mesh.changed_since(before, job(), "sheets", order), ["texture"])
+        self.assertEqual(make_mesh.changed_since(before, job(), "views", order), ["texture"])
         self.assertEqual(make_mesh.changed_since(before, job(), "clean", order), [])
 
     def test_a_kind_has_its_own_triangle_count_unless_one_is_given(self) -> None:
@@ -96,7 +98,7 @@ class Planning(unittest.TestCase):
 
     def test_starting_from_a_later_step_leaves_the_earlier_ones_out(self) -> None:
         found = names(make_mesh.steps(job(), TRELLIS, start="solid"))
-        self.assertEqual(found, ["solid", "clean", "sheets"])
+        self.assertEqual(found, ["solid", "clean", "views"])
 
     def test_the_folder_is_any_folder_and_is_made_absolute(self) -> None:
         found = job(folder="takes/chest/").folder
@@ -246,12 +248,12 @@ class Running(unittest.TestCase):
 
     def test_a_run_that_fails_leaves_the_earlier_files_until_a_later_start_finishes(self) -> None:
         self.make(self.job())
-        self.fail_at = "sheets"
+        self.fail_at = "views"
         with self.assertRaises(SystemExit):
             self.make(self.job(seed=32))
         self.assertEqual((self.folder / "clean.glb").read_text(), "clean 31")
         self.fail_at = ""
-        self.make(self.job(seed=32), start="sheets")
+        self.make(self.job(seed=32), start="views")
         self.assertEqual((self.folder / "clean.glb").read_text(), "clean 32")
 
     def test_a_run_removes_what_another_kind_left(self) -> None:
@@ -322,7 +324,7 @@ class Running(unittest.TestCase):
         self.assertEqual(self.ran[0], "clean")
         self.assertEqual(json.loads((self.folder / "work/job.json").read_text())["height"], 1.2)
         with self.assertRaises(SystemExit):
-            self.make(self.job(height=2.0), start="sheets")
+            self.make(self.job(height=2.0), start="views")
 
     def test_a_later_start_needs_an_earlier_run(self) -> None:
         with self.assertRaises(SystemExit) as stopped:
@@ -332,6 +334,67 @@ class Running(unittest.TestCase):
     def test_a_program_that_is_not_installed_is_named(self) -> None:
         status, said = make_mesh.execute(["no-such-program-anywhere"])
         self.assertEqual((status, said), (127, "no-such-program-anywhere was not found."))
+
+
+class OneStep(unittest.TestCase):
+    """One step at a time, as the studio runs a job."""
+
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.folder = pathlib.Path(self.temporary.name).resolve()
+        (self.folder / "work").mkdir()
+        self.ran: list[list[str]] = []
+        self.status = 0
+        self.said = ""
+
+    def tearDown(self) -> None:
+        self.temporary.cleanup()
+
+    def execute(self, command: list[str]) -> tuple[int, str]:
+        self.ran.append(command)
+        for name in ("solid.ply", "mesh.obj", "sheet_mesh.png"):
+            if any(part.endswith(name) or part.endswith("work/mesh") for part in command):
+                (self.folder / "work" / name).write_text("made")
+        return self.status, self.said
+
+    def only(self, name: str, **changes: object) -> None:
+        make_mesh.only(job(folder=str(self.folder), **changes), name, TRELLIS, execute=self.execute)
+
+    def stopped(self, name: str) -> tuple[object, str]:
+        with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(io.StringIO()) as said:
+            self.only(name)
+        return stopped.exception.code, said.getvalue()
+
+    def test_one_step_is_run_with_no_record_and_nothing_is_copied_out(self) -> None:
+        self.only("solid")
+        self.assertEqual(len(self.ran), 1)
+        self.assertIn("solidify.py", " ".join(self.ran[0]))
+        self.assertEqual([path.name for path in self.folder.iterdir()], ["work"])
+        self.assertEqual([path.name for path in (self.folder / "work").iterdir()], ["solid.ply"])
+
+    def test_a_failure_ends_with_status_1_and_the_programs_last_line(self) -> None:
+        self.status, self.said = 1, "working\r 50%|## \nIt broke here.\n"
+        self.assertEqual(self.stopped("solid"), (1, "It broke here.\n"))
+
+    def test_blenders_own_closing_line_is_not_the_reason(self) -> None:
+        self.status = 1
+        self.said = "ValueError: the real reason\n\nError: script failed, file: '/x/render_views.py', exiting.\n"
+        self.assertEqual(self.stopped("views"), (1, "ValueError: the real reason\n"))
+
+    def test_a_refusal_keeps_its_status(self) -> None:
+        self.status, self.said = make_mesh.REFUSED, "It does not line up.\n"
+        self.assertEqual(self.stopped("colour"), (3, "It does not line up.\n"))
+
+    def test_a_step_that_writes_nothing_has_failed(self) -> None:
+        (self.folder / "work/clean.glb").write_text("earlier")
+        code, said = self.stopped("clean")
+        self.assertEqual(code, 1)
+        self.assertIn("did not write work/clean.glb", said)
+
+    def test_a_refused_mesh_has_the_views_of_its_uncoloured_self(self) -> None:
+        self.only("uncoloured-views")
+        self.assertEqual(len(self.ran), 1)
+        self.assertEqual(self.ran[0][-2:], [str(self.folder / "work/mesh.glb"), str(self.folder / "work/sheet_mesh.png")])
 
 
 if __name__ == "__main__":

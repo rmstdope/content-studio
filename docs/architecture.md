@@ -3110,7 +3110,7 @@ of its saved state, so a reload or Back returns to the same place, silent.
   are the pager's, with its focus rules and greyed ends; the walk does not go round or on into the
   next act.
 
-### 8.15 Meshes (as-hbbz): the records and the programs are built, the rest designed
+### 8.15 Meshes (as-hbbz): the records, the programs and the job are built, the rest designed
 
 The Meshes workspace makes the 3D meshes the game asks for, one step at a time: at each step the
 person chooses a take or tries again. What a person sees, its words and its states are agreed on
@@ -3118,8 +3118,9 @@ epic as-hbbz and drawn in `docs/ui/as-hbbz-*.html` (journey: the pages; shared: 
 compare: one take above the other; sketches: a tab for each step). This section is what the parts of
 that epic are built against. Built so far (as-hbbz.3): the `meshes` section of the project file,
 the list, manifest and lock formats ([docs/project-files.md](project-files.md), `core/meshes.ts`)
-and reading and writing them (`services/meshRecords.ts`). Nothing in the studio calls them yet;
-Settings shows the section.
+and reading and writing them (`services/meshRecords.ts`), and the job that makes a stage
+(as-hbbz.5, `services/meshJob.ts`). Nothing in the studio calls them yet; Settings shows the
+section.
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read
@@ -3159,20 +3160,26 @@ a take chosen in the one before.
 - **Poses.** The skeleton is added to the chosen mesh and rendered in the pose views. It has no
   seed, so trying again means another mesh take. A creature gets no skeleton.
 
-**The job.** One interface in `src/services/` (as-hbbz.5), with a fake in tests: start a stage of a
-mesh with a seed (and later the words of part 3, the take to steer from, and the settings of part
-4), report each step as it finishes, cancel, and end with the take's files, with a refusal (the
-files it has and the reason), or with a failure (the reason). The step logic and the Python
-programs are in `worker/mesh/`; the Blender scripts are in `blender/`, a folder of their own with
-the GPL licence, and run as separate programs. `worker/mesh/make_mesh.py` makes one mesh by hand,
-from the words to the views (and a humanoid's rig), and writes nothing outside the folder it is
-given (`worker/mesh/README.md`). The studio does not call it yet. Its `sheets` step makes the
-views. It ends a refused mesh and a failure alike: the refusal's exit code of its own comes with
-the job. Each step is one process, so a cancel
-kills the one running and no model stays in memory between steps.
+**The job.** One interface in `src/services/` (`MeshJobs` in `meshJob.ts`, as-hbbz.5):
+`run(request, { signal, onProgress })` makes a stage of a mesh in the take's own folder (the words
+for a picture, the chosen cut-out for a mesh, the chosen GLB for the poses; a seed but for the
+poses; later the words of part 3, the take to steer from, and the settings of part 4), says as each
+step starts and ends, and ends with the take's files, with a refusal (the files it has and the
+reason), with a failure (the step and the reason) or cancelled. `from` starts again at a step. The
+stand-in (`meshJobFake.ts`) is the same job with steps that write their files at once. The step
+logic and the Python programs are in `worker/mesh/`; the Blender scripts are in `blender/`, a
+folder of their own with the GPL licence, and run as separate programs. The real job runs each step
+as one process, `worker/mesh/make_mesh.py --only <step>`, in a process group of its own, so a
+cancel (or a step past an hour) kills what is running and everything it started, and no model stays
+in memory between steps. The program ends with 0 (done), 3 (the colour step refused the mesh) or 1
+(failed), and the last line of its errors says why. The same program without `--only` makes one mesh
+by hand, from the words to the views (and a humanoid's rig), and writes nothing outside the folder
+it is given (`worker/mesh/README.md`).
 
-- **One at a time.** Mesh jobs run one after another; the concept and mesh steps also hold the GPU
-  queue (§8.8), so a take behind other work says "Waiting for another take to finish".
+- **One at a time.** Mesh jobs run one after another; the concept and mesh steps also wait their
+  turn on the GPU queue (§8.8), with the workers that hold its memory closed first, so a take behind
+  other work says "Waiting for another take to finish": a job with no step begun is waiting. The
+  line that names what is using the chip does not name a mesh job yet.
 - **Progress** is polled like every job (§9). A mesh take shows the five parts the journey draws:
   "Picture cut out" (ticked from the start: the cut-out is the chosen picture), "Shaping the mesh"
   (mesh), "Colouring it" (colour), "Cleaning it up" (solid, clean) and "Taking its views" (views).
@@ -3498,6 +3505,8 @@ Images' and scenes' routes are described with them:
     (`musicLive.test.ts`);
   - `CONTENT_STUDIO_LIVE_IMAGES=1`: one take with each image model through mflux
     (`imagesLive.test.ts`);
+  - `CONTENT_STUDIO_LIVE_MESH=1`: one prop from words to the views of its mesh
+    (`meshJobLive.test.ts`; what `worker/mesh/README.md` lists);
   - `CONTENT_STUDIO_LIVE_EFFECTS=1`: real Small SFX (`effectsLive.test.ts`; uv and the model
     downloaded).
 - A studio has no local worker (the music, effects and image generators, the upscaler, the checkers,

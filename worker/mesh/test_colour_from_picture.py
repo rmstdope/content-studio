@@ -278,9 +278,10 @@ class Colouring(unittest.TestCase):
             bar = np.zeros((256, 256, 4), dtype=np.uint8)
             bar[118:138, 8:248] = (*GREEN, 255)
             Image.fromarray(bar, "RGBA").save(folder / "cutout.png")
-            with self.assertRaises(SystemExit) as stopped:
+            with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(io.StringIO()) as said:
                 run(folder)
-            self.assertIn("does not line up", str(stopped.exception))
+            self.assertIn("does not line up", said.getvalue())
+            self.assertEqual(stopped.exception.code, colour_from_picture.REFUSED)
             self.assertFalse((folder / "out.glb").exists())
 
     def test_an_empty_picture_is_refused(self) -> None:
@@ -351,8 +352,10 @@ class Table(unittest.TestCase):
         self.assertAlmostEqual(far_darker[1], same[1] * 0.6, delta=1)
 
     def test_too_few_shown_texels_make_no_table(self) -> None:
-        with self.assertRaises(SystemExit):
+        with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(io.StringIO()) as said:
             colour_from_picture.Table(self.old[:5], self.new[:5])
+        self.assertIn("too little", said.getvalue())
+        self.assertEqual(stopped.exception.code, colour_from_picture.REFUSED)
 
 
 if __name__ == "__main__":

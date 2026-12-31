@@ -20,7 +20,9 @@ over to the mesh's texture. A texel is one point of that texture.
 So the picture's details are not painted onto the mesh. Only its colours are carried over, and
 a side the picture never shows gets its colours from like-coloured places that were shown.
 
-A mesh that does not line up with its picture is refused. There is no second way to colour it.
+A mesh that does not line up with its picture, or that the picture shows too little of, is
+refused: there is no second way to colour it, and the program ends with status 3. Anything else
+that stops it ends with status 1.
 
 Usage: uv run --with numpy --with scipy --with pillow --with pygltflib
            python colour_from_picture.py <mesh.glb> <cutout.png> <out.glb>
@@ -54,7 +56,16 @@ DARKEST, LIGHTEST = 0.6, 1.6
 WHOLE_NUMBERS = {5121: "u1", 5123: "<u2", 5125: "<u4"}
 FLOAT = 5126
 
+# The status of a mesh that is refused, which the studio tells from a failure by it.
+REFUSED = 3
+
 Turn = tuple[int, int]
+
+
+def refuse(why: str) -> None:
+    """Ends the program for a mesh that cannot be coloured from its picture."""
+    print(why, file=sys.stderr)
+    raise SystemExit(REFUSED)
 
 
 def coarse_turns() -> list[Turn]:
@@ -327,7 +338,7 @@ class Table:
         weight = smoothed(np.ones(LEVELS**3))
         filled_cells = weight > 2.0
         if not filled_cells.any():
-            sys.exit("The picture shows too little of the mesh to take its colours from.")
+            refuse("The picture shows too little of the mesh to take its colours from.")
         self.colour = np.stack([smoothed(colour[:, part]) for part in range(3)], axis=1)
         self.colour /= np.maximum(weight, 1e-9)[:, None]
         self.brightness = smoothed(brightness) / np.maximum(weight, 1e-9)
@@ -393,7 +404,7 @@ def colour(mesh: str, picture: str, target: str) -> None:
     which = chosen([(view.overlap, view.agreement) for view in views])
     turn, shown = turns[which], views[which]
     if shown.overlap < LEAST_OVERLAP:
-        sys.exit(
+        refuse(
             "The mesh does not line up with its picture: at best %.0f%% of the two outlines is "
             "shared, and %.0f%% is needed. It was not coloured."
             % (shown.overlap * 100, LEAST_OVERLAP * 100)

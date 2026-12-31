@@ -1,7 +1,8 @@
 # The mesh pipeline
 
-The programs that make a 3D mesh from words (`docs/architecture.md` §8.15). The studio does not
-call them yet. One mesh is made by hand with:
+The programs that make a 3D mesh from words (`docs/architecture.md` §8.15). The studio's mesh job
+(`src/services/meshJob.ts`) runs one step at a time with `--only <step>`; nothing in the studio
+starts one yet. One mesh is made by hand with:
 
 ```sh
 python3 worker/mesh/make_mesh.py --id chest --text "A wooden chest." --seed 31 \
@@ -16,7 +17,7 @@ python3 worker/mesh/make_mesh.py --id chest --text "A wooden chest." --seed 31 \
 | colour  | `colour_from_picture.py`  | uv                                           | `coloured.glb`                      |
 | solid   | `solidify.py`             | uv                                           | `solid.ply`                         |
 | clean   | `blender/normalise.py`    | `blender` on the path                        | `clean.glb`                         |
-| sheets  | `blender/render_views.py` | `blender`                                    | `sheet_mesh.png`, `sheet_clean.png` |
+| views   | `blender/render_views.py` | `blender`                                    | `sheet_mesh.png`, `sheet_clean.png` |
 | rig     | `blender/rig_humanoid.py` | `blender` (humanoids only)                   | `rigged.glb`, `sheet_poses.png`     |
 
 The port is looked for in `$TRELLIS_MAC`, then beside this repository as `trellis-mac`. It loads a
@@ -29,4 +30,11 @@ and numbers as before. A folder is refused when it holds another mesh (another `
 not make, or a file of one of the finished files' names with no record that the command made it (no
 `work/job.json`, also when `work/` has been deleted).
 
-Tests: `bun test test/meshPipeline.test.ts` (part of `bun run check`; needs uv).
+With `--only <step>` (and no `--from`), that step alone runs in the folder, reading what it needs
+from `work/`: no record is kept, no folder is refused and nothing is copied out. It ends with status
+0, with 3 when the colour step refuses the mesh, or with 1 when it failed, and the last line of its
+errors says why. `--only uncoloured-views` renders `work/mesh.glb` into `work/sheet_mesh.png`, for a
+refused mesh.
+
+Tests: `bun test test/meshPipeline.test.ts` (part of `bun run check`; needs uv). One prop with the
+real models: `CONTENT_STUDIO_LIVE_MESH=1 bun test src/services/meshJobLive.test.ts`.
