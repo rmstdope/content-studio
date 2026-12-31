@@ -147,3 +147,11 @@ describe('words', () => {
     )
   })
 })
+
+describe('More like this with no NVIDIA card', () => {
+  test('says the model needs the card', () => {
+    expect(switchedLine('Stable Audio Open 1.0', 'Stable Audio 3 Small SFX', 'card')).toBe(
+      'Stable Audio Open 1.0 needs the NVIDIA card, so these are made with Stable Audio 3 Small SFX.',
+    )
+  })
+})

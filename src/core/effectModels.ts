@@ -61,19 +61,38 @@ export function effectModel(id: EffectModelId): EffectModel {
   return EFFECT_MODELS[id]
 }
 
+/**
+ * About how long a take of Stable Audio Open 1.0 takes on a Linux PC's NVIDIA card. An estimate,
+ * not yet measured on one (as-wr82).
+ */
+export const PC_OPEN_SECONDS = 30
+
+/** How long a take takes on this computer, in seconds: `seconds` where it differs from a Mac's. */
+export function effectSecondsOf(id: EffectModelId, seconds?: number): number {
+  return seconds ?? EFFECT_MODELS[id].seconds
+}
+
 /** How long a take takes, as a person reads it: "about 2 s a take", "about 100 s a take". */
-export function effectPerTake(id: EffectModelId): string {
-  return `about ${EFFECT_MODELS[id].seconds} s a take`
+export function effectPerTake(id: EffectModelId, seconds?: number): string {
+  return `about ${effectSecondsOf(id, seconds)} s a take`
 }
 
 /** What a model's menu entry needs to know: its download, and whether its last effect failed. */
 export interface EffectModelState {
   download: ImageDownload
   failed: boolean
+  /** A Linux PC's model that runs on the NVIDIA card, and none was found. */
+  noCard?: true
+  /** About how long a take takes on this computer, where it is not the model's own figure. */
+  seconds?: number
 }
 
-/** The warning beside a model: "not on this computer", "download incomplete", "last effect failed"; null when well. */
+/**
+ * The warning beside a model: "needs the NVIDIA card", "not on this computer", "download
+ * incomplete", "last effect failed"; null when well.
+ */
 export function effectWarning(state: EffectModelState): string | null {
+  if (state.noCard) return 'needs the NVIDIA card'
   if (state.download === 'absent') return 'not on this computer'
   if (state.download === 'partial') return 'download incomplete'
   return state.failed ? 'last effect failed' : null
@@ -81,9 +100,14 @@ export function effectWarning(state: EffectModelState): string | null {
 
 /** A model's entry in a menu, closed or open: its full name and time, then what is wrong with it, if anything. */
 export function effectMenuEntry(id: EffectModelId, state: EffectModelState): string {
-  const entry = `${EFFECT_MODELS[id].name} — ${effectPerTake(id)}`
+  const entry = `${EFFECT_MODELS[id].name} — ${effectPerTake(id, state.seconds)}`
   const warning = effectWarning(state)
   return warning ? `${entry} — ${warning}` : entry
+}
+
+/** Whether takes can be picked for a model: all of it is here, and it lacks no card. */
+export function effectPickable(state: EffectModelState): boolean {
+  return state.download === 'whole' && !state.noCard
 }
 
 /**
@@ -98,26 +122,37 @@ export function defaultEffectModel(
 ): EffectModelId {
   if (!uv) return main
   const order = [main, ...EFFECT_MODEL_IDS.filter((id) => id !== main)]
-  const whole = order.filter((id) => states[id].download === 'whole')
+  const whole = order.filter((id) => effectPickable(states[id]))
   return whole.find((id) => !states[id].failed) ?? whole[0] ?? main
+}
+
+/** Why new takes use another model than the project's: the card is missing, or its own trouble. */
+export type EffectSwitchReason = 'card' | 'absent' | 'partial' | 'failed'
+
+/** Why the project's model is not what new takes start on. */
+export function effectSwitchReason(main: EffectModelState): EffectSwitchReason {
+  if (main.noCard) return 'card'
+  if (main.download === 'absent') return 'absent'
+  return main.download === 'partial' ? 'partial' : 'failed'
+}
+
+/** What the sentence about a switch says is wrong, and what Setup says about it. */
+export function effectSwitchWords(reason: EffectSwitchReason): { what: string; then: string } {
+  return {
+    card: { what: 'needs the NVIDIA card, and none was found', then: 'what is missing' },
+    absent: { what: "isn't on this computer", then: 'how to download it' },
+    partial: { what: 'is only partly downloaded', then: 'how to finish it' },
+    failed: { what: 'failed on its last effect', then: 'what went wrong' },
+  }[reason]
 }
 
 /** The faint line on an effect's page when new takes start on the other model, and why. */
 export function effectSwitchedLine(
   main: EffectModelId,
   to: EffectModelId,
-  reason: 'absent' | 'partial' | 'failed',
+  reason: EffectSwitchReason,
 ): string {
-  const what = {
-    absent: "isn't on this computer",
-    partial: 'is only partly downloaded',
-    failed: 'failed on its last effect',
-  }[reason]
-  const then = {
-    absent: 'how to download it',
-    partial: 'how to finish it',
-    failed: 'what went wrong',
-  }[reason]
+  const { what, then } = effectSwitchWords(reason)
   return `${EFFECT_MODELS[main].name}, the project's sound-effects model, ${what}, so these takes use ${EFFECT_MODELS[to].name}. Setup says ${then}.`
 }
 

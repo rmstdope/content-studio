@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { EFFECT_MODELS, type EffectModelId } from './effectModels'
+import {
+  EFFECT_MODELS,
+  effectSecondsOf,
+  effectSwitchWords,
+  type EffectModelId,
+  type EffectSwitchReason,
+} from './effectModels'
 import type { EffectRow } from './effects'
 import { takesMade } from './effectMatch'
 import { waitOf, type EffectMakingSummary } from './effectTakes'
@@ -83,8 +89,8 @@ export function makeAllHeading(takes: number, effects: number): string {
 }
 
 /** How long the takes take in all: seconds below half a minute, else whole minutes ("About 27 min in all"). */
-export function makeAllTime(takes: number, model: EffectModelId): string {
-  const seconds = Math.max(1, Math.round(takes * EFFECT_MODELS[model].seconds))
+export function makeAllTime(takes: number, model: EffectModelId, perTake?: number): string {
+  const seconds = Math.max(1, Math.round(takes * effectSecondsOf(model, perTake)))
   return `About ${seconds < 30 ? `${seconds} s` : `${Math.max(1, Math.round(seconds / 60))} min`} in all`
 }
 
@@ -92,23 +98,16 @@ export function makeAllTime(takes: number, model: EffectModelId): string {
 export function makeAllModelLine(
   main: EffectModelId,
   model: EffectModelId,
-  reason: 'absent' | 'partial' | 'failed' | null,
+  reason: EffectSwitchReason | null,
   takes: number,
+  /** About how long a take of `model` takes here, where it is not the model's own figure. */
+  perTake?: number,
 ): string {
-  const tail = `${makeAllTime(takes, model)} — they are made one after another, and you can leave the page.`
+  const tail = `${makeAllTime(takes, model, perTake)} — they are made one after another, and you can leave the page.`
   if (model === main || !reason) {
     return `Four takes each, on ${EFFECT_MODELS[main].name}, the sound-effects model on Setup. ${tail}`
   }
-  const what = {
-    absent: "isn't on this computer",
-    partial: 'is only partly downloaded',
-    failed: 'failed on its last effect',
-  }[reason]
-  const then = {
-    absent: 'how to download it',
-    partial: 'how to finish it',
-    failed: 'what went wrong',
-  }[reason]
+  const { what, then } = effectSwitchWords(reason)
   const to = EFFECT_MODELS[model].name
   return `Four takes each, on ${to}. ${EFFECT_MODELS[main].name}, the project's sound-effects model, ${what}, so these takes use ${to}. Setup says ${then}. ${tail}`
 }

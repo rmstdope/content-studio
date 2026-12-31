@@ -98,3 +98,42 @@ describe('the effect health file', () => {
     expect(EffectHealthSchema.safeParse({ models: { other: failed } }).success).toBe(false)
   })
 })
+
+describe('on a Linux PC', () => {
+  const whole: EffectModelState = { download: 'whole', failed: false }
+  const noCard: EffectModelState = { ...whole, noCard: true, seconds: 30 }
+
+  it("says a take's time as the computer's own", () => {
+    expect(effectMenuEntry('open-1', { ...whole, seconds: 30 })).toBe(
+      'Stable Audio Open 1.0 — about 30 s a take',
+    )
+  })
+
+  it('says a model needs the card before what else is wrong with it', () => {
+    expect(effectMenuEntry('open-1', noCard)).toBe(
+      'Stable Audio Open 1.0 — about 30 s a take — needs the NVIDIA card',
+    )
+    expect(effectWarning({ ...noCard, download: 'absent' })).toBe('needs the NVIDIA card')
+    expect(effectWarning({ ...noCard, failed: true })).toBe('needs the NVIDIA card')
+  })
+
+  it('starts takes on Small SFX when the project model needs a card that is not there', () => {
+    expect(defaultEffectModel('open-1', { 'small-sfx': whole, 'open-1': noCard }, true)).toBe(
+      'small-sfx',
+    )
+    // Small SFX failed last time, but it is the only one that can run.
+    expect(
+      defaultEffectModel(
+        'open-1',
+        { 'small-sfx': { ...whole, failed: true }, 'open-1': noCard },
+        true,
+      ),
+    ).toBe('small-sfx')
+  })
+
+  it('says the card is why takes use Small SFX', () => {
+    expect(effectSwitchedLine('open-1', 'small-sfx', 'card')).toBe(
+      "Stable Audio Open 1.0, the project's sound-effects model, needs the NVIDIA card, and none was found, so these takes use Stable Audio 3 Small SFX. Setup says what is missing.",
+    )
+  })
+})
