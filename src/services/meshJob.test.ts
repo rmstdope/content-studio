@@ -127,7 +127,8 @@ describe('a mesh job', () => {
 
   it('makes a mesh from the chosen picture', async () => {
     const folder = tempDir()
-    const { result, done } = await run(standIn().jobs, mesh(folder))
+    const { jobs, freed } = standIn()
+    const { result, done } = await run(jobs, mesh(folder))
 
     expect(done).toEqual(['mesh', 'colour', 'solid', 'clean', 'views'])
     expect(result.status).toBe('done')
@@ -137,6 +138,8 @@ describe('a mesh job', () => {
     )
     expect(readFileSync(join(folder, 'work/cutout.png'), 'utf8')).toBe('the chosen picture')
     expect(asked(folder)[0]!.seed).toBe('52')
+    // Of its steps only the shaping runs a model.
+    expect(freed).toEqual(['freed'])
   })
 
   it('tries the poses of a chosen mesh', async () => {
@@ -229,11 +232,13 @@ describe('a mesh job', () => {
     const folder = tempDir()
     const stop = new AbortController()
     const running = run(standIn().jobs, mesh(folder, 'hang:colour'), stop.signal)
-    while (!existsSync(join(folder, 'child.pid'))) await Bun.sleep(10)
+    const pid = join(folder, 'child.pid')
+    // The file is there a moment before its number is.
+    while (!existsSync(pid) || !readFileSync(pid, 'utf8')) await Bun.sleep(10)
     stop.abort()
 
     expect((await running).result).toEqual({ status: 'cancelled' })
-    const child = Number(readFileSync(join(folder, 'child.pid'), 'utf8'))
+    const child = Number(readFileSync(pid, 'utf8'))
     // The child is gone once the system has collected it.
     const alive = () => {
       try {

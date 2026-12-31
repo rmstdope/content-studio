@@ -372,7 +372,9 @@ def missing_outputs(job: Job, step: Step) -> list[str]:
 def last_line(said: str) -> str:
     """The last thing a program said, without its progress bars: why it stopped."""
     lines = [line.strip() for line in re.split(r"[\r\n]+", said)]
+    # Blender closes a script that raised with a line of its own, after the exception.
     lines = [line for line in lines if line and "%|" not in line]
+    lines = [line for line in lines if not line.startswith("Error: script failed")]
     return lines[-1] if lines else "No reason was given."
 
 

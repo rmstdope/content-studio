@@ -376,6 +376,11 @@ class OneStep(unittest.TestCase):
         self.status, self.said = 1, "working\r 50%|## \nIt broke here.\n"
         self.assertEqual(self.stopped("solid"), (1, "It broke here.\n"))
 
+    def test_blenders_own_closing_line_is_not_the_reason(self) -> None:
+        self.status = 1
+        self.said = "ValueError: the real reason\n\nError: script failed, file: '/x/render_views.py', exiting.\n"
+        self.assertEqual(self.stopped("views"), (1, "ValueError: the real reason\n"))
+
     def test_a_refusal_keeps_its_status(self) -> None:
         self.status, self.said = make_mesh.REFUSED, "It does not line up.\n"
         self.assertEqual(self.stopped("colour"), (3, "It does not line up.\n"))
