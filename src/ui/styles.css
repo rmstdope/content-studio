@@ -9063,6 +9063,9 @@ button.cue-chip[aria-expanded='true'] {
 .mesh-list-row {
   cursor: pointer;
 }
+.mesh-table .chip {
+  white-space: nowrap; /* a long description squeezed a status into two half pills (as-ub36) */
+}
 
 .mesh-tabs {
   display: flex;
