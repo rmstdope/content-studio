@@ -106,8 +106,9 @@ function withEntry<T>(record: Record<string, T>, id: string, entry: T | undefine
 /**
  * Changes what the manifest and lock say of one mesh: in the project's turn, `change` is given
  * what they say now and answers what they are to say. `file` and the answer's `also` are changed
- * first, the manifest then and the lock last, and a write that fails puts back what was changed. Only a file whose entry
- * changes is written. Nothing is written while either cannot be read. A failure is answered, never thrown,
+ * first, the manifest then and the lock last, and a write that fails puts back what was changed.
+ * Of the manifest and lock, only one whose entry changes is written. Nothing is written while
+ * either cannot be read. A failure is answered, never thrown,
  * with `gameChanged` when the manifest was changed and could not be put back.
  */
 export async function writeMeshRecords({

@@ -287,6 +287,28 @@ describe('choosing', () => {
     expect(view.chosen.ok && view.chosen.mesh).toMatchObject({ anotherPicture: null, madeFrom: 2 })
   })
 
+  it('puts the missing picture file back, the lock naming the mesh’s picture already', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await meshOfPicture2(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'picture', n: 2 })
+    const before = (json(root, LOCK)['oak-chest'] as unknown as MeshLockEntry).picture
+    rmSync(join(root, 'content-studio/meshes/pictures/oak-chest.png'))
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    expect(committed(root)).toEqual(cutout(root, 2))
+    expect((json(root, LOCK)['oak-chest'] as unknown as MeshLockEntry).picture).toEqual(before!)
+  })
+
+  it('chooses the mesh’s picture when none is chosen', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await meshOfPicture2(takes, file)
+    await takes.unchoose(file, 'oak-chest', { stage: 'picture' })
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    expect(json(root, LOCK)['oak-chest']).toMatchObject({ picture: { take: 2 } })
+    expect(committed(root)).toEqual(cutout(root, 2))
+  })
+
   it('keeps the chosen picture when the mesh’s own picture has been dropped', async () => {
     const { file, root } = repo()
     const takes = service()

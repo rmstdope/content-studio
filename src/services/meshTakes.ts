@@ -246,15 +246,20 @@ export function createMeshTakes({
 
   /**
    * `entry`, the lock's, with a mesh's own picture chosen beside it, and the picture file to write
-   * with it; as it is when that picture is the chosen one or cannot be chosen.
+   * with it, which puts a missing one back. An entry that names that picture already is left as it
+   * is, and so is all of it when the picture cannot be chosen.
    */
   const withPicture = (
     entry: MeshLockEntry | undefined,
     picture: Awaited<ReturnType<typeof pictureChoice>>,
   ) =>
-    !picture || entry?.picture?.sha === picture.lock.sha
-      ? { lock: entry }
-      : { lock: { ...entry, picture: picture.lock }, also: picture.file }
+    picture
+      ? {
+          lock:
+            entry?.picture?.sha === picture.lock.sha ? entry : { ...entry, picture: picture.lock },
+          also: picture.file,
+        }
+      : { lock: entry }
 
   /** Takes a humanoid's waiting choice off the board; a failure when the board cannot be used. */
   async function forgetChoice(projectFile: string, root: string, id: string, only?: number) {
