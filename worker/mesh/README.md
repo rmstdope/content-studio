@@ -25,6 +25,7 @@ loaded, which is why the picture is cut out first.
 
 When every step has succeeded, the pictures and the finished mesh are copied from `work/` to the
 folder. A step that fails stops the run; `--from <step>` starts again there, given the same words
-and numbers as before. A `work/` folder the command did not make is refused.
+and numbers as before. A folder is refused when it holds another mesh (another `--id`), a `work/` folder the command did
+not make, or a file of one of the finished files' names that it did not make.
 
 Tests: `bun test test/meshPipeline.test.ts` (part of `bun run check`; needs uv).

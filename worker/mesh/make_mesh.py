@@ -4,6 +4,7 @@ A humanoid is also rigged. Nothing is asked on the way. The files are made in th
 folder and take the place of the mesh's earlier files only when every step has succeeded: a run
 that fails leaves the finished files as they were. A step that fails stops the run, and --from
 starts again at that step with the files already made, given the same words and numbers as before.
+A folder that holds another mesh, or files of the finished files' names, is refused.
 
 Usage: python3 worker/mesh/make_mesh.py --id <name> --text "<what to draw>" --seed <n>
            --kind prop|humanoid|creature --height <metres> --folder <folder>
@@ -35,8 +36,10 @@ KINDS = {"prop": 3000, "humanoid": 6000, "creature": 6000}
 CLEAN_TEXTURE = 512
 PICTURE = {"width": 1024, "height": 1024, "steps": 4}
 MESH = {"pipeline": "512", "texture": 1024}
-PYTHON_WITH = ["uv", "run", "-q", "--with", "numpy", "--with", "scipy", "--with", "pillow"]
-SOLID_WITH = PYTHON_WITH + ["--with", "trimesh", "--with", "scikit-image"]
+# Without --no-project uv would install whatever Python project the current folder belongs to.
+PYTHON_WITH = ["uv", "run", "--no-project", "-q"]
+PYTHON_WITH += ["--with", "numpy", "--with", "scipy", "--with", "pillow"]
+SOLID_WITH = PYTHON_WITH + ["--with", "trimesh==5.2.6", "--with", "scikit-image==0.26.0"]
 COLOUR_WITH = PYTHON_WITH + ["--with", "pygltflib==1.16.5"]
 # Without the exit code a Blender script that raises still ends as a success.
 BLENDER = ["blender", "--background", "--python-exit-code", "1", "--python"]
@@ -119,8 +122,8 @@ class Job:
 class Step:
     name: str
     commands: list[list[str]] = dataclasses.field(default_factory=list)
-    # The files the step must leave, named from the mesh's folder. They are removed before it
-    # runs, so a step that fails cannot pass off the files of an earlier run as its own.
+    # The files the step must leave, named from the mesh's folder. They are removed before the run,
+    # so a step that fails cannot pass off the files of an earlier run as its own.
     outputs: list[str] = dataclasses.field(default_factory=list)
 
 
@@ -249,15 +252,35 @@ def execute(command: list[str]) -> tuple[int, str]:
     return done.returncode, done.stdout[-3000:] + done.stderr[-3000:]
 
 
+def refuse_anothers_folder(job: Job) -> None:
+    """Stops before a folder that holds another mesh, or files this command did not make."""
+    folder = pathlib.Path(job.folder)
+    work = folder / WORK
+    asked = folder / ASKED
+    if asked.is_file():
+        other = json.loads(asked.read_text()).get("id")
+        if other != job.id:
+            sys.exit("%s holds the mesh %s. Choose another folder." % (job.folder, other))
+        return
+    # The work folder is emptied, so one that holds somebody else's files is refused.
+    if work.is_dir() and any(work.iterdir()):
+        sys.exit("%s holds files this did not make. Choose another folder." % work)
+    # The finished files would take the place of these.
+    theirs = [name for name in KEPT + KEPT_OF_A_RIG if (folder / name).exists()]
+    if theirs:
+        sys.exit(
+            "%s already holds %s, which this did not make. Choose another folder."
+            % (job.folder, ", ".join(theirs))
+        )
+
+
 def prepare(job: Job, start: str, order: list[str]) -> None:
     """Starts the mesh over, or checks that a run from a later step is of the same mesh."""
     folder = pathlib.Path(job.folder)
     work = folder / WORK
     asked = folder / ASKED
     if not start or start == order[0]:
-        # The work folder is emptied, so one that holds somebody else's files is refused.
-        if work.is_dir() and any(work.iterdir()) and not asked.is_file():
-            sys.exit("%s holds files this did not make. Choose another folder." % work)
+        refuse_anothers_folder(job)
         # Only the work folder is emptied. The finished files stay until the new ones are made.
         shutil.rmtree(work, ignore_errors=True)
         work.mkdir(parents=True)
@@ -286,11 +309,13 @@ def run(
     order = [step.name for step in steps(job, trellis)]
     plan = steps(job, trellis, start)
     prepare(job, start, order)
+    # What the steps to run made before goes first, all of it: a run that stops part-way cannot
+    # leave a later step's file to be used by a run that starts after the failed one.
+    for output in [output for step in plan for output in step.outputs]:
+        (folder / output).unlink(missing_ok=True)
     for step in plan:
         began = time.monotonic()
         again = "Start again with --from %s" % step.name
-        for output in step.outputs:
-            (folder / output).unlink(missing_ok=True)
         for command in step.commands:
             status, said = execute(command)
             if status != 0:

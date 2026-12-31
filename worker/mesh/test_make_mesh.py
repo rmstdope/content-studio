@@ -74,6 +74,7 @@ class Planning(unittest.TestCase):
         self.assertIn(work + "coloured.glb", plan["clean"].commands[0])
         self.assertNotIn(work + "mesh.glb", plan["clean"].commands[0])
         self.assertIn(work + "coloured.glb", plan["sheets"].commands[0])
+
     def test_a_mesh_cleaned_at_another_texture_size_is_cleaned_again(self) -> None:
         order = [step.name for step in make_mesh.steps(job(), TRELLIS)]
         before = job().asked()
@@ -100,6 +101,14 @@ class Planning(unittest.TestCase):
     def test_the_folder_is_any_folder_and_is_made_absolute(self) -> None:
         found = job(folder="takes/chest/").folder
         self.assertEqual(found, str(pathlib.Path.cwd() / "takes/chest"))
+
+    def test_the_tools_run_with_the_tested_libraries_outside_any_python_project(self) -> None:
+        plan = {step.name: step for step in make_mesh.steps(job(), TRELLIS)}
+        for name in ("cutout", "colour", "solid"):
+            # Without it uv would install whatever project the current folder belongs to.
+            self.assertEqual(plan[name].commands[0][:3], ["uv", "run", "--no-project"], name)
+        for library in ("trimesh==5.2.6", "scikit-image==0.26.0"):
+            self.assertIn(library, plan["solid"].commands[0])
 
     def test_every_program_of_the_pipeline_is_in_this_repository(self) -> None:
         scripts = [
@@ -140,6 +149,7 @@ class Planning(unittest.TestCase):
         late = make_mesh.steps(job(), TRELLIS, start="clean")
         self.assertEqual(make_mesh.programs(late), {"blender"})
         self.assertNotIn("mesh", names(late), "so the port is not looked for")
+
     def test_an_unknown_kind_or_step_is_refused(self) -> None:
         with self.assertRaises(SystemExit):
             job(kind="dragon")
@@ -256,6 +266,37 @@ class Running(unittest.TestCase):
         self.make(self.job())
         self.make(self.job(seed=32))
         self.assertEqual((self.folder / "notes.txt").read_text(), "mine")
+
+    def test_a_file_of_an_outputs_name_that_it_did_not_make_is_refused_and_left_alone(self) -> None:
+        self.folder.mkdir()
+        for name in ("concept.png", "rigged.glb"):
+            (self.folder / name).write_text("mine")
+            with self.assertRaises(SystemExit) as stopped:
+                self.make(self.job())
+            self.assertIn(name, str(stopped.exception))
+            self.assertEqual(self.ran, [])
+            self.assertEqual((self.folder / name).read_text(), "mine")
+            self.assertFalse((self.folder / "work").exists())
+            (self.folder / name).unlink()
+
+    def test_another_meshs_folder_is_refused_and_left_alone(self) -> None:
+        self.make(self.job())
+        self.ran.clear()
+        with self.assertRaises(SystemExit) as stopped:
+            self.make(self.job(id="trial/other", seed=32))
+        self.assertIn("trial/chest", str(stopped.exception))
+        self.assertEqual(self.ran, [])
+        self.assertEqual((self.folder / "clean.glb").read_text(), "clean 31")
+
+    def test_a_later_start_after_a_failure_does_not_use_an_earlier_runs_files(self) -> None:
+        self.make(self.job())
+        self.fail_at = "mesh"
+        with self.assertRaises(SystemExit):
+            self.make(self.job(mesh_seed=52), start="mesh")
+        for stale in ("mesh.glb", "coloured.glb", "solid.ply", "clean.glb"):
+            self.assertFalse((self.folder / "work" / stale).exists(), stale)
+        self.assertTrue((self.folder / "work/cutout.png").is_file(), "what it starts from stays")
+        self.assertEqual((self.folder / "clean.glb").read_text(), "clean 31", "the finished one")
 
     def test_a_work_folder_that_is_not_its_own_is_refused_and_left_alone(self) -> None:
         (self.folder / "work").mkdir(parents=True)
