@@ -11,6 +11,7 @@ const { act, createElement } = await import('react')
 const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
 const { MeshesView } = await import('./MeshesView')
+const { forgetChangeDrafts } = await import('./ChangePicture')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -114,7 +115,7 @@ const page = (extra: Partial<MeshPageView> = {}): MeshPageView => ({
   name: 'Oak chest',
   kind: 'prop',
   height: 0.6,
-  words: 'An oak chest',
+  words: { text: 'An oak chest', game: 'An oak chest', mine: false },
   picture: stage(),
   mesh: stage([], { secondsPerTake: 240 }),
   chosen: { ok: true, picture: null, mesh: null },
@@ -194,7 +195,7 @@ describe('the Picture tab', () => {
     const view = shown(page())
     await view.settle()
     expect(view.text()).toContain('No picture yet')
-    expect(view.text()).toContain('0.6 m tall. From the game.')
+    expect(view.text()).toContain('0.6 m tall, from the game.')
     expect(view.text()).toContain('about 1 min 20 s for 4')
     await view.press('Make 4 takes')
     expect(view.posts).toEqual([
@@ -234,7 +235,9 @@ describe('the Picture tab', () => {
       'picture',
     )
     await view.settle()
-    expect(view.text()).toContain('Its take is not on this computer.')
+    expect(view.text()).toContain(
+      'Its take is not on this computer, so nothing can be made from it.',
+    )
     await view.press('Un-choose')
     expect(view.posts).toEqual([])
     expect(view.text()).toContain('Un-choose take 3?')
@@ -481,5 +484,269 @@ describe('the Mesh tab', () => {
     await view.key('Escape')
     expect(dialog()).toBeNull()
     expect(view.text()).toContain('Looking at · Take 1')
+  })
+})
+
+const box = (label: string) =>
+  document.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`)!
+const changeBox = () => document.querySelector<HTMLTextAreaElement>('#mesh-change')!
+const type = (element: HTMLTextAreaElement, value: string) =>
+  act(() => {
+    element.focus()
+    Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(
+      element,
+      value,
+    )
+    element.dispatchEvent(new window.Event('input', { bubbles: true }))
+  })
+
+/** Drags across the big picture, from and to shares of its side. */
+function drag(from: number, to: number) {
+  const stage = document.querySelector<HTMLElement>('.mesh-mark-stage')!
+  stage.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect
+  for (const [name, at] of [
+    ['pointerdown', from],
+    ['pointerup', to],
+  ] as const) {
+    act(() => {
+      stage.dispatchEvent(
+        new window.PointerEvent(name, {
+          bubbles: true,
+          button: 0,
+          clientX: at * 100,
+          clientY: at * 100,
+        }),
+      )
+    })
+  }
+}
+
+describe('the words', () => {
+  const mine = { text: 'A low chest', game: 'An oak chest', mine: true }
+
+  it('saves what was typed when the box is left, and before making', async () => {
+    const view = shown(page({ picture: stage([1]) }))
+    await view.settle()
+    expect(view.text()).toContain('from the game')
+    type(box('What the mesh is'), 'A low chest')
+    await view.press('Make 4 more takes')
+    expect(view.posts.map((p) => p.url)).toEqual([
+      '/api/meshes/oak-chest/words',
+      '/api/meshes/oak-chest/make',
+    ])
+    expect(view.posts[0]!.body).toEqual({ words: 'A low chest' })
+  })
+
+  it('makes nothing when the words cannot be saved, and keeps what was typed', async () => {
+    const view = shown(page({ picture: stage([1]) }))
+    await view.settle()
+    const read = globalThis.fetch
+    const message =
+      'The words could not be saved: content-studio/meshes/edits.json could not be written: permission denied.'
+    globalThis.fetch = ((url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Promise.resolve(Response.json({ ok: false, message }, { status: 409 }))
+        : read(url, init)) as typeof fetch
+    type(box('What the mesh is'), 'A low chest')
+    await view.press('Make 4 more takes')
+    expect(view.text()).toContain(message)
+    expect(box('What the mesh is').value).toBe('A low chest')
+    expect(view.posts).toEqual([])
+  })
+
+  it('says they are changed here, which take is from other words, and goes back', async () => {
+    const view = shown(
+      page({
+        words: mine,
+        picture: stage([], { takes: [{ n: 1, seen: true, words: 'An oak chest' }] }),
+      }),
+    )
+    await view.settle()
+    expect(view.text()).toContain('changed here · use the game’s')
+    expect(view.text()).toContain('Made from "An oak chest"')
+    await view.press('use the game’s')
+    expect(view.posts.at(-1)!.body).toEqual({ words: 'An oak chest' })
+    expect(box('What the mesh is').value).toBe('An oak chest')
+  })
+
+  it('asks which words to use when the game has changed its own', async () => {
+    const view = shown(page({ words: { ...mine, before: 'A chest' }, picture: stage([1]) }))
+    await view.settle()
+    expect(view.text()).toContain('The game changed its words since you wrote your own.')
+    expect(view.text()).toContain('Before: A chest')
+    await view.press('Keep mine')
+    expect(view.posts.at(-1)!.body).toEqual({ keep: true })
+  })
+})
+
+describe('More like this', () => {
+  const picture = stage([1, 2])
+
+  it('opens in the panel on Similar, and makes takes like the one picked', async () => {
+    const view = shown(page({ picture }))
+    await view.settle()
+    await view.press('More like this…')
+    expect(view.text()).toContain('More like take 2')
+    expect(view.text()).toContain('The same idea, with its own turns.')
+    expect(document.activeElement?.textContent).toBe('Similar')
+    await view.press('Close')
+    await view.press('Make 4 takes')
+    expect(view.posts.at(-1)!.body).toEqual({
+      stage: 'picture',
+      count: 4,
+      like: { take: 2, closeness: 'close' },
+    })
+    expect(view.text()).toContain('Make pictures')
+  })
+
+  it('closes with Esc, back to the button that opened it', async () => {
+    const view = shown(page({ picture }))
+    await view.settle()
+    await view.press('More like this…')
+    await view.key('Escape')
+    expect(view.text()).not.toContain('More like take')
+    expect((document.activeElement as HTMLElement).dataset.like).toBe('2')
+  })
+
+  it('says where a take came from, under it and in the row', async () => {
+    const view = shown(
+      page({
+        picture: stage([], {
+          takes: [
+            { n: 1, seen: true },
+            { n: 2, seen: true, from: { how: 'like', take: 1, closeness: 'similar' } },
+          ],
+        }),
+      }),
+    )
+    await view.settle()
+    expect(view.text()).toContain('Like take 1 · Similar')
+    expect(view.text()).toContain('like take 1')
+  })
+
+  it('is off for a chosen picture whose take is elsewhere', async () => {
+    const view = shown(
+      page({ chosen: { ok: true, picture: { n: 3, here: false }, mesh: null } }),
+      'picture',
+    )
+    await view.settle()
+    expect(view.button('More like this…').getAttribute('aria-disabled')).toBe('true')
+    expect(view.text()).toContain('nothing can be made from it')
+  })
+})
+
+describe('Change part of it', () => {
+  afterEach(() => forgetChangeDrafts('oak-chest'))
+
+  const change = async (extra: Partial<MeshPageView> = {}) => {
+    const view = shown(page({ picture: stage([1, 2]), ...extra }))
+    await view.settle()
+    await view.press('Change part of it…')
+    return view
+  }
+
+  it('asks for words before it makes, and sends the mark', async () => {
+    const view = await change()
+    expect(view.text()).toContain('Changing take 2')
+    expect(view.text()).toContain('Say what to change first.')
+    expect(view.text()).not.toContain('Make pictures')
+    expect(view.text()).not.toContain('more takes')
+    expect(view.text()).toContain('No place marked: the whole picture may change.')
+    expect(document.activeElement).toBe(changeBox())
+    drag(0.2, 0.2)
+    expect(view.text()).toContain('No place marked')
+    drag(0.2, 0.6)
+    expect(view.text()).toContain('Only the marked part changes.')
+    type(changeBox(), 'Make the lock dark iron')
+    await view.press('Make 4 takes')
+    const body = view.posts.at(-1)!.body as { change: { area: Record<string, number> } }
+    expect(body).toMatchObject({
+      stage: 'picture',
+      count: 4,
+      change: { take: 2, instruction: 'Make the lock dark iron' },
+    })
+    expect(body.change.area.x).toBeCloseTo(0.2)
+    expect(body.change.area.width).toBeCloseTo(0.4)
+  })
+
+  it('warns of a very small mark, and clears it', async () => {
+    const view = await change()
+    drag(0.2, 0.23)
+    expect(view.text()).toContain('Too small. Make it bigger, or nothing may change.')
+    await view.press('Clear the mark')
+    expect(view.text()).not.toContain('Too small')
+  })
+
+  it('keeps what was typed for the same picture after Back', async () => {
+    const view = await change()
+    type(changeBox(), 'A red lid')
+    await view.key('Escape')
+    expect(view.text()).not.toContain('Changing take')
+    expect((document.activeElement as HTMLElement).dataset.change).toBe('2')
+    await view.press('Change part of it…')
+    expect(changeBox().value).toBe('A red lid')
+  })
+
+  const from = { how: 'change', take: 2, instruction: 'A red lid' } as const
+
+  it('switches between a take and the one changed with S, and changes it instead', async () => {
+    const view = await change({
+      picture: stage([], {
+        takes: [
+          { n: 1, seen: true },
+          { n: 2, seen: true },
+        ],
+      }),
+    })
+    act(() => view.container.querySelector<HTMLElement>('[data-take="1"]')!.click())
+    await view.key('s')
+    expect(view.text()).toContain('Before · Take 2')
+    expect(view.button('Drop D').getAttribute('aria-disabled')).toBe('true')
+    await view.key('d')
+    expect(view.posts).toEqual([])
+    await view.key('s')
+    await view.press('Change take 1 instead')
+    expect(view.text()).toContain('Changing take 1')
+  })
+
+  it('says where a changed take came from, and when nothing changed', async () => {
+    const view = shown(
+      page({
+        picture: stage([], {
+          takes: [
+            { n: 2, seen: true },
+            { n: 3, seen: true, from: { ...from, nothing: true } },
+          ],
+        }),
+      }),
+    )
+    await view.settle()
+    expect(view.text()).toContain('Take 2 with "A red lid"')
+    expect(view.text()).toContain('from take 2')
+    expect(view.text()).toContain('Changed nothing')
+    expect(view.text()).toContain('The marked part was left as it was. Try a bigger mark.')
+  })
+
+  it('will not try again once the take it was made from is gone', async () => {
+    const view = shown(
+      page({
+        picture: stage([1], {
+          failed: [
+            {
+              n: 3,
+              reason: 'It failed.',
+              part: 'Drawing the picture',
+              parts: [],
+              from,
+              gone: true,
+            },
+          ],
+        }),
+      }),
+    )
+    await view.settle()
+    expect(view.text()).toContain('Take 2 is no longer here, so this take cannot be made again.')
+    expect(view.button('Try again').getAttribute('aria-disabled')).toBe('true')
+    expect(view.container.querySelector('[data-like]')).toBeNull()
   })
 })

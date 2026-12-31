@@ -9299,6 +9299,85 @@ button.cue-chip[aria-expanded='true'] {
   width: min(90vw, 80vh);
 }
 
+.mesh-words {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--inset);
+  color: var(--text);
+  font: inherit;
+  field-sizing: content;
+  min-height: 62px;
+}
+
+.mesh-words-changed {
+  color: var(--warn);
+}
+
+.mesh-game-words p {
+  margin: 4px 0;
+  color: var(--text);
+}
+
+.mesh-close {
+  display: flex;
+  gap: 4px;
+}
+
+.mesh-close [aria-checked='true'] {
+  border-color: var(--accent);
+}
+
+/* The big picture of a change stands where the two pictures stood. */
+.mesh-mark-stage {
+  position: relative;
+  align-self: center;
+  width: min(100%, 56vh);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.mesh-mark-stage img {
+  display: block;
+}
+
+.mesh-mark {
+  position: absolute;
+  border: 2px dashed var(--accent);
+  pointer-events: none;
+}
+
+.mesh-mark-small {
+  border-color: var(--warn);
+}
+
+.mesh-mark-tag {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.mesh-big-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mesh-big-buttons > :last-child {
+  margin-left: auto;
+}
+
 @container panel (max-width: 700px) {
   .mesh-cols,
   .mesh-pair {

@@ -7,10 +7,11 @@ import {
   type MeshTakeStage,
   type MeshTakeView,
 } from '../../../core/meshTakes'
+import { Problems } from '../../components/Problems'
 import { useMeshAction, type MeshStep } from '../../api'
 import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { Confirm } from '../../components/Confirm'
-import { makeEstimate, meshNotice } from '../../meshesText'
+import { fromLine, fromShort, madeFromLine, makeEstimate, meshNotice } from '../../meshesText'
 import { off } from '../../off'
 import { routeHref } from '../../route'
 import {
@@ -22,12 +23,41 @@ import {
   takeUrl,
   type FullScreenAt,
 } from './MeshPieces'
+import {
+  changeDraft,
+  ChangePanel,
+  FailedBox,
+  forgetChangeDrafts,
+  keepChangeDraft,
+  MarkedPicture,
+  type ChangeDraft,
+} from './ChangePicture'
+import { LikePanel, type LikeChoice } from './LikePanel'
+import { GameWordsChanged, MeshWordsBox, useWordsDraft } from './MeshWordsBox'
 
 /** A take in the row: one that was made, or one that could not be. */
 type Item = { n: number; take?: MeshTakeView; failed?: FailedMeshTake }
 
 /** Where focus goes once what it goes to is drawn. */
-type FocusOn = { on: 'take'; n: number } | { on: 'heading' } | { on: 'unchoose' }
+type FocusOn =
+  { on: 'take' | 'like' | 'change'; n: number } | { on: 'heading' | 'unchoose' | 'box' | 'band' }
+
+/** The big picture: the take being changed, the one looked at, and what is asked of it. */
+interface Changing {
+  source: number
+  looked: number
+  /** The take being changed is shown in place of the one looked at. */
+  before: boolean
+  draft: ChangeDraft
+}
+
+/** How close and how many of "More like this", and how many of a change. */
+export interface SteerChoice {
+  like: LikeChoice
+  change: number
+}
+
+const ELSEWHERE = 'Its take is not on this computer, so nothing can be made from it.'
 
 /** Whether a key press belongs to what is being typed or picked, not to the takes. */
 const typing = (target: EventTarget | null) =>
@@ -41,10 +71,15 @@ const typing = (target: EventTarget | null) =>
 export function StageTab({
   view,
   stage,
+  steer,
+  onSteer,
   onPictureChosen,
 }: {
   view: MeshPageView
   stage: MeshTakeStage
+  /** How close and how many, kept while the page is open. */
+  steer: SteerChoice
+  onSteer: (steer: SteerChoice) => void
   /** A picture has just been chosen, so the Mesh tab is next. */
   onPictureChosen: () => void
 }) {
@@ -81,11 +116,18 @@ export function StageTab({
   const root = useRef<HTMLDivElement>(null)
   const action = useMeshAction(id)
   const marking = useMeshAction(id)
+  const words = useWordsDraft(id, view.words)
+  // The take "More like this" is open for, and the big picture of a change.
+  const [like, setLike] = useState<number | null>(null)
+  const [changing, setChanging] = useState<Changing | null>(null)
+  const box = useRef<HTMLTextAreaElement>(null)
 
-  const current = items.find((item) => item.n === looked && item.n !== rowN) ?? null
+  const current = changing
+    ? (items.find((item) => item.n === changing.looked) ?? null)
+    : (items.find((item) => item.n === looked && item.n !== rowN) ?? null)
   useEffect(() => {
-    if (current === null && chosenN === null && numbers.length) setLooked(numbers[0]!)
-  }, [current, chosenN, numbers.length])
+    if (!changing && current === null && chosenN === null && numbers.length) setLooked(numbers[0]!)
+  }, [current, chosenN, numbers.length, changing])
 
   const unseen = current?.take && !current.take.seen ? current.n : null
   useEffect(() => {
@@ -95,11 +137,14 @@ export function StageTab({
   useEffect(() => {
     if (!focus) return
     const at =
-      focus.on === 'take'
-        ? `[data-take="${focus.n}"]`
-        : focus.on === 'heading'
-          ? '[data-in-game]'
-          : '[data-unchoose]'
+      'n' in focus
+        ? `[data-${focus.on}="${focus.n}"]`
+        : {
+            heading: '[data-in-game]',
+            unchoose: '[data-unchoose]',
+            box: '#mesh-change',
+            band: '[data-band]',
+          }[focus.on]
     const element = root.current?.querySelector<HTMLElement>(at)
     if (element) {
       element.focus()
@@ -133,6 +178,7 @@ export function StageTab({
   const choose = (n: number) => {
     if (busy) return
     clear()
+    const fromBig = changing !== null
     action.mutate(
       { do: 'choose', stage, n },
       {
@@ -140,8 +186,11 @@ export function StageTab({
           if (!result.ok) {
             const message = 'message' in result ? result.message : 'The take could not be read.'
             setFailure({ n, message })
-          } else if (stage === 'picture') onPictureChosen()
-          else {
+          } else if (stage === 'picture') {
+            if (fromBig) forgetChangeDrafts(id)
+            setChanging(null)
+            onPictureChosen()
+          } else {
             setSaid(n)
             setFocus({ on: 'heading' })
           }
@@ -186,18 +235,85 @@ export function StageTab({
     const index = numbers.indexOf(n)
     const next = numbers[index - 1] ?? numbers[index + 1] ?? null
     ask({ do: 'drop', stage, n })
+    if (changing) {
+      if (next === null) setChanging(null)
+      else {
+        // With the picture being changed gone, the one looked at next is changed.
+        const source = n === changing.source ? next : changing.source
+        setChanging({ ...changing, source, looked: next, before: false })
+      }
+    }
     setLooked(next)
     if (next !== null) setFocus({ on: 'take', n: next })
   }
 
   const shown = items.filter((item) => item.take).map((item) => item.n)
-  const look = (n: number) => setLooked(n === rowN ? null : n)
+  const look = (n: number) => {
+    if (changing) setChanging({ ...changing, looked: n, before: false })
+    else setLooked(n === rowN ? null : n)
+  }
+
+  const openLike = (n: number) => {
+    setLike(n)
+    clear()
+  }
+  const closeLike = () => {
+    if (like === null) return
+    setFocus({ on: 'like', n: like })
+    setLike(null)
+  }
+  const openChange = (n: number) => {
+    clear()
+    setLike(null)
+    setChanging({ source: n, looked: n, before: false, draft: changeDraft(id, n) })
+    setFocus({ on: 'box' })
+  }
+  const keepDraft = (draft: ChangeDraft) => {
+    if (!changing) return
+    keepChangeDraft(id, changing.source, draft)
+    setChanging({ ...changing, draft })
+  }
+  const closeChange = () => {
+    if (!changing) return
+    const last = changing.before ? changing.source : changing.looked
+    setLooked(last === rowN ? null : last)
+    // Its own button, or its place in the row where a take that failed has none.
+    setFocus({ on: items.find((item) => item.n === last)?.take ? 'change' : 'take', n: last })
+    setChanging(null)
+  }
+  const changeInstead = (n: number) => {
+    if (!changing) return
+    keepChangeDraft(id, n, changing.draft)
+    setChanging({ ...changing, source: n })
+    setFocus({ on: 'box' })
+    requestAnimationFrame(() => box.current?.select())
+  }
+  const toggleBefore = () => {
+    if (changing && changing.looked !== changing.source) {
+      setChanging({ ...changing, before: !changing.before })
+    }
+  }
+
+  /** Saves the words in the box, then asks for takes; nothing is made if the saving failed. */
+  const make = async (step: MeshStep) => {
+    if (stage === 'picture' && !(await words.save())) return
+    ask(step)
+    setFocus({ on: 'band' })
+  }
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (full || asking || event.defaultPrevented || typing(event.target)) return
+      if (full || asking || event.defaultPrevented) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
-      const at = current?.n ?? rowN
+      if (event.key === 'Escape' && (changing || like !== null)) {
+        event.preventDefault()
+        if (changing) closeChange()
+        else closeLike()
+        return
+      }
+      if (typing(event.target)) return
+      const before = Boolean(changing?.before)
+      const at = current?.n ?? (changing ? null : rowN)
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
       if (key === 'ArrowLeft' || key === 'ArrowRight') {
         if (!numbers.length) return
@@ -210,10 +326,14 @@ export function StageTab({
       } else if (key === 'f') {
         if (at === null || !shown.includes(at)) return
         setFull({ n: at, view: 0 })
+      } else if (key === 's' && changing) {
+        toggleBefore()
       } else if (key === 'c' && !event.repeat) {
-        if (records && current?.take && current.take.refused === undefined) choose(current.n)
+        if (!before && records && current?.take && current.take.refused === undefined) {
+          if (current.n !== rowN) choose(current.n)
+        }
       } else if (key === 'd' && !event.repeat) {
-        if (current) drop(current.n)
+        if (!before && current) drop(current.n)
       } else return
       event.preventDefault()
     }
@@ -264,31 +384,53 @@ export function StageTab({
     </div>
   )
 
+  /** "More like this…" and "Change part of it…" of one take. */
+  const steering = (n: number, here: boolean) => (
+    <span className="mesh-buttons mesh-steer">
+      <button
+        className="btn"
+        type="button"
+        data-like={n}
+        {...off(!here && ELSEWHERE)}
+        onClick={() => here && openLike(n)}
+      >
+        More like this…
+      </button>
+      <button
+        className="btn"
+        type="button"
+        data-change={n}
+        {...off(!here && ELSEWHERE)}
+        onClick={() => here && openChange(n)}
+      >
+        Change part of it…
+      </button>
+    </span>
+  )
+
+  /** What is said under a picture: where it came from, and from which words. */
+  const lines = (take: MeshTakeView | undefined, fromWords = take?.words) => (
+    <>
+      {take?.from && <span className="muted">{fromLine(take.from)}</span>}
+      {fromWords !== undefined && <span className="muted">{madeFromLine(fromWords)}</span>}
+      {take?.from?.how === 'change' && take.from.nothing && (
+        <span className="muted">The marked part was left as it was. Try a bigger mark.</span>
+      )}
+    </>
+  )
+
+  const unchanged = (take: MeshTakeView | undefined) =>
+    take?.from?.how === 'change' &&
+    take.from.nothing && <span className="chip chip-warn">Changed nothing</span>
+
   const takeBody = (item: Item) => {
     if (item.failed) {
-      const failed = item.failed
       return (
-        <div className="panel mesh-failed" role="status">
-          <strong>Could not be made</strong>
-          <ul className="mesh-parts">
-            {failed.parts.map((part) => (
-              <li key={part.name} className={`mesh-part-${part.state}`}>
-                {part.state === 'done' ? '✓ ' : ''}
-                {part.name}
-              </li>
-            ))}
-          </ul>
-          <span>{failed.reason}</span>
-          <span className="muted">Starts again at {failed.part}.</span>
-          <button
-            className="btn"
-            type="button"
-            {...off(!view.ready && 'Something needed to make meshes is missing.')}
-            onClick={() => ask({ do: 'retry', stage, n: failed.n })}
-          >
-            Try again
-          </button>
-        </div>
+        <FailedBox
+          failed={item.failed}
+          ready={view.ready}
+          onRetry={() => ask({ do: 'retry', stage, n: item.n })}
+        />
       )
     }
     if (stage === 'picture') {
@@ -375,9 +517,12 @@ export function StageTab({
               alt={`Chosen picture, take ${chosenN}`}
             />
           </button>
-          {chosenPicture?.here === false && (
-            <span className="muted">Its take is not on this computer.</span>
+          {chosenPicture?.here === false && <span className="muted">{ELSEWHERE}</span>}
+          {lines(
+            made.takes.find((t) => t.n === rowN),
+            chosenPicture?.words,
           )}
+          {steering(chosenN, chosenHere)}
           <span className="mesh-buttons">{unchooseButton}</span>
         </div>
       )
@@ -412,11 +557,23 @@ export function StageTab({
 
   const lookedBox = () => {
     if (current) {
-      const marks = current.take && !current.take.seen && <span className="chip chip-new">new</span>
+      const marks = (
+        <>
+          {current.take && !current.take.seen && <span className="chip chip-new">new</span>}
+          {unchanged(current.take)}
+        </>
+      )
       return (
         <div className="mesh-box">
-          {heading('Looking at', current.n, buttons(current), marks)}
+          {heading('Looking at', current.n, stage === 'mesh' && buttons(current), marks)}
           {takeBody(current)}
+          {stage === 'picture' && (
+            <>
+              {lines(current.take)}
+              {current.take && steering(current.n, true)}
+              {buttons(current)}
+            </>
+          )}
         </div>
       )
     }
@@ -432,6 +589,128 @@ export function StageTab({
     return null
   }
 
+  const row = items.length > 0 && (
+    <>
+      <div className="mesh-row" role="list" aria-label="All takes">
+        {items.map((item) => (
+          <div role="listitem" key={item.n}>
+            <button
+              type="button"
+              data-take={item.n}
+              className={[
+                'mesh-thumb',
+                item.n === rowN || item.n === behindN ? 'mesh-thumb-chosen' : '',
+                item.n === current?.n ? 'mesh-thumb-looked' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              aria-current={item.n === current?.n ? 'true' : undefined}
+              onClick={() => look(item.n)}
+            >
+              {item.failed ? (
+                <span className="mesh-thumb-failed">Could not be made</span>
+              ) : stage === 'picture' ? (
+                <img src={takeUrl(id, 'picture', item.n)} alt="" />
+              ) : (
+                <span
+                  className="mesh-view"
+                  style={{ backgroundImage: `url("${takeUrl(id, 'mesh', item.n)}")` }}
+                />
+              )}
+              <span>Take {item.n}</span>
+              {(item.take?.from ?? item.failed?.from) && (
+                <span className="muted">{fromShort((item.take?.from ?? item.failed?.from)!)}</span>
+              )}
+              {item.n === behindN && <span className="chip chip-ok">In the game</span>}
+              {item.n === rowN && (
+                <span className="chip chip-ok">
+                  {chosenMesh?.inGame && stage === 'mesh' ? 'In the game' : 'Chosen'}
+                </span>
+              )}
+              {item.take && !item.take.seen && <span className="chip chip-new">new</span>}
+              {item.take?.refused !== undefined && (
+                <span className="chip chip-danger">Does not match its picture</span>
+              )}
+            </button>
+          </div>
+        ))}
+      </div>
+      <span className="muted mesh-keys">← → takes · C choose · D drop · F full screen</span>
+    </>
+  )
+
+  /** The take looked at large, with what is being changed: across the place of the two pictures. */
+  const big = () => {
+    if (!changing) return null
+    const item = items.find((i) => i.n === changing.looked)
+    const from = item?.take?.from ?? item?.failed?.from
+    const n = changing.before ? changing.source : changing.looked
+    const failed = !changing.before && item?.failed
+    const label = changing.before ? 'Before' : 'Looking at'
+    return (
+      <div className="mesh-box mesh-big">
+        <div className="mesh-cap">
+          <h2 className="mesh-cap-title">
+            {label} · <strong>Take {n}</strong>
+            {!changing.before && from && (
+              <span className="muted">
+                {' '}
+                · {fromLine(from).replace(/^./, (c) => c.toLowerCase())}
+              </span>
+            )}{' '}
+            {!changing.before && unchanged(item?.take)}
+          </h2>
+        </div>
+        {asking ? (
+          question
+        ) : failed ? (
+          takeBody(item!)
+        ) : (
+          <MarkedPicture
+            id={id}
+            n={n}
+            area={changing.draft.area}
+            onMark={(area) => keepDraft({ ...changing.draft, area })}
+          />
+        )}
+        <span className="mesh-big-buttons">
+          {changing.looked !== changing.source && (
+            <button className="btn" type="button" onClick={toggleBefore}>
+              Show take {changing.before ? changing.looked : changing.source} <kbd>S</kbd>
+            </button>
+          )}
+          {n === rowN && !changing.before ? (
+            unchooseButton
+          ) : item ? (
+            changing.before ? (
+              <span className="mesh-buttons">
+                <button
+                  className="btn btn-ghost"
+                  type="button"
+                  {...off('Show the take looked at.')}
+                >
+                  Drop <kbd>D</kbd>
+                </button>
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  {...off('Show the take looked at.')}
+                >
+                  Choose <kbd>C</kbd>
+                </button>
+              </span>
+            ) : (
+              buttons(item)
+            )
+          ) : null}
+        </span>
+        {!changing.before && item?.take?.from?.how === 'change' && item.take.from.nothing && (
+          <span className="muted">The marked part was left as it was. Try a bigger mark.</span>
+        )}
+      </div>
+    )
+  }
+
   const empty = !items.length && chosenN === null && !made.making
   const noPictureHint = stage === 'picture' && chosenN === null && items.length > 0
 
@@ -443,6 +722,8 @@ export function StageTab({
     </>
   ) : making ? (
     'Takes are being made for this mesh.'
+  ) : stage === 'picture' && view.wordsProblems ? (
+    'The meshes edits could not be read.'
   ) : stage === 'mesh' && !records ? (
     'What is chosen could not be read.'
   ) : stage === 'mesh' && !chosenPicture ? (
@@ -467,6 +748,12 @@ export function StageTab({
         </p>
       )}
       <ActionFailedLine of={[action]} />
+      {stage === 'picture' && view.wordsProblems && (
+        <Problems title="The words could not be read" problems={view.wordsProblems} />
+      )}
+      {stage === 'picture' && view.words.before !== undefined && !changing && (
+        <GameWordsChanged words={view.words} draft={words} />
+      )}
       {failure && (
         <div className="mesh-notice mesh-notice-bad" role="alert">
           <strong>
@@ -482,10 +769,11 @@ export function StageTab({
       )}
       <div className="mesh-cols">
         <div className="mesh-main">
+          {changing && big()}
           {made.making && (
             <MakingBand making={made.making} onCancel={(ns) => ask({ do: 'cancel', stage, ns })} />
           )}
-          {empty ? (
+          {changing ? null : empty ? (
             <div className="panel mesh-empty">
               <strong>{stage === 'picture' ? 'No picture yet' : 'No mesh yet'}</strong>
               <span className="muted">
@@ -505,89 +793,98 @@ export function StageTab({
               {lookedBox()}
             </div>
           )}
-          {items.length > 0 && (
-            <>
-              <div className="mesh-row" role="list" aria-label="All takes">
-                {items.map((item) => (
-                  <div role="listitem" key={item.n}>
-                    <button
-                      type="button"
-                      data-take={item.n}
-                      className={[
-                        'mesh-thumb',
-                        item.n === rowN || item.n === behindN ? 'mesh-thumb-chosen' : '',
-                        item.n === current?.n ? 'mesh-thumb-looked' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' ')}
-                      aria-current={item.n === current?.n ? 'true' : undefined}
-                      onClick={() => look(item.n)}
-                    >
-                      {item.failed ? (
-                        <span className="mesh-thumb-failed">Could not be made</span>
-                      ) : stage === 'picture' ? (
-                        <img src={takeUrl(id, 'picture', item.n)} alt="" />
-                      ) : (
-                        <span
-                          className="mesh-view"
-                          style={{ backgroundImage: `url("${takeUrl(id, 'mesh', item.n)}")` }}
-                        />
-                      )}
-                      <span>Take {item.n}</span>
-                      {item.n === behindN && <span className="chip chip-ok">In the game</span>}
-                      {item.n === rowN && (
-                        <span className="chip chip-ok">
-                          {chosenMesh?.inGame && stage === 'mesh' ? 'In the game' : 'Chosen'}
-                        </span>
-                      )}
-                      {item.take && !item.take.seen && <span className="chip chip-new">new</span>}
-                      {item.take?.refused !== undefined && (
-                        <span className="chip chip-danger">Does not match its picture</span>
-                      )}
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <span className="muted mesh-keys">← → takes · C choose · D drop · F full screen</span>
-            </>
-          )}
+          {row}
         </div>
         <aside className="panel mesh-side">
-          {stage === 'picture' ? (
-            <>
-              <h2 className="section-title">What the mesh is</h2>
-              <p>{view.words}</p>
-              <span className="muted">{meshHeight(view.height)} tall. From the game.</span>
-              <h2 className="section-title">Make pictures</h2>
-            </>
+          {changing ? (
+            <ChangePanel
+              source={changing.source}
+              looked={changing.looked}
+              draft={changing.draft}
+              onDraft={keepDraft}
+              count={steer.change}
+              onCount={(change) => onSteer({ ...steer, change })}
+              more={items.some((i) => (i.take?.from ?? i.failed?.from)?.take === changing.source)}
+              why={why}
+              estimate={(count) => makeEstimate('picture', made.secondsPerTake, count)}
+              onBack={closeChange}
+              onChangeInstead={changeInstead}
+              box={box}
+              onMake={() => {
+                const { area } = changing.draft
+                void make({
+                  do: 'make',
+                  stage: 'picture',
+                  count: steer.change,
+                  change: {
+                    take: changing.source,
+                    instruction: changing.draft.words,
+                    ...(area && { area }),
+                  },
+                })
+              }}
+            />
           ) : (
             <>
-              <h2 className="section-title">Made from</h2>
-              {chosenPicture ? (
+              {stage === 'picture' ? (
                 <>
-                  <img
-                    className="mesh-picture mesh-from"
-                    src={chosenPictureUrl(id, chosenPicture.n)}
-                    alt=""
-                  />
-                  <span className="muted">Picture {chosenPicture.n}</span>
+                  <MeshWordsBox words={view.words} height={view.height} draft={words} />
+                  {like === null && <h2 className="section-title">Make pictures</h2>}
                 </>
               ) : (
-                <span className="muted">{records ? 'Choose a picture first' : 'Not known'}</span>
+                <>
+                  <h2 className="section-title">Made from</h2>
+                  {chosenPicture ? (
+                    <>
+                      <img
+                        className="mesh-picture mesh-from"
+                        src={chosenPictureUrl(id, chosenPicture.n)}
+                        alt=""
+                      />
+                      <span className="muted">Picture {chosenPicture.n}</span>
+                    </>
+                  ) : (
+                    <span className="muted">
+                      {records ? 'Choose a picture first' : 'Not known'}
+                    </span>
+                  )}
+                  <h2 className="section-title">Make a mesh</h2>
+                  <span className="muted">{meshHeight(view.height)} tall, from the game</span>
+                </>
               )}
-              <h2 className="section-title">Make a mesh</h2>
-              <span className="muted">{meshHeight(view.height)} tall, from the game</span>
+              {like !== null ? (
+                <LikePanel
+                  n={like}
+                  choice={steer.like}
+                  onChoice={(choice) => onSteer({ ...steer, like: choice })}
+                  earlier={made.takes.some((t) => t.n === like && t.words !== undefined)}
+                  why={why}
+                  estimate={(count) => makeEstimate('picture', made.secondsPerTake, count)}
+                  onCancel={closeLike}
+                  onMake={() => {
+                    const { closeness, count } = steer.like
+                    setLike(null)
+                    void make({
+                      do: 'make',
+                      stage: 'picture',
+                      count,
+                      like: { take: like, closeness },
+                    })
+                  }}
+                />
+              ) : (
+                <MakeTakes
+                  stage={stage}
+                  most={TAKE_COUNTS[stage].most}
+                  start={TAKE_COUNTS[stage].start}
+                  more={items.length > 0}
+                  why={why}
+                  estimate={(count) => makeEstimate(stage, made.secondsPerTake, count)}
+                  onMake={(count) => void make({ do: 'make', stage, count })}
+                />
+              )}
             </>
           )}
-          <MakeTakes
-            stage={stage}
-            most={TAKE_COUNTS[stage].most}
-            start={TAKE_COUNTS[stage].start}
-            more={items.length > 0}
-            why={why}
-            estimate={(count) => makeEstimate(stage, made.secondsPerTake, count)}
-            onMake={(count) => ask({ do: 'make', stage, count })}
-          />
         </aside>
       </div>
       {full && (

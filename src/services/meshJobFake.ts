@@ -28,6 +28,12 @@ export function createFakeMeshJobs({
           ? [STEP_FILES.views.meshViews!]
           : Object.values(STEP_FILES[step])
       const seed = request.stage === 'poses' ? 0 : request.seed
+      if (step === 'cutout') {
+        // Cutting out keeps what was drawn, so a change to a picture can be seen.
+        const drawn = Bun.file(join(request.folder, STEP_FILES.concept.concept!))
+        await Bun.write(join(request.folder, STEP_FILES.cutout.cutout!), await drawn.bytes())
+        return { status: 0, said: '' }
+      }
       for (const file of files) {
         await Bun.write(
           join(request.folder, file),

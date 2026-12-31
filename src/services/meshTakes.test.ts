@@ -610,6 +610,53 @@ describe('takes made from a take', () => {
     const far = made.data.length - 4
     expect([...made.data.subarray(far)]).toEqual([...source.data.subarray(far)])
     expect([...made.data]).not.toEqual([...source.data])
+    // The stand-in cuts out what was drawn, so the page shows the change.
+    expect(readFileSync(join(folder, 'cutout.png'))).toEqual(
+      readFileSync(join(folder, 'concept.png')),
+    )
+  })
+
+  it('changes nothing outside the mark, even where the model painted past it', async () => {
+    const { file, root } = repo()
+    const all: ImageGenerator = {
+      ...createFakeImages(0),
+      generate: async (request) => {
+        const given = decodePng(new Uint8Array(readFileSync(request.editing!)))
+        for (let i = 0; i < given.data.length; i += 4) given.data.set([255, 0, 0, 255], i)
+        return { png: encodePng(given), seed: request.seed }
+      },
+    }
+    const takes = createMeshTakes({
+      jobs: createFakeMeshJobs(),
+      painter: all,
+      ready: async () => true,
+    })
+    await picture(takes, file)
+    await takes.make(file, 'oak-chest', {
+      stage: 'picture',
+      count: 1,
+      change: { take: 1, instruction: 'x', area: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 } },
+    })
+    await settled(takes, file)
+    const folder = join(root, 'content-studio/cache/mesh-takes/oak-chest/picture-2')
+    const source = decodePng(new Uint8Array(readFileSync(join(folder, 'source.png'))))
+    const made = decodePng(new Uint8Array(readFileSync(join(folder, 'work/concept.png'))))
+    const { width, height } = source
+    let changedOutside = 0
+    let changedInside = 0
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4
+        const same = [0, 1, 2].every((c) => made.data[i + c] === source.data[i + c])
+        const inside =
+          x >= width / 4 && x < (width * 3) / 4 && y >= height / 4 && y < (height * 3) / 4
+        if (same) continue
+        if (inside) changedInside++
+        else changedOutside++
+      }
+    }
+    expect(changedOutside).toBe(0)
+    expect(changedInside).toBeGreaterThan(0)
   })
 
   it('says when the marked part was left as it was', async () => {

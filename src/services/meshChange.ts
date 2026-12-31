@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { layOver } from '../core/imagePixels'
+import { layOver, type Pixels } from '../core/imagePixels'
 import { PATCH_SMALLEST, type PatchArea } from '../core/imagePatches'
 import { changeOf } from '../core/imageSmallMark'
 import type { MeshMark } from '../core/meshTakes'
@@ -31,9 +31,19 @@ function pixelsOf(mark: MeshMark, size: { width: number; height: number }): Patc
   return { x: h.at, y: v.at, width: h.length, height: v.length }
 }
 
+/** The patch with everything outside the mark transparent. */
+function keepInside(patch: Pixels, { x, y, width, height }: PatchArea): Pixels {
+  const data = new Uint8Array(patch.data.length)
+  for (let row = y; row < y + height; row++) {
+    const from = (row * patch.width + x) * 4
+    data.set(patch.data.subarray(from, from + width * 4), from)
+  }
+  return { width: patch.width, height: patch.height, data }
+}
+
 /**
  * Writes the take's `work/concept.png`: the source picture with the change. With a mark only what
- * the edit changed there (or grew from it) is laid over the source, as an image patch is; returns
+ * the edit changed there is laid over the source, blended as an image patch is; returns
  * whether the marked part was left as it was. The GPU is the caller's already.
  */
 export async function drawMeshChange(
@@ -65,7 +75,9 @@ export async function drawMeshChange(
     () => {},
   )
   if (!made) return { nothing: false }
-  const patch = decodePng(made.png)
+  const painted = decodePng(made.png)
+  // Only the marked part changes, also where the edit grew something past it.
+  const patch = area ? keepInside(painted, pixelsOf(area, source)) : painted
   const picture = area ? layOver(source, patch) : patch
   await writeOrRefuse(root, `${folder}/work/concept.png`, encodePng(picture))
   return { nothing: Boolean(area) && changeOf(patch) !== null }

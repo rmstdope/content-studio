@@ -1,9 +1,11 @@
 import { meshInGame, type MeshRow, type MeshesSummary } from '../core/meshes'
+import { CLOSENESS_LABEL } from '../core/moreLike'
 import {
   meshStatus,
   meshTimeText,
   type ChosenMeshState,
   type MeshActivity,
+  type MeshFrom,
   type MeshPageView,
   type MeshStatus,
   type MeshTakeStage,
@@ -143,3 +145,21 @@ export function waitingLine(ns: number[]): string {
   const which = rest.length ? `Takes ${rest.reverse().join(', ')} and ${last}` : `Take ${last}`
   return `${which} · Waiting for another take to finish`
 }
+
+/** The words a take was made from, when they are not the words now. */
+export const madeFromLine = (words: string) => `Made from "${words}"`
+
+/** Under a picture: where the take came from. */
+export function fromLine(from: MeshFrom): string {
+  return from.how === 'like'
+    ? `Like take ${from.take} · ${CLOSENESS_LABEL[from.closeness]}`
+    : `Take ${from.take} with "${from.instruction}"`
+}
+
+/** Under a take in the row, shorter. */
+export const fromShort = (from: MeshFrom) =>
+  `${from.how === 'like' ? 'like' : 'from'} take ${from.take}`
+
+/** The words after "Making take 5" for a take made from another: ", like take 3" or " from take 3". */
+export const makingFrom = (from: MeshFrom) =>
+  from.how === 'like' ? `, like take ${from.take}` : ` from take ${from.take}`
