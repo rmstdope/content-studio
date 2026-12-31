@@ -1,3 +1,4 @@
+import { NEEDS_GIT } from './computer'
 import { z } from 'zod'
 import type { EffectModelId } from './effectModels'
 import type { MusicModelId } from './musicModels'
@@ -84,9 +85,10 @@ export function likeModel<M extends string>(
 export type Passed = 'cant' | 'absent' | 'long'
 
 /** The line saying the choices opened on another model than the one that made the take. */
-export function switchedLine(made: string, to: string, why: Passed | 'card'): string {
+export function switchedLine(made: string, to: string, why: Passed | 'card' | 'git'): string {
   const reason = {
     card: 'needs the NVIDIA card',
+    git: NEEDS_GIT,
     cant: 'can’t start from a take',
     absent: 'isn’t on this computer',
     long: 'can’t make a track this long',

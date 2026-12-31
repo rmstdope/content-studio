@@ -1,3 +1,4 @@
+import { NEEDS_GIT } from './computer'
 import { LOCAL_MODELS } from './localModels'
 import { WEIGHTS_ONLY_NEEDS, type HubNeeds } from './hubDownload'
 import type { ImageDownload } from './imageModels'
@@ -85,16 +86,19 @@ export interface EffectModelState {
   onCard?: true
   /** A model of the card, and none was found. */
   noCard?: true
+  /** Its library is installed with git, which is not there. */
+  noGit?: true
   /** About how long a take takes on this computer, where it is not the model's own figure. */
   seconds?: number
 }
 
 /**
- * The warning beside a model: "needs the NVIDIA card", "not on this computer", "download
+ * The warning beside a model: "needs the NVIDIA card", "needs git", "not on this computer", "download
  * incomplete", "last effect failed"; null when well.
  */
 export function effectWarning(state: EffectModelState): string | null {
   if (state.noCard) return 'needs the NVIDIA card'
+  if (state.noGit) return NEEDS_GIT
   if (state.download === 'absent') return 'not on this computer'
   if (state.download === 'partial') return 'download incomplete'
   return state.failed ? 'last effect failed' : null
@@ -107,9 +111,9 @@ export function effectMenuEntry(id: EffectModelId, state: EffectModelState): str
   return warning ? `${entry} — ${warning}` : entry
 }
 
-/** Whether takes can be picked for a model: all of it is here, and it lacks no card. */
+/** Whether takes can be picked for a model: all of it is here, and it lacks no card and no git. */
 export function effectPickable(state: EffectModelState): boolean {
-  return state.download === 'whole' && !state.noCard
+  return state.download === 'whole' && !state.noCard && !state.noGit
 }
 
 /**
@@ -128,12 +132,13 @@ export function defaultEffectModel(
   return whole.find((id) => !states[id].failed) ?? whole[0] ?? main
 }
 
-/** Why new takes use another model than the project's: the card is missing, or its own trouble. */
-export type EffectSwitchReason = 'card' | 'absent' | 'partial' | 'failed'
+/** Why new takes use another model than the project's: the card or git is missing, or its own trouble. */
+export type EffectSwitchReason = 'card' | 'git' | 'absent' | 'partial' | 'failed'
 
 /** Why the project's model is not what new takes start on. */
 export function effectSwitchReason(main: EffectModelState): EffectSwitchReason {
   if (main.noCard) return 'card'
+  if (main.noGit) return 'git'
   if (main.download === 'absent') return 'absent'
   return main.download === 'partial' ? 'partial' : 'failed'
 }
@@ -142,6 +147,7 @@ export function effectSwitchReason(main: EffectModelState): EffectSwitchReason {
 export function effectSwitchWords(reason: EffectSwitchReason): { what: string; then: string } {
   return {
     card: { what: 'needs the NVIDIA card, and none was found', then: 'what is missing' },
+    git: { what: 'needs git, which was not found', then: 'what is missing' },
     absent: { what: "isn't on this computer", then: 'how to download it' },
     partial: { what: 'is only partly downloaded', then: 'how to finish it' },
     failed: { what: 'failed on its last effect', then: 'what went wrong' },

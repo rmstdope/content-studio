@@ -786,6 +786,7 @@ export function createEffectTakes({
         n: entry.n,
         message: entry.message,
         ...(stateOf(entry.model).noCard && { needsCard: true as const }),
+        ...(stateOf(entry.model).noGit && { needsGit: true as const }),
         ...(entry.like && { like: asLike(entry.like) }),
       }))
       return {

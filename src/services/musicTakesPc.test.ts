@@ -21,6 +21,8 @@ const tone = writeWav({
 /** The card as a test turns it off, and what each take throws. */
 interface Pc {
   card: boolean
+  /** git is missing. */
+  noGit?: boolean
   throws?: Error
   /** Holds each take until released, so others wait behind it. */
   gate?: Promise<void>
@@ -44,9 +46,11 @@ function setup({
         ? { ok: false, message: "Quick can't run on this computer.", fix: '' }
         : id !== 'eleven' && !pc.card
           ? { ok: false, why: 'card', message: 'No NVIDIA card was found.', fix: '' }
-          : missing.includes(id)
-            ? { ok: false, why: 'absent', message: `${id} is not on this computer.`, fix: '' }
-            : { ok: true },
+          : id !== 'eleven' && pc.noGit
+            ? { ok: false, why: 'git', message: 'git was not found.', fix: '' }
+            : missing.includes(id)
+              ? { ok: false, why: 'absent', message: `${id} is not on this computer.`, fix: '' }
+              : { ok: true },
     installed: (id) => runs(id) && !missing.includes(id),
     about: (id) => (
       asked.push(id),
@@ -54,7 +58,11 @@ function setup({
         ? { cannotRun: true }
         : id === 'eleven'
           ? {}
-          : { ...(!pc.card && { noCard: true as const }), time: { seconds: 77, perSecond: 0 } }
+          : {
+              ...(!pc.card && { noCard: true as const }),
+              ...(pc.noGit && { noGit: true as const }),
+              time: { seconds: 77, perSecond: 0 },
+            }
     ),
     async generate(request) {
       requests.push(request)
@@ -158,6 +166,40 @@ describe('music takes on a Linux PC', () => {
       ready: false,
       line: 'Careful needs the NVIDIA card, and none was found. Setup says what is missing.',
     })
+  })
+
+  it('keeps the red box away while Eleven Music can make takes without git', async () => {
+    const { viewOf } = setup({ pc: { card: true, noGit: true } })
+    const view = await viewOf('hall')
+    expect(view.generator).toEqual({ ok: true })
+    expect(view.models.find((m) => m.id === 'careful')).toMatchObject({ noGit: true })
+  })
+
+  it('says git is why nothing can be made, before any download, without a key', async () => {
+    const { file, takes, viewOf } = setup({
+      pc: { card: true, noGit: true },
+      missing: ['careful', 'balanced', 'eleven'],
+    })
+    expect((await viewOf('hall')).generator).toMatchObject({ message: 'git was not found.' })
+    const state = await takes.modelState(file)
+    expect(state).toMatchObject({ ready: false, message: 'git was not found.' })
+    expect(state).not.toHaveProperty('line')
+  })
+
+  it('leaves Make all to today’s words while git is missing, with a key', async () => {
+    const { file, takes } = setup({ pc: { card: true, noGit: true } })
+    const state = await takes.modelState(file)
+    expect(state).toMatchObject({ ready: false })
+    expect(state).not.toHaveProperty('line')
+  })
+
+  it('says a failed take’s model waits for git', async () => {
+    const pc: Pc = { card: true, throws: new Error('broke') }
+    const { file, takes, settled, viewOf } = setup({ pc })
+    await takes.make(file, 'hall', { count: 1 })
+    await settled('hall')
+    pc.noGit = true
+    expect((await viewOf('hall')).failed[0]).toMatchObject({ needsGit: true })
   })
 
   it('names the project’s model when it is not downloaded and nothing else is', async () => {

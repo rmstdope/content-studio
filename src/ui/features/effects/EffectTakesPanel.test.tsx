@@ -1581,6 +1581,73 @@ describe('More like this… on a sound effect take (as-lijm)', () => {
   })
 })
 
+describe('Small SFX on a Linux PC without git', () => {
+  const why = 'git was not found. Setup says what is missing.'
+  /** The models of a PC whose Small SFX lacks git, with Open 1.0 in place or not. */
+  const pc = (open: 'whole' | 'absent' = 'whole'): EffectTakesView['models'] => [
+    { id: 'small-sfx', download: 'whole', failed: false, noGit: true },
+    { id: 'open-1', download: open, failed: false, onCard: true, seconds: 30 },
+  ]
+  const menu = (container: HTMLElement) =>
+    container.querySelector<HTMLSelectElement>('select[aria-label="Model for new takes"]')!
+
+  it('starts takes on Open 1.0, greys Small SFX and says why', () => {
+    const { container, text, button } = render(row(), view({ models: pc() }))
+    expect(menu(container).value).toBe('open-1')
+    expect(menu(container).options[0]!.textContent).toBe(
+      'Stable Audio 3 Small SFX — about 2 s a take — needs git',
+    )
+    expect(menu(container).options[0]!.disabled).toBe(true)
+    expect(text()).toContain(
+      "Stable Audio 3 Small SFX, the project's sound-effects model, needs git, which was not found, so these takes use Stable Audio Open 1.0. Setup says what is missing.",
+    )
+    expect(isOff(button('Make 4 takes'))).toBe(false)
+  })
+
+  it('shows the red box and turns Make and Try again off when nothing can run', () => {
+    const data = view({
+      canMake: false,
+      models: pc('absent'),
+      failed: [{ n: 2, message: 'git was not found.', needsGit: true }],
+    })
+    const { text, button } = render(row(), data)
+    expect(text()).toContain(`Sound effects can't be made yet.${why}`)
+    expect(button('Make 4 takes').getAttribute('data-why')).toBe(why)
+    expect(button('Try again').getAttribute('data-why')).toBe(why)
+  })
+
+  it('turns More like this off for want of git when nothing can run', () => {
+    const data = view({
+      canMake: false,
+      models: pc('absent'),
+      takes: [take(1, { model: 'Stable Audio 3 Small SFX', modelId: 'small-sfx' })],
+    })
+    const { button } = render(row({ status: 'not-chosen' }), data)
+    expect(button('More like this…').getAttribute('data-why')).toBe(why)
+  })
+
+  it('keeps Try again off for a take whose model needs git while another can run', () => {
+    const data = view({
+      models: pc(),
+      failed: [{ n: 2, message: 'git was not found.', needsGit: true }],
+    })
+    const { button } = render(row(), data)
+    expect(button('Try again').getAttribute('data-why')).toBe(why)
+  })
+
+  it('says a take made with it cannot be continued without git', async () => {
+    const data = view({
+      models: pc(),
+      takes: [take(1, { model: 'Stable Audio 3 Small SFX', modelId: 'small-sfx' })],
+    })
+    const { text, button, click } = render(row({ status: 'not-chosen' }), data)
+    await click(button('More like this…'))
+    expect(text()).toContain(
+      'Stable Audio 3 Small SFX needs git, so these are made with Stable Audio Open 1.0.',
+    )
+  })
+})
+
 describe('Stable Audio Open 1.0 on a Linux PC', () => {
   const open = 'Stable Audio Open 1.0'
   /** The models of a PC whose project uses Open 1.0: with no card unless `card`. */

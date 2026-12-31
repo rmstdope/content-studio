@@ -987,6 +987,7 @@ export function createMusicTakes({
         model: lineOf(entry.model),
         modelId: entry.model,
         ...(models.find((m) => m.id === entry.model)?.noCard && { needsCard: true as const }),
+        ...(models.find((m) => m.id === entry.model)?.noGit && { needsGit: true as const }),
         ...(entry.like && { like: asLike(entry.like) }),
       }))
       // The project's model says whether music can be made when it can be used; else the first
@@ -995,11 +996,11 @@ export function createMusicTakes({
       const here =
         models.find((m) => m.id === start.model && m.installed) ?? models.find((m) => m.installed)
       let ready = await generator.ready(here?.id ?? start.model)
-      // A PC without its card: the red box stands only while no model can make takes.
+      // A PC without its card or git: the red box stands only while no model can make takes.
       if (
         !ready.ok &&
-        ready.why === 'card' &&
-        models.some((m) => m.installed && !m.noCard && !m.cannotRun)
+        (ready.why === 'card' || ready.why === 'git') &&
+        models.some((m) => m.installed && !m.noCard && !m.noGit && !m.cannotRun)
       ) {
         ready = { ok: true }
       } else if (!ready.ok && ready.why === 'absent' && !start.standsFor) {
@@ -1206,13 +1207,15 @@ export function createMusicTakes({
         ...(standsFor && { standsFor }),
         ...(about?.time && { time: about.time }),
       }
-      // A PC without its card: said before anything of the download, which it would not help.
-      if (!answer.ok && answer.why === 'card') {
+      // A PC without its card or git: said before anything of the download, which it would not
+      // help. Only the card has a line of its own on the act's page.
+      if (!answer.ok && (answer.why === 'card' || answer.why === 'git')) {
         return {
           ...common,
           ready: false,
           message: answer.message,
-          ...(needsCard(model) &&
+          ...(answer.why === 'card' &&
+            needsCard(model) &&
             (await generator.installed('eleven')) && { line: pcPageCardLine(model) }),
         }
       }

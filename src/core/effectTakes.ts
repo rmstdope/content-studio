@@ -398,6 +398,8 @@ export interface EffectFailedView {
   message: string
   /** Its model needs the NVIDIA card and none is found, so it cannot be tried again. */
   needsCard?: true
+  /** Its model is installed with git, which is not found, so it cannot be tried again. */
+  needsGit?: true
   like?: LikeView
 }
 

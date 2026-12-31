@@ -58,6 +58,8 @@ export interface MusicModels {
   cannotRun?: MusicModelId[]
   /** Models that wait for a PC's NVIDIA card, which is not found. */
   noCard?: MusicModelId[]
+  /** Models installed with git, which is not found on a PC. */
+  noGit?: MusicModelId[]
   /** A take's time on this computer, where it differs from the Mac's. */
   times?: Partial<Record<MusicModelId, TakeTime>>
   /** The length in seconds of every loop track, as it is in force (the studio's changes included). */
@@ -225,14 +227,16 @@ async function effectStates(
 /** What this computer changes of the music models, as the Models panel reads it; nothing on a Mac. */
 async function musicAbout(
   about: (model: MusicModelId) => ModelAbout | Promise<ModelAbout>,
-): Promise<Pick<MusicModels, 'cannotRun' | 'noCard' | 'times'>> {
+): Promise<Pick<MusicModels, 'cannotRun' | 'noCard' | 'noGit' | 'times'>> {
   const all = await Promise.all(MUSIC_MODELS.map(async ({ id }) => ({ id, ...(await about(id)) })))
   const cannotRun = all.filter((m) => m.cannotRun).map((m) => m.id)
   const noCard = all.filter((m) => m.noCard).map((m) => m.id)
+  const noGit = all.filter((m) => m.noGit).map((m) => m.id)
   const times = all.flatMap((m) => (m.time ? [[m.id, m.time] as const] : []))
   return {
     ...(cannotRun.length && { cannotRun }),
     ...(noCard.length && { noCard }),
+    ...(noGit.length && { noGit }),
     ...(times.length && { times: Object.fromEntries(times) }),
   }
 }

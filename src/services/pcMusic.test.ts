@@ -94,6 +94,33 @@ describe('ACE-Step on a Linux PC', () => {
     })
   })
 
+  it('needs git, after the card and uv and before the download, asked each time', async () => {
+    const empty = tempDir()
+    let git = false
+    const hasGit = () => git
+    const music = createPcAceStep({
+      checkpoints: empty,
+      cards: present,
+      hasUv: () => true,
+      hasGit,
+    })
+    expect(await music.ready('careful')).toMatchObject({
+      why: 'git',
+      message: 'git was not found.',
+    })
+    expect(await music.about!('careful')).toMatchObject({ noGit: true })
+    git = true
+    expect(await music.ready('careful')).toMatchObject({ why: 'absent' })
+    expect(await music.about!('careful')).not.toHaveProperty('noGit')
+    const noUv = createPcAceStep({
+      checkpoints: empty,
+      cards: present,
+      hasUv: () => false,
+      hasGit: () => false,
+    })
+    expect(await noUv.ready('careful')).toMatchObject({ why: 'uv' })
+  })
+
   it('counts a model whose shards or shared parts are not all there as not here', async () => {
     const dir = checkpoints()
     const music = createPcAceStep({ checkpoints: dir, cards: present, hasUv: () => true })

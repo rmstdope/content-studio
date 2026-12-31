@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { GIT_NOT_FOUND } from '../core/computer'
 import { errorText } from '../core/failure'
 import { musicModel, type MusicModelId } from '../core/musicModels'
 import { pcFolders, pcMusicFailed, pcRuns, PC_MUSIC_TIMES, PC_NO_CARD } from '../core/pcMusic'
@@ -75,6 +76,7 @@ export function createPcAceStep({
   worker = cardWorker(checkpoints),
   cards = () => readCards(),
   hasUv = () => Bun.which('uv') !== null,
+  hasGit = () => Bun.which('git') !== null,
   now = Date.now,
   log = (line: string) => console.error(line),
 }: {
@@ -82,6 +84,8 @@ export function createPcAceStep({
   worker?: MusicGenerator
   cards?: ReadCards
   hasUv?: () => boolean
+  /** uv installs ACE-Step's library from a git address. */
+  hasGit?: () => boolean
   now?: () => number
   /** Where the worker's own error goes when a take fails (tests). */
   log?: (line: string) => void
@@ -93,7 +97,7 @@ export function createPcAceStep({
   return {
     installed,
     async ready(model) {
-      const no = (message: string, why?: 'card' | 'uv' | 'absent') => ({
+      const no = (message: string, why?: 'card' | 'uv' | 'git' | 'absent') => ({
         ok: false as const,
         message,
         fix: 'Setup says what is missing.',
@@ -102,6 +106,7 @@ export function createPcAceStep({
       if (!pcRuns(model)) return no(cannotRun(model))
       if (await watch.gone()) return no(PC_NO_CARD, 'card')
       if (!hasUv()) return no('uv is not on the PATH.', 'uv')
+      if (!hasGit()) return no(GIT_NOT_FOUND, 'git')
       if (!installed(model))
         return no(`${musicModel(model).name} is not on this computer.`, 'absent')
       return { ok: true }
@@ -109,7 +114,11 @@ export function createPcAceStep({
     async about(model) {
       if (!pcRuns(model)) return { cannotRun: true }
       const time = PC_MUSIC_TIMES[model]
-      return { ...((await watch.gone()) && { noCard: true as const }), ...(time && { time }) }
+      return {
+        ...((await watch.gone()) && { noCard: true as const }),
+        ...(!hasGit() && { noGit: true as const }),
+        ...(time && { time }),
+      }
     },
     async generate(request, signal, onLoading) {
       if (await watch.goneNow()) throw lost()

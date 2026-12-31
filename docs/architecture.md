@@ -2448,6 +2448,19 @@ GPU treat it as the music's. `createEffectGenerator` sends each request, readine
 download check to its model's generator. Open 1.0's download is whole or absent, since a folder
 can't be told whole from half (`effectDownload`).
 
+**Without git (as-zooe).** uv installs ACE-Step's library, and Stable Audio 3 Small SFX's, from a
+git address, so on a Linux PC both need git; Stable Audio Open 1.0 and Eleven Music do not. Like the
+card, git is asked for on each view, press and take (`about()`: `noGit`; `ready()`), never
+remembered; a Mac is never asked. A model that lacks it is marked "needs git" (after "needs the
+NVIDIA card") and cannot be picked for takes; new effect takes start on Open 1.0 when that can run,
+with a line saying why, and a track with such a model picked says why above Make. The red box stands,
+and Make, Try again and Make all are off, only when no model can run. Setup has a "git" row under the
+NVIDIA card's: "Needs attention" with `sudo apt install git` while something the project uses needs
+it (ACE-Step's music; Small SFX when it is the project's effects model and the game lists effects),
+"Not set up" otherwise, "Ready" once found. The Music row then says "Needs git, above.", and the
+sound-effect row says Small SFX needs git, grey when that is the project's model, beside what it
+says of Open 1.0.
+
 **Stable Audio Open 1.0 on a Linux PC with an NVIDIA card (as-qbbd.3).** The PC's effects are made by
 a Stable Audio worker of their own, `createPcOpenEffects` (`services/pcEffects.ts`) over
 `worker/stable_audio_cuda.py`, which is `stable_audio.py` with the device `cuda`, on the card with
@@ -3542,7 +3555,7 @@ Images' and scenes' routes are described with them:
 - Missing tools and a missing API key are shown on the **Setup** page (`GET /api/setup`, built):
   ffmpeg, uv for Whisper (off when `generate.transcriber` is `none`; a problem off Apple silicon
   and Linux). A Linux PC (as-qbbd.4) has a first row for its NVIDIA card (`services/nvidia.ts`:
-  what `nvidia-smi` reports), needed for Whisper; the Ubuntu commands for ffmpeg and uv in place
+  what `nvidia-smi` reports), needed for Whisper, and a second for git as §8.5 says (as-zooe); the Ubuntu commands for ffmpeg and uv in place
   of brew; the Music generator row as §8.5 says for a PC; the image models row as §8.7 says for a PC; the Meshes row as §8.15 says; and the sound-effect models row as §8.8 says for a PC,
   the Fish key in the environment or the env file (read on every check, as `env` above says), whether
   Fish answers (the server's credit

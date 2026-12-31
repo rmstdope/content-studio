@@ -169,6 +169,8 @@ describe('checkSetup', () => {
     // A Linux PC with no card: its row is the problem, and Whisper waits for it.
     expect(byId(result.checks)).toEqual({
       card: 'problem',
+      // Nothing the project uses needs git here: optional.
+      git: 'off',
       ffmpeg: 'problem',
       whisper: 'off',
       key: 'problem',
@@ -183,6 +185,20 @@ describe('checkSetup', () => {
       elevenlabs: 'off',
     })
     expect(asked).toBe(0)
+  })
+
+  it('looks for git on a Linux PC, on every check', async () => {
+    const root = tempRepo({ 'content-studio.json': projectJson() })
+    let installed = false
+    const machine: Machine = { which: () => installed, platform: 'linux', arch: 'x64' }
+    const git = async () => {
+      const result = await checkSetup(join(root, 'content-studio.json'), credit, machine, {})
+      if (!result.ok) throw new Error('expected checks')
+      return result.checks.find((c) => c.id === 'git')!.detail
+    }
+    expect(await git()).toContain('Not found on the PATH.')
+    installed = true
+    expect(await git()).toBe('Found: the models can fetch their software.')
   })
 
   it('takes the key from the environment too, and reports Fish not answering', async () => {

@@ -155,3 +155,11 @@ describe('More like this with no NVIDIA card', () => {
     )
   })
 })
+
+describe('switching from a model that needs git', () => {
+  test('says so', () => {
+    expect(switchedLine('Stable Audio 3 Small SFX', 'Stable Audio Open 1.0', 'git')).toBe(
+      'Stable Audio 3 Small SFX needs git, so these are made with Stable Audio Open 1.0.',
+    )
+  })
+})

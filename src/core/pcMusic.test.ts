@@ -6,6 +6,7 @@ import {
   pcDownload,
   pcFolders,
   pcNeedsCardLine,
+  pcNeedsGitLine,
   pcRuns,
   standInModel,
 } from './pcMusic'
@@ -67,6 +68,14 @@ describe('music on a Linux PC', () => {
     )
     expect(pcNeedsCardLine('careful')).toBe(
       'Careful needs the NVIDIA card, and none was found. Pick another model for these takes, or see Setup for what is missing.',
+    )
+  })
+})
+
+describe('the line above Make without git', () => {
+  test('names the picked model', () => {
+    expect(pcNeedsGitLine('balanced')).toBe(
+      'Balanced needs git, which was not found. Pick another model for these takes, or see Setup for what is missing.',
     )
   })
 })

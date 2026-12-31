@@ -89,6 +89,11 @@ export function pcNeedsCardLine(id: MusicModelId): string {
   return `${musicModel(id).name} needs the NVIDIA card, and none was found. Pick another model for these takes, or see Setup for what is missing.`
 }
 
+/** The line above Make while the picked model waits for git. */
+export function pcNeedsGitLine(id: MusicModelId): string {
+  return `${musicModel(id).name} needs git, which was not found. Pick another model for these takes, or see Setup for what is missing.`
+}
+
 /** The act's and Stingers page's line, with an ElevenLabs key, while no card is found. */
 export function pcPageCardLine(id: MusicModelId): string {
   return `${musicModel(id).name} needs the NVIDIA card, and none was found. Setup says what is missing.`

@@ -40,7 +40,8 @@ import {
   lengthReason,
   musicModel,
 } from '../../../core/musicModels'
-import { PC_NO_CARD, pcCannotRunLine, pcNeedsCardLine } from '../../../core/pcMusic'
+import { GIT_MISSING_WHY } from '../../../core/computer'
+import { PC_NO_CARD, pcCannotRunLine, pcNeedsCardLine, pcNeedsGitLine } from '../../../core/pcMusic'
 import {
   NO_LIKE_MODEL,
   canStartFromTake,
@@ -203,6 +204,8 @@ export function TakesPanel({
   const facts = (id: MusicModelId) => about(id)
   const here = about(model)?.installed ?? false
   const noCard = about(model)?.noCard === true
+  // The line above Make while the picked model waits for the card, or for git.
+  const lacks = noCard ? pcNeedsCardLine(model) : about(model)?.noGit ? pcNeedsGitLine(model) : null
   // A PC lists only what it can run.
   const groups = MUSIC_GROUPS.map((group) => ({
     ...group,
@@ -216,7 +219,7 @@ export function TakesPanel({
   const makeWhy = musicMakeWhy({
     generator: generatorWhy,
     tooLong,
-    missing: noCard ? pcNeedsCardLine(model) : here ? null : missingOnTrack(model),
+    missing: lacks ?? (here ? null : missingOnTrack(model)),
     pending: make.isPending,
     making: view.making.length > 0,
     savingBrief: waitingForBrief,
@@ -225,14 +228,13 @@ export function TakesPanel({
   // A missing card comes first, then a model too short for the track: downloading would not help.
   // On a PC the model that stands in for the project's own says so.
   const notice = generator.ok
-    ? noCard
-      ? pcNeedsCardLine(model)
-      : (tooLong ??
-        (!here
-          ? missingOnTrack(model)
-          : view.standsFor && model === view.defaultModel
-            ? pcCannotRunLine(view.standsFor, model)
-            : null))
+    ? (lacks ??
+      tooLong ??
+      (!here
+        ? missingOnTrack(model)
+        : view.standsFor && model === view.defaultModel
+          ? pcCannotRunLine(view.standsFor, model)
+          : null))
     : null
   const missing = notice ? (
     <span className="takes-missing small" role="status">
@@ -266,7 +268,10 @@ export function TakesPanel({
                     : undefined
                 }
                 disabled={
-                  !installed || facts(id)?.noCard || !canMakeTrack(id, length.kind, length.seconds)
+                  !installed ||
+                  facts(id)?.noCard ||
+                  facts(id)?.noGit ||
+                  !canMakeTrack(id, length.kind, length.seconds)
                 }
               >
                 {menuEntry(id, installed, length, facts(id))}
@@ -310,14 +315,17 @@ export function TakesPanel({
   const usableLike = (id: MusicModelId) =>
     (about(id)?.installed ?? false) &&
     !about(id)?.noCard &&
+    !about(id)?.noGit &&
     !about(id)?.cannotRun &&
     canMakeTrack(id, length.kind, length.seconds) &&
     canStartFromTake(id)
   const modelIds = MUSIC_MODELS.map((m) => m.id)
-  // With no card there is no model to download: Setup has the card to show.
+  // With no card or no git there is no model to download: Setup has what is missing to show.
   const noLikeWhy = view.models.some((m) => m.noCard)
     ? `${PC_NO_CARD} Setup says what is missing.`
-    : NO_LIKE_MODEL
+    : view.models.some((m) => m.noGit)
+      ? GIT_MISSING_WHY
+      : NO_LIKE_MODEL
   // While a press is on its way, its choices cannot be closed.
   const likePending = like.open !== null && (likeMake.isPending || waitingForLike)
   const likeWhy =
@@ -359,9 +367,11 @@ export function TakesPanel({
             musicModel(opensOn).name,
             !canStartFromTake(made)
               ? 'cant'
-              : canMakeTrack(made, length.kind, length.seconds)
-                ? 'absent'
-                : 'long',
+              : about(made)?.noGit && !about(made)?.noCard
+                ? 'git'
+                : canMakeTrack(made, length.kind, length.seconds)
+                  ? 'absent'
+                  : 'long',
           )
         : null
     const failure = likeMake.isError
@@ -525,6 +535,7 @@ export function TakesPanel({
               failed.like && failed.like.state !== 'here' && goneWhy(failed.like.n),
               generatorWhy,
               failed.needsCard && `${PC_NO_CARD} Setup says what is missing.`,
+              failed.needsGit && GIT_MISSING_WHY,
               make.isPending && WAIT_FOR_CHANGE,
               waitingForBrief && 'The brief is being saved. Try again turns on when it is.',
             )}

@@ -49,8 +49,8 @@ export type MusicReady =
       ok: false
       message: string
       fix: string
-      /** What a PC lacks: its card, uv or the model's download. */
-      why?: 'card' | 'uv' | 'absent'
+      /** What a PC lacks: its card, uv, git or the model's download. */
+      why?: 'card' | 'uv' | 'git' | 'absent'
     }
 
 /** What this computer changes of a model, where it is not as on a Mac. */
@@ -59,6 +59,8 @@ export interface ModelAbout {
   cannotRun?: true
   /** It waits for the NVIDIA card, and none answers. */
   noCard?: true
+  /** Its library is installed with git, which is not there. */
+  noGit?: true
   /** A take's time on this computer. */
   time?: TakeTime
 }

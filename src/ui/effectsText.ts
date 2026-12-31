@@ -1,3 +1,4 @@
+import { GIT_MISSING_WHY } from '../core/computer'
 import { effectSeconds, type EffectsSummary } from '../core/effects'
 import { NO_CARD_WHY } from '../core/pcImages'
 
@@ -75,13 +76,16 @@ export function effectsMakeWhy(state: {
   canMake: boolean
   /** Nothing can run, and the project's model lacks a PC's card. */
   noCard?: boolean
+  /** Nothing can run, and git is what is missing. */
+  noGit?: boolean
   busy: boolean
   waitingForWords: boolean
   pending: boolean
 }): string | null {
   if (!state.canMake) {
-    return state.noCard
-      ? NO_CARD_WHY
+    if (state.noCard) return NO_CARD_WHY
+    return state.noGit
+      ? GIT_MISSING_WHY
       : 'Neither sound-effects model can run on this computer. Setup says what is missing.'
   }
   if (state.waitingForWords)

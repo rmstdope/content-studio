@@ -5,8 +5,10 @@ import {
   defaultEffectModel,
   effectMenuEntry,
   effectModel,
+  effectPickable,
   effectSaveFailureHeading,
   effectSwitchedLine,
+  effectSwitchReason,
   effectWarning,
   type EffectModelState,
 } from './effectModels'
@@ -134,6 +136,26 @@ describe('on a Linux PC', () => {
   it('says the card is why takes use Small SFX', () => {
     expect(effectSwitchedLine('open-1', 'small-sfx', 'card')).toBe(
       "Stable Audio Open 1.0, the project's sound-effects model, needs the NVIDIA card, and none was found, so these takes use Stable Audio 3 Small SFX. Setup says what is missing.",
+    )
+  })
+})
+
+describe('a sound-effect model on a PC without git', () => {
+  const noGit = { download: 'absent' as const, failed: false, noGit: true as const }
+  const whole = { download: 'whole' as const, failed: false }
+
+  it('is marked in a menu and cannot be picked, after the card', () => {
+    expect(effectMenuEntry('small-sfx', noGit)).toBe(
+      'Stable Audio 3 Small SFX — about 2 s a take — needs git',
+    )
+    expect(effectWarning({ ...noGit, noCard: true })).toBe('needs the NVIDIA card')
+    expect(effectPickable({ ...whole, noGit: true })).toBe(false)
+  })
+
+  it('leaves new takes to the other model, saying why', () => {
+    expect(effectSwitchReason(noGit)).toBe('git')
+    expect(effectSwitchedLine('small-sfx', 'open-1', 'git')).toBe(
+      "Stable Audio 3 Small SFX, the project's sound-effects model, needs git, which was not found, so these takes use Stable Audio Open 1.0. Setup says what is missing.",
     )
   })
 })

@@ -8,12 +8,21 @@ export function computerKind(platform: string, arch: string): ComputerKind {
 }
 
 /** The command that installs a tool the studio needs: Ubuntu's on a Linux PC, else brew's. */
-export function installCommand(tool: 'ffmpeg' | 'uv', computer: ComputerKind): string {
+export function installCommand(tool: 'ffmpeg' | 'uv' | 'git', computer: ComputerKind): string {
   if (computer !== 'linux') return `brew install ${tool}`
-  return tool === 'ffmpeg'
-    ? 'sudo apt install ffmpeg'
-    : 'curl -LsSf https://astral.sh/uv/install.sh | sh'
+  return tool === 'uv'
+    ? 'curl -LsSf https://astral.sh/uv/install.sh | sh'
+    : `sudo apt install ${tool}`
 }
+
+/** Beside a model in a menu, on a Linux PC without git. */
+export const NEEDS_GIT = 'needs git'
+
+/** Why making is off while git is what is missing. */
+export const GIT_MISSING_WHY = 'git was not found. Setup says what is missing.'
+
+/** Why a model of a Linux PC cannot run without git, as its maker says it. */
+export const GIT_NOT_FOUND = 'git was not found.'
 
 /** One NVIDIA card: its name without the maker's, and its memory. */
 export interface NvidiaCard {

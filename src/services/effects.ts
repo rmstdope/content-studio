@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { GIT_NOT_FOUND } from '../core/computer'
 import type { ImageDownload } from '../core/imageModels'
 import { effectModel, type EffectModelId, type EffectModelState } from '../core/effectModels'
 import { readWav, trimTrailingSilence, writeWav } from '../core/wav'
@@ -41,8 +42,8 @@ export interface EffectTake {
 /** Whether effects can be made with a model on this computer, and what is missing if not. */
 export type EffectReady = { ok: true } | { ok: false; message: string }
 
-/** What a computer says of a model beyond its download: the card it lacks, its time for a take. */
-export type EffectAbout = Pick<EffectModelState, 'onCard' | 'noCard' | 'seconds'>
+/** What a computer says of a model beyond its download: the card or git it lacks, its time for a take. */
+export type EffectAbout = Pick<EffectModelState, 'onCard' | 'noCard' | 'noGit' | 'seconds'>
 
 /** Makes sound effects with one model. Behind an interface, so tests use a fake. */
 export interface ModelEffects {
@@ -148,11 +149,17 @@ export function createEffectsWorker({
   command = ['uv', 'run', '--quiet', '--script', EFFECTS_WORKER],
   timeoutMs = 10 * 60_000,
   hubDir,
+  hasUv = () => Bun.which('uv') !== null,
+  hasGit,
 }: {
   command?: string[]
   timeoutMs?: number
   hubDir?: string
+  hasUv?: () => boolean
+  /** Asked on a Linux PC, where uv installs the model's library from a git address. */
+  hasGit?: () => boolean
 } = {}): ModelEffects {
+  const noGit = () => hasGit?.() === false
   const worker = createLineWorker({
     name: 'The effects generator',
     command,
@@ -165,11 +172,13 @@ export function createEffectsWorker({
   return {
     download: () =>
       hubDownload(hubDir, effectModel('small-sfx').repo, effectModel('small-sfx').needs),
+    about: async () => (noGit() ? { noGit: true as const } : {}),
     ready() {
       const { name } = effectModel('small-sfx')
-      if (!Bun.which('uv')) {
+      if (!hasUv()) {
         return { ok: false, message: `uv, which runs ${name}, is not on the PATH.` }
       }
+      if (noGit()) return { ok: false, message: GIT_NOT_FOUND }
       const download = hubDownload(
         hubDir,
         effectModel('small-sfx').repo,
