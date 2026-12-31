@@ -446,6 +446,24 @@ class OneStep(unittest.TestCase):
                     self.assertEqual(stopped.exception.code, 1)
                     self.assertEqual(said.getvalue(), "Blender closed before it was done.\n")
 
+    def test_the_second_render_of_the_views_says_its_own_reason_after_a_first_that_worked(self) -> None:
+        raised = "Traceback (most recent call last):\nValueError: the real reason\n\nError: script failed, file: '/x', exiting.\n"
+        for status, output, reason in [
+            (1, raised, "ValueError: the real reason"),
+            (127, "blender was not found.", "blender was not found."),
+            (-15, "a log line\n", "Blender closed before it was done."),
+        ]:
+            with self.subTest(status=status):
+                renders = iter([(0, "\nBlender quit\n"), (status, output)])
+
+                def execute(command: list[str]) -> tuple[int, str]:
+                    (self.folder / "work/sheet_mesh.png").write_text("made")
+                    return next(renders)
+
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as said:
+                    make_mesh.only(job(folder=str(self.folder)), "views", TRELLIS, execute=execute)
+                self.assertEqual(said.getvalue(), reason + "\n")
+
     def test_a_refused_mesh_has_the_views_of_its_uncoloured_self(self) -> None:
         self.only("uncoloured-views")
         self.assertEqual(len(self.ran), 1)

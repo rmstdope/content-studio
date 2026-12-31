@@ -403,6 +403,8 @@ def closed_early(command: list[str], status: int, said: str) -> bool:
 
     A signal gives a status below 0, or above 128 by way of a wrapper. An interrupt ends Blender
     with status 1 and an abort even with 0, so otherwise only a script that raised has said why.
+    A status of 0 is only asked about when a file is missing: that Blender was ended is then
+    inferred.
     """
     if command[0] != BLENDER[0]:
         return False
@@ -437,8 +439,10 @@ def only(
 
     status, said = run_step(job, step, noted)
     missing = [] if status != 0 else missing_outputs(job, step)
-    # With status 0 it is the files that tell whether Blender got to the end.
-    if (status != 0 or missing) and any(closed_early(*one) for one in ran):
+    # The command that failed is the last one run. When all ended with 0, the files tell that one
+    # of them did not get to the end.
+    failed = ran[-1:] if status != 0 else ran if missing else []
+    if any(closed_early(*one) for one in failed):
         print("Blender closed before it was done.", file=sys.stderr)
         sys.exit(1)
     if status != 0:
