@@ -70,7 +70,14 @@ export function useSettingsDraft(id: string, saved: MeshSettings, gameHeight: nu
   const save = (next: Draft = draft): Promise<boolean> => {
     const settings = settingsOf(next)
     if (JSON.stringify(settings) === JSON.stringify(base())) {
-      if (sent.current) return sent.current.done
+      // The draft is taken down once what it says is in the file.
+      if (sent.current) {
+        return sent.current.done.then((ok) => {
+          if (ok) settled(next)
+          return ok
+        })
+      }
+      action.reset()
       settled(next)
       return Promise.resolve(true)
     }

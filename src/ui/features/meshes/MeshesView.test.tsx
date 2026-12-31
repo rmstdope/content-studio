@@ -1247,6 +1247,45 @@ describe('settings saved over a slow connection', () => {
   })
 })
 
+describe('a way back taken while a save is under way', () => {
+  const chosen = { ok: true, picture: { n: 3, here: true }, mesh: null } as const
+
+  it('follows the game again when its height is retyped before the save ends', async () => {
+    let height = 0.6
+    const view = render(onMesh(), {
+      '/api/meshes/oak-chest': () => page({ chosen, height }),
+    })
+    await view.settle()
+    const release = holding(view)
+    await typeHeight(view, '0.8')
+    await view.press('use the game’s')
+    await typeHeight(view, '0.60')
+    await release()
+    height = 0.4
+    await view.press('Make 1 take')
+    await release()
+    await view.settle()
+    expect(heightBox().value).toBe('0.4')
+  })
+
+  it('takes down a save that failed outright, once there is nothing left to save', async () => {
+    const view = shown(page({ chosen }))
+    await view.settle()
+    const read = globalThis.fetch
+    globalThis.fetch = ((url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Promise.resolve(
+            Response.json({ error: { file: 'edits.json', cause: 'gone' } }, { status: 500 }),
+          )
+        : read(url, init)) as typeof fetch
+    await press(view, radio('High'))
+    const failed = () => document.querySelector('.mesh-side [role="alert"]')
+    expect(failed()).not.toBeNull()
+    await press(view, radio('Normal'))
+    expect(failed()).toBeNull()
+  })
+})
+
 describe('adjusting, the awkward cases', () => {
   it('leaves off the Adjust of a take that is elsewhere, though one here has its number', async () => {
     const view = shown(
@@ -1263,7 +1302,7 @@ describe('adjusting, the awkward cases', () => {
     expect(button.textContent).toBe('Adjust this…')
   })
 
-  it('makes one take for a double press, and goes back to Make a mesh', async () => {
+  it('keeps Make off while it is being sent, then goes back to Make a mesh', async () => {
     const view = shown(adjustable())
     await view.settle()
     await openAdjust(view, 2)
