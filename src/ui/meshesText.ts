@@ -94,7 +94,8 @@ export function tabStatus(
     return { text: 'Choose a picture first', chip: 'chip' }
   }
   if (!chosen.mesh) return { text: 'No take chosen', chip: 'chip' }
-  if (!chosen.mesh.fileExists) return { text: 'File missing', chip: 'chip chip-warn' }
+  if (!chosen.mesh.fileExists || chosen.mesh.behind?.fileExists === false)
+    return { text: 'File missing', chip: 'chip chip-warn' }
   return {
     text: `Take ${chosen.mesh.n} ${chosen.mesh.inGame ? 'in the game' : 'chosen'}`,
     chip: 'chip chip-ok',
@@ -105,6 +106,9 @@ export function tabStatus(
 export function meshNotice(mesh: ChosenMeshState | null): string | null {
   if (!mesh) return null
   const take = `Take ${mesh.n}`
+  if (mesh.behind?.fileExists === false) {
+    return `Take ${mesh.behind.n} is chosen, but its file is no longer in the game.`
+  }
   if (!mesh.inGame) {
     return `${take} is chosen, but not in the game. A humanoid needs a skeleton first, and the studio cannot give it one yet.`
   }

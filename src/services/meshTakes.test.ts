@@ -382,6 +382,8 @@ describe('when the game changes a mesh’s kind', () => {
     rmSync(join(root, GLB))
     await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
     expect(existsSync(join(root, GLB))).toBe(true)
+    // The same file as before, which has no skeleton.
+    expect(json(root, 'web/meshes/manifest.json')['oak-chest']).toMatchObject({ kind: 'prop' })
   })
 
   it('forgets a waiting choice whose take is dropped', async () => {
@@ -417,9 +419,11 @@ describe('when something goes wrong', () => {
     await withPicture(takes, file)
     const folder = join(root, 'content-studio/cache/mesh-takes/oak-chest')
     // A file where the take's folder must go.
-    writeFileSync(join(folder, 'mesh-1'), '')
+    writeFileSync(join(folder, 'mesh-2'), '')
     await expect(takes.make(file, 'oak-chest', { stage: 'mesh', count: 2 })).rejects.toThrow()
     expect((await takes.view(file, 'oak-chest'))!).toMatchObject({ busy: false })
+    // The folder made before the one that failed goes too.
+    expect(existsSync(join(folder, 'mesh-1'))).toBe(false)
   })
 
   it('does not ask what the computer has while takes are being made', async () => {

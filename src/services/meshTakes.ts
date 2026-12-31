@@ -578,7 +578,13 @@ export function createMeshTakes({
         id,
         file: { path: gameFile(meshes, id), bytes },
         change: (was) => ({
-          manifest: { file: `${id}.glb`, kind: mesh.kind, height: take.height },
+          manifest: {
+            file: `${id}.glb`,
+            // A humanoid gets here only to put back what is in the game, which has no skeleton:
+            // the game keeps being told what it was told before.
+            kind: inGame ? (was.manifest?.kind ?? take.kind) : mesh.kind,
+            height: take.height,
+          },
           lock: {
             ...was.lock,
             mesh: {

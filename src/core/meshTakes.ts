@@ -264,7 +264,10 @@ export function meshStatus(standing: MeshStanding, activity?: MeshActivity): Mes
   if (!chosen) return { kind: 'unknown' }
   const { mesh, picture } = chosen
   if (mesh) {
-    if (mesh.inGame && !mesh.fileExists) return { kind: 'missing' }
+    // Also the file that stays in the game behind a humanoid's waiting choice.
+    if ((mesh.inGame && !mesh.fileExists) || mesh.behind?.fileExists === false) {
+      return { kind: 'missing' }
+    }
     if (mesh.changed) return { kind: 'changed' }
     if (mesh.anotherPicture !== null) return { kind: 'another-picture' }
     return { kind: mesh.inGame ? 'in-game' : 'mesh-chosen' }

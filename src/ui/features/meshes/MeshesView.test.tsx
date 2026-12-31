@@ -343,6 +343,21 @@ describe('the Mesh tab', () => {
     expect(view.button('Drop D').getAttribute('aria-disabled')).toBe('true')
   })
 
+  it('says when the file behind a waiting choice is no longer in the game', async () => {
+    const mesh = {
+      ...chosenMesh,
+      n: 2,
+      inGame: false,
+      behind: { n: 1, here: true, fileExists: false },
+    }
+    const view = shown(
+      page({ kind: 'humanoid', chosen: { ok: true, picture, mesh }, mesh: stage([1, 2]) }),
+    )
+    await view.settle()
+    expect(view.text()).toContain('Take 1 is chosen, but its file is no longer in the game.')
+    expect(view.text()).toContain('File missing')
+  })
+
   it('says why Make was refused', async () => {
     const view = shown(page({ chosen: { ok: true, picture, mesh: null } }))
     await view.settle()
@@ -354,6 +369,10 @@ describe('the Mesh tab', () => {
         : read(url, init)) as typeof fetch
     await view.press('Make 1 take')
     expect(view.text()).toContain('No takes were made: permission denied')
+    // The next action takes it down.
+    globalThis.fetch = read
+    await view.press('Make 1 take')
+    expect(view.text()).not.toContain('No takes were made')
   })
 
   it('shows four views of the take in the game and asks before un-choosing', async () => {
