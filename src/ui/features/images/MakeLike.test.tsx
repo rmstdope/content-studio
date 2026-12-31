@@ -329,6 +329,17 @@ describe('the Looks like line on Make', () => {
     expect(page.text()).not.toContain('Moved from')
   })
 
+  it('does not send anyone to Setup for klein while the red box says why nothing is made', async () => {
+    const why = 'No NVIDIA card was found. Setup says what is missing.'
+    const takes = view({
+      generator: { ok: false, why, message: why, fix: 'Setup says what is missing.' },
+    })
+    takes.models[0] = { id: 'klein', installed: false, download: 'absent', failed: false }
+    const page = await show({ takes })
+    await page.pick()
+    expect(page.text()).not.toContain('Setup says how to download it.')
+  })
+
   it('waits while takes are being made', async () => {
     const page = await show()
     await page.pick()

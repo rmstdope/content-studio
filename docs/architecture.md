@@ -1427,7 +1427,9 @@ whose card is gone says that, and every waiting take of a model on this computer
 track, as when Stop is pressed (Eleven Music's carry on). Neither is remembered against the model.
 Setup's Music generator row is judged by the project's model: ready with that model downloaded,
 with the download of the other beside it; "Not set up", "Needs the NVIDIA card, above." with no
-card; the NVIDIA card row names music among what needs it. A take's times on a PC are estimates,
+card; the NVIDIA card row names music among what needs it. The tools that measure takes run on the
+processor, so their download is on the row with no card too, and when the project's model is Eleven
+Music, with uv's install step first where uv is missing (as-1ws1). A take's times on a PC are estimates,
 and neither the worker nor the times have been run on a card (as-wr82).
 
 ### 8.6 ElevenLabs
@@ -3026,7 +3028,10 @@ throws `CardError` for the card: no card (asked before the request and after a f
 failure, the take is left without a standing and its view says `no-card` until a read of the board
 finds a card again and lists it; out of memory is a failed check like any other, with Check again,
 and the studio does not try again by itself. Neither is recorded against the image model. A PC
-without uv says nothing on the takes (`quiet`), since the red box already names uv. The worker has
+without uv says nothing on the takes (`quiet`), since the red box already names uv. With no card the
+view carries no `checker` line either (as-1ws1): the model could not run if it were downloaded, the
+red box says there is no card, and Setup's Image models row waits for one. For the same reason a
+picture to look like shows no "klein is not on this computer" line while the red box is up. The worker has
 not been run on an NVIDIA card (as-wr82).
 
 **A frame that is cut off** (as-nm2w). The check looks at the model's own picture, so while the take's game version has its worn edges cut off (its look key has `e: 1`, `isCutKey`) its view leaves the `frame` find out: no chip and no line. The finding stays on the board, so the mark is back after **Keep the edges**. A **Not a problem** pressed while the frame was left out (`wavedUnframed` on the board take) does not cover it: the take's marks show again, the frame among them, until it is waved once more. The check says only "a frame or border", so a border painted inside the rim is left out with it.

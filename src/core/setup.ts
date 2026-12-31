@@ -426,20 +426,38 @@ function pcKlein(images: NonNullable<SetupFacts['images']>): SetupCheck {
 /** The music row of a Linux PC: the card, then uv, then ACE-Step's two models it runs. */
 function pcMusic(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
   const { music: section } = facts
-  if (!section || musicModel(section.model).family === 'elevenlabs') return music(facts)
-  const base = { id: 'music' as const, title: MUSIC_TITLE }
-  if (!cards.length) {
-    return { ...base, state: 'off', label: 'Not set up', detail: 'Needs the NVIDIA card, above.' }
+  if (!section || musicModel(section.model).family === 'elevenlabs') {
+    return withPcMeter(music(facts), facts)
   }
+  const base = { id: 'music' as const, title: MUSIC_TITLE }
+  if (!cards.length) return pcMusicWaiting(facts)
   if (!facts.uv) {
-    return {
-      ...base,
-      state: 'problem',
-      detail: 'uv is not on the PATH. It runs the music models and installs what they need.',
-      steps: installStep('uv'),
-    }
+    const detail = 'uv is not on the PATH. It runs the music models and installs what they need.'
+    return withPcMeter({ ...base, state: 'problem', detail, steps: installStep('uv') }, facts)
   }
   return withMeter({ ...base, ...pcAceStep(section) }, facts)
+}
+
+/**
+ * The music row of a Linux PC with no card: ACE-Step waits for one. The tools that measure takes
+ * run without it, so their download is still shown.
+ */
+function pcMusicWaiting(facts: SetupFacts): SetupCheck {
+  const base = { id: 'music' as const, title: MUSIC_TITLE }
+  const detail = 'Needs the NVIDIA card, above.'
+  if (facts.music?.meterMissing !== true) {
+    return { ...base, state: 'off', label: 'Not set up', detail }
+  }
+  return withPcMeter({ ...base, state: 'problem', detail }, facts)
+}
+
+/** `withMeter` on a PC, with uv's install step first: the download of the tools is a uv command. */
+function withPcMeter(check: SetupCheck, facts: SetupFacts): SetupCheck {
+  const needsUv = facts.music?.meterMissing === true && !facts.uv && !check.steps
+  if (!needsUv) return withMeter(check, facts)
+  const { list, note } = installStep('uv')
+  const named = list.map((step) => ({ ...step, parts: ['Install uv, which downloads them:'] }))
+  return withMeter({ ...check, steps: { list: named, note } }, facts)
 }
 
 /** What a PC's ACE-Step row says of the models it has and lacks. */

@@ -1786,9 +1786,11 @@ export function createImageTakes({
           failed: Boolean(failures[m.id]),
           ...(!runs(m.id) && { cannotRun: true as const }),
         })),
+        // With no card nothing downloaded would check: the box saying the card is missing is enough.
         ...(checking &&
           !checking.ok &&
-          !checking.quiet && { checker: { ok: false as const, message: checking.message } }),
+          !checking.quiet &&
+          !cardGone && { checker: { ok: false as const, message: checking.message } }),
         takes,
         making,
         failed,
