@@ -50,9 +50,9 @@ class Planning(unittest.TestCase):
         work = "/takes/chest/work/"
         rig, poses = plan["rig"].commands[0], plan["poses"].commands[0]
         self.assertEqual(rig[-2:], [work + "clean.glb", work + "rigged.glb"])
-        self.assertEqual(poses[-2:], [work + "rigged.glb", work + "sheet_poses.png"])
+        self.assertEqual(poses[-2:], [work + "rigged.glb", work + "sheet_poses_2.png"])
         self.assertEqual(plan["rig"].outputs, ["work/rigged.glb"])
-        self.assertEqual(plan["poses"].outputs, ["work/sheet_poses.png"])
+        self.assertEqual(plan["poses"].outputs, ["work/sheet_poses_2.png"])
 
     def test_the_seed_and_the_words_reach_the_image_model(self) -> None:
         concept = make_mesh.steps(job(), TRELLIS)[0]
@@ -260,7 +260,7 @@ class Running(unittest.TestCase):
         self.assertEqual(
             self.placed(),
             ["clean.glb", "concept.png", "cutout.png", "rigged.glb"]
-            + ["sheet_clean.png", "sheet_mesh.png", "sheet_poses.png"],
+            + ["sheet_clean.png", "sheet_mesh.png", "sheet_poses_2.png"],
         )
         self.assertFalse((self.folder / "work/mesh.obj").exists())
         self.assertTrue((self.folder / "work/mesh.glb").is_file(), "the working files stay")
@@ -295,7 +295,7 @@ class Running(unittest.TestCase):
         self.make(self.job(kind="humanoid"))
         self.make(self.job(kind="prop"))
         self.assertNotIn("rigged.glb", self.placed())
-        self.assertNotIn("sheet_poses.png", self.placed())
+        self.assertNotIn("sheet_poses_2.png", self.placed())
 
     def test_a_run_removes_no_file_it_does_not_make(self) -> None:
         self.folder.mkdir()

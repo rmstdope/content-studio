@@ -1753,6 +1753,10 @@ describe('the Poses tab', () => {
     expect(view.text()).toContain(
       'Take 3 is in the game, but its take is not on this computer, so there are no poses to show.',
     )
+    // Amber, with its Un-choose inside, as drawn.
+    const warned = document.querySelector('.mesh-notice-warn')!
+    expect(warned.textContent).toContain('there are no poses to show.')
+    expect(warned.querySelector('[data-unchoose]')!.textContent).toBe('Un-choose')
     cleanups.splice(0).forEach((c) => c())
     const gone = onPoses({ chosen: { ok: true, picture, mesh: { ...inGame, fileExists: false } } })
     await gone.settle()

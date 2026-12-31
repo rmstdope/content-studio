@@ -52,7 +52,8 @@ export const STEP_FILES: Record<MeshStep, MeshFiles> = {
   clean: { clean: 'work/clean.glb' },
   views: { meshViews: 'work/sheet_mesh.png', views: 'work/sheet_clean.png' },
   rig: { rigged: 'work/rigged.glb' },
-  poses: { poseViews: 'work/sheet_poses.png' },
+  // The number goes up when the poses are struck another way, so that older pictures are made again.
+  poses: { poseViews: 'work/sheet_poses_2.png' },
 }
 
 /** The steps that run a model, which wait their turn on the GPU queue. */

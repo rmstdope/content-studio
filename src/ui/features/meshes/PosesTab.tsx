@@ -355,8 +355,8 @@ export function PosesTab({
             ))}
           </div>
         ) : elsewhere ? (
-          <div className="panel mesh-empty">
-            <span className="muted">
+          <div className="mesh-notice mesh-notice-warn">
+            <span>
               Take {take} is in the game, but its take is not on this computer, so there are no
               poses to show.
             </span>
