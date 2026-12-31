@@ -4,6 +4,7 @@ import type { MeshRow, MeshesSummary } from '../../../core/meshes'
 import type { ChosenMeshState, MeshPageView, MeshStageView } from '../../../core/meshTakes'
 import type { MeshesRoute } from '../../route'
 import { unregisterDom } from '../../../../test/dom'
+import { valuesInEveryWindow } from '../../../../test/stylesheet'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
@@ -152,6 +153,27 @@ describe('the Meshes list', () => {
     expect(view.text()).toContain('Making 2 takes')
     act(() => view.container.querySelector<HTMLElement>('[data-mesh="barrel"]')!.click())
     expect(window.location.hash).toBe('#/meshes/items/barrel')
+  })
+
+  // A long description squeezes the Status column: "Making 2 takes" broke onto two lines and its
+  // pill into two pieces (as-ub36).
+  it('keeps every status on one line beside a long description', async () => {
+    const rows = [
+      { ...row('Chest'), words: 'A heavy oak chest with iron bands. '.repeat(5) },
+      row('Barrel'),
+    ]
+    const view = render(list, {
+      '/api/meshes': { ok: true, meshes: summary(rows) },
+      '/api/meshes/making': { barrel: { making: 2, failed: false } },
+    })
+    await view.settle()
+    const pills = [...view.container.querySelectorAll('.mesh-table td:last-child > .chip')]
+    expect(pills).toHaveLength(2)
+    for (const pill of pills) {
+      expect(valuesInEveryWindow(pill, 'white-space')).toContainEqual(
+        expect.stringMatching(/: nowrap$/),
+      )
+    }
   })
 
   it('reads the list again when a take is finished', async () => {
