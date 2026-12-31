@@ -2376,4 +2376,12 @@ describe('FineTunePanel on a PC with no uv', () => {
       [...host.querySelectorAll<HTMLOptionElement>('.edit-model option')].map((o) => o.value),
     ).toEqual(['klein'])
   })
+
+  it('keeps the red box as far from what is under it as the Make tab does', async () => {
+    const { host } = await render(() =>
+      view({ maker: { ok: false, message, box: { heading, why } } }),
+    )
+    const box = host.querySelector('.errbox')!
+    expect(valuesInEveryWindow(box, 'margin-bottom')).toEqual(['.fine-tune > .errbox: 20px'])
+  })
 })

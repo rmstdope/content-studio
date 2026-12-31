@@ -5707,9 +5707,15 @@ button.cue-chip[aria-expanded='true'] {
   }
 }
 
-/* The Make tab's red box is in its tab, not the page column, so it takes the column's gap itself. */
-.image-make-wait {
+/* An image tab's message boxes are not in the page column, so they take the column's gap themselves:
+   the red box on Make and Fine-tune, and the box over Make's frame for takes not read again. */
+.image-make-wait,
+.fine-tune > .errbox {
   margin-bottom: 20px;
+}
+
+.read-failed + .image-workbench {
+  margin-top: 20px;
 }
 
 /* Images: the Make job's frame. From the top: the band (Prompt, and Make takes of 360 px), the stage
