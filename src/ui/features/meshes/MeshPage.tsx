@@ -14,7 +14,7 @@ export function MeshPage({ id, tab }: { id: string; tab?: MeshTakeStage }) {
   const { data } = query
   const view = data && 'picture' in data ? data : null
   // The game no longer lists it: back to the list.
-  const gone = data !== undefined && !('picture' in data) && 'error' in data
+  const gone = data === null
   useEffect(() => {
     if (gone) window.location.hash = routeHref({ view: 'meshes', page: null })
   }, [gone])

@@ -1,6 +1,12 @@
 import { join } from 'node:path'
+import { fakePng } from './imagesFake'
 import { createMeshJobs, REFUSED_STATUS, STEP_FILES, type MeshJobs, type MeshStep } from './meshJob'
 import { createSerial } from './serial'
+
+/** A picture of a grey box on white, or four of them side by side as a mesh's sheet of views. */
+function standInPng(sheet: boolean, seed: number): Uint8Array {
+  return fakePng(sheet ? 256 : 64, 64, seed)
+}
 
 /**
  * Stand-in mesh jobs for tests: the studio's own order, cancel and results, with each step
@@ -21,7 +27,13 @@ export function createFakeMeshJobs({
         step === 'uncoloured-views'
           ? [STEP_FILES.views.meshViews!]
           : Object.values(STEP_FILES[step])
-      for (const file of files) await Bun.write(join(request.folder, file), step)
+      const seed = request.stage === 'poses' ? 0 : request.seed
+      for (const file of files) {
+        await Bun.write(
+          join(request.folder, file),
+          file.endsWith('.png') ? standInPng(file.includes('sheet'), seed) : step,
+        )
+      }
       return { status: 0, said: '' }
     },
   })

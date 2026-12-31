@@ -4,7 +4,7 @@ import type { MeshesListResult } from '../../services/meshList'
 import type { MeshAnswer } from '../../services/meshTakes'
 import type { RefreshMeshesResult } from '../../services/refresh'
 import type { ProjectFailure } from '../../services/workspace'
-import { fetchStudio, getJson, useRefreshRun, useStudioMutation } from './core'
+import { fetchStudio, getJson, throwReadFailed, useRefreshRun, useStudioMutation } from './core'
 
 /** The Meshes list, read on its own so the page can say it is loading or could not. */
 export function useMeshes() {
@@ -28,10 +28,13 @@ export function useMeshesMaking() {
 export function useMeshPage(id: string) {
   return useQuery({
     queryKey: ['mesh', id],
-    queryFn: () =>
-      getJson<MeshPageView | ProjectFailure | { error: string }>(
-        `/api/meshes/${encodeURIComponent(id)}`,
-      ),
+    // Null when the game lists no such mesh.
+    queryFn: async (): Promise<MeshPageView | ProjectFailure | null> => {
+      const response = await fetchStudio(`/api/meshes/${encodeURIComponent(id)}`)
+      if (response.status === 404) return null
+      if (!response.ok && response.status !== 409) return throwReadFailed(response)
+      return (await response.json()) as MeshPageView | ProjectFailure
+    },
     refetchInterval: (query) => {
       const data = query.state.data
       return data && 'busy' in data && data.busy ? 1000 : false

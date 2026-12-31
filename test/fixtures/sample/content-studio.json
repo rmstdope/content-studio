@@ -50,6 +50,13 @@
     "clips": "web/public/images/generated",
     "manifest": "web/public/images/generated/manifest.json"
   },
+  "meshes": {
+    "from": {
+      "shared": "tts/meshes.json"
+    },
+    "clips": "web/public/meshes",
+    "manifest": "web/public/meshes/manifest.json"
+  },
   "effects": {
     "from": {
       "shared": "tts/effects.json"

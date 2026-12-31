@@ -53,6 +53,12 @@ function MeshesList() {
   const query = useMeshes()
   const run = useRefreshMeshes()
   const making = useMeshesMaking().data ?? {}
+  // A take that is made or has failed changes where its mesh stands.
+  const underWay = Object.values(making).reduce((sum, activity) => sum + activity.making, 0)
+  const { refetch } = query
+  useEffect(() => {
+    void refetch()
+  }, [underWay, refetch])
   const result = run.outcome?.result
   const data = query.data
   const meshes: MeshesSummary | null | undefined = data?.ok ? data.meshes : undefined

@@ -1,0 +1,21 @@
+[
+  {
+    "id": "oak-chest",
+    "title": "Oak chest",
+    "text": "An oak chest with iron bands and a brass lock",
+    "kind": "prop",
+    "height": 0.6
+  },
+  {
+    "id": "barrel",
+    "text": "A stout wooden barrel with dark iron hoops",
+    "kind": "prop",
+    "height": 1.1
+  },
+  {
+    "id": "town-guard",
+    "text": "A guard in a green jacket and brown trousers",
+    "kind": "humanoid",
+    "height": 1.8
+  }
+]

@@ -1,0 +1,385 @@
+import { afterAll, afterEach, describe, expect, it } from 'bun:test'
+import { GlobalRegistrator } from '@happy-dom/global-registrator'
+import type { MeshRow, MeshesSummary } from '../../../core/meshes'
+import type { ChosenMeshState, MeshPageView, MeshStageView } from '../../../core/meshTakes'
+import type { MeshesRoute } from '../../route'
+import { unregisterDom } from '../../../../test/dom'
+
+// A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
+GlobalRegistrator.register()
+const { act, createElement } = await import('react')
+const { createRoot } = await import('react-dom/client')
+const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+const { MeshesView } = await import('./MeshesView')
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const realFetch = globalThis.fetch
+const cleanups: (() => void)[] = []
+afterEach(() => {
+  globalThis.fetch = realFetch
+  cleanups.splice(0).forEach((c) => c())
+  window.location.hash = ''
+})
+afterAll(unregisterDom)
+
+type Post = { url: string; body: unknown }
+
+function render(route: MeshesRoute, answers: Record<string, unknown>) {
+  const posts: Post[] = []
+  globalThis.fetch = ((url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      posts.push({ url: String(url), body: init.body && JSON.parse(init.body as string) })
+      return Promise.resolve(Response.json({ ok: true }))
+    }
+    const answer = answers[String(url)] ?? {}
+    return Promise.resolve(
+      answer === 404
+        ? Response.json({ error: 'not found' }, { status: 404 })
+        : Response.json(typeof answer === 'function' ? answer() : answer),
+    )
+  }) as typeof fetch
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  cleanups.push(() => {
+    act(() => root.unmount())
+    container.remove()
+  })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  act(() =>
+    root.render(
+      createElement(QueryClientProvider, { client }, createElement(MeshesView, { route })),
+    ),
+  )
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))))
+  const text = () => document.body.textContent!.replace(/\s+/g, ' ')
+  const button = (label: string) =>
+    [...document.body.querySelectorAll('button')].find(
+      (b) => b.textContent!.replace(/\s+/g, ' ').trim() === label,
+    )!
+  const press = async (label: string) => {
+    act(() => button(label).click())
+    await settle()
+  }
+  const key = async (name: string) => {
+    act(() => {
+      const target = document.querySelector('[role="dialog"]') ?? document.body
+      target.dispatchEvent(new window.KeyboardEvent('keydown', { key: name, bubbles: true }))
+    })
+    await settle()
+  }
+  return { container, posts, settle, text, button, press, key }
+}
+
+const row = (name: string, extra: Partial<MeshRow> = {}): MeshRow => ({
+  id: name.toLowerCase(),
+  name,
+  words: `${name} words`,
+  kind: 'prop',
+  height: 0.6,
+  standing: { chosen: { picture: null, mesh: null }, takes: false },
+  ...extra,
+})
+
+const summary = (rows: MeshRow[]): MeshesSummary => ({
+  status: 'ok',
+  canRefresh: true,
+  rows,
+  problems: [],
+  unreadable: 0,
+  inGame: 0,
+})
+
+const chosenMesh: ChosenMeshState = {
+  n: 1,
+  here: true,
+  inGame: true,
+  fileExists: true,
+  changed: false,
+  anotherPicture: null,
+  madeFrom: 1,
+}
+
+const stage = (ns: number[] = [], extra: Partial<MeshStageView> = {}): MeshStageView => ({
+  takes: ns.map((n) => ({ n, seen: true })),
+  making: null,
+  failed: [],
+  secondsPerTake: 20,
+  ...extra,
+})
+
+const page = (extra: Partial<MeshPageView> = {}): MeshPageView => ({
+  id: 'oak-chest',
+  name: 'Oak chest',
+  kind: 'prop',
+  height: 0.6,
+  words: 'An oak chest',
+  picture: stage(),
+  mesh: stage([], { secondsPerTake: 240 }),
+  chosen: { ok: true, picture: null, mesh: null },
+  ready: true,
+  busy: false,
+  ...extra,
+})
+
+const list: MeshesRoute = { view: 'meshes', page: null }
+const onMesh = (tab?: 'picture' | 'mesh'): MeshesRoute => ({
+  view: 'meshes',
+  page: 'mesh',
+  mesh: 'oak-chest',
+  ...(tab && { tab }),
+})
+const shown = (view: MeshPageView, tab?: 'picture' | 'mesh') =>
+  render(onMesh(tab), { '/api/meshes/oak-chest': view })
+
+describe('the Meshes list', () => {
+  it('lists the game’s meshes with their status, and a row opens its page', async () => {
+    const rows = [
+      row('Chest', {
+        standing: { chosen: { picture: null, mesh: chosenMesh }, takes: true },
+      }),
+      row('Barrel'),
+    ]
+    const view = render(list, {
+      '/api/meshes': { ok: true, meshes: summary(rows) },
+      '/api/meshes/making': { barrel: { making: 2, failed: false } },
+    })
+    await view.settle()
+    expect(view.text()).toContain('The meshes the game asks for. 1 of 2 in the game.')
+    expect(view.text()).toContain('In the game')
+    expect(view.text()).toContain('Making 2 takes')
+    act(() => view.container.querySelector<HTMLElement>('[data-mesh="barrel"]')!.click())
+    expect(window.location.hash).toBe('#/meshes/items/barrel')
+  })
+
+  it('reads the list again when a take is finished', async () => {
+    let reads = 0
+    let making = 1
+    const view = render(list, {
+      '/api/meshes': () => {
+        reads++
+        return { ok: true, meshes: summary([row('Barrel')]) }
+      },
+      '/api/meshes/making': () => ({ barrel: { making, failed: false } }),
+    })
+    await view.settle()
+    const before = reads
+    making = 0
+    await act(async () => void (await new Promise((r) => setTimeout(r, 1100))))
+    expect(reads).toBeGreaterThan(before)
+  })
+
+  it('says how to set it up with no meshes section, and that the game asks for none', async () => {
+    const none = render(list, { '/api/meshes': { ok: true, meshes: null } })
+    await none.settle()
+    expect(none.text()).toContain('This project has no meshes yet')
+    cleanups.splice(0).forEach((c) => c())
+    const empty = render(list, { '/api/meshes': { ok: true, meshes: summary([]) } })
+    await empty.settle()
+    expect(empty.text()).toContain('The game asks for no meshes yet.')
+  })
+})
+
+describe('a mesh the game no longer lists', () => {
+  it('goes back to the list', async () => {
+    const view = render(onMesh(), { '/api/meshes/oak-chest': 404 })
+    await view.settle()
+    expect(window.location.hash).toBe('#/meshes')
+  })
+})
+
+describe('the Picture tab', () => {
+  it('makes four takes to begin with, from the game’s words', async () => {
+    const view = shown(page())
+    await view.settle()
+    expect(view.text()).toContain('No picture yet')
+    expect(view.text()).toContain('0.6 m tall. From the game.')
+    expect(view.text()).toContain('about 1 min 20 s for 4')
+    await view.press('Make 4 takes')
+    expect(view.posts).toEqual([
+      { url: '/api/meshes/oak-chest/make', body: { stage: 'picture', count: 4 } },
+    ])
+  })
+
+  it('looks at the newest take, chooses it with C and drops with D', async () => {
+    const view = shown(page({ picture: stage([1, 2]) }))
+    await view.settle()
+    expect(view.text()).toContain('Looking at · Take 2')
+    expect(view.text()).toContain('No picture chosen yet')
+    await view.key('ArrowLeft')
+    expect(view.text()).toContain('Looking at · Take 1')
+    await view.key('c')
+    expect(view.posts.at(-1)).toEqual({
+      url: '/api/meshes/oak-chest/choose',
+      body: { stage: 'picture', n: 1 },
+    })
+    expect(window.location.hash).toBe('#/meshes/items/oak-chest?tab=mesh')
+  })
+
+  it('drops the looked-at take at once and looks at the one before', async () => {
+    const view = shown(page({ picture: stage([1, 2]) }))
+    await view.settle()
+    await view.key('d')
+    expect(view.posts.at(-1)).toEqual({
+      url: '/api/meshes/oak-chest/drop',
+      body: { stage: 'picture', n: 2 },
+    })
+    expect(view.text()).toContain('Looking at · Take 1')
+  })
+
+  it('asks before un-choosing a picture only when its take is not on this computer', async () => {
+    const view = shown(
+      page({ chosen: { ok: true, picture: { n: 3, here: false }, mesh: null } }),
+      'picture',
+    )
+    await view.settle()
+    expect(view.text()).toContain('Its take is not on this computer.')
+    await view.press('Un-choose')
+    expect(view.posts).toEqual([])
+    expect(view.text()).toContain('Un-choose take 3?')
+    expect(view.text()).toContain('Its take is not on this computer, so the picture is deleted.')
+  })
+
+  it('shows what is being made and cancels it', async () => {
+    const view = shown(
+      page({
+        busy: true,
+        picture: stage([1], {
+          making: {
+            current: {
+              n: 2,
+              parts: [
+                { name: 'Drawing the picture', state: 'now' },
+                { name: 'Cutting it out', state: 'todo' },
+              ],
+            },
+            waiting: [3, 4],
+            secondsLeft: 60,
+          },
+        }),
+      }),
+    )
+    await view.settle()
+    expect(view.text()).toContain('Making take 2')
+    expect(view.text()).toContain(
+      'about 1 min left for all 3. You can leave this page; they keep going.',
+    )
+    expect(view.text()).toContain('Takes 3 and 4 · Waiting for another take to finish')
+    expect(view.text()).toContain('Takes are being made for this mesh.')
+    await view.press('Cancel')
+    expect(view.posts.at(-1)!.body).toEqual({ stage: 'picture', ns: [2] })
+  })
+})
+
+describe('the Mesh tab', () => {
+  const picture = { n: 3, here: true }
+
+  it('shows four views of the take in the game and asks before un-choosing', async () => {
+    const view = shown(
+      page({
+        chosen: { ok: true, picture, mesh: { ...chosenMesh, madeFrom: 3 } },
+        mesh: stage([1]),
+      }),
+    )
+    await view.settle()
+    expect(view.text()).toContain('In the game · Take 1')
+    for (const side of ['Front', 'Left', 'Back', 'Three-quarter']) {
+      expect(view.container.querySelector(`[aria-label="${side} view of take 1"]`)).not.toBeNull()
+    }
+    await view.press('Un-choose')
+    expect(view.text()).toContain('Un-choose take 1?')
+    expect(view.text()).toContain('The game has no mesh here until you choose another.')
+    await view.press('Cancel')
+    expect(view.posts).toEqual([])
+  })
+
+  it('cannot choose a take that does not match its picture, but can drop it', async () => {
+    const view = shown(
+      page({
+        chosen: { ok: true, picture, mesh: null },
+        mesh: stage([], { takes: [{ n: 1, seen: true, refused: 'no match' }] }),
+      }),
+    )
+    await view.settle()
+    expect(view.text()).toContain('Does not match its picture, so it cannot be chosen.')
+    expect(view.button('Choose C').getAttribute('aria-disabled')).toBe('true')
+    await view.key('c')
+    expect(view.posts).toEqual([])
+  })
+
+  it('says why a take could not be made and tries again', async () => {
+    const view = shown(
+      page({
+        chosen: { ok: true, picture, mesh: null },
+        mesh: stage([], {
+          failed: [
+            {
+              n: 2,
+              reason: 'Cleaning it up stopped: Blender closed before it was done.',
+              part: 'Cleaning it up',
+              parts: [],
+            },
+          ],
+        }),
+      }),
+    )
+    await view.settle()
+    expect(view.text()).toContain('Starts again at Cleaning it up.')
+    await view.press('Try again')
+    expect(view.posts.at(-1)).toEqual({
+      url: '/api/meshes/oak-chest/retry',
+      body: { stage: 'mesh', n: 2 },
+    })
+  })
+
+  it('says a humanoid’s chosen mesh is not in the game, and dims Poses', async () => {
+    const view = shown(
+      page({
+        kind: 'humanoid',
+        chosen: { ok: true, picture, mesh: { ...chosenMesh, inGame: false } },
+        mesh: stage([1]),
+      }),
+    )
+    await view.settle()
+    expect(view.text()).toContain(
+      'Take 1 is chosen, but not in the game. A humanoid needs a skeleton first',
+    )
+    expect(view.text()).toContain('Poses Not in the studio yet')
+    await view.press('Un-choose')
+    expect(view.posts.at(-1)!.body).toEqual({ stage: 'mesh' })
+  })
+
+  it('turns choosing off while what is chosen cannot be read', async () => {
+    const view = shown(
+      page({
+        chosen: { ok: false, problems: [{ file: 'lock.json', path: '', message: 'denied' }] },
+        mesh: stage([1]),
+      }),
+    )
+    await view.settle()
+    expect(view.text()).toContain('What is chosen could not be read.')
+    expect(view.text()).toContain('Not known')
+    expect(view.button('Choose C').getAttribute('aria-disabled')).toBe('true')
+  })
+
+  it('points to Setup when something is missing', async () => {
+    const view = shown(page({ ready: false, chosen: { ok: true, picture, mesh: null } }))
+    await view.settle()
+    expect(view.text()).toContain('Something needed to make meshes is missing. See Setup.')
+  })
+
+  it('fills the screen with a view, and the arrows turn it', async () => {
+    const view = shown(page({ chosen: { ok: true, picture, mesh: null }, mesh: stage([1, 2]) }))
+    await view.settle()
+    await view.key('f')
+    const dialog = () => document.querySelector('[role="dialog"]')
+    expect(dialog()!.getAttribute('aria-label')).toBe('Take 2 · Front')
+    await view.key('ArrowUp')
+    await view.key('ArrowLeft')
+    expect(dialog()!.getAttribute('aria-label')).toBe('Take 1 · Three-quarter')
+    await view.key('Escape')
+    expect(dialog()).toBeNull()
+    expect(view.text()).toContain('Looking at · Take 1')
+  })
+})

@@ -235,7 +235,7 @@ describe('choosing', () => {
     const view = await settled(takes, file)
     expect(view.chosen.ok && view.chosen.mesh).toMatchObject({
       changed: true,
-      anotherPicture: null,
+      anotherPicture: 2,
       fileExists: false,
     })
   })
