@@ -103,6 +103,25 @@ class Planning(unittest.TestCase):
         self.assertEqual(clean[clean.index("--turn") + 1], "-90.0")
         self.assertEqual(clean[clean.index("--height") + 1], "0.7")
 
+    def test_detail_halves_or_doubles_the_triangles_of_the_kind(self) -> None:
+        self.assertEqual(job(detail="low").triangle_count(), 1500)
+        self.assertEqual(job(detail="high").triangle_count(), 6000)
+        self.assertEqual(job(kind="creature", detail="high").triangle_count(), 12000)
+        self.assertEqual(job(detail="high", triangles=500).triangle_count(), 500)
+
+    def test_its_own_colours_are_cleaned_from_the_mesh_as_first_painted(self) -> None:
+        plan = {step.name: step for step in make_mesh.steps(job(colour="own"), TRELLIS)}
+        work = "/takes/chest/work/"
+        # Whether it matches its picture is still checked.
+        self.assertIn(work + "coloured.glb", plan["colour"].commands[0])
+        self.assertIn(work + "mesh.glb", plan["clean"].commands[0])
+        self.assertNotIn(work + "coloured.glb", plan["clean"].commands[0])
+
+    def test_a_detail_or_colour_that_is_not_one_is_refused(self) -> None:
+        for wrong in ({"detail": "huge"}, {"colour": "red"}):
+            with self.assertRaises(SystemExit):
+                job(**wrong)
+
     def test_starting_from_a_later_step_leaves_the_earlier_ones_out(self) -> None:
         found = names(make_mesh.steps(job(), TRELLIS, start="solid"))
         self.assertEqual(found, ["solid", "clean", "views"])
