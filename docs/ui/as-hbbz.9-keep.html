@@ -1,0 +1,1338 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      The user comes back the next day. What does Make a mesh start from? · Adjusting how a mesh is
+      made
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .st {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid #23262f;
+        margin: 6px 0 4px;
+      }
+      .st * {
+        box-sizing: border-box;
+      }
+      .st .fr {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr);
+      }
+      .st nav {
+        background: #0a0b12;
+        border-right: 1px solid #1b1e27;
+        padding: 12px 8px;
+        font-size: 13px;
+        color: #c7ccd6;
+      }
+      .st nav div {
+        padding: 6px 8px;
+        border-radius: 7px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .st nav .on {
+        background: #191c24;
+        color: #fff;
+      }
+      .st nav i {
+        font:
+          12px ui-monospace,
+          monospace;
+        color: #ffc24b;
+      }
+      .st main {
+        padding: 16px 18px;
+        min-width: 0;
+      }
+      .st .crumb {
+        color: #8a91a0;
+        font-size: 12px;
+      }
+      .st h3 {
+        margin: 2px 0 0;
+        font-size: 23px;
+        line-height: 1.25;
+        color: #fff;
+      }
+      .st .sub {
+        color: #8a91a0;
+        font-size: 13px;
+      }
+      .st .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        border-bottom: 1px solid #20232c;
+        margin: 12px 0;
+      }
+      .st .tabs span {
+        padding: 7px 2px;
+        border-bottom: 2px solid transparent;
+        color: #c7ccd6;
+      }
+      .st .tabs .on {
+        border-color: #ff6b2c;
+        color: #fff;
+      }
+      .st .tabs .no {
+        color: #6c7382;
+      }
+      .st .pill {
+        font-size: 12px;
+        border-radius: 20px;
+        padding: 1px 8px;
+        margin-left: 5px;
+        white-space: nowrap;
+        background: #1a1d26;
+        color: #a9b0bd;
+      }
+      .st .ok {
+        background: #10291f;
+        color: #5be3ae;
+      }
+      .st .warn {
+        background: #2d2412;
+        color: #ffc24b;
+      }
+      .st .bad {
+        background: #2e1720;
+        color: #ff94a8;
+      }
+      .st .new {
+        background: #2a1b12;
+        color: #ff9a6b;
+      }
+      .st .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 250px;
+        gap: 12px;
+      }
+      .st .card {
+        background: #10121a;
+        border: 1px solid #20232c;
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .st .card h4 {
+        margin: 0 0 6px;
+        font-size: 14px;
+      }
+      .st .in {
+        background: #0d0f14;
+        border: 1px solid #2a2d37;
+        border-radius: 8px;
+        padding: 7px 9px;
+        margin: 4px 0 8px;
+        font-size: 13px;
+      }
+      .st .b {
+        display: inline-block;
+        border: 1px solid #2f333e;
+        background: #191c24;
+        border-radius: 8px;
+        padding: 6px 11px;
+        margin: 3px 4px 3px 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .st .go {
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        border-color: transparent;
+        color: #1a0a02;
+      }
+      .st .off {
+        opacity: 0.45;
+      }
+      .st .lnk {
+        color: #ff9a6b;
+        text-decoration: underline;
+        font-size: 13px;
+      }
+      .st em {
+        font-style: normal;
+      }
+      .st .pair.keep .cap {
+        min-height: 76px;
+        align-content: flex-end;
+      }
+      .st .dim {
+        color: #8a91a0;
+        font-size: 12.5px;
+      }
+      .st .pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .st .cap {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+        min-height: 36px;
+        font-size: 13px;
+      }
+      .st .pic {
+        background: #bdbdbd;
+        border-radius: 9px;
+        display: block;
+        width: 100%;
+      }
+      .st .white {
+        background: #f4f4f2;
+      }
+      .st .views {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .st .views.two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .st .strip {
+        display: flex;
+        gap: 7px;
+        margin-top: 12px;
+        overflow-x: auto;
+      }
+      .st .th {
+        width: 84px;
+        flex: none;
+        border: 2px solid #2a2d37;
+        border-radius: 8px;
+        overflow: hidden;
+        font-size: 11.5px;
+        text-align: center;
+        color: #c7ccd6;
+      }
+      .st .th.sel {
+        border-color: #ff6b2c;
+      }
+      .st .th.cho {
+        border-color: #3ddc97;
+      }
+      .st .th.err {
+        border-color: #8a3443;
+        color: #ff94a8;
+      }
+      .st .th b {
+        display: block;
+        font-weight: 500;
+        padding: 2px;
+      }
+      .st table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      .st th {
+        text-align: left;
+        color: #8a91a0;
+        font-weight: 500;
+        font-size: 12px;
+      }
+      .st td,
+      .st th {
+        padding: 7px 6px;
+        border-top: 1px solid #1b1e27;
+        vertical-align: middle;
+      }
+      .st .bar {
+        height: 7px;
+        border-radius: 5px;
+        background: #23262f;
+        margin: 8px 0;
+        overflow: hidden;
+      }
+      .st .bar i {
+        display: block;
+        height: 100%;
+        width: 55%;
+        background: #ff6b2c;
+      }
+      .st .stp {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 14px;
+        font-size: 12.5px;
+        color: #8a91a0;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+      .st .stp .d {
+        color: #5be3ae;
+      }
+      .st .stp .n {
+        color: #fff;
+      }
+      .jn {
+        font:
+          600 15px system-ui,
+          sans-serif;
+        margin: 20px 0 2px;
+        color: #222;
+      }
+      .jp {
+        font:
+          13px/1.45 system-ui,
+          sans-serif;
+        color: #555;
+        margin: 0 0 6px;
+        max-width: 760px;
+      }
+      @media (max-width: 640px) {
+        .st .fr {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st nav {
+          display: none;
+        }
+        .st .cols {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st main {
+          padding: 12px;
+        }
+        .st .hide {
+          display: none;
+        }
+        .st .pair.keep {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      .st .fr > nav {
+        min-width: 0;
+      }
+      .st .amb {
+        background: #2d2412;
+        color: #ffc24b;
+        border: 1px solid #5a4413;
+        border-radius: 9px;
+        padding: 8px 11px;
+        margin: 0 0 10px;
+        font-size: 13px;
+      }
+      .st .grn {
+        background: #10291f;
+        color: #eceef3;
+        border: 1px solid #1d5a41;
+        border-radius: 9px;
+        padding: 8px 11px;
+        margin: 0 0 10px;
+        font-size: 13px;
+      }
+      .st .redb {
+        background: #2e1720;
+        color: #ff94a8;
+        border: 1px solid #6d2c3c;
+        border-radius: 9px;
+        padding: 9px 11px;
+        margin: 0 0 10px;
+        font-size: 13px;
+      }
+      .st .red {
+        color: #ff94a8;
+      }
+      .st kbd {
+        font:
+          11px ui-monospace,
+          monospace;
+        border: 1px solid #3a3e4a;
+        border-radius: 4px;
+        padding: 0 4px;
+        opacity: 0.8;
+      }
+      .st .band {
+        margin: 0 0 12px;
+      }
+      .st .ph {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        background: #0d0f14;
+        color: #8a91a0;
+        font-size: 12px;
+        border-radius: 9px;
+        text-align: center;
+        padding: 4px;
+      }
+      .st .fs {
+        background: #000;
+        padding: 18px;
+        min-height: 420px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      .st .fs .pic {
+        width: min(100%, 430px);
+      }
+      .st .q {
+        background: #10121a;
+        border: 1px solid #3a3e4a;
+        border-radius: 12px;
+        padding: 14px;
+        margin: 0 0 10px;
+      }
+      .st td.w {
+        white-space: nowrap;
+      }
+      .st .gap {
+        display: grid;
+        gap: 12px;
+      }
+      .st p {
+        margin: 4px 0;
+      }
+      @media (max-width: 700px) {
+        .st .fr {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st nav {
+          display: flex;
+          overflow-x: auto;
+          border-right: 0;
+          border-bottom: 1px solid #1b1e27;
+          padding: 6px;
+        }
+        .st nav div {
+          white-space: nowrap;
+          gap: 6px;
+        }
+        .st .cols,
+        .st .pair {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st .views {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .st main {
+          padding: 12px;
+        }
+        .st table.l,
+        .st table.l tbody,
+        .st table.l tr,
+        .st table.l td {
+          display: block;
+        }
+        .st table.l thead {
+          display: none;
+        }
+        .st table.l tr {
+          border-top: 1px solid #1b1e27;
+          padding: 6px 0;
+        }
+        .st table.l td {
+          border: 0;
+          padding: 1px 4px;
+        }
+      }
+
+      .st .in.foc {
+        border-color: #ff6b2c;
+      }
+      .st .hd {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .st .hd h4 {
+        margin: 0;
+      }
+      .st .tag {
+        font-size: 12px;
+        color: #8a91a0;
+      }
+      .st .tag.ch {
+        color: #ffc24b;
+      }
+      .st .seg {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border: 1px solid #2f333e;
+        border-radius: 8px;
+        overflow: hidden;
+        margin: 4px 0;
+        font-size: 13px;
+        text-align: center;
+      }
+      .st .seg span {
+        padding: 6px 2px;
+        border-left: 1px solid #2f333e;
+        color: #c7ccd6;
+      }
+      .st .seg span:first-child {
+        border: 0;
+      }
+      .st .seg .on {
+        background: #3a2114;
+        color: #ff9a6b;
+        font-weight: 600;
+      }
+      .st .big {
+        max-width: 470px;
+        margin: 0 auto;
+        position: relative;
+      }
+      .st .acts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 14px;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 4px;
+      }
+      .st .rad {
+        display: grid;
+        grid-template-columns: 18px 1fr;
+        margin: 6px 0;
+        font-size: 13px;
+      }
+      .st .mini {
+        width: 46px;
+        flex: none;
+        border-radius: 6px;
+      }
+      .st .row {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+      }
+      .st .th i {
+        display: block;
+        font-style: normal;
+        color: #8a91a0;
+        font-size: 10.5px;
+        padding: 0 2px 3px;
+        line-height: 1.25;
+      }
+
+      .st .two2 {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0;
+        margin-top: 4px;
+      }
+      .st .two2 .b {
+        padding: 6px 7px;
+        font-size: 12px;
+        margin: 3px 0 3px 4px;
+      }
+      .st .cap2:not(:empty) {
+        padding-top: 3px;
+      }
+      @media (min-width: 701px) {
+        .st .pair:has(.cap2:not(:empty)) .cap2 {
+          min-height: 39px;
+        }
+      }
+      .st .bandc {
+        border: 1px solid #20232c;
+        background: #10121a;
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin: 12px 0 0;
+        font-size: 13px;
+      }
+      .st .bandc .hd {
+        align-items: center;
+      }
+      .st .tagw {
+        position: absolute;
+        left: 62%;
+        top: 38%;
+        background: #2d2412;
+        color: #ffc24b;
+        border: 1px solid #5a4413;
+        border-radius: 8px;
+        padding: 6px 9px;
+        font-size: 12px;
+        max-width: 170px;
+      }
+
+      .st .seg.n2 {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .st .seg.n4 {
+        grid-template-columns: repeat(4, 1fr);
+      }
+      .st .set {
+        margin: 0 0 9px;
+      }
+      .st .set .hd b {
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .st .set .in {
+        margin: 3px 0 2px;
+      }
+      .st .views .dim {
+        display: block;
+        text-align: center;
+        font-size: 11.5px;
+      }
+      .st .cap .two2 {
+        margin-top: 0;
+      }
+      .st .was {
+        border-color: #5a4413;
+      }
+      .st .sep {
+        border: 0;
+        border-top: 1px solid #20232c;
+        margin: 10px 0;
+      }
+      .st .views {
+        margin-top: 2px;
+      }
+      .st .foc {
+        outline: 2px solid #ffb38a;
+        outline-offset: 1px;
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Adjusting how a mesh is made</div>
+        <h1 class="ux-heading">
+          The user comes back the next day. What does Make a mesh start from?
+        </h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — What they set last<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — The usual, every time
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — What they set last<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">
+            an old change can be forgotten, so every changed setting is marked in amber
+          </p>
+          <p class="ux-why">
+            Recommended: the words of a picture work the same way, and new shapes keep the size
+            already settled on
+          </p>
+        </div>
+        <div class="ux-draw">
+          <p class="jp">Yesterday the user made a shape at 0.8 m with high detail.</p>
+          <div class="st">
+            <div class="fr">
+              <nav>
+                <div class="">Narration <i></i></div>
+                <div class="">Music <i></i></div>
+                <div class="">Images <i></i></div>
+                <div class="on">Meshes <i>1/6</i></div>
+                <div class="">Sound effects <i></i></div>
+                <div class="">Scenes <i></i></div>
+              </nav>
+              <main>
+                <div class="crumb">Meshes</div>
+                <h3>Oak chest</h3>
+                <div class="sub">prop · 0.6 m tall</div>
+                <div class="tabs">
+                  <span>Picture <em class="pill ok">Take 3 chosen</em></span
+                  ><span class="on">Mesh <em class="pill ok">Take 1 in the game</em></span>
+                </div>
+                <div class="cols">
+                  <div>
+                    <div class="grn">✓ Take 1 is in the game.</div>
+                    <div>
+                      <div class="cap">
+                        <span>In the game · <b>Take 1</b></span
+                        ><span class="two2"
+                          ><span class="b">Adjust this…</span><span class="b">Un-choose</span></span
+                        >
+                      </div>
+                      <div class="views">
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M15 45Q50 18 85 45Z" fill="#6d4a2c" />
+                            <rect x="15" y="45" width="70" height="36" fill="#5e3717" />
+                            <path d="M15 45H85V50H15Z" fill="#33363c" />
+                            <rect x="26" y="33" width="5" height="48" fill="#33363c" />
+                            <rect x="69" y="33" width="5" height="48" fill="#33363c" />
+                            <rect x="45" y="44" width="10" height="12" fill="#d8b04a" /></svg
+                          ><span class="dim">Front</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M30 45Q50 20 70 45Z" fill="#6d4a2c" />
+                            <rect x="30" y="45" width="40" height="36" fill="#5e3717" />
+                            <path d="M30 45H70V50H30Z" fill="#33363c" /></svg
+                          ><span class="dim">Left</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M15 45Q50 18 85 45Z" fill="#6d4a2c" />
+                            <rect x="15" y="45" width="70" height="36" fill="#5e3717" />
+                            <path d="M15 45H85V50H15Z" fill="#33363c" />
+                            <rect x="28" y="40" width="9" height="14" fill="#33363c" />
+                            <rect x="63" y="40" width="9" height="14" fill="#33363c" /></svg
+                          ><span class="dim">Back</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M12 48Q16 27 36 28L66 24Q86 25 88 42L60 46Z" fill="#6d4a2c" />
+                            <path
+                              d="M36 28L66 24Q86 25 88 42L60 46Q56 29 36 28Z"
+                              fill="#fff"
+                              opacity=".1"
+                            />
+                            <path d="M12 48L60 46V84L12 78Z" fill="#5e3717" />
+                            <path d="M60 46L88 42V74L60 84Z" fill="#5e3717" />
+                            <path d="M60 46L88 42V74L60 84Z" fill="#fff" opacity=".1" />
+                            <path d="M12 48L60 46V51L12 53Z" fill="#33363c" />
+                            <rect x="31" y="47" width="9" height="11" fill="#d8b04a" /></svg
+                          ><span class="dim">Three-quarter</span>
+                        </div>
+                      </div>
+                      <div class="dim cap2"></div>
+                    </div>
+                    <div style="height: 10px"></div>
+                    <div>
+                      <div class="cap">
+                        <span>Looking at · <b>Take 3</b></span
+                        ><span class="two2"
+                          ><span class="b">Adjust this…</span
+                          ><span class="b">Drop <kbd>D</kbd></span
+                          ><span class="b go">Choose <kbd>C</kbd></span></span
+                        >
+                      </div>
+                      <div class="views">
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M15 45Q50 18 85 45Z" fill="#7d6a55" />
+                            <rect x="15" y="45" width="70" height="36" fill="#5e3717" />
+                            <path d="M15 45H85V50H15Z" fill="#33363c" />
+                            <rect x="26" y="33" width="5" height="48" fill="#33363c" />
+                            <rect x="69" y="33" width="5" height="48" fill="#33363c" />
+                            <rect x="45" y="44" width="10" height="12" fill="#d8b04a" /></svg
+                          ><span class="dim">Front</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M30 45Q50 20 70 45Z" fill="#7d6a55" />
+                            <rect x="30" y="45" width="40" height="36" fill="#5e3717" />
+                            <path d="M30 45H70V50H30Z" fill="#33363c" /></svg
+                          ><span class="dim">Left</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M15 45Q50 18 85 45Z" fill="#7d6a55" />
+                            <rect x="15" y="45" width="70" height="36" fill="#5e3717" />
+                            <path d="M15 45H85V50H15Z" fill="#33363c" />
+                            <rect x="28" y="40" width="9" height="14" fill="#33363c" />
+                            <rect x="63" y="40" width="9" height="14" fill="#33363c" /></svg
+                          ><span class="dim">Back</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M12 48Q16 27 36 28L66 24Q86 25 88 42L60 46Z" fill="#7d6a55" />
+                            <path
+                              d="M36 28L66 24Q86 25 88 42L60 46Q56 29 36 28Z"
+                              fill="#fff"
+                              opacity=".1"
+                            />
+                            <path d="M12 48L60 46V84L12 78Z" fill="#5e3717" />
+                            <path d="M60 46L88 42V74L60 84Z" fill="#5e3717" />
+                            <path d="M60 46L88 42V74L60 84Z" fill="#fff" opacity=".1" />
+                            <path d="M12 48L60 46V51L12 53Z" fill="#33363c" />
+                            <rect x="31" y="47" width="9" height="11" fill="#d8b04a" /></svg
+                          ><span class="dim">Three-quarter</span>
+                        </div>
+                      </div>
+                      <div class="dim cap2"></div>
+                    </div>
+                    <div class="strip">
+                      <div class="th cho">
+                        <svg class="pic" viewBox="0 0 100 100">
+                          <path d="M12 48Q16 27 36 28L66 24Q86 25 88 42L60 46Z" fill="#6d4a2c" />
+                          <path
+                            d="M36 28L66 24Q86 25 88 42L60 46Q56 29 36 28Z"
+                            fill="#fff"
+                            opacity=".1"
+                          />
+                          <path d="M12 48L60 46V84L12 78Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#fff" opacity=".1" />
+                          <path d="M12 48L60 46V51L12 53Z" fill="#33363c" />
+                          <rect x="31" y="47" width="9" height="11" fill="#d8b04a" /></svg
+                        ><b>Take 1</b>
+                      </div>
+                      <div class="th">
+                        <svg class="pic" viewBox="0 0 100 100">
+                          <path d="M12 48Q16 27 36 28L66 24Q86 25 88 42L60 46Z" fill="#8a5429" />
+                          <path
+                            d="M36 28L66 24Q86 25 88 42L60 46Q56 29 36 28Z"
+                            fill="#fff"
+                            opacity=".1"
+                          />
+                          <path d="M12 48L60 46V84L12 78Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#fff" opacity=".1" />
+                          <path d="M12 48L60 46V51L12 53Z" fill="#33363c" />
+                          <rect x="31" y="47" width="9" height="11" fill="#d8b04a" /></svg
+                        ><b>Take 2</b>
+                      </div>
+                      <div class="th sel">
+                        <svg class="pic" viewBox="0 0 100 100">
+                          <path d="M12 48Q16 27 36 28L66 24Q86 25 88 42L60 46Z" fill="#7d6a55" />
+                          <path
+                            d="M36 28L66 24Q86 25 88 42L60 46Q56 29 36 28Z"
+                            fill="#fff"
+                            opacity=".1"
+                          />
+                          <path d="M12 48L60 46V84L12 78Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#fff" opacity=".1" />
+                          <path d="M12 48L60 46V51L12 53Z" fill="#33363c" />
+                          <rect x="31" y="47" width="9" height="11" fill="#d8b04a" /></svg
+                        ><b>Take 3</b>
+                      </div>
+                    </div>
+                    <div class="dim" style="margin-top: 8px">
+                      <kbd>←</kbd> <kbd>→</kbd> takes · <kbd>C</kbd> choose · <kbd>D</kbd> drop ·
+                      <kbd>F</kbd> full screen
+                    </div>
+                  </div>
+                  <div class="card">
+                    <div class="row" style="margin-bottom: 10px">
+                      <div class="mini">
+                        <svg class="pic white" viewBox="0 0 100 100">
+                          <path d="M15 45Q50 18 85 45Z" fill="#8a5429" />
+                          <rect x="15" y="45" width="70" height="36" fill="#5e3717" />
+                          <path d="M15 45H85V50H15Z" fill="#33363c" />
+                          <rect x="26" y="33" width="5" height="48" fill="#33363c" />
+                          <rect x="69" y="33" width="5" height="48" fill="#33363c" />
+                          <rect x="45" y="44" width="10" height="12" fill="#d8b04a" />
+                        </svg>
+                      </div>
+                      <div>
+                        <div class="tag">Made from</div>
+                        Picture 3
+                      </div>
+                    </div>
+                    <h4>Make a mesh</h4>
+                    <div class="set">
+                      <div class="hd">
+                        <b>Height</b
+                        ><span class="tag ch"
+                          >changed here ·
+                          <span class="lnk" style="font-size: 12px">use the game’s</span></span
+                        >
+                      </div>
+                      <div class="in">0.8 m</div>
+                      <div class="dim"></div>
+                    </div>
+                    <div class="set">
+                      <div class="hd">
+                        <b>Detail</b
+                        ><span class="tag ch"
+                          >changed here ·
+                          <span class="lnk" style="font-size: 12px">use Normal</span></span
+                        >
+                      </div>
+                      <div class="seg">
+                        <span class="">Low</span><span class="">Normal</span
+                        ><span class="on">High</span>
+                      </div>
+                      <div class="dim">
+                        Rounder edges and finer parts, and heavier for the game.
+                      </div>
+                    </div>
+                    <div class="set">
+                      <div class="hd"><b>Colour</b><span class="tag"></span></div>
+                      <div class="seg n2">
+                        <span class="on">As the picture</span><span class="">Its own</span>
+                      </div>
+                      <div class="dim">Matched to the picture it is made from.</div>
+                    </div>
+                    <span class="b">1 take ▾</span><span class="b go">Make 1 more take</span>
+                    <div class="dim">about 4 min, with a new shape</div>
+                  </div>
+                </div>
+              </main>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — The usual, every time</h2>
+          <p class="ux-cost">
+            the user sets the height and the detail again each time they come back
+          </p>
+        </div>
+        <div class="ux-draw">
+          <p class="jp">Yesterday the user made a shape at 0.8 m with high detail.</p>
+          <div class="st">
+            <div class="fr">
+              <nav>
+                <div class="">Narration <i></i></div>
+                <div class="">Music <i></i></div>
+                <div class="">Images <i></i></div>
+                <div class="on">Meshes <i>1/6</i></div>
+                <div class="">Sound effects <i></i></div>
+                <div class="">Scenes <i></i></div>
+              </nav>
+              <main>
+                <div class="crumb">Meshes</div>
+                <h3>Oak chest</h3>
+                <div class="sub">prop · 0.6 m tall</div>
+                <div class="tabs">
+                  <span>Picture <em class="pill ok">Take 3 chosen</em></span
+                  ><span class="on">Mesh <em class="pill ok">Take 1 in the game</em></span>
+                </div>
+                <div class="cols">
+                  <div>
+                    <div class="grn">✓ Take 1 is in the game.</div>
+                    <div>
+                      <div class="cap">
+                        <span>In the game · <b>Take 1</b></span
+                        ><span class="two2"
+                          ><span class="b">Adjust this…</span><span class="b">Un-choose</span></span
+                        >
+                      </div>
+                      <div class="views">
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M15 45Q50 18 85 45Z" fill="#6d4a2c" />
+                            <rect x="15" y="45" width="70" height="36" fill="#5e3717" />
+                            <path d="M15 45H85V50H15Z" fill="#33363c" />
+                            <rect x="26" y="33" width="5" height="48" fill="#33363c" />
+                            <rect x="69" y="33" width="5" height="48" fill="#33363c" />
+                            <rect x="45" y="44" width="10" height="12" fill="#d8b04a" /></svg
+                          ><span class="dim">Front</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M30 45Q50 20 70 45Z" fill="#6d4a2c" />
+                            <rect x="30" y="45" width="40" height="36" fill="#5e3717" />
+                            <path d="M30 45H70V50H30Z" fill="#33363c" /></svg
+                          ><span class="dim">Left</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M15 45Q50 18 85 45Z" fill="#6d4a2c" />
+                            <rect x="15" y="45" width="70" height="36" fill="#5e3717" />
+                            <path d="M15 45H85V50H15Z" fill="#33363c" />
+                            <rect x="28" y="40" width="9" height="14" fill="#33363c" />
+                            <rect x="63" y="40" width="9" height="14" fill="#33363c" /></svg
+                          ><span class="dim">Back</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M12 48Q16 27 36 28L66 24Q86 25 88 42L60 46Z" fill="#6d4a2c" />
+                            <path
+                              d="M36 28L66 24Q86 25 88 42L60 46Q56 29 36 28Z"
+                              fill="#fff"
+                              opacity=".1"
+                            />
+                            <path d="M12 48L60 46V84L12 78Z" fill="#5e3717" />
+                            <path d="M60 46L88 42V74L60 84Z" fill="#5e3717" />
+                            <path d="M60 46L88 42V74L60 84Z" fill="#fff" opacity=".1" />
+                            <path d="M12 48L60 46V51L12 53Z" fill="#33363c" />
+                            <rect x="31" y="47" width="9" height="11" fill="#d8b04a" /></svg
+                          ><span class="dim">Three-quarter</span>
+                        </div>
+                      </div>
+                      <div class="dim cap2"></div>
+                    </div>
+                    <div style="height: 10px"></div>
+                    <div>
+                      <div class="cap">
+                        <span>Looking at · <b>Take 3</b></span
+                        ><span class="two2"
+                          ><span class="b">Adjust this…</span
+                          ><span class="b">Drop <kbd>D</kbd></span
+                          ><span class="b go">Choose <kbd>C</kbd></span></span
+                        >
+                      </div>
+                      <div class="views">
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M15 45Q50 18 85 45Z" fill="#7d6a55" />
+                            <rect x="15" y="45" width="70" height="36" fill="#5e3717" />
+                            <path d="M15 45H85V50H15Z" fill="#33363c" />
+                            <rect x="26" y="33" width="5" height="48" fill="#33363c" />
+                            <rect x="69" y="33" width="5" height="48" fill="#33363c" />
+                            <rect x="45" y="44" width="10" height="12" fill="#d8b04a" /></svg
+                          ><span class="dim">Front</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M30 45Q50 20 70 45Z" fill="#7d6a55" />
+                            <rect x="30" y="45" width="40" height="36" fill="#5e3717" />
+                            <path d="M30 45H70V50H30Z" fill="#33363c" /></svg
+                          ><span class="dim">Left</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M15 45Q50 18 85 45Z" fill="#7d6a55" />
+                            <rect x="15" y="45" width="70" height="36" fill="#5e3717" />
+                            <path d="M15 45H85V50H15Z" fill="#33363c" />
+                            <rect x="28" y="40" width="9" height="14" fill="#33363c" />
+                            <rect x="63" y="40" width="9" height="14" fill="#33363c" /></svg
+                          ><span class="dim">Back</span>
+                        </div>
+                        <div>
+                          <svg class="pic" viewBox="0 0 100 100">
+                            <path d="M12 48Q16 27 36 28L66 24Q86 25 88 42L60 46Z" fill="#7d6a55" />
+                            <path
+                              d="M36 28L66 24Q86 25 88 42L60 46Q56 29 36 28Z"
+                              fill="#fff"
+                              opacity=".1"
+                            />
+                            <path d="M12 48L60 46V84L12 78Z" fill="#5e3717" />
+                            <path d="M60 46L88 42V74L60 84Z" fill="#5e3717" />
+                            <path d="M60 46L88 42V74L60 84Z" fill="#fff" opacity=".1" />
+                            <path d="M12 48L60 46V51L12 53Z" fill="#33363c" />
+                            <rect x="31" y="47" width="9" height="11" fill="#d8b04a" /></svg
+                          ><span class="dim">Three-quarter</span>
+                        </div>
+                      </div>
+                      <div class="dim cap2"></div>
+                    </div>
+                    <div class="strip">
+                      <div class="th cho">
+                        <svg class="pic" viewBox="0 0 100 100">
+                          <path d="M12 48Q16 27 36 28L66 24Q86 25 88 42L60 46Z" fill="#6d4a2c" />
+                          <path
+                            d="M36 28L66 24Q86 25 88 42L60 46Q56 29 36 28Z"
+                            fill="#fff"
+                            opacity=".1"
+                          />
+                          <path d="M12 48L60 46V84L12 78Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#fff" opacity=".1" />
+                          <path d="M12 48L60 46V51L12 53Z" fill="#33363c" />
+                          <rect x="31" y="47" width="9" height="11" fill="#d8b04a" /></svg
+                        ><b>Take 1</b>
+                      </div>
+                      <div class="th">
+                        <svg class="pic" viewBox="0 0 100 100">
+                          <path d="M12 48Q16 27 36 28L66 24Q86 25 88 42L60 46Z" fill="#8a5429" />
+                          <path
+                            d="M36 28L66 24Q86 25 88 42L60 46Q56 29 36 28Z"
+                            fill="#fff"
+                            opacity=".1"
+                          />
+                          <path d="M12 48L60 46V84L12 78Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#fff" opacity=".1" />
+                          <path d="M12 48L60 46V51L12 53Z" fill="#33363c" />
+                          <rect x="31" y="47" width="9" height="11" fill="#d8b04a" /></svg
+                        ><b>Take 2</b>
+                      </div>
+                      <div class="th sel">
+                        <svg class="pic" viewBox="0 0 100 100">
+                          <path d="M12 48Q16 27 36 28L66 24Q86 25 88 42L60 46Z" fill="#7d6a55" />
+                          <path
+                            d="M36 28L66 24Q86 25 88 42L60 46Q56 29 36 28Z"
+                            fill="#fff"
+                            opacity=".1"
+                          />
+                          <path d="M12 48L60 46V84L12 78Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#5e3717" />
+                          <path d="M60 46L88 42V74L60 84Z" fill="#fff" opacity=".1" />
+                          <path d="M12 48L60 46V51L12 53Z" fill="#33363c" />
+                          <rect x="31" y="47" width="9" height="11" fill="#d8b04a" /></svg
+                        ><b>Take 3</b>
+                      </div>
+                    </div>
+                    <div class="dim" style="margin-top: 8px">
+                      <kbd>←</kbd> <kbd>→</kbd> takes · <kbd>C</kbd> choose · <kbd>D</kbd> drop ·
+                      <kbd>F</kbd> full screen
+                    </div>
+                  </div>
+                  <div class="card">
+                    <div class="row" style="margin-bottom: 10px">
+                      <div class="mini">
+                        <svg class="pic white" viewBox="0 0 100 100">
+                          <path d="M15 45Q50 18 85 45Z" fill="#8a5429" />
+                          <rect x="15" y="45" width="70" height="36" fill="#5e3717" />
+                          <path d="M15 45H85V50H15Z" fill="#33363c" />
+                          <rect x="26" y="33" width="5" height="48" fill="#33363c" />
+                          <rect x="69" y="33" width="5" height="48" fill="#33363c" />
+                          <rect x="45" y="44" width="10" height="12" fill="#d8b04a" />
+                        </svg>
+                      </div>
+                      <div>
+                        <div class="tag">Made from</div>
+                        Picture 3
+                      </div>
+                    </div>
+                    <h4>Make a mesh</h4>
+                    <div class="set">
+                      <div class="hd"><b>Height</b><span class="tag">from the game</span></div>
+                      <div class="in">0.6 m</div>
+                      <div class="dim"></div>
+                    </div>
+                    <div class="set">
+                      <div class="hd"><b>Detail</b><span class="tag"></span></div>
+                      <div class="seg">
+                        <span class="">Low</span><span class="on">Normal</span
+                        ><span class="">High</span>
+                      </div>
+                      <div class="dim">The usual amount.</div>
+                    </div>
+                    <div class="set">
+                      <div class="hd"><b>Colour</b><span class="tag"></span></div>
+                      <div class="seg n2">
+                        <span class="on">As the picture</span><span class="">Its own</span>
+                      </div>
+                      <div class="dim">Matched to the picture it is made from.</div>
+                    </div>
+                    <span class="b">1 take ▾</span><span class="b go">Make 1 more take</span>
+                    <div class="dim">about 4 min, with a new shape</div>
+                  </div>
+                </div>
+              </main>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
