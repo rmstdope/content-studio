@@ -9083,6 +9083,7 @@ button.cue-chip[aria-expanded='true'] {
 }
 
 .mesh-cols {
+  max-width: 980px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
   gap: 12px;
