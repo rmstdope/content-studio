@@ -42,6 +42,17 @@ describe('localWorkers', () => {
     expect(mac.checker).toBeDefined()
   })
 
+  it('makes Stable Audio Open effects on a Linux PC on the card, and on a Mac as before', async () => {
+    const file = join(home, 'content-studio.json')
+
+    const pc = localWorkers(file, {}, home, 'linux')
+    expect(await pc.effects.about!('open-1')).toMatchObject({ onCard: true })
+    expect(await pc.effects.about!('small-sfx')).toEqual({})
+
+    const mac = localWorkers(file, {}, home, 'mac')
+    expect(await mac.effects.about!('open-1')).toEqual({})
+  })
+
   it('takes stand-ins where the environment asks for them', async () => {
     const workers = localWorkers(
       join(home, 'content-studio.json'),

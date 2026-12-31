@@ -35,8 +35,8 @@ missing. In short:
   `sudo apt install ffmpeg`)
 - [uv](https://docs.astral.sh/uv/) for the local models. Whisper runs on an Apple silicon Mac or a
   Linux PC with an NVIDIA card, and so do image takes and their checks, patches and fine-tunes (on a
-  PC with FLUX.2 klein 4B alone); music needs the Mac for now (sound effects' default model
-  runs on any CPU)
+  PC with FLUX.2 klein 4B alone) and sound effects with Stable Audio Open 1.0; music needs the Mac
+  for now (sound effects' default model runs on any CPU)
 - `FISH_AUDIO_API_KEY` and, to use ElevenLabs, `ELEVENLABS_API_KEY`, in the environment or in the
   project's env file (`.env` unless the project file names another)
 
