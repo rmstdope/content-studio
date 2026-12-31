@@ -1,4 +1,3 @@
-import type { ImagePart } from '../core/pcImages'
 import { describe, expect, it, spyOn } from 'bun:test'
 import {
   chmodSync,
@@ -32,7 +31,7 @@ import { syncImageEntries } from './imageAreas'
 import { setImageZoom } from './imageEdits'
 import { createImagePatches } from './imagePatches'
 import { changePatchBoard, patchBoardKey } from './imagePatchGame'
-import type { ImageGenerator, ImageReady, ImageRequest } from './images'
+import { CardError, type ImageGenerator, type ImageReady, type ImageRequest } from './images'
 import { fakePng } from './imagesFake'
 import { gamePictureSize } from './imagePatchGame'
 import { gameJpeg } from './jpeg'
@@ -104,10 +103,10 @@ function setup({
   now,
   list = inn as object,
   takeSide = TAKE_SIDE,
-  notBuilt,
+  pc = false,
 }: {
-  /** What the computer cannot do yet (a Linux PC). */
-  notBuilt?: ImagePart[]
+  /** A Linux PC, which runs klein alone. */
+  pc?: boolean
   chosen?: boolean
   picture?: boolean
   ready?: ImageReady
@@ -139,7 +138,7 @@ function setup({
     ready: () => ready,
     installed: (model) => here[model as EditModelId] ?? installed,
     ...(canEdit === undefined ? {} : { canEdit: () => canEdit }),
-    ...(notBuilt && { notBuilt, runs: (m: string) => m === 'klein' }),
+    ...(pc && { runs: (m: string) => m === 'klein' }),
     async generate(request) {
       requests.push(request)
       return { png: makes(request), seed: request.seed }
@@ -241,6 +240,7 @@ describe('takes of a declared patch', () => {
         width: 128,
         height: 128,
         seed: 11,
+        changing: true,
         model: 'klein',
         editing: join(root, FOLDER, 'editing-1.png'),
       },
@@ -842,22 +842,6 @@ describe('takes of a declared patch', () => {
     expect(await none.patches.make(none.file, 'inn', 'door', { count: 1, area })).toEqual({
       ok: false,
       message,
-    })
-    // A Linux PC: not built yet, whatever its card, with the models it cannot run left out.
-    const pc = setup({ notBuilt: ['patches'] })
-    const sentence = "Patches can't be made on this computer yet."
-    expect(await pc.patches.view(pc.file, 'inn')).toMatchObject({
-      maker: {
-        ok: false,
-        message: sentence,
-        fix: 'The ones already made can still be looked at and chosen.',
-        notYet: true,
-      },
-      hidden: ['qwen-edit'],
-    })
-    expect(await pc.patches.make(pc.file, 'inn', 'door', { count: 1, area })).toEqual({
-      ok: false,
-      message: sentence,
     })
     const old = setup({ canEdit: false })
     const cannot =
@@ -1486,6 +1470,85 @@ describe('the chosen take as the patches page reads it (as-ytjr)', () => {
     board.takes[1].edges = 'kept'
     writeFileSync(join(root, IMAGE_BOARD), JSON.stringify(board))
     expect(await key()).not.toBe(cut)
+  })
+})
+
+describe('patches on a Linux PC', () => {
+  const unready: ImageReady = {
+    ok: false,
+    reason: 'card',
+    message: "Images can't be made yet. No NVIDIA card was found. Setup says what is missing.",
+    why: 'No NVIDIA card was found. Setup says what is missing.',
+    fix: 'Setup says what is missing.',
+  }
+  const lost = () => new CardError('No NVIDIA card was found. Setup says what is missing.', 'lost')
+  const memory = () => new CardError('The NVIDIA card ran out of memory.', 'memory')
+
+  it('says in its own box why none can be made, and lists no model it cannot run', async () => {
+    const { file, patches, requests } = setup({ pc: true, ready: unready })
+    const message =
+      "Patches can't be made yet. No NVIDIA card was found. Setup says what is missing."
+    expect(await patches.view(file, 'inn')).toMatchObject({
+      maker: {
+        ok: false,
+        message,
+        box: {
+          heading: "Patches can't be made yet.",
+          why: 'No NVIDIA card was found. Setup says what is missing.',
+        },
+      },
+      hidden: ['qwen-edit'],
+    })
+    expect(await patches.make(file, 'inn', 'door', { count: 1, area })).toEqual({
+      ok: false,
+      message,
+    })
+    expect(requests).toEqual([])
+  })
+
+  it('leaves the other takes to carry on, and the model unmarked, when the card runs out of memory', async () => {
+    let calls = 0
+    const { file, patches, work } = setup({
+      pc: true,
+      makes: (request) => {
+        if (calls++ === 1) throw memory()
+        return fakePng(request.width, request.height, 1)
+      },
+    })
+    await patches.make(file, 'inn', 'door', { count: 2, area })
+    const view = await work()
+    expect(view.failed).toMatchObject([{ n: 2, message: 'The NVIDIA card ran out of memory.' }])
+    expect(view.takes.map((t) => t.n)).toEqual([1])
+    expect(view.failedModels).toEqual([])
+  })
+
+  it('stops making when the card is lost, on every patch of a Remake', async () => {
+    let release = () => {}
+    const queue = createSerial()
+    void queue.run('gpu', () => new Promise<void>((resolve) => (release = resolve)))
+    const { root, file, patches, requests, settled } = setup({
+      pc: true,
+      queue,
+      makes: () => {
+        throw lost()
+      },
+    })
+    chosenEarlier(root)
+    await patches.remake(file, 'inn', { count: 2, marks: {} })
+    release()
+    await settled('door')
+    const view = await settled('sign')
+    expect(requests).toHaveLength(1)
+    expect(view.patches.map((p) => [p.failed.map((f) => f.n), p.making])).toEqual([
+      // The earlier take of the image made take 1.
+      [[2], []],
+      [[], []],
+    ])
+    expect(view.patches[0]!.failed[0]!.message).toBe(
+      'No NVIDIA card was found. Setup says what is missing.',
+    )
+    expect(view.patches[0]!.failedModels).toEqual([])
+    expect(view.remake.press).toMatchObject({ total: 4, failedTakes: 1, stopped: 3, made: 0 })
   })
 })
 

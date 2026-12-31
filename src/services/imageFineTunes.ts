@@ -1,4 +1,4 @@
-import { notBuiltText } from '../core/pcImages'
+import { unreadyMaker, type ChangeMaker } from '../core/pcImages'
 import { actStyleName } from '../core/title'
 import { lostTakeText, type ChosenLost } from '../core/chosenPicture'
 import { keyOnBase } from './wornTrim'
@@ -60,7 +60,7 @@ import {
   renderPatchGame,
   setAsideOn,
 } from './imagePatchGame'
-import { downloadOf, type ImageGenerator } from './images'
+import { CardError, downloadOf, type ImageGenerator } from './images'
 import { describeFailure, type ImageTakes } from './imageTakes'
 import { gameFilePath } from './musicLists'
 import { isSafeId } from './musicTakes'
@@ -341,11 +341,16 @@ export function createImageFineTunes({
     }
   }
 
-  /** Why fine-tunes cannot be made on this computer, or null when they can. */
-  async function makerProblem(model?: EditModelId): Promise<string | null> {
-    if (generator.notBuilt?.includes('fine-tunes')) return notBuiltText('fine-tunes').message
+  /** Whether fine-tunes can be made on this computer, and why not if they cannot. */
+  async function makerOf(model?: EditModelId): Promise<ChangeMaker> {
     const ready = await generator.ready()
-    if (!ready.ok) return ready.message
+    if (!ready.ok) return unreadyMaker('fine-tunes', ready)
+    const message = await modelProblem(model)
+    return message === null ? { ok: true } : { ok: false, message }
+  }
+
+  /** What is wrong with the model, or with what runs it, or null. */
+  async function modelProblem(model?: EditModelId): Promise<string | null> {
     if (model && !(await generator.installed(model))) {
       return `${editModel(model).name} is not on this computer, and fine-tunes are made with it.`
     }
@@ -385,6 +390,14 @@ export function createImageFineTunes({
             began()
             started = true
           },
+          (error) => {
+            // A card that is gone: making stops. This take says why, and those waiting leave.
+            // Marked decided first, so it is not among those stopped.
+            if (error instanceof CardError && error.kind === 'lost' && !stop.aborted) {
+              entry.decided = true
+              engine.stopIn(image.projectFile)
+            }
+          },
         )
         if (!made) return
         // Timed from when it started making, so its wait for the GPU is not counted.
@@ -422,7 +435,9 @@ export function createImageFineTunes({
           },
         })
       },
-      failed() {
+      failed(error) {
+        // A card that ran out of memory, or is gone, is not the model's failure.
+        if (error instanceof CardError) return
         const failed = failedModels.get(image.key) ?? new Set<EditModelId>()
         failed.add(entry.model)
         failedModels.set(image.key, failed)
@@ -470,8 +485,8 @@ export function createImageFineTunes({
     if (asked !== undefined && model === 'qwen-edit') {
       return { ok: false, message: FINE_TUNE_WORDS_ONLY }
     }
-    const problem = await makerProblem(model)
-    if (problem) return { ok: false, message: problem }
+    const maker = await makerOf(model)
+    if (!maker.ok) return { ok: false, message: maker.message }
     // Read now, so that what waits keeps the picture it was asked with. A title is known only of
     // one that was listed: else the id stands for it.
     const ref = asked === undefined ? undefined : (failed?.like ?? { image: asked, title: asked })
@@ -575,7 +590,7 @@ export function createImageFineTunes({
         .map((e) => e.n)
       const { size: picture, lost } = await pictureSize(image)
       const figures = await takeFigures(projectFile, generator.startingSeconds)
-      const problem = await makerProblem()
+      const maker = await makerOf()
       // Each image looked like is looked at once, however many fine-tunes were made from it.
       const likes = new Map<string, Promise<PatchLike>>()
       const looksNow = (ref: PatchLikeRef) => {
@@ -621,11 +636,7 @@ export function createImageFineTunes({
                 height: picture.height,
               }
             : { kind: 'game', width: picture.width, height: picture.height },
-        maker: generator.notBuilt?.includes('fine-tunes')
-          ? { ok: false, ...notBuiltText('fine-tunes'), notYet: true }
-          : problem === null
-            ? { ok: true }
-            : { ok: false, message: problem },
+        maker,
         ...(generator.runs && {
           hidden: EDIT_MODEL_IDS.filter((m) => !generator.runs!(m)),
         }),

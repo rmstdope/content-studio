@@ -1,3 +1,4 @@
+import type { ChangeMaker } from './pcImages'
 import type { ChosenLost } from './chosenPicture'
 import { listPieces, piecesText, type Change } from './whatChanged'
 import { z } from 'zod'
@@ -157,7 +158,7 @@ export interface FineTunesView {
   ok: true
   picture: FineTunePicture
   /** Whether fine-tunes can be made on this computer, and why not if they cannot. */
-  maker: { ok: true } | { ok: false; message: string; fix?: string; notYet?: true }
+  maker: ChangeMaker
   /** Edit models this computer can't run, which no menu lists. */
   hidden?: EditModelId[]
   /** How much of each edit model's download is on this computer. */

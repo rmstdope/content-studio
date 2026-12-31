@@ -7,10 +7,10 @@ import { IMAGE_MODELS, type ImageModelId } from './imageModels'
 export const PC_IMAGE_MODELS: readonly ImageModelId[] = ['klein']
 
 /** The parts of the images pages that need a model; a computer may not have all of them built. */
-export type ImagePart = 'patches' | 'fine-tunes' | 'checks'
+export type ImagePart = 'checks'
 
 /** The parts not built for a Linux PC yet. */
-export const PC_NOT_BUILT: readonly ImagePart[] = ['patches', 'fine-tunes', 'checks']
+export const PC_NOT_BUILT: readonly ImagePart[] = ['checks']
 
 /** What diffusers fetches of klein: what mflux does, and the two files that tell it what is what. */
 export const PC_NEEDS: HubNeeds = {
@@ -49,14 +49,35 @@ export function cannotRunLine(main: ImageModelId, to: ImageModelId): string {
   return `${IMAGE_MODELS[main].short}, the project's image model, can't run on this computer, so these takes use ${IMAGE_MODELS[to].short}.`
 }
 
-/** The head and the dim line of the box on the tab of a part that is not built yet. */
-export function notBuiltText(part: 'patches' | 'fine-tunes'): { message: string; fix: string } {
-  const what = part === 'patches' ? 'Patches' : 'Fine-tunes'
-  return {
-    message: `${what} can't be made on this computer yet.`,
-    fix: 'The ones already made can still be looked at and chosen.',
-  }
+/** The two tabs that change a picture. */
+export type ChangeTab = 'patches' | 'fine-tunes'
+
+/**
+ * Whether patches or fine-tunes can be made, as their tab reads it: the sentence that says why not,
+ * and, where a PC's card or uv stops them, the red box it stands in.
+ */
+export type ChangeMaker =
+  { ok: true } | { ok: false; message: string; box?: { heading: string; why: string } }
+
+/**
+ * The maker answer of a tab for a computer that is not ready: `why` (a PC's reason) is told under
+ * the tab's own heading, in a box; any other reason is its own message.
+ */
+export function unreadyMaker(
+  tab: ChangeTab,
+  ready: { message: string; why?: string },
+): ChangeMaker {
+  const { message, why } = ready
+  if (!why) return { ok: false, message }
+  const heading = `${tab === 'patches' ? 'Patches' : 'Fine-tunes'} can't be made yet.`
+  return { ok: false, message: `${heading} ${why}`, box: { heading, why } }
 }
 
 /** The first guess of a take on a PC, per 1024 take (scaled to the take size like any guess). */
-export const PC_STARTING_SECONDS = { klein: 30, 'klein-like': 40, 'klein-layout': 30 } as const
+export const PC_STARTING_SECONDS = {
+  klein: 30,
+  'klein-like': 40,
+  'klein-layout': 30,
+  // A patch or a marked fine-tune: not yet measured on a PC (as-wr82).
+  'klein-edit': 30,
+} as const

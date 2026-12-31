@@ -36,13 +36,15 @@ export interface EditStep {
  * Edits a picture with an edit model and returns what the edit changed: with a marked area a
  * window round it is edited and only what changed there is kept (transparent elsewhere, as a
  * patch's); with none the whole edited picture. Null when `signal` stopped it. `onStart` is called
- * when the model starts (its wait for the GPU is over).
+ * when the model starts (its wait for the GPU is over), `onFailed` as soon as it fails, before the
+ * working files are removed: the next edit has not reached the model yet.
  */
 export async function editStep(
   deps: { generator: ImageGenerator; queue: Serial; free: () => void | Promise<void> },
   step: EditStep,
   signal: AbortSignal,
   onStart: () => void,
+  onFailed?: (error: unknown) => void,
 ): Promise<{ png: Uint8Array; seed: number } | null> {
   const { source, area } = step
   const window = area
@@ -73,7 +75,10 @@ export async function editStep(
         await writeOrRefuse(step.root, step.cropFile, encodePng(cropPixels(source, window)))
         if (likeFile) await writeOrRefuse(step.root, likeFile, step.like!)
       },
-    )
+    ).catch((error: unknown) => {
+      onFailed?.(error)
+      throw error
+    })
     if (signal.aborted) return null
     const part = decodePng(made.png)
     if (part.width !== window.width || part.height !== window.height) {
