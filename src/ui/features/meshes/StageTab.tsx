@@ -12,7 +12,14 @@ import { Problems } from '../../components/Problems'
 import { useMeshAction, type MeshStep } from '../../api'
 import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { Confirm } from '../../components/Confirm'
-import { fromLine, fromShort, madeFromLine, makeEstimate, meshNotice } from '../../meshesText'
+import {
+  fromLine,
+  fromShort,
+  madeFromLine,
+  makeEstimate,
+  meshNotice,
+  waitingLine,
+} from '../../meshesText'
 import { off } from '../../off'
 import { routeHref } from '../../route'
 import {
@@ -154,6 +161,14 @@ export function StageTab({
   const current = changing
     ? (items.find((item) => item.n === changing.looked) ?? null)
     : (items.find((item) => item.n === looked && item.n !== rowN) ?? null)
+  const beingMade = (n: number) =>
+    made.making?.current?.n === n || Boolean(made.making?.waiting.includes(n))
+  // A take tried again and then cancelled is gone, so the one being changed is looked at again.
+  const lookedGone =
+    changing !== null && !numbers.includes(changing.looked) && !beingMade(changing.looked)
+  useEffect(() => {
+    if (lookedGone) setChanging({ ...changing!, looked: changing!.source, before: false })
+  }, [lookedGone])
   useEffect(() => {
     if (!changing && current === null && chosenN === null && numbers.length) setLooked(numbers[0]!)
   }, [current, chosenN, numbers.length, changing])
@@ -702,6 +717,8 @@ export function StageTab({
     const from = item?.take?.from ?? item?.failed?.from
     const n = changing.before ? changing.source : changing.looked
     const failed = !changing.before && item?.failed
+    // A take tried again has no picture until it is made.
+    const coming = !changing.before && !item
     const label = changing.before ? 'Before' : 'Looking at'
     return (
       <div className="mesh-box mesh-big">
@@ -721,6 +738,10 @@ export function StageTab({
           question
         ) : failed ? (
           takeBody(item!)
+        ) : coming ? (
+          <div className="panel mesh-coming">
+            {made.making?.current?.n === n ? `Take ${n} is being made` : waitingLine([n])}
+          </div>
         ) : (
           <MarkedPicture
             id={id}

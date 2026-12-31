@@ -919,6 +919,55 @@ describe('Change part of it', () => {
     expect(view.text()).not.toContain('Changing take')
   })
 
+  const retried = async () => {
+    let answer = page({ picture: stage([1], { failed: [failedTake(2)] }) })
+    const view = render(onMesh(), { '/api/meshes/oak-chest': () => answer })
+    await view.settle()
+    look(view, 1)
+    await view.press('Change part of it…')
+    look(view, 2)
+    const big = () => view.container.querySelector('.mesh-big')!
+    const sources = () => [...big().querySelectorAll('img')].map((i) => i.getAttribute('src'))
+    return { view, big, sources, serve: (next: MeshPageView) => (answer = next) }
+  }
+
+  it('says a failed take is being made again, not a broken picture', async () => {
+    const { view, big, sources, serve } = await retried()
+    const parts = [{ name: 'Drawing the picture', state: 'now' as const }]
+    serve(
+      page({
+        busy: true,
+        picture: stage([1], {
+          making: { current: { n: 2, parts }, waiting: [], secondsLeft: 20 },
+        }),
+      }),
+    )
+    await view.press('Try again')
+    expect(sources()).toEqual([])
+    expect(big().textContent).toContain('Take 2 is being made')
+  })
+
+  it('says a failed take waits its turn, not a broken picture', async () => {
+    const { view, big, sources, serve } = await retried()
+    serve(
+      page({
+        busy: true,
+        picture: stage([1], { making: { current: null, waiting: [2], secondsLeft: 20 } }),
+      }),
+    )
+    await view.press('Try again')
+    expect(sources()).toEqual([])
+    expect(big().textContent).toContain('Take 2 · Waiting for another take to finish')
+  })
+
+  it('goes back to the take being changed when the one tried again is cancelled', async () => {
+    const { view, big, sources, serve } = await retried()
+    serve(page({ picture: stage([1]) }))
+    await view.press('Try again')
+    expect(big().textContent).toContain('Looking at · Take 1')
+    expect(sources()).toEqual(['/api/meshes/oak-chest/takes/picture/1'])
+  })
+
   it('saves no words for a change, which keeps the words of its picture', async () => {
     const view = shown(page({ picture: stage([1, 2]) }))
     await view.settle()
