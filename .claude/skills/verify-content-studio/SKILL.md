@@ -24,7 +24,7 @@ theirs:
 |---|---|
 | Every agreed check passed, nothing needs a person | **Record Passed yourself** |
 | Something you would fail: a criterion, a regression this bead caused, a broken consumer rule | Ask them first, with the evidence and your recommendation; reopen only on their answer |
-| It does what was agreed, but you do not think it solves its `## Outcome` | Ask them, with the evidence and your recommendation |
+| It does what was agreed, but you do not think it solves its `## Outcome`, or an epic misses a success criterion | Ask them, with the evidence and your recommendation |
 | A check you could not make | It is a **gap**: ask them. A gap is never a pass, save for the one exception below |
 | The bead is about how audio sounds, how generated pictures look or how a page feels to use | Do the rest yourself, then hand them the running studio (*Human checks*) |
 | Something worth a bead | Propose it; file only what they approve |
@@ -37,8 +37,9 @@ judge it yourself.
 
 **A gap they have already accepted** holds up no pass. You may pass a bead with a gap when the
 navigator's acceptance of **that exact gap** is written on the bead, or in a bead that covers the
-check (as `as-wr82` does for the Linux PC parts), and everything else passed. The note must say the
-navigator chose it and name that check: a producer's or your own "not run" is not their acceptance.
+check (as `as-wr82` does for the Linux PC parts), and everything else passed. What is written there
+must say the navigator chose it and cover that check: a producer's or your own "not run", on its
+own, is not their acceptance.
 Name the gap and where it was accepted, in the report, the verdict's reason and chat.
 
 **Epics follow the same rule**: an epic's pass is yours only when no part and no success criterion
@@ -99,11 +100,13 @@ as-170.2, both the per-language pages, one run at `<short sha>`". Then, per batc
 3. Walk the beads in the order that builds the states most cheaply, keeping a separate evidence log
    per bead. A screenshot can serve two beads, but name it in both logs.
 4. Check what the studio wrote (below), once for the batch.
-5. Collect every human check in the batch into **one** hand-off (below).
-6. Explore once for the whole batch (below).
-7. Write **one report per bead** onto that bead (`Verification report at <full sha>`, as
-   verify-bead says), record the passes that are yours, then ask for the batch's other verdicts in
-   **one** call of the question tool, one question per bead (*Present the results*).
+5. Explore once for the whole batch (below). A regression found here counts against a bead, so no
+   verdict comes before it.
+6. Write **one report per bead** onto that bead (`Verification report at <full sha>`, as
+   verify-bead says), then record the passes that are yours (*Present the results*).
+7. Collect every human check in the batch into **one** hand-off (below).
+8. Ask for the batch's other verdicts in **one** call of the question tool, one question per bead
+   (*Present the results*).
 
 A batch never merges verdicts: each bead passes or fails on its own evidence, and one that needs
 the navigator holds up no other bead's pass. If their answers split a batch, record each bead by its
@@ -337,7 +340,8 @@ they go to the navigator, and you prepare everything first so their part takes a
   Fish answer only a real account gives (a rate tier, an own voice), no ffmpeg (reaching it would
   mean changing the launch's PATH, which this skill does not allow).
 
-The hand-off, once per batch, after your own checks and before any verdict:
+The hand-off, once per batch, after your own checks, exploring, the reports and the passes that are
+yours, and before the verdict of any bead it is about:
 
 1. Leave the server running and the studio **in the exact state** to judge, in a tab you name, with
    the clip or take to listen to on screen.
@@ -357,8 +361,10 @@ The hand-off, once per batch, after your own checks and before any verdict:
 and nothing else that needs them, record the pass yourself without a second question; a **Concern**
 is also a proposed follow-up. A **Fail** is their fail: ask plan or build, then record it.
 
-If they are away, the beads stay pending with the report attached, as verify-bead says. The next
-pass re-asks from the report without looking again.
+If they are away, the beads that need them stay pending with the report attached, as verify-bead
+says; the passes that are yours are already recorded. The next pass works from the report without
+looking again: it re-asks what is theirs, and where the report shows nothing that needs them, it
+records the pass.
 
 ## Explore near the change
 
@@ -383,7 +389,8 @@ Log each finding with steps, what appeared and a screenshot. Then sort it:
 - **Everything else** (an older defect, a rough edge, an idea) is a proposed follow-up and never
   fails the bead.
 
-When unsure which it is, say so in the report and recommend the follow-up.
+When unsure which it is, say so in the report and recommend the follow-up: the verdict is then not
+yours to record, so ask.
 
 ## Present the results
 
