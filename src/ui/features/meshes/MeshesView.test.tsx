@@ -414,6 +414,8 @@ describe('the Mesh tab', () => {
     expect(view.text()).toContain('In the game · Take 1')
     for (const side of ['Front', 'Left', 'Back', 'Three-quarter']) {
       expect(view.container.querySelector(`[aria-label="${side} view of take 1"]`)).not.toBeNull()
+      const button = `button[aria-label="${side} view of take 1, press to turn it"]`
+      expect(view.container.querySelector(`${button} svg`)).not.toBeNull()
     }
     await view.press('Un-choose')
     expect(view.text()).toContain('Un-choose take 1?')
@@ -623,7 +625,9 @@ describe('the Mesh tab', () => {
   it('fills the screen with a view, and the arrows turn it', async () => {
     const view = shown(page({ chosen: { ok: true, picture, mesh: null }, mesh: stage([1, 2]) }))
     await view.settle()
+    expect(view.text()).toContain('← → takes · C choose · D drop · F full screen, to turn it')
     await view.key('f')
+    expect(document.querySelector('.mesh-turn-stage')).not.toBeNull()
     const dialog = () => document.querySelector('[role="dialog"]')
     expect(dialog()!.getAttribute('aria-label')).toBe('Take 2 · Front')
     await view.key('ArrowUp')

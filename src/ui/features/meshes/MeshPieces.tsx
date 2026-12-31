@@ -27,7 +27,24 @@ export function MeshView({ sheet, view, label }: { sheet: string; view: number; 
   )
 }
 
-/** A mesh take as a row of its four views, each opening full screen. */
+/** The mark on a view that says the mesh can be turned. */
+const TurnMark = () => (
+  <svg
+    className="mesh-turn-mark"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M20 12a8 8 0 1 1-2.6-5.9" />
+    <path d="M20.5 2.5v4.6h-4.6" />
+  </svg>
+)
+
+/** A mesh take as a row of its four views, each opening full screen, where it can be turned. */
 export function MeshViews({
   id,
   n,
@@ -40,12 +57,19 @@ export function MeshViews({
   return (
     <div className="mesh-views">
       {MESH_VIEWS.map((name, view) => (
-        <button key={name} className="mesh-shot" type="button" onClick={() => onFull(view)}>
+        <button
+          key={name}
+          className="mesh-shot"
+          type="button"
+          aria-label={`${name} view of take ${n}, press to turn it`}
+          onClick={() => onFull(view)}
+        >
           <MeshView
             sheet={takeUrl(id, 'mesh', n)}
             view={view}
             label={`${name} view of take ${n}`}
           />
+          <TurnMark />
           <span className="muted">{name}</span>
         </button>
       ))}
@@ -109,18 +133,16 @@ export interface FullScreenAt {
 }
 
 /**
- * One view of one take filling the screen, for looking only: ← → show the same side of the other
- * takes, ↑ ↓ the other views; Esc, F or a press goes back.
+ * One picture take filling the screen, for looking only: ← → show the other takes; Esc, F or a
+ * press goes back. A mesh take's full screen is `turn/TurnScreen`, where it can be turned.
  */
 export function MeshFullScreen({
   id,
-  stage,
   takes,
   from,
   onClose,
 }: {
   id: string
-  stage: MeshTakeStage
   /** The takes that can be shown, in order. */
   takes: number[]
   from: FullScreenAt
@@ -129,15 +151,12 @@ export function MeshFullScreen({
   const [at, setAt] = useState(from)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => box.current?.focus(), [])
-  const views = stage === 'mesh' ? MESH_VIEWS.length : 1
   const stepTake = (by: number) =>
     setAt((was) => {
       const index = takes.indexOf(was.n)
       return { ...was, n: takes[(index + by + takes.length) % takes.length]! }
     })
-  const stepView = (by: number) =>
-    setAt((was) => ({ ...was, view: (was.view + by + views) % views }))
-  const title = stage === 'mesh' ? `Take ${at.n} · ${MESH_VIEWS[at.view]}` : `Take ${at.n}`
+  const title = `Take ${at.n}`
   return (
     <Overlay>
       <div
@@ -152,8 +171,6 @@ export function MeshFullScreen({
           const keys: Record<string, () => void> = {
             ArrowLeft: () => stepTake(-1),
             ArrowRight: () => stepTake(1),
-            ArrowUp: () => stepView(-1),
-            ArrowDown: () => stepView(1),
             Escape: () => onClose(at.n),
             f: () => onClose(at.n),
             F: () => onClose(at.n),
@@ -165,15 +182,9 @@ export function MeshFullScreen({
           act()
         }}
       >
-        {stage === 'mesh' ? (
-          <MeshView sheet={takeUrl(id, 'mesh', at.n)} view={at.view} label={title} />
-        ) : (
-          <img className="mesh-full-picture" src={takeUrl(id, 'picture', at.n)} alt={title} />
-        )}
+        <img className="mesh-full-picture" src={takeUrl(id, 'picture', at.n)} alt={title} />
         <strong>{title}</strong>
-        <span className="muted">
-          {stage === 'mesh' ? '← → takes · ↑ ↓ views · Esc back' : '← → takes · Esc back'}
-        </span>
+        <span className="muted">← → takes · Esc back</span>
       </div>
     </Overlay>
   )
