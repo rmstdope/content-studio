@@ -9,6 +9,7 @@ import { recordLine } from '../../../services/narration'
 import { startServer } from '../../../server/index'
 import { encode, fish } from '../../../server/test-support'
 import { unregisterDom } from '../../../../test/dom'
+import { valuesInEveryWindow } from '../../../../test/stylesheet'
 
 // The studio itself, on a part with a clip that does not sound like its cast voice.
 const root = tempRepo({
@@ -27,6 +28,9 @@ const lockFile = join(root, 'content-studio/narration/act1.lock.json')
 const lock = JSON.parse(readFileSync(lockFile, 'utf8'))
 lock.a.alike = 0.1
 lock.b.alike = 0.9
+// Both lines were heard in full; only `a` is weak, for its voice.
+lock.a.heard = 1
+lock.b.heard = 1
 writeFileSync(lockFile, JSON.stringify(lock))
 const server = startServer({
   projectFile,
@@ -120,6 +124,17 @@ describe('the checks on the lines page', () => {
       expect(checks()).toBeNull()
       expect(document.activeElement).toBe(row)
       expect(container.querySelector('.keys-hint')!.textContent).toContain('h the checks')
+
+      // Only the weak line shows its share in the weak colour; a line that passes can still be pressed.
+      const all = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')]
+      await act(() => all.find((t) => t.textContent!.startsWith('All'))!.click())
+      const colour = (key: string) => valuesInEveryWindow(heardOf(key)!, 'color').at(-1)
+      expect(heardOf('a')!.textContent).toBe('100%')
+      expect(heardOf('b')!.textContent).toBe('100%')
+      expect(colour('a')).toEndWith('var(--status-weak)')
+      expect(colour('b')).not.toContain('var(--status-weak)')
+      await act(() => heardOf('b')!.click())
+      expect(checks()).not.toBeNull()
       await act(() => page.unmount())
     } finally {
       globalThis.fetch = realFetch

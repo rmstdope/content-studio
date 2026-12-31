@@ -627,7 +627,7 @@ export function LinesView({
                       {checkable(line) ? (
                         <button
                           type="button"
-                          className="heard-btn"
+                          className={`heard-btn${line.status === 'weak' ? ' heard-weak' : ''}`}
                           aria-expanded={comparing === line.key}
                           title="Open the checks: voice, pace and words"
                           onClick={(e) => toggleChecks(line.key, e.currentTarget)}
