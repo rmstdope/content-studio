@@ -37,12 +37,17 @@ export function makeAllLine({
   name,
   paid,
   seconds,
+  standsFor,
 }: {
   name: string
   paid: boolean
   seconds: number
+  /** The project's model, when this computer can't run it and `name` stands in. */
+  standsFor?: string
 }): string {
-  const lead = `Four takes each, on ${name}, the music model on Setup.`
+  const lead = standsFor
+    ? `Four takes each, on ${name}. ${standsFor}, the project's music model, can't run on this computer.`
+    : `Four takes each, on ${name}, the music model on Setup.`
   return paid
     ? `${lead} ElevenLabs bills each take.`
     : `${lead} About ${minutes(seconds)} min in all — they are made one after another, and you can leave the page.`
