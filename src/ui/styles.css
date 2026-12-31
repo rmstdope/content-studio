@@ -2645,13 +2645,17 @@ button.cue-chip[aria-expanded='true'] {
 
 .heard-btn {
   font: inherit;
-  color: var(--status-weak);
+  color: inherit;
   background: none;
   border: 0;
   padding: 0;
   text-decoration: underline dotted;
   text-underline-offset: 3px;
   cursor: pointer;
+}
+
+.heard-btn.heard-weak {
+  color: var(--status-weak);
 }
 
 .heard-btn[aria-expanded='true'] {
