@@ -110,6 +110,7 @@ export function StageTab({
   steer,
   onSteer,
   onPictureChosen,
+  onHumanoidChosen,
 }: {
   view: MeshPageView
   stage: MeshTakeStage
@@ -118,6 +119,8 @@ export function StageTab({
   onSteer: (steer: SteerChoice) => void
   /** A picture has just been chosen, so the Mesh tab is next. */
   onPictureChosen: () => void
+  /** A humanoid's mesh has just been chosen, so Poses is next. */
+  onHumanoidChosen: () => void
 }) {
   const { id, chosen } = view
   const made = view[stage]
@@ -239,6 +242,8 @@ export function StageTab({
             if (fromBig) forgetChangeDrafts(id)
             setChanging(null)
             onPictureChosen()
+          } else if (humanoid) {
+            onHumanoidChosen()
           } else {
             setSaid(n)
             setFocus({ on: 'heading' })
@@ -891,16 +896,30 @@ export function StageTab({
   )
 
   const notice = stage === 'mesh' ? meshNotice(chosenMesh) : null
+  // A humanoid's choice that only Poses can put in the game.
+  const waiting = chosenMesh && !chosenMesh.inGame && chosenMesh.behind?.fileExists !== false
   return (
     <div ref={root} className="mesh-stage">
-      {notice && <p className="mesh-notice mesh-notice-warn">{notice}</p>}
+      {notice && (
+        <p className="mesh-notice mesh-notice-warn">
+          {notice}
+          {waiting && (
+            <>
+              {' '}
+              <a href={routeHref({ view: 'meshes', page: 'mesh', mesh: id, tab: 'poses' })}>
+                Check its poses
+              </a>
+            </>
+          )}
+        </p>
+      )}
       <p className="sr-only" role="status">
         {news}
       </p>
       <p className="sr-only" role="status">
-        {said !== null && !humanoid ? `Take ${said} is in the game.` : ''}
+        {said !== null ? `Take ${said} is in the game.` : ''}
       </p>
-      {said !== null && !notice && !humanoid && (
+      {said !== null && !notice && (
         <p className="mesh-notice mesh-notice-ok" aria-hidden="true">
           ✓ Take {said} is in the game.
         </p>

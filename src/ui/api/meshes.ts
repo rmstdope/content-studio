@@ -52,6 +52,8 @@ export type MeshStep =
   | { do: 'retry' | 'drop' | 'seen' | 'choose'; stage: MeshTakeStage; n: number }
   | { do: 'cancel'; stage: MeshTakeStage; ns: number[] }
   | { do: 'unchoose'; stage: MeshTakeStage }
+  | { do: 'poses' | 'poses/cancel' | 'poses/choose'; n: number }
+  | { do: 'poses/unchoose' }
 
 /** Does one step on a mesh's takes, then reads the mesh, the list and the project again. */
 export function useMeshAction(id: string) {
@@ -75,7 +77,7 @@ export function useMeshAction(id: string) {
         client.invalidateQueries({ queryKey: ['meshes'] }),
         client.invalidateQueries({ queryKey: ['meshes-making'] }),
         // Only these change what is in the game, which the sidebar counts.
-        ...(step === 'choose' || step === 'unchoose'
+        ...(['choose', 'unchoose', 'poses/choose', 'poses/unchoose'].includes(step)
           ? [client.invalidateQueries({ queryKey: ['project'] })]
           : []),
       ]),

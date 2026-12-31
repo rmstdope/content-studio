@@ -9514,6 +9514,25 @@ button.cue-chip[aria-expanded='true'] {
   align-self: center;
 }
 
+/* A humanoid's eight poses, four in a row; the sheet has the eight side by side, front above back. */
+.mesh-poses {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mesh-pose {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background-size: 800% 200%;
+  border-radius: 8px;
+}
+
+.mesh-full .mesh-pose {
+  width: min(90vw, 80vh);
+}
+
 /* The big picture of a change stands where the two pictures stood. */
 .mesh-mark-stage {
   position: relative;

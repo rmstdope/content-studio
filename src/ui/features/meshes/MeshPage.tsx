@@ -3,14 +3,18 @@ import { meshHeight, type MeshPageView, type MeshTakeStage } from '../../../core
 import { useMeshPage } from '../../api'
 import { FileAndReason } from '../../components/ReadFailedNotice'
 import { Problems } from '../../components/Problems'
-import { tabStatus } from '../../meshesText'
+import { posesStatus, tabStatus } from '../../meshesText'
 import { off } from '../../off'
 import { routeHref } from '../../route'
 import { DEFAULT_CLOSENESS } from '../../../core/moreLike'
+import { PosesTab } from './PosesTab'
 import { StageTab, type SteerChoice } from './StageTab'
 
+/** The tabs of a mesh's page: a step each; Poses is a humanoid's. */
+type MeshTab = MeshTakeStage | 'poses'
+
 /** One mesh: a tab for each step of making it. */
-export function MeshPage({ id, tab }: { id: string; tab?: MeshTakeStage }) {
+export function MeshPage({ id, tab }: { id: string; tab?: MeshTab }) {
   const query = useMeshPage(id)
   const { data } = query
   const view = data && 'picture' in data ? data : null
@@ -56,7 +60,7 @@ export function MeshPage({ id, tab }: { id: string; tab?: MeshTakeStage }) {
 }
 
 /** The page of a mesh whose takes have been read. */
-function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTakeStage }) {
+function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTab }) {
   const { chosen } = view
   // The Mesh tab opens once there is a picture, or anything of a mesh to look at.
   const meshOpen =
@@ -68,24 +72,31 @@ function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTakeStage }) {
     view.mesh.failed.length > 0
   const [opened] = useState<MeshTakeStage>(() => (meshOpen ? 'mesh' : 'picture'))
   const asked = tab ?? opened
-  const stage = asked === 'mesh' && meshOpen ? 'mesh' : 'picture'
+  // Poses opens with a mesh chosen or in the game.
+  const posed = view.kind === 'humanoid' && chosen.ok ? chosen.mesh : null
+  const stage: MeshTab =
+    asked === 'poses' && posed ? 'poses' : asked !== 'picture' && meshOpen ? 'mesh' : 'picture'
   const [steer, setSteer] = useState<SteerChoice>({
     like: { closeness: DEFAULT_CLOSENESS, count: 4 },
     change: 4,
   })
   const meshTab = useRef<HTMLAnchorElement>(null)
-  const [toMesh, setToMesh] = useState(false)
+  const posesTab = useRef<HTMLAnchorElement>(null)
+  // The tab to go to, and have the focus on once it is open.
+  const [to, setTo] = useState<MeshTab | null>(null)
   useEffect(() => {
-    if (toMesh && stage === 'mesh') {
-      meshTab.current?.focus()
-      setToMesh(false)
-    }
-  }, [toMesh, stage])
+    if (to === null || to !== stage) return
+    ;(to === 'poses' ? posesTab : meshTab).current?.focus()
+    setTo(null)
+  }, [to, stage])
 
-  const href = (to: MeshTakeStage) =>
-    routeHref({ view: 'meshes', page: 'mesh', mesh: view.id, tab: to })
-  const chip = (to: MeshTakeStage) => {
-    const status = tabStatus(view, to)
+  const href = (tab: MeshTab) => routeHref({ view: 'meshes', page: 'mesh', mesh: view.id, tab })
+  const go = (tab: MeshTab) => {
+    setTo(tab)
+    window.location.hash = href(tab)
+  }
+  const chip = (of: MeshTab) => {
+    const status = of === 'poses' ? posesStatus(view) : tabStatus(view, of)
     return status && <span className={status.chip}>{status.text}</span>
   }
   return (
@@ -114,8 +125,15 @@ function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTakeStage }) {
           Mesh {chip('mesh')}
         </a>
         {view.kind === 'humanoid' && (
-          <a {...off('Not in the studio yet')} role="link" tabIndex={0}>
-            Poses <span className="chip">Not in the studio yet</span>
+          <a
+            ref={posesTab}
+            href={href('poses')}
+            aria-current={stage === 'poses' ? 'page' : undefined}
+            {...off(
+              !posed && (chosen.ok ? 'Choose a mesh first' : 'What is chosen could not be read.'),
+            )}
+          >
+            Poses {chip('poses')}
           </a>
         )}
       </nav>
@@ -132,17 +150,19 @@ function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTakeStage }) {
           ))}
         </div>
       )}
-      <StageTab
-        key={stage}
-        view={view}
-        stage={stage}
-        steer={steer}
-        onSteer={setSteer}
-        onPictureChosen={() => {
-          setToMesh(true)
-          window.location.hash = href('mesh')
-        }}
-      />
+      {stage === 'poses' ? (
+        <PosesTab key={posed!.n} view={view} mesh={posed!} onTryAnother={() => go('mesh')} />
+      ) : (
+        <StageTab
+          key={stage}
+          view={view}
+          stage={stage}
+          steer={steer}
+          onSteer={setSteer}
+          onPictureChosen={() => go('mesh')}
+          onHumanoidChosen={() => go('poses')}
+        />
+      )}
     </>
   )
 }

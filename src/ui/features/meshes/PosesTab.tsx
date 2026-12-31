@@ -1,0 +1,533 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ChosenMeshState, MeshPageView, PosesState } from '../../../core/meshTakes'
+import { useMeshAction, type MeshStep } from '../../api'
+import { ActionFailedLine } from '../../components/ActionFailedLine'
+import { Confirm } from '../../components/Confirm'
+import { Overlay } from '../../components/Overlay'
+import { meshNotice } from '../../meshesText'
+import { off } from '../../off'
+import { routeHref } from '../../route'
+import { Choices } from './MeshSettingsFields'
+import { MeshView, takeUrl } from './MeshPieces'
+
+/** The eight poses, in the order the sheet has them. */
+const POSES = [
+  'At rest',
+  'Arms up',
+  'Arms down',
+  'Arms forward',
+  'Elbows bent',
+  'Stepping',
+  'Crouching',
+  'Bowing and twisting',
+]
+
+const SIDES = ['Front', 'Back'] as const
+type Side = (typeof SIDES)[number]
+
+/** Where the sheet of a take's poses is read from. */
+const sheetUrl = (id: string, n: number) => `/api/meshes/${encodeURIComponent(id)}/poses/${n}`
+
+/** One pose of one side, cut from the sheet: the poses side by side, front above and back below. */
+function Pose({ sheet, pose, side, n }: { sheet: string; pose: number; side: Side; n: number }) {
+  return (
+    <span
+      className="mesh-pose"
+      role="img"
+      aria-label={`${POSES[pose]}, ${side}, take ${n}`}
+      style={{
+        backgroundImage: `url("${sheet}")`,
+        backgroundPosition: `${(pose * 100) / (POSES.length - 1)}% ${side === 'Back' ? 100 : 0}%`,
+      }}
+    />
+  )
+}
+
+/** Where focus goes once what it goes to is drawn. */
+type FocusOn = 'in-game' | 'unchoose' | 'choose' | { pose: number }
+
+/** What to say aloud when the poses of the chosen take are ready or could not be made. */
+function useNews(n: number, state: PosesState | undefined): string {
+  const seen = useRef({ n, state: state?.state })
+  const [news, setNews] = useState('')
+  useEffect(() => {
+    const was = seen.current
+    seen.current = { n, state: state?.state }
+    if (was.n !== n || was.state === state?.state) return
+    if (state?.state === 'made') setNews(`The poses of take ${n} are ready.`)
+    else if (state?.state === 'failed') {
+      setNews(
+        state.retry
+          ? state.reason
+          : `Mesh take ${n} could not be given a skeleton. ${state.reason}`,
+      )
+    } else setNews('')
+  }, [n, state?.state])
+  return news
+}
+
+/**
+ * A humanoid's third step: the chosen take in eight poses, front or back, beside the one in the
+ * game when there is another, and the choice that puts it in the game.
+ */
+export function PosesTab({
+  view,
+  mesh,
+  onTryAnother,
+}: {
+  view: MeshPageView
+  /** The chosen mesh, or the one in the game. */
+  mesh: ChosenMeshState
+  /** "Try another mesh": opens the Mesh tab. */
+  onTryAnother: () => void
+}) {
+  const { id } = view
+  const { n, behind } = mesh
+  const [side, setSide] = useState<Side>('Front')
+  const [which, setWhich] = useState<'new' | 'game'>('new')
+  const [asking, setAsking] = useState(false)
+  const [full, setFull] = useState<number | null>(null)
+  const [focus, setFocus] = useState<FocusOn | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const action = useMeshAction(id)
+
+  const stateOf = (take: number): PosesState => view.poses?.[take] ?? { state: 'none' }
+  const newState = stateOf(n)
+  const news = useNews(n, newState)
+  // Both takes to switch between: only once the new one's poses are there.
+  const both = behind !== undefined && newState.state === 'made'
+  const showsGame = both && which === 'game'
+  // The take whose poses are shown; with the new one not made yet, the one in the game is below.
+  const below = behind !== undefined && !both
+  const take = showsGame || below ? behind!.n : n
+  const inGame = showsGame || below || mesh.inGame
+  const here = showsGame || below ? behind!.here : mesh.here
+  const fileGone = inGame && !(showsGame || below ? behind!.fileExists : mesh.fileExists)
+  // A mesh in the game without a skeleton is chosen again to get one.
+  const unskinned = !showsGame && !below && mesh.inGame && !mesh.skeleton
+  const made = here && stateOf(take).state === 'made'
+  const canChoose = made && (!inGame || unskinned)
+
+  useEffect(() => {
+    if (!focus) return
+    const at =
+      typeof focus === 'object'
+        ? `[data-pose="${focus.pose}"]`
+        : { 'in-game': '[data-in-game]', unchoose: '[data-unchoose]', choose: '[data-choose]' }[
+            focus
+          ]
+    const element = root.current?.querySelector<HTMLElement>(at)
+    if (element) {
+      element.focus()
+      setFocus(null)
+    }
+  })
+
+  const ask = (step: MeshStep, done?: () => void) => {
+    setFailure(null)
+    action.mutate(step, {
+      onSuccess: (result) => {
+        if (result.ok) return done?.()
+        setFailure(
+          'message' in result
+            ? result.message
+            : result.problems.map((p) => `${p.file}: ${p.message}`).join(' '),
+        )
+      },
+    })
+  }
+  const choose = () => {
+    if (action.isPending) return
+    ask({ do: 'poses/choose', n: take }, () => setFocus('in-game'))
+  }
+  const cancelAsking = () => {
+    setAsking(false)
+    setFocus('unchoose')
+  }
+  const unchoose = () => {
+    setAsking(false)
+    ask({ do: 'poses/unchoose' }, () => {
+      setWhich('new')
+      setFocus('choose')
+    })
+  }
+  const flip = () => setSide((was) => (was === 'Front' ? 'Back' : 'Front'))
+  const swap = () => {
+    if (both) setWhich((was) => (was === 'new' ? 'game' : 'new'))
+  }
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (full !== null || asking || event.defaultPrevented) return
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      const key = event.key.toLowerCase()
+      if (key === 'b') flip()
+      else if (key === 'g' && both) swap()
+      else if (key === 'c' && !event.repeat && canChoose) choose()
+      else if (key === 'f' && made) {
+        const focused = document.activeElement?.closest('[data-pose]')?.getAttribute('data-pose')
+        setFull(focused ? Number(focused) : 0)
+      } else return
+      event.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  // What stands in the way of the new take's poses, or how far they have come.
+  const band = () => {
+    if (!mesh.here && behind === undefined) return null
+    if (newState.state === 'making') {
+      return (
+        <section className="panel mesh-band" aria-label="Poses being made">
+          <div className="mesh-band-head">
+            <strong>Trying mesh take {n} in its poses</strong>
+            <button className="btn" type="button" onClick={() => ask({ do: 'poses/cancel', n })}>
+              Cancel
+            </button>
+          </div>
+          <progress
+            className="mesh-bar"
+            value={newState.parts.filter((part) => part.state === 'done').length}
+            max={newState.parts.length}
+          />
+          <ul className="mesh-parts">
+            {newState.parts.map((part) => (
+              <li key={part.name} className={`mesh-part-${part.state}`}>
+                {part.state === 'done' ? '✓ ' : part.state === 'now' ? '● ' : ''}
+                {part.name}
+              </li>
+            ))}
+          </ul>
+          <span className="muted">
+            a few seconds left. You can leave this page; it keeps going.
+          </span>
+        </section>
+      )
+    }
+    if (newState.state === 'failed') {
+      return (
+        <div className="panel mesh-failed">
+          <strong>
+            {newState.retry ? 'Could not be made' : `Mesh take ${n} could not be given a skeleton.`}
+          </strong>
+          <span>{newState.reason}</span>
+          <span className="mesh-buttons">
+            {newState.retry ? (
+              <button
+                className="btn"
+                type="button"
+                {...off(!view.ready && 'Something needed to make meshes is missing. See Setup.')}
+                onClick={() => view.ready && ask({ do: 'poses', n })}
+              >
+                Try again
+              </button>
+            ) : (
+              <button className="btn" type="button" onClick={onTryAnother}>
+                Try another mesh
+              </button>
+            )}
+          </span>
+        </div>
+      )
+    }
+    if (newState.state === 'none') return noPoses(n)
+    return null
+  }
+
+  const noPoses = (of: number) => (
+    <div className="panel mesh-empty">
+      <strong>No poses yet</strong>
+      <span className="muted">
+        {view.ready ? (
+          `See mesh take ${of} bend before it goes in the game.`
+        ) : (
+          <>
+            Something needed to make meshes is missing.{' '}
+            <a href={routeHref({ view: 'setup' })}>See Setup.</a>
+          </>
+        )}
+      </span>
+      <button
+        className="btn btn-primary"
+        type="button"
+        {...off(!view.ready && 'Something needed to make meshes is missing. See Setup.')}
+        onClick={() => view.ready && ask({ do: 'poses', n: of })}
+      >
+        Show the poses
+      </button>
+    </div>
+  )
+
+  const unchooseButton = (
+    <button
+      className="btn"
+      type="button"
+      data-unchoose
+      {...off(action.isPending && 'Wait for the change.')}
+      onClick={() => {
+        setAsking(true)
+        setFocus('unchoose')
+      }}
+    >
+      Un-choose
+    </button>
+  )
+
+  const poses = () => {
+    if (inGame && !here) {
+      return (
+        <div className="panel mesh-empty">
+          <span className="muted">
+            Take {take} is in the game, but its take is not on this computer, so there are no poses
+            to show.
+          </span>
+          {unchooseButton}
+        </div>
+      )
+    }
+    if (!made) {
+      // The new take's own box says where it stands; the one in the game has one here.
+      if (take === n) return null
+      return noPoses(take)
+    }
+    return (
+      <div className="mesh-box">
+        <div className="mesh-cap">
+          <span className="mesh-buttons">
+            {both ? (
+              <Choices
+                label="Which mesh"
+                options={['new', 'game'] as const}
+                value={which}
+                names={{ new: `New: take ${n}`, game: `In the game: take ${behind!.n}` }}
+                onChange={setWhich}
+              />
+            ) : (
+              <strong>{below ? `In the game: take ${take}` : `Mesh take ${take}`}</strong>
+            )}
+            <Choices
+              label="Side"
+              options={SIDES}
+              value={side}
+              names={{ Front: 'Front', Back: 'Back' }}
+              onChange={setSide}
+            />
+          </span>
+          <span className="mesh-buttons">
+            {inGame && !unskinned && unchooseButton}
+            {fileGone && !unskinned && (
+              <button
+                className="btn btn-primary"
+                type="button"
+                data-choose
+                onClick={choose}
+                {...off(action.isPending && 'Wait for the change.')}
+              >
+                Choose again
+              </button>
+            )}
+            {canChoose && (
+              <button
+                className="btn btn-primary"
+                type="button"
+                data-choose
+                {...off(action.isPending && 'Wait for the current change to finish.')}
+                onClick={choose}
+              >
+                Choose <kbd>C</kbd>
+              </button>
+            )}
+          </span>
+        </div>
+        <div className="mesh-poses">
+          {POSES.map((name, pose) => (
+            <button
+              key={name}
+              type="button"
+              className="mesh-shot"
+              data-pose={pose}
+              onClick={() => setFull(pose)}
+            >
+              <Pose sheet={sheetUrl(id, take)} pose={pose} side={side} n={take} />
+              <span className="muted">{name}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  const notice = meshNotice(mesh)
+  // The line a waiting choice has on Mesh is not said here, where it is what the page is about.
+  const amber = notice && (mesh.inGame || mesh.behind?.fileExists === false) ? notice : null
+  const keys = [
+    'B front or back',
+    both && 'G new or in the game',
+    canChoose && 'C choose',
+    'F full screen',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  // Which take "Un-choose" is about: the one in the game.
+  const taken = mesh.inGame ? n : behind?.n
+  const takenHere = mesh.inGame ? mesh.here : behind?.here
+
+  return (
+    <div ref={root} className="mesh-stage">
+      {amber && <p className="mesh-notice mesh-notice-warn">{amber}</p>}
+      {!amber && mesh.inGame && mesh.skeleton && mesh.here && (
+        <p className="mesh-notice mesh-notice-ok" data-in-game tabIndex={-1}>
+          ✓ Take {n} is in the game.
+        </p>
+      )}
+      <p className="sr-only" role="status">
+        {news}
+      </p>
+      {failure && (
+        <div className="mesh-notice mesh-notice-bad" role="alert">
+          <strong>Take {take} could not be put in the game.</strong>
+          <span>{failure}</span>
+          {taken !== undefined && <span>Take {taken} is still in the game.</span>}
+        </div>
+      )}
+      <ActionFailedLine of={[action]} />
+      <div className="mesh-cols">
+        <div className="mesh-main">
+          {asking && taken !== undefined && (
+            <div
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') cancelAsking()
+              }}
+            >
+              <Confirm
+                title={`Un-choose take ${taken}?`}
+                lead={
+                  <p className="muted">
+                    The game has no mesh here until you choose another.{' '}
+                    {!takenHere
+                      ? 'Its take is not on this computer, so the mesh is deleted.'
+                      : mesh.inGame
+                        ? `Take ${taken} stays chosen on Mesh.`
+                        : `Take ${taken} stays among the takes.`}
+                  </p>
+                }
+                effects={[]}
+                back="Cancel"
+                onBack={cancelAsking}
+              >
+                <button className="btn btn-primary" type="button" data-unchoose onClick={unchoose}>
+                  Un-choose
+                </button>
+              </Confirm>
+            </div>
+          )}
+          {(!mesh.inGame || mesh.here) && band()}
+          {poses()}
+          {made && <span className="muted mesh-keys">{keys}</span>}
+        </div>
+        <aside className="panel mesh-side">
+          <h2 className="section-title">Made from</h2>
+          {here && <MeshView sheet={takeUrl(id, 'mesh', take)} view={0} label="" />}
+          <span className="muted">Mesh take {take}</span>
+          {made && (
+            <>
+              <h2 className="section-title">What to look for</h2>
+              <span className="muted">
+                Clothes that tear or stretch, and joints that bend in the wrong place.
+              </span>
+            </>
+          )}
+          <h2 className="section-title">Not right?</h2>
+          <button className="btn" type="button" onClick={onTryAnother}>
+            Try another mesh
+          </button>
+          <span className="muted">
+            {inGame
+              ? `Goes back to Mesh. Take ${take} stays in the game until you choose another here.`
+              : `Goes back to Mesh. Take ${take} stays chosen until you choose another.`}
+          </span>
+        </aside>
+      </div>
+      {full !== null && (
+        <PosesFullScreen
+          sheet={sheetUrl(id, take)}
+          n={take}
+          from={full}
+          side={side}
+          both={both}
+          onFlip={flip}
+          onSwap={swap}
+          onClose={(last) => {
+            setFull(null)
+            setFocus({ pose: last })
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/** One pose filling the screen, for looking only: ← → the other poses, Esc, F or a press back. */
+function PosesFullScreen({
+  sheet,
+  n,
+  from,
+  side,
+  both,
+  onFlip,
+  onSwap,
+  onClose,
+}: {
+  sheet: string
+  n: number
+  from: number
+  side: Side
+  /** There is one in the game to switch to. */
+  both: boolean
+  onFlip: () => void
+  onSwap: () => void
+  onClose: (last: number) => void
+}) {
+  const [pose, setPose] = useState(from)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => box.current?.focus(), [])
+  const step = (by: number) => setPose((was) => (was + by + POSES.length) % POSES.length)
+  const title = `Take ${n} · ${POSES[pose]} · ${side}`
+  return (
+    <Overlay>
+      <div
+        ref={box}
+        className="mesh-full"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+        onClick={() => onClose(pose)}
+        onKeyDown={(event) => {
+          if (event.ctrlKey || event.metaKey || event.altKey) return
+          const keys: Record<string, () => void> = {
+            arrowleft: () => step(-1),
+            arrowright: () => step(1),
+            b: onFlip,
+            escape: () => onClose(pose),
+            f: () => onClose(pose),
+            ...(both && { g: onSwap }),
+          }
+          const act = keys[event.key.toLowerCase()]
+          if (!act) return
+          event.preventDefault()
+          event.stopPropagation()
+          act()
+        }}
+      >
+        <Pose sheet={sheet} pose={pose} side={side} n={n} />
+        <strong>{title}</strong>
+        <span className="muted">
+          ← → poses · B front or back{both ? ' · G new or in the game' : ''} · Esc back
+        </span>
+      </div>
+    </Overlay>
+  )
+}
