@@ -157,6 +157,7 @@ export const NOT_READABLE: readonly { path: string; reason: string }[] = [
   { path: '/api/meshes/:id', reason: 'meshes are not offered to agents yet' },
   { path: '/api/meshes/:id/picture', reason: 'meshes are not offered to agents yet' },
   { path: '/api/meshes/:id/takes/:stage/:n', reason: 'meshes are not offered to agents yet' },
+  { path: '/api/meshes/:id/poses/:n', reason: 'meshes are not offered to agents yet' },
 ]
 
 const SEGMENT = /^[^/?#%\\\s\p{Cc}]+$/u
