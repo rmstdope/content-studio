@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { ImageDownload } from '../core/imageModels'
 import {
@@ -8,7 +9,7 @@ import {
   PICTURE_READER,
   type MeshFacts,
 } from '../core/meshSetup'
-import { hubDownload } from './hubCache'
+import { hubDownload, readHubCache } from './hubCache'
 import type { Machine } from './setup'
 
 /** The packages of the mesh maker's fast parts, which its set-up builds. */
@@ -24,11 +25,16 @@ const OLD_CALL = 'self.model.rope_embeddings(image)'
 export function meshMakerDir(
   root: string,
   environment: Record<string, string | undefined>,
+  home: string = homedir(),
 ): { path: string; shown: string } {
-  const named = environment.TRELLIS_MAC
+  const shown = environment.TRELLIS_MAC || '../trellis-mac'
+  // A `~` that reached the variable unexpanded is the home folder, as in the commands.
   return {
-    path: resolve(root, named || '../trellis-mac'),
-    shown: named || '../trellis-mac',
+    path: resolve(
+      root,
+      shown.replace(/^~(?=\/|$)/, () => home),
+    ),
+    shown,
   }
 }
 
@@ -62,6 +68,19 @@ async function makerState(dir: string, machine: Machine): Promise<MeshFacts['mak
   return setUp(dir) ? 'ok' : 'unfinished'
 }
 
+/**
+ * How much of the gated picture reader is downloaded. A refused attempt leaves the repository's open
+ * files behind, so with none of the model's own files and none part way there is no download.
+ */
+function readerDownload(hub: string | undefined): ImageDownload {
+  const { repo, files } = PICTURE_READER
+  const view = hub === undefined ? undefined : readHubCache(hub, repo)
+  if (!view || (!view.unfinishedBlob && !files.some((file) => view.files.includes(file)))) {
+    return 'absent'
+  }
+  return hubDownload(hub, repo, { besideWeights: [], folders: [], files })
+}
+
 /** Looks for what making meshes needs on a Mac with Apple silicon. Reads only; runs nothing of the game's. */
 export async function meshFacts({
   root,
@@ -92,7 +111,7 @@ export async function meshFacts({
     maker,
     dir: dir.shown,
     model: Object.fromEntries(MESH_MODEL_REPOS.map((model) => [model.repo, download(model)])),
-    reader: download(PICTURE_READER),
+    reader: readerDownload(hub),
     mflux: machine.which(PICTURE_MODEL.command),
     picture: pictureDownload,
   }

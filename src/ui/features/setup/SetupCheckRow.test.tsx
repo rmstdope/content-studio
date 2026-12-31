@@ -158,7 +158,9 @@ describe('a setup row with failed takes', () => {
   it('has no empty detail line when the row has only failures', () => {
     expect(render(failing).querySelector('.setup-text > .muted')).toBeNull()
   })
+})
 
+describe('a setup row that lists several things', () => {
   const meshes: SetupCheck = {
     id: 'meshes',
     title: 'Meshes',

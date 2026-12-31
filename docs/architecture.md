@@ -3168,12 +3168,14 @@ mesh model, the picture reader and the picture model (the Image models row's FLU
 `mflux-generate-flux2`). The **mesh maker** is the TRELLIS.2 Mac port in `$TRELLIS_MAC`, else
 `trellis-mac` beside the game's folder (outside the project, as the models' caches are: the studio
 only reads it). It must be a git checkout at the pinned commit (`MESH_MAKER_COMMIT`), and set up
-all the way: its `.venv` and stubs, the five packages of its fast parts, and no call to
-`rope_embeddings` left in its picture reader. Its own `setup.sh` reports success with the fast
+all the way: its `.venv` and stubs, the five packages of its fast parts, and the old
+`rope_embeddings` call gone from its picture reader. Its own `setup.sh` reports success with the fast
 parts unbuilt (they need C++20 and Eigen) and that call unchanged, so the steps fix both after it.
 The mesh model and the picture reader are judged in the Hugging Face cache by the files the mesh
 maker loads (`MESH_MODEL_REPOS`, `PICTURE_READER`). Having the gated reader proves permission, so
-Hugging Face is never asked. Nothing is installed or saved.
+Hugging Face is never asked. Nothing is installed or saved. `worker/mesh/make_mesh.py` looks for
+the port beside the studio's repository instead, so the job (as-hbbz.5) hands it the folder found
+here as `TRELLIS_MAC`.
 
 **The job.** One interface in `src/services/` (as-hbbz.5), with a fake in tests: start a stage of a
 mesh with a seed (and later the words of part 3, the take to steer from, and the settings of part
@@ -3628,6 +3630,9 @@ Images' and scenes' routes are described with them:
 8. **Images are made locally with FLUX.2 klein 4B and Z-Image-Turbo, through mflux** (the spike,
    on a MacBook M5 Pro with 48 GB, MLX, mflux 0.20.0). Ten Act I rooms of RetroQuest, each
    made at 1024×576 with seed 42 from a style text and the room's description, the model loaded once and MLX's cache cleared after each take (klein's times are with the reworded style text below; schnell's without clearing the cache):
+
+   (Klein's 15 GB is what mflux fetches by itself; Setup's `hf download` command fetches the whole
+   repository, about 24 GB, which is the size Setup gives.)
 
    | Model                     | Steps | Time per take | Memory (MLX peak) | On disk | Licence           |
    | ------------------------- | ----- | ------------- | ----------------- | ------- | ----------------- |

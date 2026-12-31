@@ -170,6 +170,7 @@ function meshMaker(state: MeshFacts['maker'], folder: string): SetupPart {
   }
   if (state === 'version') {
     return lack(name, 'Found, but not the version the studio works with.', [
+      metal,
       step(
         'Get the version it works with, and set it up again:',
         `git -C ${dir} fetch`,

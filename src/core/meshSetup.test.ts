@@ -192,10 +192,11 @@ describe('meshesRow', () => {
     expect(part(check, 'Mesh maker').detail).toBe(
       'Found, but not the version the studio works with.',
     )
-    expect(words(check, 'Mesh maker')[0]).toBe(
+    expect(words(check, 'Mesh maker')[1]).toBe(
       'Get the version it works with, and set it up again:',
     )
     expect(commands(check, 'Mesh maker')).toEqual([
+      'xcodebuild -downloadComponent MetalToolchain',
       `git -C ${DIR} fetch`,
       `git -C ${DIR} checkout d58628f`,
       ...SET_UP,

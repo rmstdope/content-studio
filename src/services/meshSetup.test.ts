@@ -97,6 +97,11 @@ describe('meshFacts', () => {
     expect((await facts(game(), mac, {}, some)).reader).toBe('partial')
   })
 
+  it('counts a reader Meta refused as not there, whatever else the attempt left', async () => {
+    const refused = hub([{ repo: PICTURE_READER.repo, files: ['README.md', 'LICENSE.md'] }])
+    expect((await facts(game(), mac, {}, refused)).reader).toBe('absent')
+  })
+
   it('asks for Blender’s version only when there is a blender', async () => {
     let asked = 0
     const none: Machine = {
@@ -149,6 +154,15 @@ describe('meshMakerDir', () => {
     expect(meshMakerDir('/repos/game', { TRELLIS_MAC: '/tools/port' })).toEqual({
       path: '/tools/port',
       shown: '/tools/port',
+    })
+  })
+})
+
+describe('meshMakerDir with a home folder', () => {
+  it('looks where the shell would go for a TRELLIS_MAC starting with ~', () => {
+    expect(meshMakerDir('/repos/game', { TRELLIS_MAC: '~/port' }, '/Users/me')).toEqual({
+      path: '/Users/me/port',
+      shown: '~/port',
     })
   })
 })
