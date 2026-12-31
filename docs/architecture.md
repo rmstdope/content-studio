@@ -3323,7 +3323,9 @@ folder of their own with the GPL licence, and run as separate programs. The real
 as one process, `worker/mesh/make_mesh.py --only <step>`, in a process group of its own, so a
 cancel (or a step past an hour) kills what is running and everything it started, and no model stays
 in memory between steps. The program ends with 0 (done), 3 (the colour step refused the mesh) or 1
-(failed), and the last line of its errors says why. The same program without `--only` makes one mesh
+(failed), and the last line of its errors says why; a Blender that was ended before its script was
+done (a signal, a crash, an interrupt: it gives no reason of its own) is said as "Blender closed
+before it was done.", never as the last line it logged. The same program without `--only` makes one mesh
 by hand, from the words to the views (and a humanoid's rig), and writes nothing outside the folder
 it is given (`worker/mesh/README.md`).
 

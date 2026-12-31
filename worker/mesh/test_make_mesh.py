@@ -421,10 +421,48 @@ class OneStep(unittest.TestCase):
         self.assertEqual(self.stopped("colour"), (3, "It does not line up.\n"))
 
     def test_a_step_that_writes_nothing_has_failed(self) -> None:
-        (self.folder / "work/clean.glb").write_text("earlier")
-        code, said = self.stopped("clean")
+        (self.folder / "work/cutout.png").write_text("earlier")
+        code, said = self.stopped("cutout")
         self.assertEqual(code, 1)
-        self.assertIn("did not write work/clean.glb", said)
+        self.assertIn("did not write work/cutout.png", said)
+
+    def test_a_blender_that_is_ended_is_said_to_have_closed(self) -> None:
+        log = "18:02:22 | INFO: glTF import finished in 0.17s\n"
+        ended = [
+            (-15, log),  # SIGTERM
+            (-9, log),  # SIGKILL
+            (-11, log + "Writing: /tmp/blender.crash.txt\n"),  # a crash
+            (143, log),  # SIGTERM, told by a wrapper that did not hand the process over
+            (1, log + "Sent an internal break event. Press ^C again to kill Blender\n\nBlender quit\n"),
+            (0, log + "\nBlender quit\n"),  # SIGABRT: Blender ends as if all went well
+        ]
+        for self.status, self.said in ended:
+            for name in ("clean", "views"):
+                with self.subTest(status=self.status, step=name):
+                    (self.folder / "work/sheet_mesh.png").unlink(missing_ok=True)
+                    execute = lambda command: (self.status, self.said)
+                    with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(io.StringIO()) as said:
+                        make_mesh.only(job(folder=str(self.folder)), name, TRELLIS, execute=execute)
+                    self.assertEqual(stopped.exception.code, 1)
+                    self.assertEqual(said.getvalue(), "Blender closed before it was done.\n")
+
+    def test_the_second_render_of_the_views_says_its_own_reason_after_a_first_that_worked(self) -> None:
+        raised = "Traceback (most recent call last):\nValueError: the real reason\n\nError: script failed, file: '/x', exiting.\n"
+        for status, output, reason in [
+            (1, raised, "ValueError: the real reason"),
+            (127, "blender was not found.", "blender was not found."),
+            (-15, "a log line\n", "Blender closed before it was done."),
+        ]:
+            with self.subTest(status=status):
+                renders = iter([(0, "\nBlender quit\n"), (status, output)])
+
+                def execute(command: list[str]) -> tuple[int, str]:
+                    (self.folder / "work/sheet_mesh.png").write_text("made")
+                    return next(renders)
+
+                with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as said:
+                    make_mesh.only(job(folder=str(self.folder)), "views", TRELLIS, execute=execute)
+                self.assertEqual(said.getvalue(), reason + "\n")
 
     def test_a_refused_mesh_has_the_views_of_its_uncoloured_self(self) -> None:
         self.only("uncoloured-views")
