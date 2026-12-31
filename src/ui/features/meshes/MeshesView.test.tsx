@@ -1793,4 +1793,18 @@ describe('the Poses tab', () => {
       cleanups.splice(0).forEach((c) => c())
     }
   })
+
+  it('keeps naming the refused take after switching to the one in the game', async () => {
+    const view = another()
+    await view.settle()
+    const read = globalThis.fetch
+    globalThis.fetch = ((url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Promise.resolve(Response.json({ ok: false, message: 'Locked.' }, { status: 409 }))
+        : read(url, init)) as typeof fetch
+    await view.press('Choose C')
+    await view.press('In the game: take 1')
+    expect(view.text()).toContain('Take 3 could not be put in the game.')
+    expect(view.text()).toContain('Take 1 is still in the game.')
+  })
 })

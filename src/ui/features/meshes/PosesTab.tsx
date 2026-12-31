@@ -88,8 +88,8 @@ export function PosesTab({
   const [asking, setAsking] = useState(false)
   const [full, setFull] = useState<number | null>(null)
   const [focus, setFocus] = useState<FocusOn | null>(null)
-  // Why the last action was refused, and whether it was a Choose.
-  const [failure, setFailure] = useState<{ why: string; choosing: boolean } | null>(null)
+  // Why the last action was refused, and the take it was to put in the game, if it was a Choose.
+  const [failure, setFailure] = useState<{ why: string; chosen?: number } | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const action = useMeshAction(id)
 
@@ -134,7 +134,7 @@ export function PosesTab({
       onSuccess: (result) => {
         if (result.ok) return done?.()
         setFailure({
-          choosing: step.do === 'poses/choose',
+          chosen: step.do === 'poses/choose' ? step.n : undefined,
           why:
             'message' in result
               ? result.message
@@ -414,9 +414,11 @@ export function PosesTab({
       </p>
       {failure && (
         <div className="mesh-notice mesh-notice-bad" role="alert">
-          {failure.choosing && <strong>Take {take} could not be put in the game.</strong>}
+          {failure.chosen !== undefined && (
+            <strong>Take {failure.chosen} could not be put in the game.</strong>
+          )}
           <span>{failure.why}</span>
-          {failure.choosing && taken !== undefined && (
+          {failure.chosen !== undefined && taken !== undefined && (
             <span>Take {taken} is still in the game.</span>
           )}
         </div>
