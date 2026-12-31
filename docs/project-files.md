@@ -9,7 +9,7 @@ three acts in English, Swedish and German, with values added where the sample le
 default, so that every field is shown.
 
 > **Status.** This is version 2 of the format, and every part of it is in effect: the project
-> file (its top level and the `narration`, `music`, `images`, `effects` and `scenes` sections),
+> file (its top level and the `narration`, `music`, `images`, `meshes`, `effects` and `scenes` sections),
 > the game's lists, the studio folder `content-studio/` with its `.gitignore`, edits, locks and
 > cache, and what the game plays. The studio reads no earlier version (epic as-6u9).
 
@@ -119,6 +119,11 @@ the others are changed on Setup, on Characters or here in the file.
     "clips": "web/public/images/generated",
     "manifest": "web/public/images/generated/manifest.json"
   },
+  "meshes": {
+    "from": { "shared": "tts/meshes.json" },
+    "clips": "web/public/meshes",
+    "manifest": "web/public/meshes/manifest.json"
+  },
   "effects": {
     "from": { "shared": "tts/effects.json" },
     "model": "small-sfx",
@@ -135,23 +140,23 @@ the others are changed on Setup, on Characters or here in the file.
 
 ### The top level
 
-| Field                                  | What it is                                                                                   | Default  |
-| -------------------------------------- | -------------------------------------------------------------------------------------------- | -------- |
-| `$schema`                              | The JSON Schema of this file, so an editor completes fields and flags mistakes.              | none     |
-| `version`                              | The format's version. This document describes `2`. The studio refuses any other, or none.    | required |
-| `name`                                 | The game's name, shown in the studio.                                                        | required |
-| `description`                          | What the game is, in a sentence or two. Shown on Setup.                                      | `""`     |
-| `env`                                  | The file holding the API keys (`FISH_AUDIO_API_KEY`, `ELEVENLABS_API_KEY`). Never committed. | `".env"` |
-| `partLabel`                            | What the game calls a part, in the studio's words ("Act", "Chapter").                        | `"Part"` |
-| `parts`                                | The parts in play order: `{ id, title }` each. The id is letters, digits, `-` and `_`.       | required |
-| `languages`                            | The languages the game is narrated in. The first is the source language.                     | `["en"]` |
-| `refresh`                              | The game's commands that write its lists (below).                                            | none     |
-| `narration`                            | Narration: the dialog and its voices (below).                                                | required |
-| `music`, `images`, `effects`, `scenes` | The other sections, one per kind of content. Each is optional.                               | none     |
+| Field                                            | What it is                                                                                   | Default  |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- | -------- |
+| `$schema`                                        | The JSON Schema of this file, so an editor completes fields and flags mistakes.              | none     |
+| `version`                                        | The format's version. This document describes `2`. The studio refuses any other, or none.    | required |
+| `name`                                           | The game's name, shown in the studio.                                                        | required |
+| `description`                                    | What the game is, in a sentence or two. Shown on Setup.                                      | `""`     |
+| `env`                                            | The file holding the API keys (`FISH_AUDIO_API_KEY`, `ELEVENLABS_API_KEY`). Never committed. | `".env"` |
+| `partLabel`                                      | What the game calls a part, in the studio's words ("Act", "Chapter").                        | `"Part"` |
+| `parts`                                          | The parts in play order: `{ id, title }` each. The id is letters, digits, `-` and `_`.       | required |
+| `languages`                                      | The languages the game is narrated in. The first is the source language.                     | `["en"]` |
+| `refresh`                                        | The game's commands that write its lists (below).                                            | none     |
+| `narration`                                      | Narration: the dialog and its voices (below).                                                | required |
+| `music`, `images`, `meshes`, `effects`, `scenes` | The other sections, one per kind of content. Each is optional.                               | none     |
 
 `refresh.part` writes one part's lists, of every kind; `{part}` in it is replaced by the part's id.
-`refresh.shared` writes every list that belongs to no part: the images of no part, the stingers and the sound effects
-alike, so a game with two extractors for them runs both in this one command. The studio runs one of them, in the project root, only
+`refresh.shared` writes every list that belongs to no part: the images of no part, the stingers, the meshes and the sound effects
+alike, so a game with several extractors for them runs them all in this one command. The studio runs one of them, in the project root, only
 when you press **Refresh** on a page that shows a list it writes, and never otherwise.
 
 ### The sections
@@ -169,7 +174,7 @@ Every section has the same skeleton. A field a kind of content has no use for is
 
 Paths are relative to the project root and may not leave it. A path that differs per part contains
 `{part}`; with more than one language, every narration path contains `{language}`. Music, images,
-effects and scenes are the same in every language, so their paths never do.
+meshes, effects and scenes are the same in every language, so their paths never do.
 
 ### `narration`
 
@@ -264,6 +269,15 @@ game lists another size, the entry keeps them until the picture is made again. A
 in the game has no `patches` key, so a game that ignores patches reads the manifest as before.
 Choosing another take of the image takes its patches out of the list and their pictures out of the
 folder, and choosing the original take brings both back.
+
+### `meshes`
+
+| Field               | What it is                                               | Default  |
+| ------------------- | -------------------------------------------------------- | -------- |
+| `from.shared`       | The game's one list of meshes.                           | required |
+| `clips`, `manifest` | Where the chosen meshes go, and the game's list of them. | required |
+
+No path has `{part}` or `{language}`: the meshes are the whole game's.
 
 ### `effects`
 
@@ -440,6 +454,25 @@ A sound effect (`effects.from.shared`):
 `seconds` is its length. `loops` is true for an effect that plays round and round; absent, it plays
 once.
 
+### A mesh
+
+A mesh (`meshes.from.shared`):
+
+```json
+[
+  {
+    "id": "oak-chest",
+    "title": "Oak chest",
+    "text": "An oak chest with iron bands",
+    "kind": "prop",
+    "height": 0.6
+  }
+]
+```
+
+`text` says what it is. `kind` is `prop`, `humanoid` or `creature`, and `height` is how tall it
+stands, in metres.
+
 ### A scene
 
 A scene (`scenes.from.part`):
@@ -481,6 +514,8 @@ content-studio/
   images/
     edits.json            the look, and the studio's changes to the images
     lock.json             the chosen take of each image
+  meshes/
+    lock.json             the chosen picture and mesh of each mesh
   effects/
     edits.json            the studio's changes to the effects
     lock.json             the chosen take of each effect
@@ -493,7 +528,7 @@ A file of a language besides the source has the language's code before `.edits`,
 `.cleaned`; the source language's has none, even in a game with one language, so adding a language never renames
 a file. There is one lock beside
 each manifest or mix the game reads: per part (and language) for narration and scenes, one for the
-whole game for music, images and effects, whose clips share one folder (and an image or track may be
+whole game for music, images, meshes and effects, whose clips share one folder (and an image or track may be
 listed by several parts).
 
 ### Edits
@@ -822,6 +857,21 @@ picture that is `unwritten`, or asks for the lettering and has no `laid.letterin
 }
 ```
 
+#### The meshes lock
+
+`meshes/lock.json`. An entry holds `picture`, the chosen picture, `mesh`, what is in the game, or
+both. Both have the `take` and `seed`, the `words` it was made from, the game's words then
+(`gameWords`), the `kind`, the `models` with their `name` and `licence`, the `sha` (SHA-256) of the
+file written, and `at`. `picture` also has the whole `prompt` sent. `mesh` also has the `height`
+in metres and the `picture` it was made from (its `take` and `sha`).
+
+<!-- prettier-ignore -->
+```json
+{
+ "oak-chest": {"picture":{"take":2,"seed":4217,"words":"An oak chest","gameWords":"An oak chest with iron bands","kind":"prop","prompt":"An oak chest, whole, from the front, on plain white","models":[{"name":"FLUX.2 klein","licence":"Apache-2.0"}],"sha":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08","at":"2026-11-04T09:56:41.790Z"},"mesh":{"take":3,"seed":88,"picture":{"take":2,"sha":"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},"words":"An oak chest","gameWords":"An oak chest with iron bands","kind":"prop","height":0.6,"models":[{"name":"TRELLIS.2","licence":"MIT"}],"sha":"60303ae22b998861bce3b28f33eec1be758a213c86c93c076dbe9f558c11c752","at":"2026-11-04T10:05:31.480Z"}}
+}
+```
+
 #### The effects lock
 
 `effects/lock.json`. `inputs` holds `text`, `seconds` and `loops` (absent for a take made to play
@@ -932,6 +982,7 @@ them, and writes nothing else there. The game reads the manifests, keyed by item
 | Music     | `{ file, duration }`                                         |
 | Images    | `{ file, width, height, patches?, areas?, effects?, zoom? }` |
 | Effects   | `{ file, duration }`                                         |
+| Meshes    | `{ file, kind, height }`                                     |
 
 Durations are in seconds, and `file` is the name of a file in the manifest's own folder.
 
@@ -965,6 +1016,14 @@ Each effect's `file` and its `duration`.
 
 ```json
 { "rain": { "file": "rain.mp3", "duration": 8 } }
+```
+
+### The meshes manifest
+
+Each chosen mesh's `file` (a `.glb`), its `kind` and its `height` in metres.
+
+```json
+{ "oak-chest": { "file": "oak-chest.glb", "kind": "prop", "height": 0.6 } }
 ```
 
 ### The images manifest

@@ -278,7 +278,7 @@ longer holds; nothing is made, mixed or recorded again.
 
 `content-studio.json` in the consumer repo root. Path templates use `{part}`, so a part only needs
 an id and a title. Its top level, the studio folder and the cache (as-6u9.2), the `narration`
-section (as-6u9.3), the `music` section (as-6u9.4), the `images` section (as-6u9.5), the `effects` section (as-6u9.6) and the `scenes` section (as-6u9.7) are version 2.
+section (as-6u9.3), the `music` section (as-6u9.4), the `images` section (as-6u9.5), the `effects` section (as-6u9.6), the `scenes` section (as-6u9.7) and the `meshes` section (as-hbbz.3) are version 2.
 
 ```json
 {
@@ -3108,14 +3108,16 @@ of its saved state, so a reload or Back returns to the same place, silent.
   are the pager's, with its focus rules and greyed ends; the walk does not go round or on into the
   next act.
 
-### 8.15 Meshes (as-hbbz): designed, not built
+### 8.15 Meshes (as-hbbz): records built, the rest designed
 
 The Meshes workspace makes the 3D meshes the game asks for, one step at a time: at each step the
 person chooses a take or tries again. What a person sees, its words and its states are agreed on
 epic as-hbbz and drawn in `docs/ui/as-hbbz-*.html` (journey: the pages; shared: words and states;
 compare: one take above the other; sketches: a tab for each step). This section is what the parts of
-that epic are built against. The exact formats join [docs/project-files.md](project-files.md) with
-the schemas that read them (as-hbbz.3).
+that epic are built against. Built so far (as-hbbz.3): the `meshes` section of the project file,
+the list, manifest and lock formats ([docs/project-files.md](project-files.md), `core/meshes.ts`)
+and reading and writing them (`services/meshRecords.ts`). Nothing in the studio calls them yet;
+Settings shows the section.
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read

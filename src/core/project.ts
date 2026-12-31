@@ -463,6 +463,38 @@ const ImagesSchema = z.object({
   }),
 })
 
+/** A meshes path: the same in every part and every language, so it has neither placeholder. */
+const meshesPath = z
+  .string()
+  .min(1)
+  .refine((path) => !path.includes('{language}') && !path.includes('{part}'), {
+    error: 'must not contain {language} or {part}: meshes are for the whole game',
+  })
+
+/**
+ * The optional `meshes` section: where the game lists its meshes and where the chosen ones go. The
+ * studio's lock is at a fixed place in the studio folder (§8.15).
+ */
+const MeshesSchema = z.object({
+  /** The game's list. */
+  from: z
+    .object({
+      /** The game's one list of meshes, written by the game and read only. */
+      shared: meshesPath.meta({ title: 'Meshes', description: "The game's one list of meshes." }),
+    })
+    .meta({ title: 'Lists from the game', description: 'The lists the game writes for meshes.' }),
+  /** The folder of the chosen meshes, which the game imports. */
+  clips: meshesPath.meta({
+    title: 'Meshes folder',
+    description: 'The folder the chosen meshes are written to.',
+  }),
+  /** The manifest the game reads: `{ mesh: { file, kind, height } }`. */
+  manifest: meshesPath.meta({
+    title: 'Manifest',
+    description: 'The list in the meshes folder that the game reads.',
+  }),
+})
+
 /** A sound effects path: the same in every part and every language, so it has neither placeholder. */
 const effectsPath = z
   .string()
@@ -664,6 +696,7 @@ export const ProjectSchema = z
       description: "The game's loops and stingers.",
     }),
     images: ImagesSchema.optional().meta({ title: 'Images', description: "The game's pictures." }),
+    meshes: MeshesSchema.optional().meta({ title: 'Meshes', description: "The game's meshes." }),
     effects: EffectsSchema.optional().meta({
       title: 'Sound effects',
       description: "The game's sound effects.",
@@ -748,6 +781,9 @@ export type MusicConfig = z.infer<typeof MusicSchema>
 
 /** The validated `effects` section of a project file. */
 export type EffectsConfig = z.infer<typeof EffectsSchema>
+
+/** The validated `meshes` section of a project file. */
+export type MeshesConfig = z.infer<typeof MeshesSchema>
 
 /** The validated `scenes` section of a project file. */
 export type ScenesConfig = z.infer<typeof ScenesSchema>
@@ -853,6 +889,12 @@ export const EFFECTS_EDITS_FILE = `${EFFECTS_DIR}/edits.json`
 
 /** The chosen take of each sound effect, and what it was made from. */
 export const EFFECTS_LOCK_FILE = `${EFFECTS_DIR}/lock.json`
+
+/** Meshes' folder in the studio folder: the lock of every mesh. */
+export const MESHES_DIR = `${STUDIO_DIR}/meshes`
+
+/** What the game's meshes were made from, by mesh id. */
+export const MESHES_LOCK_FILE = `${MESHES_DIR}/lock.json`
 
 /** Scenes' folder in the studio folder: each part's lock. */
 export const SCENES_DIR = `${STUDIO_DIR}/scenes`

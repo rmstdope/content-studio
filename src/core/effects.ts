@@ -1,3 +1,4 @@
+import { readListEntries } from './entryList'
 import type { Change } from './whatChanged'
 import { z } from 'zod'
 import {
@@ -10,7 +11,7 @@ import {
   type EffectStatus,
 } from './effectTakes'
 import { lockEntry, type LockRead } from './lockRead'
-import { problemsFrom, type Problem } from './project'
+import type { Problem } from './project'
 
 /**
  * A sound effect as the game lists it. The id names the effect everywhere, so it is a slug. Its
@@ -62,43 +63,10 @@ export type EffectsRead =
  * A file that is not a list is unreadable as a whole.
  */
 export function readEffectEntries(json: unknown, file: string): EffectsRead {
-  if (!Array.isArray(json)) {
-    return {
-      ok: false,
-      problems: [{ file, path: '', message: 'expected a list of effects' }],
-    }
-  }
-  const problems: Problem[] = []
-  const seenIds = new Set<string>()
-  const valid: { index: number; entry: EffectEntry }[] = []
-  json.forEach((item: unknown, index) => {
-    const id = (item as { id?: unknown } | null)?.id
-    if (typeof id === 'string') seenIds.add(id)
-    const parsed = EffectEntrySchema.safeParse(item)
-    if (parsed.success) return void valid.push({ index, entry: parsed.data })
-    for (const problem of problemsFrom(file, parsed.error)) {
-      const path = problem.path ? `[${index}].${problem.path}` : `[${index}]`
-      problems.push({ ...problem, path })
-    }
-  })
-  // An id is used twice however its other copy fares: a copy with a problem counts too.
-  const counts = new Map<string, number>()
-  json.forEach((item: unknown) => {
-    const id = (item as { id?: unknown } | null)?.id
-    if (typeof id === 'string') counts.set(id, (counts.get(id) ?? 0) + 1)
-  })
-  const twice = valid.filter(({ entry }) => counts.get(entry.id)! > 1)
-  for (const { index, entry } of twice) {
-    problems.push({ file, path: `[${index}].id`, message: `"${entry.id}" is used twice` })
-  }
-  const effects = valid.filter(({ entry }) => counts.get(entry.id) === 1).map((v) => v.entry)
-  problems.sort((a, b) => entryIndex(a.path) - entryIndex(b.path))
-  return { ok: true, effects, problems, unreadable: json.length - effects.length, seenIds }
-}
-
-/** The entry number a problem's path starts with. */
-function entryIndex(path: string): number {
-  return Number(/^\[(\d+)\]/.exec(path)?.[1] ?? -1)
+  const read = readListEntries(json, file, EffectEntrySchema, 'expected a list of effects')
+  if (!read.ok) return read
+  const { entries, ...rest } = read
+  return { ...rest, effects: entries }
 }
 
 /** A readable name made from an id: "door-creak" is "Door creak". */
