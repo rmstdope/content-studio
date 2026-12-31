@@ -427,17 +427,13 @@ function pcKlein(images: NonNullable<SetupFacts['images']>): SetupCheck {
 function pcMusic(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
   const { music: section } = facts
   if (!section || musicModel(section.model).family === 'elevenlabs') {
-    return withMeter(music(facts), facts)
+    return withPcMeter(music(facts), facts)
   }
   const base = { id: 'music' as const, title: MUSIC_TITLE }
   if (!cards.length) return pcMusicWaiting(facts)
   if (!facts.uv) {
-    return {
-      ...base,
-      state: 'problem',
-      detail: 'uv is not on the PATH. It runs the music models and installs what they need.',
-      steps: installStep('uv'),
-    }
+    const detail = 'uv is not on the PATH. It runs the music models and installs what they need.'
+    return withPcMeter({ ...base, state: 'problem', detail, steps: installStep('uv') }, facts)
   }
   return withMeter({ ...base, ...pcAceStep(section) }, facts)
 }
@@ -447,21 +443,18 @@ function pcMusic(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
  * run without it, so their download is still shown.
  */
 function pcMusicWaiting(facts: SetupFacts): SetupCheck {
-  const waiting: SetupCheck = {
-    id: 'music',
-    title: MUSIC_TITLE,
-    state: 'off',
-    label: 'Not set up',
-    detail: 'Needs the NVIDIA card, above.',
+  const base = { id: 'music' as const, title: MUSIC_TITLE }
+  const detail = 'Needs the NVIDIA card, above.'
+  if (facts.music?.meterMissing !== true) {
+    return { ...base, state: 'off', label: 'Not set up', detail }
   }
-  if (facts.music?.meterMissing !== true) return waiting
-  const { label: _, ...row } = waiting
-  // Nothing else on this row installs uv, which the tools and their download need.
-  const uv = facts.uv ? undefined : installStep('uv')
-  return withMeter(
-    { ...row, state: 'problem', ...(uv && { steps: { ...uv, note: FOUND_NOTE } }) },
-    facts,
-  )
+  return withPcMeter({ ...base, state: 'problem', detail }, facts)
+}
+
+/** `withMeter` on a PC, with uv's install step first: the download of the tools is a uv command. */
+function withPcMeter(check: SetupCheck, facts: SetupFacts): SetupCheck {
+  const needsUv = facts.music?.meterMissing === true && !facts.uv && !check.steps
+  return withMeter(needsUv ? { ...check, steps: installStep('uv') } : check, facts)
 }
 
 /** What a PC's ACE-Step row says of the models it has and lacks. */

@@ -426,7 +426,10 @@ export function TakesSection({
           ...states,
           [LIKE_MODEL]: { ...states[LIKE_MODEL], failed: false },
         })
-  const movedLine = likeModelMissing ?? (makeLike.pick && stood !== LIKE_MODEL && movedFrom(stood))
+  // A red box that says why nothing can be made has no download to point at on Setup.
+  const movedLine = likeModelMissing
+    ? (generator.ok || !generator.why) && likeModelMissing
+    : makeLike.pick && stood !== LIKE_MODEL && movedFrom(stood)
   // The switched line names the fallback, so it is said only while the takes use it: not while the
   // menu is moved by hand, nor while a picture to look like holds it (as-ol9d).
   const cannotRun = ready.models.some((m) => m.id === ready.projectModel && m.cannotRun)

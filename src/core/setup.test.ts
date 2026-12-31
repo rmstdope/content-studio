@@ -1439,6 +1439,17 @@ describe('the music row of a Linux PC', () => {
     }
   })
 
+  it('installs uv before the download of the tools, which needs it', () => {
+    const uvStep = ['curl -LsSf https://astral.sh/uv/install.sh | sh']
+    const meterMissing = true as const
+    const cloud = facts('eleven').music!
+    const eleven = row(facts('eleven', none, { uv: false, music: { ...cloud, meterMissing } }))
+    expect(eleven.steps!.list.map((step) => step.commands)).toEqual([uvStep, [METER_DOWNLOAD]])
+    const local = facts('careful').music!
+    const acestep = row(facts('careful', none, { uv: false, music: { ...local, meterMissing } }))
+    expect(acestep.steps!.list.map((step) => step.commands)).toEqual([uvStep, [METER_DOWNLOAD]])
+  })
+
   it('says both when the model and the measuring tools are missing', () => {
     const missing = { balanced: [], careful: ['acestep-v15-xl-sft'] }
     const music = { ...facts('careful', missing).music!, meterMissing: true as const }

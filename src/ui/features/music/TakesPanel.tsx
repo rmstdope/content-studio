@@ -314,6 +314,10 @@ export function TakesPanel({
     canMakeTrack(id, length.kind, length.seconds) &&
     canStartFromTake(id)
   const modelIds = MUSIC_MODELS.map((m) => m.id)
+  // With no card there is no model to download: Setup has the card to show.
+  const noLikeWhy = view.models.some((m) => m.noCard)
+    ? `${PC_NO_CARD} Setup says what is missing.`
+    : NO_LIKE_MODEL
   // While a press is on its way, its choices cannot be closed.
   const likePending = like.open !== null && (likeMake.isPending || waitingForLike)
   const likeWhy =
@@ -328,10 +332,7 @@ export function TakesPanel({
         savingBrief: false,
       })) ||
     (fading !== null && closeFadesFirst(fading)) ||
-    (!modelIds.some(usableLike) &&
-      (view.models.some((m) => m.noCard)
-        ? `${PC_NO_CARD} Setup says what is missing.`
-        : NO_LIKE_MODEL)) ||
+    (!modelIds.some(usableLike) && noLikeWhy) ||
     (waitingForBrief && 'The brief is being saved. This turns on when it is.') ||
     (likePending && WAIT_FOR_CHANGE)
   const openLike = (n: number) => {
@@ -440,7 +441,7 @@ export function TakesPanel({
         pending={likePending}
         makeWhy={
           !usableLike(chosenModel)
-            ? NO_LIKE_MODEL
+            ? noLikeWhy
             : (view.making.length > 0 && likeWhy) ||
               (waitingForTop && 'The brief is being saved. This turns on when it is.')
         }

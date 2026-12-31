@@ -520,7 +520,7 @@ describe('the Takes panel on a Linux PC', () => {
     const button = (start: string) =>
       [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith(start))!
     const line = () => container.querySelector('.takes-missing')?.textContent
-    return { container, menu, button, line }
+    return { container, menu, button, line, client, view }
   }
 
   it('lists only what the PC runs, with its times', () => {
@@ -564,6 +564,32 @@ describe('the Takes panel on a Linux PC', () => {
     expect(isOff(panel({ failed: [failed] }).button('Try again'))).toBe(false)
     const page = panel({ models: models(true), failed: [{ ...failed, needsCard: true }] })
     expect(isOff(page.button('Try again'))).toBe(true)
+  })
+
+  it('says the card is missing in "More like this" when it goes while that is open', async () => {
+    const take = {
+      n: 1,
+      file: 'loop-1.wav',
+      seconds: 60,
+      peaks: [1],
+      modelId: 'careful' as const,
+      model: 'Careful · XL sft · 4B',
+      earlier: false,
+    }
+    const page = panel({ takes: [take] })
+    await act(async () => page.button('More like this…').click())
+    await act(async () => {
+      page.client.setQueryData(['music-takes', 'hall'], {
+        ...page.view,
+        models: models(true),
+      })
+      await new Promise((r) => setTimeout(r, 10))
+    })
+    const reasons = [...page.container.querySelectorAll('[data-why]')].map((e) =>
+      e.getAttribute('data-why'),
+    )
+    expect(reasons.join(' ')).not.toContain('Setup says how to download')
+    expect(reasons).toContain('No NVIDIA card was found. Setup says what is missing.')
   })
 
   it('says music cannot be made, with the way to Setup', () => {
