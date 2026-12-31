@@ -3162,7 +3162,8 @@ that epic are built against. Built so far: the `meshes` section of the project f
 manifest and lock formats ([docs/project-files.md](project-files.md), `core/meshes.ts`,
 as-hbbz.3), the job that makes a stage (as-hbbz.5), Setup's row (as-hbbz.4), the Meshes pages
 with the Picture and Mesh stages (as-hbbz.6, below), and words of your own and steering from a
-picture take (as-hbbz.8, below). Not yet: Poses and skeletons, settings, 3D turning and the MCP.
+picture take (as-hbbz.8, below), and how a mesh is made (as-hbbz.9, below). Not yet: Poses and
+skeletons, 3D turning and the MCP.
 
 **The pages** (as-hbbz.6; `ui/features/meshes/`, screens `docs/ui/as-hbbz.6-*.html`). Meshes is a
 side-menu entry. Its list (`GET /api/meshes`, from the same read as the project summary) has one
@@ -3180,7 +3181,7 @@ at and the count menu are not kept.
 `content-studio/cache/mesh-boards/<id>.json` and a folder per take in
 `content-studio/cache/mesh-takes/<id>/<stage>-<n>/`. The routes are `GET /api/meshes/:id`,
 `POST :id/{make,retry,cancel,drop,seen,choose,unchoose,words}`, `GET :id/picture` (the chosen one) and
-`GET :id/takes/:stage/:n`. A humanoid's chosen mesh stays on the board until Poses is built, and
+`GET :id/takes/:stage/:n`, and `POST :id/settings`. A humanoid's chosen mesh stays on the board until Poses is built, and
 the page says why it is not in the game. `CONTENT_STUDIO_FAKE_MESHES=1` runs the stand-in job
 with no Setup check, for trying the pages without the models.
 
@@ -3210,6 +3211,29 @@ the source leaves the new take whole (a failed one can then not be tried again).
   is looked at again.
 
 The cut-out then runs as for any picture take.
+
+**How a mesh is made** (as-hbbz.9; `core/meshSettings.ts`; screens `docs/ui/as-hbbz.9-*.html`).
+Four settings: height, detail (`low`, `normal`, `high`: the kind's triangles halved, as they are, or
+doubled), colour (`picture`, or `own`: the mesh model's colours, cleaned from `mesh.glb` in place of
+`coloured.glb`; the colour step still runs, so a mismatch is still refused) and facing.
+
+- Height, detail and colour are for new shapes. `POST :id/settings` takes all three and saves what
+  is not as usual in `edits.json`, beside the words; the game's own height is no height of the
+  person's, so an unset one follows the game's. The page saves on each change and before Make, and
+  makes nothing while that fails.
+- **Adjust** (`make` with `adjust: { take, height, detail, colour, facing }`, one mesh take) makes a
+  take with the source take's shape: its `cutout.png`, `mesh.glb`, `coloured.glb` and `solid.ply`
+  are copied into the new take's folder and the job starts at `clean`, under a minute in place of
+  about four. The source may be dropped afterwards. A refused take, or one whose files are not on
+  this computer, cannot be adjusted. The words, kind and picture are the source's; saved settings
+  are not touched.
+- **Facing** says where the source's front points (towards the viewer, their left, away or their
+  right); the new take's `turn` is the source's plus what brings that front to the viewer
+  (`FACING_TURN`, degrees counter-clockwise from above, as `normalise.py --turn` counts).
+- A take records the height it was made at and, when that is not the game's, the game's
+  (`gameHeight`), which is what "changed since" compares. An adjust that keeps the source's height
+  keeps the source's `gameHeight`. The manifest says the height the mesh was made at; the heading
+  and the list keep the game's.
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read

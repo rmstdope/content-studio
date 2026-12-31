@@ -56,4 +56,9 @@ describe('the Meshes pages’ look', () => {
     const narrow = section.slice(section.indexOf('@container panel (max-width: 700px)'))
     expect(narrow.slice(0, narrow.indexOf('\n}\n'))).toContain('.mesh-table td')
   })
+
+  it('leaves the gap of its other notices under a box of problems (as-dh4h)', () => {
+    expect(rule('.mesh-notice,\n.mesh-notice-bad')).toContain('margin-bottom: 10px;')
+    expect(rule('.mesh-stage > .problems')).toContain('margin-bottom: 10px;')
+  })
 })

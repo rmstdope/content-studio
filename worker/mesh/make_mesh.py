@@ -13,7 +13,8 @@ extra step uncoloured-views renders the views of a refused mesh.
 
 Usage: python3 worker/mesh/make_mesh.py --id <name> --text "<what to draw>" --seed <n>
            --kind prop|humanoid|creature --height <metres> --folder <folder>
-           [--mesh-seed <n>] [--triangles <count>] [--turn <degrees>] [--from <step> | --only <step>]
+           [--mesh-seed <n>] [--detail low|normal|high] [--colour picture|own]
+           [--triangles <count>] [--turn <degrees>] [--from <step> | --only <step>]
 
 The TRELLIS.2 Mac port is looked for in $TRELLIS_MAC, then beside this repository as trellis-mac.
 The steps and what each needs are in README.md beside this file.
@@ -40,6 +41,10 @@ BLENDER_SCRIPTS = REPOSITORY / "blender"
 REFUSED = 3
 # The triangles of a finished mesh.
 KINDS = {"prop": 3000, "humanoid": 6000, "creature": 6000}
+# How many times the kind's triangles each level of detail has.
+DETAIL = {"low": 0.5, "normal": 1.0, "high": 2.0}
+# As the picture: the colour step's texture is the finished one. Its own: the generated one is.
+COLOURS = ("picture", "own")
 # The side of a finished mesh's colour texture, in pixels.
 CLEAN_TEXTURE = 512
 PICTURE = {"width": 1024, "height": 1024, "steps": 4}
@@ -67,6 +72,7 @@ FIRST_USED = {
     "mesh_seed": "mesh",
     "height": "clean",
     "triangles": "clean",
+    "colour": "clean",
     "turn": "clean",
     "texture": "clean",
 }
@@ -81,6 +87,8 @@ class Job:
     height: float
     folder: str
     triangles: int = 0
+    detail: str = "normal"
+    colour: str = "picture"
     turn: float = 0.0
     # Below zero means: the same seed as the picture.
     mesh_seed: int = -1
@@ -91,6 +99,10 @@ class Job:
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
             sys.exit("Unknown kind %s. Use one of %s." % (self.kind, ", ".join(KINDS)))
+        if self.detail not in DETAIL:
+            sys.exit("Unknown detail %s. Use one of %s." % (self.detail, ", ".join(DETAIL)))
+        if self.colour not in COLOURS:
+            sys.exit("Unknown colour %s. Use one of %s." % (self.colour, ", ".join(COLOURS)))
         # The programs are given whole paths: the mesh model's runs from its own folder.
         self.folder = os.path.abspath(self.folder)
         if self.start_from:
@@ -114,7 +126,7 @@ class Job:
         return KEPT + (KEPT_OF_A_RIG if self.kind == "humanoid" else [])
 
     def triangle_count(self) -> int:
-        return self.triangles or KINDS[self.kind]
+        return self.triangles or round(KINDS[self.kind] * DETAIL[self.detail])
 
     def seed_of_the_mesh(self) -> int:
         return self.seed if self.mesh_seed < 0 else self.mesh_seed
@@ -204,7 +216,8 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
             "clean",
             [
                 BLENDER
-                + [str(BLENDER_SCRIPTS / "normalise.py"), "--", at(coloured), at(solid)]
+                + [str(BLENDER_SCRIPTS / "normalise.py"), "--"]
+                + [at(raw if job.colour == "own" else coloured), at(solid)]
                 + [at("clean.glb")]
                 + ["--height", str(job.height), "--triangles", str(job.triangle_count())]
                 + ["--turn", str(job.turn), "--texture", str(CLEAN_TEXTURE)]
@@ -461,6 +474,8 @@ def main() -> None:
     parser.add_argument("--start-from", default="")
     parser.add_argument("--strength", type=float, default=0.0)
     parser.add_argument("--triangles", type=int, default=0)
+    parser.add_argument("--detail", default="normal")
+    parser.add_argument("--colour", default="picture")
     parser.add_argument("--turn", type=float, default=0.0)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--from", dest="start", default="")

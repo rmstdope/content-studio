@@ -47,11 +47,14 @@ export function waitingChoice(mesh: MeshEntry, board: MeshBoard, entry: MeshLock
 
 /** Whether the game has changed what a take was made from. */
 const changedSince = (
-  take: { gameWords: string; kind: string; height: number },
+  take: { gameWords: string; kind: string; height: number; gameHeight?: number },
   now: MeshEntry,
   /** A picture does not go by the height. */
   height = true,
-) => take.gameWords !== now.text || take.kind !== now.kind || (height && take.height !== now.height)
+) =>
+  take.gameWords !== now.text ||
+  take.kind !== now.kind ||
+  (height && (take.gameHeight ?? take.height) !== now.height)
 
 /** What is chosen of a mesh, from the lock and, for a humanoid, its board. */
 export function chosenState(

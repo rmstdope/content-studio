@@ -88,8 +88,16 @@ const MeshModelSchema = z.object({
   /** The game's words when the take was made. */
   gameWords: z.string().min(1),
   kind,
-  /** The game's height, in metres, when the take was made. */
+  /** The height it was made at, in metres. */
   height: z.number().positive(),
+  /** The game's height when it was asked for, when the mesh was not made that tall. */
+  gameHeight: z.number().positive().optional(),
+  /** How finely it was shaped, when not as usual. */
+  detail: z.enum(['low', 'high']).optional(),
+  /** It has the mesh model's own colours, not the picture's. */
+  colour: z.literal('own').optional(),
+  /** The degrees it was turned from how it was generated. */
+  turn: z.union([z.literal(90), z.literal(180), z.literal(270)]).optional(),
   models,
   /** The checksum of the GLB. */
   sha,

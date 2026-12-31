@@ -1,6 +1,7 @@
 import {
   CancelMeshTakesBody,
   MakeMeshTakesBody,
+  MeshSettingsBody,
   MeshStageBody,
   MeshTakeBody,
   MeshWordsBody,
@@ -55,6 +56,7 @@ export function meshesRoutes(c: RouteContext) {
       }),
     },
     '/api/meshes/:id/words': change(MeshWordsBody, meshTakes.words),
+    '/api/meshes/:id/settings': change(MeshSettingsBody, meshTakes.settings),
     '/api/meshes/:id/make': change(MakeMeshTakesBody, meshTakes.make),
     '/api/meshes/:id/retry': change(MeshTakeBody, meshTakes.retry),
     '/api/meshes/:id/cancel': change(CancelMeshTakesBody, meshTakes.cancel),

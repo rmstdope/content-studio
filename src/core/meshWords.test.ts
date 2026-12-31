@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { applyWords, keepWords, meshWords } from './meshWords'
+import { applySettings, applyWords, keepWords, meshWords } from './meshWords'
 
 const game = 'An oak chest'
 
@@ -53,5 +53,31 @@ describe('applyWords', () => {
       words: 'A low chest',
       gameWords: 'A silver chest',
     })
+  })
+})
+
+describe('applySettings', () => {
+  const usual = { height: null, detail: 'normal', colour: 'picture' } as const
+
+  test('keeps only what is not as usual', () => {
+    expect(applySettings(undefined, { ...usual, height: 0.8, detail: 'high' }, 0.6)).toEqual({
+      height: 0.8,
+      detail: 'high',
+    })
+    expect(applySettings(undefined, usual, 0.6)).toBeUndefined()
+    expect(applySettings({ colour: 'own' }, usual, 0.6)).toBeUndefined()
+  })
+
+  test('takes the game’s height as going back to it', () => {
+    expect(applySettings({ height: 0.8 }, { ...usual, height: 0.6 }, 0.6)).toBeUndefined()
+  })
+
+  test('leaves the words, and words leave the settings', () => {
+    const edit = { words: 'A low chest', gameWords: game, detail: 'low' as const }
+    expect(applySettings(edit, usual, 0.6)).toEqual({ words: 'A low chest', gameWords: game })
+    expect(applyWords(edit, '', game)).toEqual({ detail: 'low' })
+    expect(applyWords(edit, 'A tall chest', game)).toEqual({ ...edit, words: 'A tall chest' })
+    expect(keepWords({ detail: 'low' }, 'A silver chest')).toEqual({ detail: 'low' })
+    expect(meshWords({ detail: 'low' }, game)).toEqual({ text: game, game, mine: false })
   })
 })

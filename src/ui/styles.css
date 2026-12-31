@@ -9336,6 +9336,11 @@ button.cue-chip[aria-expanded='true'] {
   margin-bottom: 10px;
 }
 
+/* The words that could not be read: the gap of the notices beside it. */
+.mesh-stage > .problems {
+  margin-bottom: 10px;
+}
+
 .mesh-notice-ok {
   border-color: var(--ok);
 }
@@ -9408,6 +9413,105 @@ button.cue-chip[aria-expanded='true'] {
 
 .mesh-close [aria-checked='true'] {
   border-color: var(--accent);
+}
+
+/* How a mesh is made: one block per setting. */
+.mesh-setting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mesh-setting-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: 8px;
+}
+
+.mesh-was {
+  color: var(--warn);
+  font-size: 13px;
+}
+
+/* The way back beside a changed setting: `.link-button` unsets the focus ring, so it is put back. */
+.mesh-was .link-button {
+  color: var(--accent);
+}
+
+.mesh-was .link-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.mesh-height {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mesh-height input {
+  width: 9ch;
+  min-height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+}
+
+.mesh-height input[aria-invalid='true'] {
+  border-color: var(--danger-line);
+}
+
+/* The four arrows round the mesh, seen from above: away on top, you below. */
+.mesh-facing {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  grid-template-rows: repeat(3, 36px);
+  grid-template-areas:
+    '. away .'
+    'left mesh right'
+    '. towards .';
+  gap: 4px;
+  align-self: center;
+}
+
+.mesh-facing [data-facing='away'] {
+  grid-area: away;
+}
+
+.mesh-facing [data-facing='left'] {
+  grid-area: left;
+}
+
+.mesh-facing [data-facing='right'] {
+  grid-area: right;
+}
+
+.mesh-facing [data-facing='towards'] {
+  grid-area: towards;
+}
+
+.mesh-facing [aria-checked='true'] {
+  border-color: var(--accent);
+}
+
+.mesh-facing-mesh {
+  grid-area: mesh;
+  margin: 4px;
+  border-radius: 6px;
+  background: var(--line-strong);
+}
+
+.mesh-facing-you {
+  align-self: center;
 }
 
 /* The big picture of a change stands where the two pictures stood. */

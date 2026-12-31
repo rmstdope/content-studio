@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { meshInGame } from '../core/meshes'
 import type { MeshPageView } from '../core/meshTakes'
-import type { MeshJobs } from './meshJob'
+import type { MeshJobs, MeshRequest } from './meshJob'
 import { createFakeMeshJobs } from './meshJobFake'
 import { createMeshTakes, type MeshTakes } from './meshTakes'
 import type { ImageGenerator } from './images'
@@ -152,7 +152,7 @@ describe('making takes', () => {
     const view = await settled(takes, file)
     expect(steps.at(-1)).toBe('clean')
     expect(view.mesh.failed).toEqual([])
-    expect(view.mesh.takes).toEqual([{ n: 1, seen: false }])
+    expect(view.mesh.takes).toMatchObject([{ n: 1, seen: false }])
   })
 
   it('keeps a refused mesh as a take that cannot be chosen', async () => {
@@ -161,7 +161,7 @@ describe('making takes', () => {
     await withPicture(takes, file)
     await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
     const view = await settled(takes, file)
-    expect(view.mesh.takes).toEqual([{ n: 1, seen: false, refused: 'It does not line up.' }])
+    expect(view.mesh.takes).toMatchObject([{ n: 1, seen: false, refused: 'It does not line up.' }])
     expect(await takes.takeFile(file, 'oak-chest', 'mesh', 1)).toEndWith('sheet_mesh.png')
     const chosen = await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
     expect(chosen?.ok).toBe(false)
@@ -754,5 +754,235 @@ describe('takes made from a take', () => {
       ok: false,
       message: 'Take 1 is no longer here, so this take cannot be made again.',
     })
+  })
+})
+
+const usual = { height: null, detail: 'normal', colour: 'picture' } as const
+const takeFile = (root: string, n: number, name: string) =>
+  join(root, `content-studio/cache/mesh-takes/oak-chest/mesh-${n}/work/${name}`)
+
+/** The stand-in jobs, keeping what each was asked. */
+function recorded(jobs: MeshJobs = createFakeMeshJobs()) {
+  const requests: MeshRequest[] = []
+  return {
+    requests,
+    jobs: {
+      standIn: true,
+      run: (request, options) => {
+        requests.push(request)
+        return jobs.run(request, options)
+      },
+    } satisfies MeshJobs,
+  }
+}
+
+/** A service with a chosen picture and one mesh take of the oak chest. */
+async function withMesh(jobs?: MeshJobs) {
+  const { file, root } = repo()
+  const { requests, jobs: kept } = recorded(jobs)
+  const takes = service(kept)
+  await withPicture(takes, file)
+  await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+  await settled(takes, file)
+  return { file, root, takes, requests }
+}
+
+const adjust = (
+  takes: MeshTakes,
+  file: string,
+  take: number,
+  change: Partial<{
+    height: number
+    detail: 'low' | 'normal' | 'high'
+    colour: 'picture' | 'own'
+    facing: 'towards' | 'left' | 'away' | 'right'
+  }> = {},
+) =>
+  takes.make(file, 'oak-chest', {
+    stage: 'mesh',
+    count: 1,
+    adjust: {
+      take,
+      height: 0.6,
+      detail: 'normal',
+      colour: 'picture',
+      facing: 'towards',
+      ...change,
+    },
+  })
+
+const made = (view: MeshPageView, n: number) => view.mesh.takes.find((t) => t.n === n)
+
+describe('how new shapes are made', () => {
+  it('keeps the person’s settings beside the words, and makes new shapes with them', async () => {
+    const { file, root } = repo()
+    const { requests, jobs } = recorded()
+    const takes = service(jobs)
+    expect((await settled(takes, file)).settings).toEqual(usual)
+    await takes.words(file, 'oak-chest', { words: 'A low chest' })
+    const own = { height: 0.8, detail: 'high', colour: 'own' } as const
+    expect(await takes.settings(file, 'oak-chest', own)).toEqual({ ok: true })
+    expect(json(root, EDITS)['oak-chest']).toEqual({
+      words: 'A low chest',
+      gameWords: 'An oak chest',
+      ...own,
+    } as never)
+    expect((await settled(service(), file)).settings).toEqual(own)
+    await withPicture(takes, file)
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+    const view = await settled(takes, file)
+    expect(requests.at(-1)).toMatchObject(own)
+    expect(made(view, 1)!.made).toEqual({ ...own, picture: 1, here: true })
+    await takes.settings(file, 'oak-chest', usual)
+    expect(json(root, EDITS)['oak-chest']).toEqual({
+      words: 'A low chest',
+      gameWords: 'An oak chest',
+    } as never)
+  })
+
+  it('puts a mesh in the game at the height it was made, with nothing changed by the game', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await takes.settings(file, 'oak-chest', { ...usual, height: 0.8, detail: 'low' })
+    await withPicture(takes, file)
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+    await settled(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    expect(json(root, 'web/meshes/manifest.json')['oak-chest']).toMatchObject({ height: 0.8 })
+    expect(json(root, LOCK)['oak-chest']).toMatchObject({
+      mesh: { height: 0.8, gameHeight: 0.6, detail: 'low' },
+    })
+    const view = await settled(takes, file)
+    expect(view.height).toBe(0.6)
+    expect(view.chosen.ok && view.chosen.mesh?.changed).toBe(false)
+    writeFileSync(join(root, LIST), JSON.stringify([{ ...chest, height: 0.4 }]))
+    const after = await settled(takes, file)
+    expect(after.chosen.ok && after.chosen.mesh?.changed).toBe(true)
+    // A height the person set stays; one left alone follows the game.
+    expect(after.settings.height).toBe(0.8)
+  })
+
+  it('saves nothing while the edits cannot be read, and makes no mesh', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await withPicture(takes, file)
+    mkdirSync(join(root, 'content-studio/meshes'), { recursive: true })
+    writeFileSync(join(root, EDITS), '[')
+    const saved = await takes.settings(file, 'oak-chest', { ...usual, detail: 'high' })
+    expect(saved).toMatchObject({ ok: false })
+    expect(saved && !saved.ok && 'message' in saved && saved.message).toStartWith(
+      'The settings could not be saved:',
+    )
+    expect((await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 }))?.ok).toBe(false)
+  })
+})
+
+describe('adjusting a take', () => {
+  it('makes one take with the same shape, from the clean-up on, and leaves its source', async () => {
+    const { file, root, takes, requests } = await withMesh()
+    const before = readFileSync(takeFile(root, 1, 'clean.glb'), 'utf8')
+    expect(await adjust(takes, file, 1, { height: 0.8, colour: 'own' })).toEqual({ ok: true })
+    const view = await settled(takes, file)
+    expect(requests.at(-1)).toMatchObject({
+      stage: 'mesh',
+      from: 'clean',
+      height: 0.8,
+      colour: 'own',
+      turn: 0,
+    })
+    expect(requests.at(-1)).not.toHaveProperty('detail')
+    for (const name of ['mesh.glb', 'coloured.glb', 'solid.ply', 'cutout.png']) {
+      expect(existsSync(takeFile(root, 2, name))).toBe(true)
+    }
+    expect(made(view, 2)).toEqual({
+      n: 2,
+      seen: false,
+      from: { how: 'adjust', take: 1 },
+      made: { height: 0.8, detail: 'normal', colour: 'own', picture: 1, here: true },
+    })
+    expect(made(view, 1)!.made).toEqual({
+      height: 0.6,
+      detail: 'normal',
+      colour: 'picture',
+      picture: 1,
+      here: true,
+    })
+    expect(readFileSync(takeFile(root, 1, 'clean.glb'), 'utf8')).toBe(before)
+    // It stands alone once its source is gone, and Make a mesh is set as it was.
+    await takes.drop(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    expect(await adjust(takes, file, 2, { detail: 'low' })).toEqual({ ok: true })
+    expect((await settled(takes, file)).settings).toEqual(usual)
+  })
+
+  it('turns from how the take it came from stood, and says so of that take alone', async () => {
+    const { file, takes, requests } = await withMesh()
+    await adjust(takes, file, 1, { facing: 'left' })
+    await settled(takes, file)
+    expect(requests.at(-1)).toMatchObject({ turn: 90 })
+    await adjust(takes, file, 2, { facing: 'away' })
+    await settled(takes, file)
+    expect(requests.at(-1)).toMatchObject({ turn: 270 })
+    await adjust(takes, file, 3, { detail: 'high' })
+    const view = await settled(takes, file)
+    expect(requests.at(-1)).toMatchObject({ turn: 270 })
+    expect([2, 3, 4].map((n) => made(view, n)!.made!.turned)).toEqual([true, true, undefined])
+  })
+
+  it('keeps the game’s height it was made against until the person picks another', async () => {
+    const { file, root, takes } = await withMesh()
+    writeFileSync(join(root, LIST), JSON.stringify([{ ...chest, height: 0.4 }]))
+    await adjust(takes, file, 1, { detail: 'high' })
+    await settled(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 2 })
+    let view = await settled(takes, file)
+    expect(view.chosen.ok && view.chosen.mesh?.changed).toBe(true)
+    await adjust(takes, file, 1, { height: 0.5 })
+    await settled(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 3 })
+    view = await settled(takes, file)
+    expect(view.chosen.ok && view.chosen.mesh?.changed).toBe(false)
+  })
+
+  it('uses the picture of the take, though another is chosen or none', async () => {
+    const { file, takes } = await withMesh()
+    await takes.unchoose(file, 'oak-chest', { stage: 'picture' })
+    expect(await adjust(takes, file, 1, { height: 0.8 })).toEqual({ ok: true })
+    expect(made(await settled(takes, file), 2)!.made!.picture).toBe(1)
+  })
+
+  it('refuses a take that does not match its picture, or whose files are elsewhere', async () => {
+    const refusedOne = await withMesh(createFakeMeshJobs({ refuse: 'It does not line up.' }))
+    expect(await adjust(refusedOne.takes, refusedOne.file, 1, { height: 0.8 })).toEqual({
+      ok: false,
+      message: 'This take does not match its picture.',
+    })
+    const { file, root, takes } = await withMesh()
+    rmSync(takeFile(root, 1, 'mesh.glb'))
+    expect(made(await settled(takes, file), 1)!.made!.here).toBe(false)
+    expect(await adjust(takes, file, 1, { height: 0.8 })).toEqual({
+      ok: false,
+      message: 'Its take is not on this computer, so nothing can be made from it.',
+    })
+  })
+
+  it('shows the parts it has already, and Try again keeps its number and settings', async () => {
+    let fail = false
+    const { file, takes, requests } = await withMesh({
+      run: (request, options) =>
+        createFakeMeshJobs(fail ? { failAt: 'clean' } : {}).run(request, options),
+    })
+    fail = true
+    await adjust(takes, file, 1, { height: 0.8, facing: 'right' })
+    const failed = (await settled(takes, file)).mesh.failed
+    expect(failed).toMatchObject([
+      { n: 2, part: 'Cleaning it up', from: { how: 'adjust', take: 1 } },
+    ])
+    expect(failed[0]!.parts.map((p) => p.state)).toEqual(['done', 'done', 'done', 'todo', 'todo'])
+    expect(failed[0]!.gone).toBeUndefined()
+    fail = false
+    await takes.drop(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    expect(await takes.retry(file, 'oak-chest', { stage: 'mesh', n: 2 })).toEqual({ ok: true })
+    await settled(takes, file)
+    expect(requests.at(-1)).toMatchObject({ from: 'clean', height: 0.8, turn: 270 })
   })
 })

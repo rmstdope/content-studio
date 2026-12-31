@@ -24,6 +24,12 @@ The port is looked for in `$TRELLIS_MAC`, then beside this repository as `trelli
 background remover licensed for non-commercial use only; `trellis_generate.py` keeps it from being
 loaded, which is why the picture is cut out first.
 
+`--detail low|normal|high` halves or doubles the kind's triangles (`--triangles` overrides it),
+`--colour own` cleans the mesh with the generated colours in place of the picture's (the colour step
+still runs, and still refuses a mesh that does not match), and `--turn <degrees>` turns the mesh
+about its up axis. All three are used from the clean step on, so a take can be made again with others
+from `mesh.glb`, `coloured.glb` and `solid.ply`.
+
 When every step has succeeded, the pictures and the finished mesh are copied from `work/` to the
 folder. A step that fails stops the run; `--from <step>` starts again there, given the same words
 and numbers as before. A folder is refused when it holds another mesh (another `--id`), a `work/` folder the command did
