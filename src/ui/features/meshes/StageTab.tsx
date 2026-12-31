@@ -788,7 +788,7 @@ export function StageTab({
 
   const notice = stage === 'mesh' ? meshNotice(chosenMesh) : null
   return (
-    <div ref={root}>
+    <div ref={root} className="mesh-stage">
       {notice && <p className="mesh-notice mesh-notice-warn">{notice}</p>}
       <p className="sr-only" role="status">
         {news}

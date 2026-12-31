@@ -95,6 +95,12 @@ export function useWordsDraft(id: string, words: MeshWords): WordsDraft {
   }
 }
 
+/** A press that takes its own button away: the focus goes to the words box. */
+const answer = (draft: WordsDraft, act: () => void) => () => {
+  act()
+  draft.box.current?.focus()
+}
+
 /** "What the mesh is": the words pictures are made from, which the person may rewrite. */
 export function MeshWordsBox({
   words,
@@ -112,7 +118,7 @@ export function MeshWordsBox({
         {words.mine ? (
           <>
             changed here ·{' '}
-            <button type="button" className="link-button" onClick={draft.useGames}>
+            <button type="button" className="link-button" onClick={answer(draft, draft.useGames)}>
               use the game’s
             </button>
           </>
@@ -141,10 +147,6 @@ export function MeshWordsBox({
 
 /** Above the pictures, when the game has changed its words since the person wrote their own. */
 export function GameWordsChanged({ words, draft }: { words: MeshWords; draft: WordsDraft }) {
-  const answer = (act: () => void) => () => {
-    act()
-    draft.box.current?.focus()
-  }
   return (
     <section className="mesh-notice mesh-notice-warn mesh-game-words" aria-label="Words changed">
       <strong>The game changed its words since you wrote your own.</strong>
@@ -160,10 +162,10 @@ export function GameWordsChanged({ words, draft }: { words: MeshWords; draft: Wo
         </div>
       </div>
       <span className="mesh-buttons">
-        <button className="btn" type="button" onClick={answer(draft.useGames)}>
+        <button className="btn" type="button" onClick={answer(draft, draft.useGames)}>
           Use the game’s
         </button>
-        <button className="btn btn-primary" type="button" onClick={answer(draft.keepMine)}>
+        <button className="btn btn-primary" type="button" onClick={answer(draft, draft.keepMine)}>
           Keep mine
         </button>
       </span>
