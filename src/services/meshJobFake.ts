@@ -17,7 +17,7 @@ export function createFakeMeshJobs({
   refuse,
   failAt,
 }: { refuse?: string; failAt?: MeshStep } = {}): MeshJobs {
-  return createMeshJobs({
+  const jobs = createMeshJobs({
     queue: createSerial(),
     free: () => {},
     async runStep({ step, request }) {
@@ -37,4 +37,5 @@ export function createFakeMeshJobs({
       return { status: 0, said: '' }
     },
   })
+  return { ...jobs, standIn: true }
 }

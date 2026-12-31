@@ -51,8 +51,22 @@ export function chosenState(
   const here = (takes: { n: number; sha?: string }[], take: number, sha: string) =>
     takes.some((t) => t.n === take && t.sha === sha)
   const another = (madeFrom: string) => (picture && picture.sha !== madeFrom ? picture.take : null)
+  // A humanoid's choice waits on the board, and is what is chosen while what is in the game stays.
+  const waiting =
+    mesh.kind === 'humanoid' ? board.meshes.find((t) => t.n === board.chosenMesh) : undefined
   let model: ChosenMeshState | null = null
-  if (entry?.mesh) {
+  const inGame = entry?.mesh
+  if (waiting && !(inGame?.take === waiting.n && inGame.sha === waiting.sha)) {
+    model = {
+      n: waiting.n,
+      here: true,
+      inGame: false,
+      fileExists: true,
+      changed: changedSince(waiting, mesh),
+      anotherPicture: another(waiting.picture.sha),
+      madeFrom: waiting.picture.take,
+    }
+  } else if (entry?.mesh) {
     const chosen = entry.mesh
     model = {
       n: chosen.take,
@@ -62,19 +76,6 @@ export function chosenState(
       changed: changedSince(chosen, mesh),
       anotherPicture: another(chosen.picture.sha),
       madeFrom: chosen.picture.take,
-    }
-  } else if (mesh.kind === 'humanoid' && board.chosenMesh !== undefined) {
-    const take = board.meshes.find((t) => t.n === board.chosenMesh)
-    if (take) {
-      model = {
-        n: take.n,
-        here: true,
-        inGame: false,
-        fileExists: true,
-        changed: changedSince(take, mesh),
-        anotherPicture: another(take.picture.sha),
-        madeFrom: take.picture.take,
-      }
     }
   }
   return {

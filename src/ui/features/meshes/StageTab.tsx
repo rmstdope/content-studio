@@ -7,7 +7,8 @@ import {
   type MeshTakeStage,
   type MeshTakeView,
 } from '../../../core/meshTakes'
-import { useMeshAction } from '../../api'
+import { useMeshAction, type MeshStep } from '../../api'
+import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { Confirm } from '../../components/Confirm'
 import { makeEstimate, meshNotice } from '../../meshesText'
 import { off } from '../../off'
@@ -54,6 +55,9 @@ export function StageTab({
   const chosenMesh = chosen.ok ? chosen.mesh : null
   const chosenN = (stage === 'picture' ? chosenPicture : chosenMesh)?.n ?? null
   const humanoid = view.kind === 'humanoid'
+  // The chosen take's place in the row. Another computer's take of the same number is not it.
+  const chosenHere = (stage === 'picture' ? chosenPicture : chosenMesh)?.here ?? false
+  const rowN = chosenHere ? chosenN : null
 
   const items: Item[] = [
     ...made.takes.map((take) => ({ n: take.n, take })),
@@ -75,7 +79,7 @@ export function StageTab({
   const action = useMeshAction(id)
   const marking = useMeshAction(id)
 
-  const current = items.find((item) => item.n === looked && item.n !== chosenN) ?? null
+  const current = items.find((item) => item.n === looked && item.n !== rowN) ?? null
   useEffect(() => {
     if (current === null && chosenN === null && numbers.length) setLooked(numbers[0]!)
   }, [current, chosenN, numbers.length])
@@ -101,6 +105,22 @@ export function StageTab({
   })
 
   const busy = action.isPending
+  const choosing = busy && action.variables?.do === 'choose'
+  const [refusal, setRefusal] = useState<string | null>(null)
+  /** A step whose refusal is said above the takes. */
+  const ask = (step: MeshStep) => {
+    setRefusal(null)
+    action.mutate(step, {
+      onSuccess: (result) => {
+        if (result.ok) return
+        setRefusal(
+          'message' in result
+            ? result.message
+            : result.problems.map((p) => `${p.file}: ${p.message}`).join(' '),
+        )
+      },
+    })
+  }
   const choose = (n: number) => {
     if (busy) return
     setFailure(null)
@@ -135,7 +155,7 @@ export function StageTab({
             setFailure({ n: was, message: 'message' in result ? result.message : '' })
             return
           }
-          setLooked(was)
+          setLooked(was === rowN ? was : null)
           setFocus({ on: 'take', n: was })
         },
       },
@@ -155,28 +175,30 @@ export function StageTab({
   }
 
   const drop = (n: number) => {
-    if (busy || !records || n === chosenN) return
+    if (busy || !records || n === rowN) return
     const index = numbers.indexOf(n)
     const next = numbers[index - 1] ?? numbers[index + 1] ?? null
-    action.mutate({ do: 'drop', stage, n })
+    ask({ do: 'drop', stage, n })
     setLooked(next)
     if (next !== null) setFocus({ on: 'take', n: next })
   }
 
   const shown = items.filter((item) => item.take).map((item) => item.n)
-  const look = (n: number) => setLooked(n === chosenN ? null : n)
+  const look = (n: number) => setLooked(n === rowN ? null : n)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (full || asking || event.defaultPrevented || typing(event.target)) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
-      const at = current?.n ?? chosenN
+      const at = current?.n ?? rowN
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
       if (key === 'ArrowLeft' || key === 'ArrowRight') {
         if (!numbers.length) return
         const index = at === null ? -1 : numbers.indexOf(at)
         const by = key === 'ArrowLeft' ? -1 : 1
-        const next = numbers[(index + by + numbers.length) % numbers.length]!
+        // With none of the row looked at, → starts at the first and ← at the newest.
+        const from = index < 0 && by < 0 ? numbers.length : index
+        const next = numbers[(from + by + numbers.length) % numbers.length]!
         look(next)
       } else if (key === 'f') {
         if (at === null || !shown.includes(at)) return
@@ -214,7 +236,7 @@ export function StageTab({
           )}
           onClick={() => choose(item.n)}
         >
-          {busy ? 'Choosing…' : 'Choose'} <kbd>C</kbd>
+          {choosing ? 'Choosing…' : 'Choose'} <kbd>C</kbd>
         </button>
       )}
     </span>
@@ -252,7 +274,7 @@ export function StageTab({
             className="btn"
             type="button"
             {...off(!view.ready && 'Something needed to make meshes is missing.')}
-            onClick={() => action.mutate({ do: 'retry', stage, n: failed.n })}
+            onClick={() => ask({ do: 'retry', stage, n: failed.n })}
           >
             Try again
           </button>
@@ -334,7 +356,7 @@ export function StageTab({
           <button
             className="mesh-shot"
             type="button"
-            {...off(!shown.includes(chosenN) && 'Its take is not on this computer.')}
+            {...off(!chosenHere && 'Its take is not on this computer.')}
             onClick={() => setFull({ n: chosenN, view: 0 })}
           >
             <img
@@ -391,7 +413,7 @@ export function StageTab({
     if (stage === 'picture' && chosenN !== null) {
       return (
         <div className="mesh-box mesh-hint muted">
-          {items.some((item) => item.n !== chosenN)
+          {items.some((item) => item.n !== rowN)
             ? 'Press another take to compare it with this one.'
             : 'Make takes to compare them here.'}
         </div>
@@ -429,6 +451,12 @@ export function StageTab({
           ✓ Take {said} is in the game.
         </p>
       )}
+      {refusal && (
+        <p className="adopt-error" role="alert">
+          {refusal}
+        </p>
+      )}
+      <ActionFailedLine of={[action]} />
       {failure && (
         <div className="mesh-notice mesh-notice-bad" role="alert">
           <strong>
@@ -445,10 +473,7 @@ export function StageTab({
       <div className="mesh-cols">
         <div className="mesh-main">
           {made.making && (
-            <MakingBand
-              making={made.making}
-              onCancel={(ns) => action.mutate({ do: 'cancel', stage, ns })}
-            />
+            <MakingBand making={made.making} onCancel={(ns) => ask({ do: 'cancel', stage, ns })} />
           )}
           {empty ? (
             <div className="panel mesh-empty">
@@ -480,7 +505,7 @@ export function StageTab({
                       data-take={item.n}
                       className={[
                         'mesh-thumb',
-                        item.n === chosenN ? 'mesh-thumb-chosen' : '',
+                        item.n === rowN ? 'mesh-thumb-chosen' : '',
                         item.n === current?.n ? 'mesh-thumb-looked' : '',
                       ]
                         .filter(Boolean)
@@ -499,7 +524,7 @@ export function StageTab({
                         />
                       )}
                       <span>Take {item.n}</span>
-                      {item.n === chosenN && (
+                      {item.n === rowN && (
                         <span className="chip chip-ok">
                           {chosenMesh?.inGame && stage === 'mesh' ? 'In the game' : 'Chosen'}
                         </span>
@@ -550,7 +575,7 @@ export function StageTab({
             more={items.length > 0}
             why={why}
             estimate={(count) => makeEstimate(stage, made.secondsPerTake, count)}
-            onMake={(count) => action.mutate({ do: 'make', stage, count })}
+            onMake={(count) => ask({ do: 'make', stage, count })}
           />
         </aside>
       </div>

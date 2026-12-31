@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { imageModel } from '../core/imageModels'
-import { meshName, type MeshEntry, type MeshLock, type MeshLockEntry } from '../core/meshes'
+import { meshName, type MeshEntry, type MeshLock } from '../core/meshes'
 import {
   meshFailure,
   meshPrompt,
@@ -177,7 +177,7 @@ export function createMeshTakes({
               entry.done.add(progress.step)
               entry.step = null
               // A skeleton is not timed: it has no page yet.
-              if (progress.step !== 'rig') {
+              if (progress.step !== 'rig' && !jobs.standIn) {
                 void recordTakeTime(projectFile, `mesh-${progress.step}`, progress.seconds)
               }
             }
@@ -338,7 +338,9 @@ export function createMeshTakes({
       chosen: lock
         ? { ok: true, ...chosenState(root, meshes, mesh, board, lock[id]) }
         : { ok: false, problems },
-      ready: await ready(projectFile),
+      // Not asked while takes are being made, which is when the page asks again each second: the
+      // answer starts programs.
+      ready: Boolean(picture.making || model.making) || (await ready(projectFile)),
       busy: Boolean(picture.making || model.making),
     }
   }
@@ -377,18 +379,24 @@ export function createMeshTakes({
         (n) => newEntry(stage, mesh, n, picture),
       )
       if (!Array.isArray(reserved)) return reserved
-      for (const entry of reserved) {
-        if (stage === 'mesh') {
-          // Copied now, so choosing another picture meanwhile does not change what it is made from.
-          const cutout = resolveInRoot(
-            root,
-            `${takeDir(id, stage, entry.n)}/${STEP_FILES.cutout.cutout}`,
-          )
-          await mkdir(dirname(cutout), { recursive: true })
-          await copyFile(resolveInRoot(root, chosenPictureFile(id)), cutout)
+      if (stage === 'mesh') {
+        try {
+          for (const entry of reserved) {
+            // Copied now, so choosing another picture meanwhile does not change what it is made from.
+            const cutout = resolveInRoot(
+              root,
+              `${takeDir(id, stage, entry.n)}/${STEP_FILES.cutout.cutout}`,
+            )
+            await mkdir(dirname(cutout), { recursive: true })
+            await copyFile(resolveInRoot(root, chosenPictureFile(id)), cutout)
+          }
+        } catch (error) {
+          // No job has begun: nothing may be left waiting for one.
+          for (const entry of reserved) engines[stage].discard(projectFile, id, entry.n)
+          throw error
         }
-        run(projectFile, root, entry)
       }
+      for (const entry of reserved) run(projectFile, root, entry)
       return { ok: true }
     },
 
@@ -431,7 +439,7 @@ export function createMeshTakes({
     ): Promise<MeshAnswer> {
       const at = await open(projectFile, id)
       if (!at?.ok) return at
-      const { root, meshes } = at
+      const { root, meshes, mesh } = at
       const problems: Problem[] = []
       const lock = await lockOf(root, meshes, problems)
       if (!lock) return refused(unread('The meshes lock could not be read.', problems))
@@ -448,7 +456,7 @@ export function createMeshTakes({
           if (index < 0) return
           kept =
             (chosen?.take === n && chosen.sha === takes[index]!.sha) ||
-            (stage === 'mesh' && board.chosenMesh === n)
+            (stage === 'mesh' && mesh.kind === 'humanoid' && board.chosenMesh === n)
           if (!kept) takes.splice(index, 1)
         },
       )
@@ -488,7 +496,7 @@ export function createMeshTakes({
     ): Promise<MeshAnswer> {
       const at = await open(projectFile, id)
       if (!at?.ok) return at
-      const { root, meshes } = at
+      const { root, meshes, mesh } = at
       const board = await readBoard(root, id)
       if ('ok' in board) return board
       const chosenAt = new Date(now()).toISOString()
@@ -522,7 +530,8 @@ export function createMeshTakes({
       if (take.sha === undefined) return refused('This take does not match its picture.')
       const bytes = await bytesOf(STEP_FILES.clean.clean!, take.sha)
       if (!bytes) return refused('Its file is not on this computer.')
-      if (take.kind === 'humanoid') {
+      // What the game says the mesh is now decides, not what it was when the take was made.
+      if (mesh.kind === 'humanoid') {
         const problems: Problem[] = []
         if (!(await lockOf(root, meshes, problems))) {
           return refused(unread('The meshes lock could not be read.', problems))
@@ -536,6 +545,15 @@ export function createMeshTakes({
         return changed && 'ok' in changed ? changed : { ok: true }
       }
       const sha = take.sha
+      if (board.chosenMesh !== undefined) {
+        const changed = await engines.mesh.changeBoard(
+          projectFile,
+          id,
+          access(root, id, stage),
+          ({ board }) => void delete board.chosenMesh,
+        )
+        if (changed && 'ok' in changed) return changed
+      }
       return writeMeshRecords({
         root,
         projectFile,
@@ -543,7 +561,7 @@ export function createMeshTakes({
         id,
         file: { path: gameFile(meshes, id), bytes },
         change: (was) => ({
-          manifest: { file: `${id}.glb`, kind: take.kind, height: take.height },
+          manifest: { file: `${id}.glb`, kind: mesh.kind, height: take.height },
           lock: {
             ...was.lock,
             mesh: {
@@ -571,12 +589,16 @@ export function createMeshTakes({
     ): Promise<MeshAnswer> {
       const at = await open(projectFile, id)
       if (!at?.ok) return at
-      const { root, meshes } = at
+      const { root, meshes, mesh } = at
       const problems: Problem[] = []
       const lock = await lockOf(root, meshes, problems)
       if (!lock) return refused(unread('The meshes lock could not be read.', problems))
       const entry = lock[id]
-      if (stage === 'mesh' && !entry?.mesh) {
+      const board = await readBoard(root, id)
+      if ('ok' in board) return board
+      // A humanoid's waiting choice is only on the board; what is in the game stays.
+      const waiting = mesh.kind === 'humanoid' && board.chosenMesh !== undefined
+      if (stage === 'mesh' && (waiting || !entry?.mesh)) {
         const changed = await engines.mesh.changeBoard(
           projectFile,
           id,
@@ -585,7 +607,6 @@ export function createMeshTakes({
         )
         return changed && 'ok' in changed ? changed : { ok: true }
       }
-      const kept = stage === 'picture' ? entry?.mesh && { mesh: entry.mesh } : entry?.picture
       return writeMeshRecords({
         root,
         projectFile,
@@ -599,7 +620,7 @@ export function createMeshTakes({
           stage === 'picture'
             ? {
                 manifest: was.manifest,
-                ...(kept && { lock: kept as MeshLockEntry }),
+                ...(was.lock?.mesh && { lock: { mesh: was.lock.mesh } }),
               }
             : { ...(was.lock?.picture && { lock: { picture: was.lock.picture } }) },
       })
@@ -658,16 +679,21 @@ export function createMeshTakes({
       const root = dirname(projectFile)
       const folders = await readdir(resolveInRoot(root, MESH_TAKES_DIR)).catch(() => [])
       for (const id of folders) {
-        const board = await readBoard(root, id)
-        if ('ok' in board) continue
         const dir = resolveInRoot(root, `${MESH_TAKES_DIR}/${id}`)
-        for (const name of await readdir(dir).catch(() => [])) {
+        // Listed first, then the board and the takes under way in one turn: a take that finishes
+        // meanwhile is in one of the two.
+        const names = await readdir(dir).catch(() => [])
+        const read = await engines.picture.read(projectFile, id, access(root, id, 'picture'), () =>
+          engines.mesh.entriesOf(projectFile, id).map((entry) => ({ ...entry })),
+        )
+        if ('ok' in read) continue
+        const { board } = read.board
+        for (const name of names) {
           const [, stage, n] = /^(picture|mesh)-(\d+)$/.exec(name) ?? []
           if (!stage) continue
-          const of = stage as MeshTakeStage
-          const takes: { n: number }[] = of === 'picture' ? board.pictures : board.meshes
-          if (takes.some((take) => take.n === Number(n))) continue
-          if (engines[of].entry(projectFile, id, Number(n))) continue
+          const takes: { n: number }[] = stage === 'picture' ? board.pictures : board.meshes
+          const held = stage === 'picture' ? read.entries : read.also
+          if ([...takes, ...held].some((take) => take.n === Number(n))) continue
           await rm(join(dir, name), { recursive: true, force: true })
         }
       }

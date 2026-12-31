@@ -110,7 +110,8 @@ describe('making takes', () => {
     await takes.cancel(file, 'oak-chest', { stage: 'picture', ns: [2, 3] })
     await takes.cancel(file, 'oak-chest', { stage: 'picture', ns: [1] })
     expect((await settled(takes, file)).picture.takes).toEqual([])
-    await Bun.sleep(5)
+    const folder = join(root, 'content-studio/cache/mesh-takes/oak-chest/picture-1')
+    while (existsSync(folder)) await Bun.sleep(2)
     expect(existsSync(join(root, 'content-studio/cache/mesh-takes/oak-chest/picture-1'))).toBe(
       false,
     )
@@ -295,5 +296,86 @@ describe('the sweep at start', () => {
     await takes.sweep(file)
     expect(existsSync(left)).toBe(false)
     expect(existsSync(join(root, 'content-studio/cache/mesh-takes/oak-chest/picture-1'))).toBe(true)
+  })
+})
+
+describe('when the game changes a mesh’s kind', () => {
+  const list = (root: string, entry: object) =>
+    writeFileSync(join(root, LIST), JSON.stringify([entry]))
+  const meshTake = async (takes: MeshTakes, file: string) => {
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+    return settled(takes, file)
+  }
+
+  it('puts a humanoid’s take in the game once it is a prop', async () => {
+    const { file, root } = repo()
+    list(root, { ...chest, kind: 'humanoid' })
+    const takes = service()
+    await withPicture(takes, file)
+    await meshTake(takes, file)
+    list(root, chest)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    expect(existsSync(join(root, GLB))).toBe(true)
+    expect(json(root, 'web/meshes/manifest.json')['oak-chest']).toMatchObject({ kind: 'prop' })
+  })
+
+  it('keeps what is in the game while a humanoid waits, and shows the take chosen since', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await withPicture(takes, file)
+    await meshTake(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    list(root, { ...chest, kind: 'humanoid' })
+    await meshTake(takes, file)
+    const glb = readFileSync(join(root, GLB))
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 2 })
+    let view = await settled(takes, file)
+    expect(view.chosen.ok && view.chosen.mesh).toMatchObject({ n: 2, inGame: false })
+    expect(readFileSync(join(root, GLB))).toEqual(glb)
+    await takes.unchoose(file, 'oak-chest', { stage: 'mesh' })
+    view = await settled(takes, file)
+    expect(view.chosen.ok && view.chosen.mesh).toMatchObject({ n: 1, inGame: true })
+    expect(existsSync(join(root, GLB))).toBe(true)
+  })
+
+  it('can drop the take a humanoid had chosen once it is a prop', async () => {
+    const { file, root } = repo()
+    list(root, { ...chest, kind: 'humanoid' })
+    const takes = service()
+    await withPicture(takes, file)
+    await meshTake(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    list(root, chest)
+    expect(await takes.drop(file, 'oak-chest', { stage: 'mesh', n: 1 })).toEqual({ ok: true })
+  })
+})
+
+describe('when something goes wrong', () => {
+  it('leaves nothing waiting when the picture cannot be copied for a mesh', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await withPicture(takes, file)
+    const folder = join(root, 'content-studio/cache/mesh-takes/oak-chest')
+    // A file where the take's folder must go.
+    writeFileSync(join(folder, 'mesh-1'), '')
+    await expect(takes.make(file, 'oak-chest', { stage: 'mesh', count: 2 })).rejects.toThrow()
+    expect((await takes.view(file, 'oak-chest'))!).toMatchObject({ busy: false })
+  })
+
+  it('does not ask what the computer has while takes are being made', async () => {
+    const { file } = repo()
+    let asked = 0
+    const held: MeshJobs = {
+      run: (_request, options) =>
+        new Promise((resolve) => {
+          options?.signal?.addEventListener('abort', () => resolve({ status: 'cancelled' }))
+        }),
+    }
+    const takes = createMeshTakes({ jobs: held, ready: async () => ++asked > 0 })
+    await takes.make(file, 'oak-chest', { stage: 'picture', count: 1 })
+    const before = asked
+    expect(await takes.view(file, 'oak-chest')).toMatchObject({ busy: true, ready: true })
+    expect(asked).toBe(before)
+    await takes.cancel(file, 'oak-chest', { stage: 'picture', ns: [1] })
   })
 })

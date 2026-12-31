@@ -58,7 +58,13 @@ export function MeshPage({ id, tab }: { id: string; tab?: MeshTakeStage }) {
 function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTakeStage }) {
   const { chosen } = view
   // The Mesh tab opens once there is a picture, or takes already made from one.
-  const meshOpen = !chosen.ok || chosen.picture !== null || view.mesh.takes.length > 0
+  const meshOpen =
+    !chosen.ok ||
+    chosen.picture !== null ||
+    chosen.mesh !== null ||
+    view.mesh.takes.length > 0 ||
+    view.mesh.making !== null ||
+    view.mesh.failed.length > 0
   const [opened] = useState<MeshTakeStage>(() => (meshOpen ? 'mesh' : 'picture'))
   const asked = tab ?? opened
   const stage = asked === 'mesh' && meshOpen ? 'mesh' : 'picture'

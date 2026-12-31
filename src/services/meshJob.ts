@@ -94,6 +94,8 @@ export type MeshResult =
 
 /** Makes the stages of meshes. Behind an interface, so tests use a fake. */
 export interface MeshJobs {
+  /** Its steps run no program, so how long they take says nothing about this computer. */
+  readonly standIn?: boolean
   /**
    * Makes a stage, after the jobs asked for before it, telling `onProgress` of each step.
    * Aborting `signal` ends the step running, or the wait, and answers `cancelled`; the folder is

@@ -275,6 +275,63 @@ describe('the Picture tab', () => {
 describe('the Mesh tab', () => {
   const picture = { n: 3, here: true }
 
+  it('stays open while a mesh is in the game or being made, with no picture chosen', async () => {
+    const inGame = shown(
+      page({ chosen: { ok: true, picture: null, mesh: { ...chosenMesh, here: false } } }),
+    )
+    await inGame.settle()
+    expect(inGame.text()).toContain('In the game · Take 1')
+    cleanups.splice(0).forEach((c) => c())
+    const making = shown(
+      page({
+        busy: true,
+        mesh: stage([], { making: { current: null, waiting: [1], secondsLeft: 240 } }),
+      }),
+    )
+    await making.settle()
+    expect(making.text()).toContain('Waiting for another take to finish')
+  })
+
+  it('does not take this computer’s take for another’s of the same number', async () => {
+    const view = shown(
+      page({
+        chosen: { ok: true, picture, mesh: { ...chosenMesh, here: false, madeFrom: 3 } },
+        mesh: stage([1, 2]),
+      }),
+    )
+    await view.settle()
+    expect(view.container.querySelector('.mesh-thumb-chosen')).toBeNull()
+    act(() => view.container.querySelector<HTMLElement>('[data-take="1"]')!.click())
+    expect(view.text()).toContain('Looking at · Take 1')
+    await view.press('Choose C')
+    expect(view.posts.at(-1)!.body).toEqual({ stage: 'mesh', n: 1 })
+  })
+
+  it('steps to the newest take with ← when the chosen one is not in the row', async () => {
+    const view = shown(
+      page({
+        chosen: { ok: true, picture, mesh: { ...chosenMesh, n: 9, here: false } },
+        mesh: stage([1, 2, 3]),
+      }),
+    )
+    await view.settle()
+    await view.key('ArrowLeft')
+    expect(view.text()).toContain('Looking at · Take 3')
+  })
+
+  it('says why Make was refused', async () => {
+    const view = shown(page({ chosen: { ok: true, picture, mesh: null } }))
+    await view.settle()
+    const read = globalThis.fetch
+    const message = 'No takes were made: permission denied'
+    globalThis.fetch = ((url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Promise.resolve(Response.json({ ok: false, message }, { status: 409 }))
+        : read(url, init)) as typeof fetch
+    await view.press('Make 1 take')
+    expect(view.text()).toContain('No takes were made: permission denied')
+  })
+
   it('shows four views of the take in the game and asks before un-choosing', async () => {
     const view = shown(
       page({
