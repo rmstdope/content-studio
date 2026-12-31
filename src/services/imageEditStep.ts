@@ -58,6 +58,7 @@ export async function editStep(
         height: window.height,
         seed: step.seed,
         model: step.model,
+        changing: true,
         editing: resolveInRoot(step.root, step.cropFile),
         ...(likeFile && { like: resolveInRoot(step.root, likeFile) }),
       },
@@ -67,6 +68,8 @@ export async function editStep(
       // thing to change is larger in its view. Written in its turn, so the edit takes its place
       // in line with no await of its own: a caller that asks in order (the fine-tunes) is made in order.
       async () => {
+        // What the computer installs before it can make anything is not part of a take's time.
+        await deps.generator.prepare?.(signal, true)
         await writeOrRefuse(step.root, step.cropFile, encodePng(cropPixels(source, window)))
         if (likeFile) await writeOrRefuse(step.root, likeFile, step.like!)
       },

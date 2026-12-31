@@ -37,6 +37,9 @@ export const CARD_OUT_OF_MEMORY =
 /** A take's line when the model failed for any other reason. */
 export const PC_TAKE_FAILED = `${IMAGE_MODELS.klein.name} could not make the image; the details are in the studio's log.`
 
+/** The same, where what failed is a patch or a fine-tune. */
+export const PC_CHANGE_FAILED = `${IMAGE_MODELS.klein.name} could not make the take; the details are in the studio's log.`
+
 /** The line above Make while the takes are not checked. */
 export const UNCHECKED_LINE =
   "Takes aren't checked for lettering, frames and missing things on this computer yet."

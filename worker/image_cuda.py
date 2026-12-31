@@ -13,9 +13,11 @@ diffusers, made the way mflux makes a klein take on a Mac (4 steps, guidance 1.0
 pictures at most 1024 x 1024 in area).
 
 One process makes one take and leaves the card. Its one argument is JSON: {"prompt", "width",
-"height", "seed", "out", "reference"?, "startFrom"?, "strength"?}. `reference` is a picture the
-take should look like; `startFrom` is a picture the take starts from, for its layout, `strength`
-saying how much of it stays (mflux's `--image-strength`). The PNG is written to `out`. The card
+"height", "seed", "out", "reference"?, "like"?, "startFrom"?, "strength"?}. `reference` is the
+picture to change (a patch or a fine-tune), or on a new take the one to look like; `like` is what
+a change should look like, given second, as mflux's `--image-paths` are. `startFrom` is a picture
+the take starts from, for its layout, `strength` saying how much of it stays (mflux's
+`--image-strength`). The PNG is written to `out`. The card
 with the most free memory is used, and never the processor in its place. Exit code 3 says the card
 ran out of memory; anything else that fails ends with its traceback.
 """
@@ -45,6 +47,9 @@ def load(device: str) -> Flux2KleinPipeline:
         pipe.enable_model_cpu_offload(gpu_id=card)
     else:
         pipe.to(device)
+    # diffusers refuses a reference picture narrower than 8:1 or under 64 pixels a side, which
+    # mflux takes: the window round a long, thin mark is such a picture.
+    pipe.image_processor.check_image_input = lambda image, *args, **kwargs: image
     return pipe
 
 
@@ -72,9 +77,12 @@ def make(pipe: Flux2KleinPipeline, request: dict) -> None:
     # On the processor, so a seed gives the same noise on any card.
     generator = torch.Generator("cpu").manual_seed(request["seed"])
     extra: dict = {}
-    if request.get("reference"):
-        with Image.open(request["reference"]) as source:
-            extra["image"] = [source.convert("RGB")]
+    pictures = [request[key] for key in ("reference", "like") if request.get(key)]
+    if pictures:
+        extra["image"] = []
+        for path in pictures:
+            with Image.open(path) as source:
+                extra["image"].append(source.convert("RGB"))
     if request.get("startFrom"):
         extra.update(layout_start(pipe, request, generator))
     picture = pipe(

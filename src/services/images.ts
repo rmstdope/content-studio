@@ -40,6 +40,8 @@ export interface ImageRequest {
   like?: string
   /** The path of a picture a new take starts from, for its layout (klein, Make, as-6qpr.3). */
   startFrom?: string
+  /** It changes a picture: a patch or a fine-tune, which is what a failure then calls it. */
+  changing?: true
 }
 
 /** One take as generated: a PNG, and the seed it was made from. */
@@ -71,9 +73,9 @@ export interface ImageGenerator {
   readonly startingSeconds?: Partial<Record<TimeKey, number>>
   /**
    * Installs what takes need, where the first one would otherwise do it: run in a take's turn,
-   * before it counts as being made (a Linux PC).
+   * before it counts as being made (a Linux PC). `changing` as in `ImageRequest`.
    */
-  prepare?(signal?: AbortSignal): Promise<void>
+  prepare?(signal?: AbortSignal, changing?: boolean): Promise<void>
   /** Whether a take can be made now: Apple silicon and mflux are there. */
   ready(): ImageReady | Promise<ImageReady>
   /** Whether this model's weights are on this computer. */

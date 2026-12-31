@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { CARD_OUT_OF_MEMORY, NO_CARD_WHY, NO_UV_WHY, PC_TAKE_FAILED } from '../core/pcImages'
+import {
+  CARD_OUT_OF_MEMORY,
+  NO_CARD_WHY,
+  NO_UV_WHY,
+  PC_CHANGE_FAILED,
+  PC_TAKE_FAILED,
+} from '../core/pcImages'
 import { tempDir } from '../../test/tempDirs'
 import { CardError, ImageToolError, type ImageRequest } from './images'
 import { createPcImageGenerator, pcCommand } from './pcImages'
@@ -75,6 +81,15 @@ describe('pcCommand', () => {
     })
   })
 
+  it('gives a change the picture to edit, and then the one to look like', () => {
+    expect(
+      pcCommand({ ...request, editing: '/r/a.png', like: '/r/b.png' }, '/t/o.png'),
+    ).toMatchObject({
+      reference: '/r/a.png',
+      like: '/r/b.png',
+    })
+  })
+
   it('starts a take from a picture for its layout, at the strength the trial found', () => {
     expect(pcCommand({ ...request, startFrom: '/r/a.png' }, '/t/o.png')).toMatchObject({
       startFrom: '/r/a.png',
@@ -117,6 +132,37 @@ describe('createPcImageGenerator generate', () => {
     )
     expect(error).toBeInstanceOf(ImageToolError)
     expect(error).toMatchObject({ message: PC_TAKE_FAILED, lastLine: 'ValueError: nope' })
+  })
+})
+
+describe('createPcImageGenerator with a change (a patch or a fine-tune)', () => {
+  const change = { ...request, editing: '/r/a.png', changing: true as const }
+
+  it('calls what it could not make a take', async () => {
+    const error = await createPcImageGenerator({
+      cards: async () => [card],
+      machine,
+      command: fake(`process.exit(1)`),
+      log: () => {},
+    })
+      .generate(change)
+      .catch((e: unknown) => e)
+    expect(PC_CHANGE_FAILED).toBe(
+      "FLUX.2 klein 4B could not make the take; the details are in the studio's log.",
+    )
+    expect(error).toMatchObject({ message: PC_CHANGE_FAILED })
+  })
+
+  it('says the same when the install fails', async () => {
+    const generator = createPcImageGenerator({
+      cards: async () => [card],
+      machine,
+      command: fake(writes),
+      prepareCommand: ['bun', '-e', 'process.exit(2)'],
+      log: () => {},
+    })
+    const error = await generator.prepare!(undefined, true).catch((e: unknown) => e)
+    expect(error).toMatchObject({ message: PC_CHANGE_FAILED })
   })
 })
 
