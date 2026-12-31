@@ -77,8 +77,11 @@ export interface SetupFacts {
   uv: boolean
   /** macOS on Apple silicon, which mlx-whisper needs. */
   appleSilicon: boolean
-  /** Set on a Linux PC only: the NVIDIA cards found, which its models run on. */
-  pc?: { cards: NvidiaCard[] }
+  /**
+   * Set on a Linux PC only: the NVIDIA cards found, which its models run on, and whether git is
+   * there, which fetches part of some models' software.
+   */
+  pc?: { cards: NvidiaCard[]; git: boolean }
   transcriber: 'mlx-whisper' | 'none'
   whisperModel: string
   /** The project's env file, where the API key is looked for. */
@@ -191,6 +194,7 @@ export interface SetupPart {
 export interface SetupCheck {
   id:
     | 'card'
+    | 'git'
     | 'ffmpeg'
     | 'whisper'
     | 'key'
@@ -238,7 +242,7 @@ export interface SetupCheck {
 export function setupChecks(facts: SetupFacts): SetupCheck[] {
   const { pc } = facts
   return [
-    ...(pc ? [card(facts, pc.cards)] : []),
+    ...(pc ? [card(facts, pc.cards), git(facts, pc.git)] : []),
     ffmpeg(facts),
     whisper(facts),
     key(facts),
@@ -260,7 +264,7 @@ export function setupChecks(facts: SetupFacts): SetupCheck[] {
 const FOUND_NOTE = 'Then press Check again. If it is still not found, start the studio again.'
 
 /** The one step that installs a tool on a Linux PC. */
-const installStep = (tool: 'ffmpeg' | 'uv') => ({
+const installStep = (tool: 'ffmpeg' | 'uv' | 'git') => ({
   list: [{ parts: ['Install it:'], commands: [installCommand(tool, 'linux')] }],
   note: FOUND_NOTE,
 })
@@ -435,6 +439,9 @@ function pcMusic(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
     const detail = 'uv is not on the PATH. It runs the music models and installs what they need.'
     return withPcMeter({ ...base, state: 'problem', detail, steps: installStep('uv') }, facts)
   }
+  if (!facts.pc?.git) {
+    return { ...base, state: 'off', label: 'Not set up', detail: 'Needs git, above.' }
+  }
   return withMeter({ ...base, ...pcAceStep(section) }, facts)
 }
 
@@ -515,6 +522,7 @@ function pcAceStep(
  */
 function pcEffectModels(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
   const effects = { ...facts.effects, computer: 'linux' as const }
+  if (facts.effects.uv && !facts.pc?.git) return pcEffectModelsWithoutGit(facts, cards)
   // Without uv neither model can run, card or not.
   if (cards.length || !facts.effects.uv) {
     return withMatcher(effectModelsRow(effects, EFFECT_FAMILY), facts)
@@ -537,6 +545,57 @@ function pcEffectModels(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
   const waiting =
     facts.effects.model === 'open-1' ? { state: 'off' as const, label: 'Not set up' } : {}
   return withMatcher({ ...check, ...waiting, detail: found ? `${found} ${waits}` : waits }, facts)
+}
+
+/**
+ * A Linux PC's sound-effect row while git is missing: Small SFX needs it, said instead of its
+ * download. Open 1.0 does not, so what the row says of it stays; grey when the project's model
+ * is Small SFX.
+ */
+function pcEffectModelsWithoutGit(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
+  const small = effectModel('small-sfx')
+  const open = effectModel('open-1')
+  const waits = `${small.name} needs git, above.`
+  const own = facts.effects.model === small.id
+  const grey = { state: 'off' as const, label: 'Not set up' }
+  const base = { id: 'effectModels' as const, title: 'Sound-effect models' }
+  if (!cards.length) {
+    const detail = `${waits} ${open.name} needs the NVIDIA card, above.`
+    return withMatcher({ ...base, ...grey, detail }, facts)
+  }
+  const check = effectModelsRow(
+    { ...facts.effects, computer: 'linux', model: open.id, ...(own && { standIn: true }) },
+    { models: [open] },
+  )
+  let detail = [check.detail, waits].filter(Boolean).join(' ')
+  if (check.state === 'ok') {
+    detail = own
+      ? `${waits} ${open.name} is in place: an effect's takes can use it meanwhile.`
+      : `${open.name} is in place. ${waits}`
+  }
+  return withMatcher({ ...check, ...(own && grey), detail }, facts)
+}
+
+/** A Linux PC's git: found, or how to install it; grey when nothing the project uses needs it. */
+function git(facts: SetupFacts, found: boolean): SetupCheck {
+  const base = { id: 'git' as const, title: 'git' }
+  if (found) return { ...base, state: 'ok', detail: 'Found: the models can fetch their software.' }
+  const steps = installStep('git')
+  const music = facts.music && musicModel(facts.music.model).family !== 'elevenlabs'
+  const sound = facts.effects.listed && facts.effects.model === 'small-sfx'
+  const aceStep = "ACE-Step's music"
+  const effects = `${effectModel('small-sfx').name}'s sound effects`
+  if (!music && !sound) {
+    const detail = `Optional: for ${effects}. Not found on the PATH.`
+    return { ...base, state: 'off', label: 'Not set up', detail, steps }
+  }
+  const needs =
+    music && sound
+      ? `${aceStep} and ${effects} need it to fetch part of their software.`
+      : music
+        ? `${aceStep} needs it to fetch part of its software.`
+        : `${effects} need it to fetch part of their software.`
+  return { ...base, state: 'problem', detail: `Not found on the PATH. ${needs}`, steps }
 }
 
 function ffmpeg(facts: SetupFacts): SetupCheck {

@@ -134,7 +134,7 @@ export async function checkSetup(
     uv: machine.which('uv'),
     appleSilicon: computerKind(machine.platform, machine.arch) === 'mac',
     ...(computerKind(machine.platform, machine.arch) === 'linux'
-      ? { pc: { cards: (await machine.cards?.()) ?? [] } }
+      ? { pc: { cards: (await machine.cards?.()) ?? [], git: machine.which('git') } }
       : {}),
     transcriber: narration.generate.transcriber,
     whisperModel: narration.generate.whisperModel,

@@ -1327,7 +1327,7 @@ describe('the music row of a Linux PC', () => {
   ): SetupFacts => ({
     ...ready,
     appleSilicon: false,
-    pc: { cards: [card] },
+    pc: { git: true, cards: [card] },
     music: { ...ready.music!, model, checkpoints: '~/c', pcMissing },
     ...over,
   })
@@ -1389,7 +1389,7 @@ describe('the music row of a Linux PC', () => {
   })
 
   it('waits for the card, and for uv', () => {
-    expect(row(facts('careful', none, { pc: { cards: [] } }))).toEqual({
+    expect(row(facts('careful', none, { pc: { git: true, cards: [] } }))).toEqual({
       id: 'music',
       title: 'Music generator (ACE-Step)',
       state: 'off',
@@ -1466,14 +1466,14 @@ describe('the music row of a Linux PC', () => {
 
   it('is why the card is needed, when the project’s music is made here', () => {
     const only = facts('careful', none, {
-      pc: { cards: [] },
+      pc: { git: true, cards: [] },
       images: null,
       transcriber: 'none',
       effects: effectFacts({}),
     })
     expect(byId(only).card!.detail).toBe('No NVIDIA card was found. Music needs one.')
     const all = facts('careful', none, {
-      pc: { cards: [] },
+      pc: { git: true, cards: [] },
       effects: effectFacts({ model: 'open-1' }),
     })
     expect(byId(all).card!.detail).toBe(
@@ -1481,7 +1481,7 @@ describe('the music row of a Linux PC', () => {
     )
     const cloud = {
       ...facts('eleven'),
-      pc: { cards: [] },
+      pc: { git: true, cards: [] },
       images: null,
       transcriber: 'none' as const,
     }
@@ -1489,10 +1489,166 @@ describe('the music row of a Linux PC', () => {
   })
 })
 
+describe('git on a Linux PC', () => {
+  const card = { name: 'GeForce RTX 5060 Ti', memoryMiB: 16311 }
+  const none = { balanced: [], careful: [] }
+  const music = { ...ready.music!, checkpoints: '~/c', pcMissing: none }
+  const pc: SetupFacts = {
+    ...ready,
+    appleSilicon: false,
+    pc: { git: false, cards: [card] },
+    music,
+  }
+  const found: SetupFacts = { ...pc, pc: { git: true, cards: [card] } }
+  const noCard: SetupFacts = { ...pc, pc: { git: false, cards: [] } }
+  const eleven = { ...music, model: 'eleven' as const }
+  const step = {
+    list: [{ parts: ['Install it:'], commands: ['sudo apt install git'] }],
+    note: 'Then press Check again. If it is still not found, start the studio again.',
+  }
+  const small = 'Stable Audio 3 Small SFX needs git, above.'
+  const open = effectFacts({ model: 'open-1' })
+  const sound = (facts: SetupFacts) => byId(facts).effectModels!
+
+  it('has a row of its own under the card, counted as one problem', () => {
+    const checks = setupChecks(pc)
+    expect(checks.slice(0, 3).map((c) => c.id)).toEqual(['card', 'git', 'ffmpeg'])
+    expect(checks[1]).toEqual({
+      id: 'git',
+      title: 'git',
+      state: 'problem',
+      detail:
+        "Not found on the PATH. ACE-Step's music and Stable Audio 3 Small SFX's sound effects need it to fetch part of their software.",
+      steps: step,
+    })
+    expect(checks.filter((c) => c.state === 'problem').map((c) => c.id)).toEqual(['git'])
+  })
+
+  it('names only what the project uses', () => {
+    expect(byId({ ...pc, music: eleven }).git!.detail).toBe(
+      "Not found on the PATH. Stable Audio 3 Small SFX's sound effects need it to fetch part of their software.",
+    )
+    expect(byId({ ...pc, music: null }).git!.detail).toContain('Small SFX')
+    expect(byId({ ...pc, effects: open }).git!.detail).toBe(
+      "Not found on the PATH. ACE-Step's music needs it to fetch part of its software.",
+    )
+  })
+
+  it('is optional while nothing the project uses needs it', () => {
+    for (const effects of [open, effectFacts({ listed: false })]) {
+      expect(byId({ ...pc, music: eleven, effects }).git).toEqual({
+        id: 'git',
+        title: 'git',
+        state: 'off',
+        label: 'Not set up',
+        detail: "Optional: for Stable Audio 3 Small SFX's sound effects. Not found on the PATH.",
+        steps: step,
+      })
+    }
+  })
+
+  it('stays, Ready, once git is found, and the other rows are as before', () => {
+    expect(byId(found).git).toEqual({
+      id: 'git',
+      title: 'git',
+      state: 'ok',
+      detail: 'Found: the models can fetch their software.',
+    })
+    expect(byId(found).music!.state).toBe('ok')
+    expect(sound(found).state).toBe('ok')
+  })
+
+  it('has no git row on a Mac', () => {
+    expect(byId(ready).git).toBeUndefined()
+  })
+
+  it('turns the music row grey, before any download', () => {
+    const missing = { balanced: ['vae'], careful: ['vae'] }
+    const row = byId({
+      ...pc,
+      music: { ...music, pcMissing: missing, meterMissing: true as const },
+    }).music
+    expect(row).toEqual({
+      id: 'music',
+      title: 'Music generator (ACE-Step)',
+      state: 'off',
+      label: 'Not set up',
+      detail: 'Needs git, above.',
+    })
+    expect(byId({ ...pc, music: eleven }).music!.detail).toContain('ElevenLabs')
+  })
+
+  it('turns the sound-effect row grey when Small SFX is the project’s', () => {
+    expect(sound(pc)).toEqual({
+      id: 'effectModels',
+      title: 'Sound-effect models',
+      state: 'off',
+      label: 'Not set up',
+      detail: `${small} Stable Audio Open 1.0 is in place: an effect's takes can use it meanwhile.`,
+    })
+    const absent = effectFacts({ small: { download: 'absent' } })
+    expect(sound({ ...pc, effects: absent })).toEqual(sound(pc))
+  })
+
+  it('keeps the sound-effect row Ready when Open 1.0 is the project’s and in place', () => {
+    expect(sound({ ...pc, effects: open })).toEqual({
+      id: 'effectModels',
+      title: 'Sound-effect models',
+      state: 'ok',
+      detail: `Stable Audio Open 1.0 is in place. ${small}`,
+    })
+  })
+
+  it('keeps what the row says of Open 1.0’s download and last take', () => {
+    const absent = { download: 'absent' as const }
+    const mine = sound({
+      ...pc,
+      effects: effectFacts({ model: 'open-1', open: absent, small: absent }),
+    })
+    expect(mine.state).toBe('problem')
+    expect(mine.detail).toBe(
+      `Sound effects can't be made: Stable Audio Open 1.0 is not on this computer. ${small}`,
+    )
+    expect(JSON.stringify(mine.steps)).toContain('stable-audio-open-1.0')
+    expect(JSON.stringify(mine.steps)).not.toContain('small-sfx')
+    const theirs = sound({ ...pc, effects: effectFacts({ open: absent }) })
+    expect(theirs).toMatchObject({ state: 'off', label: 'Not set up' })
+    expect(theirs.detail).toBe(
+      `Sound effects can't be made: Stable Audio Open 1.0 is not on this computer. ${small}`,
+    )
+    expect(theirs.steps).toEqual(mine.steps)
+    const failed = sound({
+      ...pc,
+      effects: effectFacts({ model: 'open-1', open: { failure: { error: 'x', effect: null } } }),
+    })
+    expect(failed).toMatchObject({ state: 'problem', detail: small })
+    expect(failed.failures).toHaveLength(1)
+  })
+
+  it('says the card first, and what each sound model lacks', () => {
+    expect(byId(noCard).music!.detail).toBe('Needs the NVIDIA card, above.')
+    expect(sound(noCard)).toEqual({
+      id: 'effectModels',
+      title: 'Sound-effect models',
+      state: 'off',
+      label: 'Not set up',
+      detail: `${small} Stable Audio Open 1.0 needs the NVIDIA card, above.`,
+    })
+    expect(byId(noCard).git!.state).toBe('problem')
+  })
+
+  it('leaves the rows to say uv is missing', () => {
+    const facts = { ...pc, uv: false, effects: effectFacts({ uv: false }) }
+    expect(byId(facts).music!.detail).toStartWith('uv is not on the PATH.')
+    expect(sound(facts).detail).toContain('uv, which runs')
+    expect(byId(facts).git!.state).toBe('problem')
+  })
+})
+
 describe('setupChecks on a Linux PC', () => {
   const card = { name: 'GeForce RTX 5060 Ti', memoryMiB: 16311 }
-  const pc: SetupFacts = { ...ready, appleSilicon: false, pc: { cards: [card, card] } }
-  const noCard: SetupFacts = { ...pc, pc: { cards: [] } }
+  const pc: SetupFacts = { ...ready, appleSilicon: false, pc: { git: true, cards: [card, card] } }
+  const noCard: SetupFacts = { ...pc, pc: { git: true, cards: [] } }
   const again = 'Then press Check again. If it is still not found, start the studio again.'
 
   it('puts the card first, with its name and memory, and calls nothing a problem', () => {
