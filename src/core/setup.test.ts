@@ -1410,6 +1410,18 @@ describe('the music row of a Linux PC', () => {
     })
   })
 
+  it('says both when the model and the measuring tools are missing', () => {
+    const missing = { balanced: [], careful: ['acestep-v15-xl-sft'] }
+    const music = { ...facts('careful', missing).music!, meterMissing: true as const }
+    const { detail, steps } = row(facts('careful', missing, { music }))
+    expect(detail).toStartWith("The project's music model, Careful, is not on this computer.")
+    expect(detail).toContain('The tools that measure takes against their brief')
+    expect(steps!.list.map((step) => step.parts[0])).toEqual([
+      'Download it, once (about 20 GB):',
+      expect.stringContaining('voice classifier'),
+    ])
+  })
+
   it('is why the card is needed, when the project’s music is made here', () => {
     const only = facts('careful', none, {
       pc: { cards: [] },

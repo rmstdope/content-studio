@@ -14,8 +14,8 @@ the most free memory, and never on the processor in its place.
 Speaks as music.py does, but an error names its type ("OutOfMemoryError: …"), and after one the
 worker says it is going and ends, which gives the card its memory back; the next request starts a
 new one. The language model is PyTorch's, and the models take turns on the card: a 16 GB card does
-not hold the XL diffusion model and the 4B language model at once. ACE-Step is the Mac's commit,
-and its own project file names the PyTorch it needs on Linux (2.10, CUDA 12.8), which has what an
+not hold the XL diffusion model and the 4B language model at once. ACE-Step is pinned to one commit (the
+Mac's worker follows its `main`), and its own project file names the PyTorch it needs on Linux (2.10, CUDA 12.8), which has what an
 RTX 50 card needs.
 """
 

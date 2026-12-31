@@ -59,7 +59,7 @@ export interface ModelAbout {
   cannotRun?: true
   /** It waits for the NVIDIA card, and none answers. */
   noCard?: true
-  /** A take's time as measured on this computer. */
+  /** A take's time on this computer. */
   time?: TakeTime
 }
 

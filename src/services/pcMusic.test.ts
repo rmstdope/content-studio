@@ -109,6 +109,23 @@ describe('ACE-Step on a Linux PC', () => {
     expect(await music.installed('careful')).toBe(false)
   })
 
+  it('does not count a folder an interrupted download left as whole', async () => {
+    const dir = checkpoints()
+    const music = createPcAceStep({ checkpoints: dir, cards: present, hasUv: () => true })
+    const turbo = join(dir, 'acestep-v15-turbo')
+    rmSync(join(turbo, 'model.safetensors'))
+    // The repository's small file beside the weights, which may arrive first.
+    writeFileSync(join(turbo, 'silence_latent.pt'), 'x')
+    expect(await music.installed('careful')).toBe(false)
+    writeFileSync(join(turbo, 'model.safetensors'), 'x')
+    const dit = join(dir, 'acestep-v15-xl-sft')
+    rmSync(join(dit, 'model.safetensors'))
+    writeFileSync(join(dit, 'model-00001-of-00004.safetensors'), 'x')
+    expect(await music.installed('careful')).toBe(false)
+    writeFileSync(join(dit, 'diffusion_pytorch_model.safetensors'), 'x')
+    expect(await music.installed('careful')).toBe(true)
+  })
+
   it('does not run the other models', async () => {
     const music = createPcAceStep({ checkpoints: checkpoints(), cards: present })
     expect(await music.about!('quick')).toEqual({ cannotRun: true })

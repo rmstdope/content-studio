@@ -1407,7 +1407,7 @@ in use (20 GB of it compressed), and Whisper ran 2.5 times slower. The setup che
 ACE-Step's environment and its model download, and, in its own optional row, Stable Audio's.
 
 **On a Linux PC with an NVIDIA card (as-qbbd.2).** A PC makes takes with Balanced and Careful
-(ACE-Step, at the commit the Mac has) and with Eleven Music; MLX does not run there, so the other
+(ACE-Step, pinned to one commit; the Mac's worker follows ACE-Step's `main`) and with Eleven Music; MLX does not run there, so the other
 models are left out of every menu (`core/pcMusic.ts`). The worker is `worker/music_cuda.py`, which
 is `music.py` with the device `cuda`, the language model on PyTorch, both models offloaded to the
 processor between their turns (16 GB of card memory), a load that fails raised as an error, on the

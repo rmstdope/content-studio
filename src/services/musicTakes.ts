@@ -147,7 +147,7 @@ export type ModelStateResult =
       line?: string
       /** The project's model when this computer can't run it, and `model` stands in for it. */
       standsFor?: MusicModelId
-      /** A take's time as measured on this computer, where it differs from the Mac's. */
+      /** A take's time on this computer, where it differs from the Mac's. */
       time?: TakeTime
     }
   | ProjectFailure
@@ -607,7 +607,8 @@ export function createMusicTakes({
       styleReadable: row.style?.readable !== false,
       id,
       music: project.music,
-      ...(await startingModel(project.music.model ?? DEFAULT_MUSIC_MODEL)),
+      /** The project's model; `startingModel` says what new takes are made with. */
+      projectModel: project.music.model ?? DEFAULT_MUSIC_MODEL,
       listId: found.list.id,
       title: row.title,
       /** Every track of the game's music, where a take may have moved to. */
@@ -787,8 +788,9 @@ export function createMusicTakes({
     })
     // A retry is made with the model the take was first asked with.
     const retried = 'retry' in request ? engine.entry(projectFile, id, request.retry) : undefined
+    const start = await startingModel(found.projectModel)
     const model =
-      retried?.model ?? ('retry' in request ? found.model : (request.model ?? found.model))
+      retried?.model ?? ('retry' in request ? start.model : (request.model ?? start.model))
     const like = 'retry' in request ? undefined : request.like
     const closeness = retried?.like?.closeness ?? like?.closeness
     if (closeness && likeStrength(model, closeness) === null) {
@@ -910,6 +912,7 @@ export function createMusicTakes({
       const found = await resolve(projectFile, id)
       if (!found || !('inputs' in found)) return found
       const { root, inputs, folder } = found
+      const start = await startingModel(found.projectModel)
       await assertReadable(resolveInRoot(root, found.board))
       const read = await engine.read(projectFile, id, accessOf(found))
       if ('ok' in read) return read
@@ -990,8 +993,8 @@ export function createMusicTakes({
       // model that is here says the rest (the machine and uv); with none, the project's model says
       // what is missing (its download, or for Eleven Music its key).
       const here =
-        models.find((m) => m.id === found.model && m.installed) ?? models.find((m) => m.installed)
-      let ready = await generator.ready(here?.id ?? found.model)
+        models.find((m) => m.id === start.model && m.installed) ?? models.find((m) => m.installed)
+      let ready = await generator.ready(here?.id ?? start.model)
       // A PC without its card: the red box stands only while no model can make takes.
       if (
         !ready.ok &&
@@ -999,8 +1002,8 @@ export function createMusicTakes({
         models.some((m) => m.installed && !m.noCard && !m.cannotRun)
       ) {
         ready = { ok: true }
-      } else if (!ready.ok && ready.why === 'absent' && !found.standsFor) {
-        const { name } = musicModel(found.model)
+      } else if (!ready.ok && ready.why === 'absent' && !start.standsFor) {
+        const { name } = musicModel(start.model)
         ready = {
           ...ready,
           message: `${name}, the project's music model, is not on this computer.`,
@@ -1010,8 +1013,8 @@ export function createMusicTakes({
         ok: true,
         kind: inputs.kind,
         generator: ready,
-        defaultModel: found.model,
-        ...(found.standsFor && { standsFor: found.standsFor }),
+        defaultModel: start.model,
+        ...(start.standsFor && { standsFor: start.standsFor }),
         models,
         ...(meterOff &&
           !meterOff.ok && { meter: { ok: false as const, message: meterOff.message } }),

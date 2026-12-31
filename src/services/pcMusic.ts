@@ -8,13 +8,19 @@ import { CardError, ImageToolError } from './images'
 import { createAceStepWorker, PC_MUSIC_WORKER, type MusicGenerator } from './music'
 import { createCardWatch, readCards, type ReadCards } from './nvidia'
 
-/** Whether a model's folder has all its weights: every shard its index names, or any weights file. */
+/**
+ * The names ACE-Step's repositories give a folder's weights when they are one file. Nothing else
+ * counts: an interrupted download leaves small files and lone shards behind.
+ */
+const WEIGHTS = ['model.safetensors', 'diffusion_pytorch_model.safetensors']
+
+/** Whether a model's folder has all its weights: every shard its index names, or the one file. */
 function whole(folder: string): boolean {
   if (!existsSync(folder)) return false
   try {
     const files = readdirSync(folder)
     const index = files.find((name) => name.endsWith('.safetensors.index.json'))
-    if (!index) return files.some((name) => /\.(safetensors|bin|pt)$/.test(name))
+    if (!index) return files.some((name) => WEIGHTS.includes(name))
     const listed = JSON.parse(readFileSync(join(folder, index), 'utf8')) as {
       weight_map: Record<string, string>
     }

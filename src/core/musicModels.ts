@@ -243,7 +243,7 @@ export interface TakeTime {
   perSecond: number
 }
 
-/** What this computer changes of a model in a menu: a card it waits for, and the time measured on it. */
+/** What this computer changes of a model in a menu: a card it waits for, and its own time. */
 export interface HereFacts {
   noCard?: boolean
   time?: TakeTime
@@ -313,7 +313,7 @@ const USUAL_TRACK: TrackLength = { kind: 'loop', seconds: 60 }
 
 /**
  * About how long a take of this track takes with the model, in seconds; `time` replaces the
- * model's own where another computer's was measured.
+ * model's own where another computer has a time of its own.
  */
 export function takeSeconds(
   id: MusicModelId,

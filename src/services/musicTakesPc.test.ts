@@ -15,7 +15,7 @@ const music = {
 }
 const tone = writeWav({
   format: { channels: 1, sampleRate: 1000, bitsPerSample: 16 },
-  data: new Uint8Array(new Int16Array(30_000).fill(1000).buffer),
+  data: new Uint8Array(new Int16Array(70_000).fill(1000).buffer),
 })
 
 /** The card as a test turns it off, and what each take throws. */
@@ -37,6 +37,7 @@ function setup({
 } = {}) {
   const requests: MusicRequest[] = []
   const runs = (id: MusicModelId) => ['balanced', 'careful', 'eleven'].includes(id)
+  const asked: MusicModelId[] = []
   const generator: MusicGenerator = {
     ready: (id) =>
       !runs(id)
@@ -47,12 +48,14 @@ function setup({
             ? { ok: false, why: 'absent', message: `${id} is not on this computer.`, fix: '' }
             : { ok: true },
     installed: (id) => runs(id) && !missing.includes(id),
-    about: (id) =>
+    about: (id) => (
+      asked.push(id),
       !runs(id)
         ? { cannotRun: true }
         : id === 'eleven'
           ? {}
-          : { ...(!pc.card && { noCard: true as const }), time: { seconds: 77, perSecond: 0 } },
+          : { ...(!pc.card && { noCard: true as const }), time: { seconds: 77, perSecond: 0 } }
+    ),
     async generate(request) {
       requests.push(request)
       await pc.gate
@@ -90,7 +93,7 @@ function setup({
     if (!view || !('making' in view)) throw new Error('no view')
     return view
   }
-  return { file, takes, requests, settled, viewOf }
+  return { file, takes, requests, settled, viewOf, asked }
 }
 
 /** A promise a test resolves when it is ready. */
@@ -205,7 +208,33 @@ describe('music takes on a Linux PC', () => {
     expect(await takes.batch(file, 'act1')).toMatchObject({ total: 8, stopped: 7, running: false })
   })
 
-  it('times a take as measured on the PC', async () => {
+  it('asks nothing of the card to stop or to drop', async () => {
+    const { file, takes, settled, asked } = setup()
+    await takes.make(file, 'hall', { count: 1 })
+    const [take] = (await settled('hall')).takes
+    asked.length = 0
+    await takes.stop(file, 'hall')
+    await takes.drop(file, 'hall', take!.file)
+    expect(asked).toEqual([])
+  })
+
+  it('makes a failed take again on the same model once the card is back', async () => {
+    const pc: Pc = { card: true, throws: lost() }
+    const { file, takes, requests, settled, viewOf } = setup({ pc })
+    await takes.make(file, 'hall', { count: 1 })
+    await settled('hall')
+    pc.card = false
+    expect((await viewOf('hall')).failed[0]).toMatchObject({ needsCard: true })
+    pc.card = true
+    pc.throws = undefined
+    expect((await viewOf('hall')).failed[0]).not.toHaveProperty('needsCard')
+    await takes.make(file, 'hall', { retry: 1 })
+    const view = await settled('hall')
+    expect(requests.map((r) => r.model)).toEqual(['careful', 'careful'])
+    expect(view.failed).toEqual([])
+  })
+
+  it('times a take with the PC’s times', async () => {
     const block = held()
     const { file, takes, viewOf } = setup({ pc: { card: true, gate: block.gate } })
     await takes.make(file, 'hall', { count: 1 })

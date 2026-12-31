@@ -58,7 +58,7 @@ export interface MusicModels {
   cannotRun?: MusicModelId[]
   /** Models that wait for a PC's NVIDIA card, which is not found. */
   noCard?: MusicModelId[]
-  /** A take's time as measured on this computer, where it differs from the Mac's. */
+  /** A take's time on this computer, where it differs from the Mac's. */
   times?: Partial<Record<MusicModelId, TakeTime>>
   /** The length in seconds of every loop track, as it is in force (the studio's changes included). */
   loops: number[]
