@@ -27,40 +27,112 @@ FRAME = 1.5
 # The room left around the furthest point of a pose.
 MARGIN = 1.04
 
-# The stress poses: bone, world axis and degrees.
+# The stress poses: name, and the bones turned as bone, world axis and degrees. The arm poses turn
+# nothing here: how the arms stand differs from mesh to mesh, so arm_aims says where they end.
 POSES = [
     ("rest", []),
-    ("arms up", [("LeftUpperArm", "Y", -80.0), ("RightUpperArm", "Y", 80.0)]),
-    ("arms down", [("LeftUpperArm", "Y", 40.0), ("RightUpperArm", "Y", -40.0)]),
-    ("arms forward", [("LeftUpperArm", "Z", -80.0), ("RightUpperArm", "Z", 80.0)]),
-    ("elbows", [("LeftLowerArm", "Z", -90.0), ("RightLowerArm", "Z", 90.0)]),
+    ("arms up", []),
+    ("arms down", []),
+    ("arms forward", []),
+    ("elbows", []),
     ("step", [("LeftUpperLeg", "X", 60.0), ("LeftLowerLeg", "X", -70.0), ("RightUpperLeg", "X", -30.0)]),
     ("crouch", [("LeftUpperLeg", "X", 80.0), ("RightUpperLeg", "X", 80.0),
                 ("LeftLowerLeg", "X", -100.0), ("RightLowerLeg", "X", -100.0)]),
     ("twist and bow", [("Spine", "X", 30.0), ("Chest", "Z", 40.0), ("Head", "Z", -40.0)]),
 ]
 
+SIDE_SIGNS = [("Left", 1.0), ("Right", -1.0)]
+# How far from straight out an arm raised or reaching forward ends, so the two do not meet.
+ARM_OUT = 10.0
+# How far out from hanging the arms are brought down to: closer and they would enter the body.
+ARM_DOWN = 20.0
+# How far the elbows bend: past a right angle, so that it shows from the front on hanging arms.
+ELBOW_BEND = 110.0
 
-def turn(skeleton: bpy.types.Object, bone_name: str, axis: str, degrees: float) -> None:
-    """Turns a bone about a world axis through its own head."""
+
+def arm_aims(pose: str, arms: dict) -> list[tuple[str, tuple[float, float, float]]]:
+    """Where a pose points the arm bones, as bone and world direction, turned in this order.
+
+    `arms` is how the arms stand at rest: for "Left" and "Right", the unit directions of the upper
+    arm and of the whole arm. The character faces -Y and its left is +X.
+    """
+    aims = []
+    out, level = math.sin(math.radians(ARM_OUT)), math.cos(math.radians(ARM_OUT))
+    for side, sign in SIDE_SIGNS:
+        upper, whole = arms[side]
+        straight = []
+        if pose == "arms up":
+            # By way of straight out, so that the arm is raised beside the body and not through it.
+            aims.append((side + "UpperArm", (sign, 0.0, 0.0)))
+            straight = [(sign * out, 0.0, level)]
+        elif pose == "arms down":
+            # An arm that already hangs is left as modelled: brought closer it enters the body.
+            if math.degrees(math.acos(max(-1.0, min(1.0, -whole[2])))) > ARM_DOWN:
+                down = math.radians(ARM_DOWN)
+                straight = [(sign * math.sin(down), 0.0, -math.cos(down))]
+        elif pose == "arms forward":
+            straight = [(sign * out, -level, 0.0)]
+        elif pose == "elbows":
+            aims.append((side + "LowerArm", bent_toward_front(upper, ELBOW_BEND)))
+        for way in straight:
+            aims += [(side + "UpperArm", way), (side + "LowerArm", way)]
+    return aims
+
+
+def bent_toward_front(upper: tuple, degrees: float) -> tuple[float, float, float]:
+    """The direction that many degrees from the upper arm's, turned toward the front."""
+    front = (0.0, -1.0, 0.0)
+    along = sum(a * b for a, b in zip(front, upper))
+    across = [f - along * u for f, u in zip(front, upper)]
+    length = math.hypot(*across)
+    if length < 1e-6:
+        # The arm points straight to the front or the back, so there is no forward to turn to.
+        across, length = [0.0, 0.0, 1.0], 1.0
+    angle = math.radians(degrees)
+    return tuple(math.cos(angle) * u + math.sin(angle) * a / length for u, a in zip(upper, across))
+
+
+def turn(skeleton: bpy.types.Object, bone_name: str, rotation: Matrix) -> None:
+    """Turns a bone by a rotation in the world, about its own head."""
     bone = skeleton.pose.bones[bone_name]
     pivot = skeleton.matrix_world @ bone.head
-    spin = (
-        Matrix.Translation(pivot)
-        @ Matrix.Rotation(math.radians(degrees), 4, axis)
-        @ Matrix.Translation(-pivot)
-    )
+    spin = Matrix.Translation(pivot) @ rotation @ Matrix.Translation(-pivot)
     bone.matrix = skeleton.matrix_world.inverted() @ spin @ skeleton.matrix_world @ bone.matrix
     bpy.context.view_layer.update()
 
 
-def strike(skeleton: bpy.types.Object, turns: list) -> None:
+def pointing(skeleton: bpy.types.Object, bone_name: str, end: str) -> Vector:
+    """The world direction from one joint to another, each the head of the bone named.
+
+    A GLB keeps no bone tails, so the importer's are not to be relied on.
+    """
+    bones = skeleton.pose.bones
+    head, tail = bones[bone_name].head, bones[end].head
+    return (skeleton.matrix_world @ tail - skeleton.matrix_world @ head).normalized()
+
+
+def rest_arms(skeleton: bpy.types.Object) -> dict:
+    """How the arms stand before any pose, as arm_aims takes them."""
+    return {
+        side: (
+            tuple(pointing(skeleton, side + "UpperArm", side + "LowerArm")),
+            tuple(pointing(skeleton, side + "UpperArm", side + "Hand")),
+        )
+        for side, _sign in SIDE_SIGNS
+    }
+
+
+def strike(skeleton: bpy.types.Object, name: str, turns: list, arms: dict) -> None:
     """Puts the skeleton in one pose."""
     for bone in skeleton.pose.bones:
         bone.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
     for bone_name, axis, degrees in turns:
-        turn(skeleton, bone_name, axis, degrees)
+        turn(skeleton, bone_name, Matrix.Rotation(math.radians(degrees), 4, axis))
+    for bone_name, way in arm_aims(name, arms):
+        end = bone_name.replace("LowerArm", "Hand").replace("UpperArm", "LowerArm")
+        swing = pointing(skeleton, bone_name, end).rotation_difference(Vector(way))
+        turn(skeleton, bone_name, swing.to_matrix().to_4x4())
 
 
 def posed_points(body: bpy.types.Object) -> list[Vector]:
@@ -96,8 +168,10 @@ def main() -> None:
     height = max(point.z for point in posed_points(body))
     centre = Vector((0.0, 0.0, height * 0.6))
     size = height * FRAME
-    for _name, turns in POSES:
-        strike(skeleton, turns)
+    # Taken while the skeleton still stands as it was imported.
+    arms = rest_arms(skeleton)
+    for name, turns in POSES:
+        strike(skeleton, name, turns, arms)
         points = posed_points(body)
         size = max([size] + [reach(points, centre, side) * MARGIN for side in SIDES])
 
@@ -105,7 +179,7 @@ def main() -> None:
     tiles = []
     for degrees in SIDES:
         for name, turns in POSES:
-            strike(skeleton, turns)
+            strike(skeleton, name, turns, arms)
             path = "%s.%s.%d.png" % (target, name.replace(" ", "_"), int(degrees))
             tiles.append(sheet.render_tile(camera, centre, degrees, path))
     sheet.save_sheet(tiles, len(POSES), target)

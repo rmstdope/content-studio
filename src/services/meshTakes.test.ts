@@ -1120,7 +1120,7 @@ describe('a humanoid’s poses', () => {
   it('come by themselves when its mesh is chosen, and put nothing in the game', async () => {
     const { root, file, takes } = await chosenGuard()
     expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses.png')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_2.png')
     expect(existsSync(join(root, GAME))).toBe(false)
   })
 
