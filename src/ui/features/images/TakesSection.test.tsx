@@ -1340,6 +1340,19 @@ describe('what can go wrong', () => {
     expect(valuesInEveryWindow(box, 'margin-bottom')).toEqual([`.image-make-wait: ${gap}`])
   })
 
+  it("keeps a failed read's box as far from the panels under it as the red box", async () => {
+    const s = await showRefusing(view({ takes: three }), unreadable, { reread: unreadable })
+    await act(async () => {
+      await s.client.refetchQueries({ queryKey: ['image-takes', 'inn'] })
+    })
+    await s.settle()
+    const under = s.container.querySelector('.read-failed')!.nextElementSibling!
+    expect(under.className).toBe('image-workbench')
+    expect(valuesInEveryWindow(under, 'margin-top')).toEqual([
+      '.read-failed + .image-workbench: 20px',
+    ])
+  })
+
   it('on a PC, keeps models it cannot run out of the menu', async () => {
     const models = view({}).models.map((m) =>
       m.id === 'klein' ? m : { ...m, cannotRun: true as const },
