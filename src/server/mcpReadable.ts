@@ -1,6 +1,6 @@
 /** The pages of the web UI an agent can read the state of. */
 export type ReadablePage =
-  'Setup' | 'Narration' | 'Music and Stingers' | 'Images' | 'Sound effects' | 'Scenes'
+  'Setup' | 'Narration' | 'Music and Stingers' | 'Images' | 'Meshes' | 'Sound effects' | 'Scenes'
 
 /** One thing an agent may read: a GET route of the studio's API. */
 export interface Readable {
@@ -121,6 +121,20 @@ export const READABLE: readonly Readable[] = [
   file('Images', '/api/images/:id/patches/:patch/takes/:n', 'a patch take'),
   file('Images', '/api/images/:id/patches/:patch/takes/:n/game', 'a patch take in the game'),
   file('Images', '/api/images/:id/fine-tunes/:n', 'a fine-tune take'),
+  state('Meshes', '/api/meshes', 'the meshes the game asks for, each with its status'),
+  state('Meshes', '/api/meshes/making', 'the takes being made and those that failed, by mesh'),
+  state(
+    'Meshes',
+    '/api/meshes/:id',
+    'a mesh: its words and settings, what is chosen, its takes, the progress of those being made, and a humanoid’s Poses',
+  ),
+  file('Meshes', '/api/meshes/:id/picture', 'the chosen picture'),
+  file(
+    'Meshes',
+    '/api/meshes/:id/takes/:stage/:n',
+    'a take: the picture (:stage picture), or the sheet of Views of a mesh (:stage mesh)',
+  ),
+  file('Meshes', '/api/meshes/:id/poses/:n', 'the sheet of Poses of a humanoid’s mesh take'),
   state('Sound effects', '/api/effects/making', 'the effects being made now'),
   state('Sound effects', '/api/effects/models', 'the sound effects model'),
   state('Sound effects', '/api/effects/batch', 'the making of the effects list'),
@@ -151,14 +165,10 @@ export const NOT_READABLE: readonly { path: string; reason: string }[] = [
     reason:
       'the count open pages poll to read again after an agent’s step; it shows nothing of the project',
   },
-  // Meshes are not offered through MCP yet: their own part of the family (as-hbbz.7) lists them.
-  { path: '/api/meshes', reason: 'meshes are not offered to agents yet' },
-  { path: '/api/meshes/making', reason: 'meshes are not offered to agents yet' },
-  { path: '/api/meshes/:id', reason: 'meshes are not offered to agents yet' },
-  { path: '/api/meshes/:id/picture', reason: 'meshes are not offered to agents yet' },
-  { path: '/api/meshes/:id/takes/:stage/:n', reason: 'meshes are not offered to agents yet' },
-  { path: '/api/meshes/:id/takes/mesh/:n/model', reason: 'a mesh file is for the page to draw' },
-  { path: '/api/meshes/:id/poses/:n', reason: 'meshes are not offered to agents yet' },
+  {
+    path: '/api/meshes/:id/takes/mesh/:n/model',
+    reason: 'a mesh file is for the page to turn; an agent looks at the take’s sheet of Views',
+  },
 ]
 
 const SEGMENT = /^[^/?#%\\\s\p{Cc}]+$/u

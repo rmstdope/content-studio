@@ -141,6 +141,7 @@ describe('the MCP endpoint', () => {
     const { read: pages, actions } = JSON.parse(result.content[0]!.text)
     expect(Object.keys(actions).sort()).toEqual([
       'Images',
+      'Meshes',
       'Music and Stingers',
       'Narration',
       'Scenes',
@@ -149,6 +150,7 @@ describe('the MCP endpoint', () => {
     ])
     expect(Object.keys(pages).sort()).toEqual([
       'Images',
+      'Meshes',
       'Music and Stingers',
       'Narration',
       'Scenes',
@@ -172,6 +174,7 @@ describe('the MCP endpoint', () => {
       '/api/setup',
       '/api/music/making',
       '/api/images/making',
+      '/api/meshes/making',
       '/api/effects/making',
       '/api/scene-loudness',
     ]) {

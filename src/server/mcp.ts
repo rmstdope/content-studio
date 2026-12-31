@@ -76,7 +76,7 @@ const TOOLS = [
   {
     name: 'studio_act',
     description:
-      'Does a step of a page of the web UI (Setup, Narration, Images, Music and Stingers, Sound effects and Scenes so far), through the same route the page uses, so every check holds: the body is the one the page sends (a spending step carries the amount confirmed, as its body says: confirmedCost / confirmedCredits from its plan, or spendUpTo / creditsUpTo). A step marked `confirm` in studio_pages needs `confirmed: true` (one marked "only for …" just then), set only once the user has agreed to what it says.',
+      'Does a step of a page of the web UI (Setup, Narration, Images, Meshes, Music and Stingers, Sound effects and Scenes), through the same route the page uses, so every check holds: the body is the one the page sends (a spending step carries the amount confirmed, as its body says: confirmedCost / confirmedCredits from its plan, or spendUpTo / creditsUpTo). A step marked `confirm` in studio_pages needs `confirmed: true` (one marked "only for …" just then), set only once the user has agreed to what it says.',
     inputSchema: {
       type: 'object',
       properties: {

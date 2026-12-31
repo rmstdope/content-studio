@@ -10,6 +10,12 @@ describe('what an agent may read', () => {
     expect(matchReadable('/api/effects/door/takes/x.wav')?.page).toBe('Sound effects')
     // A picture, so studio_fetch hands it over.
     expect(matchReadable('/api/images/castle/fine-tunes/base')?.kind).toBe('file')
+    expect(matchReadable('/api/meshes/making')?.about).toContain('being made')
+    expect(matchReadable('/api/meshes/oak-chest')?.kind).toBe('state')
+    expect(matchReadable('/api/meshes/oak-chest/takes/mesh/1')?.kind).toBe('file')
+    expect(matchReadable('/api/meshes/oak-chest/poses/1')?.page).toBe('Meshes')
+    // The mesh file itself is neither a picture nor a sound.
+    expect(matchReadable('/api/meshes/oak-chest/takes/mesh/1/model')).toBeNull()
   })
 
   it('refuses what is not listed, however it is written', () => {
@@ -34,6 +40,7 @@ describe('what an agent may read', () => {
   it('names every page', () => {
     expect([...new Set(READABLE.map((r) => r.page))].sort()).toEqual([
       'Images',
+      'Meshes',
       'Music and Stingers',
       'Narration',
       'Scenes',

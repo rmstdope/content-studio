@@ -179,15 +179,23 @@ export const MakeMeshTakesBody = z
   .refine(({ stage, count, adjust }) => !adjust || (stage === 'mesh' && count === 1), {
     error: 'only one mesh take is adjusted at a time',
   })
+  .meta({
+    description: `count is at most ${TAKE_COUNTS.picture.most} pictures or ${TAKE_COUNTS.mesh.most} meshes. like (More like this) or change (Change part of it), never both, makes a picture from a picture take; area is the part to change, as fractions of the picture. adjust makes one mesh take, with count 1, from another's shape`,
+  })
 
 /** What a request for takes asks. */
 export type MakeMeshTakes = z.output<typeof MakeMeshTakesBody>
 
 /** The body that saves a mesh's words, or keeps them over the game's new ones. */
-export const MeshWordsBody = z.union([
-  z.object({ words: z.string().max(4000) }).strict(),
-  z.object({ keep: z.literal(true) }).strict(),
-])
+export const MeshWordsBody = z
+  .union([
+    z.object({ words: z.string().max(4000) }).strict(),
+    z.object({ keep: z.literal(true) }).strict(),
+  ])
+  .meta({
+    description:
+      'Empty words go back to the game’s; keep keeps yours over words the game has changed',
+  })
 
 /** The body that saves how new shapes of a mesh are made. */
 export const MeshSettingsBody = z
@@ -197,6 +205,7 @@ export const MeshSettingsBody = z
     colour: z.enum(MESH_COLOURS),
   })
   .strict()
+  .meta({ description: 'height is in metres; null follows the game’s' })
 
 /** The body that names one take: choose, drop, seen, try again. */
 export const MeshTakeBody = z.object(takeRef).strict()

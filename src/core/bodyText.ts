@@ -114,7 +114,7 @@ export function bodyShape(schema: z.ZodType): string {
   return branches(node)
     .map((branch) => {
       const names = Object.keys(branch.properties ?? {}).map((name) => marked(branch, name))
-      return `{ ${names.join(', ')} }`
+      return names.length ? `{ ${names.join(', ')} }` : '{}'
     })
     .join(' or ')
 }
@@ -134,7 +134,7 @@ export function bodyAllowed(schema: z.ZodType): string {
   }
   const line = [...fields].map(([name, words]) => `${name} is ${[...words].join(' or ')}`)
   const about = node.description ? ` ${node.description}` : ''
-  return `Allowed: ${line.join('; ')}.${about}`
+  return `Allowed: ${line.join('; ') || 'an empty object'}.${about}`
 }
 
 /** A body as the list of an agent's actions describes it: its shape, then what it takes. */

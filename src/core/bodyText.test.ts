@@ -90,6 +90,10 @@ describe('what a body takes', () => {
     expect(bodyAllowed(body)).toBe('Allowed: n is a number; a is text; b is text. One at a time.')
   })
 
+  it('says a body with no fields is an empty object', () => {
+    expect(bodyText(z.object({}).strict())).toBe('{}. Allowed: an empty object.')
+  })
+
   it('puts the shape and what it takes together', () => {
     expect(bodyText(z.object({ x: z.string() }))).toBe('{ x }. Allowed: x is text.')
   })
