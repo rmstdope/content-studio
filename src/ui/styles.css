@@ -5708,9 +5708,11 @@ button.cue-chip[aria-expanded='true'] {
 }
 
 /* An image tab's message boxes are not in the page column, so they take the column's gap themselves:
-   the red box on Make and Fine-tune, and the box over Make's frame for takes not read again. */
+   the red box on Make and Fine-tune, and the box for takes not read again, over Make's frame and on
+   Fine-tune. */
 .image-make-wait,
-.fine-tune > .errbox {
+.fine-tune > .errbox,
+.fine-tune > .read-failed {
   margin-bottom: 20px;
 }
 

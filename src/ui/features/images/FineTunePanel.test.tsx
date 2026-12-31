@@ -2377,6 +2377,19 @@ describe('FineTunePanel on a PC with no uv', () => {
     ).toEqual(['klein'])
   })
 
+  it("keeps a failed read's box as far from what is under it as the red box", async () => {
+    let gone = false
+    const { host, client } = await render(() => {
+      if (gone) throw new Error('the server went away')
+      return view({})
+    })
+    gone = true
+    await act(async () => client.invalidateQueries())
+    await settle()
+    const box = host.querySelector('.fine-tune > .read-failed')!
+    expect(valuesInEveryWindow(box, 'margin-bottom')).toEqual(['.fine-tune > .read-failed: 20px'])
+  })
+
   it('keeps the red box as far from what is under it as the Make tab does', async () => {
     const { host } = await render(() =>
       view({ maker: { ok: false, message, box: { heading, why } } }),
