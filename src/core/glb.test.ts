@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'bun:test'
+import { parseGlb } from './glb'
+
+/** A GLB of the given JSON and binary chunk. */
+function glb(json: unknown, binary: Uint8Array): Uint8Array {
+  const text = new TextEncoder().encode(JSON.stringify(json))
+  const jsonLength = Math.ceil(text.length / 4) * 4
+  const binLength = Math.ceil(binary.length / 4) * 4
+  const out = new Uint8Array(12 + 8 + jsonLength + 8 + binLength)
+  const view = new DataView(out.buffer)
+  view.setUint32(0, 0x46546c67, true)
+  view.setUint32(4, 2, true)
+  view.setUint32(8, out.length, true)
+  view.setUint32(12, jsonLength, true)
+  view.setUint32(16, 0x4e4f534a, true)
+  out.fill(0x20, 20, 20 + jsonLength)
+  out.set(text, 20)
+  view.setUint32(20 + jsonLength, binLength, true)
+  view.setUint32(24 + jsonLength, 0x004e4942, true)
+  out.set(binary, 28 + jsonLength)
+  return out
+}
+
+const bytesOf = (...arrays: ArrayBufferView[]) => {
+  const parts = arrays.map((a) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength))
+  const out = new Uint8Array(parts.reduce((n, p) => n + Math.ceil(p.length / 4) * 4, 0))
+  const views: { buffer: number; byteOffset: number; byteLength: number }[] = []
+  let at = 0
+  for (const part of parts) {
+    out.set(part, at)
+    views.push({ buffer: 0, byteOffset: at, byteLength: part.length })
+    at += Math.ceil(part.length / 4) * 4
+  }
+  return { out, views }
+}
+
+/** One textured triangle. */
+function triangle(node: object = {}) {
+  const { out, views } = bytesOf(
+    new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+    new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    new Float32Array([0, 1, 1, 1, 0, 0]),
+    new Uint16Array([0, 1, 2]),
+    Uint8Array.of(1, 2, 3, 4),
+  )
+  const json = {
+    asset: { version: '2.0' },
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0, ...node }],
+    meshes: [
+      {
+        primitives: [
+          { attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 }, indices: 3, material: 0 },
+        ],
+      },
+    ],
+    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+    textures: [{ source: 0 }],
+    images: [{ bufferView: 4, mimeType: 'image/png' }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 2, componentType: 5126, count: 3, type: 'VEC2' },
+      { bufferView: 3, componentType: 5123, count: 3, type: 'SCALAR' },
+    ],
+    bufferViews: views,
+  }
+  return { json, out }
+}
+
+describe('a mesh file', () => {
+  it('gives its corners, triangles and picture', () => {
+    const { json, out } = triangle()
+    const mesh = parseGlb(glb(json, out))
+    expect([...mesh.positions]).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 0])
+    expect([...mesh.normals]).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1])
+    expect([...mesh.uvs]).toEqual([0, 1, 1, 1, 0, 0])
+    expect([...mesh.indices]).toEqual([0, 1, 2])
+    expect(mesh.texture).toEqual({ mime: 'image/png', bytes: Uint8Array.of(1, 2, 3, 4) })
+    expect(mesh.colour).toEqual([1, 1, 1])
+    expect(mesh.min).toEqual([0, 0, 0])
+    expect(mesh.max).toEqual([1, 1, 0])
+  })
+
+  it('stands where its node puts it', () => {
+    const { json, out } = triangle({ translation: [1, 2, 3], scale: [2, 2, 2] })
+    const mesh = parseGlb(glb(json, out))
+    expect(mesh.min).toEqual([1, 2, 3])
+    expect(mesh.max).toEqual([3, 4, 3])
+  })
+
+  it('is grey where it has no picture', () => {
+    const { json, out } = triangle()
+    const plain = {
+      ...json,
+      materials: [{ pbrMetallicRoughness: { baseColorFactor: [0.5, 0.5, 0.5, 1] } }],
+    }
+    const mesh = parseGlb(glb(plain, out))
+    expect(mesh.texture).toBeNull()
+    expect(mesh.colour).toEqual([0.5, 0.5, 0.5])
+  })
+
+  it('is refused when it cannot be read', () => {
+    const { json, out } = triangle()
+    expect(() => parseGlb(new TextEncoder().encode('clean'))).toThrow()
+    expect(() => parseGlb(glb(json, out).slice(0, 200))).toThrow()
+    expect(() => parseGlb(glb({ ...json, meshes: [] }, out))).toThrow()
+  })
+})
