@@ -41,9 +41,11 @@ describe('turning a mesh', () => {
 
   it('looks from the sides the stills were rendered from', () => {
     const front = turnCamera(atView(0))
-    expect(front.toCamera.map(Math.round)).toEqual([0, 0, 1])
-    expect(front.right.map(Math.round)).toEqual([1, 0, 0])
-    expect(front.up.map(Math.round)).toEqual([0, 1, 0])
+    // Rounded, with no -0.
+    const whole = (value: number) => Math.round(value) + 0
+    expect(front.toCamera.map(whole)).toEqual([0, 0, 1])
+    expect(front.right.map(whole)).toEqual([1, 0, 0])
+    expect(front.up.map(whole)).toEqual([0, 1, 0])
     const left = turnCamera(atView(1))
     expect(left.toCamera[0]).toBeCloseTo(1)
     expect(left.right[2]).toBeCloseTo(-1)
