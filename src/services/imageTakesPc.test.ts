@@ -218,6 +218,15 @@ describe('the check of takes on a Linux PC', () => {
     expect(look.asked).toBe(1)
   })
 
+  it('does not send anyone to Setup for the checking model while no card is found', async () => {
+    const { look, checker } = looking()
+    const studio = setup('klein', undefined, checker)
+    look.missing = 'model'
+    expect((await studio.view()).checker).toMatchObject({ ok: false })
+    studio.pc.there = false
+    expect((await studio.view()).checker).toBeUndefined()
+  })
+
   it('lets a take wait while no card is found, and checks it once one is', async () => {
     const { studio, look, check, becomes } = await oneUnchecked()
     studio.pc.there = false

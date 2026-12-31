@@ -1,4 +1,5 @@
 import type { MusicModelId } from './musicModels'
+import { METER_DOWNLOAD } from './musicMeasure'
 import { imageModel } from './imageModels'
 import { describe, expect, it } from 'bun:test'
 import {
@@ -1411,6 +1412,31 @@ describe('the music row of a Linux PC', () => {
       state: 'problem',
       detail: 'The tools that measure takes against their brief are not on this computer.',
     })
+  })
+
+  it('shows the download of the measuring tools with no card: they run without one', () => {
+    const music = { ...facts('careful').music!, meterMissing: true as const }
+    const waiting = row(facts('careful', none, { pc: { cards: [] }, music }))
+    expect(waiting).toMatchObject({
+      state: 'problem',
+      detail:
+        'Needs the NVIDIA card, above. The tools that measure takes against their brief are not on this computer.',
+    })
+    expect(waiting.steps!.list.map((step) => step.commands)).toEqual([[METER_DOWNLOAD]])
+    const noUv = row(facts('careful', none, { pc: { cards: [] }, music, uv: false }))
+    expect(noUv.steps!.list.map((step) => step.commands)).toEqual([
+      ['curl -LsSf https://astral.sh/uv/install.sh | sh'],
+      [METER_DOWNLOAD],
+    ])
+  })
+
+  it('shows it for a project whose music is Eleven Music too, card or not', () => {
+    const music = { ...facts('eleven').music!, meterMissing: true as const }
+    for (const cards of [[], [card]]) {
+      const cloud = row(facts('eleven', none, { pc: { cards }, music }))
+      expect(cloud.state).toBe('problem')
+      expect(cloud.steps!.list.map((step) => step.commands)).toEqual([[METER_DOWNLOAD]])
+    }
   })
 
   it('says both when the model and the measuring tools are missing', () => {

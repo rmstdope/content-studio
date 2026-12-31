@@ -426,11 +426,11 @@ function pcKlein(images: NonNullable<SetupFacts['images']>): SetupCheck {
 /** The music row of a Linux PC: the card, then uv, then ACE-Step's two models it runs. */
 function pcMusic(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
   const { music: section } = facts
-  if (!section || musicModel(section.model).family === 'elevenlabs') return music(facts)
-  const base = { id: 'music' as const, title: MUSIC_TITLE }
-  if (!cards.length) {
-    return { ...base, state: 'off', label: 'Not set up', detail: 'Needs the NVIDIA card, above.' }
+  if (!section || musicModel(section.model).family === 'elevenlabs') {
+    return withMeter(music(facts), facts)
   }
+  const base = { id: 'music' as const, title: MUSIC_TITLE }
+  if (!cards.length) return pcMusicWaiting(facts)
   if (!facts.uv) {
     return {
       ...base,
@@ -440,6 +440,28 @@ function pcMusic(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
     }
   }
   return withMeter({ ...base, ...pcAceStep(section) }, facts)
+}
+
+/**
+ * The music row of a Linux PC with no card: ACE-Step waits for one. The tools that measure takes
+ * run without it, so their download is still shown.
+ */
+function pcMusicWaiting(facts: SetupFacts): SetupCheck {
+  const waiting: SetupCheck = {
+    id: 'music',
+    title: MUSIC_TITLE,
+    state: 'off',
+    label: 'Not set up',
+    detail: 'Needs the NVIDIA card, above.',
+  }
+  if (facts.music?.meterMissing !== true) return waiting
+  const { label: _, ...row } = waiting
+  // Nothing else on this row installs uv, which the tools and their download need.
+  const uv = facts.uv ? undefined : installStep('uv')
+  return withMeter(
+    { ...row, state: 'problem', ...(uv && { steps: { ...uv, note: FOUND_NOTE } }) },
+    facts,
+  )
 }
 
 /** What a PC's ACE-Step row says of the models it has and lacks. */
