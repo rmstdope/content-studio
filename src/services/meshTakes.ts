@@ -23,7 +23,14 @@ import { CACHE_DIR, MESH_PICTURES_DIR, type MeshesConfig, type Problem } from '.
 import type { TimeKey } from '../core/takeTimes'
 import { assertFolderReadable, unread, writeOrRefuse } from './files'
 import { STAGE_STEPS, STEP_FILES, type MeshJobs, type MeshRequest, type MeshStep } from './meshJob'
-import { boardFile, chosenState, gameFile, readMeshBoard as readBoard } from './meshBoards'
+import {
+  boardFile,
+  chosenState,
+  gameFile,
+  isInGame,
+  readMeshBoard as readBoard,
+  waitingChoice,
+} from './meshBoards'
 import { readMeshList, readMeshRecords, writeMeshRecords } from './meshRecords'
 import type { CommitResult } from './musicClips'
 import { createSerial } from './serial'
@@ -391,8 +398,12 @@ export function createMeshTakes({
             await copyFile(resolveInRoot(root, chosenPictureFile(id)), cutout)
           }
         } catch (error) {
-          // No job has begun: nothing may be left waiting for one.
-          for (const entry of reserved) engines[stage].discard(projectFile, id, entry.n)
+          // No job has begun: nothing may be left waiting for one, or on disk.
+          for (const entry of reserved) {
+            engines[stage].discard(projectFile, id, entry.n)
+            const folder = resolveInRoot(root, takeDir(id, stage, entry.n))
+            await rm(folder, { recursive: true, force: true }).catch(() => {})
+          }
           throw error
         }
       }
@@ -456,8 +467,10 @@ export function createMeshTakes({
           if (index < 0) return
           kept =
             (chosen?.take === n && chosen.sha === takes[index]!.sha) ||
-            (stage === 'mesh' && mesh.kind === 'humanoid' && board.chosenMesh === n)
-          if (!kept) takes.splice(index, 1)
+            (stage === 'mesh' && waitingChoice(mesh, board, lock[id])?.n === n)
+          if (kept) return
+          takes.splice(index, 1)
+          if (stage === 'mesh' && board.chosenMesh === n) delete board.chosenMesh
         },
       )
       if (changed && 'ok' in changed) return changed
@@ -530,12 +543,16 @@ export function createMeshTakes({
       if (take.sha === undefined) return refused('This take does not match its picture.')
       const bytes = await bytesOf(STEP_FILES.clean.clean!, take.sha)
       if (!bytes) return refused('Its file is not on this computer.')
-      // What the game says the mesh is now decides, not what it was when the take was made.
+      // What the game says the mesh is now decides, not what it was when the take was made. A
+      // humanoid's take already in the game falls through, which puts a missing file back.
+      let inGame = false
       if (mesh.kind === 'humanoid') {
         const problems: Problem[] = []
-        if (!(await lockOf(root, meshes, problems))) {
-          return refused(unread('The meshes lock could not be read.', problems))
-        }
+        const lock = await lockOf(root, meshes, problems)
+        if (!lock) return refused(unread('The meshes lock could not be read.', problems))
+        inGame = isInGame(take, lock[id])
+      }
+      if (mesh.kind === 'humanoid' && !inGame) {
         const changed = await engines.mesh.changeBoard(
           projectFile,
           id,
@@ -597,7 +614,7 @@ export function createMeshTakes({
       const board = await readBoard(root, id)
       if ('ok' in board) return board
       // A humanoid's waiting choice is only on the board; what is in the game stays.
-      const waiting = mesh.kind === 'humanoid' && board.chosenMesh !== undefined
+      const waiting = waitingChoice(mesh, board, entry) !== undefined
       if (stage === 'mesh' && (waiting || !entry?.mesh)) {
         const changed = await engines.mesh.changeBoard(
           projectFile,
@@ -606,6 +623,15 @@ export function createMeshTakes({
           ({ board }) => void delete board.chosenMesh,
         )
         return changed && 'ok' in changed ? changed : { ok: true }
+      }
+      if (stage === 'mesh' && board.chosenMesh !== undefined) {
+        const changed = await engines.mesh.changeBoard(
+          projectFile,
+          id,
+          access(root, id, stage),
+          ({ board }) => void delete board.chosenMesh,
+        )
+        if (changed && 'ok' in changed) return changed
       }
       return writeMeshRecords({
         root,

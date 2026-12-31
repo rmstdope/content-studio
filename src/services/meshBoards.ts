@@ -31,6 +31,20 @@ export async function readMeshBoard(root: string, id: string): Promise<MeshBoard
   return board === 'invalid' ? { ok: false, file: path, problems } : board
 }
 
+/** Whether a take is the one the lock says is in the game. */
+export const isInGame = (take: { n: number; sha?: string }, entry: MeshLockEntry | undefined) =>
+  entry?.mesh?.take === take.n && entry.mesh.sha === take.sha
+
+/**
+ * A humanoid's choice that waits on the board while what is in the game stays; undefined when there
+ * is none, or when it is the take in the game.
+ */
+export function waitingChoice(mesh: MeshEntry, board: MeshBoard, entry: MeshLockEntry | undefined) {
+  if (mesh.kind !== 'humanoid') return undefined
+  const take = board.meshes.find((t) => t.n === board.chosenMesh)
+  return take && !isInGame(take, entry) ? take : undefined
+}
+
 /** Whether the game has changed what a take was made from. */
 const changedSince = (
   take: { gameWords: string; kind: string; height: number },
@@ -51,12 +65,10 @@ export function chosenState(
   const here = (takes: { n: number; sha?: string }[], take: number, sha: string) =>
     takes.some((t) => t.n === take && t.sha === sha)
   const another = (madeFrom: string) => (picture && picture.sha !== madeFrom ? picture.take : null)
-  // A humanoid's choice waits on the board, and is what is chosen while what is in the game stays.
-  const waiting =
-    mesh.kind === 'humanoid' ? board.meshes.find((t) => t.n === board.chosenMesh) : undefined
+  const waiting = waitingChoice(mesh, board, entry)
+  const fileExists = () => existsSync(resolveInRoot(root, gameFile(meshes, mesh.id)))
   let model: ChosenMeshState | null = null
-  const inGame = entry?.mesh
-  if (waiting && !(inGame?.take === waiting.n && inGame.sha === waiting.sha)) {
+  if (waiting) {
     model = {
       n: waiting.n,
       here: true,
@@ -65,6 +77,13 @@ export function chosenState(
       changed: changedSince(waiting, mesh),
       anotherPicture: another(waiting.picture.sha),
       madeFrom: waiting.picture.take,
+      ...(entry?.mesh && {
+        behind: {
+          n: entry.mesh.take,
+          here: here(board.meshes, entry.mesh.take, entry.mesh.sha),
+          fileExists: fileExists(),
+        },
+      }),
     }
   } else if (entry?.mesh) {
     const chosen = entry.mesh
@@ -72,7 +91,7 @@ export function chosenState(
       n: chosen.take,
       here: here(board.meshes, chosen.take, chosen.sha),
       inGame: true,
-      fileExists: existsSync(resolveInRoot(root, gameFile(meshes, mesh.id))),
+      fileExists: fileExists(),
       changed: changedSince(chosen, mesh),
       anotherPicture: another(chosen.picture.sha),
       madeFrom: chosen.picture.take,

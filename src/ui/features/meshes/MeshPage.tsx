@@ -57,7 +57,7 @@ export function MeshPage({ id, tab }: { id: string; tab?: MeshTakeStage }) {
 /** The page of a mesh whose takes have been read. */
 function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTakeStage }) {
   const { chosen } = view
-  // The Mesh tab opens once there is a picture, or takes already made from one.
+  // The Mesh tab opens once there is a picture, or anything of a mesh to look at.
   const meshOpen =
     !chosen.ok ||
     chosen.picture !== null ||

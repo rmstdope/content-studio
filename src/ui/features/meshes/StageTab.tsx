@@ -58,6 +58,9 @@ export function StageTab({
   // The chosen take's place in the row. Another computer's take of the same number is not it.
   const chosenHere = (stage === 'picture' ? chosenPicture : chosenMesh)?.here ?? false
   const rowN = chosenHere ? chosenN : null
+  // The take still in the game behind a humanoid's waiting choice.
+  const behind = stage === 'mesh' ? chosenMesh?.behind : undefined
+  const behindN = behind?.here ? behind.n : null
 
   const items: Item[] = [
     ...made.takes.map((take) => ({ n: take.n, take })),
@@ -107,9 +110,15 @@ export function StageTab({
   const busy = action.isPending
   const choosing = busy && action.variables?.do === 'choose'
   const [refusal, setRefusal] = useState<string | null>(null)
+  /** Takes down what an earlier action said. */
+  const clear = () => {
+    setRefusal(null)
+    setFailure(null)
+    setSaid(null)
+  }
   /** A step whose refusal is said above the takes. */
   const ask = (step: MeshStep) => {
-    setRefusal(null)
+    clear()
     action.mutate(step, {
       onSuccess: (result) => {
         if (result.ok) return
@@ -123,8 +132,7 @@ export function StageTab({
   }
   const choose = (n: number) => {
     if (busy) return
-    setFailure(null)
-    setSaid(null)
+    clear()
     action.mutate(
       { do: 'choose', stage, n },
       {
@@ -144,8 +152,7 @@ export function StageTab({
   const unchoose = () => {
     if (chosenN === null) return
     setAsking(false)
-    setSaid(null)
-    setFailure(null)
+    clear()
     const was = chosenN
     action.mutate(
       { do: 'unchoose', stage },
@@ -175,7 +182,7 @@ export function StageTab({
   }
 
   const drop = (n: number) => {
-    if (busy || !records || n === rowN) return
+    if (busy || !records || n === rowN || n === behindN) return
     const index = numbers.indexOf(n)
     const next = numbers[index - 1] ?? numbers[index + 1] ?? null
     ask({ do: 'drop', stage, n })
@@ -220,7 +227,10 @@ export function StageTab({
       <button
         className="btn btn-ghost"
         type="button"
-        {...off(!records && 'What is chosen could not be read.')}
+        {...off(
+          !records && 'What is chosen could not be read.',
+          item.n === behindN && 'This take is in the game.',
+        )}
         onClick={() => drop(item.n)}
       >
         Drop <kbd>D</kbd>
@@ -505,7 +515,7 @@ export function StageTab({
                       data-take={item.n}
                       className={[
                         'mesh-thumb',
-                        item.n === rowN ? 'mesh-thumb-chosen' : '',
+                        item.n === rowN || item.n === behindN ? 'mesh-thumb-chosen' : '',
                         item.n === current?.n ? 'mesh-thumb-looked' : '',
                       ]
                         .filter(Boolean)
@@ -524,6 +534,7 @@ export function StageTab({
                         />
                       )}
                       <span>Take {item.n}</span>
+                      {item.n === behindN && <span className="chip chip-ok">In the game</span>}
                       {item.n === rowN && (
                         <span className="chip chip-ok">
                           {chosenMesh?.inGame && stage === 'mesh' ? 'In the game' : 'Chosen'}

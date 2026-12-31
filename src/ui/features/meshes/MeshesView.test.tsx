@@ -319,6 +319,30 @@ describe('the Mesh tab', () => {
     expect(view.text()).toContain('Looking at · Take 3')
   })
 
+  it('marks the take still in the game behind a humanoid’s waiting choice', async () => {
+    const view = shown(
+      page({
+        kind: 'humanoid',
+        chosen: {
+          ok: true,
+          picture,
+          mesh: {
+            ...chosenMesh,
+            n: 2,
+            inGame: false,
+            behind: { n: 1, here: true, fileExists: true },
+          },
+        },
+        mesh: stage([1, 2]),
+      }),
+    )
+    await view.settle()
+    const first = () => view.container.querySelector<HTMLElement>('[data-take="1"]')!
+    expect(first().textContent).toContain('In the game')
+    act(() => first().click())
+    expect(view.button('Drop D').getAttribute('aria-disabled')).toBe('true')
+  })
+
   it('says why Make was refused', async () => {
     const view = shown(page({ chosen: { ok: true, picture, mesh: null } }))
     await view.settle()

@@ -3281,11 +3281,14 @@ take stays.
 Choosing a picture writes its file the same way and then the lock's `picture`. Choosing another
 replaces both. Un-choosing it asks nothing, takes both out and keeps the take. A mesh already in the
 game stays there, with no notice about the picture until one is chosen. The Mesh tab still opens
-whenever it holds takes, with only Make off; with none it is dimmed again ("Choose a picture
-first").
+whenever a mesh is chosen or it holds takes, ones being made or failed ones, with only Make off;
+with none of these it is dimmed again ("Choose a picture first").
 
 A humanoid's mesh chosen but not yet through Poses is noted on its board alone: what is in the game
-stays until a choice in Poses replaces it.
+stays until a choice in Poses replaces it, is still counted and marked as in the game, and cannot be
+dropped. The kind the game lists now decides where a choice goes, not the kind the take was made
+as. Choosing the take already in the game, for a humanoid too, ends the waiting choice and writes
+its file again.
 
 **The studio runs no game engine.** It writes the GLB and the manifest and nothing else. Importing
 the file, its import settings and a humanoid's bone map are the game's, done by the game's own

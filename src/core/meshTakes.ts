@@ -247,6 +247,8 @@ export interface ChosenMeshState {
   anotherPicture: number | null
   /** The picture the mesh was made from. */
   madeFrom: number
+  /** The take that stays in the game while a humanoid's choice waits over it. */
+  behind?: { n: number; here: boolean; fileExists: boolean }
 }
 
 /** What is being made or has failed for a mesh, held in memory. */

@@ -155,7 +155,8 @@ export type MeshesSummary = {
 
 /** Whether a mesh is in the game: chosen, not only for a later step, and its file there. */
 export function meshInGame({ chosen }: MeshStanding): boolean {
-  return Boolean(chosen?.mesh?.inGame && chosen.mesh.fileExists)
+  const mesh = chosen?.mesh
+  return Boolean((mesh?.inGame && mesh.fileExists) || mesh?.behind?.fileExists)
 }
 
 /** What a refresh of the game's list changed: the ids added and removed. */

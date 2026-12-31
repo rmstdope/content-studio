@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
+import { meshInGame } from '../core/meshes'
 import type { MeshPageView } from '../core/meshTakes'
 import type { MeshJobs } from './meshJob'
 import { createFakeMeshJobs } from './meshJobFake'
@@ -336,6 +337,65 @@ describe('when the game changes a mesh’s kind', () => {
     view = await settled(takes, file)
     expect(view.chosen.ok && view.chosen.mesh).toMatchObject({ n: 1, inGame: true })
     expect(existsSync(join(root, GLB))).toBe(true)
+  })
+
+  /** Take 1 of a prop in the game, then the mesh made a humanoid with take 2 chosen. */
+  async function waitingOver(root: string, takes: MeshTakes, file: string) {
+    await withPicture(takes, file)
+    await meshTake(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    list(root, { ...chest, kind: 'humanoid' })
+    await meshTake(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 2 })
+  }
+
+  it('still counts the mesh that stays in the game behind a waiting choice', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await waitingOver(root, takes, file)
+    const view = await settled(takes, file)
+    expect(view.chosen.ok && view.chosen.mesh).toMatchObject({
+      n: 2,
+      behind: { n: 1, here: true, fileExists: true },
+    })
+    expect(view.chosen.ok && meshInGame({ chosen: view.chosen, takes: true })).toBe(true)
+  })
+
+  it('un-chooses at once after a humanoid chooses the take in the game again', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await waitingOver(root, takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    await takes.unchoose(file, 'oak-chest', { stage: 'mesh' })
+    expect(existsSync(join(root, GLB))).toBe(false)
+    const view = await settled(takes, file)
+    expect(view.chosen.ok && view.chosen.mesh).toBeNull()
+  })
+
+  it('puts a humanoid’s missing file back with Choose again', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await withPicture(takes, file)
+    await meshTake(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    list(root, { ...chest, kind: 'humanoid' })
+    rmSync(join(root, GLB))
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    expect(existsSync(join(root, GLB))).toBe(true)
+  })
+
+  it('forgets a waiting choice whose take is dropped', async () => {
+    const { file, root } = repo()
+    list(root, { ...chest, kind: 'humanoid' })
+    const takes = service()
+    await withPicture(takes, file)
+    await meshTake(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    list(root, chest)
+    await takes.drop(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    expect(json(root, 'content-studio/cache/mesh-boards/oak-chest.json')).not.toHaveProperty(
+      'chosenMesh',
+    )
   })
 
   it('can drop the take a humanoid had chosen once it is a prop', async () => {
