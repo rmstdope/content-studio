@@ -52,7 +52,7 @@ export const STEP_FILES: Record<MeshStep, MeshFiles> = {
   clean: { clean: 'work/clean.glb' },
   views: { meshViews: 'work/sheet_mesh.png', views: 'work/sheet_clean.png' },
   rig: { rigged: 'work/rigged.glb' },
-  // The number goes up when the poses are struck another way, so that older pictures are made again.
+  // The number goes up when the poses are struck another way, so that older pictures are not shown.
   poses: { poseViews: 'work/sheet_poses_2.png' },
 }
 

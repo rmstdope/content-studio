@@ -85,6 +85,9 @@ def bent_toward_front(upper: tuple, degrees: float) -> tuple[float, float, float
     along = sum(a * b for a, b in zip(front, upper))
     across = [f - along * u for f, u in zip(front, upper)]
     length = math.hypot(*across)
+    if length < 1e-6:
+        # The arm points straight to the front or the back, so there is no forward to turn to.
+        across, length = [0.0, 0.0, 1.0], 1.0
     angle = math.radians(degrees)
     return tuple(math.cos(angle) * u + math.sin(angle) * a / length for u, a in zip(upper, across))
 

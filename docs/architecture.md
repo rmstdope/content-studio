@@ -3248,7 +3248,7 @@ the front above the back, cut up in the browser.
   to the front, the elbows bent toward the front, and down to 20 degrees from hanging. Arms that
   already hang closer than that are left as modelled, so they do not enter the body. The sheet's
   file name carries a number that goes up when the poses are struck another way: an older sheet is
-  not shown, and the poses are made again.
+  not shown, and the take has no poses until they are made again.
 - The skeleton and the sheet are kept in the mesh take's folder, so choosing the take again shows
   them at once and dropping it throws them away. Pose jobs queue apart from the takes being made and
   wait for neither them nor the GPU.

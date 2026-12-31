@@ -100,6 +100,14 @@ class ArmTest(unittest.TestCase):
                 self.assertAlmostEqual(apart(way, arms[side][0]), 110.0)
                 self.assertLess(way[1], 0.0)
 
+    def test_an_upper_arm_already_pointing_to_the_front_bends_upward(self):
+        arm = (0.0, -1.0, 0.0)
+        ends = self.ends("elbows", {side: (arm, arm) for side in SIDES})
+        for side in SIDES:
+            way = ends[side + "LowerArm"]
+            self.assertAlmostEqual(apart(way, arm), 110.0)
+            self.assertGreater(way[2], 0.0)
+
     def test_the_other_poses_leave_the_arms_alone(self):
         for name in ("rest", "step", "crouch", "twist and bow"):
             self.assertEqual(self.poses.arm_aims(name, standing(15.0)), [])
