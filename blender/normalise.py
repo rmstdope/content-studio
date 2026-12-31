@@ -1,0 +1,250 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 Henrik Kurelid. See LICENSE in this folder.
+"""Cleans up a generated mesh for the game: one closed surface, facing -Y, standing on the
+ground, scaled to a given height, within a triangle budget, with the generated colour baked
+onto a texture of its own.
+
+It needs the generated mesh and the solid that worker/mesh/solidify.py made of it.
+
+Usage: blender --background --python normalise.py -- <generated.glb> <solid.ply> <out.glb>
+           --height <metres> --triangles <count> [--turn <degrees about the up axis>]
+           [--texture <pixels a side>]
+"""
+
+import argparse
+import math
+import sys
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+# A loose part smaller than this share of the mesh's faces is thrown away.
+FRAGMENT_SHARE = 0.01
+
+
+def arguments() -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("source")
+    parser.add_argument("solid")
+    parser.add_argument("target")
+    parser.add_argument("--height", type=float, required=True)
+    parser.add_argument("--triangles", type=int, required=True)
+    parser.add_argument("--turn", type=float, default=0.0)
+    parser.add_argument("--texture", type=int, default=512)
+    return parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+
+
+def import_as_one_object(source: str) -> bpy.types.Object:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=source)
+    meshes = [item for item in bpy.context.scene.objects if item.type == "MESH"]
+    bpy.ops.object.select_all(action="DESELECT")
+    for item in meshes:
+        item.select_set(True)
+    bpy.context.view_layer.objects.active = meshes[0]
+    if len(meshes) > 1:
+        bpy.ops.object.join()
+    body = bpy.context.view_layer.objects.active
+    # Free of any parent the file gave it, keeping where it is.
+    world = body.matrix_world.copy()
+    body.parent = None
+    body.matrix_world = world
+    for item in list(bpy.context.scene.objects):
+        if item != body:
+            bpy.data.objects.remove(item)
+    return body
+
+
+def remove_fragments(body: bpy.types.Object) -> int:
+    """Welds the seams the generator left, then drops small loose parts. Returns how many."""
+    mesh = bmesh.new()
+    mesh.from_mesh(body.data)
+    bmesh.ops.remove_doubles(mesh, verts=mesh.verts, dist=1e-5)
+    mesh.faces.ensure_lookup_table()
+    seen = set()
+    parts = []
+    for start in mesh.faces:
+        if start.index in seen:
+            continue
+        part = []
+        stack = [start]
+        seen.add(start.index)
+        while stack:
+            face = stack.pop()
+            part.append(face)
+            for edge in face.edges:
+                for other in edge.link_faces:
+                    if other.index not in seen:
+                        seen.add(other.index)
+                        stack.append(other)
+        parts.append(part)
+    total = len(mesh.faces)
+    small = [part for part in parts if len(part) < total * FRAGMENT_SHARE]
+    doomed = [face for part in small for face in part]
+    bmesh.ops.delete(mesh, geom=doomed, context="FACES")
+    mesh.to_mesh(body.data)
+    mesh.free()
+    return len(small)
+
+
+def place(source: bpy.types.Object, body: bpy.types.Object, height: float, turn: float) -> None:
+    """Turns, scales and moves both meshes alike, measured on the generated one."""
+    points = [source.matrix_world @ vertex.co for vertex in source.data.vertices]
+    turned = Matrix.Rotation(math.radians(turn), 4, "Z")
+    points = [turned @ point for point in points]
+    low = Vector([min(point[axis] for point in points) for axis in range(3)])
+    high = Vector([max(point[axis] for point in points) for axis in range(3)])
+    scale = height / (high.z - low.z)
+    centre = (low + high) / 2.0
+    move = Matrix.Scale(scale, 4) @ Matrix.Translation(Vector((-centre.x, -centre.y, -low.z)))
+    for item in (source, body):
+        item.data.transform(move @ turned @ item.matrix_world)
+        item.matrix_world = Matrix.Identity(4)
+        item.data.update()
+
+
+def import_solid(path: str) -> bpy.types.Object:
+    """The solid is in the generated file's own axes, with Y up; Blender has Z up."""
+    before = set(bpy.context.scene.objects)
+    bpy.ops.wm.ply_import(filepath=path)
+    body = next(item for item in bpy.context.scene.objects if item not in before)
+    body.matrix_world = Matrix.Rotation(math.radians(90.0), 4, "X")
+    body.name = "Body"
+    return body
+
+
+def keep_largest_part(body: bpy.types.Object) -> None:
+    mesh = bmesh.new()
+    mesh.from_mesh(body.data)
+    mesh.verts.ensure_lookup_table()
+    seen = set()
+    parts = []
+    for start in mesh.verts:
+        if start.index in seen:
+            continue
+        part = [start]
+        stack = [start]
+        seen.add(start.index)
+        while stack:
+            vertex = stack.pop()
+            for edge in vertex.link_edges:
+                other = edge.other_vert(vertex)
+                if other.index not in seen:
+                    seen.add(other.index)
+                    part.append(other)
+                    stack.append(other)
+        parts.append(part)
+    parts.sort(key=len, reverse=True)
+    doomed = [vertex for part in parts[1:] for vertex in part]
+    bmesh.ops.delete(mesh, geom=doomed, context="VERTS")
+    mesh.to_mesh(body.data)
+    mesh.free()
+
+
+def reduce(body: bpy.types.Object, triangles: int) -> None:
+    bpy.ops.object.select_all(action="DESELECT")
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    keep_largest_part(body)
+    body.data.calc_loop_triangles()
+    now = len(body.data.loop_triangles)
+    if now > triangles:
+        reduce_by = body.modifiers.new("reduce", "DECIMATE")
+        reduce_by.ratio = triangles / now
+        bpy.ops.object.modifier_apply(modifier=reduce_by.name)
+    # The faces are made to point outwards: skinning and Godot's back-face culling need it.
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.shade_smooth()
+
+
+def bake_colour(source: bpy.types.Object, body: bpy.types.Object, height: float, side: int) -> None:
+    """Gives the new surface its own texture layout and copies the generated colour onto it."""
+    bpy.ops.object.select_all(action="DESELECT")
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(island_margin=0.003)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    image = bpy.data.images.new("colour", side, side, alpha=False)
+    material = bpy.data.materials.new("Body")
+    nodes = material.node_tree.nodes
+    shader = next(node for node in nodes if node.type == "BSDF_PRINCIPLED")
+    shader.inputs["Roughness"].default_value = 0.85
+    shader.inputs["Metallic"].default_value = 0.0
+    picture = nodes.new("ShaderNodeTexImage")
+    picture.image = image
+    material.node_tree.links.new(picture.outputs["Color"], shader.inputs["Base Color"])
+    nodes.active = picture
+    body.data.materials.append(material)
+
+    # Only the base colour is wanted. The colour the bake reads is dimmed where the generated
+    # material is metallic, so that is taken out first.
+    for generated in source.data.materials:
+        if generated is None or generated.node_tree is None:
+            continue
+        for node in generated.node_tree.nodes:
+            if node.type == "BSDF_PRINCIPLED":
+                metallic = node.inputs["Metallic"]
+                for link in list(metallic.links):
+                    generated.node_tree.links.remove(link)
+                metallic.default_value = 0.0
+
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 1
+    scene.render.bake.use_pass_direct = False
+    scene.render.bake.use_pass_indirect = False
+    scene.render.bake.use_pass_color = True
+    scene.render.bake.use_selected_to_active = True
+    scene.render.bake.cage_extrusion = height * 0.02
+    scene.render.bake.max_ray_distance = height * 0.05
+    scene.render.bake.margin = 8
+    source.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    bpy.ops.object.bake(type="DIFFUSE")
+    image.pack()
+
+
+def main() -> None:
+    options = arguments()
+    source = import_as_one_object(options.source)
+    source.name = "Generated"
+    source.data.calc_loop_triangles()
+    before = len(source.data.loop_triangles)
+    fragments = remove_fragments(source)
+    body = import_solid(options.solid)
+    place(source, body, options.height, options.turn)
+    reduce(body, options.triangles)
+    bake_colour(source, body, options.height, options.texture)
+    bpy.data.objects.remove(source)
+    body.data.calc_loop_triangles()
+    open_edges = count_open_edges(body)
+    size = body.dimensions
+    print(
+        "NORMALISED triangles %d -> %d, fragments removed %d, open or shared edges %d, "
+        "size %.2f x %.2f x %.2f"
+        % (before, len(body.data.loop_triangles), fragments, open_edges, size.x, size.y, size.z)
+    )
+    bpy.ops.object.select_all(action="DESELECT")
+    body.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=options.target, export_format="GLB", use_selection=True)
+
+
+def count_open_edges(body: bpy.types.Object) -> int:
+    """Edges that do not join exactly two faces. Zero on a closed surface."""
+    mesh = bmesh.new()
+    mesh.from_mesh(body.data)
+    count = sum(1 for edge in mesh.edges if len(edge.link_faces) != 2)
+    mesh.free()
+    return count
+
+
+if __name__ == "__main__":
+    main()

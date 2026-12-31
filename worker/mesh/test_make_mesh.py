@@ -1,0 +1,297 @@
+"""Tests of the batch command's planning. Run with: python3 -m unittest discover -s worker/mesh"""
+
+import json
+import pathlib
+import tempfile
+import unittest
+
+import make_mesh
+
+HERE = pathlib.Path(make_mesh.__file__).resolve().parent
+REPOSITORY = HERE.parents[1]
+TRELLIS = pathlib.Path("/port")
+
+
+def job(**changes: object) -> make_mesh.Job:
+    values = {
+        "id": "trial/chest",
+        "text": "A wooden chest.",
+        "seed": 31,
+        "kind": "prop",
+        "height": 0.7,
+        "folder": "/takes/chest",
+    }
+    return make_mesh.Job(**{**values, **changes})
+
+
+def names(steps: list[make_mesh.Step]) -> list[str]:
+    return [step.name for step in steps]
+
+
+class Planning(unittest.TestCase):
+    def test_a_prop_goes_from_picture_to_sheets_without_a_rig(self) -> None:
+        found = names(make_mesh.steps(job(), TRELLIS))
+        self.assertEqual(
+            found,
+            ["concept", "cutout", "mesh", "colour", "solid", "clean", "sheets"],
+        )
+
+    def test_a_humanoid_is_also_rigged(self) -> None:
+        found = names(make_mesh.steps(job(kind="humanoid"), TRELLIS))
+        self.assertEqual(
+            found,
+            ["concept", "cutout", "mesh", "colour", "solid", "clean", "sheets", "rig"],
+        )
+
+    def test_the_seed_and_the_words_reach_the_image_model(self) -> None:
+        concept = make_mesh.steps(job(), TRELLIS)[0]
+        command = concept.commands[0]
+        self.assertEqual(command[0], "mflux-generate-flux2")
+        self.assertEqual(command[command.index("--seed") + 1], "31")
+        self.assertEqual(command[command.index("--prompt") + 1], "A wooden chest.")
+        self.assertEqual(command[command.index("--output") + 1], "/takes/chest/work/concept.png")
+
+    def test_the_mesh_is_made_by_the_port_through_our_wrapper(self) -> None:
+        mesh = make_mesh.steps(job(), TRELLIS)[2]
+        command = mesh.commands[0]
+        self.assertEqual(command[0], "/port/.venv/bin/python")
+        self.assertEqual(command[1], str(HERE / "trellis_generate.py"))
+        self.assertEqual(command[command.index("--seed") + 1], "31")
+        self.assertEqual(command[command.index("--output") + 1], "/takes/chest/work/mesh")
+
+    def test_the_mesh_is_given_the_pictures_colours_before_it_is_used(self) -> None:
+        plan = {step.name: step for step in make_mesh.steps(job(), TRELLIS)}
+        work = "/takes/chest/work/"
+        colour = plan["colour"].commands[0]
+        self.assertEqual(
+            colour[-4:],
+            [str(HERE / "colour_from_picture.py")]
+            + [work + "mesh.glb", work + "cutout.png", work + "coloured.glb"],
+        )
+        # The colouring needs scipy as well as what reads the mesh and the picture.
+        for library in ("numpy", "scipy", "pillow", "pygltflib==1.16.5"):
+            self.assertIn(library, colour)
+        self.assertIn(work + "coloured.glb", plan["clean"].commands[0])
+        self.assertNotIn(work + "mesh.glb", plan["clean"].commands[0])
+        self.assertIn(work + "coloured.glb", plan["sheets"].commands[0])
+    def test_a_mesh_cleaned_at_another_texture_size_is_cleaned_again(self) -> None:
+        order = [step.name for step in make_mesh.steps(job(), TRELLIS)]
+        before = job().asked()
+        self.assertEqual(make_mesh.changed_since(before, job(), "sheets", order), [])
+        before.pop("texture")
+        self.assertEqual(make_mesh.changed_since(before, job(), "sheets", order), ["texture"])
+        self.assertEqual(make_mesh.changed_since(before, job(), "clean", order), [])
+
+    def test_a_kind_has_its_own_triangle_count_unless_one_is_given(self) -> None:
+        self.assertEqual(job().triangle_count(), 3000)
+        self.assertEqual(job(kind="humanoid").triangle_count(), 6000)
+        self.assertEqual(job(kind="creature").triangle_count(), 6000)
+        self.assertEqual(job(triangles=500).triangle_count(), 500)
+        clean = make_mesh.steps(job(triangles=500, turn=-90.0), TRELLIS)[5].commands[0]
+        self.assertEqual(clean[clean.index("--texture") + 1], "512")
+        self.assertEqual(clean[clean.index("--triangles") + 1], "500")
+        self.assertEqual(clean[clean.index("--turn") + 1], "-90.0")
+        self.assertEqual(clean[clean.index("--height") + 1], "0.7")
+
+    def test_starting_from_a_later_step_leaves_the_earlier_ones_out(self) -> None:
+        found = names(make_mesh.steps(job(), TRELLIS, start="solid"))
+        self.assertEqual(found, ["solid", "clean", "sheets"])
+
+    def test_the_folder_is_any_folder_and_is_made_absolute(self) -> None:
+        found = job(folder="takes/chest/").folder
+        self.assertEqual(found, str(pathlib.Path.cwd() / "takes/chest"))
+
+    def test_every_program_of_the_pipeline_is_in_this_repository(self) -> None:
+        scripts = [
+            word
+            for step in make_mesh.steps(job(kind="humanoid"), TRELLIS)
+            for command in step.commands
+            for word in command
+            if word.endswith(".py")
+        ]
+        self.assertEqual(
+            sorted({pathlib.Path(script).name for script in scripts}),
+            ["colour_from_picture.py", "cut_out.py", "normalise.py", "render_views.py"]
+            + ["rig_humanoid.py", "solidify.py", "trellis_generate.py"],
+        )
+        for script in scripts:
+            path = pathlib.Path(script)
+            self.assertTrue(path.is_file(), script)
+            self.assertIn(path.parent, [HERE, REPOSITORY / "blender"])
+
+    def test_the_blender_scripts_carry_their_licence(self) -> None:
+        folder = REPOSITORY / "blender"
+        self.assertIn("GNU GENERAL PUBLIC LICENSE", (folder / "LICENSE").read_text())
+        for script in folder.glob("*.py"):
+            self.assertIn("SPDX-License-Identifier: GPL-3.0-or-later", script.read_text(), script.name)
+
+    def test_a_number_that_cannot_be_meant_is_refused(self) -> None:
+        for wrong in [{"height": 0.0}, {"height": -1.0}, {"triangles": -5}]:
+            with self.assertRaises(SystemExit, msg=str(wrong)):
+                job(**wrong)
+        with self.assertRaises(SystemExit):
+            job(mesh_seed=-2)
+        with self.assertRaises(SystemExit):
+            job(seed=-1)
+
+    def test_only_the_programs_of_the_steps_to_run_are_needed(self) -> None:
+        whole = make_mesh.programs(make_mesh.steps(job(), TRELLIS))
+        self.assertEqual(whole, {"mflux-generate-flux2", "uv", "blender"})
+        late = make_mesh.steps(job(), TRELLIS, start="clean")
+        self.assertEqual(make_mesh.programs(late), {"blender"})
+        self.assertNotIn("mesh", names(late), "so the port is not looked for")
+    def test_an_unknown_kind_or_step_is_refused(self) -> None:
+        with self.assertRaises(SystemExit):
+            job(kind="dragon")
+        with self.assertRaises(SystemExit):
+            make_mesh.steps(job(), TRELLIS, start="polish")
+
+
+class Commands(unittest.TestCase):
+    def test_a_mesh_seed_of_its_own_is_passed_on(self) -> None:
+        both = job(mesh_seed=52)
+        mesh = make_mesh.steps(both, TRELLIS)[2].commands[0]
+        self.assertEqual(mesh[mesh.index("--seed") + 1], "52")
+        self.assertEqual(mesh[mesh.index("--texture-size") + 1], "1024")
+
+    def test_blender_reports_a_script_that_fails(self) -> None:
+        for step in make_mesh.steps(job(kind="humanoid"), TRELLIS):
+            for command in step.commands:
+                if command[0] == "blender":
+                    flag = command.index("--python-exit-code")
+                    self.assertLess(flag, command.index("--python"), step.name)
+
+    def test_the_port_is_also_looked_for_beside_the_repository_a_worktree_belongs_to(self) -> None:
+        tree = pathlib.Path("/code/game/.claude/worktrees/one")
+        places = make_mesh.port_places(tree, "/code/game/.git", {"TRELLIS_MAC": "/elsewhere"})
+        self.assertEqual([str(place) for place in places][0], "/elsewhere")
+        self.assertIn("/code/trellis-mac", [str(place) for place in places])
+
+
+class Running(unittest.TestCase):
+    """The run itself, with the programs replaced by one that writes each step's files."""
+
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.folder = pathlib.Path(self.temporary.name).resolve() / "chest"
+        self.ran: list[str] = []
+        self.fail_at = ""
+        self.write_nothing_at = ""
+
+    def tearDown(self) -> None:
+        self.temporary.cleanup()
+
+    def job(self, **changes: object) -> make_mesh.Job:
+        return job(folder=str(self.folder), **changes)
+
+    def programs(self, a_job: make_mesh.Job) -> object:
+        plan = make_mesh.steps(a_job, TRELLIS)
+
+        def execute(command: list[str]) -> tuple[int, str]:
+            step = next(step for step in plan if command in step.commands)
+            self.ran.append(step.name)
+            if step.name == self.fail_at:
+                return 1, "it broke"
+            if step.name == "mesh":
+                (self.folder / "work/mesh.obj").write_text("large")
+            if step.name != self.write_nothing_at:
+                for output in step.outputs:
+                    (self.folder / output).write_text("%s %d" % (step.name, a_job.seed))
+            return 0, ""
+
+        return execute
+
+    def make(self, a_job: make_mesh.Job, start: str = "") -> None:
+        make_mesh.run(a_job, TRELLIS, start, execute=self.programs(a_job))
+
+    def placed(self) -> list[str]:
+        """The files of the mesh: what is in its folder but the working files."""
+        return sorted(path.name for path in self.folder.iterdir() if path.is_file())
+
+    def test_a_whole_run_puts_the_finished_files_in_the_folder(self) -> None:
+        self.make(self.job(kind="humanoid"))
+        self.assertEqual(
+            self.placed(),
+            ["clean.glb", "concept.png", "cutout.png", "rigged.glb"]
+            + ["sheet_clean.png", "sheet_mesh.png", "sheet_poses.png"],
+        )
+        self.assertFalse((self.folder / "work/mesh.obj").exists())
+        self.assertTrue((self.folder / "work/mesh.glb").is_file(), "the working files stay")
+
+    def test_a_step_that_fails_stops_the_run_and_places_nothing(self) -> None:
+        self.fail_at = "clean"
+        with self.assertRaises(SystemExit) as stopped:
+            self.make(self.job())
+        self.assertIn("--from clean", str(stopped.exception))
+        self.assertEqual(self.ran[-1], "clean")
+        self.assertEqual(self.placed(), [])
+
+    def test_a_step_that_writes_nothing_cannot_pass_off_an_earlier_runs_file(self) -> None:
+        self.make(self.job())
+        self.write_nothing_at = "clean"
+        with self.assertRaises(SystemExit) as stopped:
+            self.make(self.job(seed=32))
+        self.assertIn("did not write work/clean.glb", str(stopped.exception))
+        self.assertEqual((self.folder / "clean.glb").read_text(), "clean 31", "the earlier one stands")
+
+    def test_a_run_that_fails_leaves_the_earlier_files_until_a_later_start_finishes(self) -> None:
+        self.make(self.job())
+        self.fail_at = "sheets"
+        with self.assertRaises(SystemExit):
+            self.make(self.job(seed=32))
+        self.assertEqual((self.folder / "clean.glb").read_text(), "clean 31")
+        self.fail_at = ""
+        self.make(self.job(seed=32), start="sheets")
+        self.assertEqual((self.folder / "clean.glb").read_text(), "clean 32")
+
+    def test_a_run_removes_what_another_kind_left(self) -> None:
+        self.make(self.job(kind="humanoid"))
+        self.make(self.job(kind="prop"))
+        self.assertNotIn("rigged.glb", self.placed())
+        self.assertNotIn("sheet_poses.png", self.placed())
+
+    def test_a_run_removes_no_file_it_does_not_make(self) -> None:
+        self.folder.mkdir()
+        (self.folder / "notes.txt").write_text("mine")
+        self.make(self.job())
+        self.make(self.job(seed=32))
+        self.assertEqual((self.folder / "notes.txt").read_text(), "mine")
+
+    def test_a_work_folder_that_is_not_its_own_is_refused_and_left_alone(self) -> None:
+        (self.folder / "work").mkdir(parents=True)
+        (self.folder / "work/notes.txt").write_text("mine")
+        with self.assertRaises(SystemExit) as stopped:
+            self.make(self.job())
+        self.assertIn("work", str(stopped.exception))
+        self.assertEqual(self.ran, [])
+        self.assertEqual((self.folder / "work/notes.txt").read_text(), "mine")
+
+    def test_an_empty_work_folder_is_used(self) -> None:
+        (self.folder / "work").mkdir(parents=True)
+        self.make(self.job())
+        self.assertIn("clean.glb", self.placed())
+
+    def test_a_later_start_must_be_given_what_the_earlier_run_was_given(self) -> None:
+        self.make(self.job())
+        with self.assertRaises(SystemExit) as stopped:
+            self.make(self.job(text="A different chest."), start="clean")
+        self.assertIn("text", str(stopped.exception))
+        self.ran.clear()
+        self.make(self.job(height=1.2), start="clean")
+        self.assertEqual(self.ran[0], "clean")
+        self.assertEqual(json.loads((self.folder / "work/job.json").read_text())["height"], 1.2)
+        with self.assertRaises(SystemExit):
+            self.make(self.job(height=2.0), start="sheets")
+
+    def test_a_later_start_needs_an_earlier_run(self) -> None:
+        with self.assertRaises(SystemExit) as stopped:
+            self.make(self.job(), start="solid")
+        self.assertIn("no record of an earlier run", str(stopped.exception))
+
+    def test_a_program_that_is_not_installed_is_named(self) -> None:
+        status, said = make_mesh.execute(["no-such-program-anywhere"])
+        self.assertEqual((status, said), (127, "no-such-program-anywhere was not found."))
+
+
+if __name__ == "__main__":
+    unittest.main()

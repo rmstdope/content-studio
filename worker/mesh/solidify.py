@@ -1,0 +1,105 @@
+"""Turns a generated mesh, which is layers of open surfaces with holes, into one solid.
+
+The surface is drawn into a voxel grid, small gaps are closed, everything enclosed is filled,
+and the outside of the filled shape is turned back into a mesh. The result has no colour; the
+clean-up in Blender bakes the colour onto it from the generated mesh.
+
+Usage: uv run --with trimesh --with scipy --with scikit-image --with numpy \
+           python solidify.py <in.glb> <out.ply> [voxels along the longest side]
+"""
+
+import sys
+
+import numpy as np
+import trimesh
+from scipy import ndimage
+from skimage import measure
+
+# The most voxels the surface is thickened by, on each side, to close its gaps.
+MOST_CLOSING = 8
+# The inside counts as filled at this share of the largest volume any closing width gave.
+FILLED_WHEN = 0.9
+PADDING = 6
+
+
+# How many of the lowest layers count as the ground when looking for what stands closed on it.
+# The rim a mesh stands on is seldom level to the voxel.
+GROUND_LAYERS = 2
+
+
+def closed(grid: np.ndarray, width: int) -> np.ndarray:
+    """What the surface encloses once gaps of the given width are closed."""
+    ball = ndimage.generate_binary_structure(3, 1)
+    thick = ndimage.binary_dilation(grid, ball, iterations=width)
+    filled = ndimage.binary_fill_holes(thick)
+    return ndimage.binary_erosion(filled, ball, iterations=width)
+
+
+def stood_on_the_ground(solid: np.ndarray, lowest: int) -> np.ndarray:
+    """The solid with every hollow filled that only the ground closes.
+
+    Y is up, and `lowest` is the lowest layer in use. A generated mesh that stands on the ground
+    often has no underside, and then nothing inside it is filled: what is left is a thin shell
+    that tears. A hollow counts as closed when the solid's own walls and the ground shut it in.
+    A space that is open at a side, such as under a table or a foot's arch, is left alone
+    however low it is.
+    """
+    ground = lowest + GROUND_LAYERS
+    shut = solid.copy()
+    shut[:, :ground, :] = True
+    hollow = ndimage.binary_fill_holes(shut) & ~shut
+    result = solid | hollow
+    # The hollow goes down to the ground: the layers that stood in for the ground are filled
+    # under it.
+    result[:, lowest:ground, :] |= hollow[:, ground, :][:, np.newaxis, :]
+    return result
+
+
+def solidify(source: str, target: str, resolution: int) -> None:
+    mesh = trimesh.load(source, force="mesh")
+    low = mesh.bounds[0]
+    pitch = float((mesh.bounds[1] - mesh.bounds[0]).max()) / resolution
+
+    # Sample the surface densely enough that no voxel it passes through is missed.
+    points, _faces = trimesh.sample.sample_surface(mesh, int(mesh.area / (pitch * pitch) * 12))
+    cells = np.floor((points - low) / pitch).astype(int) + PADDING
+    shape = cells.max(axis=0) + PADDING + 1
+    grid = np.zeros(shape, dtype=bool)
+    grid[cells[:, 0], cells[:, 1], cells[:, 2]] = True
+
+    # The surface has gaps of unknown width. Each closing width is tried: the surface is
+    # thickened, what it encloses is filled, and the thickening is taken off again. While a gap
+    # is still open little is left; once the inside fills, the volume jumps and then hardly
+    # grows. The smallest width that reaches most of the largest volume is used.
+    solids = [
+        stood_on_the_ground(closed(grid, width), PADDING) for width in range(1, MOST_CLOSING + 1)
+    ]
+    volumes = [int(candidate.sum()) for candidate in solids]
+    closing = next(
+        index for index, volume in enumerate(volumes) if volume >= max(volumes) * FILLED_WHEN
+    )
+    solid = solids[closing]
+    closing += 1
+    if max(volumes) < grid.sum() * 2:
+        raise SystemExit("The inside never filled: the surface has gaps wider than can be closed.")
+    # What the erosion took from thin parts with nothing inside them is given back.
+    solid |= grid
+
+    labels, count = ndimage.label(solid)
+    if count > 1:
+        sizes = ndimage.sum(solid, labels, range(1, count + 1))
+        solid = labels == (int(np.argmax(sizes)) + 1)
+
+    smooth = ndimage.gaussian_filter(solid.astype(np.float32), 0.8)
+    vertices, faces, _normals, _values = measure.marching_cubes(smooth, 0.5)
+    vertices = (vertices - PADDING + 0.5) * pitch + low
+    result = trimesh.Trimesh(vertices, faces, process=True)
+    result.export(target)
+    print(
+        "SOLID pitch %.4f, gaps closed %d voxels, parts dropped %d, watertight %s, triangles %d"
+        % (pitch, closing, count - 1, result.is_watertight, len(faces))
+    )
+
+
+if __name__ == "__main__":
+    solidify(sys.argv[1], sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 256)

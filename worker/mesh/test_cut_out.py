@@ -1,0 +1,107 @@
+"""Tests of the cut-out. Run with: python3 -m unittest discover -s worker/mesh
+
+They need numpy and scipy and are skipped without them; test/meshPipeline.test.ts runs them with those.
+"""
+
+import unittest
+
+import cut_out
+
+try:
+    import numpy as np
+    import scipy  # noqa: F401
+except ImportError:
+    np = None
+
+WHITE = (255, 255, 255)
+SHADOW = (215, 214, 216)
+OLIVE = (90, 110, 60)
+PALE_SHIRT = (225, 224, 226)
+
+
+def picture() -> "np.ndarray":
+    """A white picture with an olive subject in the middle."""
+    image = np.full((40, 40, 3), 255, dtype=np.uint8)
+    image[10:30, 15:25] = OLIVE
+    return image
+
+
+@unittest.skipIf(np is None, "numpy and scipy are not installed")
+class CutOut(unittest.TestCase):
+    def test_the_white_round_the_subject_is_background_and_the_subject_is_not(self) -> None:
+        background = cut_out.background_of(picture())
+        self.assertTrue(background[2, 2])
+        self.assertFalse(background[20, 20])
+
+    def test_a_pale_shadow_on_the_ground_goes_with_the_background(self) -> None:
+        image = picture()
+        image[30:34, 8:32] = SHADOW
+        background = cut_out.background_of(image)
+        self.assertTrue(background[32, 10])
+        self.assertTrue(background[31, 20])
+
+    def test_pale_grey_higher_up_is_kept_though_it_touches_the_background(self) -> None:
+        image = picture()
+        image[12:16, 15:25] = SHADOW
+        background = cut_out.background_of(image)
+        self.assertFalse(background[14, 20])
+
+    def test_white_behind_pale_grey_higher_up_is_kept(self) -> None:
+        image = picture()
+        image[12:14, 15:25] = SHADOW
+        image[14:18, 17:23] = WHITE
+        self.assertFalse(cut_out.background_of(image)[16, 20])
+
+    def test_a_picture_without_a_white_background_is_refused(self) -> None:
+        import pathlib
+        import tempfile
+
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as name:
+            source = pathlib.Path(name) / "in.png"
+            Image.fromarray(np.full((40, 40, 3), 228, dtype=np.uint8), "RGB").save(source)
+            with self.assertRaises(SystemExit):
+                cut_out.cut_out(str(source), str(pathlib.Path(name) / "out.png"))
+            self.assertFalse((pathlib.Path(name) / "out.png").exists())
+
+    def test_a_grey_backdrop_with_a_little_white_at_the_edge_is_refused(self) -> None:
+        import pathlib
+        import tempfile
+
+        from PIL import Image
+
+        image = np.full((40, 40, 3), 228, dtype=np.uint8)
+        image[10:30, 15:25] = OLIVE
+        image[38:, :2] = WHITE
+        with tempfile.TemporaryDirectory() as name:
+            source = pathlib.Path(name) / "in.png"
+            Image.fromarray(image, "RGB").save(source)
+            with self.assertRaises(SystemExit):
+                cut_out.cut_out(str(source), str(pathlib.Path(name) / "out.png"))
+            self.assertFalse((pathlib.Path(name) / "out.png").exists())
+
+    def test_pale_grey_inside_the_subject_is_kept(self) -> None:
+        image = picture()
+        image[14:20, 18:22] = PALE_SHIRT
+        self.assertFalse(cut_out.background_of(image)[16, 20])
+
+    def test_white_inside_the_subject_is_kept(self) -> None:
+        image = picture()
+        image[14:20, 18:22] = WHITE
+        self.assertFalse(cut_out.background_of(image)[16, 20])
+
+    def test_a_coloured_pale_part_that_touches_the_background_is_kept(self) -> None:
+        image = picture()
+        skin = (240, 205, 190)
+        image[6:10, 17:23] = skin
+        self.assertFalse(cut_out.background_of(image)[7, 20])
+
+    def test_only_one_pixel_of_the_subjects_edge_is_taken(self) -> None:
+        background = cut_out.background_of(picture())
+        self.assertTrue(background[10, 20])
+        self.assertFalse(background[11, 20])
+
+
+if __name__ == "__main__":
+    unittest.main()

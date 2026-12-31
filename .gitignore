@@ -18,5 +18,5 @@ node_modules/
 # What the workers write beside themselves (ACE-Step's progress estimates).
 worker/.cache/
 
-# Python compiles the workers' shared loader beside them.
-worker/__pycache__/
+# Python compiles the workers' modules beside them.
+__pycache__/
