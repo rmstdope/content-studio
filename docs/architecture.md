@@ -3152,7 +3152,7 @@ of its saved state, so a reload or Back returns to the same place, silent.
   are the pager's, with its focus rules and greyed ends; the walk does not go round or on into the
   next act.
 
-### 8.15 Meshes (as-hbbz): made and put in the game; 3D turning and the MCP designed
+### 8.15 Meshes (as-hbbz): made and put in the game; the MCP designed
 
 The Meshes workspace makes the 3D meshes the game asks for, one step at a time: at each step the
 person chooses a take or tries again. What a person sees, its words and its states are agreed on
@@ -3163,7 +3163,7 @@ manifest and lock formats ([docs/project-files.md](project-files.md), `core/mesh
 as-hbbz.3), the job that makes a stage (as-hbbz.5), Setup's row (as-hbbz.4), the Meshes pages
 with the Picture and Mesh stages (as-hbbz.6, below), and words of your own and steering from a
 picture take (as-hbbz.8, below), how a mesh is made (as-hbbz.9, below), and a humanoid's skeleton
-and poses (as-hbbz.10, below). Not yet: 3D turning and the MCP.
+and poses (as-hbbz.10, below). Turning a mesh in 3D (as-hbbz.11, below) is built too. Not yet: the MCP.
 
 **The pages** (as-hbbz.6; `ui/features/meshes/`, screens `docs/ui/as-hbbz.6-*.html`). Meshes is a
 side-menu entry. Its list (`GET /api/meshes`, from the same read as the project summary) has one
@@ -3181,7 +3181,7 @@ at and the count menu are not kept.
 `content-studio/cache/mesh-boards/<id>.json` and a folder per take in
 `content-studio/cache/mesh-takes/<id>/<stage>-<n>/`. The routes are `GET /api/meshes/:id`,
 `POST :id/{make,retry,cancel,drop,seen,choose,unchoose,words}`, `GET :id/picture` (the chosen one) and
-`GET :id/takes/:stage/:n`, `POST :id/settings`, and for a humanoid's poses `POST :id/poses{,/cancel,/choose,/unchoose}` and
+`GET :id/takes/:stage/:n`, `GET :id/takes/mesh/:n/model` (the take's GLB), `POST :id/settings`, and for a humanoid's poses `POST :id/poses{,/cancel,/choose,/unchoose}` and
 `GET :id/poses/:n` (the take's sheet). `CONTENT_STUDIO_FAKE_MESHES=1` runs the stand-in job
 with no Setup check, for trying the pages without the models.
 
@@ -3254,6 +3254,19 @@ the front above the back, cut up in the browser.
   Un-choose on the Mesh tab takes back both when that take is in the game.
 - A mesh in the game without a skeleton, one the game has since made a humanoid, shows its poses
   with Choose, which writes it again with its skeleton.
+
+**Turning a mesh** (as-hbbz.11; `ui/features/meshes/turn/`; screens `docs/ui/as-hbbz.11-*.html`).
+Full screen on the Mesh tab draws the take's GLB with WebGL2: the clean mesh, or for a refused take
+the uncoloured one, the same choice its sheet of views makes. Nothing is written.
+
+- The page draws as the sheet was rendered, so the 3D picture takes the still's place without a
+  jump: an orthographic camera framed as `blender/render_views.py` frames it, level at its four
+  azimuths (`core/meshTurn.ts`), Workbench's studio light and Blender's view transform. The last
+  two are measured by `blender/turn_light.py` into `light.png` and `view.png`, kept beside the
+  page's code; run it again if `blender/sheet.py` renders differently. No 3D library is used.
+- `core/glb.ts` reads what Blender and the mesh maker write: triangles with normals, one picture.
+- A mesh got ready is kept while the page is open; a take's number is never used again. A file that
+  cannot be read, or a browser with no WebGL2, leaves the still views and says why.
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read
