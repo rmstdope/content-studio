@@ -1694,4 +1694,103 @@ describe('the Poses tab', () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     expect(document.activeElement!.getAttribute('data-pose')).toBe('7')
   })
+
+  const behind = { n: 1, here: true, fileExists: true }
+  const another = (extra: Partial<MeshPageView> = {}, gone: Partial<typeof behind> = {}) =>
+    onPoses({
+      chosen: { ok: true, picture, mesh: { ...waiting, behind: { ...behind, ...gone } } },
+      poses: { 1: { state: 'made' }, 3: { state: 'made' } },
+      ...extra,
+    })
+
+  it('keeps the switch when the one in the game has no poses to show', async () => {
+    const elsewhere = another({}, { here: false })
+    await elsewhere.settle()
+    await elsewhere.press('In the game: take 1')
+    expect(elsewhere.text()).toContain('its take is not on this computer')
+    expect(elsewhere.button('Un-choose')).toBeDefined()
+    await elsewhere.press('New: take 3')
+    expect(figure(0).getAttribute('aria-label')).toBe('At rest, Front, take 3')
+    cleanups.splice(0).forEach((c) => c())
+    const none = another({ poses: { 3: { state: 'made' } } })
+    await none.settle()
+    await none.press('In the game: take 1')
+    expect(none.text()).toContain('No poses yet')
+    expect(none.text()).toContain('New: take 3')
+    expect(none.button('Un-choose')).toBeDefined()
+    expect(none.text()).toContain('G new or in the game')
+  })
+
+  it('says where the poses of the one in the game stand, with its Un-choose', async () => {
+    const reason = 'Taking the poses stopped: Blender closed before it was done.'
+    const view = onPoses({
+      chosen: { ok: true, picture, mesh: { ...waiting, behind } },
+      poses: {
+        1: { state: 'making', parts: [{ name: 'Taking the poses', state: 'now' }] },
+        3: { state: 'failed', reason: 'Its foot.', retry: false },
+      },
+    })
+    await view.settle()
+    expect(view.text()).toContain('Trying mesh take 1 in its poses')
+    expect(view.button('Un-choose')).toBeDefined()
+    await view.press('Cancel')
+    expect(view.posts.at(-1)).toEqual({ url: '/api/meshes/oak-chest/poses/cancel', body: { n: 1 } })
+    cleanups.splice(0).forEach((c) => c())
+    const failed = onPoses({
+      chosen: { ok: true, picture, mesh: { ...waiting, behind } },
+      poses: {
+        1: { state: 'failed', reason, retry: true },
+        3: { state: 'making', parts: [] },
+      },
+    })
+    await failed.settle()
+    expect(failed.text()).toContain(reason)
+    await failed.press('Try again')
+    expect(failed.posts.at(-1)).toEqual({ url: '/api/meshes/oak-chest/poses', body: { n: 1 } })
+  })
+
+  it('has the focus on the amber line after choosing a take the game has changed since', async () => {
+    let mesh: ChosenMeshState = { ...waiting, changed: true }
+    const view = render(onMesh('poses'), {
+      '/api/meshes/oak-chest': () => posesPage({ chosen: { ok: true, picture, mesh } }),
+    })
+    await view.settle()
+    mesh = { ...inGame, changed: true }
+    await view.press('Choose C')
+    expect(document.activeElement!.tagName).toBe('P')
+    expect(document.activeElement!.textContent).toContain('Take 3 is in the game.')
+  })
+
+  it('names only a refused Choose as not put in the game', async () => {
+    const view = onPoses({ chosen: { ok: true, picture, mesh: inGame } })
+    await view.settle()
+    const read = globalThis.fetch
+    globalThis.fetch = ((url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? Promise.resolve(Response.json({ ok: false, message: 'Locked.' }, { status: 409 }))
+        : read(url, init)) as typeof fetch
+    await view.press('Un-choose')
+    await view.press('Un-choose')
+    expect(view.text()).toContain('Locked.')
+    expect(view.text()).not.toContain('could not be put in the game')
+  })
+
+  it('offers another mesh once when no skeleton fits', async () => {
+    const view = onPoses({ poses: { 3: { state: 'failed', reason: 'No.', retry: false } } })
+    await view.settle()
+    const offers = [...document.querySelectorAll('button')].filter(
+      (b) => b.textContent === 'Try another mesh',
+    )
+    expect(offers).toHaveLength(1)
+    expect(view.text()).not.toContain('Not right?')
+  })
+
+  it('says on the Mesh tab which take a humanoid has chosen, whatever the game has', async () => {
+    for (const mesh of [inGame, { ...inGame, fileExists: false }]) {
+      const view = onPoses({ chosen: { ok: true, picture, mesh } })
+      await view.settle()
+      expect(view.text()).toContain('Mesh Take 3 chosen')
+      cleanups.splice(0).forEach((c) => c())
+    }
+  })
 })

@@ -151,7 +151,7 @@ function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTab }) {
         </div>
       )}
       {stage === 'poses' ? (
-        <PosesTab key={posed!.n} view={view} mesh={posed!} onTryAnother={() => go('mesh')} />
+        <PosesTab view={view} mesh={posed!} onTryAnother={() => go('mesh')} />
       ) : (
         <StageTab
           key={stage}

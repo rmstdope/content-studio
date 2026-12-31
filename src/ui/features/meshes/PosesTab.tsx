@@ -88,7 +88,8 @@ export function PosesTab({
   const [asking, setAsking] = useState(false)
   const [full, setFull] = useState<number | null>(null)
   const [focus, setFocus] = useState<FocusOn | null>(null)
-  const [failure, setFailure] = useState<string | null>(null)
+  // Why the last action was refused, and whether it was a Choose.
+  const [failure, setFailure] = useState<{ why: string; choosing: boolean } | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const action = useMeshAction(id)
 
@@ -117,7 +118,10 @@ export function PosesTab({
         : { 'in-game': '[data-in-game]', unchoose: '[data-unchoose]', choose: '[data-choose]' }[
             focus
           ]
-    const element = root.current?.querySelector<HTMLElement>(at)
+    // With no Choose to land on, the new take's poses not being there, the page has it.
+    const element =
+      root.current?.querySelector<HTMLElement>(at) ??
+      (focus === 'choose' && !canChoose ? root.current : null)
     if (element) {
       element.focus()
       setFocus(null)
@@ -129,17 +133,22 @@ export function PosesTab({
     action.mutate(step, {
       onSuccess: (result) => {
         if (result.ok) return done?.()
-        setFailure(
-          'message' in result
-            ? result.message
-            : result.problems.map((p) => `${p.file}: ${p.message}`).join(' '),
-        )
+        setFailure({
+          choosing: step.do === 'poses/choose',
+          why:
+            'message' in result
+              ? result.message
+              : result.problems.map((p) => `${p.file}: ${p.message}`).join(' '),
+        })
       },
     })
   }
   const choose = () => {
     if (action.isPending) return
-    ask({ do: 'poses/choose', n: take }, () => setFocus('in-game'))
+    ask({ do: 'poses/choose', n: take }, () => {
+      setWhich('new')
+      setFocus('in-game')
+    })
   }
   const cancelAsking = () => {
     setAsking(false)
@@ -162,7 +171,7 @@ export function PosesTab({
       if (full !== null || asking || event.defaultPrevented) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const key = event.key.toLowerCase()
-      if (key === 'b') flip()
+      if (key === 'b' && made) flip()
       else if (key === 'g' && both) swap()
       else if (key === 'c' && !event.repeat && canChoose) choose()
       else if (key === 'f' && made) {
@@ -175,25 +184,29 @@ export function PosesTab({
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  // What stands in the way of the new take's poses, or how far they have come.
-  const band = () => {
-    if (!mesh.here && behind === undefined) return null
-    if (newState.state === 'making') {
+  // What stands in the way of a take's poses, or how far they have come.
+  const standing = (of: number) => {
+    const state = stateOf(of)
+    if (state.state === 'making') {
       return (
         <section className="panel mesh-band" aria-label="Poses being made">
           <div className="mesh-band-head">
-            <strong>Trying mesh take {n} in its poses</strong>
-            <button className="btn" type="button" onClick={() => ask({ do: 'poses/cancel', n })}>
+            <strong>Trying mesh take {of} in its poses</strong>
+            <button
+              className="btn"
+              type="button"
+              onClick={() => ask({ do: 'poses/cancel', n: of })}
+            >
               Cancel
             </button>
           </div>
           <progress
             className="mesh-bar"
-            value={newState.parts.filter((part) => part.state === 'done').length}
-            max={newState.parts.length}
+            value={state.parts.filter((part) => part.state === 'done').length}
+            max={state.parts.length}
           />
           <ul className="mesh-parts">
-            {newState.parts.map((part) => (
+            {state.parts.map((part) => (
               <li key={part.name} className={`mesh-part-${part.state}`}>
                 {part.state === 'done' ? '✓ ' : part.state === 'now' ? '● ' : ''}
                 {part.name}
@@ -206,20 +219,20 @@ export function PosesTab({
         </section>
       )
     }
-    if (newState.state === 'failed') {
+    if (state.state === 'failed') {
       return (
         <div className="panel mesh-failed">
           <strong>
-            {newState.retry ? 'Could not be made' : `Mesh take ${n} could not be given a skeleton.`}
+            {state.retry ? 'Could not be made' : `Mesh take ${of} could not be given a skeleton.`}
           </strong>
-          <span>{newState.reason}</span>
+          <span>{state.reason}</span>
           <span className="mesh-buttons">
-            {newState.retry ? (
+            {state.retry ? (
               <button
                 className="btn"
                 type="button"
                 {...off(!view.ready && 'Something needed to make meshes is missing. See Setup.')}
-                onClick={() => view.ready && ask({ do: 'poses', n })}
+                onClick={() => view.ready && ask({ do: 'poses', n: of })}
               >
                 Try again
               </button>
@@ -232,8 +245,7 @@ export function PosesTab({
         </div>
       )
     }
-    if (newState.state === 'none') return noPoses(n)
-    return null
+    return state.state === 'none' ? noPoses(of) : null
   }
 
   const noPoses = (of: number) => (
@@ -275,86 +287,92 @@ export function PosesTab({
     </button>
   )
 
+  // The shown take's bar, over its poses or what stands in their way. The new take with nothing
+  // to switch to has its box alone, above.
+  const bar = made || both || below
   const poses = () => {
-    if (inGame && !here) {
-      return (
-        <div className="panel mesh-empty">
-          <span className="muted">
-            Take {take} is in the game, but its take is not on this computer, so there are no poses
-            to show.
-          </span>
-          {unchooseButton}
-        </div>
-      )
-    }
-    if (!made) {
-      // The new take's own box says where it stands; the one in the game has one here.
-      if (take === n) return null
-      return noPoses(take)
-    }
+    const elsewhere = inGame && !here
+    if (!bar && !elsewhere) return null
     return (
       <div className="mesh-box">
-        <div className="mesh-cap">
-          <span className="mesh-buttons mesh-poses-bar">
-            {both ? (
-              <Choices
-                label="Which mesh"
-                options={['new', 'game'] as const}
-                value={which}
-                names={{ new: `New: take ${n}`, game: `In the game: take ${behind!.n}` }}
-                onChange={setWhich}
-              />
-            ) : (
-              <strong>{below ? `In the game: take ${take}` : `Mesh take ${take}`}</strong>
-            )}
-            <Choices
-              label="Side"
-              options={SIDES}
-              value={side}
-              names={{ Front: 'Front', Back: 'Back' }}
-              onChange={setSide}
-            />
-          </span>
-          <span className="mesh-buttons">
-            {inGame && !unskinned && unchooseButton}
-            {fileGone && !unskinned && (
+        {bar && (
+          <div className="mesh-cap">
+            <span className="mesh-buttons mesh-poses-bar">
+              {both ? (
+                <Choices
+                  label="Which mesh"
+                  options={['new', 'game'] as const}
+                  value={which}
+                  names={{ new: `New: take ${n}`, game: `In the game: take ${behind!.n}` }}
+                  onChange={setWhich}
+                />
+              ) : (
+                <strong>{below ? `In the game: take ${take}` : `Mesh take ${take}`}</strong>
+              )}
+              {made && (
+                <Choices
+                  label="Side"
+                  options={SIDES}
+                  value={side}
+                  names={{ Front: 'Front', Back: 'Back' }}
+                  onChange={setSide}
+                />
+              )}
+            </span>
+            <span className="mesh-buttons">
+              {inGame && !unskinned && unchooseButton}
+              {made && fileGone && !unskinned && (
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  data-choose
+                  onClick={choose}
+                  {...off(action.isPending && 'Wait for the change.')}
+                >
+                  Choose again
+                </button>
+              )}
+              {canChoose && (
+                <button
+                  className="btn btn-primary"
+                  type="button"
+                  data-choose
+                  {...off(action.isPending && 'Wait for the current change to finish.')}
+                  onClick={choose}
+                >
+                  Choose <kbd>C</kbd>
+                </button>
+              )}
+            </span>
+          </div>
+        )}
+        {made ? (
+          <div className="mesh-poses">
+            {POSES.map((name, pose) => (
               <button
-                className="btn btn-primary"
+                key={name}
                 type="button"
-                data-choose
-                onClick={choose}
-                {...off(action.isPending && 'Wait for the change.')}
+                className="mesh-shot"
+                data-pose={pose}
+                onClick={() => setFull(pose)}
               >
-                Choose again
+                <Pose sheet={sheetUrl(id, take)} pose={pose} side={side} n={take} />
+                <span className="muted">{name}</span>
               </button>
-            )}
-            {canChoose && (
-              <button
-                className="btn btn-primary"
-                type="button"
-                data-choose
-                {...off(action.isPending && 'Wait for the current change to finish.')}
-                onClick={choose}
-              >
-                Choose <kbd>C</kbd>
-              </button>
-            )}
-          </span>
-        </div>
-        <div className="mesh-poses">
-          {POSES.map((name, pose) => (
-            <button
-              key={name}
-              type="button"
-              className="mesh-shot"
-              data-pose={pose}
-              onClick={() => setFull(pose)}
-            >
-              <Pose sheet={sheetUrl(id, take)} pose={pose} side={side} n={take} />
-              <span className="muted">{name}</span>
-            </button>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : elsewhere ? (
+          <div className="panel mesh-empty">
+            <span className="muted">
+              Take {take} is in the game, but its take is not on this computer, so there are no
+              poses to show.
+            </span>
+            {!bar && unchooseButton}
+          </div>
+        ) : (
+          // The new take's own box is above.
+          take !== n && standing(take)
+        )}
       </div>
     )
   }
@@ -362,11 +380,13 @@ export function PosesTab({
   const notice = meshNotice(mesh)
   // The line a waiting choice has on Mesh is not said here, where it is what the page is about.
   const amber = notice && (mesh.inGame || mesh.behind?.fileExists === false) ? notice : null
+  // "No skeleton fits" offers another mesh in its own box, and the panel does not ask again.
+  const noFit = take === n && newState.state === 'failed' && !newState.retry
   const keys = [
-    'B front or back',
+    made && 'B front or back',
     both && 'G new or in the game',
     canChoose && 'C choose',
-    'F full screen',
+    made && 'F full screen',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -375,8 +395,15 @@ export function PosesTab({
   const takenHere = mesh.inGame ? mesh.here : behind?.here
 
   return (
-    <div ref={root} className="mesh-stage">
-      {amber && <p className="mesh-notice mesh-notice-warn">{amber}</p>}
+    <div ref={root} className="mesh-stage" tabIndex={-1}>
+      {amber && (
+        <p
+          className="mesh-notice mesh-notice-warn"
+          {...(mesh.inGame && { 'data-in-game': true, tabIndex: -1 })}
+        >
+          {amber}
+        </p>
+      )}
       {!amber && mesh.inGame && mesh.skeleton && mesh.here && (
         <p className="mesh-notice mesh-notice-ok" data-in-game tabIndex={-1}>
           ✓ Take {n} is in the game.
@@ -387,9 +414,11 @@ export function PosesTab({
       </p>
       {failure && (
         <div className="mesh-notice mesh-notice-bad" role="alert">
-          <strong>Take {take} could not be put in the game.</strong>
-          <span>{failure}</span>
-          {taken !== undefined && <span>Take {taken} is still in the game.</span>}
+          {failure.choosing && <strong>Take {take} could not be put in the game.</strong>}
+          <span>{failure.why}</span>
+          {failure.choosing && taken !== undefined && (
+            <span>Take {taken} is still in the game.</span>
+          )}
         </div>
       )}
       <ActionFailedLine of={[action]} />
@@ -423,9 +452,9 @@ export function PosesTab({
               </Confirm>
             </div>
           )}
-          {(!mesh.inGame || mesh.here) && band()}
+          {(!mesh.inGame || mesh.here) && standing(n)}
           {poses()}
-          {made && <span className="muted mesh-keys">{keys}</span>}
+          {keys && <span className="muted mesh-keys">{keys}</span>}
         </div>
         <aside className="panel mesh-side">
           <h2 className="section-title">Made from</h2>
@@ -439,15 +468,19 @@ export function PosesTab({
               </span>
             </>
           )}
-          <h2 className="section-title">Not right?</h2>
-          <button className="btn" type="button" onClick={onTryAnother}>
-            Try another mesh
-          </button>
-          <span className="muted">
-            {inGame
-              ? `Goes back to Mesh. Take ${take} stays in the game until you choose another here.`
-              : `Goes back to Mesh. Take ${take} stays chosen until you choose another.`}
-          </span>
+          {!noFit && (
+            <>
+              <h2 className="section-title">Not right?</h2>
+              <button className="btn" type="button" onClick={onTryAnother}>
+                Try another mesh
+              </button>
+              <span className="muted">
+                {inGame
+                  ? `Goes back to Mesh. Take ${take} stays in the game until you choose another here.`
+                  : `Goes back to Mesh. Take ${take} stays chosen until you choose another.`}
+              </span>
+            </>
+          )}
         </aside>
       </div>
       {full !== null && (

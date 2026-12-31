@@ -81,7 +81,7 @@ class Shape:
                 return half
         limbs = [limb for limb in self.limbs_at(z) if centre_of(limb).x * side > 0.0]
         limbs = [limb for limb in limbs if abs(centre_of(limb).x) < within] or limbs
-        return min(limbs, key=lambda limb: abs(centre_of(limb).x))
+        return min(limbs, key=lambda limb: abs(centre_of(limb).x), default=[])
 
 
 def sample_surface(body: bpy.types.Object) -> list[Vector]:
@@ -115,6 +115,14 @@ def no_skeleton(part: str) -> None:
     said = "One of its %s could not be found. Both feet and both arms must show, apart from the body."
     print(said % part, file=sys.stderr)
     sys.exit(REFUSED)
+
+
+def leg_points(shape: Shape, z: float, side: float, within: float) -> list[Vector]:
+    """One side's leg at a height. A leg that does not reach it has no foot a skeleton fits."""
+    limb = shape.limb_on(z, side, within)
+    if not limb:
+        no_skeleton("feet")
+    return limb
 
 
 def arm_shows(shape: Shape, side: float) -> bool:
@@ -213,10 +221,10 @@ def find_joints(points: list[Vector]) -> dict[str, Vector]:
 
         # Leg: each joint in the middle of the leg at its height.
         within = height * 0.2
-        hip = centre_of(shape.limb_on(crotch - step * 2.0, side, within))
-        ankle = centre_of(shape.limb_on(ankle_z, side, within))
+        hip = centre_of(leg_points(shape, crotch - step * 2.0, side, within))
+        ankle = centre_of(leg_points(shape, ankle_z, side, within))
         knee_z = (hips_z + ankle_z) / 2.0
-        knee = centre_of(shape.limb_on(knee_z, side, within))
+        knee = centre_of(leg_points(shape, knee_z, side, within))
         foot = [point for point in points if point.z < ankle_z and point.x * side > 0.0
                 and abs(point.x - ankle.x) < height * 0.1]
         if not foot:

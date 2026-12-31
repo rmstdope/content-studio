@@ -265,9 +265,10 @@ async function prepare(request: MeshRequest): Promise<void> {
 }
 
 /**
- * The studio's mesh jobs: one after another, poses apart from the rest, the steps that run a model also in their turn on the
- * GPU `queue`, with the workers that hold its memory closed first (`free`). `runStep` runs a step;
- * the mesh pipeline's program unless a test or a stand-in gives its own.
+ * The studio's mesh jobs: one after another, poses apart from the rest, the steps that run a model
+ * also in their turn on the GPU `queue`, with the workers that hold its memory closed first
+ * (`free`). `runStep` runs a step; the mesh pipeline's program unless a test or a stand-in gives its
+ * own.
  */
 export function createMeshJobs({
   runStep = pythonStepRunner(),

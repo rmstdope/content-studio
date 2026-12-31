@@ -102,6 +102,9 @@ export function tabStatus(
     return { text: 'Choose a picture first', chip: 'chip' }
   }
   if (!chosen.mesh) return { text: 'No take chosen', chip: 'chip' }
+  // What a humanoid has in the game is the Poses tab's to say.
+  if (view.kind === 'humanoid')
+    return { text: `Take ${chosen.mesh.n} chosen`, chip: 'chip chip-ok' }
   if (!chosen.mesh.fileExists || chosen.mesh.behind?.fileExists === false)
     return { text: 'File missing', chip: 'chip chip-warn' }
   return {
