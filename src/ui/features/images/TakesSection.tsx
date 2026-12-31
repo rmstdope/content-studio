@@ -891,7 +891,7 @@ export function TakesSection({
   return (
     <>
       {!generator.ok && (
-        <div className="errbox" role="alert">
+        <div className="errbox image-make-wait" role="alert">
           <div className="errbox-text">
             <strong>{NOT_YET_HEADING}</strong>
             <span className="muted small">

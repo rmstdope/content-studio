@@ -11,6 +11,7 @@ import type { ImageTakeView, ImageTakesView } from '../../../core/imageTakes'
 import { studioAction } from '../../studioStopped'
 import { unregisterDom } from '../../../../test/dom'
 import { fakeFullScreen } from '../../../../test/fullScreen'
+import { valuesInEveryWindow } from '../../../../test/stylesheet'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
@@ -1324,6 +1325,19 @@ describe('what can go wrong', () => {
       `Images can't be made yet. ${why}`,
     )
     expect(isOff(s.button('Choose'))).toBe(false)
+  })
+
+  it('keeps the red box as far from the panels under it as the lines page does', async () => {
+    const s = await show(
+      view({ generator: { ok: false, message: 'mflux is not on the PATH', fix: 'x' } }),
+    )
+    // The lines page's box sits in the page column, spaced by the column's gap; the Make tab's
+    // box sits in its tab, so it brings that space itself.
+    const column = document.createElement('div')
+    column.className = 'content'
+    const gap = valuesInEveryWindow(column, 'gap')[0]!.split(': ')[1]!
+    const box = s.container.querySelector('.errbox')!
+    expect(valuesInEveryWindow(box, 'margin-bottom')).toEqual([`.image-make-wait: ${gap}`])
   })
 
   it('on a PC, keeps models it cannot run out of the menu', async () => {

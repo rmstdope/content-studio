@@ -5707,6 +5707,11 @@ button.cue-chip[aria-expanded='true'] {
    (the image the game uses beside one other take, each under its caption line and as wide as its half
    but never wider than its own size) and the strip of takes along the bottom. The frame is as tall
    as its parts: the page scrolls when the pictures are taller than the window. */
+/* The Make tab's red box is in its tab, not the page column, so it takes the column's gap itself. */
+.image-make-wait {
+  margin-bottom: 20px;
+}
+
 .image-workbench {
   display: flex;
   flex-direction: column;
