@@ -1406,6 +1406,30 @@ Whisper check at a time. In the spike, with both loaded and running together, 42
 in use (20 GB of it compressed), and Whisper ran 2.5 times slower. The setup checklist (§10) names
 ACE-Step's environment and its model download, and, in its own optional row, Stable Audio's.
 
+**On a Linux PC with an NVIDIA card (as-qbbd.2).** A PC makes takes with Balanced and Careful
+(ACE-Step, at the commit the Mac has) and with Eleven Music; MLX does not run there, so the other
+models are left out of every menu (`core/pcMusic.ts`). The worker is `worker/music_cuda.py`, which
+is `music.py` with the device `cuda`, the language model on PyTorch, both models offloaded to the
+processor between their turns (16 GB of card memory), a load that fails raised as an error, on the
+card with the most free memory, and `torchcodec` pinned to the release for torch 2.10. It has its
+own uv header. After any error it answers with the error's type and ends, so the card gets its
+memory back; an image take closes it too (`onGpuFree`). `createPcAceStep` (`services/pcMusic.ts`)
+asks for the card on each view, press and take, never remembering it (`about()`, `ready()`), and
+judges a model's download by its folders in the checkpoints folder, each with all its weights.
+
+A project that names a model the PC can't run has its new takes made with Balanced, or Careful when
+only that one is downloaded: the track page says so above Make, and Make 4 takes each says so in its
+question. Nothing else switches by itself. With no card, Balanced and Careful are greyed with "needs
+the NVIDIA card" and Make is off on them; with an ElevenLabs key Eleven Music can still be picked,
+and the act's and Stingers pages say the project's model waits for the card; without a key a red box
+says music can't be made. A take whose card is out of memory says so and the others carry on; one
+whose card is gone says that, and every waiting take of a model on this computer leaves, on every
+track, as when Stop is pressed (Eleven Music's carry on). Neither is remembered against the model.
+Setup's Music generator row is judged by the project's model: ready with that model downloaded,
+with the download of the other beside it; "Not set up", "Needs the NVIDIA card, above." with no
+card; the NVIDIA card row names music among what needs it. A take's times on a PC are estimates,
+and neither the worker nor the times have been run on a card (as-wr82).
+
 ### 8.6 ElevenLabs
 
 ElevenLabs is a second, hosted provider, beside Fish for narration and beside the local models for
@@ -3441,7 +3465,7 @@ Images' and scenes' routes are described with them:
   ffmpeg, uv for Whisper (off when `generate.transcriber` is `none`; a problem off Apple silicon
   and Linux). A Linux PC (as-qbbd.4) has a first row for its NVIDIA card (`services/nvidia.ts`:
   what `nvidia-smi` reports), needed for Whisper; the Ubuntu commands for ffmpeg and uv in place
-  of brew; music grey "Not yet" and not counted; the image models row as §8.7 says for a PC; and the sound-effect models row as §8.8 says for a PC,
+  of brew; the Music generator row as §8.5 says for a PC; the image models row as §8.7 says for a PC; and the sound-effect models row as §8.8 says for a PC,
   the Fish key in the environment or the env file (read on every check, as `env` above says), whether
   Fish answers (the server's credit
   lookup, only with a key), Requests at once (`generate.parallel` against the Fish account's limit
