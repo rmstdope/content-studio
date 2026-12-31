@@ -896,6 +896,9 @@ export const MESHES_DIR = `${STUDIO_DIR}/meshes`
 /** What the game's meshes were made from, by mesh id. */
 export const MESHES_LOCK_FILE = `${MESHES_DIR}/lock.json`
 
+/** The chosen pictures of meshes, one `<id>.png` each: the studio's own, committed. */
+export const MESH_PICTURES_DIR = `${MESHES_DIR}/pictures`
+
 /** Scenes' folder in the studio folder: each part's lock. */
 export const SCENES_DIR = `${STUDIO_DIR}/scenes`
 
