@@ -1,26 +1,27 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Henrik Kurelid. See LICENSE in this folder.
 """Rigs a cleaned humanoid mesh: finds the joints from the mesh's shape, builds a skeleton with
-Godot's humanoid bone names, skins the mesh with automatic weights, and renders stress poses.
+Godot's humanoid bone names and skins the mesh with automatic weights. pose_views.py tries it.
 
 The mesh must come from normalise.py: one closed surface in an A-pose, facing -Y, standing on the
 ground. The character's left is +X.
 
-Usage: blender --background --python rig_humanoid.py -- <clean.glb> <rigged.glb> <sheet.png>
+A mesh no skeleton fits, because a foot or an arm cannot be found, ends with status 3 and says
+which on the last line of its errors.
+
+Usage: blender --background --python rig_humanoid.py -- <clean.glb> <rigged.glb>
 """
 
 import math
-import os
 import random
 import sys
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import sheet  # noqa: E402
-
+# The status that says no skeleton fits the mesh (make_mesh.py's REFUSED).
+REFUSED = 3
 SLICES = 140
 # Where the shoulder joint sits, as shares of the height.
 SHOULDER_BELOW_NECK = 0.06
@@ -35,23 +36,6 @@ SAMPLE_SPACING = 0.004
 # Vertices further apart than this along X, as a share of the height, are separate limbs.
 LIMB_GAP = 0.006
 SIDES = [("Left", 1.0), ("Right", -1.0)]
-
-# The stress poses: bone, world axis and degrees.
-POSES = [
-    ("rest", []),
-    ("arms up", [("LeftUpperArm", "Y", -80.0), ("RightUpperArm", "Y", 80.0)]),
-    ("arms down", [("LeftUpperArm", "Y", 40.0), ("RightUpperArm", "Y", -40.0)]),
-    ("arms forward", [("LeftUpperArm", "Z", -80.0), ("RightUpperArm", "Z", 80.0)]),
-    (
-        "elbows",
-        [("LeftLowerArm", "Z", -90.0), ("RightLowerArm", "Z", 90.0)],
-    ),
-    ("step", [("LeftUpperLeg", "X", 60.0), ("LeftLowerLeg", "X", -70.0), ("RightUpperLeg", "X", -30.0)]),
-    ("crouch", [("LeftUpperLeg", "X", 80.0), ("RightUpperLeg", "X", 80.0),
-                ("LeftLowerLeg", "X", -100.0), ("RightLowerLeg", "X", -100.0)]),
-    ("twist and bow", [("Spine", "X", 30.0), ("Chest", "Z", 40.0), ("Head", "Z", -40.0)]),
-]
-
 
 class Shape:
     """The mesh as horizontal slices, each a list of limbs: runs of vertices along X."""
@@ -126,6 +110,26 @@ def centre_of(points: list[Vector]) -> Vector:
     return (low + high) / 2.0
 
 
+def no_skeleton(part: str) -> None:
+    """Ends with the status that says no skeleton fits, naming what could not be found."""
+    said = "One of its %s could not be found. Both feet and both arms must show, apart from the body."
+    print(said % part, file=sys.stderr)
+    sys.exit(REFUSED)
+
+
+def arm_shows(shape: Shape, side: float) -> bool:
+    """Whether some slice from half height to the shoulders has a limb beside the body there."""
+    for index in range(int(SLICES * 0.5), int(SLICES * 0.86)):
+        z = (index + 0.5) * shape.step
+        if not shape.limbs_at(z):
+            continue
+        middle = shape.central(z)
+        for limb in shape.limbs_at(z):
+            if limb is not middle and centre_of(limb).x * side > abs(centre_of(middle).x):
+                return True
+    return False
+
+
 def find_joints(points: list[Vector]) -> dict[str, Vector]:
     shape = Shape(points)
     height = shape.height
@@ -159,6 +163,9 @@ def find_joints(points: list[Vector]) -> dict[str, Vector]:
         if len(shape.limbs_at(z)) >= 3:
             armpit = z
             break
+
+    if not all(arm_shows(shape, side) for _name, side in SIDES):
+        no_skeleton("arms")
 
     # The neck: the narrowest slice between the armpits and the top of the head.
     neck = armpit
@@ -213,7 +220,7 @@ def find_joints(points: list[Vector]) -> dict[str, Vector]:
         foot = [point for point in points if point.z < ankle_z and point.x * side > 0.0
                 and abs(point.x - ankle.x) < height * 0.1]
         if not foot:
-            sys.exit("No foot was found on one side: the rig needs both feet to show.")
+            no_skeleton("feet")
         front = min(point.y for point in foot)
         back = max(point.y for point in foot)
         joints[side_name + "UpperLeg"] = Vector((hip.x, joints["Hips"].y, hips_z))
@@ -325,39 +332,8 @@ def report_weights(body: bpy.types.Object) -> None:
     )
 
 
-def turn(skeleton: bpy.types.Object, bone_name: str, axis: str, degrees: float) -> None:
-    """Turns a bone about a world axis through its own head."""
-    bone = skeleton.pose.bones[bone_name]
-    pivot = skeleton.matrix_world @ bone.head
-    spin = (
-        Matrix.Translation(pivot)
-        @ Matrix.Rotation(math.radians(degrees), 4, axis)
-        @ Matrix.Translation(-pivot)
-    )
-    bone.matrix = skeleton.matrix_world.inverted() @ spin @ skeleton.matrix_world @ bone.matrix
-    bpy.context.view_layer.update()
-
-
-def render_poses(skeleton: bpy.types.Object, height: float, target: str) -> None:
-    camera = sheet.set_up_render(bpy.context.scene, height * 1.35)
-    centre = Vector((0.0, 0.0, height * 0.52))
-    tiles = []
-    for name, turns in POSES:
-        for bone in skeleton.pose.bones:
-            bone.matrix_basis = Matrix.Identity(4)
-        bpy.context.view_layer.update()
-        for bone_name, axis, degrees in turns:
-            turn(skeleton, bone_name, axis, degrees)
-        for degrees in (25.0, 205.0):
-            path = "%s.%s.%d.png" % (target, name.replace(" ", "_"), int(degrees))
-            tiles.append(sheet.render_tile(camera, centre, degrees, path))
-    for bone in skeleton.pose.bones:
-        bone.matrix_basis = Matrix.Identity(4)
-    sheet.save_sheet(tiles, 8, target)
-
-
 def main() -> None:
-    source, target, sheet_path = sys.argv[sys.argv.index("--") + 1 :][:3]
+    source, target = sys.argv[sys.argv.index("--") + 1 :][:2]
     bpy.ops.wm.read_factory_settings(use_empty=True)
     # A GLB stores the surface cut along every texture seam. It is welded on import, because
     # automatic weights need one connected surface.
@@ -380,7 +356,6 @@ def main() -> None:
     skeleton = build_skeleton(joints)
     skin(body, skeleton)
     report_weights(body)
-    render_poses(skeleton, max(point.z for point in points), sheet_path)
 
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)

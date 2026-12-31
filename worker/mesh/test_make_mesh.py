@@ -42,8 +42,17 @@ class Planning(unittest.TestCase):
         found = names(make_mesh.steps(job(kind="humanoid"), TRELLIS))
         self.assertEqual(
             found,
-            ["concept", "cutout", "mesh", "colour", "solid", "clean", "views", "rig"],
+            ["concept", "cutout", "mesh", "colour", "solid", "clean", "views", "rig", "poses"],
         )
+
+    def test_the_skeleton_is_made_and_its_poses_are_taken_as_two_steps(self) -> None:
+        plan = {step.name: step for step in make_mesh.steps(job(kind="humanoid"), TRELLIS)}
+        work = "/takes/chest/work/"
+        rig, poses = plan["rig"].commands[0], plan["poses"].commands[0]
+        self.assertEqual(rig[-2:], [work + "clean.glb", work + "rigged.glb"])
+        self.assertEqual(poses[-2:], [work + "rigged.glb", work + "sheet_poses.png"])
+        self.assertEqual(plan["rig"].outputs, ["work/rigged.glb"])
+        self.assertEqual(plan["poses"].outputs, ["work/sheet_poses.png"])
 
     def test_the_seed_and_the_words_reach_the_image_model(self) -> None:
         concept = make_mesh.steps(job(), TRELLIS)[0]
@@ -148,8 +157,8 @@ class Planning(unittest.TestCase):
         ]
         self.assertEqual(
             sorted({pathlib.Path(script).name for script in scripts}),
-            ["colour_from_picture.py", "cut_out.py", "normalise.py", "render_views.py"]
-            + ["rig_humanoid.py", "solidify.py", "trellis_generate.py"],
+            ["colour_from_picture.py", "cut_out.py", "normalise.py", "pose_views.py"]
+            + ["render_views.py", "rig_humanoid.py", "solidify.py", "trellis_generate.py"],
         )
         for script in scripts:
             path = pathlib.Path(script)
