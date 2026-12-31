@@ -5714,10 +5714,6 @@ button.cue-chip[aria-expanded='true'] {
   margin-bottom: 20px;
 }
 
-.read-failed + .image-workbench {
-  margin-top: 20px;
-}
-
 /* Images: the Make job's frame. From the top: the band (Prompt, and Make takes of 360 px), the stage
    (the image the game uses beside one other take, each under its caption line and as wide as its half
    but never wider than its own size) and the strip of takes along the bottom. The frame is as tall
@@ -5726,6 +5722,10 @@ button.cue-chip[aria-expanded='true'] {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.read-failed + .image-workbench {
+  margin-top: 20px;
 }
 .image-band {
   display: grid;
