@@ -1,5 +1,5 @@
 import type { z } from 'zod'
-import { PC_DOWNLOAD, UNCHECKED_LINE } from './pcImages'
+import { PC_DOWNLOAD } from './pcImages'
 import { cardsSentence, installCommand, type NvidiaCard } from './computer'
 import { pcWhisperName } from './whisperModels'
 import {
@@ -19,7 +19,7 @@ import { MUSIC_MODELS, musicModel, type MusicModelId } from './musicModels'
 import type { FishTierSchema } from './project'
 import { METER_DOWNLOAD } from './musicMeasure'
 import { MATCH_DOWNLOAD, MATCH_SIZE } from './effectMatch'
-import { CHECKER_DOWNLOAD } from './takeChecks'
+import { CHECKER_DOWNLOAD, PC_CHECKER_DOWNLOAD, PC_CHECKER_GIGABYTES } from './takeChecks'
 import { weightsCommand, type UpscaleFactor } from './upscale'
 
 /** The name of the variable that holds the Fish Audio API key (`services/env.ts` reads it). */
@@ -261,11 +261,9 @@ function card(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
   const checks = facts.transcriber !== 'none'
   const images = Boolean(facts.images)
   if (!checks && !images) return { ...base, state: 'off', detail: none }
-  const needs = !images
-    ? 'The check of what each take says needs one.'
-    : checks
-      ? 'Images and the check of what each take says need one.'
-      : 'Images need one.'
+  const needs = images
+    ? 'Images and the checks of takes need one.'
+    : 'The check of what each take says needs one.'
   return {
     ...base,
     state: 'problem',
@@ -330,7 +328,7 @@ function pcImageModels(
       steps: installStep('uv'),
     }
   }
-  return withUpscaler(pcKlein(images), images.upscaler)
+  return withUpscaler(pcKlein(images), images.upscaler, images.checkerMissing && PC_CHECKER_STEP)
 }
 
 /** The row's model: klein's download and last take, and a project model the PC cannot run. */
@@ -387,7 +385,7 @@ function pcKlein(images: NonNullable<SetupFacts['images']>): SetupCheck {
   return {
     ...base,
     state: 'ok',
-    detail: `${klein.name} is fully downloaded on this computer; a model loads on its first take. ${UNCHECKED_LINE}`,
+    detail: `${klein.name} is fully downloaded on this computer; a model loads on its first take.`,
   }
 }
 
@@ -744,12 +742,29 @@ function imageModels(facts: SetupFacts): SetupCheck {
   return withUpscaler(
     imageModelRow(facts),
     facts.images?.upscaler ?? [],
-    facts.images?.checkerMissing === true,
+    facts.images?.checkerMissing && CHECKER_STEP,
   )
 }
 
+/** The step that downloads a Mac's checking model. */
+const CHECKER_STEP: SetupStep = {
+  parts: ['Download the checking model, once:'],
+  commands: [CHECKER_DOWNLOAD],
+}
+
+/** The same for a Linux PC, whose model is another download. */
+const PC_CHECKER_STEP: SetupStep = {
+  parts: [`Download the checking model, once (about ${PC_CHECKER_GIGABYTES} GB):`],
+  commands: [PC_CHECKER_DOWNLOAD],
+}
+
 /** The image models row with the upscaler's weights the pictures need, and the checking model. */
-function withUpscaler(check: SetupCheck, missing: UpscaleFactor[], checker = false): SetupCheck {
+function withUpscaler(
+  check: SetupCheck,
+  missing: UpscaleFactor[],
+  /** The step that downloads the checking model, while it is missing. */
+  checker?: SetupStep,
+): SetupCheck {
   if (!missing.length && !checker) return check
   const sentences = [
     ...(missing.length ? ['The upscaler for the game’s pictures is not on this computer.'] : []),
@@ -767,9 +782,7 @@ function withUpscaler(check: SetupCheck, missing: UpscaleFactor[], checker = fal
         ...(missing.length
           ? [{ parts: ['Download the upscaler, once:'], commands: missing.map(weightsCommand) }]
           : []),
-        ...(checker
-          ? [{ parts: ['Download the checking model, once:'], commands: [CHECKER_DOWNLOAD] }]
-          : []),
+        ...(checker ? [checker] : []),
       ],
       note: check.steps?.note ?? 'Then press Check again.',
     },

@@ -72,12 +72,14 @@ function imageFacts(change: {
   'qwen-image'?: Partial<NonNullable<SetupFacts['images']>['models']['qwen-image']>
   patchModel?: NonNullable<SetupFacts['images']>['patchModel']
   upscaler?: NonNullable<SetupFacts['images']>['upscaler']
+  checkerMissing?: true
 }): NonNullable<SetupFacts['images']> {
   return {
     mflux: change.mflux ?? { ok: true },
     model: change.model ?? 'klein',
     patchModel: change.patchModel ?? 'whole',
     upscaler: change.upscaler ?? [],
+    checkerMissing: change.checkerMissing,
     models: {
       klein: { download: 'whole', failure: null, ...change.klein },
       'z-image-turbo': { download: 'whole', failure: null, ...change['z-image-turbo'] },
@@ -1378,7 +1380,7 @@ describe('setupChecks on a Linux PC', () => {
       id: 'card',
       title: 'NVIDIA card',
       state: 'problem',
-      detail: 'No NVIDIA card was found. Images and the check of what each take says need one.',
+      detail: 'No NVIDIA card was found. Images and the checks of takes need one.',
       steps: {
         list: [
           { parts: ["Install NVIDIA's driver, then restart the computer."] },
@@ -1401,7 +1403,7 @@ describe('setupChecks on a Linux PC', () => {
     )
     expect(byId({ ...noCard, transcriber: 'none' }).card).toMatchObject({
       state: 'problem',
-      detail: 'No NVIDIA card was found. Images need one.',
+      detail: 'No NVIDIA card was found. Images and the checks of takes need one.',
     })
   })
 
@@ -1456,15 +1458,15 @@ describe('setupChecks on a Linux PC', () => {
   const download =
     'uvx --from huggingface_hub hf download black-forest-labs/FLUX.2-klein-4B --exclude flux-2-klein-4b.safetensors'
 
-  it('says the image row is ready, and what is not built yet', () => {
+  it('says the image row is ready', () => {
     expect(images()).toEqual({
       id: 'imageModels',
       title: 'Image models',
       state: 'ok',
       detail:
-        "FLUX.2 klein 4B is fully downloaded on this computer; a model loads on its first take. Takes aren't checked for lettering, frames and missing things on this computer yet.",
+        'FLUX.2 klein 4B is fully downloaded on this computer; a model loads on its first take.',
     })
-    // The other models and the checking model are never asked for.
+    // The other models are never asked for.
     const others = images({
       'z-image-turbo': { download: 'absent' },
       'qwen-image': { download: 'absent' },
@@ -1472,6 +1474,28 @@ describe('setupChecks on a Linux PC', () => {
     })
     expect(others.state).toBe('ok')
     expect(others.steps).toBeUndefined()
+  })
+
+  it('asks for the checking model, with what a PC downloads', () => {
+    expect(images({ checkerMissing: true })).toMatchObject({
+      state: 'problem',
+      detail:
+        'The checking model for lettering, frames and missing things is not on this computer.',
+      steps: {
+        list: [
+          {
+            parts: ['Download the checking model, once (about 7 GB):'],
+            commands: [
+              'uvx --from huggingface_hub hf download unsloth/Qwen2.5-VL-7B-Instruct-bnb-4bit',
+            ],
+          },
+        ],
+        note: 'Then press Check again.',
+      },
+    })
+    expect(
+      byId({ ...noCard, images: imageFacts({ checkerMissing: true }) }).imageModels,
+    ).toMatchObject({ state: 'off', detail: 'Needs the NVIDIA card, above.' })
   })
 
   it('waits for the card', () => {

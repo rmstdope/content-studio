@@ -1,4 +1,5 @@
 import { GPU, gpuQueue, holdGpu } from './gpu'
+import { CardError } from './images'
 import type { Serial } from './serial'
 import { errorText } from '../core/failure'
 
@@ -82,6 +83,8 @@ export function createTakeChecks<Source, Result>({
   }
 
   function fail(key: string, error: unknown): void {
+    // A card that is gone is not the take's failure: it is listed again once the card is found.
+    if (error instanceof CardError && error.kind === 'lost') return void standings.delete(key)
     standings.set(key, { failed: errorText(error) })
   }
 

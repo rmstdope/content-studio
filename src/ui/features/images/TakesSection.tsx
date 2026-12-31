@@ -1,4 +1,4 @@
-import { cannotRunLine, NOT_YET_HEADING, UNCHECKED_LINE } from '../../../core/pcImages'
+import { cannotRunLine, NOT_YET_HEADING } from '../../../core/pcImages'
 import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { chosenOf, type Chosen } from '../../../core/lockRead'
 import { fieldOwnsKeys, useDocumentKeys, usePendingFocus } from './useWorkbenchKeys'
@@ -948,11 +948,6 @@ export function TakesSection({
             {cannotRun && generator.ok && (
               <span className="takes-missing small" role="status">
                 {cannotRunLine(ready.projectModel, fallback)}
-              </span>
-            )}
-            {ready.unchecked && generator.ok && (
-              <span className="takes-missing small" role="status">
-                {UNCHECKED_LINE}
               </span>
             )}
             {ready.checker && (

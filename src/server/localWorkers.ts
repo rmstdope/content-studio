@@ -122,7 +122,7 @@ export function localWorkers(
       ? createFakeImages()
       : (pc ? createPcImageGenerator : createMfluxGenerator)({ hubDir: folders.hub }),
     upscaler: fakeImages ? createFakeUpscaler() : sharedUpscaler(folders.upscaler),
-    checker: fakeImages ? createFakeChecker(1500) : pc ? undefined : sharedChecker(folders.hub),
+    checker: fakeImages ? createFakeChecker(1500) : sharedChecker(folders.hub, pc),
     meter: fakeMusic ? createFakeMeter(1500) : sharedMeter(folders.hub),
     matcher: fakeEffects ? createFakeMatcher(800) : sharedMatcher(folders.hub),
   } satisfies Partial<ServerOptions>

@@ -9,7 +9,11 @@ for await (const line of console) {
   if (!line.trim()) continue
   const r = JSON.parse(line)
   const followUp = r.prompt.startsWith('Can you see')
-  if (r.prompt.includes('fail') || (followUp && r.prompt.includes('ghost'))) {
+  // "slow" answers late; "crammed" runs out of the card's memory, as PyTorch words it.
+  if (r.prompt.includes('slow')) await Bun.sleep(200)
+  if (r.prompt.includes('crammed')) {
+    console.log(JSON.stringify({ id: r.id, error: 'OutOfMemoryError: CUDA out of memory.' }))
+  } else if (r.prompt.includes('fail') || (followUp && r.prompt.includes('ghost'))) {
     console.log(JSON.stringify({ id: r.id, error: 'RuntimeError: no memory' }))
   } else if (r.prompt.includes('garbage')) {
     console.log(JSON.stringify({ id: r.id, text: 'I cannot tell.' }))

@@ -3,8 +3,10 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fakeHubDownload } from '../../test/hubListing'
-import { CHECKER_REPO } from '../core/takeChecks'
-import { createMlxChecker } from './takeChecker'
+import { CHECKER_REPO, PC_CHECK_OUT_OF_MEMORY, PC_CHECKER_REPO } from '../core/takeChecks'
+import { NO_CARD_WHY } from '../core/pcImages'
+import { CardError } from './images'
+import { createMlxChecker, createPcChecker } from './takeChecker'
 import { createFakeChecker } from './takeCheckerFake'
 
 const fake = join(import.meta.dir, '../../test/fixtures/fake-checker.ts')
@@ -163,6 +165,84 @@ describe('createMlxChecker', () => {
       hasUv: () => false,
     })
     expect(checker.ready().ok).toBe(false)
+  })
+})
+
+describe('createPcChecker', () => {
+  const card = { name: 'GeForce RTX 5060 Ti', memoryMiB: 16311 }
+  const pcHub = mkdtempSync(join(tmpdir(), 'cs-checker-pc-'))
+  fakeHubDownload(pcHub, 'checkerCuda')
+  afterAll(() => rmSync(pcHub, { recursive: true, force: true }))
+
+  /** A PC whose card answers while `pc.there`, over the fake worker. */
+  function pcChecker(options: { hubDir?: string; hasUv?: boolean; command?: string[] } = {}) {
+    const pc = { there: true }
+    const checker = createPcChecker({
+      command: options.command ?? [process.execPath, fake],
+      hubDir: options.hubDir ?? pcHub,
+      hasUv: () => options.hasUv ?? true,
+      cards: async () => (pc.there ? [card] : []),
+    })
+    return { checker, pc }
+  }
+  const failure = async (check: Promise<unknown>) => {
+    const error = await check.then(
+      () => null,
+      (e: unknown) => e,
+    )
+    return error instanceof CardError ? [error.kind, error.message] : String(error)
+  }
+
+  it('looks with the model of a Linux PC, and names its download when that is missing', async () => {
+    const { checker } = pcChecker()
+    expect(checker.ready()).toEqual({ ok: true })
+    expect(await checker.check(new Uint8Array([1]), 'A blank wall')).toEqual({})
+    await checker.close()
+
+    const without = pcChecker({ hubDir: hub }).checker
+    download(hub)
+    const ready = without.ready()
+    expect(!ready.ok && ready.message).toContain(`hf download ${PC_CHECKER_REPO}`)
+    expect(!ready.ok && ready.quiet).toBeFalsy()
+  })
+
+  it('says nothing about the model when it is uv that is missing', () => {
+    expect(pcChecker({ hasUv: false }).checker.ready()).toMatchObject({ ok: false, quiet: true })
+  })
+
+  it('calls the card lost, without starting the worker, when none answers', async () => {
+    const { checker, pc } = pcChecker({ command: ['/no/such/worker'] })
+    pc.there = false
+    expect(await failure(checker.check(new Uint8Array([1]), 'an inn'))).toEqual([
+      'lost',
+      NO_CARD_WHY,
+    ])
+  })
+
+  it('calls the card lost when it stops answering during a check', async () => {
+    const { checker, pc } = pcChecker()
+    const check = failure(checker.check(new Uint8Array([1]), 'slow fail'))
+    await Bun.sleep(20)
+    pc.there = false
+    expect(await check).toEqual(['lost', NO_CARD_WHY])
+    await checker.close()
+  })
+
+  it('says a card ran out of memory in the words of the page', async () => {
+    const { checker } = pcChecker()
+    expect(await failure(checker.check(new Uint8Array([1]), 'A crammed card'))).toEqual([
+      'memory',
+      PC_CHECK_OUT_OF_MEMORY,
+    ])
+    await checker.close()
+  })
+
+  it('keeps any other reason as it is', async () => {
+    const { checker } = pcChecker()
+    await expect(checker.check(new Uint8Array([1]), 'garbage')).rejects.toThrow(
+      'answer could not be read',
+    )
+    await checker.close()
   })
 })
 

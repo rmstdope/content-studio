@@ -27,6 +27,8 @@ export type Find =
 export type CheckView =
   | { state: 'waiting' }
   | { state: 'checking' }
+  /** Not looked at, and it can't be until the NVIDIA card is found (a Linux PC). */
+  | { state: 'no-card' }
   | { state: 'failed'; message: string }
   | { state: 'found'; finds: Find[]; waved: boolean }
 
@@ -35,6 +37,19 @@ export const CHECKER_REPO = LOCAL_MODELS.checker.repo
 
 /** The command that downloads the checking model, once. */
 export const CHECKER_DOWNLOAD = `uvx --from huggingface_hub hf download ${CHECKER_REPO}`
+
+/** The same model for a Linux PC with an NVIDIA card: 4-bit for bitsandbytes (Apache-2.0). */
+export const PC_CHECKER_REPO = LOCAL_MODELS.checkerCuda.repo
+
+/** The command that downloads it, once. */
+export const PC_CHECKER_DOWNLOAD = `uvx --from huggingface_hub hf download ${PC_CHECKER_REPO}`
+
+/** About what that downloads (6.9 GB). */
+export const PC_CHECKER_GIGABYTES = 7
+
+/** Why a check failed when the NVIDIA card ran out of memory (`checkFailedLine` ends it). */
+export const PC_CHECK_OUT_OF_MEMORY =
+  'the NVIDIA card ran out of memory. Close other programs that use it, then check again'
 
 /** The amber line in Make takes while the checking model is not on this computer. */
 export const CHECKER_MISSING_LINE =

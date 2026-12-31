@@ -340,8 +340,6 @@ export interface ImageTakesView {
     /** This computer makes no takes with it, so no menu lists it. */
     cannotRun?: true
   }[]
-  /** The takes of this computer are not checked (not built for it yet). */
-  unchecked?: true
   /** Present, with the reason, while the checking model is not on this computer. */
   checker?: { ok: false; message: string }
   takes: ImageTakeView[]
