@@ -3542,7 +3542,7 @@ Images' and scenes' routes are described with them:
 - Missing tools and a missing API key are shown on the **Setup** page (`GET /api/setup`, built):
   ffmpeg, uv for Whisper (off when `generate.transcriber` is `none`; a problem off Apple silicon
   and Linux). A Linux PC (as-qbbd.4) has a first row for its NVIDIA card (`services/nvidia.ts`:
-  what `nvidia-smi` reports), needed for Whisper; the Ubuntu commands for ffmpeg and uv in place
+  what `nvidia-smi` reports), needed for Whisper, and a second for git as §8.5 says (as-zooe); the Ubuntu commands for ffmpeg and uv in place
   of brew; the Music generator row as §8.5 says for a PC; the image models row as §8.7 says for a PC; the Meshes row as §8.15 says; and the sound-effect models row as §8.8 says for a PC,
   the Fish key in the environment or the env file (read on every check, as `env` above says), whether
   Fish answers (the server's credit
