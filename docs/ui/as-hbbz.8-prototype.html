@@ -1,0 +1,1438 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Prototype · Changing the words and steering from a picture</title>
+    <style>
+      .st {
+        background: #06070c;
+        color: #eceef3;
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid #23262f;
+        margin: 6px 0 4px;
+      }
+      .st * {
+        box-sizing: border-box;
+      }
+      .st .fr {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr);
+      }
+      .st nav {
+        background: #0a0b12;
+        border-right: 1px solid #1b1e27;
+        padding: 12px 8px;
+        font-size: 13px;
+        color: #c7ccd6;
+      }
+      .st nav div {
+        padding: 6px 8px;
+        border-radius: 7px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .st nav .on {
+        background: #191c24;
+        color: #fff;
+      }
+      .st nav i {
+        font:
+          12px ui-monospace,
+          monospace;
+        color: #ffc24b;
+      }
+      .st main {
+        padding: 16px 18px;
+        min-width: 0;
+      }
+      .st .crumb {
+        color: #8a91a0;
+        font-size: 12px;
+      }
+      .st h3 {
+        margin: 2px 0 0;
+        font-size: 23px;
+        line-height: 1.25;
+        color: #fff;
+      }
+      .st .sub {
+        color: #8a91a0;
+        font-size: 13px;
+      }
+      .st .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 16px;
+        border-bottom: 1px solid #20232c;
+        margin: 12px 0;
+      }
+      .st .tabs span {
+        padding: 7px 2px;
+        border-bottom: 2px solid transparent;
+        color: #c7ccd6;
+      }
+      .st .tabs .on {
+        border-color: #ff6b2c;
+        color: #fff;
+      }
+      .st .tabs .no {
+        color: #6c7382;
+      }
+      .st .pill {
+        font-size: 12px;
+        border-radius: 20px;
+        padding: 1px 8px;
+        margin-left: 5px;
+        white-space: nowrap;
+        background: #1a1d26;
+        color: #a9b0bd;
+      }
+      .st .ok {
+        background: #10291f;
+        color: #5be3ae;
+      }
+      .st .warn {
+        background: #2d2412;
+        color: #ffc24b;
+      }
+      .st .bad {
+        background: #2e1720;
+        color: #ff94a8;
+      }
+      .st .new {
+        background: #2a1b12;
+        color: #ff9a6b;
+      }
+      .st .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 250px;
+        gap: 12px;
+      }
+      .st .card {
+        background: #10121a;
+        border: 1px solid #20232c;
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .st .card h4 {
+        margin: 0 0 6px;
+        font-size: 14px;
+      }
+      .st .in {
+        background: #0d0f14;
+        border: 1px solid #2a2d37;
+        border-radius: 8px;
+        padding: 7px 9px;
+        margin: 4px 0 8px;
+        font-size: 13px;
+      }
+      .st .b {
+        display: inline-block;
+        border: 1px solid #2f333e;
+        background: #191c24;
+        border-radius: 8px;
+        padding: 6px 11px;
+        margin: 3px 4px 3px 0;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .st .go {
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        border-color: transparent;
+        color: #1a0a02;
+      }
+      .st .off {
+        opacity: 0.45;
+      }
+      .st .lnk {
+        color: #ff9a6b;
+        text-decoration: underline;
+        font-size: 13px;
+      }
+      .st em {
+        font-style: normal;
+      }
+      .st .pair.keep .cap {
+        min-height: 76px;
+        align-content: flex-end;
+      }
+      .st .dim {
+        color: #8a91a0;
+        font-size: 12.5px;
+      }
+      .st .pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .st .cap {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+        min-height: 36px;
+        font-size: 13px;
+      }
+      .st .pic {
+        background: #bdbdbd;
+        border-radius: 9px;
+        display: block;
+        width: 100%;
+      }
+      .st .white {
+        background: #f4f4f2;
+      }
+      .st .views {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .st .views.two {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .st .strip {
+        display: flex;
+        gap: 7px;
+        margin-top: 12px;
+        overflow-x: auto;
+      }
+      .st .th {
+        width: 84px;
+        flex: none;
+        border: 2px solid #2a2d37;
+        border-radius: 8px;
+        overflow: hidden;
+        font-size: 11.5px;
+        text-align: center;
+        color: #c7ccd6;
+      }
+      .st .th.sel {
+        border-color: #ff6b2c;
+      }
+      .st .th.cho {
+        border-color: #3ddc97;
+      }
+      .st .th.err {
+        border-color: #8a3443;
+        color: #ff94a8;
+      }
+      .st .th b {
+        display: block;
+        font-weight: 500;
+        padding: 2px;
+      }
+      .st table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+      .st th {
+        text-align: left;
+        color: #8a91a0;
+        font-weight: 500;
+        font-size: 12px;
+      }
+      .st td,
+      .st th {
+        padding: 7px 6px;
+        border-top: 1px solid #1b1e27;
+        vertical-align: middle;
+      }
+      .st .bar {
+        height: 7px;
+        border-radius: 5px;
+        background: #23262f;
+        margin: 8px 0;
+        overflow: hidden;
+      }
+      .st .bar i {
+        display: block;
+        height: 100%;
+        width: 55%;
+        background: #ff6b2c;
+      }
+      .st .stp {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 14px;
+        font-size: 12.5px;
+        color: #8a91a0;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+      .st .stp .d {
+        color: #5be3ae;
+      }
+      .st .stp .n {
+        color: #fff;
+      }
+      .jn {
+        font:
+          600 15px system-ui,
+          sans-serif;
+        margin: 20px 0 2px;
+        color: #222;
+      }
+      .jp {
+        font:
+          13px/1.45 system-ui,
+          sans-serif;
+        color: #555;
+        margin: 0 0 6px;
+        max-width: 760px;
+      }
+      @media (max-width: 640px) {
+        .st .fr {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st nav {
+          display: none;
+        }
+        .st .cols {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st main {
+          padding: 12px;
+        }
+        .st .hide {
+          display: none;
+        }
+        .st .pair.keep {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      .st .fr > nav {
+        min-width: 0;
+      }
+      .st .amb {
+        background: #2d2412;
+        color: #ffc24b;
+        border: 1px solid #5a4413;
+        border-radius: 9px;
+        padding: 8px 11px;
+        margin: 0 0 10px;
+        font-size: 13px;
+      }
+      .st .grn {
+        background: #10291f;
+        color: #eceef3;
+        border: 1px solid #1d5a41;
+        border-radius: 9px;
+        padding: 8px 11px;
+        margin: 0 0 10px;
+        font-size: 13px;
+      }
+      .st .redb {
+        background: #2e1720;
+        color: #ff94a8;
+        border: 1px solid #6d2c3c;
+        border-radius: 9px;
+        padding: 9px 11px;
+        margin: 0 0 10px;
+        font-size: 13px;
+      }
+      .st .red {
+        color: #ff94a8;
+      }
+      .st kbd {
+        font:
+          11px ui-monospace,
+          monospace;
+        border: 1px solid #3a3e4a;
+        border-radius: 4px;
+        padding: 0 4px;
+        opacity: 0.8;
+      }
+      .st .band {
+        margin: 0 0 12px;
+      }
+      .st .ph {
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        background: #0d0f14;
+        color: #8a91a0;
+        font-size: 12px;
+        border-radius: 9px;
+        text-align: center;
+        padding: 4px;
+      }
+      .st .fs {
+        background: #000;
+        padding: 18px;
+        min-height: 420px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      .st .fs .pic {
+        width: min(100%, 430px);
+      }
+      .st .q {
+        background: #10121a;
+        border: 1px solid #3a3e4a;
+        border-radius: 12px;
+        padding: 14px;
+        margin: 0 0 10px;
+      }
+      .st td.w {
+        white-space: nowrap;
+      }
+      .st .gap {
+        display: grid;
+        gap: 12px;
+      }
+      .st p {
+        margin: 4px 0;
+      }
+      @media (max-width: 700px) {
+        .st .fr {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st nav {
+          display: flex;
+          overflow-x: auto;
+          border-right: 0;
+          border-bottom: 1px solid #1b1e27;
+          padding: 6px;
+        }
+        .st nav div {
+          white-space: nowrap;
+          gap: 6px;
+        }
+        .st .cols,
+        .st .pair {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .st .views {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .st main {
+          padding: 12px;
+        }
+        .st table.l,
+        .st table.l tbody,
+        .st table.l tr,
+        .st table.l td {
+          display: block;
+        }
+        .st table.l thead {
+          display: none;
+        }
+        .st table.l tr {
+          border-top: 1px solid #1b1e27;
+          padding: 6px 0;
+        }
+        .st table.l td {
+          border: 0;
+          padding: 1px 4px;
+        }
+      }
+
+      .st .in.foc {
+        border-color: #ff6b2c;
+      }
+      .st .hd {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: baseline;
+        flex-wrap: wrap;
+      }
+      .st .hd h4 {
+        margin: 0;
+      }
+      .st .tag {
+        font-size: 12px;
+        color: #8a91a0;
+      }
+      .st .tag.ch {
+        color: #ffc24b;
+      }
+      .st .seg {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border: 1px solid #2f333e;
+        border-radius: 8px;
+        overflow: hidden;
+        margin: 4px 0;
+        font-size: 13px;
+        text-align: center;
+      }
+      .st .seg span {
+        padding: 6px 2px;
+        border-left: 1px solid #2f333e;
+        color: #c7ccd6;
+      }
+      .st .seg span:first-child {
+        border: 0;
+      }
+      .st .seg .on {
+        background: #3a2114;
+        color: #ff9a6b;
+        font-weight: 600;
+      }
+      .st .big {
+        max-width: 470px;
+        margin: 0 auto;
+        position: relative;
+      }
+      .st .acts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 14px;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 4px;
+      }
+      .st .rad {
+        display: grid;
+        grid-template-columns: 18px 1fr;
+        margin: 6px 0;
+        font-size: 13px;
+      }
+      .st .mini {
+        width: 46px;
+        flex: none;
+        border-radius: 6px;
+      }
+      .st .row {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+      }
+      .st .th i {
+        display: block;
+        font-style: normal;
+        color: #8a91a0;
+        font-size: 10.5px;
+        padding: 0 2px 3px;
+        line-height: 1.25;
+      }
+
+      .st .two2 {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0;
+        margin-top: 4px;
+      }
+      .st .two2 .b {
+        padding: 6px 7px;
+        font-size: 12px;
+        margin: 3px 0 3px 4px;
+      }
+      .st .cap2:not(:empty) {
+        padding-top: 3px;
+      }
+      @media (min-width: 701px) {
+        .st .pair:has(.cap2:not(:empty)) .cap2 {
+          min-height: 39px;
+        }
+      }
+      .st .bandc {
+        border: 1px solid #20232c;
+        background: #10121a;
+        border-radius: 12px;
+        padding: 10px 12px;
+        margin: 12px 0 0;
+        font-size: 13px;
+      }
+      .st .bandc .hd {
+        align-items: center;
+      }
+      .st .tagw {
+        position: absolute;
+        left: 62%;
+        top: 38%;
+        background: #2d2412;
+        color: #ffc24b;
+        border: 1px solid #5a4413;
+        border-radius: 8px;
+        padding: 6px 9px;
+        font-size: 12px;
+        max-width: 170px;
+      }
+
+      body {
+        margin: 0;
+        background: #06070c;
+      }
+      .st {
+        border: 0;
+        border-radius: 0;
+        margin: 0;
+        min-height: 100vh;
+      }
+      .st .fr {
+        min-height: 100vh;
+      }
+      .st main {
+        max-width: 1100px;
+      }
+      .st button,
+      .st select,
+      .st textarea {
+        font: inherit;
+        color: inherit;
+      }
+      .st .b {
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        color: #eceef3;
+      }
+      .st .go {
+        color: #1a0a02;
+      }
+      .st select.b {
+        appearance: none;
+        padding-right: 24px;
+        background: #191c24
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='6'%3E%3Cpath d='M0 0h8L4 6z' fill='%23c7ccd6'/%3E%3C/svg%3E")
+          no-repeat right 9px center;
+      }
+      .st [aria-disabled='true'],
+      .st select:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      .st .lnk {
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+        color: #ff9a6b;
+      }
+      .st textarea.in {
+        display: block;
+        width: 100%;
+        resize: vertical;
+        color: #eceef3;
+      }
+      .st textarea::placeholder {
+        color: #8a91a0;
+      }
+      .st .tabs button {
+        background: none;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 7px 2px;
+        color: #c7ccd6;
+        cursor: pointer;
+      }
+      .st .tabs .on {
+        border-color: #ff6b2c;
+        color: #fff;
+      }
+      .st .tabs .no {
+        color: #6c7382;
+        opacity: 1 !important;
+      }
+      .st .th {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        outline-offset: -2px !important;
+        background: none;
+        padding: 0;
+        cursor: pointer;
+        color: #c7ccd6;
+      }
+      .st .th.sel {
+        border-color: #ff6b2c;
+      }
+      .st .th.cho {
+        border-color: #3ddc97;
+      }
+      .st .picb {
+        background: none;
+        border: 0;
+        padding: 0;
+        display: block;
+        width: 100%;
+        cursor: zoom-in;
+        border-radius: 9px;
+      }
+      .st .seg button {
+        background: none;
+        border: 0;
+        border-left: 1px solid #2f333e;
+        padding: 6px 2px;
+        cursor: pointer;
+        color: #c7ccd6;
+      }
+      .st .seg button:first-child {
+        border: 0;
+      }
+      .st .seg button.on {
+        background: #3a2114;
+        color: #ff9a6b;
+        font-weight: 600;
+      }
+      .st :focus-visible {
+        outline: 2px solid #ffb38a;
+        outline-offset: 2px;
+      }
+      .st .bandc:focus {
+        outline: 0;
+      }
+      .st .big {
+        cursor: crosshair;
+        touch-action: none;
+        user-select: none;
+      }
+      #full {
+        position: fixed;
+        inset: 0;
+        z-index: 5;
+      }
+      #full .fs {
+        height: 100%;
+      }
+      #full .pic {
+        width: min(92vw, 78vh) !important;
+      }
+      .sw {
+        position: fixed;
+        right: 10px;
+        bottom: 10px;
+        z-index: 9;
+        background: #fff;
+        color: #18181b;
+        border-radius: 10px;
+        font:
+          13px/1.4 system-ui,
+          sans-serif;
+        box-shadow: 0 2px 12px #0008;
+        max-width: 270px;
+      }
+      .sw summary {
+        padding: 8px 12px;
+        cursor: pointer;
+        font-weight: 600;
+      }
+      .sw button {
+        display: block;
+        width: calc(100% - 16px);
+        margin: 0 8px 6px;
+        text-align: left;
+        border: 1px solid #d4d4d8;
+        background: #fafafa;
+        color: #18181b;
+        border-radius: 7px;
+        padding: 6px 9px;
+        font: inherit;
+        cursor: pointer;
+      }
+      .sw button[aria-pressed='true'] {
+        background: #ede9fe;
+        border-color: #7c3aed;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      .st main {
+        padding-bottom: 70px;
+      }
+      @media (max-width: 700px) {
+        .st .fr {
+          grid-template-rows: auto 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="st">
+      <div class="fr">
+        <nav>
+          <div class="">Narration <i></i></div>
+          <div class="">Music <i></i></div>
+          <div class="">Images <i></i></div>
+          <div class="on">Meshes <i>1/6</i></div>
+          <div class="">Sound effects <i></i></div>
+          <div class="">Scenes <i></i></div>
+        </nav>
+        <main id="app"></main>
+      </div>
+      <div id="full" hidden></div>
+    </div>
+    <div id="say" class="sr" role="status"></div>
+    <details class="sw">
+      <summary>Other states</summary>
+      <button data-sw="game">The game changes its words</button>
+      <button data-sw="save" aria-pressed="false">The words can’t be saved</button>
+      <button data-sw="fail" aria-pressed="false">The next take fails</button>
+      <button data-sw="nothing" aria-pressed="false">The next change changes nothing</button>
+      <button data-sw="away">The chosen take is on another computer</button>
+      <button data-sw="reset">Start over</button>
+    </details>
+    <script>
+      const GAME = 'An oak chest with iron bands and a brass lock',
+        GAME2 = 'An oak chest with iron bands and a silver lock'
+      const BRASS = '#d8b04a'
+      const LINE = {
+        Close: 'Nearly the same, with small differences.',
+        Similar: 'The same idea, with its own turns.',
+        Looser: 'Keeps the feel and goes its own way.',
+      }
+      const NEAR = {
+        Close: ['#8a5429', '#8d572b', '#875227'],
+        Similar: ['#94602f', '#7f4b24', '#8f5a35'],
+        Looser: ['#a5672f', '#6d4a2c', '#7d6a55'],
+      }
+      const LOCKS = ['#7b8088', '#4d5158', '#6a5f55', '#9aa0a8']
+      const esc = (t) =>
+        t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+      const $ = (id) => document.getElementById(id)
+      let S
+      function start() {
+        clearInterval(window.tick)
+        S = {
+          tab: 'picture',
+          words: GAME,
+          draft: null,
+          game: GAME,
+          was: null,
+          notice: false,
+          saveErr: false,
+          takes: [['#a5672f'], ['#6d4a2c'], ['#8a5429'], ['#7d6a55']].map(([lid], i) => ({
+            n: i + 1,
+            lid,
+            lock: BRASS,
+            words: GAME,
+          })),
+          next: 5,
+          chosen: null,
+          look: 3,
+          panel: 'make',
+          likeSrc: null,
+          close: 'Similar',
+          count: 4,
+          big: null,
+          kept: null,
+          job: null,
+          full: false,
+          failNext: false,
+          nothingNext: false,
+          elsewhere: false,
+          say: '',
+        }
+      }
+      const take = (n) => S.takes.find((t) => t.n === n)
+      const shown = () => (S.big && S.big.before ? S.big.src : S.look)
+      function chest(t, mark, cls) {
+        let m = ''
+        if (mark)
+          m = `<rect id="mk" x="${mark.x}" y="${mark.y}" width="${mark.w}" height="${mark.h}" fill="${S.big && S.look !== S.big.src ? 'none' : '#ff6b2c33'}" stroke="#ff6b2c" stroke-width=".9" stroke-dasharray="2 1.4"/>`
+        return `<svg class="${cls || 'pic white'}" viewBox="0 0 100 100"><path d="M15 45Q50 18 85 45Z" fill="${t.lid}"/><rect x="15" y="45" width="70" height="36" fill="${t.body || '#5e3717'}"/><path d="M15 45H85V50H15Z" fill="#33363c"/><rect x="26" y="33" width="5" height="48" fill="#33363c"/><rect x="69" y="33" width="5" height="48" fill="#33363c"/><rect x="45" y="44" width="10" height="12" fill="${t.lock}"/>${m}</svg>`
+      }
+      const btn = (id, act, label, cls, off, why) =>
+        `<button type="button" class="b ${cls || ''}" id="${id}" data-act="${act}" ${off ? 'aria-disabled="true"' : ''} ${why ? `title="${why}"` : ''}>${label}</button>`
+      const lnk = (id, act, label) =>
+        `<button type="button" class="lnk" id="${id}" data-act="${act}">${label}</button>`
+      function originLine(t) {
+        const out = []
+        if (t.like) out.push(`Like take ${t.like} · ${t.close}`)
+        if (t.from) out.push(`Take ${t.from} with “${esc(t.what)}”`)
+        if (!t.from && t.words !== S.words) out.push(`Made from “${esc(t.words)}”`)
+        return out.join('<br>')
+      }
+      const failBox = () =>
+        `<div class="redb" style="margin:0"><b>Could not be made</b><p>The picture model ran out of memory.</p>${btn('again', 'again', 'Try again', '', !!S.job)}</div>`
+      function column(kind, n) {
+        if (kind === 'cho' && !n)
+          return `<div><div class="cap"><span>Chosen</span></div><div class="ph" style="background:#f4f4f2;color:#666">No picture chosen yet</div></div>`
+        if (kind === 'look' && !n)
+          return `<div><div class="cap"></div><div class="ph">${S.takes.length > (S.chosen ? 1 : 0) ? 'Press another take to compare it with this one.' : 'Make takes to compare them here.'}</div></div>`
+        const t = take(n),
+          gone = kind === 'cho' && S.elsewhere
+        const steer = t.fail
+          ? ''
+          : btn(kind + '-like', 'like:' + n, 'More like this…', '', gone) +
+            btn(kind + '-chg', 'change:' + n, 'Change part of it…', '', gone)
+        const own =
+          kind === 'cho'
+            ? btn('unchoose', 'unchoose', 'Un-choose')
+            : btn('drop', 'drop', 'Drop <kbd>D</kbd>') +
+              (t.fail ? '' : btn('choose', 'choose', 'Choose <kbd>C</kbd>', 'go'))
+        return `<div><div class="cap"><span>${kind === 'cho' ? 'Chosen' : 'Looking at'} · <b>Take ${n}</b></span></div>${t.fail ? failBox() : `<button type="button" class="picb" data-act="full:${n}" aria-label="Take ${n}, full screen">${chest(t)}</button>`}<div class="dim cap2">${gone ? 'Its take is not on this computer, so nothing can be made from it.' : originLine(t)}</div><div class="two2">${steer}</div><div class="two2">${own}</div></div>`
+      }
+      function strip() {
+        return `<div class="strip">${S.takes
+          .filter((t) => !(S.elsewhere && t.n === S.chosen))
+          .map(
+            (t) =>
+              `<button type="button" class="th ${t.n === S.chosen ? 'cho' : ''} ${t.n === S.look ? 'sel' : ''} ${t.fail ? 'err' : ''}" id="t${t.n}" data-act="look:${t.n}">${t.fail ? '<div class="ph" style="color:#ff94a8">Could not be made</div>' : chest(t)}<b>Take ${t.n}${t.isNew ? ' <em class="pill new" style="margin:0">new</em>' : ''}</b>${t.like ? `<i>like take ${t.like}</i>` : t.from ? `<i>from take ${t.from}</i>` : ''}</button>`,
+          )
+          .join(
+            '',
+          )}</div><div class="dim" style="margin-top:8px"><kbd>←</kbd> <kbd>→</kbd> takes · <kbd>C</kbd> choose · <kbd>D</kbd> drop · <kbd>F</kbd> full screen</div>`
+      }
+      function bandHtml() {
+        const j = S.job
+        if (!j) return ''
+        const rest = j.queue.length,
+          first = S.next,
+          last = S.next + rest - 1,
+          cut = j.p > 75
+        const how =
+          j.kind === 'like'
+            ? `, like take ${j.src}`
+            : j.kind === 'change'
+              ? ` from take ${j.src}`
+              : ''
+        const secs = Math.max(5, Math.round((20 * (1 - j.p / 100) + rest * 20) / 5) * 5)
+        const left = secs >= 60 ? `1 min${secs % 60 ? ` ${secs % 60} s` : ''}` : `${secs} s`
+        return `<div class="bandc" tabindex="-1" id="bandbox"><div class="hd"><b>Making take ${j.n}${how}</b>${btn('cancel1', 'cancel1', 'Cancel')}</div><div class="bar"><i style="width:${j.p}%"></i></div><ul class="stp"><li class="${cut ? 'd' : 'n'}">${cut ? '✓' : '●'} Drawing the picture</li><li class="${cut ? 'n' : ''}">${cut ? '● ' : ''}Cutting it out</li></ul><div class="dim" style="margin-top:6px">about ${left} left${rest ? ` for all ${rest + 1}` : ''}. You can leave this page; ${rest ? 'they keep' : 'it keeps'} going.</div>${rest ? `<div class="hd" style="margin-top:8px"><span class="dim">${rest === 1 ? `Take ${first}` : rest === 2 ? `Takes ${first} and ${last}` : `Takes ${first} to ${last}`} · Waiting for another take to finish</span>${btn('cancel2', 'cancel2', 'Cancel')}</div>` : ''}</div>`
+      }
+      function wordsBox() {
+        const changed = (S.saveErr === 'shown' && S.draft !== null ? S.draft : S.words) !== S.game
+        return `<div class="hd"><h4><label for="words">What the mesh is</label></h4>${changed ? `<span class="tag ch">changed here · ${lnk('usegame', 'usegame', 'use the game’s')}</span>` : '<span class="tag">from the game</span>'}</div><textarea class="in" id="words" rows="3">${esc(S.draft ?? S.words)}</textarea>${S.saveErr === 'shown' ? '<div class="red" role="alert" style="font-size:12.5px">The words could not be saved: content-studio/meshes/edits.json cannot be written.</div>' : ''}`
+      }
+      function maker(act, why, more, cancel) {
+        const busy = S.job ? 'Takes are being made for this mesh.' : why
+        const opts = Array.from(
+          { length: 10 },
+          (_, i) =>
+            `<option ${S.count === i + 1 ? 'selected' : ''} value="${i + 1}">${i + 1} ${i ? 'takes' : 'take'}</option>`,
+        ).join('')
+        const s = S.count * 20,
+          time = s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`
+        return `<select class="b" id="count" aria-label="Number of new takes" ${busy ? 'disabled' : ''}>${opts}</select>${cancel ? btn('likecancel', 'likecancel', 'Cancel') : ''}${btn('make', act, `Make ${S.count} ${more ? 'more ' : ''}${S.count === 1 ? 'take' : 'takes'}`, 'go', busy)}<div class="dim" id="why">${busy || `about ${time}${S.count > 1 ? ` for ${S.count}` : ''}`}</div>`
+      }
+      function panel() {
+        if (S.big) {
+          const b = S.big,
+            other = S.look !== b.src && !take(S.look).fail
+          return `<h4>Changing take ${b.src}</h4>${other ? `<div style="margin-bottom:8px">${lnk('instead', 'instead', `Change take ${S.look} instead`)}</div>` : ''}<label class="tag" for="what">What to change</label><textarea class="in" id="what" rows="3" placeholder="Say what to add, remove or change">${esc(b.what)}</textarea><div class="dim" style="margin-bottom:8px">${b.mark ? `Only the marked part changes. ${lnk('clear', 'clear', 'Clear the mark')}` : 'No place marked: the whole picture may change. Drag on the picture to keep the change to one place.'}</div>${maker(
+            'makechange',
+            b.what.trim() ? '' : 'Say what to change first.',
+            S.takes.some((t) => t.from === b.src),
+          )}<div style="margin-top:6px">${btn('back', 'back', 'Back <kbd>Esc</kbd>')}</div>`
+        }
+        if (S.panel === 'like') {
+          const t = take(S.likeSrc)
+          return (
+            wordsBox() +
+            `<h4 style="margin-top:12px">More like take ${t.n}</h4><div class="tag">How close</div><div class="seg" role="radiogroup" aria-label="How close">${Object.keys(
+              LINE,
+            )
+              .map(
+                (c) =>
+                  `<button type="button" role="radio" id="c${c}" aria-checked="${c === S.close}" tabindex="${c === S.close ? 0 : -1}" class="${c === S.close ? 'on' : ''}" data-act="close:${c}">${c}</button>`,
+              )
+              .join(
+                '',
+              )}</div><div class="dim" style="margin-bottom:8px">${LINE[S.close]}</div>${t.words !== S.words ? `<div class="dim" style="margin-bottom:8px">Take ${t.n} was made from earlier words. These follow the words as they are now.</div>` : ''}${maker('makelike', '', false, true)}`
+          )
+        }
+        return (
+          wordsBox() +
+          `<h4 style="margin-top:12px">Make pictures</h4>${maker('makewords', '', S.takes.length > 0)}`
+        )
+      }
+      function bigHtml() {
+        const b = S.big,
+          n = shown(),
+          t = take(n),
+          look = take(S.look),
+          other = S.look !== b.src
+        const head = b.before
+          ? `Before · <b>Take ${b.src}</b>`
+          : `Looking at · <b>Take ${n}</b>${t.from ? ` <span class="dim">· take ${t.from} with “${esc(t.what)}”</span>` : ''}${t.nothing ? ' <em class="pill warn">Changed nothing</em>' : ''}`
+        if (t.fail)
+          return `<div class="cap"><span>${head}</span></div>${failBox()}<div class="acts"><span></span><span>${btn('drop', 'drop', 'Drop <kbd>D</kbd>')}</span></div>`
+        const small = b.mark && (b.mark.w < 10 || b.mark.h < 10) && !other
+        const own =
+          S.look === S.chosen
+            ? btn('unchoose', 'unchoose', 'Un-choose')
+            : btn('drop', 'drop', 'Drop <kbd>D</kbd>', '', b.before) +
+              btn('choose', 'choose', 'Choose <kbd>C</kbd>', 'go', b.before)
+        return `<div class="cap"><span>${head}</span></div><div class="big" id="stage">${chest(t, b.mark)}${small ? '<div class="tagw" role="status"><b>Too small.</b> Make it bigger, or nothing may change.</div>' : ''}</div><div class="acts"><span>${other ? btn('swap', 'swap', `Show take ${b.before ? S.look : b.src} <kbd>S</kbd>`) : ''}</span><span>${own}</span></div>${look.nothing && !b.before ? '<div class="dim">The marked part was left as it was. Try a bigger mark.</div>' : ''}`
+      }
+      function noticeHtml() {
+        return !S.notice || S.big
+          ? ''
+          : `<div class="amb" role="region" aria-label="The game’s words changed"><b>The game changed its words since you wrote your own.</b><div class="pair" style="margin:8px 0;color:#eceef3"><div><div class="tag">Your words (used now)</div><div class="in">${esc(S.words)}</div></div><div><div class="tag">The game’s new words</div><div class="in" style="margin-bottom:3px">${esc(S.game)}</div><div class="dim">Before: ${esc(S.was)}</div></div></div>${btn('ngame', 'usegame', 'Use the game’s')}${btn('nkeep', 'keep', 'Keep mine', 'go')}</div>`
+      }
+      function render(focus) {
+        const a = document.activeElement,
+          id = focus || (a && a.id),
+          sel = !focus && a && a.selectionStart != null ? [a.selectionStart, a.selectionEnd] : null
+        const pill = S.job
+          ? `<em class="pill new">Making ${S.job.queue.length + 1} ${S.job.queue.length ? 'takes' : 'take'}</em>`
+          : `<em class="pill ${S.chosen ? 'ok' : ''}">${S.chosen ? `Take ${S.chosen} chosen` : 'No take chosen'}</em>`
+        const tabs = `<div class="tabs" role="tablist"><button role="tab" id="tab-p" class="${S.tab === 'picture' ? 'on' : ''}" data-act="tab:picture">Picture ${pill}</button><button role="tab" id="tab-m" class="${S.tab === 'mesh' ? 'on' : S.chosen ? '' : 'no'}" ${S.chosen ? '' : 'aria-disabled="true"'} data-act="tab:mesh">Mesh <em class="pill">${S.chosen ? 'No take chosen' : 'Choose a picture first'}</em></button></div>`
+        let body
+        if (S.tab === 'mesh')
+          body = `<div class="cols"><div><div class="ph" style="aspect-ratio:auto;min-height:260px"><div><b style="color:#fff;font-size:14px">No mesh yet</b><br>Make a take from picture ${S.chosen}.</div></div></div><div class="card"><h4>Made from</h4><div style="width:110px">${chest(take(S.chosen))}</div><div class="dim">Picture ${S.chosen}</div><h4 style="margin-top:12px">Make a mesh</h4><div class="dim">This trial stops here: making a mesh was agreed earlier.</div></div></div>`
+        else {
+          const look = S.look && S.look !== S.chosen ? S.look : null
+          const left = S.big
+            ? bigHtml()
+            : noticeHtml() +
+              `<div class="pair">${column('cho', S.chosen)}${column('look', look)}</div>`
+          body = `<div class="cols"><div>${left}<div id="band">${bandHtml()}</div>${strip()}</div><div class="card">${panel()}</div></div>`
+        }
+        const list = document.querySelector('.strip'),
+          scroll = list ? list.scrollLeft : 0
+        $('app').innerHTML =
+          `<div class="crumb">Meshes</div><h3>Oak chest</h3><div class="sub">prop · 0.6 m tall</div>${tabs}${body}`
+        const l2 = document.querySelector('.strip')
+        if (l2) l2.scrollLeft = scroll
+        $('full').hidden = !S.full
+        if (S.full)
+          $('full').innerHTML =
+            `<div class="fs" data-act="unfull"><div>Take ${S.look || S.chosen}</div>${chest(take(S.look || S.chosen))}<div class="dim"><kbd>←</kbd> <kbd>→</kbd> takes · <kbd>Esc</kbd> back</div></div>`
+        $('say').textContent = S.say
+        const e = id && $(id)
+        if (e && e !== document.body) {
+          e.focus({ preventScroll: !focus })
+          if (sel && e.setSelectionRange) e.setSelectionRange(...sel)
+          if (focus === 'what') e.select()
+        }
+        if (focus && /^t\d/.test(focus) && e)
+          e.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      }
+      function run(kind, src, queue) {
+        S.job = { kind, src, n: S.next++, p: 0, queue, cur: queue.shift() }
+        clearInterval(window.tick)
+        window.tick = setInterval(step, 90)
+      }
+      function step() {
+        const j = S.job
+        if (!j) return clearInterval(window.tick)
+        j.p += 3.4
+        if (j.p < 100) {
+          const b = $('band')
+          if (b && !b.contains(document.activeElement)) b.innerHTML = bandHtml()
+          else if (b) {
+            const i = b.querySelector('.bar i')
+            if (i) i.style.width = j.p + '%'
+          }
+          return
+        }
+        const t = { n: j.n, isNew: true, ...j.cur }
+        if (S.failNext) {
+          t.fail = true
+          t.redo = { ...j.cur }
+          S.failNext = false
+        } else if (S.nothingNext && j.kind === 'change') {
+          const s = take(j.src)
+          Object.assign(t, { lid: s.lid, lock: s.lock, body: s.body, nothing: true })
+          S.nothingNext = false
+        }
+        S.takes.push(t)
+        S.takes.sort((a, b) => a.n - b.n)
+        if (!S.look && !S.chosen) {
+          S.look = t.n
+          t.isNew = false
+        }
+        S.say = t.fail ? `Take ${t.n} could not be made` : `Take ${t.n} is ready`
+        if (j.queue.length) {
+          j.n = S.next++
+          j.p = 0
+          j.cur = j.queue.shift()
+        } else {
+          S.job = null
+          clearInterval(window.tick)
+        }
+        render()
+      }
+      function saveWords() {
+        if (S.draft === null) return true
+        const v = S.draft.trim() || S.game
+        if (v === S.words) {
+          S.draft = null
+          return true
+        }
+        if (S.saveErr) {
+          S.saveErr = 'shown'
+          return false
+        }
+        S.words = v
+        S.draft = null
+        if (v === S.game) S.notice = false
+        return true
+      }
+      const rnd = (a, i) => a[i % a.length]
+      function look(n) {
+        S.look = n
+        const t = take(n)
+        if (t) t.isNew = false
+        if (S.big) S.big.before = false
+      }
+      function stepTake(d) {
+        const ns = S.takes.map((t) => t.n).filter((n) => S.big || S.full || n !== S.chosen)
+        if (!ns.length) return
+        let i = ns.indexOf(S.look)
+        i = i < 0 ? (d > 0 ? 0 : ns.length - 1) : Math.min(ns.length - 1, Math.max(0, i + d))
+        look(ns[i])
+        render(S.full ? null : 't' + ns[i])
+      }
+      function openBig(n) {
+        const k = S.kept && S.kept.src === n ? S.kept : null
+        S.panel = 'make'
+        S.big = k ? { ...k, before: false } : { src: n, what: '', mark: null, before: false }
+        S.opener = S.look === n && n !== S.chosen ? 'look-chg' : 'cho-chg'
+        look(n)
+        render('what')
+      }
+      function closeBig() {
+        S.kept = { ...S.big }
+        const n = S.look
+        S.big = null
+        render(n === S.chosen ? 'cho-chg' : $('look-chg') ? 'look-chg' : 'look-chg')
+      }
+      const ACT = {
+        tab(v) {
+          if (v === 'mesh' && !S.chosen) return
+          S.tab = v
+          render('tab-' + v[0])
+        },
+        look(n) {
+          look(+n)
+          render('t' + n)
+        },
+        full(n) {
+          look(+n)
+          S.full = true
+          render()
+        },
+        unfull() {
+          S.full = false
+          render('t' + (S.look || S.chosen))
+        },
+        like(n) {
+          S.panel = 'like'
+          S.likeSrc = +n
+          S.opener = +n === S.chosen ? 'cho-like' : 'look-like'
+          render('c' + S.close)
+        },
+        likecancel() {
+          S.panel = 'make'
+          render(S.opener)
+        },
+        close(c) {
+          S.close = c
+          render('c' + c)
+        },
+        change(n) {
+          openBig(+n)
+        },
+        back() {
+          closeBig()
+        },
+        instead() {
+          S.big.src = S.look
+          render('what')
+        },
+        clear() {
+          S.big.mark = null
+          render('what')
+        },
+        swap() {
+          S.big.before = !S.big.before
+          render('swap')
+        },
+        usegame() {
+          S.words = S.game
+          S.draft = null
+          S.notice = false
+          S.saveErr = S.saveErr && true
+          render('words')
+        },
+        keep() {
+          S.notice = false
+          render('words')
+        },
+        choose() {
+          if (S.big && S.big.before) return
+          const t = take(S.look)
+          if (!t || t.fail || t.n === S.chosen) return
+          S.elsewhere = false
+          S.chosen = t.n
+          S.big = S.kept = null
+          S.panel = 'make'
+          S.tab = 'mesh'
+          S.look = null
+          S.say = `Take ${t.n} chosen`
+          render('tab-m')
+        },
+        unchoose() {
+          const n = S.chosen
+          S.chosen = null
+          if (S.elsewhere) {
+            S.takes = S.takes.filter((t) => t.n !== n)
+            S.elsewhere = false
+          } else S.look = n
+          render('t' + n)
+        },
+        drop() {
+          const n = S.look
+          if (!n || n === S.chosen || (S.big && S.big.before)) return
+          const i = S.takes.findIndex((t) => t.n === n)
+          S.takes.splice(i, 1)
+          const left = S.takes.filter((t) => S.big || t.n !== S.chosen),
+            nx = left.filter((t) => t.n < n).pop() || left[0]
+          if (S.panel === 'like' && S.likeSrc === n) S.panel = 'make'
+          S.look = nx ? nx.n : null
+          if (S.big) {
+            if (!nx) S.big = null
+            else if (S.big.src === n) S.big.src = nx.n
+          }
+          render(nx ? 't' + nx.n : 'make')
+        },
+        makewords() {
+          if (S.job || !saveWords()) return render()
+          run(
+            'words',
+            null,
+            Array.from({ length: S.count }, (_, i) => ({
+              lid: rnd(['#94602f', '#5f4128', '#a5672f', '#7d6a55'], S.next + i),
+              lock: BRASS,
+              words: S.words,
+            })),
+          )
+          render('bandbox')
+        },
+        makelike() {
+          if (S.job || !saveWords()) return render()
+          const s = take(S.likeSrc)
+          run(
+            'like',
+            s.n,
+            Array.from({ length: S.count }, (_, i) => ({
+              lid: rnd(NEAR[S.close], S.next + i),
+              lock: s.lock,
+              body: s.body,
+              words: S.words,
+              like: s.n,
+              close: S.close,
+            })),
+          )
+          S.panel = 'make'
+          render('bandbox')
+        },
+        makechange() {
+          const b = S.big
+          if (S.job || !b.what.trim()) return
+          const s = take(b.src),
+            m = b.mark
+          const lock = m
+            ? m.x < 55 && m.x + m.w > 45 && m.y < 56 && m.y + m.h > 44
+            : /lock/i.test(b.what)
+          run(
+            'change',
+            s.n,
+            Array.from({ length: S.count }, (_, i) => ({
+              lid: lock ? s.lid : rnd(['#6b5b4a', '#7a6248', '#59503f'], i),
+              body: lock ? s.body : rnd(['#4b3a2a', '#523d28', '#443627'], i),
+              lock: lock ? rnd(LOCKS, S.next + i) : s.lock,
+              words: s.words,
+              from: s.n,
+              what: b.what.trim(),
+            })),
+          )
+          render('bandbox')
+        },
+        again() {
+          if (S.job) return
+          const t = take(S.look),
+            r = t.redo
+          S.takes = S.takes.filter((x) => x !== t)
+          const nx = S.next
+          S.next = t.n
+          if (S.big) S.look = S.big.src
+          else S.look = r.from || r.like || (S.takes.find((x) => x.n !== S.chosen) || {}).n || null
+          run(r.from ? 'change' : r.like ? 'like' : 'words', r.from || r.like, [r])
+          S.next = nx
+          render('bandbox')
+        },
+        cancel1() {
+          const j = S.job
+          if (j.queue.length) {
+            j.n = S.next++
+            j.p = 0
+            j.cur = j.queue.shift()
+          } else S.job = null
+          render(S.job ? 'cancel1' : 'make')
+        },
+        cancel2() {
+          S.job.queue = []
+          render('cancel1')
+        },
+      }
+      document.addEventListener('click', (e) => {
+        const el = e.target.closest('[data-act]')
+        if (!el || el.getAttribute('aria-disabled')) return
+        const [a, v] = el.dataset.act.split(':')
+        if (!ACT[a]) return
+        S.say = ''
+        ACT[a](v)
+      })
+      document.addEventListener('input', (e) => {
+        if (e.target.id === 'words') {
+          S.draft = e.target.value
+          if (S.saveErr === 'shown') S.saveErr = true
+        }
+        if (e.target.id === 'what') {
+          const had = !!S.big.what.trim()
+          S.big.what = e.target.value
+          if (had !== !!S.big.what.trim()) render()
+        }
+      })
+      document.addEventListener('change', (e) => {
+        if (e.target.id === 'count') {
+          S.count = +e.target.value
+          render('count')
+        }
+      })
+      // The words are saved when the box is left; a press that left it still goes through.
+      document.addEventListener('focusout', (e) => {
+        if (e.target.id === 'words' && S.draft !== null && document.contains(e.target))
+          setTimeout(() => {
+            if (S.draft !== null && document.activeElement.id !== 'words') {
+              saveWords()
+              render()
+            }
+          }, 180)
+      })
+      document.addEventListener('keydown', (e) => {
+        const typing = /TEXTAREA|SELECT/.test(e.target.tagName)
+        if (e.key === 'Escape') {
+          if (S.full) return ACT.unfull()
+          if (S.big) return ACT.back()
+          if (S.panel === 'like') return ACT.likecancel()
+          return
+        }
+        if (typing || e.metaKey || e.ctrlKey || e.altKey || S.tab !== 'picture') return
+        const k = e.key.toLowerCase()
+        if (
+          e.target.getAttribute &&
+          e.target.getAttribute('role') === 'radio' &&
+          /^arrow/.test(k)
+        ) {
+          e.preventDefault()
+          const c = Object.keys(LINE),
+            d = /left|up/.test(k) ? -1 : 1
+          return ACT.close(c[(c.indexOf(S.close) + d + 3) % 3])
+        }
+        if (k === 'arrowleft' || k === 'arrowright') {
+          e.preventDefault()
+          return stepTake(k === 'arrowleft' ? -1 : 1)
+        }
+        if (S.full) {
+          if (k === 'f') ACT.unfull()
+          return
+        }
+        if (e.repeat) return
+        if (k === 'c') ACT.choose()
+        else if (k === 'd') ACT.drop()
+        else if (k === 'f' && (S.look || S.chosen) && !take(S.look || S.chosen).fail) {
+          S.full = true
+          render()
+        } else if (k === 's' && S.big && S.look !== S.big.src && !take(S.look).fail) ACT.swap()
+      })
+      let drag = null
+      document.addEventListener('pointerdown', (e) => {
+        const st = e.target.closest('#stage')
+        if (!st || (S.big && S.look !== S.big.src && false)) return
+        const r = st.getBoundingClientRect(),
+          at = (v) => [
+            Math.min(100, Math.max(0, ((v.clientX - r.left) / r.width) * 100)),
+            Math.min(100, Math.max(0, ((v.clientY - r.top) / r.height) * 100)),
+          ]
+        drag = { at, a: at(e) }
+        e.preventDefault()
+      })
+      document.addEventListener('pointermove', (e) => {
+        if (!drag) return
+        const [x, y] = drag.at(e),
+          [a, b] = drag.a
+        drag.m = { x: Math.min(a, x), y: Math.min(b, y), w: Math.abs(x - a), h: Math.abs(y - b) }
+        if (drag.m.w < 2 && drag.m.h < 2) return
+        let m = $('mk')
+        if (!m) {
+          S.big.mark = drag.m
+          $('stage').innerHTML = chest(take(shown()), drag.m)
+          m = $('mk')
+        }
+        for (const [k, v] of [
+          ['x', drag.m.x],
+          ['y', drag.m.y],
+          ['width', drag.m.w],
+          ['height', drag.m.h],
+        ])
+          m.setAttribute(k, v)
+      })
+      document.addEventListener('pointerup', () => {
+        if (drag && drag.m && (drag.m.w >= 2 || drag.m.h >= 2)) {
+          S.big.mark = drag.m
+          render()
+        }
+        drag = null
+      })
+      const SW = {
+        game() {
+          if (S.words === S.game)
+            S.words = 'A low oak chest with wide iron bands and a big brass lock'
+          S.tab = 'picture'
+          S.was = S.game
+          S.game = S.game === GAME ? GAME2 : GAME
+          S.notice = true
+          S.big = null
+          render()
+        },
+        save() {
+          S.saveErr = !S.saveErr
+          render()
+        },
+        fail() {
+          S.failNext = !S.failNext
+        },
+        nothing() {
+          S.nothingNext = !S.nothingNext
+        },
+        away() {
+          if (!S.chosen) S.chosen = 3
+          if (S.look === S.chosen) S.look = 4
+          if (!take(S.look)) S.look = null
+          S.tab = 'picture'
+          S.big = null
+          S.elsewhere = true
+          render()
+        },
+        reset() {
+          start()
+          render()
+        },
+      }
+      document.addEventListener('click', (e) => {
+        const s = e.target.closest('[data-sw]')
+        if (!s) return
+        SW[s.dataset.sw]()
+        document.querySelector('[data-sw=save]').setAttribute('aria-pressed', !!S.saveErr)
+        document.querySelector('[data-sw=fail]').setAttribute('aria-pressed', S.failNext)
+        document.querySelector('[data-sw=nothing]').setAttribute('aria-pressed', S.nothingNext)
+      })
+      start()
+      render()
+    </script>
+  </body>
+</html>
