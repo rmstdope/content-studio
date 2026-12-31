@@ -3088,6 +3088,103 @@ of its saved state, so a reload or Back returns to the same place, silent.
   are the pager's, with its focus rules and greyed ends; the walk does not go round or on into the
   next act.
 
+### 8.15 Meshes (as-hbbz): designed, not built
+
+The Meshes workspace makes the 3D meshes the game asks for, one step at a time: at each step the
+person chooses a take or tries again. What a person sees, its words and its states are agreed on
+epic as-hbbz and drawn in `docs/ui/as-hbbz-*.html` (journey: the pages; shared: words and states;
+compare: one take above the other; sketches: a tab for each step). This section is what the parts
+of that epic are built against. The exact formats join [docs/project-files.md](project-files.md)
+with the schemas that read them (as-hbbz.3).
+
+**The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
+words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is
+read only, written by `refresh.shared` (§5), and read entry by entry as the effects list is (§8.9).
+A `meshes` section of the project file names the list (`from.shared`), the folder chosen meshes are
+written to (`clips`, as the other media call theirs) and the `manifest`. No `{part}` or
+`{language}` in any of them.
+
+**Stages.** Each is a board of takes on the shared take engine (§4), and a later stage is made from
+a take chosen in the one before.
+
+| Stage   | Made from                            | Steps of the job                  | Choosing                                             |
+| ------- | ------------------------------------ | --------------------------------- | ---------------------------------------------------- |
+| Picture | the words, the kind, a seed          | concept, cutout                   | opens Mesh; nothing is made until Make               |
+| Mesh    | the chosen picture, a seed, settings | mesh, colour, solid, clean, views | prop, creature: into the game; humanoid: opens Poses |
+| Poses   | the chosen mesh (humanoids only)     | rig, the pose views               | into the game                                        |
+
+- **Picture.** The studio puts the game's words in a fixed framing of its own by kind (the whole
+  subject from the front on plain white; a humanoid in an A-pose, hands empty). The concept is made
+  with FLUX.2 klein through mflux (§12 decision 8), and the cut-out makes the white transparent
+  with no model. The cut-out is what the mesh is made from: the mesh model's own background remover
+  is licensed for non-commercial use only and is never loaded.
+- **Mesh.** TRELLIS.2 through its Mac port shapes the mesh; colour carries the picture's colours
+  over to it; solid closes it; Blender cleans it (triangle budget by kind, colour baked, standing on
+  the ground, the list's height) and renders the four views. A prop takes about four minutes on the
+  development Mac, nearly all in the mesh step.
+- **A mesh that does not match its picture** is refused by the colour step. That is a result, not a
+  failure: the job renders the views of the uncoloured mesh, and the take stays on the board as
+  "Does not match its picture", to be looked at or dropped, never chosen.
+- **Poses.** The skeleton is added to the chosen mesh and rendered in the pose views. It has no
+  seed, so trying again means another mesh take. A creature gets no skeleton.
+
+**The job.** One interface in `src/services/` (as-hbbz.5), with a fake in tests: start a stage of a
+mesh with a seed (and later the words of part 3, the take to steer from, and the settings of part
+4), report each step as it finishes, cancel, and end with the take's files, with a refusal (the
+files it has and the reason), or with a failure (the reason). The step logic and the Python and
+Blender programs live in this repository (as-hbbz.2); the Blender scripts are GPL, in a folder of
+their own with the licence, and run as separate programs. Each step is one process, so a cancel
+kills the one running and no model stays in memory between steps.
+
+- **One at a time.** Mesh jobs run one after another; the concept and mesh steps also hold the GPU
+  queue (§8.8), so a take behind other work says "Waiting for another take to finish".
+- **Progress** is polled like every job (§9). A mesh is shown as three parts ticked off: "Shaping the
+  mesh" (mesh), "Colouring it" (colour), "Cleaning it up" (solid, clean, views). The time left comes
+  from how long each step has taken on this computer (`content-studio/cache/take-times.json`), with
+  built-in figures before there are any.
+- **Leaving the page** does not stop it: jobs are kept in memory as other takes are, surviving a
+  `--dev` reload and not a restart.
+- **Cancel** removes the unfinished take and its files; takes already made stay. A step that fails
+  leaves "Could not be made" with its reason and Try again.
+
+**Takes** are in `content-studio/cache/`: a board per mesh with its picture and mesh takes, and a
+folder per take holding every file its steps made, the generated mesh and the solid included. A
+later job can then start from a later step, so a changed height or detail (part 4) need not shape
+the mesh again, and part 6 can turn the take's GLB in 3D. Numbers are never reused.
+
+**What is kept in the game's repository.**
+
+- The chosen picture: `content-studio/meshes/pictures/<id>.png`, committed, so a teammate and a
+  cleared cache still have what the mesh was made from. It is the studio's file, not the game's.
+- The chosen mesh: `<clips>/<id>.glb`, one file, the rigged one for a humanoid.
+- The manifest the game reads: `{ "<id>": { "file", "kind", "height" } }`.
+- The lock, `content-studio/meshes/lock.json`, one entry per mesh on a line in id order: `picture`
+  (the chosen picture: take, seed, words, kind, models and licences, checksum) and `mesh` (what is
+  in the game: take, seed, the picture's take and checksum, the words and kind of that picture, the
+  settings, models and licences, the checksums of the files written). It is the game's record of
+  where the mesh came from.
+
+Choosing a mesh into the game writes the GLB through a hidden temporary file renamed in, then the
+manifest, the lock last, and a failed write puts back what was changed, as for sound effects
+(§8.10). Un-choose asks first and takes the manifest entry, the file and the lock's `mesh` out; the
+take stays. A humanoid's mesh chosen but not yet through Poses is noted on its board alone: what is
+in the game stays until a choice in Poses replaces it. A chosen take cannot be dropped.
+
+**The studio runs no game engine.** It writes the GLB and the manifest and nothing else. Importing
+the file, its import settings and a humanoid's bone map are the game's, done by the game's own
+tools. So the batch command's `import` and `bones` steps do not move here, and its `lock` step is
+the studio's lock above.
+
+**What is compared** (the out-of-date notices, §4). Nothing is made again by itself.
+
+- A take's picture inputs are the words and the kind; a mesh's are its picture, the height, the kind
+  and the settings. A take made from other words, kind or height than the list asks for now says
+  "The game has changed this since the take was made."
+- A mesh made from another picture than the chosen one says "Made from picture 2, not the chosen
+  picture 3."
+- Either way the mesh stays in the game until another is chosen. Neither a new model nor a new
+  version of a step marks anything: the lock records what was used.
+
 ## 9. Server API
 
 **When a takes page asks again** (as-eo97). The takes view of music, of sound effects and of images each says `busy`: whether anything is still running for those takes. The service sets it from the same read that builds the view: takes waiting or being made, and the background jobs on the takes (music's measuring, sound effects' comparing, images' checking and bringing to the game's look). One rule, `takesPoll` in `src/ui/api/takeHooks.ts`, reads the takes again each second while it is true. A new background job on takes is added to the service's `busy`; the page needs no change. The patches and fine-tunes queries, the list status queries and Make all have their own conditions.
