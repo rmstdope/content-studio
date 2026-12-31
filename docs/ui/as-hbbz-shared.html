@@ -1,0 +1,389 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>
+      Shared words and states — Making 3D meshes for a game · Making 3D meshes for a game
+    </title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">Making 3D meshes for a game</div>
+        <h1 class="ux-heading">Shared words and states — Making 3D meshes for a game</h1>
+      </header>
+      <div class="ux-draw">
+        <style>
+          .sw {
+            font:
+              14px system-ui,
+              sans-serif;
+            max-width: 760px;
+          }
+          .sw table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-bottom: 12px;
+          }
+          .sw td,
+          .sw th {
+            border: 1px solid #ccc;
+            padding: 6px 8px;
+            text-align: left;
+            vertical-align: top;
+          }
+          .sw th {
+            background: #f3f3f3;
+            font-size: 12px;
+          }
+          .sw .empty {
+            color: #666;
+            font-style: italic;
+          }
+          .sw .err {
+            color: #c92a2a;
+          }
+        </style>
+        <div class="sw">
+          <table>
+            <tr>
+              <th>Word</th>
+              <th>Means</th>
+              <th>Never</th>
+            </tr>
+            <tr>
+              <td>Mesh</td>
+              <td>A 3D thing the game asks for, and the step that makes it</td>
+              <td>model, asset, GLB</td>
+            </tr>
+            <tr>
+              <td>Picture</td>
+              <td>
+                What a mesh is made from. It belongs to the mesh and is not on the Images pages
+              </td>
+              <td>concept, image, cut-out</td>
+            </tr>
+            <tr>
+              <td>Take</td>
+              <td>One try at a picture or a mesh</td>
+              <td>version, variant, attempt</td>
+            </tr>
+            <tr>
+              <td>Choose</td>
+              <td>
+                Settle on a take. A chosen picture is what meshes are made from. A prop’s or
+                creature’s chosen mesh goes in the game; a humanoid’s goes on to Poses, and in the
+                game when chosen there
+              </td>
+              <td>accept, approve, select</td>
+            </tr>
+            <tr>
+              <td>Un-choose</td>
+              <td>Take a chosen take back; the take is kept</td>
+              <td>reset, clear</td>
+            </tr>
+            <tr>
+              <td>Drop</td>
+              <td>Throw a take away</td>
+              <td>reject, delete</td>
+            </tr>
+            <tr>
+              <td>Views</td>
+              <td>A mesh take seen from the front, the left, the back and three-quarter</td>
+              <td>contact sheet, render</td>
+            </tr>
+            <tr>
+              <td>Skeleton</td>
+              <td>What lets a humanoid bend</td>
+              <td>rig, armature</td>
+            </tr>
+            <tr>
+              <td>Poses</td>
+              <td>The step where a humanoid’s skeleton is tried</td>
+              <td>stress poses, pose sheet</td>
+            </tr>
+            <tr>
+              <td>Detail</td>
+              <td>How finely a mesh is shaped</td>
+              <td>triangles, polygons</td>
+            </tr>
+          </table>
+          <table>
+            <tr>
+              <th>State</th>
+              <th>Every part shows it like this</th>
+            </tr>
+            <tr>
+              <td>Empty list</td>
+              <td class="empty">The game asks for no meshes yet.</td>
+            </tr>
+            <tr>
+              <td>No take yet</td>
+              <td class="empty">No picture yet / No mesh yet</td>
+            </tr>
+            <tr>
+              <td>An earlier step is not done</td>
+              <td>
+                The later tab is dimmed and says “Choose a picture first” or “Choose a mesh first”
+              </td>
+            </tr>
+            <tr>
+              <td>Loading</td>
+              <td>“Loading meshes…” or “Loading takes…”</td>
+            </tr>
+            <tr>
+              <td>Couldn’t load</td>
+              <td class="err">
+                The meshes could not be read. (or: The takes could not be listed.) The reason, and
+                Try again
+              </td>
+            </tr>
+            <tr>
+              <td>Something is missing on the computer</td>
+              <td>Make is off, with “Something needed to make meshes is missing. See Setup.”</td>
+            </tr>
+            <tr>
+              <td>Waiting its turn</td>
+              <td>“Waiting for another take to finish”, with Cancel</td>
+            </tr>
+            <tr>
+              <td>Making</td>
+              <td>
+                Each part of the work ticked off, the time left, and Cancel. Never only a spinner
+              </td>
+            </tr>
+            <tr>
+              <td>Cancelled</td>
+              <td>The unfinished take goes away; takes already made stay</td>
+            </tr>
+            <tr>
+              <td>Could not be made</td>
+              <td class="err">“Could not be made” on the take, the reason, and Try again</td>
+            </tr>
+            <tr>
+              <td>Does not match its picture</td>
+              <td class="err">
+                “Does not match its picture” on the take. It can be looked at and dropped, not
+                chosen
+              </td>
+            </tr>
+            <tr>
+              <td>In the game</td>
+              <td>Green: “Take 3 is in the game.”</td>
+            </tr>
+            <tr>
+              <td>Another picture was chosen since</td>
+              <td>
+                Amber: “Made from picture 2, not the chosen picture 3.” The mesh stays in the game
+                until another is chosen
+              </td>
+            </tr>
+            <tr>
+              <td>The game changed what it asks for</td>
+              <td>
+                Amber: “The game has changed this since the take was made.” The mesh stays in the
+                game until another is chosen
+              </td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
