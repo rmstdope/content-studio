@@ -163,11 +163,14 @@ export function StageTab({
     : (items.find((item) => item.n === looked && item.n !== rowN) ?? null)
   const beingMade = (n: number) =>
     made.making?.current?.n === n || Boolean(made.making?.waiting.includes(n))
-  // A take tried again and then cancelled is gone, so the one being changed is looked at again.
+  // A take tried again and then cancelled is gone, so the one being changed is looked at again;
+  // with that one gone too there is nothing to change.
   const lookedGone =
     changing !== null && !numbers.includes(changing.looked) && !beingMade(changing.looked)
   useEffect(() => {
-    if (lookedGone) setChanging({ ...changing!, looked: changing!.source, before: false })
+    if (!changing || !lookedGone) return
+    const { source } = changing
+    setChanging(numbers.includes(source) ? { ...changing, looked: source, before: false } : null)
   }, [lookedGone])
   useEffect(() => {
     if (!changing && current === null && chosenN === null && numbers.length) setLooked(numbers[0]!)
@@ -718,7 +721,7 @@ export function StageTab({
     const n = changing.before ? changing.source : changing.looked
     const failed = !changing.before && item?.failed
     // A take tried again has no picture until it is made.
-    const coming = !changing.before && !item
+    const coming = !changing.before && beingMade(n)
     const label = changing.before ? 'Before' : 'Looking at'
     return (
       <div className="mesh-box mesh-big">

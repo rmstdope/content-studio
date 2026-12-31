@@ -968,6 +968,14 @@ describe('Change part of it', () => {
     expect(sources()).toEqual(['/api/meshes/oak-chest/takes/picture/1'])
   })
 
+  it('closes when the one tried again and the one being changed are both gone', async () => {
+    const { view, serve } = await retried()
+    serve(page({ picture: stage([3]) }))
+    await view.press('Try again')
+    expect(view.container.querySelector('.mesh-big')).toBeNull()
+    expect(view.text()).not.toContain('Waiting for another take')
+  })
+
   it('saves no words for a change, which keeps the words of its picture', async () => {
     const view = shown(page({ picture: stage([1, 2]) }))
     await view.settle()
