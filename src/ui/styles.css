@@ -2152,6 +2152,12 @@ textarea[aria-disabled='true'][data-why] {
   .music-orphans-table tr {
     padding: 8px 0;
   }
+  .mesh-table td {
+    padding: 1px 12px;
+  }
+  .mesh-table tr {
+    padding: 6px 0;
+  }
 }
 .scene-level {
   font-variant-numeric: tabular-nums;
@@ -9094,7 +9100,7 @@ button.cue-chip[aria-expanded='true'] {
 .mesh-cols {
   max-width: 980px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-columns: minmax(0, 1fr) 280px;
   gap: 12px;
   align-items: start;
 }
@@ -9115,6 +9121,10 @@ button.cue-chip[aria-expanded='true'] {
 .mesh-empty {
   align-items: center;
   text-align: center;
+}
+
+.mesh-side {
+  padding: 14px;
 }
 
 .mesh-pair {
@@ -9199,6 +9209,43 @@ button.cue-chip[aria-expanded='true'] {
 
 .mesh-bar {
   width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--chip);
+}
+
+.mesh-bar::-webkit-progress-bar {
+  background: var(--chip);
+}
+
+.mesh-bar::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.mesh-bar::-moz-progress-bar {
+  background: var(--accent);
+}
+
+/* A menu of how many takes, drawn as a button. */
+.mesh-count {
+  appearance: none;
+  padding: 0 26px 0 10px;
+}
+
+/* Its ▾. Said again for the hover, whose button background would take it away. */
+.btn.mesh-count:hover:not([aria-disabled='true']),
+.mesh-count {
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--faint) 50%),
+    linear-gradient(135deg, var(--faint) 50%, transparent 50%);
+  background-position:
+    right 13px center,
+    right 9px center;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
 }
 
 .mesh-parts {
@@ -9250,12 +9297,34 @@ button.cue-chip[aria-expanded='true'] {
   border-color: var(--accent);
 }
 
+/* Red for a take that failed or does not match, also while it is the one looked at. */
+.mesh-thumb-bad {
+  border-color: var(--danger-line);
+  color: var(--danger-ink);
+}
+
 .mesh-thumb-failed {
   display: grid;
   place-items: center;
   aspect-ratio: 1;
   width: 100%;
-  text-align: center;
+  border-radius: 8px;
+  background: var(--inset);
+  color: var(--muted);
+}
+
+.mesh-failed {
+  border-color: var(--danger-line);
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+.mesh-part-failed {
+  color: var(--danger-ink);
+}
+
+.mesh-retry {
+  color: var(--danger-ink);
 }
 
 .mesh-notice,

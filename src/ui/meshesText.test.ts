@@ -3,9 +3,11 @@ import {
   makeEstimate,
   meshNotice,
   meshesRefreshSummary,
+  rowStatus,
   timeLeftLine,
   waitingLine,
 } from './meshesText'
+import type { ChosenMeshState } from '../core/meshTakes'
 
 describe('the meshes words', () => {
   it('say what a refresh changed', () => {
@@ -46,5 +48,31 @@ describe('the meshes words', () => {
       'Take 1 is in the game. Made from picture 2, not the chosen picture 3.',
     )
     expect(meshNotice({ ...mesh, anotherPicture: null })).toBeNull()
+  })
+})
+
+describe('a status in the list', () => {
+  const chip = (mesh: ChosenMeshState | null) =>
+    rowStatus({
+      id: 'oak-chest',
+      name: 'Oak chest',
+      words: 'An oak chest',
+      kind: 'prop',
+      height: 0.6,
+      standing: { chosen: { picture: { n: 1, here: true }, mesh }, takes: true },
+    })
+
+  it('is amber while a choice is only part of the way to the game', () => {
+    expect(chip(null)).toEqual({ text: 'Picture chosen', chip: 'chip chip-warn' })
+    const waiting = {
+      n: 1,
+      here: true,
+      inGame: false,
+      fileExists: true,
+      changed: false,
+      anotherPicture: null,
+      madeFrom: 1,
+    }
+    expect(chip(waiting)).toEqual({ text: 'Mesh chosen', chip: 'chip chip-warn' })
   })
 })

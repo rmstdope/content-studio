@@ -37,7 +37,10 @@ export function rowStatus(row: MeshRow, activity?: MeshActivity): { text: string
   if (status.kind === 'making') {
     return { text: `Making ${takesText(status.takes)}`, chip: 'chip chip-accent' }
   }
-  const warn = ['missing', 'changed', 'another-picture'].includes(status.kind)
+  // Amber for what is amiss, and for a choice that is not all the way in the game yet.
+  const warn = ['missing', 'changed', 'another-picture', 'picture-chosen', 'mesh-chosen'].includes(
+    status.kind,
+  )
   const chip = warn
     ? 'chip chip-warn'
     : status.kind === 'in-game'

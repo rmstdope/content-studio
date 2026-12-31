@@ -205,6 +205,7 @@ export function MakeTakes({
     <>
       <div className="mesh-make">
         <select
+          className="btn mesh-count"
           aria-label={stage === 'picture' ? 'Picture takes to make' : 'Mesh takes to make'}
           value={count}
           onChange={(event) => setCount(Number(event.target.value))}
