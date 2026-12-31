@@ -446,6 +446,33 @@ describe('the Mesh tab', () => {
     expect(first.className).toContain('mesh-thumb-chosen')
   })
 
+  it('still says a picture is chosen when the mesh’s file is gone', async () => {
+    const view = shown(
+      page({
+        chosen: { ok: true, picture, mesh: { ...chosenMesh, fileExists: false } },
+        picture: stage([picture.n]),
+        mesh: stage([1]),
+      }),
+      'picture',
+    )
+    await view.settle()
+    const row = view.container.querySelector<HTMLElement>(`[data-take="${picture.n}"]`)!
+    expect(row.textContent).toBe(`Take ${picture.n}Chosen`)
+  })
+
+  it('offers no comparing with a take that failed, or beside the Un-choose question', async () => {
+    const chosen = { ok: true as const, picture, mesh: chosenMesh }
+    const failed = [{ n: 2, reason: 'It stopped.', part: 'Cleaning it up', parts: [] }]
+    const only = shown(page({ chosen, mesh: stage([1], { failed }) }))
+    await only.settle()
+    expect(only.text()).not.toContain('compare')
+    cleanups.splice(0).forEach((c) => c())
+    const asked = shown(page({ chosen, mesh: stage([1, 2]) }))
+    await asked.settle()
+    await asked.press('Un-choose')
+    expect(asked.text()).not.toContain('compare')
+  })
+
   it('shows what failed: the reason, the part it stopped at, and the take in the row', async () => {
     const reason = 'Cleaning it up stopped: Blender closed before it was done.'
     const view = shown(

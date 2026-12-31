@@ -122,7 +122,7 @@ export function StageTab({
   const behindN = behind?.here ? behind.n : null
   // The game's file of this take was removed by something else, so the row does not call it that.
   const fileGone = (n: number) =>
-    (n === rowN && Boolean(chosenMesh?.inGame) && !chosenMesh?.fileExists) ||
+    (stage === 'mesh' && n === rowN && Boolean(chosenMesh?.inGame) && !chosenMesh?.fileExists) ||
     (n === behindN && behind?.fileExists === false)
 
   const items: Item[] = [
@@ -625,8 +625,9 @@ export function StageTab({
       stage === 'mesh' &&
       chosenN !== null &&
       chosenMesh?.here &&
+      !asking &&
       !fileGone(chosenN) &&
-      items.some((item) => item.n !== rowN)
+      items.some((item) => item.take && item.n !== rowN)
     ) {
       return <span className="muted">{COMPARE}</span>
     }
