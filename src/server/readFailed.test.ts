@@ -58,6 +58,7 @@ const NEVER_MEET_THEM = [
   '/api/images/making',
   '/api/music/making',
   '/api/effects/making',
+  '/api/meshes/making',
   '/api/scene-loudness',
   '/api/images/model-state',
   '/api/music/lists/lantern-hall/batch',

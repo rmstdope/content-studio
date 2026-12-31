@@ -59,7 +59,8 @@ export interface Computer {
   environment: Record<string, string | undefined>
 }
 
-const thisMachine: Machine = {
+/** This computer's own tools. */
+export const thisMachine: Machine = {
   which: (command) => Bun.which(command) !== null,
   platform: process.platform,
   arch: process.arch,

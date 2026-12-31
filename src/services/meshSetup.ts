@@ -1,9 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { computerKind } from '../core/computer'
 import type { ImageDownload } from '../core/imageModels'
 import {
   MESH_MAKER_COMMIT,
+  meshesRow,
   MESH_MODEL_REPOS,
   PICTURE_MODEL,
   PICTURE_READER,
@@ -115,4 +117,15 @@ export async function meshFacts({
     mflux: machine.which(PICTURE_MODEL.command),
     picture: pictureDownload,
   }
+}
+
+/**
+ * Whether this computer has what making a mesh take needs: exactly when Setup's Meshes row is
+ * ready.
+ */
+export async function meshesReady(of: Parameters<typeof meshFacts>[0]): Promise<boolean> {
+  const { platform, arch, which } = of.machine
+  if (computerKind(platform, arch) !== 'mac') return false
+  const meshes = await meshFacts(of)
+  return meshesRow({ meshes, uv: which('uv'), appleSilicon: true }).state === 'ok'
 }

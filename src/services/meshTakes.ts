@@ -3,17 +3,13 @@ import { existsSync } from 'node:fs'
 import { copyFile, mkdir, readdir, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { imageModel } from '../core/imageModels'
-import type { MeshEntry, MeshLock, MeshLockEntry } from '../core/meshes'
+import { meshName, type MeshEntry, type MeshLock, type MeshLockEntry } from '../core/meshes'
 import {
-  MeshBoardSchema,
-  emptyMeshBoard,
   meshFailure,
   meshPrompt,
   partOfStep,
   partStates,
   takeSecondsLeft,
-  type ChosenMeshState,
-  type ChosenPictureState,
   type MeshActivity,
   type MeshBoard,
   type MeshPageView,
@@ -23,16 +19,11 @@ import {
   type PictureTake,
 } from '../core/meshTakes'
 import { resolveInRoot } from '../core/paths'
-import {
-  CACHE_DIR,
-  MESH_PICTURES_DIR,
-  MESHES_LOCK_FILE,
-  type MeshesConfig,
-  type Problem,
-} from '../core/project'
+import { CACHE_DIR, MESH_PICTURES_DIR, type MeshesConfig, type Problem } from '../core/project'
 import type { TimeKey } from '../core/takeTimes'
-import { assertFolderReadable, readResource, unread, writeOrRefuse } from './files'
+import { assertFolderReadable, unread, writeOrRefuse } from './files'
 import { STAGE_STEPS, STEP_FILES, type MeshJobs, type MeshRequest, type MeshStep } from './meshJob'
+import { boardFile, chosenState, gameFile, readMeshBoard as readBoard } from './meshBoards'
 import { readMeshList, readMeshRecords, writeMeshRecords } from './meshRecords'
 import type { CommitResult } from './musicClips'
 import { createSerial } from './serial'
@@ -43,14 +34,9 @@ import { openProject, type ProjectFailure } from './workspace'
 /** Where a mesh's takes are cached, one folder per mesh and in it one per take. */
 export const MESH_TAKES_DIR = `${CACHE_DIR}/mesh-takes`
 
-/** Where a mesh's board is saved. */
-export const MESH_BOARD_DIR = `${CACHE_DIR}/mesh-boards`
-
-const boardFile = (id: string) => `${MESH_BOARD_DIR}/${id}.json`
 const takeDir = (id: string, stage: MeshTakeStage, n: number) =>
   `${MESH_TAKES_DIR}/${id}/${stage}-${n}`
 const chosenPictureFile = (id: string) => `${MESH_PICTURES_DIR}/${id}.png`
-const gameFile = (meshes: MeshesConfig, id: string) => join(meshes.clips, `${id}.glb`)
 
 /** The models a picture and a mesh are made with, with the licences their output is under. */
 const PICTURE_MODELS = [{ name: imageModel('klein').name, licence: 'Apache-2.0' }]
@@ -90,14 +76,6 @@ interface StageBoard {
 
 /** The checksum of bytes, as hexadecimal. */
 const shaOf = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
-
-/** Whether the game has changed what a take was made from. */
-const changedSince = (
-  take: { gameWords: string; kind: string; height: number },
-  now: MeshEntry,
-  /** A picture does not go by the height. */
-  height = true,
-) => take.gameWords !== now.text || take.kind !== now.kind || (height && take.height !== now.height)
 
 /** The mesh takes of the studio's Meshes pages. */
 export type MeshTakes = ReturnType<typeof createMeshTakes>
@@ -143,14 +121,6 @@ export function createMeshTakes({
     return mesh ? { ok: true as const, root, meshes, mesh } : null
   }
 
-  async function readBoard(root: string, id: string): Promise<MeshBoard | ProjectFailure> {
-    const problems: Problem[] = []
-    const path = boardFile(id)
-    const board = await readResource(root, path, MeshBoardSchema, problems)
-    if (board === 'missing') return emptyMeshBoard()
-    return board === 'invalid' ? { ok: false, file: path, problems } : board
-  }
-
   const writeBoard = (root: string, id: string, board: MeshBoard) =>
     writeOrRefuse(root, boardFile(id), `${JSON.stringify(board, null, 2)}\n`)
 
@@ -173,53 +143,6 @@ export function createMeshTakes({
     (await readMeshRecords(root, meshes, problems))?.lock ?? null
 
   const refused = (message: string) => ({ ok: false as const, message })
-
-  /** What is chosen of a mesh, from the lock and, for a humanoid, its board. */
-  function chosenState(
-    root: string,
-    meshes: MeshesConfig,
-    mesh: MeshEntry,
-    board: MeshBoard,
-    entry: MeshLockEntry | undefined,
-  ): { picture: ChosenPictureState | null; mesh: ChosenMeshState | null } {
-    const picture = entry?.picture
-    const here = (takes: { n: number; sha?: string }[], take: number, sha: string) =>
-      takes.some((t) => t.n === take && t.sha === sha)
-    const another = (madeFrom: string) =>
-      picture && picture.sha !== madeFrom ? picture.take : null
-    let model: ChosenMeshState | null = null
-    if (entry?.mesh) {
-      const chosen = entry.mesh
-      model = {
-        n: chosen.take,
-        here: here(board.meshes, chosen.take, chosen.sha),
-        inGame: true,
-        fileExists: existsSync(resolveInRoot(root, gameFile(meshes, mesh.id))),
-        changed: changedSince(chosen, mesh),
-        anotherPicture: another(chosen.picture.sha),
-        madeFrom: chosen.picture.take,
-      }
-    } else if (mesh.kind === 'humanoid' && board.chosenMesh !== undefined) {
-      const take = board.meshes.find((t) => t.n === board.chosenMesh)
-      if (take) {
-        model = {
-          n: take.n,
-          here: true,
-          inGame: false,
-          fileExists: true,
-          changed: changedSince(take, mesh),
-          anotherPicture: another(take.picture.sha),
-          madeFrom: take.picture.take,
-        }
-      }
-    }
-    return {
-      picture: picture
-        ? { n: picture.take, here: here(board.pictures, picture.take, picture.sha) }
-        : null,
-      mesh: model,
-    }
-  }
 
   /** Makes a waiting take, and puts it on the board when it is made. */
   function run(projectFile: string, root: string, entry: Entry): void {
@@ -253,7 +176,10 @@ export function createMeshTakes({
             } else {
               entry.done.add(progress.step)
               entry.step = null
-              void recordTakeTime(projectFile, `mesh-${progress.step}`, progress.seconds)
+              // A skeleton is not timed: it has no page yet.
+              if (progress.step !== 'rig') {
+                void recordTakeTime(projectFile, `mesh-${progress.step}`, progress.seconds)
+              }
             }
           },
         })
@@ -389,7 +315,7 @@ export function createMeshTakes({
     const at = await open(projectFile, id)
     if (!at?.ok) return at
     const { root, meshes, mesh } = at
-    await assertFolderReadable(root, `${MESH_TAKES_DIR}/${id}`)
+    await assertFolderReadable(resolveInRoot(root, `${MESH_TAKES_DIR}/${id}`))
     const read = await engines.picture.read(projectFile, id, access(root, id, 'picture'), () =>
       engines.mesh.entriesOf(projectFile, id).map((entry) => ({ ...entry })),
     )
@@ -403,7 +329,7 @@ export function createMeshTakes({
     const model = stageView('mesh', board, read.also, figure)
     return {
       id,
-      name: mesh.title ?? nameOf(id),
+      name: meshName(mesh),
       kind: mesh.kind,
       height: mesh.height,
       words: mesh.text,
@@ -748,10 +674,4 @@ export function createMeshTakes({
       }
     },
   }
-}
-
-/** The name the studio shows for a mesh the game gave no title: its id as words. */
-function nameOf(id: string): string {
-  const words = id.replaceAll('-', ' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
 }

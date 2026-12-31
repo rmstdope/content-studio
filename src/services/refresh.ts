@@ -15,6 +15,8 @@ import { readImages } from './imageLists'
 import { DialogSchema, type Line } from '../core/resources'
 import { readResource } from './files'
 import { readEffectsList } from './effectsLists'
+import { meshesDiff } from '../core/meshes'
+import { readMeshList } from './meshRecords'
 import { readList } from './musicLists'
 import { createSerial } from './serial'
 import { killGroup, stopWithStudio } from './stopWithStudio'
@@ -76,6 +78,21 @@ export interface ImagesChange {
   added: { id: string; title: string }[]
   removed: { id: string; title: string }[]
 }
+
+/** What refreshing the meshes (with `refresh.shared`) did, or why it did not. */
+export type RefreshMeshesResult =
+  | {
+      ok: true
+      /** How many meshes the list has now (the entries that can be read). */
+      meshes: number
+      /** What changed; null when the list could not be read before. */
+      change: { added: string[]; removed: string[] } | null
+      output: string
+    }
+  | { ok: false; reason: 'none'; message: string }
+  | { ok: false; reason: 'failed'; message: string; output: string }
+  | { ok: false; problems: Problem[]; output?: string }
+  | ProjectFailure
 
 /** What refreshing the sound effects (with `refresh.shared`) did, or why it did not. */
 export type RefreshEffectsResult =
@@ -165,6 +182,17 @@ export function refreshEffects(
   { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<RefreshEffectsResult> {
   return runShared(projectFile, () => refreshEffectsList(projectFile, timeoutMs))
+}
+
+/**
+ * Runs the project's `refresh.shared` command in the project root, then reads the game's mesh list
+ * again and says what changed. Only from the studio's page, one shared command at a time.
+ */
+export function refreshMeshes(
+  projectFile: string,
+  { timeoutMs = TIMEOUT_MS }: { timeoutMs?: number } = {},
+): Promise<RefreshMeshesResult> {
+  return runShared(projectFile, () => refreshMeshList(projectFile, timeoutMs))
 }
 
 /**
@@ -398,6 +426,43 @@ async function refreshEffectsList(
     ok: true,
     effects: after.effects.length,
     change: was ? effectsDiff(was, after.effects) : null,
+    output: run.output,
+  }
+}
+
+async function refreshMeshList(
+  projectFile: string,
+  timeoutMs: number,
+): Promise<RefreshMeshesResult> {
+  const opened = await openProject(projectFile)
+  if (!opened.ok) return opened
+  const { meshes, refresh } = opened.project
+  const command = refresh?.shared
+  if (!meshes || !command) {
+    return {
+      ok: false,
+      reason: 'none',
+      message: 'The project file names no refresh.shared command.',
+    }
+  }
+  const root = dirname(projectFile)
+  const before = await readMeshList(root, meshes.from.shared)
+  const run = await shell(command, root, timeoutMs)
+  if (!run.ok) return { ok: false, reason: 'failed', message: run.message, output: run.output }
+
+  const after = await readMeshList(root, meshes.from.shared)
+  if (after.status !== 'ok') {
+    const problems =
+      after.status === 'invalid'
+        ? after.problems
+        : [{ file: meshes.from.shared, path: '', message: 'the command wrote no meshes file' }]
+    return { ok: false, problems, output: run.output }
+  }
+  const was = before.status === 'ok' ? before.meshes : before.status === 'missing' ? [] : null
+  return {
+    ok: true,
+    meshes: after.meshes.length,
+    change: was ? meshesDiff(was, after.meshes) : null,
     output: run.output,
   }
 }

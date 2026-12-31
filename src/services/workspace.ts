@@ -53,6 +53,7 @@ import { formatLock, listFiles, readCached, readJson, readResource, writeOrRefus
 import { readImages } from './imageLists'
 import { readScenes } from './scenes'
 import { readEffects } from './effectsLists'
+import { readMeshes } from './meshList'
 import { gameFilePath, readMusic } from './musicLists'
 import { inPartTurn } from './partFiles'
 import { readSettings } from './settings'
@@ -227,6 +228,8 @@ export async function loadWorkspace(
   // Only a step of the plan: one it has no row for would put the checklist back at its start.
   if (project.effects) report({ type: 'at', step: 'effects', done: 0 })
   const effects = await readEffects(root, project, problems)
+  // No step of its own: one small list, read with no checklist row.
+  const meshes = await readMeshes(root, project, problems)
   const scenes = await readScenes(
     root,
     project,
@@ -248,6 +251,7 @@ export async function loadWorkspace(
       music,
       images,
       effects,
+      meshes,
       scenes,
       settings: await readSettings(root, problems),
       problems,

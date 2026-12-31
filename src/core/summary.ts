@@ -2,6 +2,7 @@ import { languageName } from './languages'
 import type { ImagesSummary } from './images'
 import type { ScenesSummary } from './scenes'
 import type { EffectsSummary } from './effects'
+import type { MeshesSummary } from './meshes'
 import type { MusicSummary } from './music'
 import {
   CAST_FILE,
@@ -148,6 +149,8 @@ export interface ProjectSummary {
   images: ImagesSummary | null
   /** The Sound effects pages; null when the project file has no `effects` section. */
   effects: EffectsSummary | null
+  /** The Meshes pages; null when the project file has no `meshes` section. */
+  meshes: MeshesSummary | null
   /** The Scenes pages; null when the project file has no `scenes` section. */
   scenes: ScenesSummary | null
   problems: Problem[]
@@ -169,6 +172,8 @@ export interface SummaryInput {
   images?: ImagesSummary | null
   /** The Sound effects pages, from `summarizeEffects`; absent or null without an `effects` section. */
   effects?: EffectsSummary | null
+  /** The Meshes pages, from `readMeshes`; absent or null without a `meshes` section. */
+  meshes?: MeshesSummary | null
   /** The Scenes pages, from `summarizeScenes`; absent or null without a `scenes` section. */
   scenes?: ScenesSummary | null
   /** The person's own settings, from the cache; absent is none chosen. */
@@ -195,6 +200,7 @@ export function summarize({
   music = null,
   images = null,
   effects = null,
+  meshes = null,
   scenes = null,
   settings = {},
   problems,
@@ -316,6 +322,7 @@ export function summarize({
     music,
     images,
     effects,
+    meshes,
     scenes,
     problems,
   }

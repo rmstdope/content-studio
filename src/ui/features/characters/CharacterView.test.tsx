@@ -61,6 +61,7 @@ const summary: ProjectSummary = {
   music: null,
   images: null,
   effects: null,
+  meshes: null,
   scenes: null,
   problems: [],
 }
