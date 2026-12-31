@@ -439,3 +439,12 @@ describe('a PC’s menu words', () => {
     expect(shortMenuLabel('careful', true, loop, here)).toBe('Careful — needs the NVIDIA card')
   })
 })
+
+describe('a music model on a PC without git', () => {
+  const loop = { kind: 'loop' as const, seconds: 60 }
+
+  test('is marked in the open and the closed menu', () => {
+    expect(menuEntry('balanced', true, loop, { noGit: true })).toEndWith(' — needs git')
+    expect(shortMenuLabel('balanced', true, loop, { noGit: true })).toBe('Balanced — needs git')
+  })
+})

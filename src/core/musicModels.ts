@@ -1,3 +1,5 @@
+import { NEEDS_GIT } from './computer'
+
 /** The ids of the music models, as the project file's `music.model` names them. */
 export const MUSIC_MODEL_IDS = [
   'balanced',
@@ -246,6 +248,7 @@ export interface TakeTime {
 /** What this computer changes of a model in a menu: a card it waits for, and its own time. */
 export interface HereFacts {
   noCard?: boolean
+  noGit?: boolean
   time?: TakeTime
 }
 
@@ -406,6 +409,7 @@ export function menuEntry(
   if (reason) return `${heading} — ${reason}`
   const base = `${heading} — ${perTake(id, track, here?.time)}`
   if (here?.noCard) return `${base} — ${NEEDS_CARD}`
+  if (here?.noGit) return `${base} — ${NEEDS_GIT}`
   return installed ? base : `${base} — ${lacking(id)}`
 }
 
@@ -422,6 +426,7 @@ export function shortMenuLabel(
   const { name } = musicModel(id)
   if (track && !canMake(id, track.kind, track.seconds)) return `${name} — ${makes(id)}`
   if (here?.noCard) return `${name} — ${NEEDS_CARD}`
+  if (here?.noGit) return `${name} — ${NEEDS_GIT}`
   return installed ? `${name} — ${perTake(id, track, here?.time)}` : `${name} — ${lacking(id)}`
 }
 
