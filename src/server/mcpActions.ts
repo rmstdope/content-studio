@@ -2,13 +2,14 @@ import type { ZodType } from 'zod'
 import { bodyText } from '../core/bodyText'
 import { EFFECTS_AND_SCENES_ACTIONS } from './mcpActionsEffectsScenes'
 import { IMAGE_ACTIONS } from './mcpActionsImages'
+import { MESH_ACTIONS } from './mcpActionsMeshes'
 import { MUSIC_ACTIONS } from './mcpActionsMusic'
 import { SETUP_AND_NARRATION_ACTIONS } from './mcpActionsNarration'
 import { fitsTemplate } from './mcpReadable'
 
-/** The pages of the web UI an agent can act on so far. */
+/** The pages of the web UI an agent can act on. */
 export type ActionPage =
-  'Images' | 'Music and Stingers' | 'Narration' | 'Scenes' | 'Setup' | 'Sound effects'
+  'Images' | 'Meshes' | 'Music and Stingers' | 'Narration' | 'Scenes' | 'Setup' | 'Sound effects'
 
 /** One thing an agent may do: a change the studio's own routes take. */
 export interface Action {
@@ -61,6 +62,7 @@ export const ACTIONS: readonly Action[] = [
   ...IMAGE_ACTIONS,
   ...EFFECTS_AND_SCENES_ACTIONS,
   ...MUSIC_ACTIONS,
+  ...MESH_ACTIONS,
 ]
 
 /** An action's body in words, as `studio_pages` shows it; undefined for a step without one. */

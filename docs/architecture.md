@@ -3152,7 +3152,7 @@ of its saved state, so a reload or Back returns to the same place, silent.
   are the pager's, with its focus rules and greyed ends; the walk does not go round or on into the
   next act.
 
-### 8.15 Meshes (as-hbbz): made and put in the game; the MCP designed
+### 8.15 Meshes (as-hbbz): made and put in the game
 
 The Meshes workspace makes the 3D meshes the game asks for, one step at a time: at each step the
 person chooses a take or tries again. What a person sees, its words and its states are agreed on
@@ -3163,7 +3163,8 @@ manifest and lock formats ([docs/project-files.md](project-files.md), `core/mesh
 as-hbbz.3), the job that makes a stage (as-hbbz.5), Setup's row (as-hbbz.4), the Meshes pages
 with the Picture and Mesh stages (as-hbbz.6, below), and words of your own and steering from a
 picture take (as-hbbz.8, below), how a mesh is made (as-hbbz.9, below), and a humanoid's skeleton
-and poses (as-hbbz.10, below). Turning a mesh in 3D (as-hbbz.11, below) is built too. Not yet: the MCP.
+and poses (as-hbbz.10, below). Turning a mesh in 3D (as-hbbz.11, below) is built
+too, and so are the steps of these pages through the MCP (as-hbbz.7, below).
 
 **The pages** (as-hbbz.6; `ui/features/meshes/`, screens `docs/ui/as-hbbz.6-*.html`). Meshes is a
 side-menu entry. Its list (`GET /api/meshes`, from the same read as the project summary) has one
@@ -3267,6 +3268,16 @@ the uncoloured one, the same choice its sheet of views makes. Nothing is written
 - `core/glb.ts` reads what Blender and the mesh maker write: triangles with normals, one picture.
 - A mesh got ready is kept while the page is open; a take's number is never used again. A file that
   cannot be read, or a browser with no WebGL2, leaves the still views and says why.
+
+**Meshes through the MCP** (as-hbbz.7; §9). `MESH_ACTIONS` (`src/server/mcpActionsMeshes.ts`) is one
+entry per change route of the Meshes pages, Refresh from the game included. An agent reads the list
+(`GET /api/meshes`), what is being made (`/making`) and a mesh's page (`/:id`), which carries the
+progress of its takes, and fetches the chosen picture, a take's picture or sheet of Views, and the
+sheet of Poses. The mesh file is not handed over: `studio_fetch` answers pictures and sounds. The
+steps go to the pages' routes, so the refusals are theirs. Drop and both Un-choose steps need
+`confirmed: true` every time, though the page asks only in some states and not for Drop: no take is
+deleted unconfirmed (as-uxzq), and the registry cannot see the state. Nothing else asks, and nothing
+here spends credit. The un-choose question says what that stage would lose.
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read

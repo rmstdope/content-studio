@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fitsTemplate } from '../../src/server/mcpReadable'
+import { createFakeMeshJobs } from '../../src/services/meshJobFake'
 import { projectJson } from '../helpers'
 import { startStudio } from './studio'
 
@@ -9,6 +10,8 @@ import { startStudio } from './studio'
 interface View {
   status?: string
   making?: unknown[]
+  busy?: boolean
+  poses?: Record<number, { state: string }>
   takes?: { file: string; n: number }[]
 }
 
@@ -73,6 +76,10 @@ const states = (job: string) => [
   '/api/images/inn/patches',
   '/api/images/inn/fine-tunes',
   '/api/images/inn/fine-tunes/like?image=another',
+  // Meshes
+  '/api/meshes',
+  '/api/meshes/making',
+  '/api/meshes/innkeeper',
   // Sound effects
   '/api/effects/making',
   '/api/effects/models',
@@ -84,7 +91,7 @@ const states = (job: string) => [
 
 // One walk over one studio: each test goes on from what the ones before it made.
 describe('AGT-1: an agent over MCP reads what every page shows and does the studio’s steps', () => {
-  const studio = startStudio({
+  const files = {
     'content-studio.json': projectJson({
       // The final recording is on a paid model, so the studio has a spending check to make.
       narration: {
@@ -109,6 +116,11 @@ describe('AGT-1: an agent over MCP reads what every page shows and does the stud
         manifest: 'audio/effects/manifest.json',
       },
       scenes: { from: { part: 'tts/{part}/scenes.json' }, mix: 'game/{part}.mix.json' },
+      meshes: {
+        from: { shared: 'tts/meshes.json' },
+        clips: 'web/meshes',
+        manifest: 'web/meshes/manifest.json',
+      },
     }),
     'content-studio/narration/cast.json': { speakers: { narrator: { voice: 'v1' } } },
     'content-studio/images/edits.json': {
@@ -123,6 +135,13 @@ describe('AGT-1: an agent over MCP reads what every page shows and does the stud
     'tts/act1/images.json': [{ id: 'inn', title: 'Inn', text: 'a low inn', width: 32, height: 20 }],
     'tts/effects.json': [{ id: 'coins', text: 'Coins spill on stone', seconds: 1 }],
     'tts/act1/scenes.json': [{ id: 'store', title: 'Store', states: [], triggers: [] }],
+    'tts/meshes.json': [
+      { id: 'innkeeper', text: 'A stout innkeeper', kind: 'humanoid', height: 1.8 },
+    ],
+  }
+  const studio = startStudio(files, {
+    meshes: createFakeMeshJobs(),
+    meshesReady: async () => true,
   })
   const { root, page, agent } = studio
   const file = (path: string) => readFileSync(join(root, path), 'utf8')
@@ -202,6 +221,19 @@ describe('AGT-1: an agent over MCP reads what every page shows and does the stud
       }
       await done('PUT', '/api/scenes/act1/store', { scene, was: null })
       expect(file('game/act1.mix.json')).toContain('0.5')
+
+      // Meshes: a humanoid's picture, its mesh, and Poses, which puts it in the game.
+      const mesh = '/api/meshes/innkeeper'
+      const idle = (view: View) => view.busy === false
+      await done('POST', `${mesh}/make`, { stage: 'picture', count: 1 })
+      await settled(mesh, idle)
+      await done('POST', `${mesh}/choose`, { stage: 'picture', n: 1 })
+      await done('POST', `${mesh}/make`, { stage: 'mesh', count: 1 })
+      await settled(mesh, idle)
+      await done('POST', `${mesh}/choose`, { stage: 'mesh', n: 1 })
+      await settled(mesh, (view) => view.poses?.[1]?.state === 'made')
+      await done('POST', `${mesh}/poses/choose`, { n: 1 })
+      expect(file('web/meshes/manifest.json')).toContain('innkeeper')
     },
     SLOW,
   )
@@ -243,6 +275,10 @@ describe('AGT-1: an agent over MCP reads what every page shows and does the stud
         '/api/images/inn/current',
         '/api/images/inn/fine-tunes/base',
         '/api/effects/coins/current',
+        '/api/meshes/innkeeper/picture',
+        '/api/meshes/innkeeper/takes/picture/1',
+        '/api/meshes/innkeeper/takes/mesh/1',
+        '/api/meshes/innkeeper/poses/1',
         '/api/scenes/act1/store/mix',
       ]
       const told = await pagesTold()
