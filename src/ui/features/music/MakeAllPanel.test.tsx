@@ -64,7 +64,14 @@ const four = list([
 
 interface Options {
   making?: Record<string, MusicMakingSummary>
-  model?: { model: string; ready: boolean; message: string | null; notYet?: true }
+  model?: {
+    model: string
+    ready: boolean
+    message: string | null
+    line?: string
+    standsFor?: string
+    time?: { seconds: number; perSecond: number }
+  }
   batch?: MakeAllBatch
   answer?: { status: number; body: unknown }
   /** What the server reports being made once it has queued the takes. */
@@ -425,13 +432,30 @@ describe('Make takes for every track with no chosen take', () => {
     expect(page.button('Make 4 takes each')).toBeUndefined()
   })
 
-  it('says when music is not built for this computer, with no way to Setup', () => {
-    const message = "Music can't be made on this computer yet."
+  it('says the card is why, on a PC that could use another model', () => {
+    const line = 'Careful needs the NVIDIA card, and none was found. Setup says what is missing.'
     const page = render(four, {
-      model: { model: 'balanced', ready: false, message, notYet: true },
+      model: { model: 'careful', ready: false, message: 'No NVIDIA card was found.', line },
     })
-    expect(page.text()).toContain(message)
-    expect(page.button('Open Setup')).toBeUndefined()
+    expect(page.text()).toContain(line)
+    expect(page.button('Open Setup')).toBeDefined()
+    expect(page.button('Make 4 takes each')).toBeUndefined()
+  })
+
+  it('asks about the model that stands in, with the PC’s time', async () => {
+    const page = render(four, {
+      model: {
+        model: 'balanced',
+        ready: true,
+        message: null,
+        standsFor: 'quick',
+        time: { seconds: 270, perSecond: 0 },
+      },
+    })
+    await act(async () => page.button('Make 4 takes each')!.click())
+    expect(page.text()).toContain(
+      "Four takes each, on Balanced. Quick, the project's music model, can't run on this computer. About 36 min in all",
+    )
   })
 
   it('says when every track has a chosen take, with no button', () => {

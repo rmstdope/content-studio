@@ -13,10 +13,6 @@ const fake = join(import.meta.dir, '../../test/fixtures/fake-acestep.ts')
 
 describe('stableAudioReady', () => {
   it('says what is missing, in the order it can be fixed', () => {
-    expect(stableAudioReady({ ...mac, platform: 'linux' }, dir, 'short')).toMatchObject({
-      notYet: true,
-      message: "Music can't be made on this computer yet.",
-    })
     expect(stableAudioReady({ ...mac, platform: 'win32' }, dir, 'short')).toMatchObject({
       ok: false,
       message: 'Stable Audio Open runs on macOS with Apple silicon only.',

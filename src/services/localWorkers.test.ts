@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LOCAL_MODELS } from '../core/localModels'
-import { MUSIC_WORKER } from './music'
+import { MUSIC_WORKER, PC_MUSIC_WORKER } from './music'
 import { PC_STABLE_AUDIO_WORKER, STABLE_AUDIO_WORKER } from './stableAudio'
 import { CHECK_WORKER, PC_CHECK_WORKER } from './takeChecker'
 import { EFFECTS_WORKER } from './effects'
@@ -48,7 +48,7 @@ function run(
     }
     // A worker whose every load failed has logged its imports only.
     const lines = readFileSync(log, 'utf8').trim().split('\n')
-    return lines.map((line) => JSON.parse(line) as Record<string, string | number | null>)
+    return lines.map((line) => JSON.parse(line) as Record<string, string | number | boolean | null>)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
@@ -119,6 +119,42 @@ describe('the music worker', () => {
     }
     const log = run(MUSIC_WORKER, request)
     expect(log.filter((entry) => entry.steps !== undefined)).toEqual([{ steps: 50 }])
+  })
+})
+
+describe("a Linux PC's music worker", () => {
+  const request = {
+    brief: 'a',
+    seconds: 1,
+    seed: 1,
+    dit: 'acestep-v15-xl-sft',
+    lm: 'acestep-5Hz-lm-4B',
+    steps: 50,
+    out: 'take.wav',
+  }
+  const inits = (worker: string) => run(worker, request).filter((entry) => entry.init !== undefined)
+
+  it('loads on the card, taking turns on it, and a Mac on its own chip', () => {
+    expect(inits(PC_MUSIC_WORKER)).toEqual([
+      {
+        init: 'initialize_service',
+        device: 'cuda',
+        offload_to_cpu: true,
+        offload_dit_to_cpu: true,
+        use_mlx_dit: false,
+      },
+      { init: 'initialize', device: 'cuda', backend: 'pt', offload_to_cpu: true },
+    ])
+    expect(inits(MUSIC_WORKER)).toEqual([
+      { init: 'initialize_service', device: 'mps' },
+      { init: 'initialize', device: 'mps', backend: 'mlx' },
+    ])
+  })
+
+  it('names a failed load’s error and says it is going, so the card gets its memory back', () => {
+    const answers: Record<string, unknown>[] = []
+    run(PC_MUSIC_WORKER, request, answers, { FAIL_INIT: '1' })
+    expect(answers).toEqual([{ id: '1', error: 'RuntimeError: out of memory', restart: true }])
   })
 })
 

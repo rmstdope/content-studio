@@ -53,6 +53,19 @@ describe('localWorkers', () => {
     expect(await mac.effects.about!('open-1')).toEqual({})
   })
 
+  it('makes music on a Linux PC’s card, and not the models it has no worker for', async () => {
+    const file = join(home, 'content-studio.json')
+
+    const pc = localWorkers(file, {}, home, 'linux')
+    expect(await pc.music.about!('quick')).toEqual({ cannotRun: true })
+    expect(await pc.music.about!('short')).toEqual({ cannotRun: true })
+    expect(await pc.music.about!('eleven')).toEqual({})
+    expect(await pc.music.about!('balanced')).toHaveProperty('time')
+
+    const mac = localWorkers(file, {}, home, 'mac')
+    expect(await mac.music.about!('balanced')).toEqual({})
+  })
+
   it('takes stand-ins where the environment asks for them', async () => {
     const workers = localWorkers(
       join(home, 'content-studio.json'),

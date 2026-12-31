@@ -15,6 +15,7 @@ import { onGpu, onGpuFree } from '../services/gpu'
 import { createMfluxGenerator } from '../services/images'
 import { createPcOpenEffects } from '../services/pcEffects'
 import { createPcImageGenerator } from '../services/pcImages'
+import { createPcAceStep, pcCannotRun } from '../services/pcMusic'
 import { createFakeImages } from '../services/imagesFake'
 import { thisComputersFolders, type ModelFolders } from '../services/modelFolders'
 import { createAceStepWorker, createMusicRouter, type MusicGenerator } from '../services/music'
@@ -90,12 +91,19 @@ function sharedVoice(): VoicePrinter {
  * and Stable Audio workers, each started with its first take and ended with the studio, and Eleven
  * Music, with the project's ElevenLabs key read on every use.
  */
-function sharedMusic(projectFile: string, folders: ModelFolders): MusicGenerator {
-  const state = globalThis as { contentStudioMusic?: MusicGenerator }
-  if (!state.contentStudioMusic) {
-    state.contentStudioMusic = createMusicRouter({
-      acestep: createAceStepWorker({ checkpoints: folders.aceStep }),
-      'stable-audio': createStableAudioWorker({ dir: folders.stableAudio }),
+function sharedMusic(projectFile: string, folders: ModelFolders, pc: boolean): MusicGenerator {
+  const state = globalThis as {
+    contentStudioMusic?: Partial<Record<'mac' | 'pc', MusicGenerator>>
+  }
+  const generators = (state.contentStudioMusic ??= {})
+  const kind = pc ? 'pc' : 'mac'
+  let shared = generators[kind]
+  if (!shared) {
+    shared = generators[kind] = createMusicRouter({
+      acestep: pc
+        ? createPcAceStep({ checkpoints: folders.aceStep })
+        : createAceStepWorker({ checkpoints: folders.aceStep }),
+      'stable-audio': pc ? pcCannotRun() : createStableAudioWorker({ dir: folders.stableAudio }),
       elevenlabs: createElevenMusic({
         apiKey: async () => {
           const opened = await openProject(projectFile)
@@ -104,9 +112,9 @@ function sharedMusic(projectFile: string, folders: ModelFolders): MusicGenerator
       }),
     })
     // An image take closes the music workers first (they come back with the next take).
-    onGpuFree(() => state.contentStudioMusic?.close())
+    onGpuFree(() => generators[kind]?.close())
   }
-  return state.contentStudioMusic
+  return shared
 }
 
 /**
@@ -126,7 +134,7 @@ export function localWorkers(
   const fakeImages = env.CONTENT_STUDIO_FAKE_IMAGES === '1'
   const fakeMusic = env.CONTENT_STUDIO_FAKE_MUSIC === '1'
   const fakeEffects = env.CONTENT_STUDIO_FAKE_EFFECTS === '1'
-  const music = fakeMusic ? createFakeMusic() : sharedMusic(projectFile, folders)
+  const music = fakeMusic ? createFakeMusic() : sharedMusic(projectFile, folders, pc)
   return {
     folders,
     transcriber: onGpu(sharedWhisper(pc)),

@@ -16,6 +16,7 @@ import {
   type ImageModelId,
 } from './imageModels'
 import { MUSIC_MODELS, musicModel, type MusicModelId } from './musicModels'
+import { pcDownload, pcRuns } from './pcMusic'
 import type { FishTierSchema } from './project'
 import { METER_DOWNLOAD } from './musicMeasure'
 import { MATCH_DOWNLOAD, MATCH_SIZE } from './effectMatch'
@@ -102,6 +103,11 @@ export interface SetupFacts {
     stableAudioMissing: MusicModelId[]
     /** The classifier that measures takes against their brief is not on this computer. */
     meterMissing?: true
+    /**
+     * On a Linux PC: the folders each of its two models lacks in `checkpoints`, which is then
+     * written as a person writes it.
+     */
+    pcMissing?: Record<'balanced' | 'careful', string[]>
   } | null
   /** The image models, or null when the project has no `images` section. */
   images: {
@@ -239,7 +245,7 @@ export function setupChecks(facts: SetupFacts): SetupCheck[] {
     fish(facts),
     requests(facts),
     refresh(facts),
-    pc ? pcMusic(facts) : musicWithMeter(facts),
+    pc ? pcMusic(facts, pc.cards) : withMeter(music(facts), facts),
     // The PC never gets the Stable Audio music models, so it has no row for them.
     ...(pc ? [] : [stableAudio(facts)]),
     pc && facts.images ? pcImageModels(facts, facts.images, pc.cards) : imageModels(facts),
@@ -249,17 +255,6 @@ export function setupChecks(facts: SetupFacts): SetupCheck[] {
     elevenlabs(facts),
   ]
 }
-
-/** The row of what is not built for a Linux PC yet. */
-const NOT_YET = {
-  music: {
-    id: 'music',
-    title: 'Music generator (ACE-Step)',
-    state: 'off',
-    label: 'Not yet',
-    detail: "Music can't be made on this computer yet.",
-  },
-} satisfies Record<string, SetupCheck>
 
 /** The note under a tool to install: the studio finds it on the next check, or after a restart. */
 const FOUND_NOTE = 'Then press Check again. If it is still not found, start the studio again.'
@@ -275,15 +270,12 @@ function card(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
   const base = { id: 'card' as const, title: 'NVIDIA card' }
   if (cards.length) return { ...base, state: 'ok', detail: cardsSentence(cards) }
   const none = 'No NVIDIA card was found.'
-  const checks = facts.transcriber !== 'none'
-  const images = Boolean(facts.images)
-  const open = facts.effects.model === 'open-1'
-  if (!checks && !images && !open) return { ...base, state: 'off', detail: none }
-  const needs = cardNeeds(images, open, checks)
+  const uses = cardUses(facts)
+  if (!uses.length) return { ...base, state: 'off', detail: none }
   return {
     ...base,
     state: 'problem',
-    detail: `${none} ${needs}`,
+    detail: `${none} ${cardNeeds(uses)}`,
     steps: {
       list: [
         { parts: ["Install NVIDIA's driver, then restart the computer."] },
@@ -294,18 +286,30 @@ function card(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
   }
 }
 
-/** What needs a PC's card, in a sentence: only what the studio runs on one and the project uses. */
-function cardNeeds(images: boolean, open: boolean, checks: boolean): string {
-  if (!open) {
-    return images
-      ? 'Images and the checks of takes need one.'
-      : 'The check of what each take says needs one.'
-  }
-  const effects = `${effectModel('open-1').name}'s sound effects`
-  if (images) return `Images, ${effects} and the checks of takes need one.`
-  return checks
-    ? `${effects} and the check of what each take says need one.`
-    : `${effects} need one.`
+/** What the studio runs on a PC's card and the project uses, as words in a sentence. */
+function cardUses(facts: SetupFacts): string[] {
+  const music = facts.music && musicModel(facts.music.model).family !== 'elevenlabs'
+  const images = Boolean(facts.images)
+  const open = facts.effects.model === 'open-1'
+  const checks = images
+    ? 'the checks of takes'
+    : facts.transcriber !== 'none'
+      ? 'the check of what each take says'
+      : null
+  return [
+    music ? 'music' : null,
+    images ? 'images' : null,
+    open ? `${effectModel('open-1').name}'s sound effects` : null,
+    checks,
+  ].filter((use): use is string => use !== null)
+}
+
+/** What needs a PC's card, in a sentence. */
+function cardNeeds(uses: string[]): string {
+  const last = uses.at(-1)!
+  const list = uses.length > 1 ? `${uses.slice(0, -1).join(', ')} and ${last}` : last
+  const one = uses.length === 1 && (last === 'music' || last.startsWith('the check of'))
+  return `${list[0]!.toUpperCase()}${list.slice(1)} ${one ? 'needs' : 'need'} one.`
 }
 
 /** The Whisper row of a Linux PC that checks its takes: the card, then the model, then uv. */
@@ -419,10 +423,72 @@ function pcKlein(images: NonNullable<SetupFacts['images']>): SetupCheck {
   }
 }
 
-/** The music row of a Linux PC: only what needs nothing of the computer can be made there yet. */
-function pcMusic(facts: SetupFacts): SetupCheck {
-  if (!facts.music || musicModel(facts.music.model).family === 'elevenlabs') return music(facts)
-  return NOT_YET.music
+/** The music row of a Linux PC: the card, then uv, then ACE-Step's two models it runs. */
+function pcMusic(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
+  const { music: section } = facts
+  if (!section || musicModel(section.model).family === 'elevenlabs') return music(facts)
+  const base = { id: 'music' as const, title: MUSIC_TITLE }
+  if (!cards.length) {
+    return { ...base, state: 'off', label: 'Not set up', detail: 'Needs the NVIDIA card, above.' }
+  }
+  if (!facts.uv) {
+    return {
+      ...base,
+      state: 'problem',
+      detail: 'uv is not on the PATH. It runs the music models and installs what they need.',
+      steps: installStep('uv'),
+    }
+  }
+  return withMeter({ ...base, ...pcAceStep(section) }, facts)
+}
+
+/** What a PC's ACE-Step row says of the models it has and lacks. */
+function pcAceStep(
+  section: NonNullable<SetupFacts['music']>,
+): Pick<SetupCheck, 'state' | 'detail' | 'steps'> {
+  const { model, checkpoints } = section
+  const missing = section.pcMissing ?? { balanced: [], careful: [] }
+  const here = (id: 'balanced' | 'careful') => missing[id].length === 0
+  const name = (id: MusicModelId) => musicModel(id).name
+  const meanwhile = (id: MusicModelId) =>
+    ` ${name(id)} is in place: a track's takes can use it meanwhile.`
+  const step = (id: 'balanced' | 'careful', words: (size: string) => string): SetupStep => {
+    const { gigabytes, commands } = pcDownload(missing[id], checkpoints)
+    return { parts: [words(`about ${gigabytes} GB`)], commands }
+  }
+  const steps = (...list: SetupStep[]) => ({ list, note: 'Then press Check again.' })
+  if (!pcRuns(model)) {
+    const standIn = here('balanced') ? 'balanced' : here('careful') ? 'careful' : null
+    return {
+      state: 'problem',
+      detail: `The project's music model, ${name(model)}, can't run on this computer.${standIn ? meanwhile(standIn) : ''}`,
+      ...(!standIn && {
+        steps: steps(step('balanced', (size) => `Download ${name('balanced')}, once (${size}):`)),
+      }),
+    }
+  }
+  const mine = model === 'careful' ? 'careful' : 'balanced'
+  const other = mine === 'careful' ? 'balanced' : 'careful'
+  if (!here(mine)) {
+    return {
+      state: 'problem',
+      detail: `The project's music model, ${name(mine)}, is not on this computer.${here(other) ? meanwhile(other) : ''}`,
+      steps: steps(step(mine, (size) => `Download it, once (${size}):`)),
+    }
+  }
+  if (!here(other)) {
+    return {
+      state: 'ok',
+      detail: `uv and ${name(mine)} are in place; the model loads on the first take. ${name(other)} is not on this computer.`,
+      steps: steps(
+        step(other, (size) => `To use ${name(other)} too, download it, once (${size}):`),
+      ),
+    }
+  }
+  return {
+    state: 'ok',
+    detail: 'uv and the models are in place; the models load on the first take.',
+  }
 }
 
 /**
@@ -606,9 +672,8 @@ function refresh(facts: SetupFacts): SetupCheck {
       }
 }
 
-/** The music row, a problem as well while the tools that measure takes are not on this computer (as-06a3). */
-function musicWithMeter(facts: SetupFacts): SetupCheck {
-  const check = music(facts)
+/** A music row, a problem as well while the tools that measure takes are not on this computer (as-06a3). */
+function withMeter(check: SetupCheck, facts: SetupFacts): SetupCheck {
   if (facts.music?.meterMissing !== true) return check
   const sentence = 'The tools that measure takes against their brief are not on this computer.'
   return {
@@ -625,8 +690,10 @@ function musicWithMeter(facts: SetupFacts): SetupCheck {
   }
 }
 
+const MUSIC_TITLE = 'Music generator (ACE-Step)'
+
 function music(facts: SetupFacts): SetupCheck {
-  const title = 'Music generator (ACE-Step)'
+  const title = MUSIC_TITLE
   if (!facts.music) {
     return { id: 'music', title, state: 'off', detail: 'The project has no music section.' }
   }

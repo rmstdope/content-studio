@@ -474,24 +474,30 @@ describe('accepting what changed since the take was chosen', () => {
   })
 })
 
-describe('the Takes panel where music is not built yet', () => {
-  it('says so with no way to Setup, and keeps the takes to play', () => {
+describe('the Takes panel on a Linux PC', () => {
+  const time = { seconds: 77, perSecond: 0 }
+  const models = (noCard?: true): MusicTakesView['models'] => [
+    { id: 'balanced', installed: true, time, ...(noCard && { noCard }) },
+    { id: 'careful', installed: true, time, ...(noCard && { noCard }) },
+    { id: 'quick', installed: false, cannotRun: true },
+    { id: 'quickest', installed: false, cannotRun: true },
+    { id: 'short', installed: false, cannotRun: true },
+    { id: 'shortest', installed: false, cannotRun: true },
+    { id: 'eleven', installed: true },
+  ]
+  function panel(over: Partial<MusicTakesView>) {
     const view: MusicTakesView = {
       ok: true,
       kind: 'loop',
-      generator: {
-        ok: false,
-        notYet: true,
-        message: "Music can't be made on this computer yet.",
-        fix: 'The takes already made still play and can be chosen.',
-      },
-      defaultModel: 'balanced',
-      models: [{ id: 'balanced', installed: false }],
+      generator: { ok: true },
+      defaultModel: 'careful',
+      models: models(),
       takes: [],
       making: [],
       failed: [],
       busy: false,
       chosen: { known: true, take: null },
+      ...over,
     }
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false, enabled: false } },
@@ -510,15 +516,68 @@ describe('the Takes panel where music is not built yet', () => {
         ),
       ),
     )
-    const box = container.querySelector('.errbox')!
-    expect(box.querySelector('strong')!.textContent).toBe(
-      "Music can't be made on this computer yet.",
+    const menu = container.querySelector<HTMLSelectElement>('select[aria-label$="for new takes"]')!
+    const button = (start: string) =>
+      [...container.querySelectorAll('button')].find((b) => b.textContent?.startsWith(start))!
+    const line = () => container.querySelector('.takes-missing')?.textContent
+    return { container, menu, button, line }
+  }
+
+  it('lists only what the PC runs, with its times', () => {
+    const page = panel({})
+    expect([...page.menu.options].map((o) => o.value)).toEqual(['balanced', 'careful', 'eleven'])
+    expect(page.menu.options[0]!.textContent).toContain('a take')
+    expect(page.container.textContent).toContain('about 1¼ minutes each')
+    expect(page.line()).toBeUndefined()
+    expect(isOff(page.button('Make'))).toBe(false)
+  })
+
+  it('greys what waits for the card, says so, and turns Make off', () => {
+    const page = panel({ models: models(true) })
+    const [balanced, careful, eleven] = [...page.menu.options]
+    expect([balanced!.disabled, careful!.disabled, eleven!.disabled]).toEqual([true, true, false])
+    expect(careful!.textContent).toBe(
+      'Careful · XL sft · 4B — about 1¼ min a take — needs the NVIDIA card',
     )
-    expect(box.textContent).toContain('The takes already made still play and can be chosen.')
-    expect(box.querySelector('a')).toBeNull()
-    const make = [...container.querySelectorAll('button')].find((b) =>
-      b.textContent?.startsWith('Make'),
-    )!
-    expect(make.getAttribute('data-why')).toBe("Music can't be made on this computer yet.")
+    expect(careful!.getAttribute('label')).toBe('Careful — needs the NVIDIA card')
+    expect(page.line()).toBe(
+      'Careful needs the NVIDIA card, and none was found. Pick another model for these takes, or see Setup for what is missing.',
+    )
+    expect(isOff(page.button('Make'))).toBe(true)
+  })
+
+  it('says which model stands in for one the PC can’t run', () => {
+    const page = panel({ defaultModel: 'balanced', standsFor: 'quick' })
+    expect(page.line()).toBe(
+      "Quick, the project's music model, can't run on this computer, so these takes use Balanced.",
+    )
+    expect(isOff(page.button('Make'))).toBe(false)
+  })
+
+  it('keeps Try again off while the card is not found', () => {
+    const failed = {
+      n: 2,
+      message: 'No NVIDIA card was found. Setup says what is missing.',
+      model: 'Careful · XL sft · 4B',
+      modelId: 'careful' as const,
+    }
+    expect(isOff(panel({ failed: [failed] }).button('Try again'))).toBe(false)
+    const page = panel({ models: models(true), failed: [{ ...failed, needsCard: true }] })
+    expect(isOff(page.button('Try again'))).toBe(true)
+  })
+
+  it('says music cannot be made, with the way to Setup', () => {
+    const page = panel({
+      models: models(true).filter((m) => m.id !== 'eleven'),
+      generator: {
+        ok: false,
+        message: 'No NVIDIA card was found.',
+        fix: 'Setup says what is missing.',
+      },
+    })
+    const box = page.container.querySelector('.errbox')!
+    expect(box.querySelector('strong')!.textContent).toBe("Music can't be made yet.")
+    expect(box.textContent).toContain('No NVIDIA card was found. Setup says what is missing.')
+    expect(box.querySelector('a')!.textContent).toBe('Open Setup')
   })
 })

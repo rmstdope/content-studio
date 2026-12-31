@@ -1406,6 +1406,30 @@ Whisper check at a time. In the spike, with both loaded and running together, 42
 in use (20 GB of it compressed), and Whisper ran 2.5 times slower. The setup checklist (§10) names
 ACE-Step's environment and its model download, and, in its own optional row, Stable Audio's.
 
+**On a Linux PC with an NVIDIA card (as-qbbd.2).** A PC makes takes with Balanced and Careful
+(ACE-Step, pinned to one commit; the Mac's worker follows ACE-Step's `main`) and with Eleven Music; MLX does not run there, so the other
+models are left out of every menu (`core/pcMusic.ts`). The worker is `worker/music_cuda.py`, which
+is `music.py` with the device `cuda`, the language model on PyTorch, both models offloaded to the
+processor between their turns (16 GB of card memory), a load that fails raised as an error, on the
+card with the most free memory, and `torchcodec` pinned to the release for torch 2.10. It has its
+own uv header. After any error it answers with the error's type and ends, so the card gets its
+memory back; an image take closes it too (`onGpuFree`). `createPcAceStep` (`services/pcMusic.ts`)
+asks for the card on each view, press and take, never remembering it (`about()`, `ready()`), and
+judges a model's download by its folders in the checkpoints folder, each with all its weights.
+
+A project that names a model the PC can't run has its new takes made with Balanced, or Careful when
+only that one is downloaded: the track page says so above Make, and Make 4 takes each says so in its
+question. Nothing else switches by itself. With no card, Balanced and Careful are greyed with "needs
+the NVIDIA card" and Make is off on them; with an ElevenLabs key Eleven Music can still be picked,
+and the act's and Stingers pages say the project's model waits for the card; without a key a red box
+says music can't be made. A take whose card is out of memory says so and the others carry on; one
+whose card is gone says that, and every waiting take of a model on this computer leaves, on every
+track, as when Stop is pressed (Eleven Music's carry on). Neither is remembered against the model.
+Setup's Music generator row is judged by the project's model: ready with that model downloaded,
+with the download of the other beside it; "Not set up", "Needs the NVIDIA card, above." with no
+card; the NVIDIA card row names music among what needs it. A take's times on a PC are estimates,
+and neither the worker nor the times have been run on a card (as-wr82).
+
 ### 8.6 ElevenLabs
 
 ElevenLabs is a second, hosted provider, beside Fish for narration and beside the local models for
@@ -3110,7 +3134,7 @@ of its saved state, so a reload or Back returns to the same place, silent.
   are the pager's, with its focus rules and greyed ends; the walk does not go round or on into the
   next act.
 
-### 8.15 Meshes (as-hbbz): the records and the programs are built, the rest designed
+### 8.15 Meshes (as-hbbz): the records, the programs and the job are built, the rest designed
 
 The Meshes workspace makes the 3D meshes the game asks for, one step at a time: at each step the
 person chooses a take or tries again. What a person sees, its words and its states are agreed on
@@ -3118,8 +3142,9 @@ epic as-hbbz and drawn in `docs/ui/as-hbbz-*.html` (journey: the pages; shared: 
 compare: one take above the other; sketches: a tab for each step). This section is what the parts of
 that epic are built against. Built so far (as-hbbz.3): the `meshes` section of the project file,
 the list, manifest and lock formats ([docs/project-files.md](project-files.md), `core/meshes.ts`)
-and reading and writing them (`services/meshRecords.ts`). Nothing in the studio calls them yet;
-Settings shows the section. Setup checks what a mesh job needs (as-hbbz.4, below).
+and reading and writing them (`services/meshRecords.ts`), and the job that makes a stage
+(as-hbbz.5, `services/meshJob.ts`). Nothing in the studio calls them yet; Settings shows the
+section. Setup checks what a mesh job needs (as-hbbz.4, below).
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read
@@ -3174,23 +3199,29 @@ parts unbuilt (they need C++20 and Eigen) and that call unchanged, so the steps 
 The mesh model and the picture reader are judged in the Hugging Face cache by the files the mesh
 maker loads (`MESH_MODEL_REPOS`, `PICTURE_READER`). Having the gated reader proves permission, so
 Hugging Face is never asked. Nothing is installed or saved. `worker/mesh/make_mesh.py` looks for
-the port beside the studio's repository instead, so the job (as-hbbz.5) hands it the folder found
+the port beside the studio's repository instead, so whatever runs the job hands it the folder found
 here as `TRELLIS_MAC`.
 
-**The job.** One interface in `src/services/` (as-hbbz.5), with a fake in tests: start a stage of a
-mesh with a seed (and later the words of part 3, the take to steer from, and the settings of part
-4), report each step as it finishes, cancel, and end with the take's files, with a refusal (the
-files it has and the reason), or with a failure (the reason). The step logic and the Python
-programs are in `worker/mesh/`; the Blender scripts are in `blender/`, a folder of their own with
-the GPL licence, and run as separate programs. `worker/mesh/make_mesh.py` makes one mesh by hand,
-from the words to the views (and a humanoid's rig), and writes nothing outside the folder it is
-given (`worker/mesh/README.md`). The studio does not call it yet. Its `sheets` step makes the
-views. It ends a refused mesh and a failure alike: the refusal's exit code of its own comes with
-the job. Each step is one process, so a cancel
-kills the one running and no model stays in memory between steps.
+**The job.** One interface in `src/services/` (`MeshJobs` in `meshJob.ts`, as-hbbz.5):
+`run(request, { signal, onProgress })` makes a stage of a mesh in the take's own folder (the words
+for a picture, the chosen cut-out for a mesh, the chosen GLB for the poses; a seed but for the
+poses; later the words of part 3, the take to steer from, and the settings of part 4), says as each
+step starts and ends, and ends with the take's files, with a refusal (the files it has and the
+reason), with a failure (the step and the reason) or cancelled. `from` starts again at a step. The
+stand-in (`meshJobFake.ts`) is the same job with steps that write their files at once. The step
+logic and the Python programs are in `worker/mesh/`; the Blender scripts are in `blender/`, a
+folder of their own with the GPL licence, and run as separate programs. The real job runs each step
+as one process, `worker/mesh/make_mesh.py --only <step>`, in a process group of its own, so a
+cancel (or a step past an hour) kills what is running and everything it started, and no model stays
+in memory between steps. The program ends with 0 (done), 3 (the colour step refused the mesh) or 1
+(failed), and the last line of its errors says why. The same program without `--only` makes one mesh
+by hand, from the words to the views (and a humanoid's rig), and writes nothing outside the folder
+it is given (`worker/mesh/README.md`).
 
-- **One at a time.** Mesh jobs run one after another; the concept and mesh steps also hold the GPU
-  queue (§8.8), so a take behind other work says "Waiting for another take to finish".
+- **One at a time.** Mesh jobs run one after another; the concept and mesh steps also wait their
+  turn on the GPU queue (§8.8), with the workers that hold its memory closed first, so a take behind
+  other work says "Waiting for another take to finish": a job with no step begun is waiting. The
+  line that names what is using the chip does not name a mesh job yet.
 - **Progress** is polled like every job (§9). A mesh take shows the five parts the journey draws:
   "Picture cut out" (ticked from the start: the cut-out is the chosen picture), "Shaping the mesh"
   (mesh), "Colouring it" (colour), "Cleaning it up" (solid, clean) and "Taking its views" (views).
@@ -3459,7 +3490,7 @@ Images' and scenes' routes are described with them:
   ffmpeg, uv for Whisper (off when `generate.transcriber` is `none`; a problem off Apple silicon
   and Linux). A Linux PC (as-qbbd.4) has a first row for its NVIDIA card (`services/nvidia.ts`:
   what `nvidia-smi` reports), needed for Whisper; the Ubuntu commands for ffmpeg and uv in place
-  of brew; music grey "Not yet" and not counted; the image models row as §8.7 says for a PC; the Meshes row as §8.15 says; and the sound-effect models row as §8.8 says for a PC,
+  of brew; the Music generator row as §8.5 says for a PC; the image models row as §8.7 says for a PC; the Meshes row as §8.15 says; and the sound-effect models row as §8.8 says for a PC,
   the Fish key in the environment or the env file (read on every check, as `env` above says), whether
   Fish answers (the server's credit
   lookup, only with a key), Requests at once (`generate.parallel` against the Fish account's limit
@@ -3516,6 +3547,8 @@ Images' and scenes' routes are described with them:
     (`musicLive.test.ts`);
   - `CONTENT_STUDIO_LIVE_IMAGES=1`: one take with each image model through mflux
     (`imagesLive.test.ts`);
+  - `CONTENT_STUDIO_LIVE_MESH=1`: one prop from words to the views of its mesh
+    (`meshJobLive.test.ts`; what `worker/mesh/README.md` lists);
   - `CONTENT_STUDIO_LIVE_EFFECTS=1`: real Small SFX (`effectsLive.test.ts`; uv and the model
     downloaded).
 - A studio has no local worker (the music, effects and image generators, the upscaler, the checkers,

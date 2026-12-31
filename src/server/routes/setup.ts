@@ -173,6 +173,7 @@ export function setupRoutes(c: RouteContext) {
           imageHealth,
           effectGenerator,
           effectHealth,
+          musicGenerator.about,
         )
         return Response.json(view.ok ? { ...view, busy: await busyNow() } : view)
       }),

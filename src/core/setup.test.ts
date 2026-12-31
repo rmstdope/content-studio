@@ -1,3 +1,4 @@
+import type { MusicModelId } from './musicModels'
 import { imageModel } from './imageModels'
 import { describe, expect, it } from 'bun:test'
 import {
@@ -1314,6 +1315,141 @@ describe('the sound-effect models row for one model', () => {
   })
 })
 
+describe('the music row of a Linux PC', () => {
+  const card = { name: 'GeForce RTX 5060 Ti', memoryMiB: 16311 }
+  const none = { balanced: [], careful: [] }
+  const careful = ['acestep-v15-xl-sft', 'acestep-5Hz-lm-4B', 'vae']
+  const facts = (
+    model: MusicModelId,
+    pcMissing: { balanced: string[]; careful: string[] } = none,
+    over: Partial<SetupFacts> = {},
+  ): SetupFacts => ({
+    ...ready,
+    appleSilicon: false,
+    pc: { cards: [card] },
+    music: { ...ready.music!, model, checkpoints: '~/c', pcMissing },
+    ...over,
+  })
+  const row = (f: SetupFacts) => byId(f).music!
+
+  it('is ready with both models, and says so as a Mac does', () => {
+    expect(row(facts('careful'))).toMatchObject({
+      state: 'ok',
+      detail: 'uv and the models are in place; the models load on the first take.',
+    })
+    expect(row(facts('careful')).steps).toBeUndefined()
+  })
+
+  it('is ready with the project’s model alone, and says how to get the other', () => {
+    expect(row(facts('careful', { balanced: ['acestep-v15-xl-turbo'], careful: [] }))).toEqual({
+      id: 'music',
+      title: 'Music generator (ACE-Step)',
+      state: 'ok',
+      detail:
+        'uv and Careful are in place; the model loads on the first take. Balanced is not on this computer.',
+      steps: {
+        list: [
+          {
+            parts: ['To use Balanced too, download it, once (about 20 GB):'],
+            commands: [
+              'uvx --from huggingface_hub hf download ACE-Step/acestep-v15-xl-turbo --local-dir ~/c/acestep-v15-xl-turbo',
+            ],
+          },
+        ],
+        note: 'Then press Check again.',
+      },
+    })
+  })
+
+  it('asks for the project’s model, with the other one in place or not', () => {
+    const both = { balanced: ['acestep-v15-xl-turbo', ...careful.slice(1)], careful }
+    const missing = row(facts('careful', both))
+    expect(missing).toMatchObject({
+      state: 'problem',
+      detail: "The project's music model, Careful, is not on this computer.",
+    })
+    expect(missing.steps!.list[0]!.parts).toEqual(['Download it, once (about 38 GB):'])
+    expect(missing.steps!.list[0]!.commands).toHaveLength(3)
+    const other = row(facts('careful', { balanced: [], careful: ['acestep-v15-xl-sft'] }))
+    expect(other.detail).toBe(
+      "The project's music model, Careful, is not on this computer. Balanced is in place: a track's takes can use it meanwhile.",
+    )
+  })
+
+  it('says a model the PC can’t run, and what stands in', () => {
+    expect(row(facts('quick'))).toMatchObject({
+      state: 'problem',
+      detail:
+        "The project's music model, Quick, can't run on this computer. Balanced is in place: a track's takes can use it meanwhile.",
+    })
+    const nothing = row(facts('quick', { balanced: careful, careful }))
+    expect(nothing.detail).toBe("The project's music model, Quick, can't run on this computer.")
+    expect(nothing.steps!.list[0]!.parts[0]).toStartWith('Download Balanced, once')
+  })
+
+  it('waits for the card, and for uv', () => {
+    expect(row(facts('careful', none, { pc: { cards: [] } }))).toEqual({
+      id: 'music',
+      title: 'Music generator (ACE-Step)',
+      state: 'off',
+      label: 'Not set up',
+      detail: 'Needs the NVIDIA card, above.',
+    })
+    const noUv = row(facts('careful', none, { uv: false }))
+    expect(noUv).toMatchObject({
+      state: 'problem',
+      detail: 'uv is not on the PATH. It runs the music models and installs what they need.',
+    })
+    expect(noUv.steps!.list[0]!.commands).toEqual([
+      'curl -LsSf https://astral.sh/uv/install.sh | sh',
+    ])
+  })
+
+  it('asks for the tools that measure takes too', () => {
+    const music = { ...facts('careful').music!, meterMissing: true as const }
+    expect(row(facts('careful', none, { music }))).toMatchObject({
+      state: 'problem',
+      detail: 'The tools that measure takes against their brief are not on this computer.',
+    })
+  })
+
+  it('says both when the model and the measuring tools are missing', () => {
+    const missing = { balanced: [], careful: ['acestep-v15-xl-sft'] }
+    const music = { ...facts('careful', missing).music!, meterMissing: true as const }
+    const { detail, steps } = row(facts('careful', missing, { music }))
+    expect(detail).toStartWith("The project's music model, Careful, is not on this computer.")
+    expect(detail).toContain('The tools that measure takes against their brief')
+    expect(steps!.list.map((step) => step.parts[0])).toEqual([
+      'Download it, once (about 20 GB):',
+      expect.stringContaining('voice classifier'),
+    ])
+  })
+
+  it('is why the card is needed, when the project’s music is made here', () => {
+    const only = facts('careful', none, {
+      pc: { cards: [] },
+      images: null,
+      transcriber: 'none',
+      effects: effectFacts({}),
+    })
+    expect(byId(only).card!.detail).toBe('No NVIDIA card was found. Music needs one.')
+    const all = facts('careful', none, {
+      pc: { cards: [] },
+      effects: effectFacts({ model: 'open-1' }),
+    })
+    expect(byId(all).card!.detail).toBe(
+      "No NVIDIA card was found. Music, images, Stable Audio Open 1.0's sound effects and the checks of takes need one.",
+    )
+    const cloud = {
+      ...facts('eleven'),
+      pc: { cards: [] },
+      images: null,
+      transcriber: 'none' as const,
+    }
+    expect(byId(cloud).card!.state).toBe('off')
+  })
+})
+
 describe('setupChecks on a Linux PC', () => {
   const card = { name: 'GeForce RTX 5060 Ti', memoryMiB: 16311 }
   const pc: SetupFacts = { ...ready, appleSilicon: false, pc: { cards: [card, card] } }
@@ -1337,17 +1473,6 @@ describe('setupChecks on a Linux PC', () => {
 
   it('has no card row on a Mac', () => {
     expect(byId(ready).card).toBeUndefined()
-  })
-
-  it('says the parts not built yet are not there yet', () => {
-    expect(byId(pc).music).toEqual({
-      id: 'music',
-      title: 'Music generator (ACE-Step)',
-      state: 'off',
-      label: 'Not yet',
-      detail: "Music can't be made on this computer yet.",
-    })
-    expect(byId(pc).stableAudio).toBeUndefined()
   })
 
   it('keeps the rows of a project without a section, and of music made in the cloud', () => {
@@ -1422,12 +1547,14 @@ describe('setupChecks on a Linux PC', () => {
   it('names Open 1.0’s sound effects as needing the card when they are the project’s', () => {
     const effects = effectFacts({ model: 'open-1' })
     expect(byId({ ...noCard, effects }).card!.detail).toBe(
-      "No NVIDIA card was found. Images, Stable Audio Open 1.0's sound effects and the checks of takes need one.",
+      "No NVIDIA card was found. Music, images, Stable Audio Open 1.0's sound effects and the checks of takes need one.",
     )
     expect(byId({ ...noCard, effects, images: null }).card!.detail).toBe(
-      "No NVIDIA card was found. Stable Audio Open 1.0's sound effects and the check of what each take says need one.",
+      "No NVIDIA card was found. Music, Stable Audio Open 1.0's sound effects and the check of what each take says need one.",
     )
-    expect(byId({ ...noCard, effects, images: null, transcriber: 'none' }).card).toMatchObject({
+    expect(
+      byId({ ...noCard, effects, images: null, transcriber: 'none', music: null }).card,
+    ).toMatchObject({
       state: 'problem',
       detail: "No NVIDIA card was found. Stable Audio Open 1.0's sound effects need one.",
     })
@@ -1439,7 +1566,7 @@ describe('setupChecks on a Linux PC', () => {
       id: 'card',
       title: 'NVIDIA card',
       state: 'problem',
-      detail: 'No NVIDIA card was found. Images and the checks of takes need one.',
+      detail: 'No NVIDIA card was found. Music, images and the checks of takes need one.',
       steps: {
         list: [
           { parts: ["Install NVIDIA's driver, then restart the computer."] },
@@ -1457,17 +1584,17 @@ describe('setupChecks on a Linux PC', () => {
   })
 
   it('names what needs the card by what the project has', () => {
-    expect(byId({ ...noCard, images: null }).card!.detail).toBe(
+    expect(byId({ ...noCard, images: null, music: null }).card!.detail).toBe(
       'No NVIDIA card was found. The check of what each take says needs one.',
     )
     expect(byId({ ...noCard, transcriber: 'none' }).card).toMatchObject({
       state: 'problem',
-      detail: 'No NVIDIA card was found. Images and the checks of takes need one.',
+      detail: 'No NVIDIA card was found. Music, images and the checks of takes need one.',
     })
   })
 
   it('asks for no card when nothing needs one', () => {
-    const checks = byId({ ...noCard, transcriber: 'none', images: null })
+    const checks = byId({ ...noCard, transcriber: 'none', images: null, music: null })
     expect(checks.card).toMatchObject({ state: 'off', detail: 'No NVIDIA card was found.' })
     expect(checks.whisper!.state).toBe('off')
   })

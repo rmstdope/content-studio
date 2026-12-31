@@ -10,6 +10,7 @@ import {
   onThisComputer,
   type MusicFamily,
   type MusicModelId,
+  type TakeTime,
 } from '../core/musicModels'
 import type { StyleWords } from '../core/musicStyle'
 import { musicPrompt } from '../core/requestWording'
@@ -48,16 +49,18 @@ export type MusicReady =
       ok: false
       message: string
       fix: string
-      /** Not built for this computer yet: nothing on Setup would help. */
-      notYet?: true
+      /** What a PC lacks: its card, uv or the model's download. */
+      why?: 'card' | 'uv' | 'absent'
     }
 
-/** What a Linux PC says of music until it can be made there. */
-export const MUSIC_NOT_YET: MusicReady = {
-  ok: false,
-  notYet: true,
-  message: "Music can't be made on this computer yet.",
-  fix: 'The takes already made still play and can be chosen.',
+/** What this computer changes of a model, where it is not as on a Mac. */
+export interface ModelAbout {
+  /** This computer makes no takes with it. */
+  cannotRun?: true
+  /** It waits for the NVIDIA card, and none answers. */
+  noCard?: true
+  /** A take's time on this computer. */
+  time?: TakeTime
 }
 
 /** Makes music from a brief. Behind an interface, so tests use a fake. */
@@ -69,6 +72,8 @@ export interface MusicGenerator {
   ready(model: MusicModelId): MusicReady | Promise<MusicReady>
   /** Whether this model's folders are on this computer, or for a model in the cloud its key is set. */
   installed(model: MusicModelId): boolean | Promise<boolean>
+  /** What this computer changes of the model; absent or empty on a Mac. */
+  about?(model: MusicModelId): ModelAbout | Promise<ModelAbout>
   /**
    * One take of the brief; slow (minutes), and the first one loads the models. Aborting `signal`
    * ends it at once (Stop), and it rejects. A take that has to load its model says so with
@@ -86,6 +91,9 @@ export interface MusicGenerator {
 
 /** The worker script, run with uv (which installs ACE-Step the first time). */
 export const MUSIC_WORKER = join(import.meta.dir, '../../worker/music.py')
+
+/** The same worker on a Linux PC's NVIDIA card, with the libraries a card needs. */
+export const PC_MUSIC_WORKER = join(import.meta.dir, '../../worker/music_cuda.py')
 
 /**
  * Sends takes to a music worker, saying when one has to load its model first: when no process
@@ -136,7 +144,6 @@ export function aceStepReady(
   checkpoints: string | undefined,
   model: MusicModelId = DEFAULT_MUSIC_MODEL,
 ): MusicReady {
-  if (computerKind(machine.platform, machine.arch) === 'linux') return MUSIC_NOT_YET
   if (computerKind(machine.platform, machine.arch) !== 'mac') {
     return {
       ok: false,
@@ -174,6 +181,7 @@ export function createMusicRouter(generators: Record<MusicFamily, MusicGenerator
   return {
     ready: (model) => of(model).ready(model),
     installed: (model) => of(model).installed(model),
+    about: async (model) => (await of(model).about?.(model)) ?? {},
     async generate(request, signal, onLoading) {
       const generator = of(request.model)
       if (onThisComputer(request.model)) {
@@ -204,6 +212,7 @@ export function createAceStepWorker({
   checkpoints,
   machine = { which: (c) => Bun.which(c) !== null, platform: process.platform, arch: process.arch },
   ready = (model) => aceStepReady(machine, checkpoints, model),
+  needs = 'uv and Apple silicon',
 }: {
   command?: string[]
   timeoutMs?: number
@@ -211,6 +220,8 @@ export function createAceStepWorker({
   checkpoints?: string
   machine?: Machine
   ready?: (model: MusicModelId) => MusicReady
+  /** What the worker needs, as said when it cannot start. */
+  needs?: string
 } = {}): MusicGenerator {
   const worker = createLineWorker({
     name: 'The music generator',
@@ -222,8 +233,7 @@ export function createAceStepWorker({
       ACESTEP_GENERATION_TIMEOUT: String(timeoutMs / 1000),
       ...(checkpoints === undefined ? {} : { ACESTEP_CHECKPOINTS: checkpoints }),
     },
-    couldNotStart: (why) =>
-      `The music generator could not start (${why}). It needs uv and Apple silicon.`,
+    couldNotStart: (why) => `The music generator could not start (${why}). It needs ${needs}.`,
     killed:
       'The music generator was stopped by the computer, most likely because it ran out of memory. Close other music jobs, then Try again.',
   })

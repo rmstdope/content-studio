@@ -87,6 +87,30 @@ function render(data: ModelsAnswer, props: { section?: 'models' | 'voice' } = {}
 }
 
 describe('the Music row of the Models panel', () => {
+  it('on a PC leaves out what it can’t run, and says what the shown model waits for', () => {
+    const cannotRun = ['quick', 'quickest', 'short', 'shortest'] as const
+    const pc = {
+      model: 'careful' as const,
+      installed,
+      loops: [],
+      cannotRun: [...cannotRun],
+      noCard: ['balanced' as const, 'careful' as const],
+      times: { careful: { seconds: 200, perSecond: 1 } },
+    }
+    const page = render(answer(pc))
+    expect([...page.menu()!.options].map((o) => o.value)).toEqual(['balanced', 'careful', 'eleven'])
+    expect(page.menu()!.options[1]!.textContent).toBe('Careful · XL sft · 4B — about 3¼ min a take')
+    expect(page.container.querySelector('.mrow .warnline')!.textContent).toBe(
+      'needs the NVIDIA card',
+    )
+    const named = render(answer({ ...pc, model: 'quick', noCard: [] }))
+    expect(named.menu()!.value).toBe('quick')
+    expect(named.menu()!.selectedOptions[0]!.textContent).toBe('Quick · XL turbo · 1.7B')
+    expect(named.container.querySelector('.mrow .warnline')!.textContent).toBe(
+      "can't run on this computer",
+    )
+  })
+
   it('is a fourth row with its purpose, one menu of whole recipes, and Free', () => {
     const page = render(answer({ model: 'balanced', installed, loops: [90, 25] }))
     const rows = [...page.container.querySelectorAll('.mrow .mname')].map((n) => n.textContent)
