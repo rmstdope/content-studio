@@ -43,7 +43,7 @@ export const IMAGE_MODELS: Record<ImageModelId, ImageModel> = {
     short: 'FLUX.2 klein',
     repo: 'black-forest-labs/FLUX.2-klein-4B',
     needs: MFLUX_NEEDS,
-    gigabytes: 15,
+    gigabytes: 24,
     mflux: 'flux2-klein-4b',
     command: 'mflux-generate-flux2',
     // Without it a take peaks near 39 GB of a 48 GB Mac, about 14 GB of it cache; with it, 22–25 GB.

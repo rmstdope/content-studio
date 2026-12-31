@@ -7,7 +7,7 @@ import { createMfluxGenerator, mfluxReady } from './images'
 const folders = thisComputersFolders(process.env, homedir())
 
 // Live: makes one 512×288 take with each model through the real mflux, which downloads the weights
-// the first time (15 GB and 31 GB). Opt in with CONTENT_STUDIO_LIVE_IMAGES=1, on a Mac with mflux.
+// the first time (24 GB and 31 GB). Opt in with CONTENT_STUDIO_LIVE_IMAGES=1, on a Mac with mflux.
 const machine = {
   which: (c: string) => Bun.which(c) !== null,
   platform: process.platform,

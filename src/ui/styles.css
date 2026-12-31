@@ -8523,8 +8523,12 @@ button.cue-chip[aria-expanded='true'] {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
 }
 .setup-fix {
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-size: 12px;
   padding: 6px 10px;
   border-radius: 8px;
@@ -8562,6 +8566,22 @@ button.cue-chip[aria-expanded='true'] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.setup-parts {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.setup-parts > li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.setup-parts .setup-state {
+  padding-top: 3px;
+}
 .setup-tier {
   display: flex;
   flex-wrap: wrap;
@@ -8580,6 +8600,13 @@ button.cue-chip[aria-expanded='true'] {
 }
 .setup-hint {
   font-size: 12px;
+}
+
+@container panel (max-width: 600px) {
+  .setup-check {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
 }
 
 /* ===== Settings ===== */

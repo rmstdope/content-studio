@@ -25,6 +25,7 @@ const ready: SetupFacts = {
   fishTier: null,
   music: { ready: { ok: true }, checkpoints: '/models', model: 'balanced', stableAudioMissing: [] },
   images: imageFacts({}),
+  meshes: null,
   effects: effectFacts({}),
   elevenlabs: { ok: false, reason: 'no-key', message: 'x' },
 }
@@ -101,11 +102,13 @@ describe('setupChecks', () => {
       'music',
       'stableAudio',
       'imageModels',
+      'meshes',
       'effectModels',
       'elevenlabsKey',
       'elevenlabs',
     ])
     expect(checks.filter((c) => c.state !== 'ok').map((c) => c.id)).toEqual([
+      'meshes',
       'elevenlabsKey',
       'elevenlabs',
     ])
@@ -567,7 +570,7 @@ describe('the image models check', () => {
         "The project's image model, FLUX.2 klein 4B, is not on this computer. Z-Image-Turbo and Qwen-Image are in place: an image's takes can use them meanwhile.",
     })
     expect(missing.steps!.list[0]).toEqual({
-      parts: ['Download it, once (about 15 GB):'],
+      parts: ['Download it, once (about 24 GB):'],
       commands: [KLEIN],
     })
     const partial = row(imageFacts({ klein: { download: 'partial' } }))
@@ -631,7 +634,7 @@ describe('the image models check', () => {
       detail: "Images can't be made: no image model is on this computer.",
     })
     expect(none.steps!.list[0]).toEqual({
-      parts: ['Download the models, once (about 15 GB and 31 GB):'],
+      parts: ['Download the models, once (about 24 GB and 31 GB):'],
       commands: [KLEIN, ZIMAGE],
     })
     expect(none.steps!.list).toHaveLength(2)
@@ -650,7 +653,7 @@ describe('the image models check', () => {
     expect(none.detail).toBe("Images can't be made: no image model is on this computer.")
     expect(none.steps!.list).toEqual([
       {
-        parts: [`Download the models, once (about 15 GB, 31 GB and ${qwenGb} GB):`],
+        parts: [`Download the models, once (about 24 GB, 31 GB and ${qwenGb} GB):`],
         commands: [KLEIN, ZIMAGE, QWEN_IMAGE],
       },
     ])
@@ -667,7 +670,7 @@ describe('the image models check', () => {
     })
     expect(found.steps!.list).toEqual([
       {
-        parts: ['Download the models, once (about 15 GB and 31 GB):'],
+        parts: ['Download the models, once (about 24 GB and 31 GB):'],
         commands: [KLEIN, ZIMAGE],
       },
     ])
@@ -879,7 +882,7 @@ describe('the image models check', () => {
     })
     expect(found.steps!.list.map((step) => step.parts[0])).toEqual([
       'Install mflux:',
-      'Download the models, once (about 15 GB and 31 GB):',
+      'Download the models, once (about 24 GB and 31 GB):',
     ])
     expect(found.steps!.list[0]!.commands).toEqual(['uv tool install --upgrade mflux'])
   })
@@ -1580,7 +1583,7 @@ describe('setupChecks on a Linux PC', () => {
       state: 'problem',
       detail: "The project's image model, FLUX.2 klein 4B, is not on this computer.",
       steps: {
-        list: [{ parts: ['Download it, once (about 15 GB):'], commands: [download] }],
+        list: [{ parts: ['Download it, once (about 24 GB):'], commands: [download] }],
         note: 'Then press Check again.',
       },
     })

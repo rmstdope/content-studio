@@ -3119,7 +3119,7 @@ compare: one take above the other; sketches: a tab for each step). This section 
 that epic are built against. Built so far (as-hbbz.3): the `meshes` section of the project file,
 the list, manifest and lock formats ([docs/project-files.md](project-files.md), `core/meshes.ts`)
 and reading and writing them (`services/meshRecords.ts`). Nothing in the studio calls them yet;
-Settings shows the section.
+Settings shows the section. Setup checks what a mesh job needs (as-hbbz.4, below).
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read
@@ -3158,6 +3158,22 @@ a take chosen in the one before.
   board as "Does not match its picture", to be looked at or dropped, never chosen.
 - **Poses.** The skeleton is added to the chosen mesh and rendered in the pose views. It has no
   seed, so trying again means another mesh take. A creature gets no skeleton.
+
+**Setup's Meshes row** (as-hbbz.4; `core/meshSetup.ts`, `services/meshSetup.ts`; screens
+`docs/ui/as-hbbz.4-*.html`), after Image models. With no `meshes` section it is grey "Not used",
+and on a computer other than a Mac with Apple silicon grey "Not yet", with nothing probed. Else
+it is Ready in one sentence, or a problem that lists every thing, ticked or with its numbered
+steps: uv (only while missing), Blender (`blender --version`, 5.3 or newer), the mesh maker, the
+mesh model, the picture reader and the picture model (the Image models row's FLUX.2 klein, and
+`mflux-generate-flux2`). The **mesh maker** is the TRELLIS.2 Mac port in `$TRELLIS_MAC`, else
+`trellis-mac` beside the game's folder (outside the project, as the models' caches are: the studio
+only reads it). It must be a git checkout at the pinned commit (`MESH_MAKER_COMMIT`), and set up
+all the way: its `.venv` and stubs, the five packages of its fast parts, and no call to
+`rope_embeddings` left in its picture reader. Its own `setup.sh` reports success with the fast
+parts unbuilt (they need C++20 and Eigen) and that call unchanged, so the steps fix both after it.
+The mesh model and the picture reader are judged in the Hugging Face cache by the files the mesh
+maker loads (`MESH_MODEL_REPOS`, `PICTURE_READER`). Having the gated reader proves permission, so
+Hugging Face is never asked. Nothing is installed or saved.
 
 **The job.** One interface in `src/services/` (as-hbbz.5), with a fake in tests: start a stage of a
 mesh with a seed (and later the words of part 3, the take to steer from, and the settings of part
@@ -3441,7 +3457,7 @@ Images' and scenes' routes are described with them:
   ffmpeg, uv for Whisper (off when `generate.transcriber` is `none`; a problem off Apple silicon
   and Linux). A Linux PC (as-qbbd.4) has a first row for its NVIDIA card (`services/nvidia.ts`:
   what `nvidia-smi` reports), needed for Whisper; the Ubuntu commands for ffmpeg and uv in place
-  of brew; music grey "Not yet" and not counted; the image models row as §8.7 says for a PC; and the sound-effect models row as §8.8 says for a PC,
+  of brew; music grey "Not yet" and not counted; the image models row as §8.7 says for a PC; the Meshes row as §8.15 says; and the sound-effect models row as §8.8 says for a PC,
   the Fish key in the environment or the env file (read on every check, as `env` above says), whether
   Fish answers (the server's credit
   lookup, only with a key), Requests at once (`generate.parallel` against the Fish account's limit

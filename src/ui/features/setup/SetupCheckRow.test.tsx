@@ -158,4 +158,43 @@ describe('a setup row with failed takes', () => {
   it('has no empty detail line when the row has only failures', () => {
     expect(render(failing).querySelector('.setup-text > .muted')).toBeNull()
   })
+
+  const meshes: SetupCheck = {
+    id: 'meshes',
+    title: 'Meshes',
+    state: 'problem',
+    detail: 'Meshes can’t be made yet: 1 thing to put right.',
+    parts: {
+      list: [
+        {
+          name: 'Blender',
+          ok: false,
+          detail: 'Not on this computer.',
+          steps: [{ parts: ['Install it:'], commands: ['brew install --cask blender'] }],
+        },
+        { name: 'Mesh model', ok: true, detail: 'Fully downloaded.' },
+      ],
+      note: 'Then press Check again.',
+    },
+  }
+
+  it('lists the things of a row, each with its mark, sentence and steps, and the note under them', () => {
+    const row = render(meshes)
+    const things = [...row.querySelectorAll('ul.setup-parts > li')]
+    expect(
+      things.map((li) => li.querySelector('[role="img"]')!.getAttribute('aria-label')),
+    ).toEqual(['Needs attention', 'Ready'])
+    expect(things.map((li) => li.querySelector('strong')!.textContent)).toEqual([
+      'Blender',
+      'Mesh model',
+    ])
+    expect(things[0]!.querySelector('.muted')!.textContent).toBe('Not on this computer.')
+    expect(things[0]!.querySelector('ol.setup-steps code')!.textContent).toBe(
+      'brew install --cask blender',
+    )
+    expect(things[1]!.querySelector('ol')).toBeNull()
+    // Nothing folds.
+    expect(row.querySelector('details')).toBeNull()
+    expect(row.querySelector('ul.setup-parts + span')!.textContent).toBe('Then press Check again.')
+  })
 })
