@@ -1,4 +1,4 @@
-import { NotBuiltBox } from './NotBuiltBox'
+import { CardBox } from './CardBox'
 import { ReadFailedBox, useReadError } from '../../components/ReadFailedNotice'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -546,7 +546,7 @@ export function GamePatchesPanel({
   return (
     <section ref={panel} className="panel game-patches" aria-label="Patches the game asks for">
       <h2 className="sr-only">Patches the game asks for</h2>
-      {view && <NotBuiltBox maker={view.maker} />}
+      {view && <CardBox maker={view.maker} />}
       {patchesUnread && (
         <ReadFailedBox what="The takes could not be read" error={patchesUnread} shown />
       )}

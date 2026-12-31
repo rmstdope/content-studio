@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'bun:test'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { CARD_OUT_OF_MEMORY, NO_CARD_WHY, NO_UV_WHY, PC_TAKE_FAILED } from '../core/pcImages'
+import {
+  CARD_OUT_OF_MEMORY,
+  NO_CARD_WHY,
+  NO_UV_WHY,
+  PC_CHANGE_FAILED,
+  PC_TAKE_FAILED,
+} from '../core/pcImages'
 import { tempDir } from '../../test/tempDirs'
 import { CardError, ImageToolError, type ImageRequest } from './images'
 import { createPcImageGenerator, pcCommand } from './pcImages'
@@ -32,12 +38,13 @@ describe('createPcImageGenerator ready', () => {
     expect(await all.ready()).toEqual({ ok: true })
   })
 
-  it('makes klein takes only, and no patches, fine-tunes or checks', () => {
+  it('makes takes and changes with klein only, checks none, and guesses the time of a change', () => {
     const generator = createPcImageGenerator({ cards: async () => [card], machine })
     expect(['klein', 'z-image-turbo', 'qwen-image', 'qwen-edit'].map((m) => generator.runs!(m as never))).toEqual(
       [true, false, false, false],
     ) // prettier-ignore
-    expect(generator.notBuilt).toEqual(['patches', 'fine-tunes', 'checks'])
+    expect(generator.notBuilt).toEqual(['checks'])
+    expect(generator.startingSeconds!['klein-edit']).toBe(30)
   })
 })
 
@@ -72,6 +79,15 @@ describe('pcCommand', () => {
       seed: 42,
       out: '/t/o.png',
       reference: '/r/a.png',
+    })
+  })
+
+  it('gives a change the picture to edit, and then the one to look like', () => {
+    expect(
+      pcCommand({ ...request, editing: '/r/a.png', like: '/r/b.png' }, '/t/o.png'),
+    ).toMatchObject({
+      reference: '/r/a.png',
+      like: '/r/b.png',
     })
   })
 
@@ -117,6 +133,37 @@ describe('createPcImageGenerator generate', () => {
     )
     expect(error).toBeInstanceOf(ImageToolError)
     expect(error).toMatchObject({ message: PC_TAKE_FAILED, lastLine: 'ValueError: nope' })
+  })
+})
+
+describe('createPcImageGenerator with a change (a patch or a fine-tune)', () => {
+  const change = { ...request, editing: '/r/a.png', changing: true as const }
+
+  it('calls what it could not make a take', async () => {
+    const error = await createPcImageGenerator({
+      cards: async () => [card],
+      machine,
+      command: fake(`process.exit(1)`),
+      log: () => {},
+    })
+      .generate(change)
+      .catch((e: unknown) => e)
+    expect(PC_CHANGE_FAILED).toBe(
+      "FLUX.2 klein 4B could not make the take; the details are in the studio's log.",
+    )
+    expect(error).toMatchObject({ message: PC_CHANGE_FAILED })
+  })
+
+  it('says the same when the install fails', async () => {
+    const generator = createPcImageGenerator({
+      cards: async () => [card],
+      machine,
+      command: fake(writes),
+      prepareCommand: ['bun', '-e', 'process.exit(2)'],
+      log: () => {},
+    })
+    const error = await generator.prepare!(undefined, true).catch((e: unknown) => e)
+    expect(error).toMatchObject({ message: PC_CHANGE_FAILED })
   })
 })
 

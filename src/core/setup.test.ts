@@ -1462,7 +1462,7 @@ describe('setupChecks on a Linux PC', () => {
       title: 'Image models',
       state: 'ok',
       detail:
-        "FLUX.2 klein 4B is fully downloaded on this computer; a model loads on its first take. Fine-tunes and patches can't be made, and takes aren't checked, on this computer yet.",
+        "FLUX.2 klein 4B is fully downloaded on this computer; a model loads on its first take. Takes aren't checked for lettering, frames and missing things on this computer yet.",
     })
     // The other models and the checking model are never asked for.
     const others = images({

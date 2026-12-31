@@ -1,4 +1,4 @@
-import { notBuiltText } from '../core/pcImages'
+import { unreadyMaker, type ChangeMaker } from '../core/pcImages'
 import type { Problem } from '../core/project'
 import { keyOnBase, trimOfBoardTake } from './wornTrim'
 import { CHOSEN_UNPATCHABLE } from '../core/chosenPicture'
@@ -67,7 +67,7 @@ import {
   restack,
 } from './imagePatchGame'
 import { gameStanding, type Upscaler } from './upscaler'
-import { downloadOf, type ImageGenerator } from './images'
+import { CardError, downloadOf, type ImageGenerator } from './images'
 import { editStep, queuedAnswer } from './imageEditStep'
 import { takeOut } from './takeOut'
 import { choices, sorted } from './musicClips'
@@ -339,11 +339,16 @@ export function createImagePatches({
     return (await chosenPicture(image.root, image.id, n)).picture
   }
 
-  /** Why takes cannot be made on this computer, or null when they can. */
-  async function makerProblem(model?: EditModelId): Promise<string | null> {
-    if (generator.notBuilt?.includes('patches')) return notBuiltText('patches').message
+  /** Whether patches can be made on this computer, and why not if they cannot. */
+  async function makerOf(model?: EditModelId): Promise<ChangeMaker> {
     const ready = await generator.ready()
-    if (!ready.ok) return ready.message
+    if (!ready.ok) return unreadyMaker('patches', ready)
+    const message = await modelProblem(model)
+    return message === null ? { ok: true } : { ok: false, message }
+  }
+
+  /** What is wrong with the model, or with what runs it, or null. */
+  async function modelProblem(model?: EditModelId): Promise<string | null> {
     if (model && !(await generator.installed(model))) return notHere(model)
     if (generator.canEdit && !(await generator.canEdit(model))) {
       return 'This mflux cannot edit pictures. Update it with uv tool install --upgrade mflux, then start the studio again.'
@@ -434,6 +439,14 @@ export function createImagePatches({
             },
             stop,
             began,
+            (error) => {
+              // A card that is gone: making stops. This take says why, and those waiting leave.
+              // Marked decided first, so it is not among those stopped.
+              if (error instanceof CardError && error.kind === 'lost' && !stop.aborted) {
+                entry.decided = true
+                engine.stopIn(found.projectFile)
+              }
+            },
           )
           if (!made) return
           // Timed from when the take started making, so its wait for the GPU is not counted.
@@ -476,9 +489,11 @@ export function createImagePatches({
           })
           if (onBoard) saved = true
         },
-        failed() {
-          // Called right after the entry shows failed with no await between, so a view never shows the failed take without its model's warning.
+        failed(error) {
           unmark()
+          // A card that ran out of memory, or is gone, is not the model's failure.
+          if (error instanceof CardError) return
+          // Called right after the entry shows failed with no await between, so a view never shows the failed take without its model's warning.
           const failedHere = failedModels.get(found.key) ?? new Set<EditModelId>()
           failedHere.add(entry.model)
           failedModels.set(found.key, failedHere)
@@ -541,8 +556,8 @@ export function createImagePatches({
     if (ref && model !== DEFAULT_EDIT_MODEL) return { ok: false, message: WORDS_ONLY_REFUSAL }
     const seen = ref && (await looks.lookingAt(found, ref, LIKE_NOT_KNOWN))
     if (seen && 'message' in seen) return { ok: false, message: seen.message }
-    const problem = await makerProblem(model)
-    if (problem) return { ok: false, message: problem }
+    const maker = await makerOf(model)
+    if (!maker.ok) return { ok: false, message: maker.message }
     const under = await underneath(found)
     if ('message' in under) return { ok: false, message: under.message }
     // Read once for all the takes, before any is queued.
@@ -826,7 +841,7 @@ export function createImagePatches({
       if ('ok' in got) return got
       const press = await pressOf(image)
       if (press && 'ok' in press) return press
-      const problem = await makerProblem()
+      const maker = await makerOf()
       const downloads = Object.fromEntries(
         await Promise.all(
           EDIT_MODEL_IDS.map(async (id) => [id, await downloadOf(generator, id)] as const),
@@ -852,11 +867,7 @@ export function createImagePatches({
         lookKey:
           image.row.look.key && (await keyOnBase(image.root, id, image.base, image.row.look.key)),
         ...(answer && !picture && answer.lost && { chosenLost: answer.lost }),
-        maker: generator.notBuilt?.includes('patches')
-          ? { ok: false, ...notBuiltText('patches'), notYet: true }
-          : problem === null
-            ? { ok: true }
-            : { ok: false, message: problem },
+        maker,
         ...(generator.runs && {
           hidden: EDIT_MODEL_IDS.filter((m) => !generator.runs!(m)),
         }),

@@ -251,6 +251,8 @@ export function RemakeLine({
     </span>
   ))
   const blocked = view.chosenLost ? CHOSEN_UNPATCHABLE : view.maker.ok ? null : view.maker.message
+  // A PC's card is told in the box above the patches, and turns the menus off too.
+  const boxed = !view.maker.ok && view.maker.box ? view.maker.message : null
   const left = leftOutLine(
     plan.leftOut.map((p) => p.title),
     plan.make.length === 0,
@@ -313,13 +315,13 @@ export function RemakeLine({
           hidden={view.hidden}
           failed={view.remake.failedModels}
           label="Model for the new takes of each patch"
-          why={put}
+          why={put ?? boxed}
         />
         <select
           className="takes-count"
           aria-label="Takes of each patch"
           value={count}
-          {...off(put)}
+          {...off(put, boxed !== null && boxed)}
           onChange={(event) => setCount(Number(event.target.value))}
         >
           {Array.from({ length: MAX_PATCH_TAKES_AT_ONCE }, (_, i) => i + 1).map((n) => (
@@ -344,10 +346,8 @@ export function RemakeLine({
         </button>
         {painted.length > 0 && keepButton(painted, mixed)}
       </div>
-      {blocked && <span className="muted small">{blocked}</span>}
-      {!modelHere && !(!view.maker.ok && view.maker.notYet) && (
-        <span className="faint small">{EDIT_SETUP_LINE}</span>
-      )}
+      {blocked && blocked !== boxed && <span className="muted small">{blocked}</span>}
+      {!modelHere && boxed === null && <span className="faint small">{EDIT_SETUP_LINE}</span>}
       <span className="faint small">{REMAKE_USES}</span>
       {plan.leftOut.length > 0 && <span className="faint small">{left}</span>}
       {likeLines}

@@ -1,5 +1,6 @@
 import { chosenAmong } from '../../../../test/chosen'
 import { chosenOf } from '../../../core/lockRead'
+import { CHOSEN_UNPATCHABLE } from '../../../core/chosenPicture'
 import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ImageRow, PatchRow } from '../../../core/images'
@@ -660,14 +661,72 @@ describe('patches that cannot be read', () => {
   })
 })
 
-describe('GamePatchesPanel where patches are not built', () => {
-  it('opens with the red box, with no way to Setup', async () => {
-    const message = "Patches can't be made on this computer yet."
-    const fix = 'The ones already made can still be looked at and chosen.'
-    const { host } = await render([patch('door-ajar')], undefined, {
-      maker: { ok: false, message, fix, notYet: true },
-    })
-    expect(host.querySelector('.errbox')!.textContent).toBe(message + fix)
-    expect(host.textContent).not.toContain('Open Setup')
+describe('GamePatchesPanel on a PC with no card', () => {
+  const why = 'No NVIDIA card was found. Setup says what is missing.'
+  const heading = "Patches can't be made yet."
+  const message = `${heading} ${why}`
+  const area = { x: 0, y: 0, width: 64, height: 64 }
+
+  it('still says in the Remake line that the chosen take cannot be patched', async () => {
+    const { host } = await render(
+      [patch('sign', { paintedEarlier: 1 })],
+      undefined,
+      {
+        maker: { ok: false, message, box: { heading, why } },
+        chosenLost: { take: 2, why: 'unlisted' },
+        lookError: null,
+        remake: { earlier: { sign: area }, press: null, failedModels: [] },
+        patches: [{ id: 'sign', takes: [], making: [], failed: [], failedModels: [] }],
+      } as unknown as Record<string, unknown>,
+      { chosenTake: 2 },
+    )
+    expect(host.querySelector('.remake')!.textContent).toContain(CHOSEN_UNPATCHABLE)
+  })
+
+  it('has the red box with Open Setup once, and turns off what would make takes', async () => {
+    const { host } = await render(
+      // The sign was painted on an earlier take, so it is offered for Remake.
+      [patch('door-ajar'), patch('sign', { paintedEarlier: 1 })],
+      undefined,
+      {
+        maker: { ok: false, message, box: { heading, why } },
+        models: { 'qwen-edit': 'absent', klein: 'absent' },
+        hidden: ['qwen-edit'],
+        chosen: chosenOf(true, { n: 2, width: 320, height: 320, cropped: false }),
+        game: { width: 320, height: 320 },
+        lookError: null,
+        lookKey: null,
+        remake: { earlier: { sign: area }, press: null, failedModels: [] },
+        patches: [
+          {
+            id: 'door-ajar',
+            takes: [],
+            making: [],
+            failed: [{ n: 1, message: why, area, model: 'klein' }],
+            failedModels: [],
+            oldLook: false,
+          },
+          { id: 'sign', takes: [], making: [], failed: [], failedModels: [], oldLook: false },
+        ],
+      } as unknown as Record<string, unknown>,
+      { chosenTake: 2 },
+    )
+    const boxes = [...host.querySelectorAll('.errbox')].map((b) => b.textContent)
+    expect(boxes).toContain(`${heading}${why}Open Setup`)
+    expect(boxes).toContain(`Take 1 could not be made.${why}Try again`)
+    expect(host.querySelector('.errbox a')!.getAttribute('href')).toBe('#/setup')
+    expect(host.querySelector('.takes-missing')).toBeNull()
+    expect(host.textContent).not.toContain('Setup says how to download')
+    const off = [...host.querySelectorAll('button, select')].filter((e) =>
+      /^(Make \d|Remake|Try again)/.test(e.textContent ?? ''),
+    )
+    expect(off.length).toBeGreaterThan(2)
+    // The menus too, Remake's as well as the open patch's.
+    const menus = [...host.querySelectorAll('.edit-model select, select.takes-count')]
+    expect(menus).toHaveLength(4)
+    for (const control of [...off, ...menus]) {
+      expect(control.getAttribute('aria-disabled')).toBe('true')
+      expect(control.getAttribute('data-why')).toBe(message)
+    }
   })
 })

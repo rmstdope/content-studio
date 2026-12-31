@@ -47,6 +47,36 @@ describe('editStep', () => {
   })
 })
 
+describe('editStep', () => {
+  it('has the computer prepared before the model starts, and says it is a change', async () => {
+    const root = tempRepo({})
+    const order: string[] = []
+    const preparing: ImageGenerator = {
+      ...generator,
+      prepare: async (_signal, changing) => void order.push(`prepare ${changing}`),
+      generate: async (request) => {
+        order.push(`generate ${request.changing}`)
+        return { png: fakePng(request.width, request.height, 1), seed: request.seed }
+      },
+    }
+    await editStep(
+      { generator: preparing, queue: createSerial(), free: () => {} },
+      {
+        root,
+        cropFile: 'editing-1.png',
+        source: decodePng(fakePng(64, 64, 2)),
+        area: null,
+        words: 'x',
+        model: 'klein',
+        seed: 1,
+      },
+      new AbortController().signal,
+      () => order.push('started'),
+    )
+    expect(order).toEqual(['prepare true', 'started', 'generate true'])
+  })
+})
+
 describe('editStep with a picture to look like', () => {
   it('gives the model that picture and says so after the words, and leaves no file', async () => {
     const root = tempRepo({})

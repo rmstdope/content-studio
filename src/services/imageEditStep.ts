@@ -36,13 +36,15 @@ export interface EditStep {
  * Edits a picture with an edit model and returns what the edit changed: with a marked area a
  * window round it is edited and only what changed there is kept (transparent elsewhere, as a
  * patch's); with none the whole edited picture. Null when `signal` stopped it. `onStart` is called
- * when the model starts (its wait for the GPU is over).
+ * when the model starts (its wait for the GPU is over), `onFailed` as soon as it fails, before the
+ * working files are removed: the next edit has not reached the model yet.
  */
 export async function editStep(
   deps: { generator: ImageGenerator; queue: Serial; free: () => void | Promise<void> },
   step: EditStep,
   signal: AbortSignal,
   onStart: () => void,
+  onFailed?: (error: unknown) => void,
 ): Promise<{ png: Uint8Array; seed: number } | null> {
   const { source, area } = step
   const window = area
@@ -58,6 +60,7 @@ export async function editStep(
         height: window.height,
         seed: step.seed,
         model: step.model,
+        changing: true,
         editing: resolveInRoot(step.root, step.cropFile),
         ...(likeFile && { like: resolveInRoot(step.root, likeFile) }),
       },
@@ -67,10 +70,15 @@ export async function editStep(
       // thing to change is larger in its view. Written in its turn, so the edit takes its place
       // in line with no await of its own: a caller that asks in order (the fine-tunes) is made in order.
       async () => {
+        // What the computer installs before it can make anything is not part of a take's time.
+        await deps.generator.prepare?.(signal, true)
         await writeOrRefuse(step.root, step.cropFile, encodePng(cropPixels(source, window)))
         if (likeFile) await writeOrRefuse(step.root, likeFile, step.like!)
       },
-    )
+    ).catch((error: unknown) => {
+      onFailed?.(error)
+      throw error
+    })
     if (signal.aborted) return null
     const part = decodePng(made.png)
     if (part.width !== window.width || part.height !== window.height) {

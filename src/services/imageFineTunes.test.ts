@@ -1,4 +1,3 @@
-import type { ImagePart } from '../core/pcImages'
 import { describe, expect, it } from 'bun:test'
 import {
   chmodSync,
@@ -27,7 +26,7 @@ import { patchGameOf, renderPatchGame } from './imagePatchGame'
 import { createImagePatches } from './imagePatches'
 import { createImageTakes } from './imageTakes'
 import type { ImagePatchesView } from '../core/imagePatches'
-import type { ImageGenerator, ImageRequest } from './images'
+import { CardError, type ImageGenerator, type ImageReady, type ImageRequest } from './images'
 import { fakePng } from './imagesFake'
 import { decodePng, encodePng, encodeTransparentPng } from './png'
 import { createSerial, type Serial } from './serial'
@@ -91,10 +90,13 @@ function setup({
   hold,
   patches: listed = inn.patches,
   ready,
-  notBuilt,
+  pc = false,
+  unready,
 }: {
-  /** What the computer cannot do yet (a Linux PC). */
-  notBuilt?: ImagePart[]
+  /** A Linux PC, which runs klein alone. */
+  pc?: boolean
+  /** What stops the computer from making anything. */
+  unready?: ImageReady
   /** Holds the fake generator's readiness check. */
   ready?: () => Promise<void>
   chosen?: boolean
@@ -127,9 +129,9 @@ function setup({
   const file = join(root, 'content-studio.json')
   const requests: ImageRequest[] = []
   const generator: ImageGenerator = {
-    ready: async () => (await ready?.(), { ok: true }),
+    ready: async () => (await ready?.(), unready ?? { ok: true }),
     installed: (model) => here[model as EditModelId] ?? true,
-    ...(notBuilt && { notBuilt, runs: (m: string) => m === 'klein' }),
+    ...(pc && { runs: (m: string) => m === 'klein' }),
     async generate(request) {
       requests.push(request)
       await hold?.(request)
@@ -1624,24 +1626,72 @@ describe('a fine-tune that is to look like another image', () => {
   })
 })
 
-describe('fine-tunes on a computer they are not built for', () => {
-  it('says so, lists no model it cannot run, and makes none', async () => {
-    const { file, tunes, requests } = setup({ notBuilt: ['fine-tunes'] })
-    const message = "Fine-tunes can't be made on this computer yet."
+describe('fine-tunes on a Linux PC', () => {
+  const why = 'uv is not on the PATH. Setup says what is missing.'
 
-    expect(await tunes.view(file, 'inn')).toMatchObject({
-      maker: {
+  it('says in its own box why none can be made, and lists no model it cannot run', async () => {
+    const { file, tunes, requests } = setup({
+      pc: true,
+      unready: {
         ok: false,
-        message,
-        fix: 'The ones already made can still be looked at and chosen.',
-        notYet: true,
+        reason: 'uv',
+        message: `Images can't be made yet. ${why}`,
+        why,
+        fix: '',
       },
+    })
+    const message = `Fine-tunes can't be made yet. ${why}`
+    expect(await tunes.view(file, 'inn')).toMatchObject({
+      maker: { ok: false, message, box: { heading: "Fine-tunes can't be made yet.", why } },
       hidden: ['qwen-edit'],
     })
-    expect(await tunes.make(file, 'inn', { count: 1, words: 'a cat', area: null })).toMatchObject({
+    expect(await tunes.make(file, 'inn', { count: 1, words: 'a cat', area: null })).toEqual({
       ok: false,
       message,
     })
     expect(requests).toEqual([])
+  })
+
+  it('leaves the others to carry on, and the model unmarked, when the card runs out of memory', async () => {
+    let calls = 0
+    const { file, tunes, settled } = setup({
+      pc: true,
+      makes: (request) => {
+        if (calls++ === 1) throw new CardError('The NVIDIA card ran out of memory.', 'memory')
+        return fakePng(request.width, request.height, 1)
+      },
+    })
+    await tunes.make(file, 'inn', { count: 2, words: 'a cat', area: null })
+    const view = await settled()
+    expect(view.failed).toMatchObject([{ n: 2, message: 'The NVIDIA card ran out of memory.' }])
+    expect(view.tunes.map((t) => t.n)).toEqual([1])
+    expect(view.failedModels).toEqual([])
+  })
+
+  it('stops making when the card is lost, on every image', async () => {
+    let release = () => {}
+    const queue = createSerial()
+    void queue.run(GPU, () => new Promise<void>((resolve) => (release = resolve)))
+    const cat = { ...inn, id: 'cat', title: 'Cat', file: 'web/images/cat-own.png', patches: [] }
+    const { root, file, tunes, requests, settled } = setup({
+      pc: true,
+      queue,
+      extra: { 'tts/act1/images.json': [inn, cat] },
+      makes: () => {
+        throw new CardError('No NVIDIA card was found. Setup says what is missing.', 'lost')
+      },
+    })
+    writeFileSync(join(root, 'web/images/cat-own.png'), fakePng(320, 200, 5))
+    await tunes.make(file, 'inn', { count: 2, words: 'a cat', area: null })
+    expect(await tunes.make(file, 'cat', { count: 2, words: 'a dog', area: null })).toEqual({
+      ok: true,
+    })
+    release()
+    const view = await settled()
+    expect(requests).toHaveLength(1)
+    expect(view.failed.map((f) => f.n)).toEqual([1])
+    expect(view.making).toEqual([])
+    expect(view.failedModels).toEqual([])
+    expect(await tunes.view(file, 'cat')).toMatchObject({ making: [], failed: [] })
   })
 })

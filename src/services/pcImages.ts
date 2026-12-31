@@ -8,6 +8,7 @@ import {
   NO_CARD_WHY,
   NO_UV_WHY,
   NOT_YET_HEADING,
+  PC_CHANGE_FAILED,
   PC_IMAGE_MODELS,
   PC_NEEDS,
   PC_NOT_BUILT,
@@ -40,8 +41,10 @@ export function pcCommand(request: ImageRequest, out: string): Record<string, un
     height: request.height,
     seed: request.seed,
     out,
-    // On the Make tab klein is given a picture to look like as its reference, as a Mac's edit is.
+    // The picture to change, or on the Make tab the one to look like, as a Mac's edit is given it.
     ...(request.editing ? { reference: request.editing } : {}),
+    // What a change should look like, after the picture it changes.
+    ...(request.like ? { like: request.like } : {}),
     ...(request.startFrom ? { startFrom: request.startFrom, strength: LAYOUT_STRENGTH } : {}),
   }
 }
@@ -52,10 +55,11 @@ export function pcCommand(request: ImageRequest, out: string): Record<string, un
  */
 async function runInstall(
   command: string[],
+  message: string,
   signal: AbortSignal | undefined,
   log: (line: string) => void,
 ): Promise<void> {
-  const failed = (line: string) => new ImageToolError(PC_TAKE_FAILED, line)
+  const failed = (line: string) => new ImageToolError(message, line)
   const { proc, forget } = stopWithStudio(() => {
     try {
       return Bun.spawn(command, { stdout: 'ignore', stderr: 'pipe', detached: true })
@@ -110,6 +114,7 @@ export function createPcImageGenerator({
   const noCard = async () => !(await cards()).length && !(await cards()).length
   const worker = command ?? ((json) => ['uv', 'run', '--quiet', '--script', PC_IMAGE_WORKER, json])
   let prepared = false
+  const failedText = (changing?: boolean) => (changing ? PC_CHANGE_FAILED : PC_TAKE_FAILED)
   return {
     notBuilt: PC_NOT_BUILT,
     startingSeconds: PC_STARTING_SECONDS,
@@ -128,10 +133,10 @@ export function createPcImageGenerator({
       if (await noCard()) return unready('card', NO_CARD_WHY)
       return machine.which('uv') ? { ok: true } : unready('uv', NO_UV_WHY)
     },
-    async prepare(signal) {
+    async prepare(signal, changing) {
       if (prepared || !prepareCommand) return
       if (signal?.aborted) throw new Error('The image generator was stopped.')
-      await runInstall(prepareCommand, signal, log)
+      await runInstall(prepareCommand, failedText(changing), signal, log)
       prepared = true
     },
     async generate(request, signal) {
@@ -147,13 +152,14 @@ export function createPcImageGenerator({
         seed: request.seed,
         signal,
         timeoutMs,
-        missing: () => new ImageToolError(PC_TAKE_FAILED, `${run[0]} could not be started`),
+        missing: () =>
+          new ImageToolError(failedText(request.changing), `${run[0]} could not be started`),
         async failed(code, output) {
           log(`Content Studio: the image worker failed (exit code ${code}):\n${output}`)
           // A card that no longer answers is the reason, however the worker worded its end.
           if (await noCard()) return lost()
           if (code === OUT_OF_MEMORY) return new CardError(CARD_OUT_OF_MEMORY, 'memory')
-          return new ImageToolError(PC_TAKE_FAILED, output.split('\n').at(-1) ?? '')
+          return new ImageToolError(failedText(request.changing), output.split('\n').at(-1) ?? '')
         },
       })
     },

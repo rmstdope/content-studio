@@ -1948,18 +1948,27 @@ computer it is:
 - `runs(model)`: klein alone. Another model is left out of every menu (Setup's Models row still lists
   the project's own, "can't run on this computer"), an image's takes use klein under an amber line,
   and a take asked of another is refused.
-- `notBuilt`: patches, fine-tunes and take checks (`core/pcImages.ts`, `ImagePart`). The Patches and
-  Fine-tune tabs open with a red box and what makes anything there is off; what was made can still be
-  looked at and chosen. No checker is made, and Make says takes aren't checked. Each part's bead
-  takes its name out of the list.
+- `notBuilt`: take checks (`core/pcImages.ts`, `ImagePart`). No checker is made, and Make says takes
+  aren't checked. The part's bead takes its name out of the list.
 - `ready()`: no card (`services/nvidia.ts`, asked twice before it is believed), then no uv. The red box
-  of an image's page and of an act's page says which and points to Setup.
+  of an image's page and of an act's page says which and points to Setup, and so does one on the
+  Patches and Fine-tune tabs (as-qbbd.6; `unreadyMaker`, the `box` of the view's `maker`), under the
+  tab's own heading; what makes anything there is off, with those words.
 - `prepare()`: before the first take, `uv sync --script` installs what the worker needs (PyTorch and
   diffusers), so the download is no part of the take's time or of its time limit.
 - A take that fails with `CardError` is not held against the model. Out of memory: that take fails and
   the others carry on. The card gone: that take says so and the takes waiting leave the queue, as on
   Stop.
-- `startingSeconds`: the PC's own guesses for a take's time until one has been measured.
+- `startingSeconds`: the PC's own guesses for a take's time until one has been measured (a patch's
+  is not measured yet, as-wr82).
+
+**Patches and fine-tunes on a PC (as-qbbd.6).** They are made with klein by the same worker: the
+window round the mark (or the whole picture) is the `reference`, and the picture it should look like,
+when there is one, is `like`, given second as mflux's `--image-paths` are. The worker lets through a
+reference narrower than 8:1 or under 64 pixels a side, which diffusers refuses and mflux takes. The
+edit step runs `prepare()` in its turn, and marks its request `changing`, so a failure calls what
+was not made a take. A lost card stops the waiting work of its own kind, every patch of a Remake
+included, or every fine-tune; the other kind says why at its own turn.
 
 Setup's image models row on a PC asks for klein's download alone, the diffusers layout without the
 single-file checkpoint at the top of the repository (`PC_DOWNLOAD`; `PC_NEEDS` adds
