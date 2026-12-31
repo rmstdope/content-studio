@@ -46,6 +46,27 @@ describe('stableAudioReady', () => {
 })
 
 describe('createStableAudioWorker', () => {
+  it('says what it needs, in a Mac’s words unless told otherwise', async () => {
+    const failed = async (options: { needs?: string }) => {
+      const worker = createStableAudioWorker({ command: ['/nonexistent/uv'], dir, ...options })
+      const error = await worker
+        .generate({
+          kind: 'stinger',
+          seconds: 1,
+          bpm: null,
+          key: null,
+          seed: 1,
+          brief: 'a',
+          model: 'short',
+        })
+        .catch((e: unknown) => String(e))
+      worker.close()
+      return error
+    }
+    expect(await failed({})).toContain('It needs uv and Apple silicon.')
+    expect(await failed({ needs: 'uv' })).toContain('It needs uv.')
+  })
+
   const request = { kind: 'stinger', seconds: 3, bpm: null, key: null, seed: 5 } as const
 
   it('makes a take with the model’s folder named, and says which models are here', async () => {

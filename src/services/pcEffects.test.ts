@@ -95,6 +95,44 @@ describe('Stable Audio Open effects on a Linux PC', () => {
     })
   })
 
+  it('knows PyTorch’s other wording for a full card, and not the computer’s memory', async () => {
+    const kindOf = async (message: string) => {
+      const effects = createPcOpenEffects({ music: failing(message), cards: present, log() {} })
+      return await effects.generate(request).catch((error: unknown) => error)
+    }
+    expect(
+      await kindOf('The effects generator: RuntimeError: CUDA error: out of memory'),
+    ).toMatchObject({ kind: 'memory' })
+    expect(
+      await kindOf(
+        'The effects generator was stopped by the computer, most likely because it ran out of memory.',
+      ),
+    ).toBeInstanceOf(ImageToolError)
+  })
+
+  it('asks the card once for what one view reads, and afresh for a take', async () => {
+    let asked = 0
+    let time = 0
+    const effects = createPcOpenEffects({
+      music: music(),
+      cards: async () => {
+        asked++
+        return [card]
+      },
+      hasUv: () => true,
+      now: () => time,
+    })
+    await effects.about!()
+    await effects.ready()
+    await Promise.all([effects.about!(), effects.about!()])
+    expect(asked).toBe(1)
+    time = 5_000
+    await effects.about!()
+    expect(asked).toBe(2)
+    await effects.generate(request)
+    expect(asked).toBe(3)
+  })
+
   it('gives any other failure the plain sentence, keeping the tool’s last line for Setup', async () => {
     const logged: string[] = []
     const effects = createPcOpenEffects({

@@ -419,7 +419,11 @@ function pcEffectModels(facts: SetupFacts, cards: NvidiaCard[]): SetupCheck {
     return withMatcher(effectModelsRow(effects, EFFECT_FAMILY), facts)
   }
   const small = effectModel('small-sfx')
-  const check = effectModelsRow({ ...effects, model: small.id }, { models: [small] })
+  const own = facts.effects.model === small.id
+  const check = effectModelsRow(
+    { ...effects, model: small.id, ...(!own && { standIn: true as const }) },
+    { models: [small] },
+  )
   const { download } = facts.effects.models[small.id]
   const optional = facts.effects.listed ? '' : "Optional: for the game's sound effects. "
   const found =
@@ -1058,6 +1062,8 @@ const EFFECT_FAMILY: EffectFamily = { models: EFFECT_MODEL_IDS.map(effectModel) 
 interface EffectFamilyFacts {
   /** The computer, where it changes how uv is installed. */
   computer?: 'linux'
+  /** The row's one model stands in for the project's: it is not called the project's, nor optional. */
+  standIn?: true
   uv: boolean
   listed: boolean
   model: string
@@ -1209,9 +1215,10 @@ export function effectModelsRow(facts: EffectFamilyFacts, family: EffectFamily):
       ? ` ${listed(inPlace)} ${isAre(inPlace.length)} in place: an effect's takes can use ${inPlace.length > 1 ? 'them' : 'it'} meanwhile.`
       : ` ${listed(inPlace)} ${isAre(inPlace.length)} in place.`
   }
-  const lead = (id: string) => (single && id !== model && gameListsEffects ? 'Optional: ' : '')
+  const lead = (id: string) =>
+    single && id !== model && gameListsEffects && !facts.standIn ? 'Optional: ' : ''
   const downloadSentence = (m: EffectFamilyModel) => {
-    const main = m.id === model
+    const main = m.id === model && !facts.standIn
     if (models[m.id]!.download === 'absent') {
       return main
         ? `The project's sound-effects model, ${m.name}, is not on this computer.`
@@ -1229,7 +1236,7 @@ export function effectModelsRow(facts: EffectFamilyFacts, family: EffectFamily):
     const failure = models[m.id]!.failure!
     const on = failure.effect ? ` on ${failure.effect.title}` : ''
     const head =
-      m.id === model
+      m.id === model && !facts.standIn
         ? `The last effect with ${m.name}, the project's sound-effects model, failed${on}.`
         : `${lead(m.id) ? 'Optional: the' : 'The'} last effect with ${m.name} failed${on}.`
     return {

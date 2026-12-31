@@ -1393,6 +1393,19 @@ describe('setupChecks on a Linux PC', () => {
     expect(JSON.stringify(row.steps)).not.toContain('stable-audio-open')
   })
 
+  it('does not call Small SFX the project’s model when it is only standing in', () => {
+    const effects = effectFacts({
+      model: 'open-1',
+      small: { failure: { error: 'x', effect: null } },
+    })
+    const row = byId({ ...noCard, effects }).effectModels!
+    expect(row.failures![0]!.sentence).toBe('The last effect with Stable Audio 3 Small SFX failed.')
+    const partly = effectFacts({ model: 'open-1', small: { download: 'partial' } })
+    expect(byId({ ...noCard, effects: partly }).effectModels!.detail).toBe(
+      "Sound effects can't be made: Stable Audio 3 Small SFX's download is incomplete. Stable Audio Open 1.0 needs the NVIDIA card, above.",
+    )
+  })
+
   it('judges a project on Small SFX by Small SFX when there is no card', () => {
     expect(byId({ ...noCard, effects: effectFacts({}) }).effectModels).toMatchObject({
       state: 'ok',

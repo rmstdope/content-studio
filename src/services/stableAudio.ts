@@ -77,6 +77,8 @@ export function createStableAudioWorker({
   machine = { which: (c) => Bun.which(c) !== null, platform: process.platform, arch: process.arch },
   ready = (model) => stableAudioReady(machine, dir, model),
   name = 'The music generator',
+  needs = 'uv and Apple silicon',
+  killedAdvice = 'Close other music jobs, then Try again.',
 }: {
   command?: string[]
   timeoutMs?: number
@@ -85,6 +87,10 @@ export function createStableAudioWorker({
   ready?: (model: MusicModelId) => MusicReady
   /** What the worker is called in what it says went wrong. */
   name?: string
+  /** What the worker needs, as said when it cannot start. */
+  needs?: string
+  /** What to do when the computer stopped the worker. */
+  killedAdvice?: string
 } = {}): MusicGenerator {
   const worker = createLineWorker({
     name,
@@ -93,9 +99,8 @@ export function createStableAudioWorker({
     // The Stable Audio models come from their folders; only the public t5-base text encoder both
     // load is fetched on the first take, with no token (the studio gives the worker none).
     env: { HF_HUB_DISABLE_TELEMETRY: '1' },
-    couldNotStart: (why) =>
-      `${name} could not start (${why}). It needs uv and what runs the model.`,
-    killed: `${name} was stopped by the computer, most likely because it ran out of memory. Close other music jobs, then Try again.`,
+    couldNotStart: (why) => `${name} could not start (${why}). It needs ${needs}.`,
+    killed: `${name} was stopped by the computer, most likely because it ran out of memory. ${killedAdvice}`,
   })
   const send = modelRequests(worker)
   return {

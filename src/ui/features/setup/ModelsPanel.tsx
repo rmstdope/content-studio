@@ -48,6 +48,7 @@ import type { ModelsChange } from '../../../services/models'
 import {
   EFFECT_MODEL_IDS,
   effectMenuEntry,
+  effectPickable,
   effectModel,
   effectSaveFailureHeading,
   effectWarning,
@@ -453,7 +454,7 @@ function LocalModelRow<Id extends string>({
       }
     >
       {ids.map((id) => (
-        <option key={id} value={id} disabled={states[id].download !== 'whole' || states[id].noCard}>
+        <option key={id} value={id} disabled={!effectPickable(states[id])}>
           {entry(id, states[id])}
         </option>
       ))}

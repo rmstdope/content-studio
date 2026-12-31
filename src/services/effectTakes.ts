@@ -705,9 +705,10 @@ export function createEffectTakes({
       await assertReadable(resolveInRoot(root, boardFile(found.id)))
       // A save is over, the model's failure cleared included, before the take it put on the board
       // can be seen.
-      const read = await engine.read(projectFile, id, accessOf(found))
+      // What uses the GPU is read with the entries, so a take never waits behind itself.
+      const read = await engine.read(projectFile, id, accessOf(found), () => gpuInUse())
       if ('ok' in read) return read
-      const { board, entries } = read
+      const { board, entries, also: using } = read
       await assertFolderReadable(resolveInRoot(root, folder))
       const chosenEffects = await readEffectChosen(root, found.effects, [])
       const chosen = chosenEffects.read ? chosenEffects.entries[id]?.lock : undefined
@@ -773,7 +774,7 @@ export function createEffectTakes({
         ...(entry === first
           ? {
               chip: {
-                using: gpuInUse(),
+                using,
                 ...(stateOf(entry.model).onCard && { unnamed: true as const }),
               },
             }
@@ -1239,7 +1240,8 @@ export function createEffectTakes({
       for (const id of wanted) {
         const had = new Set(entriesOf(projectFile, id).map((entry) => entry.n))
         pressing = true
-        const result = await api.make(projectFile, id, { count: MAKE_ALL_TAKES }).finally(() => {
+        const make = api.make(projectFile, id, { count: MAKE_ALL_TAKES, model })
+        const result = await make.finally(() => {
           pressing = false
         })
         if (!result || !result.ok) {
