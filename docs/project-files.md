@@ -788,6 +788,20 @@ The studio writes it one effect per line. While the file cannot be read, the stu
 game's words, reports the problem at its path and refuses every save to it, so nothing in it is
 lost.
 
+#### `meshes/edits.json`
+
+The words a person wrote for a mesh in place of the game's, by mesh id. `words` is what pictures
+are made from. `gameWords` is what the game said when they were written, or when the person last
+kept them over new words of the game's; while the game says something else the mesh's page asks
+which to use. A mesh without an entry is made from the game's words.
+
+<!-- prettier-ignore -->
+```json
+{
+ "oak-chest": {"words":"A low oak chest with wide iron bands and a big brass lock","gameWords":"An oak chest with iron bands and a brass lock"}
+}
+```
+
 ### Locks
 
 What each chosen take was made from, so the studio can say when an item has changed since. Every

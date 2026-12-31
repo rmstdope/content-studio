@@ -1,5 +1,7 @@
 import { z } from 'zod'
 import { MESH_KINDS, type MeshEntry } from './meshes'
+import type { MeshWords } from './meshWords'
+import { CLOSENESS, type Closeness } from './moreLike'
 import type { Problem } from './project'
 
 /** The two steps a mesh is made in here: its picture, then the mesh made from it. */
@@ -36,8 +38,53 @@ const TAKE = {
   seen: z.boolean().default(false),
 }
 
+/** Part of a picture as fractions of its width and height. */
+const MarkSchema = z
+  .object({
+    x: z.number().min(0).max(1),
+    y: z.number().min(0).max(1),
+    width: z.number().positive().max(1),
+    height: z.number().positive().max(1),
+  })
+  .strict()
+
+/** A marked part of a picture, as fractions of it. */
+export type MeshMark = z.output<typeof MarkSchema>
+
+const instruction = z.string().trim().min(1)
+
+/** Where a take made from another came from. */
+const FromSchema = z.discriminatedUnion('how', [
+  z.object({ how: z.literal('like'), take: count, closeness: z.enum(CLOSENESS) }),
+  z.object({
+    how: z.literal('change'),
+    take: count,
+    instruction,
+    /** The part that was marked; absent: the whole picture could change. */
+    area: MarkSchema.optional(),
+    /** The marked part was left as it was. */
+    nothing: z.boolean().optional(),
+  }),
+])
+
+/** Where a take made from another came from. */
+export type MeshFrom = z.output<typeof FromSchema>
+
+/** How much of the picture it starts from a "More like this" take keeps, 1 being all of it
+ * (measured with FLUX.2 klein: nearly the same, its own turns, its own way). */
+export const LIKE_STRENGTH: Record<Closeness, number> = {
+  close: 0.75,
+  similar: 0.5,
+  looser: 0.26,
+}
+
 /** A picture take on a mesh's board; `sha` is its picture's checksum. */
-const PictureTakeSchema = z.object({ ...TAKE, prompt: z.string().min(1), sha })
+const PictureTakeSchema = z.object({
+  ...TAKE,
+  prompt: z.string().min(1),
+  sha,
+  from: FromSchema.optional(),
+})
 
 /** A mesh take: with the checksum of its GLB, or `refused` with why it cannot be chosen. */
 const MeshTakeSchema = z.object({
@@ -75,13 +122,36 @@ export const emptyMeshBoard = (): MeshBoard => ({
 /** A take's number and stage, as a request names it. */
 const takeRef = { stage: z.enum(MESH_STAGES), n: count }
 
-/** The body that asks for takes. */
+/** The body that asks for takes: from the words, or from a picture take (`like` or `change`). */
 export const MakeMeshTakesBody = z
-  .object({ stage: z.enum(MESH_STAGES), count })
+  .object({
+    stage: z.enum(MESH_STAGES),
+    count,
+    like: z
+      .object({ take: count, closeness: z.enum(CLOSENESS) })
+      .strict()
+      .optional(),
+    change: z.object({ take: count, instruction, area: MarkSchema.optional() }).strict().optional(),
+  })
   .strict()
   .refine(({ stage, count }) => count <= TAKE_COUNTS[stage].most, {
     error: 'too many takes at once',
   })
+  .refine(
+    ({ stage, like, change }) => !(like && change) && (stage === 'picture' || !(like || change)),
+    {
+      error: 'only a picture is made from another, and in one way',
+    },
+  )
+
+/** What a request for takes asks. */
+export type MakeMeshTakes = z.output<typeof MakeMeshTakesBody>
+
+/** The body that saves a mesh's words, or keeps them over the game's new ones. */
+export const MeshWordsBody = z.union([
+  z.object({ words: z.string().max(4000) }).strict(),
+  z.object({ keep: z.literal(true) }).strict(),
+])
 
 /** The body that names one take: choose, drop, seen, try again. */
 export const MeshTakeBody = z.object(takeRef).strict()
@@ -231,6 +301,8 @@ export interface ChosenPictureState {
   n: number
   /** Its take is on this computer. */
   here: boolean
+  /** The words it was made from, when they are not the words now. */
+  words?: string
 }
 
 /** The chosen mesh, and what has happened since it was chosen. */
@@ -281,6 +353,10 @@ export function meshStatus(standing: MeshStanding, activity?: MeshActivity): Mes
 export interface MeshTakeView {
   n: number
   seen: boolean
+  /** The words it was made from, when they are not the words now. */
+  words?: string
+  /** Where it came from, when it was made from another take. */
+  from?: MeshFrom
   /** Why it cannot be chosen; absent when it can. */
   refused?: string
 }
@@ -290,6 +366,8 @@ export interface MakingTake {
   n: number
   /** The picture a mesh is made from. */
   picture?: number
+  /** The take a picture is made from. */
+  from?: MeshFrom
   parts: PartState[]
 }
 
@@ -310,6 +388,9 @@ export interface FailedMeshTake {
   /** The part that Try again starts at. */
   part: string
   parts: PartState[]
+  from?: MeshFrom
+  /** The take it was to be made from is not there any more, so it cannot be tried again. */
+  gone?: true
 }
 
 /** One stage of a mesh: its takes, what it is making and what failed. */
@@ -327,7 +408,9 @@ export interface MeshPageView {
   name: string
   kind: MeshEntry['kind']
   height: number
-  words: string
+  words: MeshWords
+  /** The edits could not be read, so the game's words are shown and no picture is made. */
+  wordsProblems?: Problem[]
   picture: MeshStageView
   mesh: MeshStageView
   /** What is chosen; when it cannot be read, why. */

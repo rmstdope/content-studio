@@ -893,6 +893,9 @@ export const EFFECTS_LOCK_FILE = `${EFFECTS_DIR}/lock.json`
 /** Meshes' folder in the studio folder: the lock of every mesh. */
 export const MESHES_DIR = `${STUDIO_DIR}/meshes`
 
+/** The words a person wrote for meshes in place of the game's. */
+export const MESHES_EDITS_FILE = `${MESHES_DIR}/edits.json`
+
 /** What the game's meshes were made from, by mesh id. */
 export const MESHES_LOCK_FILE = `${MESHES_DIR}/lock.json`
 

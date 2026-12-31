@@ -21,6 +21,7 @@ import {
   type ManifestPatch,
 } from './images'
 import { MeshEntrySchema, MeshLockSchema, MeshManifestSchema } from './meshes'
+import { MeshEditsSchema } from './meshWords'
 import { BriefsSchema, TrackSchema } from './music'
 import { MusicLockSchema, MusicManifestSchema } from './musicChoose'
 import { MusicStyleSchema } from './musicStyle'
@@ -144,6 +145,7 @@ const FILES: Record<string, Documented> = {
   'the music style': edits(MusicStyleSchema, '`music/style.json`'),
   'the images edits': edits(ImageEditsSchema, '`images/edits.json`'),
   'the effects edits': edits(EffectOverridesSchema, '`effects/edits.json`'),
+  'the meshes edits': edits(MeshEditsSchema, '`meshes/edits.json`'),
   'the narration lock': lock(LockSchema, 'The narration lock'),
   'the music lock': lock(MusicLockSchema, 'The music lock'),
   'the images lock': lock(ImageLockSchema, 'The images lock'),

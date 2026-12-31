@@ -3147,9 +3147,9 @@ epic as-hbbz and drawn in `docs/ui/as-hbbz-*.html` (journey: the pages; shared: 
 compare: one take above the other; sketches: a tab for each step). This section is what the parts of
 that epic are built against. Built so far: the `meshes` section of the project file, the list,
 manifest and lock formats ([docs/project-files.md](project-files.md), `core/meshes.ts`,
-as-hbbz.3), the job that makes a stage (as-hbbz.5), Setup's row (as-hbbz.4), and the Meshes pages
-with the Picture and Mesh stages (as-hbbz.6, below). Not yet: Poses and skeletons, words of your
-own, settings, 3D turning and the MCP.
+as-hbbz.3), the job that makes a stage (as-hbbz.5), Setup's row (as-hbbz.4), the Meshes pages
+with the Picture and Mesh stages (as-hbbz.6, below), and words of your own and steering from a
+picture take (as-hbbz.8, below). Not yet: Poses and skeletons, settings, 3D turning and the MCP.
 
 **The pages** (as-hbbz.6; `ui/features/meshes/`, screens `docs/ui/as-hbbz.6-*.html`). Meshes is a
 side-menu entry. Its list (`GET /api/meshes`, from the same read as the project summary) has one
@@ -3166,18 +3166,43 @@ at and the count menu are not kept.
 `services/meshTakes.ts` owns the takes: a board per mesh in
 `content-studio/cache/mesh-boards/<id>.json` and a folder per take in
 `content-studio/cache/mesh-takes/<id>/<stage>-<n>/`. The routes are `GET /api/meshes/:id`,
-`POST :id/{make,retry,cancel,drop,seen,choose,unchoose}`, `GET :id/picture` (the chosen one) and
+`POST :id/{make,retry,cancel,drop,seen,choose,unchoose,words}`, `GET :id/picture` (the chosen one) and
 `GET :id/takes/:stage/:n`. A humanoid's chosen mesh stays on the board until Poses is built, and
 the page says why it is not in the game. `CONTENT_STUDIO_FAKE_MESHES=1` runs the stand-in job
 with no Setup check, for trying the pages without the models.
+
+**Words of your own** (as-hbbz.8; `core/meshWords.ts`, `services/meshEdits.ts`; screens
+`docs/ui/as-hbbz.8-*.html`). `POST :id/words` takes `{ words }`, saved when the box is left and
+before a Make, or `{ keep: true }`. `content-studio/meshes/edits.json` holds, per mesh, the words
+and the game's words they were written over (`gameWords`, kept from the first write): when the
+game's words differ from those, the page shows both and asks which to use, and the person's are
+used until answered; `keep` moves `gameWords` up. Empty words, or the game's own, remove the entry.
+A file that cannot be read is shown as a problem and nothing is made. Each take records the words it
+was made from. The list keeps the game's words.
+
+**Steering from a picture take** (as-hbbz.8). `make` takes `like: { take, closeness }` or
+`change: { take, instruction, area? }`, for the Picture stage only, and the take records it as
+`from`. The source take's concept is copied into the new take's folder as `source.png`, so dropping
+the source leaves the new take whole (a failed one can then not be tried again).
+
+- **More like this** runs the concept step from the source picture at a strength by closeness
+  (`LIKE_STRENGTH`: close 0.75, similar 0.5, looser 0.26; mflux's `--image <path> <strength>`),
+  with the words now in the box.
+- **Change part of it** (`services/meshChange.ts`) draws the concept in place of the concept step,
+  inside the same GPU turn, with the image model's patch edit (§8.7). With a mark, only pixels
+  inside it change, blended at its edge; without one the whole picture may. A marked part that comes
+  back as it was is recorded (`nothing`). The new take keeps the source's words. The stand-in uses a
+  painter that needs no model.
+
+The cut-out then runs as for any picture take.
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read
 only, written by `refresh.shared` (§5), and read entry by entry as the effects list is (§8.9). The
 words carry whatever the game wants of the look; there is no style of the studio's own for meshes.
 Words a person writes over the game's (part 3) are the studio's, in
-`content-studio/meshes/edits.json` with the game's words they were written over (`gameWas`), as the
-effects' descriptions are (§8.9); the **words in use** are those, else the game's. A `meshes`
+`content-studio/meshes/edits.json` with the game's words they were written over (`gameWords`), as
+the effects' descriptions are (§8.9); the **words in use** are those, else the game's. A `meshes`
 section of the project file names the list (`from.shared`), the folder chosen meshes are written to
 (`clips`, as the other media call theirs) and the `manifest`. No `{part}` or `{language}` in any of
 them.

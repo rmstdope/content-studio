@@ -7,6 +7,9 @@ import type { MeshPageView } from '../core/meshTakes'
 import type { MeshJobs } from './meshJob'
 import { createFakeMeshJobs } from './meshJobFake'
 import { createMeshTakes, type MeshTakes } from './meshTakes'
+import type { ImageGenerator } from './images'
+import { createFakeImages } from './imagesFake'
+import { decodePng, encodePng } from './png'
 
 const LIST = 'tts/meshes.json'
 const LOCK = 'content-studio/meshes/lock.json'
@@ -38,7 +41,7 @@ async function settled(takes: MeshTakes, file: string, id = 'oak-chest'): Promis
 }
 
 const service = (jobs: MeshJobs = createFakeMeshJobs(), ready = true) =>
-  createMeshTakes({ jobs, ready: async () => ready })
+  createMeshTakes({ jobs, painter: createFakeImages(0), ready: async () => ready })
 
 const json = (root: string, path: string) =>
   JSON.parse(readFileSync(join(root, path), 'utf8')) as Record<string, never>
@@ -435,11 +438,321 @@ describe('when something goes wrong', () => {
           options?.signal?.addEventListener('abort', () => resolve({ status: 'cancelled' }))
         }),
     }
-    const takes = createMeshTakes({ jobs: held, ready: async () => ++asked > 0 })
+    const takes = createMeshTakes({
+      jobs: held,
+      painter: createFakeImages(0),
+      ready: async () => ++asked > 0,
+    })
     await takes.make(file, 'oak-chest', { stage: 'picture', count: 1 })
     const before = asked
     expect(await takes.view(file, 'oak-chest')).toMatchObject({ busy: true, ready: true })
     expect(asked).toBe(before)
     await takes.cancel(file, 'oak-chest', { stage: 'picture', ns: [1] })
+  })
+})
+
+const EDITS = 'content-studio/meshes/edits.json'
+
+describe('the person’s own words', () => {
+  it('saves them, makes pictures from them, and says a take from other words', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await takes.make(file, 'oak-chest', { stage: 'picture', count: 1 })
+    await settled(takes, file)
+    expect(await takes.words(file, 'oak-chest', { words: 'A low chest' })).toEqual({ ok: true })
+    await takes.make(file, 'oak-chest', { stage: 'picture', count: 1 })
+    const view = await settled(takes, file)
+    expect(view.words).toEqual({ text: 'A low chest', game: 'An oak chest', mine: true })
+    expect(view.picture.takes[0]).toMatchObject({ n: 1, words: 'An oak chest' })
+    expect(view.picture.takes[1]).toEqual({ n: 2, seen: false })
+    const board = json(root, 'content-studio/cache/mesh-boards/oak-chest.json') as unknown as {
+      pictures: { words: string; gameWords: string; prompt: string }[]
+    }
+    expect(board.pictures[1]).toMatchObject({ words: 'A low chest', gameWords: 'An oak chest' })
+    expect(board.pictures[1]!.prompt).toStartWith('A low chest. The whole object')
+    await takes.choose(file, 'oak-chest', { stage: 'picture', n: 1 })
+    const chosen = await settled(takes, file)
+    expect(chosen.chosen.ok && chosen.chosen.picture?.words).toBe('An oak chest')
+  })
+
+  it('goes back to the game’s words for an emptied box, and keeps mine when asked', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await takes.words(file, 'oak-chest', { words: 'A low chest' })
+    writeFileSync(join(root, LIST), JSON.stringify([{ ...chest, text: 'A silver chest' }, guard]))
+    expect((await settled(takes, file)).words).toEqual({
+      text: 'A low chest',
+      game: 'A silver chest',
+      mine: true,
+      before: 'An oak chest',
+    })
+    await takes.words(file, 'oak-chest', { keep: true })
+    expect((await settled(takes, file)).words.before).toBeUndefined()
+    await takes.words(file, 'oak-chest', { words: '' })
+    expect((await settled(takes, file)).words.mine).toBe(false)
+    expect(json(root, EDITS)).toEqual({})
+  })
+
+  it('says when they cannot be saved', async () => {
+    const { file, root } = repo()
+    mkdirSync(join(root, EDITS), { recursive: true })
+    const result = await service().words(file, 'oak-chest', { words: 'A low chest' })
+    expect(result).toMatchObject({ ok: false })
+    expect(result && 'message' in result && result.message).toStartWith(
+      'The words could not be saved: ',
+    )
+  })
+
+  it('makes no picture while the edits cannot be read', async () => {
+    const { file, root } = repo()
+    mkdirSync(join(root, 'content-studio/meshes'), { recursive: true })
+    writeFileSync(join(root, EDITS), 'nope')
+    const takes = service()
+    const result = await takes.make(file, 'oak-chest', { stage: 'picture', count: 1 })
+    expect(result).toMatchObject({ ok: false })
+    expect((await settled(takes, file)).wordsProblems).toHaveLength(1)
+  })
+})
+
+describe('takes made from a take', () => {
+  const picture = async (takes: MeshTakes, file: string) => {
+    await takes.make(file, 'oak-chest', { stage: 'picture', count: 1 })
+    await settled(takes, file)
+  }
+
+  it('starts like takes from the take, with the words now', async () => {
+    const { file, root } = repo()
+    const seen: unknown[] = []
+    const fake = createFakeMeshJobs()
+    const takes = service({
+      standIn: true,
+      run: (request, options) => {
+        seen.push(request)
+        return fake.run(request, options)
+      },
+    })
+    await picture(takes, file)
+    await takes.words(file, 'oak-chest', { words: 'A low chest' })
+    await takes.make(file, 'oak-chest', {
+      stage: 'picture',
+      count: 1,
+      like: { take: 1, closeness: 'looser' },
+    })
+    const view = await settled(takes, file)
+    expect(view.picture.takes[1]).toEqual({
+      n: 2,
+      seen: false,
+      from: { how: 'like', take: 1, closeness: 'looser' },
+    })
+    const folder = join(root, 'content-studio/cache/mesh-takes/oak-chest/picture-2')
+    expect(seen[1]).toMatchObject({ start: { file: join(folder, 'source.png'), strength: 0.26 } })
+    expect(existsSync(join(folder, 'source.png'))).toBe(true)
+  })
+
+  it('refuses a take that is not on this computer', async () => {
+    const { file } = repo()
+    expect(
+      await service().make(file, 'oak-chest', {
+        stage: 'picture',
+        count: 1,
+        like: { take: 9, closeness: 'close' },
+      }),
+    ).toEqual({
+      ok: false,
+      message: 'Its take is not on this computer, so nothing can be made from it.',
+    })
+  })
+
+  /** An edit model that paints the upper left of what it is given red. */
+  const painting: ImageGenerator = {
+    ...createFakeImages(0),
+    generate: async (request) => {
+      const given = decodePng(new Uint8Array(readFileSync(request.editing!)))
+      for (let y = 0; y < given.height / 2; y++) {
+        for (let x = 0; x < given.width / 4; x++) {
+          given.data.set([255, 0, 0, 255], (y * given.width + x) * 4)
+        }
+      }
+      return { png: encodePng(given), seed: request.seed }
+    },
+  }
+
+  it('changes a marked part and keeps the rest, keeping the source’s words', async () => {
+    const { file, root } = repo()
+    const takes = createMeshTakes({
+      jobs: createFakeMeshJobs(),
+      painter: painting,
+      ready: async () => true,
+    })
+    await picture(takes, file)
+    await takes.words(file, 'oak-chest', { words: 'A low chest' })
+    const area = { x: 0, y: 0, width: 0.25, height: 0.5 }
+    await takes.make(file, 'oak-chest', {
+      stage: 'picture',
+      count: 1,
+      change: { take: 1, instruction: 'Make the lock dark iron', area },
+    })
+    const view = await settled(takes, file)
+    expect(view.picture.takes[1]).toMatchObject({
+      words: 'An oak chest',
+      from: {
+        how: 'change',
+        take: 1,
+        instruction: 'Make the lock dark iron',
+        area,
+        nothing: false,
+      },
+    })
+    const folder = join(root, 'content-studio/cache/mesh-takes/oak-chest/picture-2/work')
+    const source = decodePng(new Uint8Array(readFileSync(join(folder, '../source.png'))))
+    const made = decodePng(new Uint8Array(readFileSync(join(folder, 'concept.png'))))
+    // Far from the mark nothing changes.
+    const far = made.data.length - 4
+    expect([...made.data.subarray(far)]).toEqual([...source.data.subarray(far)])
+    expect([...made.data]).not.toEqual([...source.data])
+    // The stand-in cuts out what was drawn, so the page shows the change.
+    expect(readFileSync(join(folder, 'cutout.png'))).toEqual(
+      readFileSync(join(folder, 'concept.png')),
+    )
+  })
+
+  it('changes nothing outside the mark, even where the model painted past it', async () => {
+    const { file, root } = repo()
+    const all: ImageGenerator = {
+      ...createFakeImages(0),
+      generate: async (request) => {
+        const given = decodePng(new Uint8Array(readFileSync(request.editing!)))
+        for (let i = 0; i < given.data.length; i += 4) given.data.set([255, 0, 0, 255], i)
+        return { png: encodePng(given), seed: request.seed }
+      },
+    }
+    const takes = createMeshTakes({
+      jobs: createFakeMeshJobs(),
+      painter: all,
+      ready: async () => true,
+    })
+    await picture(takes, file)
+    await takes.make(file, 'oak-chest', {
+      stage: 'picture',
+      count: 1,
+      change: { take: 1, instruction: 'x', area: { x: 0.25, y: 0.25, width: 0.5, height: 0.5 } },
+    })
+    await settled(takes, file)
+    const folder = join(root, 'content-studio/cache/mesh-takes/oak-chest/picture-2')
+    const source = decodePng(new Uint8Array(readFileSync(join(folder, 'source.png'))))
+    const made = decodePng(new Uint8Array(readFileSync(join(folder, 'work/concept.png'))))
+    const { width, height } = source
+    let changedOutside = 0
+    let changedInside = 0
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4
+        const same = [0, 1, 2].every((c) => made.data[i + c] === source.data[i + c])
+        const inside =
+          x >= width / 4 && x < (width * 3) / 4 && y >= height / 4 && y < (height * 3) / 4
+        if (same) continue
+        if (inside) changedInside++
+        else changedOutside++
+      }
+    }
+    expect(changedOutside).toBe(0)
+    expect(changedInside).toBeGreaterThan(0)
+    // The change fades in from the mark's side, with no hard line: along the middle row, where
+    // the source is one colour beside the mark's right side.
+    const row = Math.floor(height / 2) * width * 4
+    const moved = (x: number) => made.data[row + x * 4]! - source.data[row + x * 4]!
+    const side = (width * 3) / 4 - 1
+    const inner = side - 10
+    expect(moved(inner)).not.toBe(0)
+    expect(Math.abs(moved(side))).toBeGreaterThan(0)
+    expect(Math.abs(moved(side))).toBeLessThan(Math.abs(moved(inner)) / 3)
+  })
+
+  it('does not say nothing changed of a small mark that was painted', async () => {
+    const { file } = repo()
+    const all: ImageGenerator = {
+      ...createFakeImages(0),
+      generate: async (request) => {
+        const given = decodePng(new Uint8Array(readFileSync(request.editing!)))
+        // All but a ring of the crop, by which the edit's drift is judged.
+        for (let y = 2; y < given.height - 2; y++) {
+          for (let x = 2; x < given.width - 2; x++) {
+            given.data.set([0, 255, 255, 255], (y * given.width + x) * 4)
+          }
+        }
+        return { png: encodePng(given), seed: request.seed }
+      },
+    }
+    const takes = createMeshTakes({
+      jobs: createFakeMeshJobs(),
+      painter: all,
+      ready: async () => true,
+    })
+    await picture(takes, file)
+    const side = 20 / 64
+    await takes.make(file, 'oak-chest', {
+      stage: 'picture',
+      count: 1,
+      change: { take: 1, instruction: 'x', area: { x: 0.25, y: 0.25, width: side, height: side } },
+    })
+    const view = await settled(takes, file)
+    expect(view.picture.takes.at(-1)!.from).not.toMatchObject({ nothing: true })
+  })
+
+  it('says when the marked part was left as it was', async () => {
+    const { file } = repo()
+    const still: ImageGenerator = {
+      ...createFakeImages(0),
+      generate: async (request) => ({
+        png: new Uint8Array(readFileSync(request.editing!)),
+        seed: request.seed,
+      }),
+    }
+    const takes = createMeshTakes({
+      jobs: createFakeMeshJobs(),
+      painter: still,
+      ready: async () => true,
+    })
+    await picture(takes, file)
+    await takes.make(file, 'oak-chest', {
+      stage: 'picture',
+      count: 1,
+      change: { take: 1, instruction: 'x', area: { x: 0, y: 0, width: 0.5, height: 0.5 } },
+    })
+    expect((await settled(takes, file)).picture.takes[1]!.from).toMatchObject({ nothing: true })
+  })
+
+  it('keeps a failed change’s number to try again, until its source is dropped', async () => {
+    const { file } = repo()
+    let fail = true
+    const painter: ImageGenerator = {
+      ...createFakeImages(0),
+      generate: async (request) => {
+        if (fail) throw new Error('The generator ran out of memory.')
+        return createFakeImages(0).generate(request)
+      },
+    }
+    const takes = createMeshTakes({
+      jobs: createFakeMeshJobs(),
+      painter,
+      ready: async () => true,
+    })
+    await picture(takes, file)
+    await takes.make(file, 'oak-chest', {
+      stage: 'picture',
+      count: 1,
+      change: { take: 1, instruction: 'x' },
+    })
+    const failed = (await settled(takes, file)).picture.failed
+    expect(failed).toMatchObject([
+      { n: 2, reason: 'The picture model ran out of memory.', from: { how: 'change', take: 1 } },
+    ])
+    await takes.drop(file, 'oak-chest', { stage: 'picture', n: 1 })
+    expect((await settled(takes, file)).picture.failed[0]!.gone).toBe(true)
+    fail = false
+    expect(await takes.retry(file, 'oak-chest', { stage: 'picture', n: 2 })).toEqual({
+      ok: false,
+      message: 'Take 1 is no longer here, so this take cannot be made again.',
+    })
   })
 })

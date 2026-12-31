@@ -6,7 +6,8 @@ import { Problems } from '../../components/Problems'
 import { tabStatus } from '../../meshesText'
 import { off } from '../../off'
 import { routeHref } from '../../route'
-import { StageTab } from './StageTab'
+import { DEFAULT_CLOSENESS } from '../../../core/moreLike'
+import { StageTab, type SteerChoice } from './StageTab'
 
 /** One mesh: a tab for each step of making it. */
 export function MeshPage({ id, tab }: { id: string; tab?: MeshTakeStage }) {
@@ -68,6 +69,10 @@ function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTakeStage }) {
   const [opened] = useState<MeshTakeStage>(() => (meshOpen ? 'mesh' : 'picture'))
   const asked = tab ?? opened
   const stage = asked === 'mesh' && meshOpen ? 'mesh' : 'picture'
+  const [steer, setSteer] = useState<SteerChoice>({
+    like: { closeness: DEFAULT_CLOSENESS, count: 4 },
+    change: 4,
+  })
   const meshTab = useRef<HTMLAnchorElement>(null)
   const [toMesh, setToMesh] = useState(false)
   useEffect(() => {
@@ -131,6 +136,8 @@ function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTakeStage }) {
         key={stage}
         view={view}
         stage={stage}
+        steer={steer}
+        onSteer={setSteer}
         onPictureChosen={() => {
           setToMesh(true)
           window.location.hash = href('mesh')

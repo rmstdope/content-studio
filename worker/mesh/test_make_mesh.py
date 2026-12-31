@@ -53,6 +53,13 @@ class Planning(unittest.TestCase):
         self.assertEqual(command[command.index("--prompt") + 1], "A wooden chest.")
         self.assertEqual(command[command.index("--output") + 1], "/takes/chest/work/concept.png")
 
+    def test_a_picture_can_start_from_another(self) -> None:
+        made = job(start_from="/takes/chest/source.png", strength=0.5)
+        command = make_mesh.steps(made, TRELLIS)[0].commands[0]
+        at = command.index("--image")
+        self.assertEqual(command[at + 1 : at + 3], ["/takes/chest/source.png", "0.5"])
+        self.assertNotIn("--image", make_mesh.steps(job(), TRELLIS)[0].commands[0])
+
     def test_the_mesh_is_made_by_the_port_through_our_wrapper(self) -> None:
         mesh = make_mesh.steps(job(), TRELLIS)[2]
         command = mesh.commands[0]

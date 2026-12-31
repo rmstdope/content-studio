@@ -73,7 +73,18 @@ export type MeshRequest = {
   /** The step to start again at, using the files the earlier steps left; absent: the first. */
   from?: MeshStep
 } & (
-  | { stage: 'picture'; prompt: string; seed: number }
+  | {
+      stage: 'picture'
+      prompt: string
+      seed: number
+      /** A picture the new one starts from, and how much of it stays. */
+      start?: { file: string; strength: number }
+      /**
+       * Makes `work/concept.png` in place of the picture model's step, in that step's turn on the
+       * GPU (a change to a picture, which an edit model makes).
+       */
+      draw?: (signal?: AbortSignal) => Promise<void>
+    }
   /** `picture` is the chosen picture's cut-out. */
   | { stage: 'mesh'; picture: string; seed: number }
   /** `mesh` is the chosen mesh's cleaned GLB. A skeleton has no seed. */
@@ -144,6 +155,11 @@ export function pythonStepRunner({
       height: request.height,
       folder: request.folder,
       only: step,
+      ...(request.stage === 'picture' &&
+        request.start && {
+          'start-from': request.start.file,
+          strength: request.start.strength,
+        }),
     }
     const { proc, forget } = stopWithStudio(() =>
       Bun.spawn([...command, ...Object.entries(given).map(([k, v]) => `--${k}=${v}`)], {
@@ -271,7 +287,11 @@ export function createMeshJobs({
             const one = async () => {
               onProgress?.({ step, state: 'started' })
               const began = performance.now()
-              const ran = await runStep({ step, request }, signal)
+              const draw =
+                step === 'concept' && request.stage === 'picture' ? request.draw : undefined
+              const ran = draw
+                ? await draw(signal).then(() => ({ status: 0, said: '' }))
+                : await runStep({ step, request }, signal)
               return { ...ran, seconds: (performance.now() - began) / 1000 }
             }
             const ran = GPU_STEPS.has(step)

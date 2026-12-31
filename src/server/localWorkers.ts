@@ -160,6 +160,8 @@ export function localWorkers(
   return {
     folders,
     meshes: fakeMeshes ? createFakeMeshJobs() : sharedMeshes(projectFile, env),
+    // The stand-in meshes are changed by the stand-in pictures: no model is loaded.
+    meshPainter: fakeMeshes ? createFakeImages(0) : images,
     meshesReady: fakeMeshes
       ? async () => true
       : () =>

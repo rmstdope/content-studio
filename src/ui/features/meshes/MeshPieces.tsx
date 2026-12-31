@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MESH_VIEWS, type MakingStage, type MeshTakeStage } from '../../../core/meshTakes'
 import { Overlay } from '../../components/Overlay'
 import { off } from '../../off'
-import { timeLeftLine, waitingLine } from '../../meshesText'
+import { makingFrom, timeLeftLine, waitingLine } from '../../meshesText'
 
 /** Where a take's picture, or its sheet of views, is read from. */
 export const takeUrl = (id: string, stage: MeshTakeStage, n: number) =>
@@ -65,13 +65,14 @@ export function MakingBand({
   const done = current?.parts.filter((part) => part.state === 'done').length ?? 0
   const takes = waiting.length + (current ? 1 : 0)
   return (
-    <section className="panel mesh-band" aria-label="Takes being made">
+    <section className="panel mesh-band" aria-label="Takes being made" data-band tabIndex={-1}>
       {current && (
         <>
           <div className="mesh-band-head">
             <strong>
               Making take {current.n}
               {current.picture !== undefined && ` from picture ${current.picture}`}
+              {current.from && makingFrom(current.from)}
             </strong>
             <button className="btn" type="button" onClick={() => onCancel([current.n])}>
               Cancel
