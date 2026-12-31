@@ -22,6 +22,7 @@ import { METER_DOWNLOAD } from './musicMeasure'
 import { MATCH_DOWNLOAD, MATCH_SIZE } from './effectMatch'
 import { CHECKER_DOWNLOAD, PC_CHECKER_DOWNLOAD, PC_CHECKER_GIGABYTES } from './takeChecks'
 import { weightsCommand, type UpscaleFactor } from './upscale'
+import { meshesRow, type MeshFacts } from './meshSetup'
 
 /** The name of the variable that holds the Fish Audio API key (`services/env.ts` reads it). */
 const FISH_KEY = 'FISH_AUDIO_API_KEY'
@@ -161,6 +162,8 @@ export interface SetupFacts {
   }
   /** What asking ElevenLabs for the account gave (not asked without its key). */
   elevenlabs: ElevenAnswer
+  /** The mesh pipeline: null with no meshes section, `unprobed` on a computer it is not made on. */
+  meshes: MeshFacts | 'unprobed' | null
 }
 
 /** One numbered step: text with links in it, and commands to copy after it. */
@@ -169,6 +172,16 @@ export interface SetupStep {
   commands?: string[]
   /** Text after the commands, on the same step. */
   after?: string
+}
+
+/** One thing of a row that lists several: in place, or with the steps that put it there. */
+export interface SetupPart {
+  name: string
+  ok: boolean
+  /** What was found, in a sentence. */
+  detail: string
+  /** Numbered steps to put it right; none for a thing in place. */
+  steps?: SetupStep[]
 }
 
 /**
@@ -187,6 +200,7 @@ export interface SetupCheck {
     | 'music'
     | 'stableAudio'
     | 'imageModels'
+    | 'meshes'
     | 'effectModels'
     | 'elevenlabsKey'
     | 'elevenlabs'
@@ -207,6 +221,8 @@ export interface SetupCheck {
   }[]
   /** Further lines under the detail, each a sentence. */
   notes?: string[]
+  /** The things the row checks, listed while any is missing, with the note under the list. */
+  parts?: { list: SetupPart[]; note: string }
   /** Numbered steps to put it right, with the note under them. */
   steps?: { list: SetupStep[]; note: string }
   /** The account's credit in dollars, when Fish answered. */
@@ -233,6 +249,7 @@ export function setupChecks(facts: SetupFacts): SetupCheck[] {
     // The PC never gets the Stable Audio music models, so it has no row for them.
     ...(pc ? [] : [stableAudio(facts)]),
     pc && facts.images ? pcImageModels(facts, facts.images, pc.cards) : imageModels(facts),
+    meshesRow(facts),
     pc ? pcEffectModels(facts, pc.cards) : effectModels(facts),
     elevenlabsKey(facts),
     elevenlabs(facts),

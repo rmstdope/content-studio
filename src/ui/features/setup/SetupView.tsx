@@ -1,4 +1,10 @@
-import { FISH_TIERS, type FishTier, type SetupCheck } from '../../../core/setup'
+import {
+  FISH_TIERS,
+  type FishTier,
+  type SetupCheck,
+  type SetupPart,
+  type SetupStep,
+} from '../../../core/setup'
 import { useModelsView, useSetFishTier, useSetup } from '../../api'
 import { ModelsPanel } from './ModelsPanel'
 import { PlayingPanel } from './PlayingPanel'
@@ -114,36 +120,70 @@ export function SetupCheckRow({ check }: { check: SetupCheck }) {
         )}
         {check.tier && <TierMenu chosen={check.tier.chosen} />}
         {check.fix && <code className="setup-fix mono">{check.fix}</code>}
+        {check.parts && (
+          <>
+            <ul className="setup-parts">
+              {check.parts.list.map((part) => (
+                <SetupPartRow key={part.name} part={part} />
+              ))}
+            </ul>
+            <span className="faint small">{check.parts.note}</span>
+          </>
+        )}
         {check.steps && (
           <>
-            <ol className="setup-steps small">
-              {check.steps.list.map((step, i) => (
-                <li key={i}>
-                  <span>
-                    {step.parts.map((part, j) =>
-                      typeof part === 'string' ? (
-                        part
-                      ) : (
-                        <a key={j} href={part.href} target="_blank" rel="noreferrer noopener">
-                          {part.link}
-                        </a>
-                      ),
-                    )}
-                  </span>
-                  {step.commands?.map((command) => (
-                    <code key={command} className="setup-fix mono">
-                      {command}
-                    </code>
-                  ))}
-                  {step.after && <span>{step.after}</span>}
-                </li>
-              ))}
-            </ol>
+            <SetupSteps list={check.steps.list} />
             {check.steps.note && <span className="faint small">{check.steps.note}</span>}
           </>
         )}
       </div>
     </li>
+  )
+}
+
+/** One thing of a row that lists several: its mark, name, sentence and the steps to put it right. */
+function SetupPartRow({ part }: { part: SetupPart }) {
+  const state = part.ok ? 'ok' : 'problem'
+  return (
+    <li>
+      <span className={`setup-state ${state}`} role="img" aria-label={STATE[state]}>
+        {part.ok ? <CheckIcon /> : <AlertIcon />}
+      </span>
+      <div className="setup-text">
+        <strong>{part.name}</strong>
+        <span className="muted">{part.detail}</span>
+        {part.steps && <SetupSteps list={part.steps} />}
+      </div>
+    </li>
+  )
+}
+
+/** Numbered steps: each a sentence with its links, then the commands to copy. */
+function SetupSteps({ list }: { list: SetupStep[] }) {
+  return (
+    <ol className="setup-steps small">
+      {list.map((step, i) => (
+        <li key={i}>
+          <span>
+            {step.parts.map((part, j) =>
+              typeof part === 'string' ? (
+                part
+              ) : (
+                <a key={j} href={part.href} target="_blank" rel="noreferrer noopener">
+                  {part.link}
+                </a>
+              ),
+            )}
+          </span>
+          {step.commands?.map((command) => (
+            <code key={command} className="setup-fix mono">
+              {command}
+            </code>
+          ))}
+          {step.after && <span>{step.after}</span>}
+        </li>
+      ))}
+    </ol>
   )
 }
 

@@ -212,6 +212,7 @@ describe('server', () => {
       'music',
       'stableAudio',
       'imageModels',
+      'meshes',
       'effectModels',
       'elevenlabsKey',
       'elevenlabs',

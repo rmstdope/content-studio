@@ -133,6 +133,7 @@ describe('checkSetup', () => {
       ffmpeg: 'ok',
       whisper: 'ok',
       key: 'ok',
+      meshes: 'off',
       fish: 'ok',
       requests: 'ok',
       refresh: 'off',
@@ -171,6 +172,7 @@ describe('checkSetup', () => {
       ffmpeg: 'problem',
       whisper: 'off',
       key: 'problem',
+      meshes: 'off',
       fish: 'off',
       requests: 'off',
       refresh: 'off',
@@ -673,5 +675,44 @@ describe('checkSetup and the upscaler', () => {
 
   it('asks for nothing while every picture is as large as its take', async () => {
     expect((await row([image('inn', 1024, 576)])).state).toBe('ok')
+  })
+})
+
+describe('checkSetup on meshes', () => {
+  const meshes = {
+    from: { shared: 'tts/meshes.json' },
+    clips: 'web/meshes',
+    manifest: 'web/meshes/manifest.json',
+  }
+  const row = async (project: Record<string, unknown>, machine: Machine) => {
+    const root = tempRepo({ 'content-studio.json': projectJson(project) })
+    const result = await checkSetup(join(root, 'content-studio.json'), credit, machine, {})
+    if (!result.ok) throw new Error('expected checks')
+    return result.checks.find((c) => c.id === 'meshes')!
+  }
+
+  it('lists what a Mac is missing for a game with meshes', async () => {
+    const check = await row({ meshes }, { ...mac, which: () => false })
+    expect(check.state).toBe('problem')
+    expect(check.parts!.list.map((p) => p.ok)).toEqual([false, false, false, false, false, false])
+  })
+
+  it('probes nothing on a computer meshes are not made on', async () => {
+    const check = await row(
+      { meshes },
+      {
+        which: () => true,
+        platform: 'linux',
+        arch: 'x64',
+        blenderVersion: async () => {
+          throw new Error('asked')
+        },
+      },
+    )
+    expect(check.label).toBe('Not yet')
+  })
+
+  it('says Not used with no meshes section', async () => {
+    expect((await row({}, mac)).label).toBe('Not used')
   })
 })

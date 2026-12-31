@@ -30,6 +30,7 @@ import { missingPcFolders } from './pcMusic'
 import { accountOf, createElevenLabsClient } from './elevenlabs'
 import type { CreditResult } from './fish'
 import { openProject, type ProjectFailure } from './workspace'
+import { meshFacts, parseBlenderVersion } from './meshSetup'
 import { readSettings } from './settings'
 
 /** The setup as checked, or why the project file could not be read. */
@@ -46,6 +47,10 @@ export interface Machine {
   arch: string
   /** The NVIDIA cards that answer, asked on Linux only; a machine that says nothing has none. */
   cards?: ReadCards
+  /** The version of the `blender` on the PATH, asked for the Meshes row only; null when it says none. */
+  blenderVersion?: () => Promise<string | null>
+  /** The commit a git checkout stands on, asked for the Meshes row only; null when git says none. */
+  commitOf?: (dir: string) => Promise<string | null>
 }
 
 /** What the setup check looks at on a computer: its tools and platform, and its environment. */
@@ -59,6 +64,19 @@ const thisMachine: Machine = {
   platform: process.platform,
   arch: process.arch,
   cards: () => readCards(),
+  blenderVersion: async () => parseBlenderVersion((await printed(['blender', '--version'])) ?? ''),
+  commitOf: async (dir) => (await printed(['git', '-C', dir, 'rev-parse', 'HEAD']))?.trim() ?? null,
+}
+
+/** What a command prints, or null when it cannot be run or fails; given up on after ten seconds. */
+async function printed(command: string[]): Promise<string | null> {
+  try {
+    const run = Bun.spawn(command, { stdout: 'pipe', stderr: 'ignore', timeout: 10_000 })
+    const text = await new Response(run.stdout).text()
+    return (await run.exited) === 0 ? text : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -156,6 +174,17 @@ export async function checkSetup(
       ...(await effectFacts(projectFile, project, machine, effectHealth, effectModels)),
       ...(matcherReady() ? {} : { matcherMissing: true as const }),
     },
+    meshes: !project.meshes
+      ? null
+      : computerKind(machine.platform, machine.arch) !== 'mac'
+        ? 'unprobed'
+        : await meshFacts({
+            root,
+            machine,
+            environment,
+            hub: folders.hub,
+            picture: (model) => downloadOf(images, model),
+          }),
     elevenlabs: elevenAnswer,
   }
   return { ok: true, checks: setupChecks(facts) }

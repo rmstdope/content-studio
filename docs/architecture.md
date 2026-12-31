@@ -3144,7 +3144,7 @@ that epic are built against. Built so far (as-hbbz.3): the `meshes` section of t
 the list, manifest and lock formats ([docs/project-files.md](project-files.md), `core/meshes.ts`)
 and reading and writing them (`services/meshRecords.ts`), and the job that makes a stage
 (as-hbbz.5, `services/meshJob.ts`). Nothing in the studio calls them yet; Settings shows the
-section.
+section. Setup checks what a mesh job needs (as-hbbz.4, below).
 
 **The resource.** One list for the whole game, `[{ id, title?, text, kind, height }]`: `text` is the
 words for the subject, `kind` is `prop`, `humanoid` or `creature`, `height` is in metres. It is read
@@ -3183,6 +3183,24 @@ a take chosen in the one before.
   board as "Does not match its picture", to be looked at or dropped, never chosen.
 - **Poses.** The skeleton is added to the chosen mesh and rendered in the pose views. It has no
   seed, so trying again means another mesh take. A creature gets no skeleton.
+
+**Setup's Meshes row** (as-hbbz.4; `core/meshSetup.ts`, `services/meshSetup.ts`; screens
+`docs/ui/as-hbbz.4-*.html`), after Image models. With no `meshes` section it is grey "Not used",
+and on a computer other than a Mac with Apple silicon grey "Not yet", with nothing probed. Else
+it is Ready in one sentence, or a problem that lists every thing, ticked or with its numbered
+steps: uv (only while missing), Blender (`blender --version`, 5.3 or newer), the mesh maker, the
+mesh model, the picture reader and the picture model (the Image models row's FLUX.2 klein, and
+`mflux-generate-flux2`). The **mesh maker** is the TRELLIS.2 Mac port in `$TRELLIS_MAC`, else
+`trellis-mac` beside the game's folder (outside the project, as the models' caches are: the studio
+only reads it). It must be a git checkout at the pinned commit (`MESH_MAKER_COMMIT`), and set up
+all the way: its `.venv` and stubs, the five packages of its fast parts, and the old
+`rope_embeddings` call gone from its picture reader. Its own `setup.sh` reports success with the fast
+parts unbuilt (they need C++20 and Eigen) and that call unchanged, so the steps fix both after it.
+The mesh model and the picture reader are judged in the Hugging Face cache by the files the mesh
+maker loads (`MESH_MODEL_REPOS`, `PICTURE_READER`). Having the gated reader proves permission, so
+Hugging Face is never asked. Nothing is installed or saved. `worker/mesh/make_mesh.py` looks for
+the port beside the studio's repository instead, so whatever runs the job hands it the folder found
+here as `TRELLIS_MAC`.
 
 **The job.** One interface in `src/services/` (`MeshJobs` in `meshJob.ts`, as-hbbz.5):
 `run(request, { signal, onProgress })` makes a stage of a mesh in the take's own folder (the words
@@ -3472,7 +3490,7 @@ Images' and scenes' routes are described with them:
   ffmpeg, uv for Whisper (off when `generate.transcriber` is `none`; a problem off Apple silicon
   and Linux). A Linux PC (as-qbbd.4) has a first row for its NVIDIA card (`services/nvidia.ts`:
   what `nvidia-smi` reports), needed for Whisper; the Ubuntu commands for ffmpeg and uv in place
-  of brew; the Music generator row as §8.5 says for a PC; the image models row as §8.7 says for a PC; and the sound-effect models row as §8.8 says for a PC,
+  of brew; the Music generator row as §8.5 says for a PC; the image models row as §8.7 says for a PC; the Meshes row as §8.15 says; and the sound-effect models row as §8.8 says for a PC,
   the Fish key in the environment or the env file (read on every check, as `env` above says), whether
   Fish answers (the server's credit
   lookup, only with a key), Requests at once (`generate.parallel` against the Fish account's limit
@@ -3645,6 +3663,9 @@ Images' and scenes' routes are described with them:
 8. **Images are made locally with FLUX.2 klein 4B and Z-Image-Turbo, through mflux** (the spike,
    on a MacBook M5 Pro with 48 GB, MLX, mflux 0.20.0). Ten Act I rooms of RetroQuest, each
    made at 1024×576 with seed 42 from a style text and the room's description, the model loaded once and MLX's cache cleared after each take (klein's times are with the reworded style text below; schnell's without clearing the cache):
+
+   (Klein's 15 GB is what mflux fetches by itself; Setup's `hf download` command fetches the whole
+   repository, about 24 GB, which is the size Setup gives.)
 
    | Model                     | Steps | Time per take | Memory (MLX peak) | On disk | Licence           |
    | ------------------------- | ----- | ------------- | ----------------- | ------- | ----------------- |
