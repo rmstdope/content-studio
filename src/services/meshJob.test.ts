@@ -125,6 +125,21 @@ describe('a mesh job', () => {
     expect(freed).toEqual(['freed'])
   })
 
+  it('tells the program the detail, colour and turn of a mesh', async () => {
+    const folder = tempDir()
+    const { jobs } = standIn()
+    const request = mesh(folder)
+    await run(jobs, {
+      ...request,
+      stage: 'mesh',
+      detail: 'high',
+      colour: 'own',
+      turn: 90,
+    } as MeshRequest)
+
+    expect(asked(folder).at(-1)).toMatchObject({ detail: 'high', colour: 'own', turn: '90' })
+  })
+
   it('makes a mesh from the chosen picture', async () => {
     const folder = tempDir()
     const { jobs, freed } = standIn()

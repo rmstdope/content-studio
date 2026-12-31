@@ -116,6 +116,8 @@ const page = (extra: Partial<MeshPageView> = {}): MeshPageView => ({
   kind: 'prop',
   height: 0.6,
   words: { text: 'An oak chest', game: 'An oak chest', mine: false },
+  settings: { height: null, detail: 'normal', colour: 'picture' },
+  secondsPerAdjust: 40,
   picture: stage(),
   mesh: stage([], { secondsPerTake: 240 }),
   chosen: { ok: true, picture: null, mesh: null },
@@ -869,5 +871,302 @@ describe('Change part of it', () => {
     expect(view.text()).toContain('Take 2 is no longer here, so this take cannot be made again.')
     expect(view.button('Try again').getAttribute('aria-disabled')).toBe('true')
     expect(view.container.querySelector('[data-like]')).toBeNull()
+  })
+})
+
+const madeAs = { height: 0.6, detail: 'normal', colour: 'picture', picture: 3, here: true } as const
+
+/** A chosen picture 3, and mesh takes 1 (in the game) and 2. */
+const adjustable = (extra: Partial<MeshPageView> = {}): MeshPageView =>
+  page({
+    chosen: { ok: true, picture: { n: 3, here: true }, mesh: { ...chosenMesh, madeFrom: 3 } },
+    mesh: stage([], {
+      takes: [1, 2].map((n) => ({ n, seen: true, made: madeAs })),
+    }),
+    ...extra,
+  })
+
+const heightBox = () => document.querySelector<HTMLInputElement>('#mesh-height')!
+const radio = (name: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+    (b) => (b.getAttribute('aria-label') ?? b.textContent) === name,
+  )!
+const isOff = (b: Element) => b.getAttribute('aria-disabled') === 'true'
+
+/** Types in the height and leaves the field. */
+async function typeHeight(view: ReturnType<typeof render>, value: string) {
+  const box = heightBox()
+  act(() => {
+    box.focus()
+    const set = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!
+    set.call(box, value)
+    box.dispatchEvent(new window.Event('input', { bubbles: true }))
+  })
+  act(() => box.blur())
+  await view.settle()
+}
+
+const press = async (view: ReturnType<typeof render>, element: HTMLElement) => {
+  act(() => element.click())
+  await view.settle()
+}
+
+/** A page whose settings are read back as they were last saved. */
+function saving(view: MeshPageView) {
+  let made: ReturnType<typeof render> | undefined = undefined
+  made = render(onMesh(), {
+    '/api/meshes/oak-chest': () => {
+      const saved = made?.posts.findLast((post) => post.url.endsWith('/settings'))
+      return saved ? { ...view, settings: saved.body } : view
+    },
+  })
+  return made
+}
+
+/** Looks at a take and presses its "Adjust this…", unless it is the one in the game. */
+async function openAdjust(view: ReturnType<typeof render>, n: number) {
+  const inRow = view.container.querySelector<HTMLElement>(`[data-take="${n}"]`)
+  if (inRow) await press(view, inRow)
+  await press(view, document.querySelector<HTMLElement>(`[data-adjust="${n}"]`)!)
+}
+
+describe('Make a mesh settings', () => {
+  const chosen = { ok: true, picture: { n: 3, here: true }, mesh: null } as const
+
+  it('opens on the usual ones, with about how long the first take is', async () => {
+    const view = shown(page({ chosen }))
+    await view.settle()
+    expect(heightBox().value).toBe('0.6')
+    expect(view.text()).toContain('from the game')
+    expect(radio('Normal').getAttribute('aria-checked')).toBe('true')
+    expect(radio('As the picture').getAttribute('aria-checked')).toBe('true')
+    expect(view.text()).toContain('The usual amount.')
+    expect(view.text()).toContain('Matched to the picture it is made from.')
+    expect(view.text()).toContain('about 4 min')
+    expect(view.text()).not.toContain('new shape')
+  })
+
+  it('saves what is set, tags it with a way back, and saves before Make', async () => {
+    const view = saving(page({ chosen }))
+    await view.settle()
+    await typeHeight(view, '0,8')
+    expect(view.posts.at(-1)).toEqual({
+      url: '/api/meshes/oak-chest/settings',
+      body: { height: 0.8, detail: 'normal', colour: 'picture' },
+    })
+    expect(view.text()).toContain('The game says 0.6 m.')
+    expect(view.text()).toContain('changed here · use the game’s')
+    await press(view, radio('High'))
+    expect(view.text()).toContain('Rounder edges and finer parts, and heavier for the game.')
+    expect(view.text()).toContain('changed here · use Normal')
+    await press(view, radio('Its own'))
+    expect(view.text()).toContain('Left as the mesh was first painted, often darker.')
+    expect(view.text()).toContain('changed here · use the picture’s')
+    await view.press('use Normal')
+    expect(document.activeElement).toBe(radio('Normal'))
+    await view.press('Make 1 take')
+    expect(view.posts.at(-1)).toEqual({
+      url: '/api/meshes/oak-chest/make',
+      body: { stage: 'mesh', count: 1 },
+    })
+  })
+
+  it('takes the game’s height typed for going back', async () => {
+    const view = shown(page({ chosen, settings: { height: 0.8, detail: 'low', colour: 'own' } }))
+    await view.settle()
+    expect(heightBox().value).toBe('0.8')
+    await typeHeight(view, '0.6')
+    expect(view.posts.at(-1)!.body).toEqual({ height: null, detail: 'low', colour: 'own' })
+  })
+
+  it('keeps Make off for a height that cannot be, and never saves it', async () => {
+    const view = shown(page({ chosen }))
+    await view.settle()
+    await typeHeight(view, '0')
+    expect(view.text()).toContain('Give a height above 0.')
+    expect(isOff(view.button('Make 1 take'))).toBe(true)
+    expect(view.posts).toEqual([])
+  })
+
+  it('says the settings could not be saved, and makes nothing until they are', async () => {
+    const view = shown(page({ chosen }))
+    await view.settle()
+    const read = globalThis.fetch
+    const message =
+      'The settings could not be saved: content-studio/meshes/edits.json cannot be written.'
+    const posted: string[] = []
+    globalThis.fetch = ((url: string, init?: RequestInit) => {
+      if (init?.method !== 'POST') return read(url, init)
+      posted.push(String(url))
+      return Promise.resolve(Response.json({ ok: false, message }, { status: 409 }))
+    }) as typeof fetch
+    await typeHeight(view, '0.8')
+    expect(view.text()).toContain(message)
+    expect(heightBox().value).toBe('0.8')
+    await view.press('Make 1 take')
+    expect(posted).toEqual(['/api/meshes/oak-chest/settings', '/api/meshes/oak-chest/settings'])
+  })
+
+  it('says new takes have new shapes once there is one', async () => {
+    const view = shown(page({ chosen, mesh: stage([1], { secondsPerTake: 240 }) }))
+    await view.settle()
+    expect(view.text()).toContain('about 4 min, with a new shape')
+    const select = view.container.querySelector<HTMLSelectElement>(
+      '[aria-label="Mesh takes to make"]',
+    )!
+    act(() => {
+      select.value = '2'
+      select.dispatchEvent(new window.Event('change', { bubbles: true }))
+    })
+    expect(view.text()).toContain('about 8 min for 2, with new shapes')
+  })
+})
+
+describe('adjusting a take', () => {
+  const panel = () => document.querySelector('.mesh-side')!.textContent!.replace(/\s+/g, ' ')
+  const adjustButton = (n: number) => document.querySelector<HTMLElement>(`[data-adjust="${n}"]`)!
+  const make = () =>
+    [...document.querySelectorAll<HTMLButtonElement>('.mesh-side button')].find(
+      (b) => b.textContent === 'Make 1 take',
+    )!
+
+  it('swaps the panel for the take, on the height, with Make off until something changes', async () => {
+    const view = shown(adjustable())
+    await view.settle()
+    await openAdjust(view, 2)
+    expect(panel()).toContain('Adjusting take 2')
+    expect(panel()).not.toContain('Make a mesh')
+    expect(document.activeElement).toBe(heightBox())
+    expect(panel()).toContain('where its front points')
+    expect(panel()).toContain('you, looking at the Front view')
+    expect(panel()).toContain('Its front is towards you: nothing is turned.')
+    expect(panel()).toContain('Change a setting first.')
+    expect(isOff(make())).toBe(true)
+    await press(view, radio('High'))
+    expect(panel()).toContain('was Normal')
+    expect(panel()).toContain('about 40 s. The shape stays the same.')
+    await press(view, radio('Normal'))
+    expect(isOff(make())).toBe(true)
+  })
+
+  it('makes one take with the changes, leaving Make a mesh as it was', async () => {
+    const view = shown(adjustable())
+    await view.settle()
+    await openAdjust(view, 2)
+    await typeHeight(view, '0.8')
+    expect(panel()).toContain('was 0.6 m')
+    expect(panel()).toContain('The game says 0.6 m.')
+    act(() => radio('Towards you').focus())
+    act(() =>
+      radio('Towards you').dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }),
+      ),
+    )
+    await view.settle()
+    expect(panel()).toContain('Its front points to your left. It will be turned to face you.')
+    await press(view, make())
+    expect(view.posts).toEqual([
+      {
+        url: '/api/meshes/oak-chest/make',
+        body: {
+          stage: 'mesh',
+          count: 1,
+          adjust: {
+            take: 2,
+            height: 0.8,
+            detail: 'normal',
+            colour: 'picture',
+            facing: 'left',
+          },
+        },
+      },
+    ])
+    expect(panel()).toContain('Make a mesh')
+  })
+
+  it('moves to another take, stays while others are looked at, and closes on Esc', async () => {
+    const view = shown(adjustable())
+    await view.settle()
+    await openAdjust(view, 1)
+    expect(panel()).toContain('Adjusting take 1')
+    act(() => view.container.querySelector<HTMLElement>('[data-take="2"]')!.click())
+    expect(panel()).toContain('Adjusting take 1')
+    await openAdjust(view, 2)
+    expect(panel()).toContain('Adjusting take 2')
+    await view.key('Escape')
+    expect(panel()).toContain('Make a mesh')
+    expect(document.activeElement).toBe(adjustButton(2))
+  })
+
+  it('brings Make a mesh back when the take is dropped', async () => {
+    const view = shown(adjustable())
+    await view.settle()
+    await openAdjust(view, 2)
+    await view.key('d')
+    expect(panel()).toContain('Make a mesh')
+  })
+
+  it('says which picture it is made from when another is chosen, and waits while takes are made', async () => {
+    const view = shown(
+      adjustable({
+        busy: true,
+        chosen: { ok: true, picture: { n: 4, here: true }, mesh: null },
+        mesh: stage([], {
+          takes: [{ n: 1, seen: true, made: madeAs }],
+          making: { current: null, waiting: [2], secondsLeft: 240 },
+        }),
+      }),
+    )
+    await view.settle()
+    await openAdjust(view, 1)
+    expect(panel()).toContain('Made from picture 3. The new take will be too.')
+    await press(view, radio('Low'))
+    expect(isOff(make())).toBe(true)
+    expect(panel()).toContain('Takes are being made for this mesh.')
+  })
+
+  it('cannot adjust a take that does not match, or one that is not on this computer', async () => {
+    const view = shown(
+      adjustable({
+        chosen: {
+          ok: true,
+          picture: { n: 3, here: true },
+          mesh: { ...chosenMesh, here: false },
+        },
+        mesh: stage([], { takes: [{ n: 2, seen: true, refused: 'no', made: madeAs }] }),
+      }),
+    )
+    await view.settle()
+    expect(view.text()).toContain(
+      'Take 1 is in the game, but its take is not on this computer, so there are no views to show and it cannot be adjusted.',
+    )
+    expect(isOff(adjustButton(1))).toBe(true)
+    await press(view, view.container.querySelector<HTMLElement>('[data-take="2"]')!)
+    expect(isOff(adjustButton(2))).toBe(true)
+  })
+
+  it('says under a take what it came from and what is not as usual', async () => {
+    const view = shown(
+      adjustable({
+        mesh: stage([], {
+          takes: [
+            { n: 1, seen: true, made: madeAs },
+            {
+              n: 2,
+              seen: true,
+              from: { how: 'adjust', take: 1 },
+              made: { ...madeAs, height: 0.8, detail: 'high', colour: 'own', turned: true },
+            },
+          ],
+        }),
+      }),
+    )
+    await view.settle()
+    act(() => view.container.querySelector<HTMLElement>('[data-take="2"]')!.click())
+    expect(view.text()).toContain(
+      'From take 1 · Turned · 0.8 m tall, the game says 0.6 m · High detail · Its own colours',
+    )
+    expect(view.container.querySelector('[data-take="2"]')!.textContent).toContain('from take 1')
+    expect(view.container.querySelectorAll('.mesh-facts')).toHaveLength(1)
   })
 })

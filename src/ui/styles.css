@@ -9344,6 +9344,104 @@ button.cue-chip[aria-expanded='true'] {
   border-color: var(--accent);
 }
 
+/* How a mesh is made: one block per setting. */
+.mesh-setting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.mesh-setting-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: 8px;
+}
+
+.mesh-was {
+  color: var(--warn);
+  font-size: 13px;
+}
+
+.mesh-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.mesh-height {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mesh-height input {
+  width: 9ch;
+  min-height: 36px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+}
+
+.mesh-height input[aria-invalid='true'] {
+  border-color: var(--danger-line);
+}
+
+/* The four arrows round the mesh, seen from above: away on top, you below. */
+.mesh-facing {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  grid-template-rows: repeat(3, 36px);
+  grid-template-areas:
+    '. away .'
+    'left mesh right'
+    '. towards .';
+  gap: 4px;
+  align-self: center;
+}
+
+.mesh-facing [data-facing='away'] {
+  grid-area: away;
+}
+
+.mesh-facing [data-facing='left'] {
+  grid-area: left;
+}
+
+.mesh-facing [data-facing='right'] {
+  grid-area: right;
+}
+
+.mesh-facing [data-facing='towards'] {
+  grid-area: towards;
+}
+
+.mesh-facing [aria-checked='true'] {
+  border-color: var(--accent);
+}
+
+.mesh-facing-mesh {
+  grid-area: mesh;
+  margin: 4px;
+  border-radius: 6px;
+  background: var(--line-strong);
+}
+
+.mesh-facing-you {
+  align-self: center;
+}
+
 /* The big picture of a change stands where the two pictures stood. */
 .mesh-mark-stage {
   position: relative;

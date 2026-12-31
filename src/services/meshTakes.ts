@@ -18,9 +18,11 @@ import {
   type MeshPageView,
   type MeshStageView,
   type MeshTake,
+  type MeshTakeMade,
   type MeshTakeStage,
   type PictureTake,
 } from '../core/meshTakes'
+import { FACING_TURN, meshSettings, type MeshSettings } from '../core/meshSettings'
 import { meshWords } from '../core/meshWords'
 import { goneWhy } from '../core/moreLike'
 import { resolveInRoot } from '../core/paths'
@@ -29,7 +31,7 @@ import type { TimeKey } from '../core/takeTimes'
 import { assertFolderReadable, unread, writeOrRefuse } from './files'
 import type { ImageGenerator } from './images'
 import { drawMeshChange } from './meshChange'
-import { readMeshEdits, saveMeshWords, type WordsChange } from './meshEdits'
+import { readMeshEdits, saveMeshSettings, saveMeshWords, type WordsChange } from './meshEdits'
 import { STAGE_STEPS, STEP_FILES, type MeshJobs, type MeshRequest, type MeshStep } from './meshJob'
 import {
   boardFile,
@@ -66,6 +68,23 @@ const NO_PICTURE = 'Choose a picture first'
 const GONE = 'That take is not there any more.'
 const ELSEWHERE = 'Its take is not on this computer, so nothing can be made from it.'
 const SOURCE = 'source.png'
+const REFUSED = 'This take does not match its picture.'
+
+/** The files of a mesh take its shape is, from which another take is made with other settings. */
+const SHAPE_FILES = [
+  STEP_FILES.cutout.cutout!,
+  STEP_FILES.mesh.mesh!,
+  STEP_FILES.colour.coloured!,
+  STEP_FILES.solid.solid!,
+]
+/** The steps an adjusted take has from the take it came from. */
+const SHAPE_STEPS: readonly MeshStep[] = ['mesh', 'colour', 'solid']
+
+/** How a mesh take is to be made. */
+type Shape = Pick<MeshTake, 'kind' | 'height' | 'detail' | 'colour' | 'turn' | 'turned'> & {
+  /** The game's height it was asked for against. */
+  gameHeight: number
+}
 
 /** A take waiting, being made or failed, with what it is made from. */
 interface Entry extends TakeEntry {
@@ -75,10 +94,12 @@ interface Entry extends TakeEntry {
   seed: number
   /** For a mesh: the picture it is made from, and its words. */
   picture?: { take: number; sha: string; words: string }
+  /** For a mesh: how it is made. */
+  shape?: Shape
   /** For a picture: the words it is made from, and the game's words they were written over. */
   words?: string
   gameWords?: string
-  /** For a picture made from another take. */
+  /** For a take made from another. */
   from?: MeshFrom
   done: Set<MeshStep>
   step: MeshStep | null
@@ -179,14 +200,20 @@ export function createMeshTakes({
     void engine.run(projectFile, mesh.id, entry, {
       queued: true,
       job: async (signal, began) => {
-        const from = entry.failedStep
+        const adjusted = entry.from?.how === 'adjust'
+        const from = entry.failedStep ?? (adjusted ? 'clean' : undefined)
         const takeFolder = takeDir(mesh.id, stage, n)
         const origin = entry.from
         const words = entry.words ?? mesh.text
-        const request: MeshRequest = {
-          id: mesh.id,
+        const { gameHeight, turned, ...shape } = entry.shape ?? {
           kind: mesh.kind,
           height: mesh.height,
+          gameHeight: mesh.height,
+        }
+        const request: MeshRequest = {
+          id: mesh.id,
+          kind: shape.kind,
+          height: shape.height,
           folder,
           seed: entry.seed,
           ...(from && { from }),
@@ -214,7 +241,13 @@ export function createMeshTakes({
                   },
                 }),
               }
-            : { stage, picture: join(folder, STEP_FILES.cutout.cutout!) }),
+            : {
+                stage,
+                picture: join(folder, STEP_FILES.cutout.cutout!),
+                ...(shape.detail && { detail: shape.detail }),
+                ...(shape.colour && { colour: shape.colour }),
+                turn: shape.turn ?? 0,
+              }),
         }
         const result = await jobs.run(request, {
           signal,
@@ -228,7 +261,7 @@ export function createMeshTakes({
               entry.step = null
               // A skeleton is not timed: it has no page yet.
               // A take made from another takes another time than one made from words.
-              if (progress.step !== 'rig' && !jobs.standIn && !entry.from) {
+              if (progress.step !== 'rig' && !jobs.standIn && (!entry.from || adjusted)) {
                 void recordTakeTime(projectFile, `mesh-${progress.step}`, progress.seconds)
               }
             }
@@ -246,8 +279,9 @@ export function createMeshTakes({
           n,
           words: entry.picture?.words ?? words,
           gameWords: entry.gameWords ?? mesh.text,
-          kind: mesh.kind,
-          height: mesh.height,
+          ...shape,
+          ...(gameHeight !== shape.height && { gameHeight }),
+          ...(turned && { turned }),
           seed: entry.seed,
           at: new Date(now()).toISOString(),
           seen: false,
@@ -262,7 +296,7 @@ export function createMeshTakes({
                       ? entry.from.instruction
                       : meshPrompt(words, mesh.kind),
                   models: PICTURE_MODELS,
-                  ...(entry.from && { from: entry.from }),
+                  ...(entry.from && entry.from.how !== 'adjust' && { from: entry.from }),
                   sha: shaOf(await bytes(file!.cutout!)),
                 }
                 return (board: MeshBoard) => void board.pictures.push(picture)
@@ -270,6 +304,7 @@ export function createMeshTakes({
             : await (async () => {
                 const model: MeshTake = {
                   ...take,
+                  ...(entry.from?.how === 'adjust' && { from: entry.from }),
                   models: MESH_MODELS,
                   picture: { take: entry.picture!.take, sha: entry.picture!.sha },
                   ...(result.status === 'refused'
@@ -297,7 +332,7 @@ export function createMeshTakes({
     stage: MeshTakeStage,
     mesh: MeshEntry,
     n: number,
-    of: Pick<Entry, 'picture' | 'words' | 'gameWords' | 'from'> = {},
+    of: Partial<Pick<Entry, 'picture' | 'words' | 'gameWords' | 'from' | 'shape' | 'seed'>> = {},
   ): Entry => ({
     n,
     stage,
@@ -308,13 +343,69 @@ export function createMeshTakes({
     startedAt: now(),
     message: '',
     hash: '',
-    done: new Set<MeshStep>(),
+    done: new Set<MeshStep>(of.from?.how === 'adjust' ? SHAPE_STEPS : []),
     step: null,
     stepStartedAt: now(),
   })
 
   const underWay = (projectFile: string, id: string, stage: MeshTakeStage) =>
     engines[stage].entriesOf(projectFile, id).some((entry) => entry.state !== 'failed')
+
+  /** Whether the files of a mesh take's shape are on this computer. */
+  const hasShape = (root: string, id: string, n: number) =>
+    SHAPE_FILES.every((name) =>
+      existsSync(resolveInRoot(root, `${takeDir(id, 'mesh', n)}/${name}`)),
+    )
+
+  /**
+   * What an adjusted take is made of: the shape of `asked.take`, with these settings. A refusal when
+   * that take cannot be adjusted.
+   */
+  async function adjustment(
+    root: string,
+    mesh: MeshEntry,
+    asked: NonNullable<MakeMeshTakes['adjust']>,
+  ) {
+    const board = await readBoard(root, mesh.id)
+    if ('ok' in board) return board
+    const source = board.meshes.find((t) => t.n === asked.take)
+    if (!source) return refused(GONE)
+    if (source.sha === undefined) return refused(REFUSED)
+    if (!hasShape(root, mesh.id, source.n)) return refused(ELSEWHERE)
+    const turn = ((source.turn ?? 0) + FACING_TURN[asked.facing]) % 360
+    const shape: Shape = {
+      kind: source.kind,
+      height: asked.height,
+      // A height left as it was is still measured against what the game said then.
+      gameHeight:
+        asked.height === source.height ? (source.gameHeight ?? source.height) : mesh.height,
+      ...(asked.detail !== 'normal' && { detail: asked.detail }),
+      ...(asked.colour === 'own' && { colour: asked.colour }),
+      ...(turn !== 0 && { turn: turn as Shape['turn'] }),
+      ...(asked.facing !== 'towards' && { turned: true }),
+    }
+    return {
+      ok: true as const,
+      folder: takeDir(mesh.id, 'mesh', source.n),
+      of: {
+        shape,
+        seed: source.seed,
+        picture: { ...source.picture, words: source.words },
+        gameWords: source.gameWords,
+        from: { how: 'adjust' as const, take: source.n },
+      },
+    }
+  }
+
+  /** How a mesh take was made, as the page says it. */
+  const madeView = (root: string, id: string, take: MeshTake): MeshTakeMade => ({
+    height: take.height,
+    detail: take.detail ?? 'normal',
+    colour: take.colour ?? 'picture',
+    ...(take.turned && { turned: take.turned }),
+    picture: take.picture.take,
+    here: hasShape(root, id, take.n),
+  })
 
   /** A stage as the page shows it. */
   function stageView(
@@ -323,6 +414,7 @@ export function createMeshTakes({
     entries: Entry[],
     figure: (step: string) => number,
     words: string,
+    made: (take: MeshTake) => MeshTakeMade,
   ): MeshStageView {
     const takes: (PictureTake | MeshTake)[] = stage === 'picture' ? board.pictures : board.meshes
     const { pending, failed } = engines[stage].split(entries, takes)
@@ -342,13 +434,14 @@ export function createMeshTakes({
         ...('refused' in take && take.refused !== undefined && { refused: take.refused }),
         ...(stage === 'picture' && take.words !== words && { words: take.words }),
         ...('from' in take && take.from && { from: take.from }),
+        ...('picture' in take && { made: made(take) }),
       })),
       making: pending.length
         ? {
             current: current
               ? {
                   n: current.n,
-                  ...(current.picture && { picture: current.picture.take }),
+                  ...(current.picture && !current.from && { picture: current.picture.take }),
                   ...(current.from && { from: current.from }),
                   parts: partStates(stage, current.done, current.step),
                 }
@@ -363,7 +456,10 @@ export function createMeshTakes({
         part: partOfStep(stage, entry.failedStep ?? STAGE_STEPS[stage][0]!),
         parts: partStates(stage, entry.done, null),
         ...(entry.from && { from: entry.from }),
-        ...(entry.from && !takes.some((take) => take.n === entry.from!.take) && { gone: true }),
+        // An adjusted take has its shape already.
+        ...(entry.from &&
+          entry.from.how !== 'adjust' &&
+          !takes.some((take) => take.n === entry.from!.take) && { gone: true }),
       })),
       secondsPerTake: takeSecondsLeft(stage, figure, new Set(), null, 0),
     }
@@ -389,8 +485,9 @@ export function createMeshTakes({
     const words = meshWords(edits?.[id], mesh.text)
     const figures = await takeFigures(projectFile)
     const figure = (step: string) => figures[`mesh-${step}` as TimeKey].seconds
-    const picture = stageView('picture', board, read.entries, figure, words.text)
-    const model = stageView('mesh', board, read.also, figure, words.text)
+    const made = (take: MeshTake) => madeView(root, id, take)
+    const picture = stageView('picture', board, read.entries, figure, words.text, made)
+    const model = stageView('mesh', board, read.also, figure, words.text, made)
     const standing = lock && chosenState(root, meshes, mesh, board, lock[id])
     const lockWords = lock?.[id]?.picture?.words
     if (standing?.picture && lockWords !== words.text) standing.picture.words = lockWords
@@ -400,6 +497,8 @@ export function createMeshTakes({
       kind: mesh.kind,
       height: mesh.height,
       words,
+      settings: meshSettings(edits?.[id]),
+      secondsPerAdjust: takeSecondsLeft('mesh', figure, new Set(SHAPE_STEPS), null, 0),
       ...(!edits && { wordsProblems }),
       picture,
       mesh: model,
@@ -418,7 +517,7 @@ export function createMeshTakes({
     async make(
       projectFile: string,
       id: string,
-      { stage, count, like, change }: MakeMeshTakes,
+      { stage, count, like, change, adjust }: MakeMeshTakes,
     ): Promise<MeshAnswer> {
       const at = await open(projectFile, id)
       if (!at?.ok) return at
@@ -426,28 +525,46 @@ export function createMeshTakes({
       if (!(await ready(projectFile))) return refused(MISSING)
       const problems: Problem[] = []
       const lock: MeshLock | null = await lockOf(root, meshes, problems)
-      let picture: Entry['picture']
+      let of: Parameters<typeof newEntry>[3] = {}
+      // The files a new take's folder starts with: from where, and as what.
+      let copies: [from: string, to: string][] = []
+      const editProblems: Problem[] = []
+      const edits = adjust ? {} : await readMeshEdits(root, editProblems)
+      if (!edits) return refused(unread('The meshes edits could not be read.', editProblems))
       if (stage === 'mesh') {
         if (!lock) return refused(unread('The meshes lock could not be read.', problems))
-        const chosen = lock[id]?.picture
-        if (!chosen || !existsSync(resolveInRoot(root, chosenPictureFile(id)))) {
-          return refused(NO_PICTURE)
+        if (adjust) {
+          const from = await adjustment(root, mesh, adjust)
+          if (!from.ok) return from
+          of = from.of
+          copies = SHAPE_FILES.map((name) => [`${from.folder}/${name}`, name])
+        } else {
+          const chosen = lock[id]?.picture
+          if (!chosen || !existsSync(resolveInRoot(root, chosenPictureFile(id)))) {
+            return refused(NO_PICTURE)
+          }
+          const settings = meshSettings(edits[id])
+          of = {
+            picture: { take: chosen.take, sha: chosen.sha, words: chosen.words },
+            shape: {
+              kind: mesh.kind,
+              height: settings.height ?? mesh.height,
+              gameHeight: mesh.height,
+              ...(settings.detail !== 'normal' && { detail: settings.detail }),
+              ...(settings.colour === 'own' && { colour: settings.colour }),
+            },
+          }
+          copies = [[chosenPictureFile(id), STEP_FILES.cutout.cutout!]]
         }
-        picture = { take: chosen.take, sha: chosen.sha, words: chosen.words }
-      }
-      let of: Pick<Entry, 'picture' | 'words' | 'gameWords' | 'from'> = { picture }
-      let source: string | undefined
-      if (stage === 'picture') {
-        const wordsProblems: Problem[] = []
-        const edits = await readMeshEdits(root, wordsProblems)
-        if (!edits) return refused(unread('The meshes edits could not be read.', wordsProblems))
+      } else {
         of = { words: meshWords(edits[id], mesh.text).text }
         const asked = like ?? change
         if (asked) {
           const board = await readBoard(root, id)
           if ('ok' in board) return board
           const take = board.pictures.find((t) => t.n === asked.take)
-          source = `${takeDir(id, stage, asked.take)}/${STEP_FILES.concept.concept}`
+          const source = `${takeDir(id, stage, asked.take)}/${STEP_FILES.concept.concept}`
+          copies = [[source, SOURCE]]
           if (!take || !existsSync(resolveInRoot(root, source))) return refused(ELSEWHERE)
           // A change keeps the picture, so it keeps the words the picture was made from.
           of = like
@@ -465,16 +582,15 @@ export function createMeshTakes({
         (n) => newEntry(stage, mesh, n, of),
       )
       if (!Array.isArray(reserved)) return reserved
-      if (stage === 'mesh' || source) {
+      if (copies.length) {
         try {
           for (const entry of reserved) {
             // Copied now, so choosing or dropping meanwhile does not change what it is made from.
-            const to = resolveInRoot(
-              root,
-              `${takeDir(id, stage, entry.n)}/${source ? SOURCE : STEP_FILES.cutout.cutout}`,
-            )
-            await mkdir(dirname(to), { recursive: true })
-            await copyFile(resolveInRoot(root, source ?? chosenPictureFile(id)), to)
+            for (const [from, name] of copies) {
+              const to = resolveInRoot(root, `${takeDir(id, stage, entry.n)}/${name}`)
+              await mkdir(dirname(to), { recursive: true })
+              await copyFile(resolveInRoot(root, from), to)
+            }
           }
         } catch (error) {
           // No job has begun: nothing may be left waiting for one, or on disk.
@@ -501,7 +617,7 @@ export function createMeshTakes({
       if (!(await ready(projectFile))) return refused(MISSING)
       if (underWay(projectFile, id, stage)) return refused(BEING_MADE)
       const from = engines[stage].entriesOf(projectFile, id).find((e) => e.n === n)?.from
-      if (from) {
+      if (from && from.how !== 'adjust') {
         const board = await readBoard(at.root, id)
         if ('ok' in board) return board
         if (!board.pictures.some((take) => take.n === from.take)) {
@@ -522,6 +638,13 @@ export function createMeshTakes({
       const at = await open(projectFile, id)
       if (!at?.ok) return at
       return saveMeshWords(at.root, id, at.mesh.text, change)
+    },
+
+    /** Saves how new shapes of a mesh are made. */
+    async settings(projectFile: string, id: string, settings: MeshSettings): Promise<MeshAnswer> {
+      const at = await open(projectFile, id)
+      if (!at?.ok) return at
+      return saveMeshSettings(at.root, id, at.mesh.height, settings)
     },
 
     /** Cancels takes waiting or being made; the takes already made stay. */
@@ -634,7 +757,7 @@ export function createMeshTakes({
 
       const take = board.meshes.find((t) => t.n === n)
       if (!take) return refused(GONE)
-      if (take.sha === undefined) return refused('This take does not match its picture.')
+      if (take.sha === undefined) return refused(REFUSED)
       const bytes = await bytesOf(STEP_FILES.clean.clean!, take.sha)
       if (!bytes) return refused('Its file is not on this computer.')
       // What the game says the mesh is now decides, not what it was when the take was made. A
@@ -689,6 +812,10 @@ export function createMeshTakes({
               gameWords: take.gameWords,
               kind: take.kind,
               height: take.height,
+              ...(take.gameHeight !== undefined && { gameHeight: take.gameHeight }),
+              ...(take.detail && { detail: take.detail }),
+              ...(take.colour && { colour: take.colour }),
+              ...(take.turn && { turn: take.turn }),
               models: take.models,
               sha,
               at: chosenAt,

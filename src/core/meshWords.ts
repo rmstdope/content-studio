@@ -1,16 +1,25 @@
 import { z } from 'zod'
+import type { MeshSettings } from './meshSettings'
 
-/** The words a person wrote for a mesh, in place of the game's. */
-const MeshEditSchema = z.object({
-  words: z.string().min(1),
-  /** The game's words when these were written, or when the person last kept them over new ones. */
-  gameWords: z.string().min(1),
-})
+/** What a person set for a mesh in place of the game's words and the usual settings. */
+const MeshEditSchema = z
+  .object({
+    words: z.string().min(1).optional(),
+    /** The game's words when these were written, or when the person last kept them over new ones. */
+    gameWords: z.string().min(1).optional(),
+    /** How tall new shapes are, in metres; absent: as tall as the game says. */
+    height: z.number().positive().optional(),
+    detail: z.enum(['low', 'high']).optional(),
+    colour: z.literal('own').optional(),
+  })
+  .refine((edit) => (edit.words === undefined) === (edit.gameWords === undefined), {
+    error: 'words and gameWords go together',
+  })
 
 /** `content-studio/meshes/edits.json`, by mesh id. */
 export const MeshEditsSchema = z.record(z.string(), MeshEditSchema)
 
-/** A mesh's edited words. */
+/** A mesh's edited words and settings. */
 export type MeshEdit = z.output<typeof MeshEditSchema>
 /** The meshes edits file. */
 export type MeshEdits = z.output<typeof MeshEditsSchema>
@@ -29,7 +38,7 @@ export interface MeshWords {
 
 /** The words of a mesh, from the person's edit (if any) and the game's. */
 export function meshWords(edit: MeshEdit | undefined, game: string): MeshWords {
-  if (!edit) return { text: game, game, mine: false }
+  if (!edit?.words) return { text: game, game, mine: false }
   return {
     text: edit.words,
     game,
@@ -38,9 +47,24 @@ export function meshWords(edit: MeshEdit | undefined, game: string): MeshWords {
   }
 }
 
+/** The entry with these words and settings, in the file's order; none when it would hold nothing. */
+function entryOf(
+  { words, gameWords }: Pick<MeshEdit, 'words' | 'gameWords'>,
+  { height, detail, colour }: Pick<MeshEdit, 'height' | 'detail' | 'colour'>,
+): MeshEdit | undefined {
+  const entry: MeshEdit = {
+    ...(words !== undefined && { words, gameWords }),
+    ...(height !== undefined && { height }),
+    ...(detail !== undefined && { detail }),
+    ...(colour !== undefined && { colour }),
+  }
+  return Object.keys(entry).length ? entry : undefined
+}
+
 /**
- * The edit after the person has written `typed`: none for an emptied box or the game's own words.
- * What the game said when the person first wrote stays until they answer a change (`keepWords`).
+ * The edit after the person has written `typed`: the game's words again for an emptied box or those
+ * words typed back. What the game said when the person first wrote stays until they answer a change
+ * (`keepWords`).
  */
 export function applyWords(
   edit: MeshEdit | undefined,
@@ -48,9 +72,26 @@ export function applyWords(
   game: string,
 ): MeshEdit | undefined {
   const words = typed.trim()
-  if (!words || words === game.trim()) return undefined
-  return { words, gameWords: edit?.gameWords ?? game }
+  const own = words && words !== game.trim()
+  return entryOf(own ? { words, gameWords: edit?.gameWords ?? game } : {}, edit ?? {})
 }
 
 /** The edit after "Keep mine": the game's new words are seen. */
-export const keepWords = (edit: MeshEdit, game: string): MeshEdit => ({ ...edit, gameWords: game })
+export const keepWords = (edit: MeshEdit, game: string): MeshEdit =>
+  edit.words === undefined ? edit : { ...edit, gameWords: game }
+
+/**
+ * The edit after the person has set how new shapes are made: only what is not as usual is kept,
+ * and the game's own height (`game`) is no height of theirs.
+ */
+export function applySettings(
+  edit: MeshEdit | undefined,
+  { height, detail, colour }: MeshSettings,
+  game: number,
+): MeshEdit | undefined {
+  return entryOf(edit ?? {}, {
+    ...(height !== null && height !== game && { height }),
+    ...(detail !== 'normal' && { detail }),
+    ...(colour !== 'picture' && { colour }),
+  })
+}

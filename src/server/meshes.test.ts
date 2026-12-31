@@ -88,6 +88,15 @@ describe('server, the meshes', () => {
     ).toBe(400)
   })
 
+  it('saves how new shapes are made from its own page only', async () => {
+    const settings = { height: 0.8, detail: 'high', colour: 'own' }
+    const path = '/api/meshes/oak-chest/settings'
+    expect((await post(path, settings, 'https://evil.example')).status).toBe(403)
+    expect((await post(path, { height: 0 })).status).toBe(400)
+    expect((await post(path, settings)).status).toBe(200)
+    expect((await settled()).settings).toEqual(settings as never)
+  })
+
   it('asks the game for its list again and says what changed', async () => {
     const response = await post('/api/meshes/refresh')
     expect(await response.json()).toMatchObject({

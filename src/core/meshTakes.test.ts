@@ -112,3 +112,16 @@ describe('a request for takes made from a take', () => {
     }
   })
 })
+
+describe('a request to adjust a take', () => {
+  const adjust = { take: 3, height: 0.8, detail: 'high', colour: 'own', facing: 'left' }
+
+  it('asks one mesh take of one take, with all four settings', () => {
+    const ask = (body: object) => MakeMeshTakesBody.safeParse(body).success
+    expect(ask({ stage: 'mesh', count: 1, adjust })).toBe(true)
+    expect(ask({ stage: 'mesh', count: 2, adjust })).toBe(false)
+    expect(ask({ stage: 'picture', count: 1, adjust })).toBe(false)
+    expect(ask({ stage: 'mesh', count: 1, adjust: { ...adjust, height: 0 } })).toBe(false)
+    expect(ask({ stage: 'mesh', count: 1, adjust: { ...adjust, facing: 'up' } })).toBe(false)
+  })
+})

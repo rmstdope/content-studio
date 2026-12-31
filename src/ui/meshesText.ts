@@ -9,7 +9,10 @@ import {
   type MeshPageView,
   type MeshStatus,
   type MeshTakeStage,
+  type MeshTakeView,
+  meshHeight,
 } from '../core/meshTakes'
+import type { MeshColour, MeshDetail, MeshFacing } from '../core/meshSettings'
 
 /** The kinds as the pages name them. */
 export const KIND_LABEL = { prop: 'Prop', humanoid: 'Humanoid', creature: 'Creature' } as const
@@ -151,6 +154,7 @@ export const madeFromLine = (words: string) => `Made from "${words}"`
 
 /** Under a picture: where the take came from. */
 export function fromLine(from: MeshFrom): string {
+  if (from.how === 'adjust') return `From take ${from.take}`
   return from.how === 'like'
     ? `Like take ${from.take} · ${CLOSENESS_LABEL[from.closeness]}`
     : `Take ${from.take} with "${from.instruction}"`
@@ -163,3 +167,73 @@ export const fromShort = (from: MeshFrom) =>
 /** The words after "Making take 5" for a take made from another: ", like take 3" or " from take 3". */
 export const makingFrom = (from: MeshFrom) =>
   from.how === 'like' ? `, like take ${from.take}` : ` from take ${from.take}`
+
+/** The levels of detail as their buttons name them. */
+export const DETAIL_LABEL: Record<MeshDetail, string> = {
+  low: 'Low',
+  normal: 'Normal',
+  high: 'High',
+}
+
+/** What each level of detail means. */
+export const DETAIL_LINE: Record<MeshDetail, string> = {
+  low: 'Simpler edges, and lighter for the game.',
+  normal: 'The usual amount.',
+  high: 'Rounder edges and finer parts, and heavier for the game.',
+}
+
+/** The colourings as their buttons name them. */
+export const COLOUR_LABEL: Record<MeshColour, string> = {
+  picture: 'As the picture',
+  own: 'Its own',
+}
+
+/** What each colouring means. */
+export const COLOUR_LINE: Record<MeshColour, string> = {
+  picture: 'Matched to the picture it is made from.',
+  own: 'Left as the mesh was first painted, often darker.',
+}
+
+/** Where a front points, as each arrow is named. */
+export const FACING_LABEL: Record<MeshFacing, string> = {
+  towards: 'Towards you',
+  left: 'To your left',
+  away: 'Away from you',
+  right: 'To your right',
+}
+
+/** What the arrow picked will do. */
+export const FACING_LINE: Record<MeshFacing, string> = {
+  towards: 'Its front is towards you: nothing is turned.',
+  left: 'Its front points to your left. It will be turned to face you.',
+  away: 'Its front points away from you. It will be turned to face you.',
+  right: 'Its front points to your right. It will be turned to face you.',
+}
+
+/**
+ * The line under a mesh take's views: what it came from and what is not as usual, against the
+ * height the game asks for now; null when there is nothing to say.
+ */
+export function takeFacts({ from, made }: MeshTakeView, gameHeight: number): string | null {
+  if (!made) return null
+  const said = [
+    from && fromLine(from),
+    made.turned && 'Turned',
+    made.height !== gameHeight &&
+      `${meshHeight(made.height)} tall, the game says ${meshHeight(gameHeight)}`,
+    made.detail !== 'normal' && `${DETAIL_LABEL[made.detail]} detail`,
+    made.colour === 'own' && 'Its own colours',
+  ].filter(Boolean)
+  return said.length ? said.join(' · ') : null
+}
+
+/** The estimate under Make for new shapes; `more` when there are takes already. */
+export function shapesEstimate(secondsPerTake: number, count: number, more: boolean): string {
+  const time = makeEstimate('mesh', secondsPerTake, count)
+  if (!more) return time
+  return `${time}, with ${count === 1 ? 'a new shape' : 'new shapes'}`
+}
+
+/** The estimate under Make for an adjusted take. */
+export const adjustEstimate = (seconds: number) =>
+  `about ${meshTimeText(seconds)}. The shape stays the same.`

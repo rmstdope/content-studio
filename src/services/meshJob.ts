@@ -3,6 +3,7 @@ import { copyFile, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { errorText } from '../core/failure'
 import type { MeshEntry } from '../core/meshes'
+import type { MeshColour, MeshDetail } from '../core/meshSettings'
 import { freeGpu, GPU, gpuQueue } from './gpu'
 import { WORKERS_DIR } from './lineWorker'
 import type { Serial } from './serial'
@@ -86,7 +87,15 @@ export type MeshRequest = {
       draw?: (signal?: AbortSignal) => Promise<void>
     }
   /** `picture` is the chosen picture's cut-out. */
-  | { stage: 'mesh'; picture: string; seed: number }
+  | {
+      stage: 'mesh'
+      picture: string
+      seed: number
+      detail?: MeshDetail
+      colour?: MeshColour
+      /** The degrees to turn the generated mesh about its up axis. */
+      turn?: number
+    }
   /** `mesh` is the chosen mesh's cleaned GLB. A skeleton has no seed. */
   | { stage: 'poses'; mesh: string }
 )
@@ -155,6 +164,11 @@ export function pythonStepRunner({
       height: request.height,
       folder: request.folder,
       only: step,
+      ...(request.stage === 'mesh' && {
+        detail: request.detail ?? 'normal',
+        colour: request.colour ?? 'picture',
+        turn: request.turn ?? 0,
+      }),
       ...(request.stage === 'picture' &&
         request.start && {
           'start-from': request.start.file,
