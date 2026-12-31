@@ -41,8 +41,15 @@ async function settled(takes: MeshTakes, file: string, id = 'oak-chest'): Promis
   }
 }
 
+/** Seeds that count up, so no two takes draw the same stand-in picture, as two random ones may. */
+let seeds = 0
 const service = (jobs: MeshJobs = createFakeMeshJobs(), ready = true) =>
-  createMeshTakes({ jobs, painter: createFakeImages(0), ready: async () => ready })
+  createMeshTakes({
+    jobs,
+    painter: createFakeImages(0),
+    ready: async () => ready,
+    seed: () => ++seeds,
+  })
 
 const json = (root: string, path: string) =>
   JSON.parse(readFileSync(join(root, path), 'utf8')) as Record<string, never>
