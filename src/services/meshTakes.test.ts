@@ -1232,7 +1232,7 @@ describe('a humanoid’s poses', () => {
   it('come by themselves when its mesh is chosen, and put nothing in the game', async () => {
     const { root, file, takes } = await chosenGuard()
     expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_3.png')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_4.png')
     expect(existsSync(join(root, GAME))).toBe(false)
   })
 
@@ -1452,7 +1452,7 @@ describe('takes drawn in the light of before', () => {
   const NAMES = [
     ['sheet_clean_2.png', 'sheet_clean.png'],
     ['sheet_mesh_2.png', 'sheet_mesh.png'],
-    ['sheet_poses_3.png', 'sheet_poses_2.png'],
+    ['sheet_poses_4.png', 'sheet_poses_2.png'],
   ] as const
 
   /** Names a take's sheets as they were before the daylight. */
@@ -1622,6 +1622,6 @@ describe('takes drawn in the light of before', () => {
     const view = await over(takes, file, 'guard')
     expect(drawn).toEqual(['views 1 clean.glb', 'poses 1 rigged.glb'])
     expect(view.mesh.takes[0]).not.toHaveProperty('oldPoses')
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_3.png')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_4.png')
   })
 })
