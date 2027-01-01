@@ -71,17 +71,18 @@ function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTab }) {
     view.mesh.making !== null ||
     view.mesh.failed.length > 0
   // Takes with views in the light of before are drawn again when their mesh is opened, once: the
-  // chosen ones first. Opening it again tries those that could not be.
+  // chosen ones first. Opening it again tries those that could not be. The first data may be a
+  // copy kept from before, so it is asked for when such a take first shows.
   const redraw = useMeshAction(view.id)
   const askedFor = useRef<string | null>(null)
+  const anyOld = view.mesh.takes.some((take) => take.old || take.oldPoses)
   useEffect(() => {
-    if (askedFor.current === view.id) return
+    if (!anyOld || askedFor.current === view.id) return
     askedFor.current = view.id
-    if (!view.mesh.takes.some((take) => take.old || take.oldPoses)) return
     const chosenOnes = chosen.ok ? [chosen.mesh?.n, chosen.mesh?.behind?.n] : []
     const first = chosenOnes.filter((n) => n !== undefined)
     redraw.mutate({ do: 'redraw', first, retry: true })
-  }, [view.id])
+  }, [view.id, anyOld])
 
   const [opened] = useState<MeshTakeStage>(() => (meshOpen ? 'mesh' : 'picture'))
   const asked = tab ?? opened

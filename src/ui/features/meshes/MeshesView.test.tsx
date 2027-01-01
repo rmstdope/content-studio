@@ -1921,6 +1921,18 @@ describe('takes drawn in the light of before', () => {
     expect(asked(view)).toEqual([{ first: [2], retry: true }])
   })
 
+  it('are asked for when they show only after the page opened, as from a kept copy', async () => {
+    let reads = 0
+    const view = render(onMesh('mesh'), {
+      '/api/meshes/oak-chest': () => page({ mesh: takes(reads++ ? [1] : []) }),
+    })
+    await view.settle()
+    expect(asked(view)).toEqual([])
+    await view.press('Choose C')
+    await view.settle()
+    expect(asked(view)).toEqual([{ first: [], retry: true }])
+  })
+
   it('are not asked for when every take is drawn', async () => {
     const view = shown(page({ mesh: takes([]) }))
     await view.settle()
