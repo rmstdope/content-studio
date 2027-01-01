@@ -3346,7 +3346,11 @@ a take chosen in the one before.
   pieces the projection cuts are unfolded, and a piece that still lies on another part's texture
   (a hip under a hand, which then took the hand's colour) is cut loose and unfolded again, up to
   four times; its last line counts the faces still found sharing (the search is coarse, so
-  0 means none found). A humanoid's cleaned mesh is then painted with its picture, in the same
+  0 means none found). No mesh is painted with its picture as things are (`PAINTED` in
+  `make_mesh.py` names no kind). A humanoid's was, and the painting is kept for when a picture
+  of each side can be had: painted from the one picture, the mesh had a sharp front against
+  plain sides and a plain back, which from any other side looked worse than no painting. A kind
+  named there has its cleaned mesh painted in the same
   step (`paint_from_picture.py`): colour carries over only the picture's colours, so what the
   picture draws (a seam, a pocket, a face) is laid on the side of the mesh the picture shows,
   fading into the colours that were there towards the rim of what is shown. The mesh is lined up
@@ -3360,7 +3364,7 @@ a take chosen in the one before.
   other sides keep their colours, and so does a mesh that does not line up: the program prints
   that and it is no failure, though the studio shows nothing of it. Blender not finishing is
   still said as such: the painting is not run on a mesh that was never written.
-  A prop and a creature are not painted (`PAINTED` in `make_mesh.py`): a prop's picture shows it
+  A prop was never painted: its picture shows it
   from above and with depth, and a hoop came out broken where the painting ended. A mesh made
   with its own colours is not painted either. The picture's light and shadow are painted with
   it. A prop takes
