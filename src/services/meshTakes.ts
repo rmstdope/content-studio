@@ -285,6 +285,10 @@ export function createMeshTakes({
     const bytes = await bytesAt(riggedFile(of.folder))
     const board = await readBoard(root, mesh.id)
     if ('ok' in board) return board
+    const kept = await noteChosen(projectFile, { root, meshes, mesh }, mesh.id, board)
+    if (kept) return kept
+    const noted = await noteSeen(projectFile, root, mesh.id, 'mesh', take.n)
+    if (noted && 'ok' in noted) return noted
     const picture = await pictureChoice(root, mesh.id, board, take.picture)
     const written = await writeMeshRecords({
       root,
@@ -610,6 +614,56 @@ export function createMeshTakes({
     }
   }
 
+  /** Notes on the board that a take has been looked at; choosing it counts. */
+  const noteSeen = (
+    projectFile: string,
+    root: string,
+    id: string,
+    stage: MeshTakeStage,
+    n: number,
+  ) =>
+    engines[stage].changeBoard(projectFile, id, access(root, id, stage), ({ board }) => {
+      const takes = stage === 'picture' ? board.pictures : board.meshes
+      const take = takes.find((t) => t.n === n)
+      if (take) take.seen = true
+    })
+
+  /** A stage with its chosen takes no longer new, whether or not the board noted them. */
+  const chosenSeen = (stage: MeshStageView, chosen: number[]): MeshStageView => ({
+    ...stage,
+    takes: stage.takes.map((take) => (chosen.includes(take.n) ? { ...take, seen: true } : take)),
+  })
+
+  /** The numbers of the chosen takes that are this computer's, by stage. */
+  const chosenHere = (
+    standing: ReturnType<typeof chosenState> | undefined,
+  ): Record<MeshTakeStage, number[]> => ({
+    picture: standing?.picture?.here ? [standing.picture.n] : [],
+    mesh: [standing?.mesh, standing?.mesh?.behind].flatMap((take) => (take?.here ? [take.n] : [])),
+  })
+
+  /**
+   * Notes the takes chosen now as looked at, before the choice changes: one chosen by an earlier
+   * version of the studio was never noted, and would turn new.
+   */
+  const noteChosen = async (
+    projectFile: string,
+    { root, meshes, mesh }: { root: string; meshes: MeshesConfig; mesh: MeshEntry },
+    id: string,
+    board: MeshBoard,
+  ) => {
+    const lock = await lockOf(root, meshes, [])
+    if (!lock) return null
+    const chosen = chosenHere(chosenState(root, meshes, mesh, board, lock[id]))
+    for (const stage of ['picture', 'mesh'] as const) {
+      for (const n of chosen[stage]) {
+        const noted = await noteSeen(projectFile, root, id, stage, n)
+        if (noted && 'ok' in noted) return noted
+      }
+    }
+    return null
+  }
+
   async function view(
     projectFile: string,
     id: string,
@@ -654,8 +708,8 @@ export function createMeshTakes({
       settings: meshSettings(edits?.[id]),
       secondsPerAdjust: takeSecondsLeft('mesh', figure, new Set(SHAPE_STEPS), null, 0),
       ...(!edits && { wordsProblems }),
-      picture,
-      mesh: model,
+      picture: chosenSeen(picture, chosenHere(standing ?? undefined).picture),
+      mesh: chosenSeen(model, chosenHere(standing ?? undefined).mesh),
       ...(poses && { poses }),
       chosen: standing ? { ok: true, ...standing } : { ok: false, problems },
       // Not asked while takes are being made, which is when the page asks again each second: the
@@ -863,16 +917,7 @@ export function createMeshTakes({
     ): Promise<MeshAnswer> {
       const at = await open(projectFile, id)
       if (!at?.ok) return at
-      const changed = await engines[stage].changeBoard(
-        projectFile,
-        id,
-        access(at.root, id, stage),
-        ({ board }) => {
-          const takes = stage === 'picture' ? board.pictures : board.meshes
-          const take = takes.find((t) => t.n === n)
-          if (take) take.seen = true
-        },
-      )
+      const changed = await noteSeen(projectFile, at.root, id, stage, n)
       return changed && 'ok' in changed ? changed : { ok: true }
     },
 
@@ -887,6 +932,8 @@ export function createMeshTakes({
       const { root, meshes, mesh } = at
       const board = await readBoard(root, id)
       if ('ok' in board) return board
+      const kept = await noteChosen(projectFile, at, id, board)
+      if (kept) return kept
       const bytesOf = async (name: string, sha: string | undefined) => {
         const file = resolveInRoot(root, `${takeDir(id, stage, n)}/${name}`)
         if (!existsSync(file)) return null
@@ -898,6 +945,8 @@ export function createMeshTakes({
         const take = board.pictures.find((t) => t.n === n)
         const picture = take && (await pictureChoice(root, id, board, { take: n, sha: take.sha }))
         if (!picture) return refused(GONE)
+        const noted = await noteSeen(projectFile, root, id, stage, n)
+        if (noted && 'ok' in noted) return noted
         return writeMeshRecords({
           root,
           projectFile,
@@ -916,6 +965,8 @@ export function createMeshTakes({
       if (take.sha === undefined) return refused(REFUSED)
       const bytes = await bytesOf(STEP_FILES.clean.clean!, take.sha)
       if (!bytes) return refused('Its file is not on this computer.')
+      const noted = await noteSeen(projectFile, root, id, stage, n)
+      if (noted && 'ok' in noted) return noted
       // The record names the picture the mesh in the game was made from, so choosing the mesh
       // chooses it too.
       const picture = await pictureChoice(root, id, board, take.picture)
@@ -1023,6 +1074,10 @@ export function createMeshTakes({
       if (!lock) return refused(unread('The meshes lock could not be read.', problems))
       const entry = lock[id]
       if (!entry?.mesh) return { ok: true }
+      const board = await readBoard(root, id)
+      if ('ok' in board) return board
+      const kept = await noteChosen(projectFile, at, id, board)
+      if (kept) return kept
       const changed = await engines.mesh.changeBoard(
         projectFile,
         id,
@@ -1069,6 +1124,8 @@ export function createMeshTakes({
       const entry = lock[id]
       const board = await readBoard(root, id)
       if ('ok' in board) return board
+      const kept = await noteChosen(projectFile, at, id, board)
+      if (kept) return kept
       // A humanoid's waiting choice is only on the board; what is in the game stays.
       const waiting = waitingChoice(mesh, board, entry) !== undefined
       if (stage === 'mesh' && (waiting || !entry?.mesh)) {

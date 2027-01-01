@@ -3175,8 +3175,9 @@ not chosen, none yet (`meshStatus` in `core/meshTakes.ts`). What is being made i
 Picture and Mesh tabs, the same pane for both: the chosen take, the one looked at beside or under
 it, every take in a row, and Make. It polls while takes are being made. A mesh take's four views
 are one picture, the sheet Blender renders, cut into quarters in the browser. Looking at a take not
-seen before is told to the server, which keeps the "new" mark across a reload. Which take is looked
-at and the count menu are not kept.
+seen before, beside the chosen one or in full screen, is told to the server, which keeps the "new"
+mark across a reload. Choosing a take, on the page or through MCP, counts as looking at it, and a
+chosen take is never shown as new. Which take is looked at and the count menu are not kept.
 
 `services/meshTakes.ts` owns the takes: a board per mesh in
 `content-studio/cache/mesh-boards/<id>.json` and a folder per take in

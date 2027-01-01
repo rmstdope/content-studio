@@ -34,6 +34,7 @@ export function TurnScreen({
   from,
   inGame,
   refused,
+  onLook,
   onClose,
 }: {
   id: string
@@ -44,6 +45,8 @@ export function TurnScreen({
   inGame: number | null
   /** The takes that do not match their pictures. */
   refused: number[]
+  /** Called for each take the screen shows. */
+  onLook: (n: number) => void
   onClose: (last: number) => void
 }) {
   const kit = useContext(TurnKitContext)
@@ -80,6 +83,7 @@ export function TurnScreen({
   canTurn.current = ready
 
   useEffect(() => box.current?.focus(), [])
+  useEffect(() => onLook(n), [n])
   // A button that has gone (Try again) must not leave the keys with no one to hear them.
   useEffect(() => {
     if (!box.current?.contains(document.activeElement)) box.current?.focus()
