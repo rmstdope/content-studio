@@ -17,6 +17,7 @@ import {
   type MeshFrom,
   type MeshPageView,
   type PosesState,
+  type RedrawMeshTakes,
   type MeshStageView,
   type MeshTake,
   type MeshTakeMade,
@@ -42,7 +43,8 @@ import {
   readMeshBoard as readBoard,
   waitingChoice,
 } from './meshBoards'
-import { createMeshPoses, posesSheet, riggedFile, type PosedTake } from './meshPoses'
+import { createMeshPoses, riggedFile, type PosedTake } from './meshPoses'
+import { createMeshRedraw, isOld, posesViews, viewsSheet } from './meshRedraw'
 import { readMeshList, readMeshRecords, writeMeshRecords } from './meshRecords'
 import type { CommitResult } from './musicClips'
 import { createSerial } from './serial'
@@ -146,6 +148,7 @@ export function createMeshTakes({
 }) {
   const boards = createSerial()
   const posing = createMeshPoses(jobs)
+  const redrawing = createMeshRedraw(jobs)
   const engines = {
     picture: createTakeEngine<Entry, StageBoard>({
       slot: 'contentStudioMeshPictures',
@@ -560,6 +563,7 @@ export function createMeshTakes({
     figure: (step: string) => number,
     words: string,
     made: (take: MeshTake) => MeshTakeMade,
+    old: (n: number) => { old?: true; oldPoses?: true },
   ): MeshStageView {
     const takes: (PictureTake | MeshTake)[] = stage === 'picture' ? board.pictures : board.meshes
     const { pending, failed } = engines[stage].split(entries, takes)
@@ -579,7 +583,7 @@ export function createMeshTakes({
         ...('refused' in take && take.refused !== undefined && { refused: take.refused }),
         ...(stage === 'picture' && take.words !== words && { words: take.words }),
         ...('from' in take && take.from && { from: take.from }),
-        ...('picture' in take && { made: made(take) }),
+        ...('picture' in take && { made: made(take), ...old(take.n) }),
       })),
       making: pending.length
         ? {
@@ -631,8 +635,16 @@ export function createMeshTakes({
     const figures = await takeFigures(projectFile)
     const figure = (step: string) => figures[`mesh-${step}` as TimeKey].seconds
     const made = (take: MeshTake) => madeView(root, id, take)
-    const picture = stageView('picture', board, read.entries, figure, words.text, made)
-    const model = stageView('mesh', board, read.also, figure, words.text, made)
+    const old = (n: number) => {
+      const { folder } = posed(projectFile, root, id, n)
+      return {
+        ...(viewsSheet(folder)?.old && { old: true as const }),
+        ...(posesViews(folder)?.old && { oldPoses: true as const }),
+      }
+    }
+    const picture = stageView('picture', board, read.entries, figure, words.text, made, old)
+    const model = stageView('mesh', board, read.also, figure, words.text, made, old)
+    const redraw = redrawing.stateOf(projectFile, id)
     const standing = lock && chosenState(root, meshes, mesh, board, lock[id])
     const lockWords = lock?.[id]?.picture?.words
     if (standing?.picture && lockWords !== words.text) standing.picture.words = lockWords
@@ -657,6 +669,7 @@ export function createMeshTakes({
       picture,
       mesh: model,
       ...(poses && { poses }),
+      ...(redraw && { redraw }),
       chosen: standing ? { ok: true, ...standing } : { ok: false, problems },
       // Not asked while takes are being made, which is when the page asks again each second: the
       // answer starts programs.
@@ -788,6 +801,32 @@ export function createMeshTakes({
       return { ok: true }
     },
 
+    /**
+     * Draws again the takes of a mesh whose views are in the light of before: those asked for
+     * first, then the chosen one and the one in the game, then the newest.
+     */
+    async redraw(
+      projectFile: string,
+      id: string,
+      { first, retry }: RedrawMeshTakes,
+    ): Promise<MeshAnswer> {
+      const at = await open(projectFile, id)
+      if (!at?.ok) return at
+      const { root, meshes } = at
+      const board = await readBoard(root, id)
+      if ('ok' in board) return board
+      const lock = await lockOf(root, meshes, [])
+      const inGame = board.meshes.find((take) => isInGame(take, lock?.[id]))
+      const newest = board.meshes.map((take) => take.n).reverse()
+      const order = [...first, board.chosenMesh, inGame?.n, ...newest]
+      const takes = [...new Set(order)]
+        .filter((n) => n !== undefined && newest.includes(n))
+        .map((n) => ({ ...posed(projectFile, root, id, n!), root }))
+        .filter((take) => isOld(take.folder))
+      redrawing.add(takes, retry)
+      return { ok: true }
+    },
+
     /** Saves the person's words for a mesh, or keeps them over the game's new ones. */
     async words(projectFile: string, id: string, change: WordsChange): Promise<MeshAnswer> {
       const at = await open(projectFile, id)
@@ -850,7 +889,10 @@ export function createMeshTakes({
       if (changed && 'ok' in changed) return changed
       if (kept) return refused('A chosen take cannot be dropped.')
       engines[stage].discard(projectFile, id, n)
-      if (stage === 'mesh') posing.discard(posed(projectFile, root, id, n))
+      if (stage === 'mesh') {
+        posing.discard(posed(projectFile, root, id, n))
+        redrawing.discard(posed(projectFile, root, id, n))
+      }
       await rm(resolveInRoot(root, takeDir(id, stage, n)), { recursive: true, force: true })
       return { ok: true }
     },
@@ -1050,8 +1092,7 @@ export function createMeshTakes({
     async posesFile(projectFile: string, id: string, n: number): Promise<string | null> {
       const at = await open(projectFile, id)
       if (!at?.ok) return null
-      const file = posesSheet(posed(projectFile, at.root, id, n).folder)
-      return existsSync(file) ? file : null
+      return posesViews(posed(projectFile, at.root, id, n).folder)?.file ?? null
     },
 
     /** Takes a chosen take back; the take is kept. */
@@ -1118,11 +1159,9 @@ export function createMeshTakes({
       const at = await open(projectFile, id)
       if (!at?.ok) return null
       const folder = resolveInRoot(at.root, takeDir(id, stage, n))
-      const names =
-        stage === 'picture'
-          ? [STEP_FILES.cutout.cutout!]
-          : [STEP_FILES.views.views!, STEP_FILES.views.meshViews!]
-      return names.map((name) => join(folder, name)).find((file) => existsSync(file)) ?? null
+      if (stage === 'mesh') return viewsSheet(folder)?.file ?? null
+      const cutout = join(folder, STEP_FILES.cutout.cutout!)
+      return existsSync(cutout) ? cutout : null
     },
 
     /**
@@ -1133,9 +1172,8 @@ export function createMeshTakes({
       const at = await open(projectFile, id)
       if (!at?.ok) return null
       const folder = resolveInRoot(at.root, takeDir(id, 'mesh', n))
-      const clean = existsSync(join(folder, STEP_FILES.views.views!))
-      const file = join(folder, clean ? STEP_FILES.clean.clean! : STEP_FILES.mesh.mesh!)
-      return existsSync(file) ? file : null
+      const model = viewsSheet(folder)?.model ?? join(folder, STEP_FILES.mesh.mesh!)
+      return existsSync(model) ? model : null
     },
 
     /** The chosen picture's file; null when there is none. */

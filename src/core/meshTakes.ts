@@ -231,6 +231,18 @@ export const MeshStageBody = z.object({ stage: z.enum(MESH_STAGES) }).strict()
 /** The body that names a mesh take whose poses are meant: make, cancel, choose. */
 export const MeshPosesBody = z.object({ n: count }).strict()
 
+/** The body that asks for the takes with old views to be drawn again. */
+export const MeshRedrawBody = z
+  .object({ first: z.array(count).max(100), retry: z.boolean() })
+  .strict()
+  .meta({
+    description:
+      'first: the take numbers to draw before the others; retry: try again those that could not be drawn',
+  })
+
+/** What a request to draw takes again asks. */
+export type RedrawMeshTakes = z.output<typeof MeshRedrawBody>
+
 /** The body that takes a humanoid's mesh out of the game again. */
 export const MeshPosesUnchooseBody = z.object({}).strict()
 
@@ -453,6 +465,10 @@ export interface MeshTakeView {
   refused?: string
   /** For a mesh take: how it was made. */
   made?: MeshTakeMade
+  /** Its views were drawn in the light of before. */
+  old?: true
+  /** So were its poses. */
+  oldPoses?: true
 }
 
 /** How a mesh take was made. */
@@ -526,6 +542,8 @@ export interface MeshPageView {
   mesh: MeshStageView
   /** For a humanoid: the poses of the chosen take and of the one in the game, by take number. */
   poses?: Record<number, PosesState>
+  /** Takes being drawn again in the light of now, and those that could not be. */
+  redraw?: { drawing: boolean; failed: number[] }
   /** What is chosen; when it cannot be read, why. */
   chosen:
     | { ok: true; picture: ChosenPictureState | null; mesh: ChosenMeshState | null }

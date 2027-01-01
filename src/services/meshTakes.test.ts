@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { meshInGame } from '../core/meshes'
@@ -1290,5 +1290,185 @@ describe('a humanoid’s poses', () => {
     await settled(takes, file, 'guard')
     expect(await takes.choosePoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
     expect(await chosenOf(takes, file)).toMatchObject({ inGame: true, skeleton: true })
+  })
+})
+
+describe('takes drawn in the light of before', () => {
+  const work = (root: string, id: string, n: number, name: string) =>
+    join(root, `content-studio/cache/mesh-takes/${id}/mesh-${n}/work/${name}`)
+  const NAMES = [
+    ['sheet_clean_2.png', 'sheet_clean.png'],
+    ['sheet_mesh_2.png', 'sheet_mesh.png'],
+    ['sheet_poses_3.png', 'sheet_poses_2.png'],
+  ] as const
+
+  /** Names a take's sheets as they were before the daylight. */
+  function asOld(root: string, n: number, id = 'oak-chest') {
+    for (const [now, before] of NAMES) {
+      const file = work(root, id, n, now)
+      if (existsSync(file)) renameSync(file, work(root, id, n, before))
+    }
+  }
+
+  /**
+   * Stand-in jobs that note each drawing, and hold it until `next` is called when `held`, or fail
+   * it while its take is in `failing`.
+   */
+  function drawing({ held = false } = {}) {
+    const drawn: string[] = []
+    const failing = new Set<number>()
+    const waiting: (() => void)[] = []
+    const fake = createFakeMeshJobs()
+    const jobs: MeshJobs = {
+      run: fake.run,
+      async draw(kind, source, target, signal) {
+        const n = Number(/mesh-(\d+)/.exec(source)![1])
+        drawn.push(`${kind} ${n} ${basename(source)}`)
+        if (held) await new Promise<void>((resolve) => void waiting.push(resolve))
+        if (failing.has(n)) return { ok: false, reason: 'It broke.' }
+        return fake.draw(kind, source, target, signal)
+      },
+    }
+    const next = async () => {
+      while (!waiting.length) await Bun.sleep(2)
+      waiting.shift()!()
+    }
+    return { jobs, drawn, failing, next }
+  }
+
+  /** A chest with `count` mesh takes, all as they were before. */
+  async function oldTakes(jobs: MeshJobs, count = 3) {
+    const { file, root } = repo()
+    const takes = service(jobs)
+    await withPicture(takes, file)
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count })
+    await settled(takes, file)
+    for (let n = 1; n <= count; n++) asOld(root, n)
+    return { file, root, takes }
+  }
+
+  async function over(takes: MeshTakes, file: string, id = 'oak-chest') {
+    for (;;) {
+      const view = await settled(takes, file, id)
+      if (!view.redraw?.drawing) return view
+      await Bun.sleep(2)
+    }
+  }
+
+  const old = (view: MeshPageView) => view.mesh.takes.filter((t) => t.old).map((t) => t.n)
+  const ask = { first: [], retry: true }
+
+  it('are shown as they are until asked to be drawn again', async () => {
+    const { jobs, drawn } = drawing()
+    const { file, takes } = await oldTakes(jobs, 1)
+    const view = await settled(takes, file)
+    expect(old(view)).toEqual([1])
+    expect(view.redraw).toBeUndefined()
+    expect(await takes.takeFile(file, 'oak-chest', 'mesh', 1)).toEndWith('sheet_clean.png')
+    expect(await takes.modelFile(file, 'oak-chest', 1)).toEndWith('clean.glb')
+    expect(drawn).toEqual([])
+  })
+
+  it('are drawn once each, the chosen first and then the newest', async () => {
+    const { jobs, drawn, next } = drawing({ held: true })
+    const { file, takes } = await oldTakes(jobs)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 2 })
+    expect(await takes.redraw(file, 'oak-chest', ask)).toEqual({ ok: true })
+    expect((await settled(takes, file)).redraw).toEqual({ drawing: true, failed: [] })
+    await next()
+    await next()
+    await next()
+    const view = await over(takes, file)
+    expect(drawn).toEqual(['views 2 clean.glb', 'views 3 clean.glb', 'views 1 clean.glb'])
+    expect(old(view)).toEqual([])
+    expect(view.redraw).toBeUndefined()
+    expect(await takes.takeFile(file, 'oak-chest', 'mesh', 1)).toEndWith('sheet_clean_2.png')
+    await takes.redraw(file, 'oak-chest', ask)
+    expect((await over(takes, file)).redraw).toBeUndefined()
+    expect(drawn).toHaveLength(3)
+  })
+
+  it('put the take looked at before the ones still waiting', async () => {
+    const { jobs, drawn, next } = drawing({ held: true })
+    const { file, takes } = await oldTakes(jobs)
+    await takes.redraw(file, 'oak-chest', ask)
+    while (!drawn.length) await Bun.sleep(2)
+    await takes.redraw(file, 'oak-chest', { first: [1], retry: false })
+    await next()
+    await next()
+    await next()
+    await over(takes, file)
+    expect(drawn.map((d) => d.split(' ')[1])).toEqual(['3', '1', '2'])
+  })
+
+  it('keep their old views when they cannot be drawn, until asked to try again', async () => {
+    const { jobs, drawn, failing } = drawing()
+    const { file, takes } = await oldTakes(jobs, 2)
+    failing.add(1)
+    await takes.redraw(file, 'oak-chest', ask)
+    const view = await over(takes, file)
+    expect(view.redraw).toEqual({ drawing: false, failed: [1] })
+    expect(old(view)).toEqual([1])
+    await takes.redraw(file, 'oak-chest', { first: [1], retry: false })
+    await over(takes, file)
+    expect(drawn).toHaveLength(2)
+    failing.clear()
+    await takes.redraw(file, 'oak-chest', ask)
+    expect((await over(takes, file)).redraw).toBeUndefined()
+    expect(drawn).toHaveLength(3)
+  })
+
+  it('leave nothing behind when dropped while being drawn', async () => {
+    const { jobs, drawn, next } = drawing({ held: true })
+    const { file, root, takes } = await oldTakes(jobs, 1)
+    await takes.redraw(file, 'oak-chest', ask)
+    while (!drawn.length) await Bun.sleep(2)
+    await takes.drop(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    await next()
+    expect((await over(takes, file)).redraw).toBeUndefined()
+    await Bun.sleep(20)
+    expect(existsSync(join(root, 'content-studio/cache/mesh-takes/oak-chest/mesh-1'))).toBe(false)
+  })
+
+  it('of a refused mesh are drawn from the uncoloured one', async () => {
+    const { jobs, drawn } = drawing()
+    const refusing = createFakeMeshJobs({ refuse: 'It does not line up.' })
+    const { file, takes } = await oldTakes({ run: refusing.run, draw: jobs.draw }, 1)
+    await takes.redraw(file, 'oak-chest', ask)
+    await over(takes, file)
+    expect(drawn).toEqual(['views 1 mesh.glb'])
+  })
+
+  it('are not drawn when they are not on this computer', async () => {
+    const { jobs, drawn } = drawing()
+    const { file, root, takes } = await oldTakes(jobs, 1)
+    rmSync(join(root, 'content-studio/cache/mesh-takes'), { recursive: true })
+    await takes.redraw(file, 'oak-chest', ask)
+    const view = await over(takes, file)
+    expect(view.redraw).toBeUndefined()
+    expect(old(view)).toEqual([])
+    expect(drawn).toEqual([])
+  })
+
+  it('draw a humanoid’s poses too, which can be chosen meanwhile', async () => {
+    const { jobs, drawn } = drawing()
+    const { file, root } = repo()
+    const takes = service(jobs)
+    await withPicture(takes, file, 'guard')
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 1 })
+    while ((await settled(takes, file, 'guard')).poses?.[1]?.state !== 'made') await Bun.sleep(2)
+    asOld(root, 1, 'guard')
+    const before = await settled(takes, file, 'guard')
+    expect(before.mesh.takes[0]).toMatchObject({ old: true, oldPoses: true })
+    expect(before.poses).toEqual({ 1: { state: 'made' } })
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_2.png')
+    expect(await takes.choosePoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
+    await takes.redraw(file, 'guard', ask)
+    const view = await over(takes, file, 'guard')
+    expect(drawn).toEqual(['views 1 clean.glb', 'poses 1 rigged.glb'])
+    expect(view.mesh.takes[0]).not.toHaveProperty('oldPoses')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_3.png')
   })
 })
