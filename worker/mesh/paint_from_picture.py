@@ -4,16 +4,21 @@ colour_from_picture.py gives a mesh the picture's colours but not what the pictu
 a pocket, a face. Here the picture itself is laid on the side of the mesh it shows. A texel is
 one point of the mesh's texture.
 
-1. The mesh is lined up with the picture as colour_from_picture.py does it, but with its outline
-   laid on the picture's by its width and its height apart: a generated mesh is often a little
-   broader or shorter than its picture.
+1. The mesh is lined up with the picture as colour_from_picture.py does it, with two differences.
+   A cleaned mesh faces the front, as its picture does, so only turns near the front are tried:
+   a body's outline is the same from behind, and the picture's face must not land on the back of
+   the head. And once the turn is found, the outline is fitted to the picture's across and up
+   and down apart: a generated mesh is often a little broader or shorter than its picture.
 2. The points the picture shows are found: nearest to the eye, facing it, and well inside the
    subject. A point seen at a slant counts for less.
 3. A texel whose points are seen squarely takes the picture's colour. One seen in part takes part
    of it, and towards the rim of what is shown the picture fades into the colours that were there.
 
 The sides the picture does not show keep their colours. So does the whole mesh when it does not
-line up with its picture: that is said, and is no failure. The shape is never touched.
+line up with its picture: this prints that, and it is no failure. The shape is never touched.
+
+The texels beside a painted one that no face uses take its colour, as the bake's margin gave them
+the old one: a renderer blends them in along the texture's seams.
 
 Usage: uv run --with numpy --with scipy --with pillow --with pygltflib
            python paint_from_picture.py <clean.glb> <cutout.png> <out.glb>
@@ -23,6 +28,12 @@ import sys
 
 import colour_from_picture as colours
 
+# How far to either side of the front, and how far up and down, the mesh is turned to meet its
+# picture, in degrees, and the steps of the first search.
+ASIDE, TIPPED, STEP = 24, 30, 6
+# How far from a painted texel the texels no face uses take its colour, in 512ths of the
+# texture's side: the margin blender/normalise.py bakes.
+MARGIN = 8
 # A point is in front when no further behind the nearest at its place than this share of the
 # mesh's depth.
 BEHIND = 0.03
@@ -44,6 +55,43 @@ def share_for(squarely):
     import numpy as np
 
     return np.clip((squarely - NOT_AT_ALL) / (WHOLLY - NOT_AT_ALL), 0, 1)
+
+
+def turns_near_the_front() -> list[colours.Turn]:
+    """The turns of the first search: the front, a little to either side and tipped up or down."""
+    return [
+        (yaw % 360, pitch)
+        for yaw in range(-ASIDE + STEP, ASIDE - STEP + 1, STEP)
+        for pitch in range(-TIPPED, TIPPED + 1, STEP)
+    ]
+
+
+def best_turn(points: colours.Points, subject: colours.Subject) -> colours.Turn:
+    """The turn near the front at which the mesh's outline overlaps the picture's subject best.
+
+    The outline is laid by its area alone here: fitted each way, a mesh turned a little aside or
+    tipped would be stretched back to fit, and many turns would seem as good as the right one.
+    """
+
+    def best(turns: list[colours.Turn]) -> colours.Turn:
+        return max((colours.placed(points.for_outline, turn, subject)[3], turn) for turn in turns)[1]
+
+    coarse = best(turns_near_the_front())
+    # The closer search goes a step further than the first, and no further than ASIDE.
+    near = [turn for turn in colours.fine_turns(coarse) if min(turn[0], 360 - turn[0]) <= ASIDE]
+    return best(near)
+
+
+def with_margin(changed, used, painted, reach: int):
+    """`changed` with the unused texels within `reach` of a painted one given that one's colour."""
+    import numpy as np
+    from scipy import ndimage
+
+    distance, (row, column) = ndimage.distance_transform_edt(~used, return_indices=True)
+    beside = ~used & (distance <= reach) & painted[row, column]
+    result = changed.copy()
+    result[beside] = changed[row[beside], column[beside]]
+    return result
 
 
 def weights(shown: colours.Shown, picture):
@@ -71,7 +119,8 @@ def paint(mesh: str, picture: str, target: str) -> None:
     texture, width, height = file.texture, file.width, file.height
     points = file.points()
     seen, subject = colours.picture_in(picture)
-    turn, shown = colours.lined_up(points, subject, seen, texture, each_way=True)
+    turn = best_turn(points, subject)
+    shown = colours.Shown(points, turn, subject, seen, colours.brightness_of(texture), each_way=True)
     if shown.overlap < colours.LEAST_OVERLAP:
         file.save(target, texture)
         print(
@@ -99,6 +148,7 @@ def paint(mesh: str, picture: str, target: str) -> None:
     share = np.clip(share, 0, 1) * used
     changed = texture.copy()
     changed[..., :3] = texture[..., :3] * (1 - share[..., None]) + pictured * share[..., None]
+    changed[..., :3] = with_margin(changed[..., :3], used, share > 0, max(1, round(MARGIN * width / 512)))
     file.save(target, changed)
     print("PAINT overlap %.2f, turned %d degrees and tipped %d degrees" % (shown.overlap, *turn))
     print(

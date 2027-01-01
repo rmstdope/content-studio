@@ -158,6 +158,9 @@ class Step:
     # The files the step must leave, named from the mesh's folder. They are removed before the run,
     # so a step that fails cannot pass off the files of an earlier run as its own.
     outputs: list[str] = dataclasses.field(default_factory=list)
+    # Whether the first command writes the outputs and the later ones change them, so that none
+    # of the later ones can run without them.
+    rewritten: bool = False
 
 
 def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
@@ -235,6 +238,7 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
             ]
             + painted,
             made("clean.glb"),
+            rewritten=True,
         ),
         Step(
             "views",
@@ -385,11 +389,17 @@ def run(
 
 
 def run_step(job: Job, step: Step, execute: Callable[[list[str]], tuple[int, str]]) -> tuple[int, str]:
-    """Runs a step's commands. Returns the first status that is not 0, and what was printed."""
-    for command in step.commands:
+    """Runs a step's commands. Returns the first status that is not 0, and what was printed.
+
+    A command that ends with 0 and leaves the step's files unwritten ends the step there: the
+    next command would only fail for want of them, and hide that this one did not finish.
+    """
+    for number, command in enumerate(step.commands):
         status, said = execute(command)
         if status != 0:
             return status, said
+        if number + 1 < len(step.commands) and step.rewritten and missing_outputs(job, step):
+            return 0, ""
     if step.name == "mesh":
         # The port also writes the mesh as text, at ten times the size. It is not used.
         (pathlib.Path(job.folder) / WORK / "mesh.obj").unlink(missing_ok=True)

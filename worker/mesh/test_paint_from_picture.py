@@ -8,6 +8,7 @@ import contextlib
 import io
 import pathlib
 import tempfile
+import types
 import unittest
 
 import paint_from_picture
@@ -21,6 +22,8 @@ except ImportError:
     np = None
 
 BLACK = (0, 0, 0)
+# How far the box is stored turned from facing the front: within what the painting searches.
+ASKEW = 9
 # The square of the picture the box's front fills, and the mark drawn on it, as columns and rows.
 FRONT = (68, 188, 28, 228)
 MARK = (92, 116, 48, 68)
@@ -69,7 +72,7 @@ class Painting(unittest.TestCase):
         cls.temporary = tempfile.TemporaryDirectory()
         cls.folder = pathlib.Path(cls.temporary.name)
         # The back has the front's colours the other way up, so only the front agrees.
-        box(cls.folder, front=(GREEN, OCHRE), back=(OCHRE, GREEN))
+        box(cls.folder, front=(GREEN, OCHRE), back=(OCHRE, GREEN), turned=ASKEW)
         picture_with_a_mark(cls.folder / "cutout.png")
         cls.before = texture_in(cls.folder / "mesh.glb")
         cls.said = run(cls.folder)
@@ -114,7 +117,7 @@ class Painting(unittest.TestCase):
     def test_the_mesh_may_be_written_over_itself(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             folder = pathlib.Path(name)
-            box(folder, front=(GREEN, OCHRE), back=(OCHRE, GREEN))
+            box(folder, front=(GREEN, OCHRE), back=(OCHRE, GREEN), turned=ASKEW)
             picture_with_a_mark(folder / "cutout.png")
             run(folder, target="mesh.glb")
             mark = side(texture_in(folder / "mesh.glb"), "front")[in_the_tile(MARK, 2)]
@@ -126,13 +129,90 @@ class NotLinedUp(unittest.TestCase):
     def test_a_picture_of_another_shape_leaves_the_mesh_as_it_was_and_says_so(self) -> None:
         with tempfile.TemporaryDirectory() as name:
             folder = pathlib.Path(name)
-            box(folder, front=(GREEN, OCHRE), back=(OCHRE, GREEN))
+            box(folder, front=(GREEN, OCHRE), back=(OCHRE, GREEN), turned=ASKEW)
             picture = np.zeros((256, 256, 4), dtype=np.uint8)
             picture[120:136, 10:246] = (*BLACK, 255)
             Image.fromarray(picture, "RGBA").save(folder / "cutout.png")
             said = run(folder)
             np.testing.assert_array_equal(texture_in(folder / "out.glb"), texture_in(folder / "mesh.glb"))
             self.assertIn("PAINT nothing painted", said)
+
+
+@unittest.skipIf(np is None, "needs numpy, scipy, pillow and pygltflib")
+class TheSideThatFaces(unittest.TestCase):
+    def test_the_picture_is_painted_on_the_side_that_faces_the_front_whichever_agrees_better(self) -> None:
+        """A cleaned mesh faces the front, so the painting never goes looking for its back.
+
+        The box is stored facing away, and its back has the picture's colours the right way up
+        while its front has them upside down: going by the colours, the picture would be of the
+        side that now faces away.
+        """
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+            box(folder, front=(GREEN, OCHRE), back=(OCHRE, GREEN), turned=180 + ASKEW)
+            picture_with_a_mark(folder / "cutout.png")
+            before = texture_in(folder / "mesh.glb")
+            run(folder)
+            after = texture_in(folder / "out.glb")
+            self.assertLess(side(after, "back")[in_the_tile(MARK, 2)].max(), 60)
+            np.testing.assert_array_equal(side(after, "front")[2:-2, 2:-2], side(before, "front")[2:-2, 2:-2])
+
+    def test_only_turns_near_the_front_are_tried(self) -> None:
+        turns = paint_from_picture.turns_near_the_front()
+        self.assertIn((0, 0), turns)
+        for yaw, _pitch in turns:
+            self.assertLessEqual(min(yaw, 360 - yaw), paint_from_picture.ASIDE)
+
+
+@unittest.skipIf(np is None, "needs numpy, scipy, pillow and pygltflib")
+class Weights(unittest.TestCase):
+    """Which points are painted, given where each falls in a picture that is opaque but for a rim."""
+
+    def weights(self, x, y, nearness, facing) -> "np.ndarray":
+        picture = np.zeros((128, 128, 4))
+        picture[8:120, 8:120, 3] = 255
+        shown = types.SimpleNamespace(
+            x=np.array(x), y=np.array(y), nearness=np.array(nearness, float), facing=np.array(facing, float)
+        )
+        return paint_from_picture.weights(shown, picture)
+
+    def test_a_point_behind_another_at_its_place_is_not_painted(self) -> None:
+        found = self.weights([60, 60, 90], [60, 60, 90], [0.5, -0.5, -0.5], [1.0, 1.0, 1.0])
+        self.assertEqual(found.tolist(), [1.0, 0.0, 1.0])
+
+    def test_a_point_just_behind_the_nearest_is_still_in_front(self) -> None:
+        found = self.weights([60, 60, 61], [60, 60, 60], [0.5, 0.495, -0.5], [1.0, 1.0, 1.0])
+        self.assertEqual(found.tolist()[:2], [1.0, 1.0])
+
+    def test_a_point_that_faces_away_or_is_seen_at_a_slant_counts_for_nothing_or_less(self) -> None:
+        found = self.weights([40, 60, 80], [60, 60, 60], [0.0, 0.0, 0.0], [-1.0, 0.1, 0.4])
+        self.assertEqual(found[:2].tolist(), [0.0, 0.0])
+        self.assertTrue(0.0 < found[2] < 1.0)
+
+    def test_a_point_at_the_subjects_edge_is_not_painted(self) -> None:
+        found = self.weights([8, 60], [60, 60], [0.0, 0.0], [1.0, 1.0])
+        self.assertEqual(found.tolist(), [0.0, 1.0])
+
+
+@unittest.skipIf(np is None, "needs numpy, scipy, pillow and pygltflib")
+class Margin(unittest.TestCase):
+    """The texels beside a painted one that no face uses, which a renderer blends in at a seam."""
+
+    def setUp(self) -> None:
+        self.colours = np.zeros((1, 12, 3))
+        self.colours[0, :6] = 200
+        self.used = np.zeros((1, 12), bool)
+        self.used[0, :6] = True
+
+    def test_an_unused_texel_beside_a_painted_one_takes_its_colour(self) -> None:
+        painted = self.used.copy()
+        found = paint_from_picture.with_margin(self.colours, self.used, painted, reach=3)
+        self.assertEqual(found[0, :, 0].tolist(), [200] * 9 + [0] * 3)
+
+    def test_beside_a_texel_that_was_not_painted_nothing_changes(self) -> None:
+        painted = np.zeros((1, 12), bool)
+        found = paint_from_picture.with_margin(self.colours, self.used, painted, reach=3)
+        np.testing.assert_array_equal(found, self.colours)
 
 
 @unittest.skipIf(np is None, "needs numpy, scipy, pillow and pygltflib")

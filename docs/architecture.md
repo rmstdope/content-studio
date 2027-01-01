@@ -3344,14 +3344,20 @@ a take chosen in the one before.
   views. The clean step's texture layout keeps parts of the surface off each other's texture: the
   pieces the projection cuts are unfolded, and a piece that still lies on another part's texture
   (a hip under a hand, which then took the hand's colour) is cut loose and unfolded again, up to
-  four times; the step's last line counts the faces still found sharing (the search is coarse, so
+  four times; its last line counts the faces still found sharing (the search is coarse, so
   0 means none found). A humanoid's cleaned mesh is then painted with its picture, in the same
   step (`paint_from_picture.py`): colour carries over only the picture's colours, so what the
   picture draws (a seam, a pocket, a face) is laid on the side of the mesh the picture shows,
   fading into the colours that were there towards the rim of what is shown. The mesh is lined up
-  with the picture as for colour, but fitted across and up and down apart, by at most a fifth,
-  since a generated mesh is often a little broader or shorter than its picture. The other sides
-  keep their colours, and so does a mesh that does not line up: that is said and is no failure.
+  with the picture as for colour, with two differences. Only turns near the front are tried (24
+  degrees to either side): a cleaned mesh faces the front as its picture does, a body's outline
+  is the same from behind, and the picture's face must not land on the back of the head. So the
+  picture is painted on the side that faces the front, and a mesh turned with `--turn` is painted
+  on the side it then shows. And at the turn found, the outline is fitted across and up and down apart, by at most
+  a fifth, since a generated mesh is often a little broader or shorter than its picture. The
+  other sides keep their colours, and so does a mesh that does not line up: the program prints
+  that and it is no failure, though the studio shows nothing of it. Blender not finishing is
+  still said as such: the painting is not run on a mesh that was never written.
   A prop and a creature are not painted (`PAINTED` in `make_mesh.py`): a prop's picture shows it
   from above and with depth, and a hoop came out broken where the painting ended. A mesh made
   with its own colours is not painted either. The picture's light and shadow are painted with

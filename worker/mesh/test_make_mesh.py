@@ -470,6 +470,31 @@ class OneStep(unittest.TestCase):
                     self.assertEqual(stopped.exception.code, 1)
                     self.assertEqual(said.getvalue(), "Blender closed before it was done.\n")
 
+    def test_a_blender_ended_while_cleaning_a_humanoid_is_said_to_have_closed(self) -> None:
+        """The painting that follows is not run on a mesh that was never written."""
+        ran = []
+
+        def execute(command: list[str]) -> tuple[int, str]:
+            ran.append(command[0])
+            return 0, "18:02:22 | INFO: glTF import finished in 0.17s\n\nBlender quit\n"
+
+        with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(io.StringIO()) as said:
+            make_mesh.only(job(kind="humanoid", folder=str(self.folder)), "clean", TRELLIS, execute=execute)
+        self.assertEqual(stopped.exception.code, 1)
+        self.assertEqual(said.getvalue(), "Blender closed before it was done.\n")
+        self.assertEqual(ran, ["blender"])
+
+    def test_a_painting_that_fails_says_its_own_reason(self) -> None:
+        def execute(command: list[str]) -> tuple[int, str]:
+            if command[0] == "blender":
+                (self.folder / "work/clean.glb").write_text("clean")
+                return 0, "NORMALISED\n"
+            return 1, "ValueError: the real reason\n"
+
+        with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(io.StringIO()) as said:
+            make_mesh.only(job(kind="humanoid", folder=str(self.folder)), "clean", TRELLIS, execute=execute)
+        self.assertEqual((stopped.exception.code, said.getvalue()), (1, "ValueError: the real reason\n"))
+
     def test_the_second_render_of_the_views_says_its_own_reason_after_a_first_that_worked(self) -> None:
         raised = "Traceback (most recent call last):\nValueError: the real reason\n\nError: script failed, file: '/x', exiting.\n"
         for status, output, reason in [

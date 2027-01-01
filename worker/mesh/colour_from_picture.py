@@ -264,11 +264,11 @@ def placed(where, turn: Turn, subject: Subject, each_way: bool = False) -> tuple
     return laid[:, 0], laid[:, 1], turned[:, 2], float(overlap)
 
 
-def best_turns(points: Points, subject: Subject, each_way: bool = False) -> list[Turn]:
+def best_turns(points: Points, subject: Subject) -> list[Turn]:
     """The few turns whose outlines overlap the subject's best, and their twins."""
 
     def overlaps(turns: list[Turn]) -> list[tuple[float, Turn]]:
-        return [(placed(points.for_outline, turn, subject, each_way)[3], turn) for turn in turns]
+        return [(placed(points.for_outline, turn, subject)[3], turn) for turn in turns]
 
     coarse = max(overlaps(coarse_turns()))[1]
     best = few_of_the_best(overlaps(fine_turns(coarse)))
@@ -293,7 +293,11 @@ class Shown:
     def __init__(
         self, points: Points, turn: Turn, subject: Subject, picture, old_brightness, each_way: bool = False
     ) -> None:
-        """`old_brightness` is the brightness of the texture as it is, texel by texel."""
+        """`old_brightness` is the brightness of the texture as it is, texel by texel.
+
+        With `each_way` (paint_from_picture.py) it also keeps where each point falls in the
+        picture and how it is seen. The colour step looks at a dozen turns, and does not keep them.
+        """
         import numpy as np
         from scipy import ndimage, stats
 
@@ -310,8 +314,8 @@ class Shown:
         well_inside = ndimage.binary_erosion(picture[..., 3] > 250, iterations=3)
         facing = (points.looks @ turning(turn).T)[:, 2]
         self.seen = in_front & (facing > 0.25) & well_inside[y, x]
-        # Kept for paint_from_picture.py: where each point falls in the picture and how it is seen.
-        self.x, self.y, self.nearness, self.facing = x, y, nearness, facing
+        if each_way:
+            self.x, self.y, self.nearness, self.facing = x, y, nearness, facing
         # A point seen at a slant counts for less.
         self.weight = np.clip((facing - 0.25) / 0.35, 0, 1) * self.seen
         self.colour = picture[y, x, :3]
@@ -451,13 +455,18 @@ class Mesh:
         self.scene.save(target)
 
 
-def lined_up(points: Points, subject: Subject, seen, texture, each_way: bool = False) -> tuple:
-    """The turn at which the mesh meets its picture best, and what the picture shows of it then."""
+def brightness_of(texture):
+    """How bright each texel is to the eye."""
     import numpy as np
 
-    old_brightness = texture[..., :3] @ np.array(WEIGHTS)
-    turns = best_turns(points, subject, each_way)
-    views = [Shown(points, turn, subject, seen, old_brightness, each_way) for turn in turns]
+    return texture[..., :3] @ np.array(WEIGHTS)
+
+
+def lined_up(points: Points, subject: Subject, seen, texture) -> tuple:
+    """The turn at which the mesh meets its picture best, and what the picture shows of it then."""
+    old_brightness = brightness_of(texture)
+    turns = best_turns(points, subject)
+    views = [Shown(points, turn, subject, seen, old_brightness) for turn in turns]
     which = chosen([(view.overlap, view.agreement) for view in views])
     return turns[which], views[which]
 
