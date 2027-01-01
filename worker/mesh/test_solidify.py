@@ -159,6 +159,29 @@ class WithoutGroundScraps(unittest.TestCase):
 
         self.assertTrue(np.array_equal(solidify.without_ground_scraps(with_fins, LOWEST), boot()))
 
+    def test_a_low_bar_that_joins_two_parts_is_kept_and_a_fin_beside_them_dropped(self) -> None:
+        joined = empty()
+        joined[8:16, LOWEST : LOWEST + 20, 10:30] = True
+        joined[24:32, LOWEST : LOWEST + 20, 10:30] = True
+        joined[16:24, LOWEST + 1 : LOWEST + 3, 18:22] = True
+        with_fin = joined.copy()
+        with_fin[32:36, LOWEST + 1 : LOWEST + 3, 18:22] = True
+
+        kept = solidify.without_ground_scraps(with_fin, LOWEST)
+
+        self.assertTrue(np.array_equal(kept, joined))
+
+    def test_a_fin_is_dropped_though_a_crumb_of_it_is_left_loose(self) -> None:
+        with_fin = boot()
+        with_fin[2:10, LOWEST + 1 : LOWEST + 4, 16:24] = True
+        # The fin's tip is a little thicker than a scrap, so it stays, cut off from the rest.
+        with_fin[2, LOWEST + 1 : LOWEST + 6, 20] = True
+
+        kept = solidify.without_ground_scraps(with_fin, LOWEST)
+
+        self.assertFalse(kept[3:10, LOWEST : LOWEST + 6, 16:24].any())
+        self.assertTrue(kept[10:30, LOWEST : LOWEST + 20, 10:30].all())
+
     def test_a_thin_part_above_the_ground_band_is_kept(self) -> None:
         with_brim = boot()
         with_brim[6:34, LOWEST + 12 : LOWEST + 14, 6:34] = True

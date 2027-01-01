@@ -62,6 +62,14 @@ def stood_on_the_ground(solid: np.ndarray, lowest: int) -> np.ndarray:
     return result
 
 
+def loose(solid: np.ndarray) -> int:
+    """How much of the solid is not part of its largest piece, in voxels."""
+    pieces, count = ndimage.label(solid)
+    if count < 2:
+        return 0
+    return int(solid.sum() - ndimage.sum(solid, pieces, range(1, count + 1)).max())
+
+
 def without_ground_scraps(solid: np.ndarray, lowest: int) -> np.ndarray:
     """The solid without the thin fins that float just above the ground.
 
@@ -69,8 +77,9 @@ def without_ground_scraps(solid: np.ndarray, lowest: int) -> np.ndarray:
     that sticks out past the sole. Seen from above, a column of the lowest layers may be such a
     scrap when it is thin, does not rest on the lowest layer and does not go on above those
     layers. Such columns that lie together are dropped when they are a small part of what the
-    mesh covers. What rests on the ground, what is thick, what belongs to something taller and
-    what is much of the mesh is kept.
+    mesh covers, and when nothing more than a crumb comes loose with them: a low bar that joins
+    two parts stays. What rests on the ground, what is thick, what belongs to something taller
+    and what is much of the mesh is kept.
     """
     band = solid[:, lowest : lowest + GROUND_BAND + 1, :]
     rests, goes_on = band[:, 0, :], band[:, GROUND_BAND, :]
@@ -79,10 +88,21 @@ def without_ground_scraps(solid: np.ndarray, lowest: int) -> np.ndarray:
     patches, count = ndimage.label(thin)
     sizes = ndimage.sum(thin, patches, range(1, count + 1))
     small = np.flatnonzero(sizes <= solid.any(axis=1).sum() * SCRAP_SHARE) + 1
-    scrap = np.isin(patches, small)
-    result = solid.copy()
-    result[:, lowest : lowest + GROUND_BAND, :] &= ~scrap[:, np.newaxis, :]
-    return result
+
+    def without(which) -> np.ndarray:
+        result = solid.copy()
+        result[:, lowest : lowest + GROUND_BAND, :] &= ~np.isin(patches, which)[:, np.newaxis, :]
+        return result
+
+    def only_a_crumb_comes_loose(result: np.ndarray) -> bool:
+        return loose(result) - before <= solid.sum() - result.sum()
+
+    # Nearly always nothing of note comes loose, and one look at them all together tells.
+    before = loose(solid)
+    all_gone = without(small)
+    if only_a_crumb_comes_loose(all_gone):
+        return all_gone
+    return without([patch for patch in small if only_a_crumb_comes_loose(without([patch]))])
 
 
 def solidify(source: str, target: str, resolution: int) -> None:

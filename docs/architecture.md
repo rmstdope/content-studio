@@ -3337,7 +3337,9 @@ a take chosen in the one before.
   the picture's colours over to it; solid closes it, and drops the thin scraps of ground the mesh
   model draws just above the ground beside a foot (columns of the lowest 6 layers that are at most
   3 thick, do not rest on the lowest and do not go on above them, where those that lie together
-  cover at most a fifth of what the mesh covers from above, so a low table keeps its top); Blender cleans it (triangle
+  cover at most a fifth of what the mesh covers from above, so a low table keeps its top, and
+  where no more comes loose from the mesh than is dropped, so a low bar that joins two parts
+  stays); Blender cleans it (triangle
   budget by kind, colour baked, standing on the ground, the list's height) and renders the four
   views. The clean step's texture layout keeps parts of the surface off each other's texture: the
   pieces the projection cuts are unfolded, and a piece that still lies on another part's texture
