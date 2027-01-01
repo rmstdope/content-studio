@@ -45,6 +45,10 @@ KINDS = {"prop": 3000, "humanoid": 6000, "creature": 6000}
 DETAIL = {"low": 0.5, "normal": 1.0, "high": 2.0}
 # As the picture: the colour step's texture is the finished one. Its own: the generated one is.
 COLOURS = ("picture", "own")
+# The kinds whose cleaned mesh is painted with its picture. A prop's picture shows it from above
+# and with depth, so the picture and the mesh do not meet closely enough: a hoop would be broken
+# where the painting ends.
+PAINTED = ("humanoid",)
 # The side of a finished mesh's colour texture, in pixels.
 CLEAN_TEXTURE = 512
 PICTURE = {"width": 1024, "height": 1024, "steps": 4}
@@ -125,6 +129,10 @@ class Job:
         """The files made in the work folder that are the mesh's finished files."""
         return KEPT + (KEPT_OF_A_RIG if self.kind == "humanoid" else [])
 
+    def painted(self) -> bool:
+        """Whether the cleaned mesh is painted with what its picture draws."""
+        return self.kind in PAINTED and self.colour == "picture"
+
     def triangle_count(self) -> int:
         return self.triangles or round(KINDS[self.kind] * DETAIL[self.detail])
 
@@ -150,6 +158,9 @@ class Step:
     # The files the step must leave, named from the mesh's folder. They are removed before the run,
     # so a step that fails cannot pass off the files of an earlier run as its own.
     outputs: list[str] = dataclasses.field(default_factory=list)
+    # Whether the first command writes the outputs and the later ones change them, so that none
+    # of the later ones can run without them.
+    rewritten: bool = False
 
 
 def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
@@ -168,6 +179,9 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
     raw = "mesh.glb"
     coloured = "coloured.glb"
     solid = "solid.ply"
+    # What the picture draws is painted on the cleaned mesh, unless the mesh keeps its own colours.
+    paint = COLOUR_WITH + ["python", str(HERE / "paint_from_picture.py")]
+    painted = [paint + [at("clean.glb"), at("cutout.png"), at("clean.glb")]] if job.painted() else []
     plan = [
         Step(
             "concept",
@@ -221,8 +235,10 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
                 + [at("clean.glb")]
                 + ["--height", str(job.height), "--triangles", str(job.triangle_count())]
                 + ["--turn", str(job.turn), "--texture", str(CLEAN_TEXTURE)]
-            ],
+            ]
+            + painted,
             made("clean.glb"),
+            rewritten=True,
         ),
         Step(
             "views",
@@ -373,11 +389,17 @@ def run(
 
 
 def run_step(job: Job, step: Step, execute: Callable[[list[str]], tuple[int, str]]) -> tuple[int, str]:
-    """Runs a step's commands. Returns the first status that is not 0, and what was printed."""
-    for command in step.commands:
+    """Runs a step's commands. Returns the first status that is not 0, and what was printed.
+
+    A command that ends with 0 and leaves the step's files unwritten ends the step there: the
+    next command would only fail for want of them, and hide that this one did not finish.
+    """
+    for number, command in enumerate(step.commands):
         status, said = execute(command)
         if status != 0:
             return status, said
+        if number + 1 < len(step.commands) and step.rewritten and missing_outputs(job, step):
+            return 0, ""
     if step.name == "mesh":
         # The port also writes the mesh as text, at ten times the size. It is not used.
         (pathlib.Path(job.folder) / WORK / "mesh.obj").unlink(missing_ok=True)
