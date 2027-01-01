@@ -70,6 +70,25 @@ describe('createLineWorker', () => {
     worker.close()
   })
 
+  // A child that holds the worker's pipes and writes after it has exited: what the worker printed
+  // is then always read after its exit is known, which otherwise happens only now and then.
+  const late = (print: string) => ['sh', '-c', `read request; (sleep 0.2; ${print}) & exit 1`]
+
+  it('says what a worker that exits at once printed in its log', async () => {
+    const worker = make({ command: late('echo no card here >&2') })
+    await expect(worker.request({})).rejects.toThrow('The fake stopped (exit code 1): no card here')
+  })
+
+  it('gives the answer a worker printed just before it exited', async () => {
+    const worker = make({ command: late(`echo '{"id":"1","error":"no card here"}'`) })
+    await expect(worker.request({})).rejects.toThrow('The fake: no card here')
+  })
+
+  it('does not wait for a child that keeps the pipes open', async () => {
+    const worker = make({ command: ['sh', '-c', 'read request; sleep 8 & exit 3'] })
+    await expect(worker.request({})).rejects.toThrow('The fake stopped (exit code 3)')
+  })
+
   it('names the worker when it takes too long', async () => {
     const worker = make({ timeoutMs: 300 })
     await expect(worker.request({ path: '/c/hang.wav' })).rejects.toThrow(

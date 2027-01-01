@@ -16,6 +16,12 @@ export function quietLines(text: string): string {
     .join('\n')
 }
 
+/**
+ * How long what an exited worker printed is still read for: its pipes end with it, unless
+ * something it started holds them open.
+ */
+const DRAIN_MS = 2000
+
 /** A request to a worker: anything, plus the `id` the worker answers it by (added here). */
 type Payload = Record<string, unknown>
 
@@ -48,6 +54,8 @@ interface Running {
   pending: Map<string, Pending>
   /** Why it was stopped on purpose, if it was. */
   stoppedBecause: string | null
+  /** Resolves once it has exited and every request it still had has been failed. */
+  ended: Promise<void>
 }
 
 /** Runs `run` once after `ms` milliseconds, unless what it gives back is called first, cancelling it. */
@@ -95,7 +103,7 @@ export function createLineWorker({
   env,
 }: LineWorkerOptions): LineWorker {
   let worker: Running | null = null
-  /** Processes that said they are going and have not exited yet: `close` ends them too. */
+  /** Processes that said they are going, or exited, and have not ended yet: `close` ends them too. */
   const going = new Set<Running>()
   let counter = 0
 
@@ -110,16 +118,21 @@ export function createLineWorker({
         ...(env ? { env: { ...process.env, ...env } } : {}),
       }),
     )
-    const current: Running = { proc, pending: new Map(), stoppedBecause: null }
+    const current: Running = {
+      proc,
+      pending: new Map(),
+      stoppedBecause: null,
+      ended: Promise.resolve(),
+    }
     let stderr = ''
     const note = (text: string) => {
       const kept = quietLines(text)
       if (kept) stderr = `${stderr}\n${kept}`.slice(-2000)
     }
-    void (async () => {
+    const errorsRead = (async () => {
       for await (const chunk of proc.stderr) note(new TextDecoder().decode(chunk))
     })()
-    void (async () => {
+    const answersRead = (async () => {
       let buffer = ''
       for await (const chunk of proc.stdout) {
         buffer += new TextDecoder().decode(chunk)
@@ -132,14 +145,19 @@ export function createLineWorker({
         }
       }
     })()
-    void proc.exited.then((code) => {
+    current.ended = proc.exited.then(async (code) => {
       forget()
-      going.delete(current)
+      going.add(current)
       if (worker === current) worker = null
+      const stoppedBecause = current.stoppedBecause
+      // It is often known to have exited before what it printed last, the reason or even the
+      // answer, has been read.
+      await Promise.race([Promise.allSettled([errorsRead, answersRead]), Bun.sleep(DRAIN_MS)])
+      going.delete(current)
       const why = stderr.trim().split('\n').slice(-3).join(' ')
       const wasKilled = code === 137 || current.proc.signalCode === 'SIGKILL'
       const reason =
-        current.stoppedBecause ??
+        stoppedBecause ??
         (killed && wasKilled
           ? killed
           : `${name} stopped (exit code ${code})${why ? `: ${why}` : ''}`)
@@ -224,7 +242,7 @@ export function createLineWorker({
       const closing = worker ? [...going, worker] : [...going]
       worker = null
       for (const each of closing) killGroup(each.proc.pid, 'SIGTERM')
-      await Promise.all(closing.map((each) => each.proc.exited))
+      await Promise.all(closing.map((each) => each.ended))
     },
   }
 }
