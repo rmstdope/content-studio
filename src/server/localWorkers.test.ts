@@ -28,9 +28,9 @@ describe('localWorkers', () => {
     expect(workers.folders.upscaler).toBe(join(home, '.cache', 'realesrgan'))
   })
 
-  // `--dev` reruns the modules, which asks for the workers again: only what holds a model may be
-  // the object it was before, or it goes on running the code the studio was started with.
-  it('builds anew after a reload what holds no model', () => {
+  // `--dev` reruns the modules, which asks for the workers again: nothing it was given before may
+  // be the object it was, or it goes on running the code the studio was started with.
+  it('builds anew after a reload what puts requests to the workers', () => {
     const file = join(home, 'content-studio.json')
     for (const computer of ['mac', 'linux'] as const) {
       const before = localWorkers(file, {}, home, computer)
@@ -40,31 +40,45 @@ describe('localWorkers', () => {
       expect(after.music, computer).not.toBe(before.music)
       expect(after.effects, computer).not.toBe(before.effects)
       expect(after.checker, computer).not.toBe(before.checker)
+      expect(after.voicePrinter, computer).not.toBe(before.voicePrinter)
+      expect(after.upscaler, computer).not.toBe(before.upscaler)
+      expect(after.meter, computer).not.toBe(before.meter)
+      expect(after.matcher, computer).not.toBe(before.matcher)
     }
   })
 
   // The other way round: a worker made anew would leave the old one's process and model behind.
-  it('keeps after a reload the workers that hold a model', () => {
+  // Only the process is kept: what puts a request to it is built anew with the rest.
+  it('keeps after a reload only the processes of the workers that hold a model', () => {
     const file = join(home, 'content-studio.json')
-    const slots = globalThis as Record<string, unknown>
     const kept = () =>
-      [
-        'contentStudioMusicWorkers',
-        'contentStudioEffectWorkers',
-        'contentStudioCheckerWorkers',
-      ].flatMap((slot) =>
-        Object.values(slots[slot] as Record<string, object>).flatMap((of) => [
-          of,
-          ...Object.values(of),
-        ]),
-      )
+      (globalThis as { contentStudioWorkers?: Map<string, object> }).contentStudioWorkers!
     for (const computer of ['mac', 'linux'] as const) localWorkers(file, {}, home, computer)
-    const before = kept()
+    const before = new Map(kept())
     for (const computer of ['mac', 'linux'] as const) localWorkers(file, {}, home, computer)
-    const after = kept()
 
-    expect(after).toHaveLength(before.length)
-    after.forEach((worker, i) => expect(worker).toBe(before[i]))
+    expect([...before.keys()]).toEqual(
+      expect.arrayContaining([
+        'whisper-mac',
+        'whisper-pc',
+        'voice',
+        'acestep-mac',
+        'acestep-pc',
+        'stable-audio-mac',
+        'small-sfx-mac',
+        'small-sfx-pc',
+        'open-1-pc',
+        'checker-mac',
+        'checker-pc',
+        'upscaler',
+        'meter',
+        'matcher',
+      ]),
+    )
+    for (const [name, worker] of before) {
+      expect(kept().get(name), name).toBe(worker)
+      expect(Object.keys(worker).sort(), name).toEqual(['close', 'process', 'request'])
+    }
   })
 
   it('makes and checks images on a Linux PC with workers of its own', () => {

@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { MATCH_DOWNLOAD, MATCH_REPO } from '../core/effectMatch'
 import { LOCAL_MODELS } from '../core/localModels'
 import { hubDownload } from './hubCache'
+import { keptWorker, type KeepWorker } from './keptWorkers'
 import { createLineWorker } from './lineWorker'
 
 /** Tells how close a sound effect take is to its description. Behind an interface, so tests use a fake. */
@@ -27,20 +28,25 @@ export function createWorkerMatcher({
   timeoutMs = 10 * 60_000,
   hubDir,
   hasUv = () => Bun.which('uv') !== null,
+  keep = (make) => make(),
 }: {
   command?: string[]
   timeoutMs?: number
   hubDir?: string
   hasUv?: () => boolean
+  /** Hands in a worker made before. */
+  keep?: KeepWorker
 } = {}): EffectMatcher & { close(): Promise<void> } {
-  const worker = createLineWorker({
-    name: 'The matching model',
-    command,
-    timeoutMs,
-    couldNotStart: (why) => `The matching model could not start (${why}). It needs uv.`,
-    killed:
-      'The matching model was stopped by the computer, most likely because it ran out of memory.',
-  })
+  const worker = keep(() =>
+    createLineWorker({
+      name: 'The matching model',
+      command,
+      timeoutMs,
+      couldNotStart: (why) => `The matching model could not start (${why}). It needs uv.`,
+      killed:
+        'The matching model was stopped by the computer, most likely because it ran out of memory.',
+    }),
+  )
   const downloaded = () => hubDownload(hubDir, MATCH_REPO, LOCAL_MODELS.matcher.needs) === 'whole'
   return {
     downloaded,
@@ -68,8 +74,7 @@ export function createWorkerMatcher({
   }
 }
 
-/** The process's one matcher, kept across `--dev` reloads. */
+/** The process's matcher: its worker is kept across `--dev` reloads, the rest is built anew. */
 export function sharedMatcher(hubDir: string): EffectMatcher {
-  const state = globalThis as { contentStudioMatcher?: EffectMatcher }
-  return (state.contentStudioMatcher ??= createWorkerMatcher({ hubDir }))
+  return createWorkerMatcher({ hubDir, keep: keptWorker('matcher') })
 }

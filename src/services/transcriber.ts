@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import type { HeardSegment } from '../core/align'
 import { pcWhisperName } from '../core/whisperModels'
+import type { KeepWorker } from './keptWorkers'
 import { createLineWorker, type After } from './lineWorker'
 
 /** Hears what a clip says. Behind an interface, so tests use a fake. */
@@ -32,22 +33,27 @@ export function createWhisperWorker({
   timeoutMs = 10 * 60_000,
   after,
   needs = 'uv and Apple silicon',
+  keep = (make) => make(),
 }: {
   command?: string[]
   timeoutMs?: number
   after?: After
   /** What to say the worker needs, when it cannot be started. */
   needs?: string
+  /** Hands in a worker made before. */
+  keep?: KeepWorker
 } = {}): Transcriber {
-  const worker = createLineWorker({
-    name: 'Whisper',
-    command,
-    timeoutMs,
-    after,
-    couldNotStart: (why) =>
-      `Whisper could not start (${why}). It needs ${needs}; set ` +
-      'generate.transcriber to "none" in the project file to record without checking.',
-  })
+  const worker = keep(() =>
+    createLineWorker({
+      name: 'Whisper',
+      command,
+      timeoutMs,
+      after,
+      couldNotStart: (why) =>
+        `Whisper could not start (${why}). It needs ${needs}; set ` +
+        'generate.transcriber to "none" in the project file to record without checking.',
+    }),
+  )
   return {
     async transcribe(model, path, language) {
       const answer = await worker.request({ path, model, ...(language ? { language } : {}) })
@@ -65,8 +71,15 @@ export function createPcWhisper({
   command = ['uv', 'run', '--quiet', '--script', PC_WORKER],
   timeoutMs,
   after,
-}: { command?: string[]; timeoutMs?: number; after?: After } = {}): Transcriber {
+  keep,
+}: {
+  command?: string[]
+  timeoutMs?: number
+  after?: After
+  keep?: KeepWorker
+} = {}): Transcriber {
   const worker = createWhisperWorker({
+    keep,
     command,
     timeoutMs,
     after,

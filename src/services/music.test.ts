@@ -12,6 +12,8 @@ import {
   type MusicGenerator,
   type MusicReady,
 } from './music'
+import type { MusicFamily } from '../core/musicModels'
+import { keptWorker } from './keptWorkers'
 
 const dir0 = mkdtempSync(join(tmpdir(), 'content-studio-ace-log-'))
 afterAll(() => rmSync(dir0, { recursive: true, force: true }))
@@ -255,6 +257,26 @@ describe('a take that has to load its model', () => {
   })
 })
 
+describe('a wrapper built anew over the same worker, as after a reload', () => {
+  const keep = keptWorker('test-acestep-rebuilt')
+  const build = () => createAceStepWorker({ command: [process.execPath, fake], checkpoints, keep })
+  afterAll(() => build().close())
+
+  it('says no model loads for one the process already has, and stops nothing', async () => {
+    const heard: boolean[] = []
+    const take = (worker: MusicGenerator) =>
+      worker.generate({ ...request, brief: 'a' }, undefined, (now) => heard.push(now))
+    const held: { last: MusicFamily | null } = { last: null }
+    const router = () => {
+      const other = createAceStepWorker({ command: ['no-such-command-xyz'], checkpoints })
+      return createMusicRouter({ acestep: build(), 'stable-audio': other, elevenlabs: other }, held)
+    }
+    await take(router())
+    await take(router())
+    expect(heard).toEqual([true, false])
+  })
+})
+
 describe('createMusicRouter', () => {
   const make = (name: string, log: string[]): MusicGenerator => ({
     ready: (model) => ({ ok: model !== 'careful', message: name, fix: '' }) as MusicReady,
@@ -319,7 +341,7 @@ describe('createMusicRouter', () => {
       'stable-audio': make('sa', log),
       elevenlabs: make('el', log),
     }
-    const held = { last: null }
+    const held: { last: MusicFamily | null } = { last: null }
     const base = { brief: 'a', kind: 'loop', seconds: 3, bpm: null, key: null, seed: 1 } as const
     await createMusicRouter(generators, held).generate({ ...base, model: 'balanced' })
     await createMusicRouter(generators, held).generate({ ...base, model: 'short' })
