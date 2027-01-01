@@ -19,7 +19,14 @@ from skimage import measure
 MOST_CLOSING = 8
 # The inside counts as filled at this share of the largest volume any closing width gave.
 FILLED_WHEN = 0.9
-PADDING = 6
+# And when no wider closing fills more of the inside than this share of that volume at one step:
+# a part that only then fills (a belly, a leg) adds several hundredths at once.
+STILL_FILLING = 0.02
+# The surface is sampled the same way every time, so that a mesh gives the same solid every time.
+SAMPLING = 1
+# The empty voxels around the mesh: more than the widest closing, which would else be cut short
+# at the grid's edge and eat into the solid from there.
+PADDING = MOST_CLOSING + 2
 
 
 # How many of the lowest layers count as the ground when looking for what stands closed on it.
@@ -40,6 +47,39 @@ def closed(grid: np.ndarray, width: int) -> np.ndarray:
     thick = ndimage.binary_dilation(grid, ball, iterations=width)
     filled = ndimage.binary_fill_holes(thick)
     return ndimage.binary_erosion(filled, ball, iterations=width)
+
+
+def joined(grid: np.ndarray, width: int) -> np.ndarray:
+    """The surface with gaps of the given width closed and nothing filled."""
+    ball = ndimage.generate_binary_structure(3, 1)
+    thick = ndimage.binary_dilation(grid, ball, iterations=width)
+    return ndimage.binary_erosion(thick, ball, iterations=width)
+
+
+def newly_filled(narrower: np.ndarray, wider: np.ndarray, joined_wider: np.ndarray) -> int:
+    """How much of the inside filled only with the wider of two closings.
+
+    What the wider closing joined is left out: a slot between two legs that it bridges is no
+    inside that filled, and nor is the rounding off of the shape. A tube open as wide as its
+    bore is left out with them, and the corners of any hollow: the count is on the low side.
+    """
+    return int((wider & ~narrower & ~joined_wider).sum())
+
+
+def filled_at(volumes: list[int], filling: list[int]) -> int:
+    """Which closing width, counted from 0, is the first with the inside filled.
+
+    `volumes` is the solid's volume at each width in turn, and `filling` how much of the inside
+    filled only at the next width (one fewer). Most of the largest volume is not enough: a mesh
+    with one part still hollow has that, and the part comes out as a thin shell full of holes,
+    which tears when it is reduced. So no wider closing may fill much more at one step either.
+    """
+    most = max(volumes)
+    for index, volume in enumerate(volumes):
+        fills_later = any(step > most * STILL_FILLING for step in filling[index:])
+        if volume >= most * FILLED_WHEN and not fills_later:
+            return index
+    return len(volumes) - 1
 
 
 def stood_on_the_ground(solid: np.ndarray, lowest: int) -> np.ndarray:
@@ -105,33 +145,41 @@ def without_ground_scraps(solid: np.ndarray, lowest: int) -> np.ndarray:
     return without([patch for patch in small if only_a_crumb_comes_loose(without([patch]))])
 
 
+def filled(grid: np.ndarray) -> tuple[np.ndarray, int]:
+    """What the surface drawn in the grid encloses, and the width its gaps were closed by."""
+    # The surface has gaps of unknown width. Each closing width is tried: the surface is
+    # thickened, what it encloses is filled, and the thickening is taken off again. While a gap
+    # is still open little is left; once the inside fills, the volume jumps and then hardly
+    # grows. The smallest width that reaches most of the largest volume, and after which no wider
+    # one fills much more of the inside, is used.
+    solids = [
+        stood_on_the_ground(closed(grid, width), PADDING) for width in range(1, MOST_CLOSING + 1)
+    ]
+    volumes = [int(candidate.sum()) for candidate in solids]
+    filling = [
+        newly_filled(narrower, wider, joined(grid, width + 2))
+        for width, (narrower, wider) in enumerate(zip(solids, solids[1:]))
+    ]
+    closing = filled_at(volumes, filling)
+    if max(volumes) < grid.sum() * 2:
+        raise SystemExit("The inside never filled: the surface has gaps wider than can be closed.")
+    return solids[closing], closing + 1
+
+
 def solidify(source: str, target: str, resolution: int) -> None:
     mesh = trimesh.load(source, force="mesh")
     low = mesh.bounds[0]
     pitch = float((mesh.bounds[1] - mesh.bounds[0]).max()) / resolution
 
     # Sample the surface densely enough that no voxel it passes through is missed.
-    points, _faces = trimesh.sample.sample_surface(mesh, int(mesh.area / (pitch * pitch) * 12))
+    count = int(mesh.area / (pitch * pitch) * 12)
+    points, _faces = trimesh.sample.sample_surface(mesh, count, seed=SAMPLING)
     cells = np.floor((points - low) / pitch).astype(int) + PADDING
     shape = cells.max(axis=0) + PADDING + 1
     grid = np.zeros(shape, dtype=bool)
     grid[cells[:, 0], cells[:, 1], cells[:, 2]] = True
 
-    # The surface has gaps of unknown width. Each closing width is tried: the surface is
-    # thickened, what it encloses is filled, and the thickening is taken off again. While a gap
-    # is still open little is left; once the inside fills, the volume jumps and then hardly
-    # grows. The smallest width that reaches most of the largest volume is used.
-    solids = [
-        stood_on_the_ground(closed(grid, width), PADDING) for width in range(1, MOST_CLOSING + 1)
-    ]
-    volumes = [int(candidate.sum()) for candidate in solids]
-    closing = next(
-        index for index, volume in enumerate(volumes) if volume >= max(volumes) * FILLED_WHEN
-    )
-    solid = solids[closing]
-    closing += 1
-    if max(volumes) < grid.sum() * 2:
-        raise SystemExit("The inside never filled: the surface has gaps wider than can be closed.")
+    solid, closing = filled(grid)
     # What the erosion took from thin parts with nothing inside them is given back.
     solid |= grid
     solid = without_ground_scraps(solid, PADDING)
