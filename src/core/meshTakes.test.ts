@@ -74,6 +74,9 @@ describe('the words', () => {
     expect(meshFailure('picture', 'concept', 'RuntimeError: [metal] Out of memory')).toBe(
       'The picture model ran out of memory.',
     )
+    expect(meshFailure('mesh', 'clean', 'RuntimeError: [metal] Out of memory')).toBe(
+      'The picture model ran out of memory.',
+    )
   })
 
   it('frames the game’s words by kind', () => {

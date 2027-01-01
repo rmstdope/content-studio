@@ -172,6 +172,12 @@ class Starts(unittest.TestCase):
         self.assertLessEqual(np.abs(moved[570:880, 450:570] - SKIN).max(), 12)
         self.assertEqual(moved[10, 10].tolist(), [255, 255, 255])
 
+    def test_with_too_little_to_compare_the_sides_keep_their_own_colours(self) -> None:
+        front, side = figure(312, 712, 150, 900, DARK, GREY), figure(432, 592, 150, 900, DARK, GREY)
+        aside = figure(20, 60, 20, 60, BROWN, SKIN)
+        moved = sides.in_the_pictures_colours([front, side], aside)[1]
+        self.assertLessEqual(np.abs(moved[200:480, 450:570] - DARK).max(), 2)
+
 
 @unittest.skipIf(np is None, NEEDS)
 class Made(unittest.TestCase):

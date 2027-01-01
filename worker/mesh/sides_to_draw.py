@@ -15,13 +15,15 @@ over in one go: drawn together, the sides get the same hair, skin and clothes as
 3. The four are laid out on the sheet, each as wide as it needs. Together too wide, they are all
    made smaller by the same share.
 
-Usage: uv run --with numpy --with scipy --with pillow --with pygltflib --with scikit-image
+Usage: uv run --with numpy --with scipy --with pillow --with scikit-image
            python sides_to_draw.py <cutout.png> <work folder>
 Reads the folder's side_0.png, side_90.png, side_180.png and side_270.png; writes bent.png and
 sides_start.png there.
 """
 
+import contextlib
 import dataclasses
+import io
 import pathlib
 import sys
 
@@ -180,10 +182,19 @@ def in_the_pictures_colours(renders: list, bent) -> list:
     front = cleaned(renders[0])
     soft = np.stack([ndimage.median_filter(bent[..., part], 9) for part in range(3)], axis=2)
     both = ndimage.binary_erosion((renders[0][..., 3] > 250) & (bent[..., 3] > 250), iterations=RIM)
-    table = colours.Table(front[both], soft[both])
+    try:
+        # It says why on the way out, which here is no reason to give.
+        with contextlib.redirect_stderr(io.StringIO()):
+            table = colours.Table(front[both], soft[both])
+    except SystemExit:
+        # Too little of the two lies together to compare. paint_all_round.py then paints nothing,
+        # and says so: this is not the place to stop.
+        table = None
     moved = []
     for render in renders:
-        colour = table.colours_for(cleaned(render).reshape(-1, 3)).reshape(render.shape[0], render.shape[1], 3)
+        colour = cleaned(render)
+        if table:
+            colour = table.colours_for(colour.reshape(-1, 3)).reshape(colour.shape)
         moved.append(on_white(np.dstack([colour, render[..., 3]])))
     return moved
 

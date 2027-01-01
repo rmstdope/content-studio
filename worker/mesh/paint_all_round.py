@@ -68,6 +68,8 @@ STEP, BY_A_STEP = 0.035, 4
 SPREAD = 0.8
 # How far from the rim of what a picture shows it fades in, in 512ths of the texture's side.
 FADE = 1.5
+# A point of the sheet the sides were drawn over is pale when its darkest part is at least this.
+PALE = 215
 # How broad the colours are that a drawn side takes from what it was drawn over, in pixels.
 BROAD = 30.0
 # A texel counts as painted, to take colours from, when the pictures give it this share.
@@ -123,8 +125,10 @@ def drawn_side(drawn, start, render):
     import numpy as np
 
     colour = np.asarray(drawn).astype(np.float64)
-    # A figure drawn smaller than the mesh leaves white inside the render's outline.
-    ground = cut_out.background_of(np.asarray(drawn))
+    # A figure drawn smaller than the mesh leaves white inside the render's outline. What was
+    # pale before it was drawn over is the figure's own (a white shirt), and stays.
+    pale = (np.asarray(start).min(axis=2) >= PALE) & (render[..., 3] > 127)
+    ground = cut_out.background_of(np.asarray(drawn)) & ~pale
     alpha = np.where(ground, 0.0, render[..., 3])
     return with_broad_colours_of(np.dstack([colour, alpha]), np.asarray(start).astype(np.float64))
 
@@ -282,6 +286,9 @@ def paint(mesh: str, folder: str, target: str) -> None:
     bent[..., 3] = np.minimum(bent[..., 3], renders[0][..., 3])
     views = [(View(points, width, height, sides.SIDES[0], bent), OWN_SAY)]
     tiles = sides.layout([sides.span_of(render[..., 3]) for render in renders])
+    if not (work / "sides_drawn.png").is_file():
+        # The picture model can end well without a picture.
+        sys.exit("The sides of the mesh were not drawn.")
     drawn = Image.open(work / "sides_drawn.png").convert("RGB").resize(sides.SHEET, Image.Resampling.LANCZOS)
     start = Image.open(work / "sides_start.png").convert("RGB")
     for side, render, tile in list(zip(sides.SIDES, renders, tiles))[1:]:

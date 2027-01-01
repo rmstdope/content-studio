@@ -73,6 +73,12 @@ PYTHON_WITH = ["uv", "run", "--no-project", "-q"]
 PYTHON_WITH += ["--with", "numpy", "--with", "scipy", "--with", "pillow"]
 SOLID_WITH = PYTHON_WITH + ["--with", "trimesh==5.2.6", "--with", "scikit-image==0.26.0"]
 COLOUR_WITH = PYTHON_WITH + ["--with", "pygltflib==1.16.5"]
+# What the commands that paint a mesh leave for one another in the work folder.
+BETWEEN_WHEN_PAINTED = tuple("side_%d.png" % side for side in sides_to_draw.SIDES) + (
+    "bent.png",
+    "sides_start.png",
+    "sides_drawn.png",
+)
 PAINT_WITH = COLOUR_WITH + ["--with", "scikit-image==0.26.0"]
 # Without the exit code a Blender script that raises still ends as a success.
 BLENDER = ["blender", "--background", "--python-exit-code", "1", "--python"]
@@ -177,6 +183,10 @@ class Step:
     # Whether the first command writes the outputs and the later ones change them, so that none
     # of the later ones can run without them.
     rewritten: bool = False
+    # Files the step's commands hand to one another, named as the outputs are. They too are
+    # removed before the run: a command that ends well without its file (the picture model does
+    # not write over a file that is there) cannot pass an earlier run's file on to the next.
+    between: list[str] = dataclasses.field(default_factory=list)
 
 
 def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
@@ -253,6 +263,7 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
             + painted,
             made("clean.glb"),
             rewritten=True,
+            between=made(*BETWEEN_WHEN_PAINTED),
         ),
         Step(
             "views",
@@ -404,7 +415,7 @@ def run(
     prepare(job, start, order)
     # What the steps to run made before goes first, all of it: a run that stops part-way cannot
     # leave a later step's file to be used by a run that starts after the failed one.
-    for output in [output for step in plan for output in step.outputs]:
+    for output in [output for step in plan for output in step.outputs + step.between]:
         (folder / output).unlink(missing_ok=True)
     for step in plan:
         began = time.monotonic()
@@ -485,7 +496,7 @@ def only(
 ) -> None:
     """Runs one step for the studio, ending with a status and a line that says why."""
     step = the_step(job, name, trellis)
-    for output in step.outputs:
+    for output in step.outputs + step.between:
         (pathlib.Path(job.folder) / output).unlink(missing_ok=True)
     ran: list[tuple[list[str], int, str]] = []
 

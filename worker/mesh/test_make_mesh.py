@@ -134,6 +134,13 @@ class Planning(unittest.TestCase):
         )
         self.assertEqual(plan["clean"].outputs, ["work/clean.glb"])
 
+    def test_what_the_painting_s_commands_hand_on_is_named_to_be_removed_first(self) -> None:
+        plan = {step.name: step for step in make_mesh.steps(job(kind="humanoid"), TRELLIS)}
+        handed = ["work/side_0.png", "work/side_90.png", "work/side_180.png", "work/side_270.png"]
+        self.assertEqual(plan["clean"].between, handed + ["work/bent.png", "work/sides_start.png", "work/sides_drawn.png"])
+        draw = plan["clean"].commands[3]
+        self.assertIn("/takes/chest/" + plan["clean"].between[-1], draw)
+
     def test_the_sides_are_drawn_over_the_sheet_laid_out_for_them(self) -> None:
         plan = {step.name: step for step in make_mesh.steps(job(kind="humanoid", mesh_seed=5), TRELLIS)}
         work = "/takes/chest/work/"
@@ -505,6 +512,21 @@ class OneStep(unittest.TestCase):
         self.assertEqual(stopped.exception.code, 1)
         self.assertEqual(said.getvalue(), "Blender closed before it was done.\n")
         self.assertEqual(ran, ["blender"])
+
+    def test_what_an_earlier_cleaning_drew_is_gone_before_a_humanoid_is_cleaned_again(self) -> None:
+        """The picture model writes beside a file that is there, and the old one would be painted on."""
+        old = [self.folder / "work" / name for name in ("sides_drawn.png", "side_90.png", "bent.png")]
+        for file in old:
+            file.write_text("old")
+        seen = []
+
+        def execute(command: list[str]) -> tuple[int, str]:
+            seen.append([file.exists() for file in old])
+            (self.folder / "work/clean.glb").write_text("clean")
+            return 0, "NORMALISED\n"
+
+        make_mesh.only(job(kind="humanoid", folder=str(self.folder)), "clean", TRELLIS, execute=execute)
+        self.assertEqual(seen[0], [False, False, False])
 
     def test_a_painting_that_fails_says_its_own_reason(self) -> None:
         def execute(command: list[str]) -> tuple[int, str]:

@@ -10,6 +10,7 @@ import pathlib
 import re
 import tempfile
 import unittest
+import unittest.mock
 
 import paint_all_round
 import sides_to_draw as sides
@@ -228,6 +229,21 @@ class NotLyingOnTheMesh(unittest.TestCase):
         said = run(self.folder)
         np.testing.assert_array_equal(texture_in(self.folder / "out.glb"), texture_in(self.folder / "mesh.glb"))
         self.assertRegex(said, r"PAINT nothing painted: the picture bent onto the mesh shares \d+% of its outline")
+
+    def test_sides_that_were_not_drawn_are_said_not_to_be(self) -> None:
+        work_of(self.folder)
+        (self.folder / "sides_drawn.png").unlink()
+        with self.assertRaises(SystemExit) as stopped:
+            run(self.folder)
+        self.assertEqual(str(stopped.exception), "The sides of the mesh were not drawn.")
+
+    def test_a_white_side_is_not_taken_for_the_ground(self) -> None:
+        white = (250, 250, 250)
+        with unittest.mock.patch.dict(DRAWN, {90: white}):
+            work_of(self.folder)
+            self.assertIn("PAINT 4 pictures", run(self.folder))
+        after = side_of(texture_in(self.folder / "out.glb"), SHOWN[90])
+        self.assertGreater(after[8:56, 8:56].min(), 235)
 
     def test_the_mesh_may_be_written_over_itself(self) -> None:
         work_of(self.folder)

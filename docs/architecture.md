@@ -3226,7 +3226,8 @@ doubled), colour (`picture`, or `own`: the mesh model's colours, cleaned from `m
 - **Adjust** (`make` with `adjust: { take, height, detail, colour, facing }`, one mesh take) makes a
   take with the source take's shape: its `cutout.png`, `mesh.glb`, `coloured.glb` and `solid.ply`
   are copied into the new take's folder and the job starts at `clean`, under a minute in place of
-  about four. The source may be dropped afterwards. A refused take, or one whose files are not on
+  about four (a humanoid's about a minute, as its sides are drawn again, in a turn on the GPU
+  queue). The source may be dropped afterwards. A refused take, or one whose files are not on
   this computer, cannot be adjusted. The words, kind and picture are the source's; saved settings
   are not touched.
 - **Facing** says where the source's front points (towards the viewer, their left, away or their
@@ -3380,6 +3381,15 @@ a take chosen in the one before.
     head, under an arm) takes the middle colour of the painted points nearest to it on the mesh.
     The shape is never touched.
 
+  What the four commands hand to one another (`Step.between`) is removed before the step, as
+  its outputs are: the picture model writes beside a file that is there, not over it, and an
+  earlier cleaning's sheet would be painted on. Sides that were not drawn stop the step. The
+  white a drawn side leaves inside its render's outline counts as ground and is not painted,
+  unless the place was pale before it was drawn over (a white shirt). The sheet is drawn before
+  it is known whether anything will be painted, which costs a picture that does not fit half a
+  minute; and the step's time is guessed as one figure for all kinds (`mesh-clean` in
+  `core/takeTimes.ts`), which a humanoid's drawing makes too low for it and, once measured, too
+  high for a prop. Both are left so for now.
   A drawn side that shares less than 0.8 of its render's outline is left out, and when the bent
   picture shares less than 0.85 of the front render's nothing is painted: the program prints
   that and it is no failure, though the studio shows nothing of it. Blender not finishing is
@@ -3435,7 +3445,7 @@ before it was done.", never as the last line it logged. The same program without
 by hand, from the words to the views (and a humanoid's rig), and writes nothing outside the folder
 it is given (`worker/mesh/README.md`).
 
-- **One at a time.** Mesh jobs run one after another; the concept and mesh steps also wait their
+- **One at a time.** Mesh jobs run one after another; the concept and mesh steps, and a humanoid's clean step, also wait their
   turn on the GPU queue (§8.8), with the workers that hold its memory closed first, so a take behind
   other work says "Waiting for another take to finish": a job with no step begun is waiting. The
   line that names what is using the chip does not name a mesh job yet.
