@@ -6,7 +6,6 @@ import json
 import pathlib
 import tempfile
 import unittest
-from unittest import mock
 
 import make_mesh
 
@@ -25,10 +24,6 @@ def job(**changes: object) -> make_mesh.Job:
         "folder": "/takes/chest",
     }
     return make_mesh.Job(**{**values, **changes})
-
-
-# As when humanoids were painted with their pictures: the painting is kept, and switched off.
-PAINTING = mock.patch.object(make_mesh, "PAINTED", ("humanoid",))
 
 
 def names(steps: list[make_mesh.Step]) -> list[str]:
@@ -123,32 +118,45 @@ class Planning(unittest.TestCase):
         self.assertEqual(job(kind="creature", detail="high").triangle_count(), 12000)
         self.assertEqual(job(detail="high", triangles=500).triangle_count(), 500)
 
-    @PAINTING
-    def test_the_cleaned_mesh_is_painted_with_its_picture_in_the_clean_step(self) -> None:
-        plan = {step.name: step for step in make_mesh.steps(job(kind="humanoid"), TRELLIS)}
+    def test_a_humanoid_s_cleaned_mesh_is_painted_all_round_in_the_clean_step(self) -> None:
+        plan = {step.name: step for step in make_mesh.steps(job(kind="humanoid", mesh_seed=5), TRELLIS)}
         work = "/takes/chest/work/"
-        clean, paint = plan["clean"].commands
+        clean, render, lay_out, draw, paint = plan["clean"].commands
         self.assertEqual(clean[clean.index("--") + 3], work + "clean.glb")
-        self.assertIn("pygltflib==1.16.5", paint)
+        script = str(REPOSITORY / "blender/render_sides.py")
+        self.assertEqual(render[:1] + render[-4:], ["blender", script, "--", work + "clean.glb", work + "side_"])
+        for command in (lay_out, paint):
+            for library in ("pygltflib==1.16.5", "scikit-image==0.26.0"):
+                self.assertIn(library, command)
+        self.assertEqual(lay_out[-3:], [str(make_mesh.HERE / "sides_to_draw.py"), work + "cutout.png", work[:-1]])
         self.assertEqual(
-            paint[-4:],
-            [str(make_mesh.HERE / "paint_from_picture.py"), work + "clean.glb", work + "cutout.png", work + "clean.glb"],
+            paint[-4:], [str(make_mesh.HERE / "paint_all_round.py"), work + "clean.glb", work[:-1], work + "clean.glb"]
         )
         self.assertEqual(plan["clean"].outputs, ["work/clean.glb"])
 
-    @PAINTING
+    def test_the_sides_are_drawn_over_the_sheet_laid_out_for_them(self) -> None:
+        plan = {step.name: step for step in make_mesh.steps(job(kind="humanoid", mesh_seed=5), TRELLIS)}
+        work = "/takes/chest/work/"
+        draw = plan["clean"].commands[3]
+
+        def given(option: str, count: int = 1) -> list[str]:
+            return draw[draw.index(option) + 1 : draw.index(option) + 1 + count]
+
+        self.assertEqual(draw[0], "mflux-generate-flux2")
+        self.assertEqual(given("--image", 2), [work + "sides_start.png", "0.5"])
+        self.assertEqual(given("--output"), [work + "sides_drawn.png"])
+        self.assertEqual(given("--width") + given("--height"), ["2048", "1024"])
+        # The mesh's own seed, so that a mesh made again is painted the same way.
+        self.assertEqual(given("--seed"), ["5"])
+        # Without it the model keeps some 14 GB more than it needs.
+        self.assertEqual(given("--mlx-cache-limit-gb"), ["4"])
+        self.assertEqual(given("--prompt"), [make_mesh.SIDES_WORDS])
+
     def test_a_mesh_in_its_own_colours_is_not_painted_with_its_picture(self) -> None:
         plan = {step.name: step for step in make_mesh.steps(job(kind="humanoid", colour="own"), TRELLIS)}
         self.assertEqual(len(plan["clean"].commands), 1)
 
-    def test_no_kind_is_painted_with_its_picture_as_things_are(self) -> None:
-        """The painting gave a sharp front against plain sides and a plain back."""
-        for kind in make_mesh.KINDS:
-            plan = {step.name: step for step in make_mesh.steps(job(kind=kind), TRELLIS)}
-            self.assertEqual(len(plan["clean"].commands), 1, kind)
-
-    @PAINTING
-    def test_a_kind_that_is_not_to_be_painted_is_not(self) -> None:
+    def test_a_prop_and_a_creature_are_not_painted(self) -> None:
         for kind in ("prop", "creature"):
             plan = {step.name: step for step in make_mesh.steps(job(kind=kind), TRELLIS)}
             self.assertEqual(len(plan["clean"].commands), 1, kind)
@@ -182,7 +190,6 @@ class Planning(unittest.TestCase):
         for library in ("trimesh==5.2.6", "scikit-image==0.26.0"):
             self.assertIn(library, plan["solid"].commands[0])
 
-    @PAINTING
     def test_every_program_of_the_pipeline_is_in_this_repository(self) -> None:
         scripts = [
             word
@@ -193,9 +200,9 @@ class Planning(unittest.TestCase):
         ]
         self.assertEqual(
             sorted({pathlib.Path(script).name for script in scripts}),
-            ["colour_from_picture.py", "cut_out.py", "normalise.py", "paint_from_picture.py"]
-            + ["pose_views.py", "render_views.py", "rig_humanoid.py", "solidify.py"]
-            + ["trellis_generate.py"],
+            ["colour_from_picture.py", "cut_out.py", "normalise.py", "paint_all_round.py"]
+            + ["pose_views.py", "render_sides.py", "render_views.py", "rig_humanoid.py"]
+            + ["sides_to_draw.py", "solidify.py", "trellis_generate.py"],
         )
         for script in scripts:
             path = pathlib.Path(script)
@@ -217,7 +224,6 @@ class Planning(unittest.TestCase):
         with self.assertRaises(SystemExit):
             job(seed=-1)
 
-    @PAINTING
     def test_only_the_programs_of_the_steps_to_run_are_needed(self) -> None:
         whole = make_mesh.programs(make_mesh.steps(job(), TRELLIS))
         self.assertEqual(whole, {"mflux-generate-flux2", "uv", "blender"})
@@ -225,7 +231,7 @@ class Planning(unittest.TestCase):
         self.assertEqual(make_mesh.programs(late), {"blender"})
         self.assertNotIn("mesh", names(late), "so the port is not looked for")
         painted = make_mesh.steps(job(kind="humanoid"), TRELLIS, start="clean")
-        self.assertEqual(make_mesh.programs(painted), {"blender", "uv"})
+        self.assertEqual(make_mesh.programs(painted), {"blender", "uv", "mflux-generate-flux2"})
 
     def test_an_unknown_kind_or_step_is_refused(self) -> None:
         with self.assertRaises(SystemExit):
@@ -486,7 +492,6 @@ class OneStep(unittest.TestCase):
                     self.assertEqual(stopped.exception.code, 1)
                     self.assertEqual(said.getvalue(), "Blender closed before it was done.\n")
 
-    @PAINTING
     def test_a_blender_ended_while_cleaning_a_humanoid_is_said_to_have_closed(self) -> None:
         """The painting that follows is not run on a mesh that was never written."""
         ran = []
@@ -501,7 +506,6 @@ class OneStep(unittest.TestCase):
         self.assertEqual(said.getvalue(), "Blender closed before it was done.\n")
         self.assertEqual(ran, ["blender"])
 
-    @PAINTING
     def test_a_painting_that_fails_says_its_own_reason(self) -> None:
         def execute(command: list[str]) -> tuple[int, str]:
             if command[0] == "blender":

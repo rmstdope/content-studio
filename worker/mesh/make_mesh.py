@@ -32,6 +32,8 @@ import sys
 import time
 from typing import Callable
 
+import sides_to_draw
+
 # Where this file and the other Python tools are, and the repository they belong to.
 HERE = pathlib.Path(__file__).resolve().parent
 REPOSITORY = HERE.parents[1]
@@ -45,12 +47,23 @@ KINDS = {"prop": 3000, "humanoid": 6000, "creature": 6000}
 DETAIL = {"low": 0.5, "normal": 1.0, "high": 2.0}
 # As the picture: the colour step's texture is the finished one. Its own: the generated one is.
 COLOURS = ("picture", "own")
-# The kinds whose cleaned mesh is painted with its picture (paint_from_picture.py): none. A
-# humanoid was, and got a sharp front against plain sides and a plain back, since the picture
-# shows the front alone; seen from any other side that looked worse than no painting. A prop's
-# picture shows it from above and with depth, so the two do not meet closely enough: a hoop was
-# broken where the painting ended. A creature was not tried.
-PAINTED: tuple[str, ...] = ()
+# The kinds whose cleaned mesh is painted all round (paint_all_round.py): with its own picture
+# on the front, and on the other sides with pictures an image model draws over renders of it.
+# A prop's picture shows it from above and with depth, and a creature has no front that shows
+# its length: neither was tried.
+PAINTED: tuple[str, ...] = ("humanoid",)
+# How the image model draws the sides. More steps than a picture from words, since it starts from
+# a picture; `kept` is how much of that picture stays, and `cache` the most memory in GB the
+# model may keep cached. The words name no subject: the picture
+# it starts from shows it.
+SIDES = {"steps": 8, "kept": 0.5, "cache": 4}
+SIDES_WORDS = (
+    "Character turnaround sheet showing one and the same character four times: seen from the "
+    "front, from the right side in profile, from behind, and from the left side in profile. "
+    "Reference render of a hand-painted 3D game model. The same face, the same hair, the same "
+    "clothes and the same colours in every view. The whole body from head to feet, alone on a "
+    "plain white background, no cast shadow."
+)
 # The side of a finished mesh's colour texture, in pixels.
 CLEAN_TEXTURE = 512
 PICTURE = {"width": 1024, "height": 1024, "steps": 4}
@@ -60,6 +73,7 @@ PYTHON_WITH = ["uv", "run", "--no-project", "-q"]
 PYTHON_WITH += ["--with", "numpy", "--with", "scipy", "--with", "pillow"]
 SOLID_WITH = PYTHON_WITH + ["--with", "trimesh==5.2.6", "--with", "scikit-image==0.26.0"]
 COLOUR_WITH = PYTHON_WITH + ["--with", "pygltflib==1.16.5"]
+PAINT_WITH = COLOUR_WITH + ["--with", "scikit-image==0.26.0"]
 # Without the exit code a Blender script that raises still ends as a success.
 BLENDER = ["blender", "--background", "--python-exit-code", "1", "--python"]
 # Where the files are made. The generated mesh and the solid stay there; the others are copied to
@@ -181,9 +195,7 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
     raw = "mesh.glb"
     coloured = "coloured.glb"
     solid = "solid.ply"
-    # What the picture draws is painted on the cleaned mesh, unless the mesh keeps its own colours.
-    paint = COLOUR_WITH + ["python", str(HERE / "paint_from_picture.py")]
-    painted = [paint + [at("clean.glb"), at("cutout.png"), at("clean.glb")]] if job.painted() else []
+    painted = paint_all_round(job) if job.painted() else []
     plan = [
         Step(
             "concept",
@@ -259,6 +271,27 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
             sys.exit("Unknown step %s. This job has: %s." % (start, ", ".join(known)))
         plan = plan[known.index(start) :]
     return plan
+
+
+def paint_all_round(job: Job) -> list[list[str]]:
+    """The commands that paint the cleaned mesh of the work folder, after it is made.
+
+    The mesh is rendered from four sides, its picture and the renders are laid out on a sheet,
+    the image model draws over the sheet, and the pictures are painted on.
+    """
+    work = pathlib.Path(job.folder) / WORK
+    clean, start, drawn = str(work / "clean.glb"), str(work / "sides_start.png"), str(work / "sides_drawn.png")
+    width, height = sides_to_draw.SHEET
+    return [
+        BLENDER + [str(BLENDER_SCRIPTS / "render_sides.py"), "--", clean, str(work / "side_")],
+        PAINT_WITH + ["python", str(HERE / "sides_to_draw.py"), str(work / "cutout.png"), str(work)],
+        ["mflux-generate-flux2", "--model", "flux2-klein-4b"]
+        + ["--steps", str(SIDES["steps"]), "--seed", str(job.seed_of_the_mesh())]
+        + ["--width", str(width), "--height", str(height)]
+        + ["--mlx-cache-limit-gb", str(SIDES["cache"])]
+        + ["--image", start, str(SIDES["kept"]), "--output", drawn, "--prompt", SIDES_WORDS],
+        PAINT_WITH + ["python", str(HERE / "paint_all_round.py"), clean, str(work), clean],
+    ]
 
 
 def render_views(job: Job, source: str, target: str) -> list[str]:

@@ -211,35 +211,31 @@ def run(folder: pathlib.Path, mesh: str = "mesh.glb", target: str = "out.glb") -
     return said.getvalue()
 
 
-def subject_of(width: int, height: int) -> "colour_from_picture.Subject":
-    """A picture's subject that is an upright rectangle of that many cells, in the middle."""
-    opaque = np.zeros((256, 256), bool)
-    opaque[128 - height // 2 : 128 + height // 2, 128 - width // 2 : 128 + width // 2] = True
-    return colour_from_picture.Subject(opaque)
-
-
 @unittest.skipIf(np is None, "needs numpy, scipy, pillow and pygltflib")
-class LaidEachWay(unittest.TestCase):
-    """A flat mesh twice as broad as it is tall, on pictures of other shapes."""
+class RoundedLooks(unittest.TestCase):
+    """Two square faces that meet at a right angle along an edge, each of two triangles."""
 
     def setUp(self) -> None:
-        across, up = np.meshgrid(np.linspace(-0.4, 0.4, 161), np.linspace(-0.2, 0.2, 81))
-        self.where = np.stack([across.ravel(), up.ravel(), np.zeros(across.size)], axis=1)
+        floor = [[(0, 0, 0), (1, 0, 0), (1, 0, -1)], [(0, 0, 0), (1, 0, -1), (0, 0, -1)]]
+        wall = [[(0, 0, 0), (0, 1, 0), (1, 1, 0)], [(0, 0, 0), (1, 1, 0), (1, 0, 0)]]
+        self.corners = np.array(floor + wall, dtype=float)
+        self.places = np.tile(np.array([[2.0, 2.0], [60.0, 2.0], [60.0, 60.0]]), (4, 1, 1))
 
-    def overlap(self, subject, **how) -> float:
-        return colour_from_picture.placed(self.where, (0, 0), subject, **how)[3]
+    def test_at_a_corner_the_faces_that_meet_there_are_met_halfway(self) -> None:
+        looks = colour_from_picture.rounded_looks(self.corners)
+        halfway = np.array([0, 1, -1]) / math.sqrt(2)
+        # The first corner of every triangle is on the edge the two squares share.
+        np.testing.assert_allclose(looks[:, 0], np.tile(halfway, (4, 1)), atol=1e-9)
+        # The far corner of the floor belongs to the floor alone.
+        np.testing.assert_allclose(looks[0, 2], (0, 1, 0), atol=1e-9)
 
-    def test_a_mesh_a_little_broader_than_its_picture_meets_it_when_laid_each_way(self) -> None:
-        subject = subject_of(100, 60)
-        self.assertGreater(self.overlap(subject, each_way=True), 0.95)
-        self.assertLess(self.overlap(subject), 0.9)
-
-    def test_unless_asked_the_outline_is_laid_by_its_area_alone(self) -> None:
-        subject = subject_of(100, 60)
-        self.assertEqual(self.overlap(subject), self.overlap(subject, each_way=False))
-
-    def test_a_mesh_of_another_shape_is_not_stretched_to_fit(self) -> None:
-        self.assertLess(self.overlap(subject_of(100, 100), each_way=True), 0.75)
+    def test_points_asked_for_rounded_turn_from_one_face_to_the_next_without_a_step(self) -> None:
+        flat = colour_from_picture.Points(self.corners, self.places, 64, 64)
+        self.assertEqual(len(np.unique(np.round(flat.looks, 6), axis=0)), 2)
+        rounded = colour_from_picture.Points(self.corners, self.places, 64, 64, rounded=True)
+        np.testing.assert_allclose(np.linalg.norm(rounded.looks, axis=1), 1)
+        self.assertGreater(len(np.unique(np.round(rounded.looks, 3), axis=0)), 20)
+        self.assertEqual(rounded.looks[:, 0].max(), 0)
 
 
 @unittest.skipIf(np is None, "needs numpy, scipy, pillow and pygltflib")

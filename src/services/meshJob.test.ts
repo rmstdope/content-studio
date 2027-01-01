@@ -5,6 +5,7 @@ import { tempDir } from '../../test/tempDirs'
 import { GPU } from './gpu'
 import {
   createMeshJobs,
+  PAINTED_KINDS,
   pythonStepRunner,
   type MeshJobs,
   type MeshProgress,
@@ -355,6 +356,40 @@ describe('a mesh job', () => {
     expect(heard).toEqual([])
     expect(freed).toEqual([])
     release()
+  })
+
+  it('cleans a humanoid in its turn on the graphics chip, where its sides are drawn', async () => {
+    const order: string[] = []
+    const jobs = createMeshJobs({
+      queue: createSerial(),
+      free: () => void order.push('freed'),
+      runStep: async ({ step }) => {
+        order.push(step)
+        return { status: 0, said: '' }
+      },
+    })
+    const chosen = join(tempDir(), 'cutout.png')
+    writeFileSync(chosen, 'a picture')
+    const mesh = { folder: tempDir(), stage: 'mesh', picture: chosen, seed: 31 } as const
+    await run(jobs, { id: 'person', kind: 'humanoid', height: 1.8, ...mesh })
+    expect(order).toEqual(['freed', 'mesh', 'colour', 'solid', 'freed', 'clean', 'views'])
+
+    order.length = 0
+    await run(jobs, { ...asset, ...mesh, folder: tempDir() })
+    expect(order).toEqual(['freed', 'mesh', 'colour', 'solid', 'clean', 'views'])
+
+    // In its own colours a humanoid is not painted, and nothing is drawn.
+    order.length = 0
+    await run(jobs, { id: 'person', kind: 'humanoid', height: 1.8, ...mesh, colour: 'own' })
+    expect(order).toEqual(['freed', 'mesh', 'colour', 'solid', 'clean', 'views'])
+  })
+
+  it('takes the kinds that are painted to be those the pipeline paints', async () => {
+    const program = await Bun.file(join(import.meta.dir, '../../worker/mesh/make_mesh.py')).text()
+    const painted = /^PAINTED: tuple\[str, \.\.\.\] = \((.*)\)$/m.exec(program)?.[1] ?? ''
+    expect(painted.split(',').flatMap((kind) => kind.trim().replaceAll('"', '') || [])).toEqual([
+      ...PAINTED_KINDS,
+    ])
   })
 
   it('runs the program of the mesh pipeline', async () => {

@@ -52,8 +52,6 @@ LEAST_IN_A_CELL = 20
 NEAR_THE_BEST = 0.03
 # A texel is given at least and at most this much of its cell's brightness.
 DARKEST, LIGHTEST = 0.6, 1.6
-# How much broader or taller than its picture a mesh may be and still be laid on it each way.
-MOST_STRETCH = 1.2
 # glTF's numbers for the kinds of whole numbers a list of corners can be stored as.
 WHOLE_NUMBERS = {5121: "u1", 5123: "<u2", 5125: "<u4"}
 FLOAT = 5126
@@ -148,8 +146,13 @@ class Points:
     it is, the way its face looks, and the column and row of its texel.
     """
 
-    def __init__(self, corners, places, width: int, height: int) -> None:
-        """`corners` holds each face's three corners in space, `places` their places in the texture."""
+    def __init__(self, corners, places, width: int, height: int, rounded: bool = False) -> None:
+        """`corners` holds each face's three corners in space, `places` their places in the texture.
+
+        With `rounded` (paint_all_round.py) the way a point's face looks is rounded over the
+        face's edges, as a renderer shades it: a value that goes by it then has no step from one
+        face to the next.
+        """
         import numpy as np
 
         low, high = corners.min(axis=(0, 1)), corners.max(axis=(0, 1))
@@ -167,11 +170,34 @@ class Points:
         along[beyond], across[beyond] = 1 - along[beyond], 1 - across[beyond]
         shares = np.stack([1 - along - across, along, across], axis=1)[:, :, None]
         self.where = (corners[face] * shares).sum(axis=1)
-        self.looks = faces_look[face]
+        if rounded:
+            looks = (rounded_looks(corners)[face] * shares).sum(axis=1)
+            self.looks = looks / np.maximum(np.linalg.norm(looks, axis=1, keepdims=True), 1e-12)
+        else:
+            self.looks = faces_look[face]
         column, row = (places[face] * shares).sum(axis=1).astype(int).T
         self.column, self.row = np.clip(column, 0, width - 1), np.clip(row, 0, height - 1)
         some = min(len(face), OUTLINE_POINTS)
         self.for_outline = self.where[chance.choice(len(face), some, replace=False)]
+
+
+def rounded_looks(corners):
+    """The way the surface looks at each face's three corners: the mean of the faces that meet there.
+
+    A larger face counts for more. Corners are the same when they are at the same place.
+    """
+    import numpy as np
+
+    by_area = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    span = max(float(np.abs(corners).max()), 1e-12)
+    at = np.rint(corners.reshape(-1, 3) / span * 100000).astype(np.int64)
+    _, corner = np.unique(at, axis=0, return_inverse=True)
+    corner = corner.reshape(-1, 3)
+    summed = np.zeros((corner.max() + 1, 3))
+    for which in range(3):
+        np.add.at(summed, corner[:, which], by_area)
+    summed /= np.maximum(np.linalg.norm(summed, axis=1, keepdims=True), 1e-12)
+    return summed[corner]
 
 
 def turning(turn: Turn):
@@ -204,7 +230,6 @@ class Subject:
         if not self.outline.any():
             sys.exit("There is nothing to colour from: the picture is empty.")
         self.middle, self.area = middle_and_area(self.outline)
-        self.spread = spread_of(self.outline)
 
 
 def middle_and_area(outline) -> tuple:
@@ -212,14 +237,6 @@ def middle_and_area(outline) -> tuple:
 
     rows, columns = np.nonzero(outline)
     return np.array([columns.mean(), rows.mean()]), float(len(rows))
-
-
-def spread_of(outline):
-    """How far an outline's cells lie from its middle, across and up and down."""
-    import numpy as np
-
-    rows, columns = np.nonzero(outline)
-    return np.maximum(np.array([columns.std(), rows.std()]), 1e-9)
 
 
 def filled(columns, rows):
@@ -233,13 +250,11 @@ def filled(columns, rows):
     return ndimage.binary_fill_holes(ndimage.binary_closing(cells, iterations=2))
 
 
-def placed(where, turn: Turn, subject: Subject, each_way: bool = False) -> tuple:
+def placed(where, turn: Turn, subject: Subject) -> tuple:
     """Where points fall on the subject's grid when the mesh is turned, and how well it fits.
 
     The mesh's outline is laid on the subject's by their middles and their areas. Their
     extremes are not used: a stray bit, or a slab under the feet, would throw those off.
-    With `each_way` it is then fitted by its spread across and its spread up and down, each to
-    the subject's: a mesh a little broader or shorter than its picture then still meets it.
     Returns each point's column and row on the grid, how near it is to the eye, and the share
     of the two outlines that both cover.
     """
@@ -255,9 +270,6 @@ def placed(where, turn: Turn, subject: Subject, each_way: bool = False) -> tuple
         return flat[:, 0], flat[:, 1], turned[:, 2], 0.0
     middle, area = middle_and_area(own)
     scale = math.sqrt(subject.area / area)
-    if each_way:
-        # Only so far from the one scale: a mesh of another shape is not stretched to fit.
-        scale *= np.clip(subject.spread / spread_of(own) / scale, 1 / MOST_STRETCH, MOST_STRETCH)
     laid = subject.middle + (flat - middle) * scale
     outline = filled(laid[:, 0], laid[:, 1])
     overlap = (outline & subject.outline).sum() / (outline | subject.outline).sum()
@@ -290,20 +302,13 @@ def chosen(found: list[tuple[float, float]]) -> int:
 class Shown:
     """What the picture shows of the mesh at one turn."""
 
-    def __init__(
-        self, points: Points, turn: Turn, subject: Subject, picture, old_brightness, each_way: bool = False
-    ) -> None:
-        """`old_brightness` is the brightness of the texture as it is, texel by texel.
-
-        With `each_way` (paint_from_picture.py) the outline is fitted each way, as `placed` says,
-        and where each point falls in the picture and how it is seen are kept. The colour step
-        looks at a dozen turns, and does not keep them.
-        """
+    def __init__(self, points: Points, turn: Turn, subject: Subject, picture, old_brightness) -> None:
+        """`old_brightness` is the brightness of the texture as it is, texel by texel."""
         import numpy as np
         from scipy import ndimage, stats
 
         height, width = picture.shape[:2]
-        column, row, nearness, self.overlap = placed(points.where, turn, subject, each_way)
+        column, row, nearness, self.overlap = placed(points.where, turn, subject)
         x = np.clip(np.rint(column * width / GRID).astype(int), 0, width - 1)
         y = np.clip(np.rint(row * height / GRID).astype(int), 0, height - 1)
         # The nearest point in each small square of the picture hides what lies behind it.
@@ -315,8 +320,6 @@ class Shown:
         well_inside = ndimage.binary_erosion(picture[..., 3] > 250, iterations=3)
         facing = (points.looks @ turning(turn).T)[:, 2]
         self.seen = in_front & (facing > 0.25) & well_inside[y, x]
-        if each_way:
-            self.x, self.y, self.nearness, self.facing = x, y, nearness, facing
         # A point seen at a slant counts for less.
         self.weight = np.clip((facing - 0.25) / 0.35, 0, 1) * self.seen
         self.colour = picture[y, x, :3]
@@ -428,8 +431,8 @@ class Mesh:
         # Each face's three corners in space, and their places in the texture.
         self.corners, self.places = where[order], places[order]
 
-    def points(self) -> Points:
-        return Points(self.corners, self.places, self.width, self.height)
+    def points(self, rounded: bool = False) -> Points:
+        return Points(self.corners, self.places, self.width, self.height, rounded)
 
     def used(self):
         """Which texels the faces use."""

@@ -3346,29 +3346,51 @@ a take chosen in the one before.
   pieces the projection cuts are unfolded, and a piece that still lies on another part's texture
   (a hip under a hand, which then took the hand's colour) is cut loose and unfolded again, up to
   four times; its last line counts the faces still found sharing (the search is coarse, so
-  0 means none found). No mesh is painted with its picture as things are (`PAINTED` in
-  `make_mesh.py` names no kind). A humanoid's was, and the painting is kept for when a picture
-  of each side can be had: painted from the one picture, the mesh had a sharp front against
-  plain sides and a plain back, which from any other side looked worse than no painting. A kind
-  named there has its cleaned mesh painted in the same step (`paint_from_picture.py`): colour
-  carries over only the picture's colours, so what the
-  picture draws (a seam, a pocket, a face) is laid on the side of the mesh the picture shows,
-  fading into the colours that were there towards the rim of what is shown. The mesh is lined up
-  with the picture as for colour, with two differences. Only turns near the front are tried (24
-  degrees to either side): a cleaned mesh faces the front as its picture does, a body's outline
-  is the same from behind, and the picture's face must not land on the back of the head. So the
-  picture is painted on the side that faces the front, and a mesh turned with `--turn` is painted
-  on the side it then shows. And at the turn found, the outline is fitted across and up and down
-  apart, by at most a fifth, since a generated mesh is often a little broader or shorter than its
-  picture. The
-  other sides keep their colours, and so does a mesh that does not line up: the program prints
+  0 means none found). A humanoid's cleaned mesh is then painted all round in the same step
+  (`PAINTED` in `make_mesh.py` names the kinds; `PAINTED_KINDS` in `services/meshJob.ts` must
+  name the same, which a test holds it to). Colour carries over only the picture's colours, so
+  what the picture draws (a seam, a pocket, a face) is laid on the mesh; and since the picture
+  shows the front alone, the other sides are drawn for it. Painted from the one picture, a mesh
+  had a sharp front against plain sides and a plain back, which from any other side looked worse
+  than no painting. Four commands follow the cleaning:
+  - `blender/render_sides.py` renders the cleaned mesh flat, with no light, from its front, its
+    right side, its back and its left side (`work/side_<degrees>.png`).
+  - `sides_to_draw.py` bends the mesh's own cut-out picture onto the front render
+    (`work/bent.png`): the two are laid on each other by their outlines' boxes and then by a
+    smoothed flow between them (scikit-image's TV-L1, twice, at half size), since a generated
+    mesh is never quite its picture's shape and a face has to land on the mesh's face. The three
+    other renders are cleaned of speckles and thin lines, and each colour in them is moved to the
+    colour the bent picture shows where the front render has it. The four are laid side by side
+    on one sheet of 2048 by 1024 (`work/sides_start.png`), each as wide as its figure needs.
+  - The picture model (FLUX.2 klein 4B) draws over the whole sheet in one go
+    (`work/sides_drawn.png`; 8 steps, half of the start picture kept, the mesh's seed): drawn
+    together, the sides get the front's hair, skin and clothes. Its words name no subject, as the
+    sheet shows it. This is why a humanoid's clean step waits its turn on the GPU queue
+    (`runsAModel`), with the workers that hold the graphics chip's memory closed first; it takes
+    some 30 s and about 32 GB with mflux's cache held to 4 GB.
+  - `paint_all_round.py` paints the four pictures on the mesh. Each drawn side is shown only
+    where its render shows the mesh and takes its broad colours from the sheet it was drawn over
+    (the model drifts in colour), keeping what it draws. Each picture lies where its render
+    does, so a point of the mesh is found in it by the render's camera. A picture paints the
+    points nearest to the eye that face it, counting for more the more squarely it sees them
+    (the way the surface looks is rounded over the faces' edges, or each face's edge would
+    show), and the mesh's own picture counts for three drawn ones. Where one part stands in
+    front of another (a hand before the hip) a picture paints neither near the edge between
+    them, as its edge is seldom where the mesh's is. What no picture paints (the crown of a
+    head, under an arm) takes the middle colour of the painted points nearest to it on the mesh.
+    The shape is never touched.
+
+  A drawn side that shares less than 0.8 of its render's outline is left out, and when the bent
+  picture shares less than 0.85 of the front render's nothing is painted: the program prints
   that and it is no failure, though the studio shows nothing of it. Blender not finishing is
   still said as such: the painting is not run on a mesh that was never written.
-  A prop and a creature never were painted: a prop's picture shows it from above and with depth,
-  and a hoop came out broken where the painting ended; a creature was not tried. A mesh made
-  with its own colours is not painted either. The picture's light and shadow are painted with
+  A prop and a creature are not painted: a prop's picture shows it from above and with depth,
+  and a hoop came out broken where a painting from its one picture ended; a creature was not
+  tried. A mesh made with its own colours is not painted either. The picture's light and shadow
+  are painted with
   it. A prop takes
   about four minutes on the development Mac, nearly all in the mesh step.
+
 - **A mesh that does not match its picture** is refused by the colour step. That is a result, not a
   failure, and the step says which it is (its own exit code, not its message): a mesh that does not
   line up, or one the picture shows too little of, is refused; anything else that stops it has

@@ -64,8 +64,25 @@ export const OLD_SHEETS = {
   poseViews: 'work/sheet_poses_2.png',
 } as const satisfies MeshFiles
 
-/** The steps that run a model, which wait their turn on the GPU queue. */
+/** The steps that always run a model, which wait their turn on the GPU queue. */
 const GPU_STEPS: ReadonlySet<MeshStep> = new Set<MeshStep>(['concept', 'mesh'])
+
+/**
+ * The kinds whose cleaned mesh is painted all round, for which the picture model draws the sides
+ * in the clean step: `PAINTED` in worker/mesh/make_mesh.py.
+ */
+export const PAINTED_KINDS: readonly string[] = ['humanoid']
+
+/** Whether a step of a request runs a model, and so waits its turn on the GPU queue. */
+export function runsAModel(step: MeshStep, request: MeshRequest): boolean {
+  if (GPU_STEPS.has(step)) return true
+  return (
+    step === 'clean' &&
+    request.stage === 'mesh' &&
+    PAINTED_KINDS.includes(request.kind) &&
+    (request.colour ?? 'picture') === 'picture'
+  )
+}
 
 /** The status the program ends with when the colour step or the skeleton refuses the mesh. */
 export const REFUSED_STATUS = 3
@@ -376,7 +393,7 @@ export function createMeshJobs({
                 : await runStep({ step, request }, signal)
               return { ...ran, seconds: (performance.now() - began) / 1000 }
             }
-            const ran = GPU_STEPS.has(step)
+            const ran = runsAModel(step, request)
               ? await inTurn(queue, GPU, signal, async () => {
                   await free()
                   return signal?.aborted ? null : one()
