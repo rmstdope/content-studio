@@ -3353,8 +3353,9 @@ a take chosen in the one before.
   degrees to either side): a cleaned mesh faces the front as its picture does, a body's outline
   is the same from behind, and the picture's face must not land on the back of the head. So the
   picture is painted on the side that faces the front, and a mesh turned with `--turn` is painted
-  on the side it then shows. And at the turn found, the outline is fitted across and up and down apart, by at most
-  a fifth, since a generated mesh is often a little broader or shorter than its picture. The
+  on the side it then shows. And at the turn found, the outline is fitted across and up and down
+  apart, by at most a fifth, since a generated mesh is often a little broader or shorter than its
+  picture. The
   other sides keep their colours, and so does a mesh that does not line up: the program prints
   that and it is no failure, though the studio shows nothing of it. Blender not finishing is
   still said as such: the painting is not run on a mesh that was never written.

@@ -163,6 +163,13 @@ class TheSideThatFaces(unittest.TestCase):
         for yaw, _pitch in turns:
             self.assertLessEqual(min(yaw, 360 - yaw), paint_from_picture.ASIDE)
 
+    def test_the_closer_search_goes_no_further_aside_than_the_first_may(self) -> None:
+        for around in ((18, 0), (342, 0)):
+            yaws = {yaw for yaw, _pitch in paint_from_picture.closer_turns(around)}
+            self.assertIn(around[0], yaws)
+            self.assertEqual(max(min(yaw, 360 - yaw) for yaw in yaws), paint_from_picture.ASIDE)
+        self.assertEqual(len(paint_from_picture.closer_turns((0, 0))), len(paint_from_picture.colours.fine_turns((0, 0))))
+
 
 @unittest.skipIf(np is None, "needs numpy, scipy, pillow and pygltflib")
 class Weights(unittest.TestCase):

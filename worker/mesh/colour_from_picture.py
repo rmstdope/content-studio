@@ -295,8 +295,9 @@ class Shown:
     ) -> None:
         """`old_brightness` is the brightness of the texture as it is, texel by texel.
 
-        With `each_way` (paint_from_picture.py) it also keeps where each point falls in the
-        picture and how it is seen. The colour step looks at a dozen turns, and does not keep them.
+        With `each_way` (paint_from_picture.py) the outline is fitted each way, as `placed` says,
+        and where each point falls in the picture and how it is seen are kept. The colour step
+        looks at a dozen turns, and does not keep them.
         """
         import numpy as np
         from scipy import ndimage, stats

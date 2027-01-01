@@ -31,8 +31,8 @@ import colour_from_picture as colours
 # How far to either side of the front, and how far up and down, the mesh is turned to meet its
 # picture, in degrees, and the steps of the first search.
 ASIDE, TIPPED, STEP = 24, 30, 6
-# How far from a painted texel the texels no face uses take its colour, in 512ths of the
-# texture's side: the margin blender/normalise.py bakes.
+# How far from a painted texel the texels no face uses take its colour, in texels: the margin
+# blender/normalise.py bakes.
 MARGIN = 8
 # A point is in front when no further behind the nearest at its place than this share of the
 # mesh's depth.
@@ -76,10 +76,12 @@ def best_turn(points: colours.Points, subject: colours.Subject) -> colours.Turn:
     def best(turns: list[colours.Turn]) -> colours.Turn:
         return max((colours.placed(points.for_outline, turn, subject)[3], turn) for turn in turns)[1]
 
-    coarse = best(turns_near_the_front())
-    # The closer search goes a step further than the first, and no further than ASIDE.
-    near = [turn for turn in colours.fine_turns(coarse) if min(turn[0], 360 - turn[0]) <= ASIDE]
-    return best(near)
+    return best(closer_turns(best(turns_near_the_front())))
+
+
+def closer_turns(around: colours.Turn) -> list[colours.Turn]:
+    """The turns of the second search: close around the first one's best, no further aside than ASIDE."""
+    return [turn for turn in colours.fine_turns(around) if min(turn[0], 360 - turn[0]) <= ASIDE]
 
 
 def with_margin(changed, used, painted, reach: int):
@@ -148,7 +150,7 @@ def paint(mesh: str, picture: str, target: str) -> None:
     share = np.clip(share, 0, 1) * used
     changed = texture.copy()
     changed[..., :3] = texture[..., :3] * (1 - share[..., None]) + pictured * share[..., None]
-    changed[..., :3] = with_margin(changed[..., :3], used, share > 0, max(1, round(MARGIN * width / 512)))
+    changed[..., :3] = with_margin(changed[..., :3], used, share > 0, MARGIN)
     file.save(target, changed)
     print("PAINT overlap %.2f, turned %d degrees and tipped %d degrees" % (shown.overlap, *turn))
     print(
