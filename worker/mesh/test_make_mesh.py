@@ -118,6 +118,27 @@ class Planning(unittest.TestCase):
         self.assertEqual(job(kind="creature", detail="high").triangle_count(), 12000)
         self.assertEqual(job(detail="high", triangles=500).triangle_count(), 500)
 
+    def test_the_cleaned_mesh_is_painted_with_its_picture_in_the_clean_step(self) -> None:
+        plan = {step.name: step for step in make_mesh.steps(job(kind="humanoid"), TRELLIS)}
+        work = "/takes/chest/work/"
+        clean, paint = plan["clean"].commands
+        self.assertEqual(clean[clean.index("--") + 3], work + "clean.glb")
+        self.assertIn("pygltflib==1.16.5", paint)
+        self.assertEqual(
+            paint[-4:],
+            [str(make_mesh.HERE / "paint_from_picture.py"), work + "clean.glb", work + "cutout.png", work + "clean.glb"],
+        )
+        self.assertEqual(plan["clean"].outputs, ["work/clean.glb"])
+
+    def test_a_mesh_in_its_own_colours_is_not_painted_with_its_picture(self) -> None:
+        plan = {step.name: step for step in make_mesh.steps(job(kind="humanoid", colour="own"), TRELLIS)}
+        self.assertEqual(len(plan["clean"].commands), 1)
+
+    def test_a_prop_and_a_creature_are_not_painted_with_their_pictures(self) -> None:
+        for kind in ("prop", "creature"):
+            plan = {step.name: step for step in make_mesh.steps(job(kind=kind), TRELLIS)}
+            self.assertEqual(len(plan["clean"].commands), 1, kind)
+
     def test_its_own_colours_are_cleaned_from_the_mesh_as_first_painted(self) -> None:
         plan = {step.name: step for step in make_mesh.steps(job(colour="own"), TRELLIS)}
         work = "/takes/chest/work/"
@@ -157,8 +178,9 @@ class Planning(unittest.TestCase):
         ]
         self.assertEqual(
             sorted({pathlib.Path(script).name for script in scripts}),
-            ["colour_from_picture.py", "cut_out.py", "normalise.py", "pose_views.py"]
-            + ["render_views.py", "rig_humanoid.py", "solidify.py", "trellis_generate.py"],
+            ["colour_from_picture.py", "cut_out.py", "normalise.py", "paint_from_picture.py"]
+            + ["pose_views.py", "render_views.py", "rig_humanoid.py", "solidify.py"]
+            + ["trellis_generate.py"],
         )
         for script in scripts:
             path = pathlib.Path(script)
@@ -186,6 +208,8 @@ class Planning(unittest.TestCase):
         late = make_mesh.steps(job(), TRELLIS, start="clean")
         self.assertEqual(make_mesh.programs(late), {"blender"})
         self.assertNotIn("mesh", names(late), "so the port is not looked for")
+        painted = make_mesh.steps(job(kind="humanoid"), TRELLIS, start="clean")
+        self.assertEqual(make_mesh.programs(painted), {"blender", "uv"})
 
     def test_an_unknown_kind_or_step_is_refused(self) -> None:
         with self.assertRaises(SystemExit):

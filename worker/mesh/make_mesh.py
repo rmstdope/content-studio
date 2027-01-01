@@ -45,6 +45,10 @@ KINDS = {"prop": 3000, "humanoid": 6000, "creature": 6000}
 DETAIL = {"low": 0.5, "normal": 1.0, "high": 2.0}
 # As the picture: the colour step's texture is the finished one. Its own: the generated one is.
 COLOURS = ("picture", "own")
+# The kinds whose cleaned mesh is painted with its picture. A prop's picture shows it from above
+# and with depth, so the picture and the mesh do not meet closely enough: a hoop would be broken
+# where the painting ends.
+PAINTED = ("humanoid",)
 # The side of a finished mesh's colour texture, in pixels.
 CLEAN_TEXTURE = 512
 PICTURE = {"width": 1024, "height": 1024, "steps": 4}
@@ -125,6 +129,10 @@ class Job:
         """The files made in the work folder that are the mesh's finished files."""
         return KEPT + (KEPT_OF_A_RIG if self.kind == "humanoid" else [])
 
+    def painted(self) -> bool:
+        """Whether the cleaned mesh is painted with what its picture draws."""
+        return self.kind in PAINTED and self.colour == "picture"
+
     def triangle_count(self) -> int:
         return self.triangles or round(KINDS[self.kind] * DETAIL[self.detail])
 
@@ -168,6 +176,9 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
     raw = "mesh.glb"
     coloured = "coloured.glb"
     solid = "solid.ply"
+    # What the picture draws is painted on the cleaned mesh, unless the mesh keeps its own colours.
+    paint = COLOUR_WITH + ["python", str(HERE / "paint_from_picture.py")]
+    painted = [paint + [at("clean.glb"), at("cutout.png"), at("clean.glb")]] if job.painted() else []
     plan = [
         Step(
             "concept",
@@ -221,7 +232,8 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
                 + [at("clean.glb")]
                 + ["--height", str(job.height), "--triangles", str(job.triangle_count())]
                 + ["--turn", str(job.turn), "--texture", str(CLEAN_TEXTURE)]
-            ],
+            ]
+            + painted,
             made("clean.glb"),
         ),
         Step(

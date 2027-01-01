@@ -9,17 +9,17 @@ python3 worker/mesh/make_mesh.py --id chest --text "A wooden chest." --seed 31 \
     --kind prop --height 0.7 --folder /some/folder/chest
 ```
 
-| Step    | Program                   | Needs                                        | Leaves in `work/`                       |
-| ------- | ------------------------- | -------------------------------------------- | --------------------------------------- |
-| concept | mflux (FLUX.2 klein 4B)   | `mflux-generate-flux2` on the path           | `concept.png`                           |
-| cutout  | `cut_out.py`              | uv                                           | `cutout.png`                            |
-| mesh    | `trellis_generate.py`     | the TRELLIS.2 Mac port, and access to DINOv3 | `mesh.glb`                              |
-| colour  | `colour_from_picture.py`  | uv                                           | `coloured.glb`                          |
-| solid   | `solidify.py`             | uv                                           | `solid.ply`                             |
-| clean   | `blender/normalise.py`    | `blender` on the path                        | `clean.glb`                             |
-| views   | `blender/render_views.py` | `blender`                                    | `sheet_mesh_2.png`, `sheet_clean_2.png` |
-| rig     | `blender/rig_humanoid.py` | `blender` (humanoids only)                   | `rigged.glb`                            |
-| poses   | `blender/pose_views.py`   | `blender` (humanoids only)                   | `sheet_poses_4.png`                     |
+| Step    | Program                                                             | Needs                                        | Leaves in `work/`                       |
+| ------- | ------------------------------------------------------------------- | -------------------------------------------- | --------------------------------------- |
+| concept | mflux (FLUX.2 klein 4B)                                             | `mflux-generate-flux2` on the path           | `concept.png`                           |
+| cutout  | `cut_out.py`                                                        | uv                                           | `cutout.png`                            |
+| mesh    | `trellis_generate.py`                                               | the TRELLIS.2 Mac port, and access to DINOv3 | `mesh.glb`                              |
+| colour  | `colour_from_picture.py`                                            | uv                                           | `coloured.glb`                          |
+| solid   | `solidify.py`                                                       | uv                                           | `solid.ply`                             |
+| clean   | `blender/normalise.py`, then `paint_from_picture.py` for a humanoid | `blender` on the path, uv                    | `clean.glb`                             |
+| views   | `blender/render_views.py`                                           | `blender`                                    | `sheet_mesh_2.png`, `sheet_clean_2.png` |
+| rig     | `blender/rig_humanoid.py`                                           | `blender` (humanoids only)                   | `rigged.glb`                            |
+| poses   | `blender/pose_views.py`                                             | `blender` (humanoids only)                   | `sheet_poses_4.png`                     |
 
 The port is looked for in `$TRELLIS_MAC`, then beside this repository as `trellis-mac`. It loads a
 background remover licensed for non-commercial use only; `trellis_generate.py` keeps it from being
@@ -27,7 +27,8 @@ loaded, which is why the picture is cut out first.
 
 `--detail low|normal|high` halves or doubles the kind's triangles (`--triangles` overrides it),
 `--colour own` cleans the mesh with the generated colours in place of the picture's (the colour step
-still runs, and still refuses a mesh that does not match), and `--turn <degrees>` turns the mesh
+still runs, and still refuses a mesh that does not match; the mesh is then not painted with its
+picture either), and `--turn <degrees>` turns the mesh
 about its up axis. All three are used from the clean step on, so a take can be made again with others
 from `mesh.glb`, `coloured.glb` and `solid.ply`.
 
