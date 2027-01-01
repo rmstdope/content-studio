@@ -25,6 +25,10 @@ PADDING = 6
 # How many of the lowest layers count as the ground when looking for what stands closed on it.
 # The rim a mesh stands on is seldom level to the voxel.
 GROUND_LAYERS = 2
+# A scrap of ground is looked for in this many of the lowest layers, and is at most this thick.
+# At 256 voxels a figure of 1.8 m has layers of 7 mm: the lowest 4 cm, and 2 cm.
+GROUND_BAND = 6
+SCRAP_THICKNESS = 3
 
 
 def closed(grid: np.ndarray, width: int) -> np.ndarray:
@@ -52,6 +56,23 @@ def stood_on_the_ground(solid: np.ndarray, lowest: int) -> np.ndarray:
     # The hollow goes down to the ground: the layers that stood in for the ground are filled
     # under it.
     result[:, lowest:ground, :] |= hollow[:, ground, :][:, np.newaxis, :]
+    return result
+
+
+def without_ground_scraps(solid: np.ndarray, lowest: int) -> np.ndarray:
+    """The solid without the thin fins that float just above the ground.
+
+    The mesh model often draws a scrap of ground beside a foot: a thin sheet a layer or two up,
+    that sticks out past the sole. Seen from above, a column of the lowest layers is such a scrap
+    when it is thin, does not rest on the lowest layer and does not go on above those layers.
+    What rests on the ground, what is thick and what belongs to something taller is kept.
+    """
+    band = solid[:, lowest : lowest + GROUND_BAND + 1, :]
+    rests, goes_on = band[:, 0, :], band[:, GROUND_BAND, :]
+    thickness = band[:, :GROUND_BAND, :].sum(axis=1)
+    scrap = ~rests & ~goes_on & (thickness <= SCRAP_THICKNESS)
+    result = solid.copy()
+    result[:, lowest : lowest + GROUND_BAND, :] &= ~scrap[:, np.newaxis, :]
     return result
 
 
@@ -84,6 +105,7 @@ def solidify(source: str, target: str, resolution: int) -> None:
         raise SystemExit("The inside never filled: the surface has gaps wider than can be closed.")
     # What the erosion took from thin parts with nothing inside them is given back.
     solid |= grid
+    solid = without_ground_scraps(solid, PADDING)
 
     labels, count = ndimage.label(solid)
     if count > 1:

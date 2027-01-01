@@ -93,5 +93,55 @@ class Closed(unittest.TestCase):
         self.assertTrue(solidify.closed(shell, 1)[11:29, 11:29, 11:29].all())
 
 
+def boot() -> "np.ndarray":
+    """A block that stands on the ground, taller than the ground band."""
+    grid = empty()
+    grid[14:26, LOWEST : LOWEST + 20, 14:26] = True
+    return grid
+
+
+@unittest.skipIf(solidify is None, "needs numpy, scipy, trimesh and scikit-image")
+class WithoutGroundScraps(unittest.TestCase):
+    def test_a_thin_fin_that_floats_beside_a_foot_is_dropped(self) -> None:
+        with_fin = boot()
+        with_fin[6:14, LOWEST + 1 : LOWEST + 4, 16:24] = True
+
+        self.assertTrue(np.array_equal(solidify.without_ground_scraps(with_fin, LOWEST), boot()))
+
+    def test_what_rests_on_the_ground_is_kept_however_thin(self) -> None:
+        with_plate = boot()
+        with_plate[6:34, LOWEST : LOWEST + 2, 6:34] = True
+
+        kept = solidify.without_ground_scraps(with_plate, LOWEST)
+
+        self.assertTrue(np.array_equal(kept, with_plate))
+
+    def test_what_goes_on_above_the_ground_band_is_kept(self) -> None:
+        with_hem = boot()
+        # A hem that hangs a layer above the ground, under cloth that goes on up.
+        with_hem[6:14, LOWEST + 1 : LOWEST + 30, 16:24] = True
+
+        kept = solidify.without_ground_scraps(with_hem, LOWEST)
+
+        self.assertTrue(np.array_equal(kept, with_hem))
+
+    def test_a_thick_part_that_floats_low_is_kept(self) -> None:
+        with_tail = boot()
+        thick = solidify.SCRAP_THICKNESS + 1
+        with_tail[6:14, LOWEST + 1 : LOWEST + 1 + thick, 16:24] = True
+
+        kept = solidify.without_ground_scraps(with_tail, LOWEST)
+
+        self.assertTrue(np.array_equal(kept, with_tail))
+
+    def test_a_thin_part_above_the_ground_band_is_kept(self) -> None:
+        with_brim = boot()
+        with_brim[6:34, LOWEST + 12 : LOWEST + 14, 6:34] = True
+
+        kept = solidify.without_ground_scraps(with_brim, LOWEST)
+
+        self.assertTrue(np.array_equal(kept, with_brim))
+
+
 if __name__ == "__main__":
     unittest.main()
