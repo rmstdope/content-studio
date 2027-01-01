@@ -108,7 +108,7 @@ export function createMeshPoses(jobs: MeshJobs) {
         .then((result) => {
           if (job.stop.signal.aborted) return
           if (result.status === 'done' && !result.files.poseViews) {
-            // A job that ran only part of the stage must not read as takes with no poses yet.
+            // A job that ran only part of the stage must not look like a take with no poses made.
             const step = existsSync(riggedFile(take.folder)) ? 'poses' : 'rig'
             failed(meshFailure('poses', 'poses', 'It made no pictures of the poses'), step)
           } else if (result.status === 'done' || result.status === 'cancelled') {

@@ -23,7 +23,7 @@ import {
 import { onGpuFree } from './gpu'
 import { hubDownload } from './hubCache'
 import { CardError } from './images'
-import { createLineWorker } from './lineWorker'
+import { createLineWorker, type LineWorker } from './lineWorker'
 import { noCard, readCards, type ReadCards } from './nvidia'
 
 /** Looks at a take for lettering, a frame, a fold and what its description names. Behind an interface, so tests use a fake. */
@@ -52,7 +52,11 @@ interface CheckerOptions {
   model: LocalModelName
   repo: string
   download: string
+  keep?: KeepWorker
 }
+
+/** Gives the worker to use: the one kept from before, or else the one `make` makes. */
+type KeepWorker = (make: () => LineWorker) => LineWorker
 
 /** A checker over one worker, started on first use; the questions are the same on any computer. */
 function createWorkerChecker({
@@ -63,15 +67,18 @@ function createWorkerChecker({
   model,
   repo,
   download,
+  keep = (make) => make(),
 }: CheckerOptions): TakeChecker & { close(): Promise<void> } {
-  const worker = createLineWorker({
-    name: 'The checking model',
-    command,
-    timeoutMs,
-    couldNotStart: (why) => `The checking model could not start (${why}). It needs uv.`,
-    killed:
-      'The checking model was stopped by the computer, most likely because it ran out of memory.',
-  })
+  const worker = keep(() =>
+    createLineWorker({
+      name: 'The checking model',
+      command,
+      timeoutMs,
+      couldNotStart: (why) => `The checking model could not start (${why}). It needs uv.`,
+      killed:
+        'The checking model was stopped by the computer, most likely because it ran out of memory.',
+    }),
+  )
   return {
     ready() {
       if (hubDownload(hubDir, repo, LOCAL_MODELS[model].needs) !== 'whole') {
@@ -119,24 +126,27 @@ function createWorkerChecker({
  * The checking worker of a Mac (worker/check_take.py), started on first use and closed when an
  * image take needs the memory. The caller holds the GPU's turn (`imageTakes` runs each check on
  * the GPU queue). `command` replaces the worker, `hubDir` the folder of the downloads, `hasUv` the
- * check for uv (tests).
+ * check for uv (tests). `keep` hands in a worker made before.
  */
 export function createMlxChecker({
   command = ['uv', 'run', '--quiet', '--script', CHECK_WORKER],
   timeoutMs = 10 * 60_000,
   hubDir,
   hasUv = () => Bun.which('uv') !== null,
+  keep,
 }: {
   command?: string[]
   timeoutMs?: number
   hubDir?: string
   hasUv?: () => boolean
+  keep?: KeepWorker
 } = {}): TakeChecker & { close(): Promise<void> } {
   return createWorkerChecker({
     command,
     timeoutMs,
     hubDir,
     hasUv,
+    keep,
     model: 'checker',
     repo: CHECKER_REPO,
     download: CHECKER_DOWNLOAD,
@@ -155,18 +165,21 @@ export function createPcChecker({
   hubDir,
   hasUv = () => Bun.which('uv') !== null,
   cards = () => readCards(),
+  keep,
 }: {
   command?: string[]
   timeoutMs?: number
   hubDir?: string
   hasUv?: () => boolean
   cards?: ReadCards
+  keep?: KeepWorker
 } = {}): TakeChecker & { close(): Promise<void> } {
   const checker = createWorkerChecker({
     command,
     timeoutMs,
     hubDir,
     hasUv,
+    keep,
     model: 'checkerCuda',
     repo: PC_CHECKER_REPO,
     download: PC_CHECKER_DOWNLOAD,
@@ -198,20 +211,26 @@ export function createPcChecker({
 }
 
 /**
- * The process's one checker of each kind of computer (a PC's is another worker and model), kept
- * across `--dev` reloads; an image take frees its memory.
+ * This computer's checker (a PC's is another worker and model). Only its worker, which holds the
+ * model, is kept across `--dev` reloads, and an image take frees its memory; the questions and the
+ * reading of the answers are built anew, so a reload runs the current ones.
  */
 export function sharedChecker(hubDir: string, pc = false): TakeChecker {
   const state = globalThis as {
-    contentStudioCheckers?: Partial<Record<'mac' | 'pc', TakeChecker>>
+    contentStudioCheckerWorkers?: Partial<Record<'mac' | 'pc', { worker: LineWorker }>>
   }
-  const checkers = (state.contentStudioCheckers ??= {})
+  const kept = (state.contentStudioCheckerWorkers ??= {})
   const kind = pc ? 'pc' : 'mac'
-  let shared = checkers[kind]
-  if (!shared) {
-    const checker = (pc ? createPcChecker : createMlxChecker)({ hubDir })
-    onGpuFree(() => checker.close())
-    shared = checkers[kind] = checker
-  }
-  return shared
+  return (pc ? createPcChecker : createMlxChecker)({
+    hubDir,
+    keep(make) {
+      let held = kept[kind]
+      if (!held) {
+        const worker = make()
+        onGpuFree(() => worker.close())
+        held = kept[kind] = { worker }
+      }
+      return held.worker
+    },
+  })
 }

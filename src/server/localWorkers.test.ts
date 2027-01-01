@@ -39,7 +39,32 @@ describe('localWorkers', () => {
       expect(after.meshes, computer).not.toBe(before.meshes)
       expect(after.music, computer).not.toBe(before.music)
       expect(after.effects, computer).not.toBe(before.effects)
+      expect(after.checker, computer).not.toBe(before.checker)
     }
+  })
+
+  // The other way round: a worker made anew would leave the old one's process and model behind.
+  it('keeps after a reload the workers that hold a model', () => {
+    const file = join(home, 'content-studio.json')
+    const slots = globalThis as Record<string, unknown>
+    const kept = () =>
+      [
+        'contentStudioMusicWorkers',
+        'contentStudioEffectWorkers',
+        'contentStudioCheckerWorkers',
+      ].flatMap((slot) =>
+        Object.values(slots[slot] as Record<string, object>).flatMap((of) => [
+          of,
+          ...Object.values(of),
+        ]),
+      )
+    for (const computer of ['mac', 'linux'] as const) localWorkers(file, {}, home, computer)
+    const before = kept()
+    for (const computer of ['mac', 'linux'] as const) localWorkers(file, {}, home, computer)
+    const after = kept()
+
+    expect(after).toHaveLength(before.length)
+    after.forEach((worker, i) => expect(worker).toBe(before[i]))
   })
 
   it('makes and checks images on a Linux PC with workers of its own', () => {
