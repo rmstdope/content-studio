@@ -218,5 +218,36 @@ class Solidify(unittest.TestCase):
         self.assertGreater(solid.vertices[:, 1].max(), 2.0 - 2 * pitch)
 
 
+@unittest.skipIf(solidify is None, "needs numpy, scipy, trimesh and scikit-image")
+class FilledAt(unittest.TestCase):
+    def test_the_first_width_is_used_when_wider_ones_only_round_the_shape_off(self) -> None:
+        self.assertEqual(solidify.filled_at([1960, 1967, 1973, 1980, 1987, 1993, 1994, 1994]), 0)
+
+    def test_a_width_that_leaves_one_part_hollow_is_passed_over(self) -> None:
+        """A broad figure's belly: nineteen twentieths of the volume is there without it."""
+        self.assertEqual(solidify.filled_at([1866, 1967, 1973, 1980, 1987, 1993, 1994, 1994]), 1)
+
+    def test_widths_that_fill_nothing_are_passed_over(self) -> None:
+        self.assertEqual(solidify.filled_at([30, 31, 900, 1000, 1004]), 3)
+
+    def test_the_widest_is_used_when_the_volume_is_still_growing_at_the_end(self) -> None:
+        self.assertEqual(solidify.filled_at([100, 200, 400, 800]), 3)
+
+    def test_a_mesh_gives_the_same_solid_every_time(self) -> None:
+        import pathlib
+        import tempfile
+
+        import trimesh
+
+        with tempfile.TemporaryDirectory(prefix="content-studio-test-") as folder:
+            source = str(pathlib.Path(folder) / "mesh.glb")
+            trimesh.creation.icosphere(subdivisions=3).export(source)
+            solids = []
+            for name in ("one.ply", "two.ply"):
+                solidify.solidify(source, str(pathlib.Path(folder) / name), 48)
+                solids.append((pathlib.Path(folder) / name).read_bytes())
+        self.assertEqual(solids[0], solids[1])
+
+
 if __name__ == "__main__":
     unittest.main()

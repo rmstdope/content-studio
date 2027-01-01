@@ -19,6 +19,12 @@ from skimage import measure
 MOST_CLOSING = 8
 # The inside counts as filled at this share of the largest volume any closing width gave.
 FILLED_WHEN = 0.9
+# And when the next closing width gives at most this share more. Closing a gap wider rounds the
+# shape off a little, a few thousandths a voxel; a hollow part that only then fills (a belly, a
+# leg) adds several hundredths at once.
+STILL_FILLING = 0.02
+# The surface is sampled the same way every time, so that a mesh gives the same solid every time.
+SAMPLING = 1
 PADDING = 6
 
 
@@ -40,6 +46,19 @@ def closed(grid: np.ndarray, width: int) -> np.ndarray:
     thick = ndimage.binary_dilation(grid, ball, iterations=width)
     filled = ndimage.binary_fill_holes(thick)
     return ndimage.binary_erosion(filled, ball, iterations=width)
+
+
+def filled_at(volumes: list[int]) -> int:
+    """Which of the volumes, one for each closing width in turn, is the first with the inside filled.
+
+    Most of the largest volume is not enough: a mesh with one part still hollow has that, and
+    the part comes out as a thin shell full of holes, which tears when it is reduced.
+    """
+    for index, volume in enumerate(volumes):
+        later = volumes[index + 1] if index + 1 < len(volumes) else volume
+        if volume >= max(volumes) * FILLED_WHEN and later - volume <= later * STILL_FILLING:
+            return index
+    return len(volumes) - 1
 
 
 def stood_on_the_ground(solid: np.ndarray, lowest: int) -> np.ndarray:
@@ -111,7 +130,8 @@ def solidify(source: str, target: str, resolution: int) -> None:
     pitch = float((mesh.bounds[1] - mesh.bounds[0]).max()) / resolution
 
     # Sample the surface densely enough that no voxel it passes through is missed.
-    points, _faces = trimesh.sample.sample_surface(mesh, int(mesh.area / (pitch * pitch) * 12))
+    count = int(mesh.area / (pitch * pitch) * 12)
+    points, _faces = trimesh.sample.sample_surface(mesh, count, seed=SAMPLING)
     cells = np.floor((points - low) / pitch).astype(int) + PADDING
     shape = cells.max(axis=0) + PADDING + 1
     grid = np.zeros(shape, dtype=bool)
@@ -120,14 +140,13 @@ def solidify(source: str, target: str, resolution: int) -> None:
     # The surface has gaps of unknown width. Each closing width is tried: the surface is
     # thickened, what it encloses is filled, and the thickening is taken off again. While a gap
     # is still open little is left; once the inside fills, the volume jumps and then hardly
-    # grows. The smallest width that reaches most of the largest volume is used.
+    # grows. The smallest width that reaches most of the largest volume, and after which it
+    # hardly grows, is used.
     solids = [
         stood_on_the_ground(closed(grid, width), PADDING) for width in range(1, MOST_CLOSING + 1)
     ]
     volumes = [int(candidate.sum()) for candidate in solids]
-    closing = next(
-        index for index, volume in enumerate(volumes) if volume >= max(volumes) * FILLED_WHEN
-    )
+    closing = filled_at(volumes)
     solid = solids[closing]
     closing += 1
     if max(volumes) < grid.sum() * 2:
