@@ -1,10 +1,35 @@
 /**
  * How a mesh is looked at while it is turned (§8.15): the angle and closeness, and what each
- * gesture does to them. The views are the ones `blender/render_views.py` renders the stills from.
+ * gesture does to them, and the light it is looked at in. The views are the ones
+ * `blender/render_views.py` renders the stills from, and the light is `blender/sheet.py`'s.
  */
 
-/** The degrees round the up axis of the four still views, as `MESH_VIEWS` names them. */
-const VIEW_AZIMUTHS = [0, 90, 180, 35] as const
+/**
+ * The four still views, as `MESH_VIEWS` names them: the degrees round the up axis, and the degrees
+ * they are looked down on from.
+ */
+const VIEWS = [
+  [0, 0],
+  [90, 0],
+  [180, 0],
+  [35, 45],
+] as const
+
+/**
+ * The daylight every mesh is shown in: a sun `sunHeight` degrees up and `sunAside` to the left of
+ * where it is looked at from, and an even fill of the grey `fillGrey` (as stored) at
+ * `fillStrength`. A surface shows its colour times the fill and what faces the sun, plus `sheen`,
+ * all linear; no highlight.
+ */
+export const LIGHT = {
+  sunHeight: 55,
+  sunAside: 30,
+  fillGrey: 0.62,
+  fillStrength: 0.6,
+  sheen: 0.01,
+} as const
+
+const radians = (degrees: number) => (degrees * Math.PI) / 180
 
 /** How close it can be looked at, the whole mesh being 1. */
 export const MOST_ZOOM = 6
@@ -25,9 +50,10 @@ export interface Turn {
 
 /** A view with the whole mesh showing. */
 export function atView(view: number): Turn {
+  const [azimuth, elevation] = VIEWS[view]!
   return {
-    azimuth: (VIEW_AZIMUTHS[view]! * Math.PI) / 180,
-    elevation: 0,
+    azimuth: radians(azimuth),
+    elevation: radians(elevation),
     zoom: 1,
     x: 0,
     y: 0,
@@ -73,7 +99,7 @@ export function nearestView(turn: Turn): number {
     const by = turn.azimuth - atView(view).azimuth
     return Math.abs(Math.atan2(Math.sin(by), Math.cos(by)))
   }
-  return VIEW_AZIMUTHS.map((_, view) => view).reduce((a, b) => (away(b) < away(a) ? b : a))
+  return VIEWS.map((_, view) => view).reduce((a, b) => (away(b) < away(a) ? b : a))
 }
 
 /** The view it is at, or the nearest to it. */
@@ -81,7 +107,7 @@ export const shownView = (turn: Turn) => turn.view ?? nearestView(turn)
 
 /** The view before or after the one shown. */
 export function stepView(turn: Turn, by: number): Turn {
-  const views = VIEW_AZIMUTHS.length
+  const views = VIEWS.length
   return atView((shownView(turn) + by + views) % views)
 }
 
@@ -101,6 +127,16 @@ export function turnCamera({ azimuth, elevation }: Turn): {
     up: [-sa * se, ce, -ca * se],
     toCamera: [sa * ce, se, ca * ce],
   }
+}
+
+/**
+ * Where the sun stands, from the mesh. It comes round with the side looked at, and from below it
+ * tilts down with the camera, so that side is lit.
+ */
+export function sunDirection({ azimuth, elevation }: Turn): Vector {
+  const round = azimuth - radians(LIGHT.sunAside)
+  const up = radians(LIGHT.sunHeight) + Math.min(0, elevation)
+  return [Math.sin(round) * Math.cos(up), Math.sin(up), Math.cos(round) * Math.cos(up)]
 }
 
 /** The middle of a mesh's box, and how much of the world the whole square holds, as the stills do. */

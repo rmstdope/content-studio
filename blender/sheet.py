@@ -1,6 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Henrik Kurelid. See LICENSE in this folder.
-"""Shared by the review scripts: renders the scene from given sides into one contact sheet."""
+"""Shared by the review scripts: renders the scene from given sides into one contact sheet.
+
+The light is the daylight the studio shows every mesh in (`LIGHT` in `src/core/meshTurn.ts`, which
+draws the mesh being turned by the same formula): a sun that comes round with the camera, high and
+a little to its left, and an even fill. A surface shows its colour times the two, plus a faint
+even sheen, with no highlight and no tone mapping. The materials are replaced by what they show,
+so no lamp is needed.
+"""
 
 import math
 import os
@@ -9,17 +16,92 @@ import bpy
 from mathutils import Vector
 
 TILE = 512
+# The degrees the sun stands up, and to the left of where the camera is.
+SUN_HEIGHT = 55.0
+SUN_ASIDE = 30.0
+# The even light from everywhere: its grey as stored, and how strong it is.
+FILL_GREY = 0.62
+FILL_STRENGTH = 0.6
+# What every surface shows besides, linear.
+SHEEN = 0.01
+# The grey behind a mesh, as stored, and the grey of a mesh with no material, linear.
+BEHIND = 188.0 / 255.0
+BARE = 0.8
+
+
+def linear(value: float) -> float:
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def light_materials() -> None:
+    """Makes every mesh's materials show themselves as the light would, with the sun still to aim."""
+    meshes = [item for item in bpy.context.scene.objects if item.type == "MESH"]
+    for item in meshes:
+        if not item.material_slots:
+            bare = bpy.data.materials.new("bare")
+            bare.use_nodes = True
+            bare.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (BARE, BARE, BARE, 1.0)
+            item.data.materials.append(bare)
+    for material in {slot.material for item in meshes for slot in item.material_slots}:
+        light_material(material)
+
+
+def light_material(material: bpy.types.Material) -> None:
+    tree = material.node_tree
+    nodes, links = tree.nodes, tree.links
+    base = next(node for node in nodes if node.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+    facing = nodes.new("ShaderNodeNewGeometry")
+    towards = nodes.new("ShaderNodeVectorMath")
+    towards.operation = "DOT_PRODUCT"
+    towards.name = "sun"
+    links.new(facing.outputs["Normal"], towards.inputs[0])
+    sunlit = nodes.new("ShaderNodeMath")
+    sunlit.operation = "MAXIMUM"
+    links.new(towards.outputs["Value"], sunlit.inputs[0])
+    sunlit.inputs[1].default_value = 0.0
+    lit = nodes.new("ShaderNodeMath")
+    links.new(sunlit.outputs[0], lit.inputs[0])
+    lit.inputs[1].default_value = linear(FILL_GREY) * FILL_STRENGTH
+    coloured = nodes.new("ShaderNodeVectorMath")
+    coloured.operation = "SCALE"
+    if base.is_linked:
+        links.new(base.links[0].from_socket, coloured.inputs[0])
+    else:
+        coloured.inputs[0].default_value = base.default_value[:3]
+    links.new(lit.outputs[0], coloured.inputs["Scale"])
+    shown = nodes.new("ShaderNodeVectorMath")
+    links.new(coloured.outputs[0], shown.inputs[0])
+    shown.inputs[1].default_value = (SHEEN, SHEEN, SHEEN)
+    emission = nodes.new("ShaderNodeEmission")
+    links.new(shown.outputs[0], emission.inputs["Color"])
+    output = next(node for node in nodes if node.type == "OUTPUT_MATERIAL")
+    links.new(emission.outputs[0], output.inputs["Surface"])
+
+
+def aim_sun(degrees: float, elevation: float) -> None:
+    """Puts the sun by the camera that is [param degrees] round and [param elevation] up."""
+    round_about = math.radians(degrees - SUN_ASIDE)
+    up = math.radians(SUN_HEIGHT + min(0.0, elevation))
+    sun = (math.sin(round_about) * math.cos(up), -math.cos(round_about) * math.cos(up), math.sin(up))
+    for material in bpy.data.materials:
+        node = material.node_tree.nodes.get("sun") if material.node_tree else None
+        if node:
+            node.inputs[1].default_value = sun
 
 
 def set_up_render(scene: bpy.types.Scene, size: float) -> bpy.types.Object:
-    scene.render.engine = "BLENDER_WORKBENCH"
-    scene.display.shading.light = "STUDIO"
-    scene.display.shading.color_type = "TEXTURE"
+    """Sets the scene up to be rendered in the studio's light; the meshes must be in it already."""
+    light_materials()
+    scene.render.engine = "BLENDER_EEVEE"
+    scene.view_settings.view_transform = "Standard"
+    scene.render.dither_intensity = 0.0
     scene.render.resolution_x = TILE
     scene.render.resolution_y = TILE
     scene.render.film_transparent = False
     scene.world = bpy.data.worlds.new("world")
-    scene.world.color = (0.8, 0.8, 0.8)
+    scene.world.use_nodes = True
+    behind = linear(BEHIND)
+    scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (behind, behind, behind, 1.0)
     camera_data = bpy.data.cameras.new("camera")
     camera_data.type = "ORTHO"
     camera_data.ortho_scale = size
@@ -29,12 +111,20 @@ def set_up_render(scene: bpy.types.Scene, size: float) -> bpy.types.Object:
     return camera
 
 
-def render_tile(camera: bpy.types.Object, centre: Vector, degrees: float, path: str) -> object:
-    """Renders from [param degrees] round the up axis; 0 looks at the front, which faces -Y."""
+def render_tile(
+    camera: bpy.types.Object, centre: Vector, degrees: float, path: str, elevation: float = 0.0
+) -> object:
+    """Renders from [param degrees] round the up axis; 0 looks at the front, which faces -Y.
+
+    [param elevation] is how many degrees it is looked down on from.
+    """
     scene = bpy.context.scene
+    aim_sun(degrees, elevation)
     angle = math.radians(degrees)
+    up = math.radians(elevation)
     distance = camera.data.ortho_scale * 3.0
-    camera.location = centre + Vector((math.sin(angle), -math.cos(angle), 0.0)) * distance
+    away = Vector((math.sin(angle) * math.cos(up), -math.cos(angle) * math.cos(up), math.sin(up)))
+    camera.location = centre + away * distance
     direction = centre - camera.location
     camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
     scene.render.filepath = path
