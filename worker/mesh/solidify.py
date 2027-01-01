@@ -60,7 +60,8 @@ def newly_filled(narrower: np.ndarray, wider: np.ndarray, joined_wider: np.ndarr
     """How much of the inside filled only with the wider of two closings.
 
     What the wider closing joined is left out: a slot between two legs that it bridges is no
-    inside that filled, and nor is the rounding off of the shape.
+    inside that filled, and nor is the rounding off of the shape. A tube open as wide as its
+    bore is left out with them, and the corners of any hollow: the count is on the low side.
     """
     return int((wider & ~narrower & ~joined_wider).sum())
 
@@ -75,7 +76,8 @@ def filled_at(volumes: list[int], filling: list[int]) -> int:
     """
     most = max(volumes)
     for index, volume in enumerate(volumes):
-        if volume >= most * FILLED_WHEN and all(step <= most * STILL_FILLING for step in filling[index:]):
+        fills_later = any(step > most * STILL_FILLING for step in filling[index:])
+        if volume >= most * FILLED_WHEN and not fills_later:
             return index
     return len(volumes) - 1
 

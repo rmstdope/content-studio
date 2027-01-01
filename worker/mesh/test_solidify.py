@@ -286,7 +286,7 @@ class Filled(unittest.TestCase):
         self.assertTrue(solid[18, 24, 25] and solid[32, 24, 25] and solid[26, 42, 25])
 
     def test_the_widest_closing_is_not_cut_short_at_the_grid_s_edge(self) -> None:
-        """Cut short, it ate a layer off every side of the solid."""
+        """Cut short, it ate a layer or two off every side of the solid."""
         low, high = solidify.PADDING, 64 - solidify.PADDING
         shell(self.grid, (low, low, low), (high, high, high))
         whole = solidify.closed(self.grid, solidify.MOST_CLOSING)
