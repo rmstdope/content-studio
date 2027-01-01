@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Where blender/pose_views.py aims the arms, without Blender: its modules are stood in for, and
-only the directions are worked out."""
+"""Where blender/pose_views.py aims the arms and the legs, without Blender: its modules are stood
+in for, and only the directions are worked out."""
 
 import importlib.util
 import math
@@ -111,6 +111,59 @@ class ArmTest(unittest.TestCase):
     def test_the_other_poses_leave_the_arms_alone(self):
         for name in ("rest", "step", "crouch", "twist and bow"):
             self.assertEqual(self.poses.arm_aims(name, standing(15.0)), [])
+
+
+def turned_about_x(way, degrees):
+    """A direction turned about the world's X axis, as Blender turns it."""
+    angle = math.radians(degrees)
+    _x, y, z = way
+    return (0.0, y * math.cos(angle) - z * math.sin(angle), y * math.sin(angle) + z * math.cos(angle))
+
+
+class LegTest(unittest.TestCase):
+    """The legs hang straight down at rest. The character faces -Y, so the front is where Y falls."""
+
+    def setUp(self):
+        poses = load()
+        self.turns = {name: turns for name, turns in poses.POSES}
+
+    def legs(self, name):
+        """Where a pose leaves each thigh and each shin pointing. A shin turns with its thigh."""
+        for bone, axis, _degrees in self.turns[name]:
+            if "Leg" in bone:
+                self.assertEqual(axis, "X")
+        turn = {bone: degrees for bone, _axis, degrees in self.turns[name]}
+        ways = {}
+        for side in SIDES:
+            upper = turn.get(side + "UpperLeg", 0.0)
+            down = (0.0, 0.0, -1.0)
+            thigh = turned_about_x(down, upper)
+            shin = turned_about_x(down, upper + turn.get(side + "LowerLeg", 0.0))
+            ways[side] = (thigh, shin)
+        return ways
+
+    def test_no_knee_bends_backwards(self):
+        for name in self.turns:
+            for side, (thigh, shin) in self.legs(name).items():
+                # Thigh cross shin along X: above zero when the foot is brought behind the thigh.
+                bend = thigh[1] * shin[2] - thigh[2] * shin[1]
+                self.assertGreaterEqual(bend, -1e-9, "%s, %s knee" % (name, side))
+
+    def test_a_step_brings_one_bent_knee_forward_and_leaves_the_other_leg_behind(self):
+        legs = self.legs("step")
+        thigh, shin = legs["Left"]
+        self.assertLess(thigh[1], -0.5)
+        self.assertGreater(apart(thigh, shin), 45.0)
+        behind, behind_shin = legs["Right"]
+        self.assertGreater(behind[1], 0.3)
+        self.assertLess(apart(behind, behind_shin), 1.0)
+
+    def test_a_crouch_brings_both_knees_forward_and_the_feet_back_under_the_body(self):
+        for side, (thigh, shin) in self.legs("crouch").items():
+            self.assertLess(thigh[1], -0.9, side)
+            self.assertGreater(apart(thigh, shin), 80.0, side)
+            self.assertGreater(shin[1], 0.0, side)
+            self.assertLess(shin[2], -0.8, side)
 
 
 if __name__ == "__main__":

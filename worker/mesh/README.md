@@ -19,7 +19,7 @@ python3 worker/mesh/make_mesh.py --id chest --text "A wooden chest." --seed 31 \
 | clean   | `blender/normalise.py`    | `blender` on the path                        | `clean.glb`                             |
 | views   | `blender/render_views.py` | `blender`                                    | `sheet_mesh_2.png`, `sheet_clean_2.png` |
 | rig     | `blender/rig_humanoid.py` | `blender` (humanoids only)                   | `rigged.glb`                            |
-| poses   | `blender/pose_views.py`   | `blender` (humanoids only)                   | `sheet_poses_3.png`                     |
+| poses   | `blender/pose_views.py`   | `blender` (humanoids only)                   | `sheet_poses_4.png`                     |
 
 The port is looked for in `$TRELLIS_MAC`, then beside this repository as `trellis-mac`. It loads a
 background remover licensed for non-commercial use only; `trellis_generate.py` keeps it from being

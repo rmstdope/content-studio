@@ -29,15 +29,17 @@ MARGIN = 1.04
 
 # The stress poses: name, and the bones turned as bone, world axis and degrees. The arm poses turn
 # nothing here: how the arms stand differs from mesh to mesh, so arm_aims says where they end.
+# The character faces -Y, so about X a bone that hangs, as a leg does, swings to the front by a turn
+# below zero, and a bone that stands, as the spine does, by one above. A knee bends by a turn above.
 POSES = [
     ("rest", []),
     ("arms up", []),
     ("arms down", []),
     ("arms forward", []),
     ("elbows", []),
-    ("step", [("LeftUpperLeg", "X", 60.0), ("LeftLowerLeg", "X", -70.0), ("RightUpperLeg", "X", -30.0)]),
-    ("crouch", [("LeftUpperLeg", "X", 80.0), ("RightUpperLeg", "X", 80.0),
-                ("LeftLowerLeg", "X", -100.0), ("RightLowerLeg", "X", -100.0)]),
+    ("step", [("LeftUpperLeg", "X", -60.0), ("LeftLowerLeg", "X", 70.0), ("RightUpperLeg", "X", 30.0)]),
+    ("crouch", [("LeftUpperLeg", "X", -80.0), ("RightUpperLeg", "X", -80.0),
+                ("LeftLowerLeg", "X", 100.0), ("RightLowerLeg", "X", 100.0)]),
     ("twist and bow", [("Spine", "X", 30.0), ("Chest", "Z", 40.0), ("Head", "Z", -40.0)]),
 ]
 

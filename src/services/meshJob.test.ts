@@ -45,7 +45,7 @@ if (at === step && how === 'hang') {
 const files = {
   concept: ['concept.png'], cutout: ['cutout.png'], mesh: ['mesh.glb'], colour: ['coloured.glb'],
   solid: ['solid.ply'], clean: ['clean.glb'], views: ['sheet_mesh_2.png', 'sheet_clean_2.png'],
-  'uncoloured-views': ['sheet_mesh_2.png'], rig: ['rigged.glb'], poses: ['sheet_poses_3.png'],
+  'uncoloured-views': ['sheet_mesh_2.png'], rig: ['rigged.glb'], poses: ['sheet_poses_4.png'],
 }
 for (const file of files[step]) writeFileSync(folder + '/work/' + file, step)
 `
@@ -172,7 +172,7 @@ describe('a mesh job', () => {
       status: 'done',
       files: {
         rigged: join(folder, 'work/rigged.glb'),
-        poseViews: join(folder, 'work/sheet_poses_3.png'),
+        poseViews: join(folder, 'work/sheet_poses_4.png'),
       },
     })
     expect(readFileSync(join(folder, 'work/clean.glb'), 'utf8')).toBe('the chosen mesh')
