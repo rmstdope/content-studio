@@ -178,17 +178,21 @@ export function MeshFullScreen({
   id,
   takes,
   from,
+  onLook,
   onClose,
 }: {
   id: string
   /** The takes that can be shown, in order. */
   takes: number[]
   from: FullScreenAt
+  /** Called for each take the screen shows. */
+  onLook: (n: number) => void
   onClose: (last: number) => void
 }) {
   const [at, setAt] = useState(from)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => box.current?.focus(), [])
+  useEffect(() => onLook(at.n), [at.n])
   const stepTake = (by: number) =>
     setAt((was) => {
       const index = takes.indexOf(was.n)

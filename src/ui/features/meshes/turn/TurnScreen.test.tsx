@@ -84,6 +84,7 @@ async function open({
             inGame,
             refused,
             old,
+            onLook: () => {},
             onClose: (n: number) => void closed.push(n),
           }),
         ),

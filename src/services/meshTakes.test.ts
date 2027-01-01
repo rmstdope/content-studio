@@ -8,6 +8,7 @@ import type { MeshPageView } from '../core/meshTakes'
 import type { MeshJobs, MeshRequest } from './meshJob'
 import { createFakeMeshJobs } from './meshJobFake'
 import { createMeshTakes, type MeshTakes } from './meshTakes'
+import { boardFile } from './meshBoards'
 import type { ImageGenerator } from './images'
 import { createFakeImages } from './imagesFake'
 import { decodePng, encodePng } from './png'
@@ -194,6 +195,68 @@ describe('making takes', () => {
 })
 
 describe('choosing', () => {
+  it('marks the take chosen as looked at, and it stays so after un-choosing', async () => {
+    const { file } = repo()
+    const takes = service()
+    await withPicture(takes, file)
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+    await settled(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    let view = await settled(takes, file)
+    expect(view.picture.takes).toMatchObject([{ n: 1, seen: true }])
+    expect(view.mesh.takes).toMatchObject([{ n: 1, seen: true }])
+    await takes.unchoose(file, 'oak-chest', { stage: 'mesh' })
+    await takes.unchoose(file, 'oak-chest', { stage: 'picture' })
+    view = await settled(takes, file)
+    expect(view.picture.takes).toMatchObject([{ n: 1, seen: true }])
+    expect(view.mesh.takes).toMatchObject([{ n: 1, seen: true }])
+  })
+
+  it('keeps a take chosen before choosing noted it from turning new when replaced', async () => {
+    for (const leave of ['choose', 'unchoose'] as const) {
+      const { file, root } = repo()
+      const takes = service()
+      await takes.make(file, 'oak-chest', { stage: 'picture', count: 2 })
+      await settled(takes, file)
+      await takes.choose(file, 'oak-chest', { stage: 'picture', n: 1 })
+      const path = join(root, boardFile('oak-chest'))
+      writeFileSync(path, readFileSync(path, 'utf8').replaceAll('"seen": true', '"seen": false'))
+      const after = service()
+      if (leave === 'choose') await after.choose(file, 'oak-chest', { stage: 'picture', n: 2 })
+      else await after.unchoose(file, 'oak-chest', { stage: 'picture' })
+      expect((await settled(after, file)).picture.takes[0]).toMatchObject({ n: 1, seen: true })
+    }
+  })
+
+  it('keeps a mesh chosen before choosing noted it from turning new when replaced', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await withPicture(takes, file)
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 2 })
+    await settled(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    const path = join(root, boardFile('oak-chest'))
+    writeFileSync(path, readFileSync(path, 'utf8').replaceAll('"seen": true', '"seen": false'))
+    const after = service()
+    await after.choose(file, 'oak-chest', { stage: 'mesh', n: 2 })
+    expect((await settled(after, file)).mesh.takes[0]).toMatchObject({ n: 1, seen: true })
+  })
+
+  it('does not call a chosen take new when the board never noted it as looked at', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await withPicture(takes, file)
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+    await settled(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    // As a board written before choosing noted it.
+    const path = join(root, boardFile('oak-chest'))
+    writeFileSync(path, readFileSync(path, 'utf8').replaceAll('"seen": true', '"seen": false'))
+    const view = await settled(service(), file)
+    expect(view.picture.takes).toMatchObject([{ n: 1, seen: true }])
+    expect(view.mesh.takes).toMatchObject([{ n: 1, seen: true }])
+  })
+
   it('writes the chosen picture and its lock entry, and un-choosing takes both out', async () => {
     const { file, root } = repo()
     const takes = service()
@@ -430,7 +493,15 @@ describe('when the game changes a mesh’s kind', () => {
     await meshTake(takes, file)
     const glb = readFileSync(join(root, GLB))
     await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 2 })
-    let view = await settled(takes, file)
+    // The take behind the waiting choice, on a board that never noted it.
+    const path = join(root, boardFile('oak-chest'))
+    writeFileSync(path, readFileSync(path, 'utf8').replaceAll('"seen": true', '"seen": false'))
+    let view = await settled(service(), file)
+    expect(view.mesh.takes).toMatchObject([
+      { n: 1, seen: true },
+      { n: 2, seen: true },
+    ])
+    view = await settled(takes, file)
     expect(view.chosen.ok && view.chosen.mesh).toMatchObject({ n: 2, inGame: false })
     expect(readFileSync(join(root, GLB))).toEqual(glb)
     await takes.unchoose(file, 'oak-chest', { stage: 'mesh' })
@@ -1182,6 +1253,27 @@ describe('a humanoid’s poses', () => {
     expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
     expect(await takes.choosePoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
     expect(existsSync(join(root, GAME))).toBe(true)
+  })
+
+  it('keep a take put in the game from Poses from turning new when it leaves', async () => {
+    const { root, file, takes } = await chosenGuard()
+    await takes.make(file, 'guard', { stage: 'mesh', count: 2 })
+    await settled(takes, file, 'guard')
+    for (const n of [2, 3]) {
+      await takes.poses(file, 'guard', { n })
+      await settled(takes, file, 'guard')
+      expect(await takes.choosePoses(file, 'guard', { n })).toEqual({ ok: true })
+    }
+    let view = await settled(takes, file, 'guard')
+    expect(view.mesh.takes[1]).toMatchObject({ n: 2, seen: true })
+    // One put in the game before that was noted, then taken out.
+    const board = join(root, BOARD)
+    writeFileSync(board, readFileSync(board, 'utf8').replaceAll('"seen": true', '"seen": false'))
+    const after = service()
+    await after.unchoosePoses(file, 'guard')
+    await after.unchoose(file, 'guard', { stage: 'mesh' })
+    view = await settled(after, file, 'guard')
+    expect(view.mesh.takes[2]).toMatchObject({ n: 3, seen: true })
   })
 
   it('say no skeleton fits, with nothing to choose and nothing to try again', async () => {
