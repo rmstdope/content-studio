@@ -223,10 +223,13 @@ export function parseGlb(bytes: Uint8Array): GlbMesh {
     }
   }
 
-  const material = gltf.materials?.[parts[0]!.primitive.material ?? -1]?.pbrMetallicRoughness
+  const named = gltf.materials?.[parts[0]!.primitive.material ?? -1]
+  const material = named?.pbrMetallicRoughness
   const source = material?.baseColorTexture && gltf.textures?.[material.baseColorTexture.index]
   const image = source && gltf.images?.[source.source]
-  const [r = 1, g = 1, b = 1] = material?.baseColorFactor ?? []
+  // With no material at all it is the grey its still views show (`blender/sheet.py`).
+  const plain = named ? 1 : 0.8
+  const [r = plain, g = plain, b = plain] = material?.baseColorFactor ?? []
   return {
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),

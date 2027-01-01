@@ -1939,3 +1939,107 @@ describe('the Poses tab', () => {
     expect(view.text()).toContain('Take 1 is still in the game.')
   })
 })
+
+describe('takes drawn in the light of before', () => {
+  const DRAWING = 'Drawing the views of these takes again, in the light of the game…'
+  const REDRAW = '/api/meshes/oak-chest/redraw'
+  const takes = (old: number[], ns = [1, 2, 3]) =>
+    stage([], {
+      takes: ns.map((n) => ({ n, seen: true, ...(old.includes(n) && { old: true as const }) })),
+    })
+  const sheet = (view: ReturnType<typeof render>, n: number) =>
+    view.container.querySelector<HTMLElement>(`[data-take="${n}"] .mesh-view`)!
+  const asked = (view: ReturnType<typeof render>) =>
+    view.posts.filter((p) => p.url === REDRAW).map((p) => p.body)
+
+  it('are asked to be drawn again once when the mesh is opened, the chosen first', async () => {
+    const view = shown(
+      page({
+        chosen: { ok: true, picture: null, mesh: { ...chosenMesh, n: 2 } },
+        mesh: takes([1, 2, 3]),
+      }),
+    )
+    await view.settle()
+    await view.settle()
+    expect(asked(view)).toEqual([{ first: [2], retry: true }])
+  })
+
+  it('are asked for when they show only after the page opened, as from a kept copy', async () => {
+    let reads = 0
+    const view = render(onMesh('mesh'), {
+      '/api/meshes/oak-chest': () => page({ mesh: takes(reads++ ? [1] : []) }),
+    })
+    await view.settle()
+    expect(asked(view)).toEqual([])
+    await view.press('Choose C')
+    await view.settle()
+    expect(asked(view)).toEqual([{ first: [], retry: true }])
+  })
+
+  it('are not asked for when every take is drawn', async () => {
+    const view = shown(page({ mesh: takes([]) }))
+    await view.settle()
+    expect(asked(view)).toEqual([])
+    expect(view.text()).not.toContain(DRAWING)
+  })
+
+  it('show their old views until drawn, and Three-quarter in the row', async () => {
+    const view = shown(page({ mesh: takes([1]) }))
+    await view.settle()
+    const url = '/api/meshes/oak-chest/takes/mesh'
+    expect(sheet(view, 1).style.backgroundImage).toBe(`url("${url}/1")`)
+    expect(sheet(view, 2).style.backgroundImage).toBe(`url("${url}/2?light=2")`)
+    expect(sheet(view, 2).style.backgroundPosition).toBe('100% 0px')
+  })
+
+  it('are said to be drawing, above the takes', async () => {
+    const view = shown(page({ mesh: takes([1, 2]), redraw: { drawing: true, failed: [] } }))
+    await view.settle()
+    const line = [...view.container.querySelectorAll('[role="status"]')].find(
+      (el) => el.textContent === DRAWING,
+    )
+    expect(line).toBeDefined()
+  })
+
+  it('that could not be drawn are named, with Try again, which goes to the row', async () => {
+    const view = shown(page({ mesh: takes([1, 2]), redraw: { drawing: false, failed: [1] } }))
+    await view.settle()
+    expect(view.text()).toContain(
+      'The views of take 1 could not be drawn again, so they are darker than in the game.',
+    )
+    const looked = view.container.querySelector<HTMLElement>('[aria-current="true"]')!
+    await view.press('Try again')
+    expect(asked(view).at(-1)).toEqual({ first: [], retry: true })
+    expect(document.activeElement).toBe(looked)
+  })
+
+  it('that wait are drawn next when looked at', async () => {
+    const view = shown(page({ mesh: takes([1, 2, 3]), redraw: { drawing: true, failed: [] } }))
+    await view.settle()
+    act(() => view.container.querySelector<HTMLElement>('[data-take="1"]')!.click())
+    await view.settle()
+    expect(asked(view).at(-1)).toEqual({ first: [1], retry: false })
+  })
+
+  it('have their poses said, and shown old until drawn', async () => {
+    const view = shown(
+      page({
+        kind: 'humanoid',
+        chosen: {
+          ok: true,
+          picture: { n: 1, here: true },
+          mesh: { ...chosenMesh, n: 3, inGame: false },
+        },
+        mesh: stage([], { takes: [{ n: 3, seen: true, old: true, oldPoses: true }] }),
+        poses: { 3: { state: 'made' } },
+        redraw: { drawing: true, failed: [] },
+      }),
+      'poses',
+    )
+    await view.settle()
+    expect(view.text()).toContain(DRAWING)
+    const pose = view.container.querySelector<HTMLElement>('[data-pose="0"] [role="img"]')!
+    expect(pose.style.backgroundImage).toBe('url("/api/meshes/oak-chest/poses/3")')
+    expect(asked(view)).toEqual([{ first: [3], retry: true }])
+  })
+})

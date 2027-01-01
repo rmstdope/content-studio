@@ -79,6 +79,15 @@ describe('server, the meshes', () => {
     expect(project.summary.meshes.inGame).toBe(1)
   })
 
+  it('draws old takes again from its own page only', async () => {
+    const asked = { first: [1], retry: true }
+    const path = '/api/meshes/oak-chest/redraw'
+    expect((await post(path, asked, 'https://evil.example')).status).toBe(403)
+    expect((await post(path, { first: [1] })).status).toBe(400)
+    expect((await post('/api/meshes/nope/redraw', asked)).status).toBe(404)
+    expect(await (await post(path, asked)).json()).toEqual({ ok: true })
+  })
+
   it('saves a mesh’s own words from its own page only, and takes a change to a picture', async () => {
     const words = { words: 'A low chest' }
     expect((await post('/api/meshes/oak-chest/words', words, 'https://evil.example')).status).toBe(

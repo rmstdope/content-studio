@@ -25,7 +25,7 @@ export function useMeshesMaking() {
   })
 }
 
-/** One mesh's page; asked again each second while a take is waiting or being made. */
+/** One mesh's page; asked again each second while a take is waiting, being made or drawn again. */
 export function useMeshPage(id: string) {
   return useQuery({
     queryKey: ['mesh', id],
@@ -38,7 +38,8 @@ export function useMeshPage(id: string) {
     },
     refetchInterval: (query) => {
       const data = query.state.data
-      return data && 'busy' in data && data.busy ? 1000 : false
+      if (!data || !('busy' in data)) return false
+      return data.busy || data.redraw?.drawing ? 1000 : false
     },
   })
 }
@@ -54,6 +55,7 @@ export type MeshStep =
   | { do: 'unchoose'; stage: MeshTakeStage }
   | { do: 'poses' | 'poses/cancel' | 'poses/choose'; n: number }
   | { do: 'poses/unchoose' }
+  | { do: 'redraw'; first: number[]; retry: boolean }
 
 /** Does one step on a mesh's takes, then reads the mesh, the list and the project again. */
 export function useMeshAction(id: string) {

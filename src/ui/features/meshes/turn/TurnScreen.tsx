@@ -3,7 +3,7 @@ import { useContext, useEffect, useRef, useState } from 'react'
 import { MESH_VIEWS } from '../../../../core/meshTakes'
 import { atView, shownView, stepView, turnBy, zoomAt, type Turn } from '../../../../core/meshTurn'
 import { Overlay } from '../../../components/Overlay'
-import { MeshView, takeUrl, type FullScreenAt } from '../MeshPieces'
+import { MeshView, takeUrl, viewsUrl, type FullScreenAt } from '../MeshPieces'
 import { TurnKitContext } from './kit'
 import type { TurnRenderer } from './renderer'
 
@@ -34,6 +34,7 @@ export function TurnScreen({
   from,
   inGame,
   refused,
+  old = [],
   onLook,
   onClose,
 }: {
@@ -45,6 +46,8 @@ export function TurnScreen({
   inGame: number | null
   /** The takes that do not match their pictures. */
   refused: number[]
+  /** The takes whose sheets are still the ones of the light of before. */
+  old?: number[]
   /** Called for each take the screen shows. */
   onLook: (n: number) => void
   onClose: (last: number) => void
@@ -259,7 +262,11 @@ export function TurnScreen({
             onLostPointerCapture={lift}
           >
             <div aria-hidden={ready || undefined}>
-              <MeshView sheet={takeUrl(id, 'mesh', n)} view={shownView(turn)} label={title} />
+              <MeshView
+                sheet={viewsUrl(id, n, old.includes(n))}
+                view={shownView(turn)}
+                label={title}
+              />
             </div>
             <canvas key={attempt} ref={canvas} role="img" aria-label={title} hidden={!ready} />
           </div>

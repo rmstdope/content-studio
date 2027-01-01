@@ -129,6 +129,8 @@ const ASKS_NOTHING = [
   'POST /api/meshes/:id/retry',
   'POST /api/meshes/:id/cancel',
   'POST /api/meshes/:id/seen',
+  // Draws pictures the studio keeps in its cache again.
+  'POST /api/meshes/:id/redraw',
   'POST /api/meshes/:id/choose',
   'POST /api/meshes/:id/poses',
   'POST /api/meshes/:id/poses/cancel',

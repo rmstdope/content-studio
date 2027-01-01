@@ -14,7 +14,8 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sheet  # noqa: E402
 
-VIEWS = [("front", 0.0), ("left", 90.0), ("back", 180.0), ("three-quarter", 35.0)]
+# Name, degrees round the up axis, degrees looked down on from; as `core/meshTurn.ts` has them.
+VIEWS = [("front", 0.0, 0.0), ("left", 90.0, 0.0), ("back", 180.0, 0.0), ("three-quarter", 35.0, 45.0)]
 
 
 def main() -> None:
@@ -33,8 +34,8 @@ def main() -> None:
     )
     camera = sheet.set_up_render(bpy.context.scene, (high - low).length * 1.05)
     tiles = [
-        sheet.render_tile(camera, (low + high) / 2.0, degrees, "%s.%s.png" % (target, name))
-        for name, degrees in VIEWS
+        sheet.render_tile(camera, (low + high) / 2.0, degrees, "%s.%s.png" % (target, name), elevation)
+        for name, degrees, elevation in VIEWS
     ]
     sheet.save_sheet(tiles, len(tiles), target)
 

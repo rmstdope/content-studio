@@ -3,6 +3,7 @@ import {
   MakeMeshTakesBody,
   MeshPosesBody,
   MeshPosesUnchooseBody,
+  MeshRedrawBody,
   MeshSettingsBody,
   MeshStageBody,
   MeshTakeBody,
@@ -52,6 +53,11 @@ export const MESH_ACTIONS: readonly Action[] = [
     'throws this take away for good',
   ),
   mesh('mark a take as seen', '/api/meshes/:id/seen', MeshTakeBody),
+  mesh(
+    'draw again the views and poses of takes drawn in an older light; the page does it by itself',
+    '/api/meshes/:id/redraw',
+    MeshRedrawBody,
+  ),
   mesh(
     'choose a take: a picture is what meshes are made from, a prop’s or creature’s mesh goes in the game, and a humanoid’s goes on to Poses, which are made at once; a mesh in the game makes the picture it was made from the chosen one, when that can still be chosen',
     '/api/meshes/:id/choose',

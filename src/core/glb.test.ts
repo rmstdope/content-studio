@@ -115,6 +115,13 @@ describe('a mesh file', () => {
     expect([...mesh.positions]).toEqual([0, 0, 0, 0, 1, 0])
   })
 
+  it('is grey without a material, as its still views are', () => {
+    const { json, out } = triangle()
+    const { material: _, ...primitive } = json.meshes[0]!.primitives[0]!
+    const bare = { ...json, meshes: [{ primitives: [primitive] }] }
+    expect(parseGlb(glb(bare, out)).colour).toEqual([0.8, 0.8, 0.8])
+  })
+
   it('is grey where it has no picture', () => {
     const { json, out } = triangle()
     const plain = {

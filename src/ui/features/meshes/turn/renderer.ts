@@ -1,13 +1,10 @@
 import type { GlbMesh } from '../../../../core/glb'
-import { framing, turnCamera, type Turn } from '../../../../core/meshTurn'
+import { LIGHT, framing, sunDirection, turnCamera, type Turn } from '../../../../core/meshTurn'
 
-/** A mesh got ready to be turned: its shape, its picture, and the light of the stills. */
+/** A mesh got ready to be turned: its shape and its picture. */
 export interface LoadedMesh {
   mesh: GlbMesh
   picture: ImageBitmap | null
-  /** `light.png` and `view.png`, as `blender/turn_light.py` writes them. */
-  light: ImageBitmap
-  view: ImageBitmap
 }
 
 /** Draws a mesh on a canvas as it is turned. */
@@ -34,39 +31,36 @@ out vec3 facing;
 out vec2 place;
 void main() {
   vec3 at = transpose(camera) * (position - centre);
-  facing = transpose(camera) * normal;
+  facing = normal;
   place = uv;
   vec2 onSquare = at.xy / (size * 0.5) * zoom + vec2(pan.x, -pan.y) * 2.0;
   gl_Position = vec4(onSquare, -at.z / size, 1.0);
 }`
 
+// The light of the stills (`LIGHT`, and `blender/sheet.py`), in the mesh's own axes.
 const FRAGMENT = `#version 300 es
 precision highp float;
 in vec3 facing;
 in vec2 place;
 uniform sampler2D picture;
-uniform sampler2D light;
-uniform sampler2D view;
 uniform vec3 colour;
+uniform vec3 sun;
+uniform float fill;
+uniform float sheen;
 out vec4 pixel;
-vec3 shown(vec3 linear) {
-  vec3 at = sqrt(clamp(linear, 0.0, 1.0)) * 32.0;
-  float low = floor(at.b);
-  float high = min(low + 1.0, 32.0);
-  vec2 cell = vec2((at.r + 0.5) / 1089.0, (at.g + 0.5) / 33.0);
-  vec3 a = texture(view, cell + vec2(low / 33.0, 0.0)).rgb;
-  vec3 b = texture(view, cell + vec2(high / 33.0, 0.0)).rgb;
-  return mix(a, b, at.b - low);
+vec3 stored(vec3 linear) {
+  vec3 c = clamp(linear, 0.0, 1.0);
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
 }
 void main() {
   vec3 n = normalize(facing);
   if (!gl_FrontFacing) n = -n;
-  vec2 ball = vec2(n.x * 0.49 + 0.5, 0.5 - n.y * 0.49);
-  vec3 share = texture(light, vec2(ball.x * 0.5, ball.y)).rgb;
-  vec3 added = texture(light, vec2(ball.x * 0.5 + 0.5, ball.y)).rgb;
   vec3 albedo = texture(picture, place).rgb * colour;
-  pixel = vec4(shown(albedo * share + added), 1.0);
+  pixel = vec4(stored(albedo * (fill + max(dot(n, sun), 0.0)) + sheen), 1.0);
 }`
+
+/** A stored grey as linear light. */
+const linear = (value: number) => ((value + 0.055) / 1.055) ** 2.4
 
 /** A renderer on the canvas; throws when the browser cannot draw there. */
 export function createTurnRenderer(canvas: HTMLCanvasElement): TurnRenderer {
@@ -104,27 +98,24 @@ export function createTurnRenderer(canvas: HTMLCanvasElement): TurnRenderer {
     current = null
   }
 
-  /**
-   * A picture on a unit of its own, or plain white without one. `srgb` pictures are read as
-   * linear light; `repeats` is for a mesh's own picture, which its corners may reach past.
-   */
-  const texture = (unit: number, image: ImageBitmap | null, srgb: boolean, repeats = false) => {
+  /** A mesh's picture, or plain white without one. */
+  const texture = (image: ImageBitmap | null) => {
     const made = gl.createTexture()
     textures.push(made)
-    gl.activeTexture(gl.TEXTURE0 + unit)
+    gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, made)
-    const format = srgb ? gl.SRGB8_ALPHA8 : gl.RGBA8
+    // Read as linear light.
+    const format = gl.SRGB8_ALPHA8
     if (image) gl.texImage2D(gl.TEXTURE_2D, 0, format, gl.RGBA, gl.UNSIGNED_BYTE, image)
     else {
       const white = new Uint8Array([255, 255, 255, 255])
       gl.texImage2D(gl.TEXTURE_2D, 0, format, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, white)
     }
-    const wrap = repeats ? gl.REPEAT : gl.CLAMP_TO_EDGE
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap)
-    const smaller = repeats ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, smaller)
-    if (repeats) gl.generateMipmap(gl.TEXTURE_2D)
+    // A mesh's corners may reach past its picture.
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    gl.generateMipmap(gl.TEXTURE_2D)
   }
 
   const attribute = (name: string, data: Float32Array, width: number) => {
@@ -150,9 +141,7 @@ export function createTurnRenderer(canvas: HTMLCanvasElement): TurnRenderer {
       buffers.push(indices)
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices)
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, loaded.mesh.indices, gl.STATIC_DRAW)
-      texture(0, loaded.picture, true, true)
-      texture(1, loaded.light, true)
-      texture(2, loaded.view, false)
+      texture(loaded.picture)
       current = loaded
     },
     draw(turn) {
@@ -173,8 +162,9 @@ export function createTurnRenderer(canvas: HTMLCanvasElement): TurnRenderer {
       gl.uniform2f(uniform('pan'), turn.x, turn.y)
       gl.uniform3fv(uniform('colour'), current.mesh.colour)
       gl.uniform1i(uniform('picture'), 0)
-      gl.uniform1i(uniform('light'), 1)
-      gl.uniform1i(uniform('view'), 2)
+      gl.uniform3fv(uniform('sun'), sunDirection(turn))
+      gl.uniform1f(uniform('fill'), linear(LIGHT.fillGrey) * LIGHT.fillStrength)
+      gl.uniform1f(uniform('sheen'), LIGHT.sheen)
       gl.bindVertexArray(array)
       gl.drawElements(gl.TRIANGLES, current.mesh.indices.length, gl.UNSIGNED_INT, 0)
     },

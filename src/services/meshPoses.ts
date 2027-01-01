@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import type { MeshEntry } from '../core/meshes'
 import { meshFailure, partStates, type PosesState } from '../core/meshTakes'
 import { errorText } from '../core/failure'
-import { STAGE_STEPS, STEP_FILES, type MeshJobs, type MeshStep } from './meshJob'
+import { OLD_SHEETS, STAGE_STEPS, STEP_FILES, type MeshJobs, type MeshStep } from './meshJob'
+import { posesViews } from './meshRedraw'
 
 /** A mesh take's poses waiting, being made or failed. Made ones are only their files. */
 interface PoseJob {
@@ -28,10 +29,8 @@ export interface PosedTake {
   folder: string
 }
 
-/** The files a take's poses are, in its folder: the mesh with its skeleton, and the sheet. */
+/** The mesh with its skeleton, in a take's folder. */
 export const riggedFile = (folder: string) => join(folder, STEP_FILES.rig.rigged!)
-/** The sheet of a take's eight poses, front above and back below. */
-export const posesSheet = (folder: string) => join(folder, STEP_FILES.poses.poseViews!)
 
 /**
  * Makes the poses of humanoid mesh takes (§8.15): the skeleton and the pictures of it, kept in
@@ -50,7 +49,7 @@ export function createMeshPoses(jobs: MeshJobs) {
       return { state: 'failed', reason: job.reason!, retry: !job.refused }
     }
     if (job) return { state: 'making', parts: partStates('poses', job.done, job.step) }
-    const made = existsSync(riggedFile(take.folder)) && existsSync(posesSheet(take.folder))
+    const made = existsSync(riggedFile(take.folder)) && posesViews(take.folder) !== null
     return { state: made ? 'made' : 'none' }
   }
 
@@ -123,7 +122,9 @@ export function createMeshPoses(jobs: MeshJobs) {
       if (!active.has(keyOf(take))) return
       discard(take)
       await rm(riggedFile(take.folder), { force: true })
-      await rm(posesSheet(take.folder), { force: true })
+      for (const sheet of [STEP_FILES.poses.poseViews!, OLD_SHEETS.poseViews]) {
+        await rm(join(take.folder, sheet), { force: true })
+      }
     },
   }
 }

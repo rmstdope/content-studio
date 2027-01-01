@@ -2,9 +2,11 @@ import { describe, expect, it } from 'bun:test'
 import {
   atView,
   framing,
+  LIGHT,
   nearestView,
   shownView,
   stepView,
+  sunDirection,
   turnBy,
   turnCamera,
   zoomAt,
@@ -83,5 +85,43 @@ describe('turning a mesh', () => {
       centre: [0, 1, 0],
       size: Math.hypot(2, 2, 4) * 1.05,
     })
+  })
+})
+
+describe('the light of a mesh', () => {
+  const dot = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v * b[i]!, 0)
+  const lit = (turn: ReturnType<typeof atView>) => {
+    const { toCamera, right } = turnCamera(turn)
+    const sun = sunDirection(turn)
+    return { facing: dot(sun, toCamera), aside: dot(sun, right), up: sun[1] }
+  }
+
+  it('looks down on Three-quarter from 45 degrees, from the same side', () => {
+    expect(atView(3)).toMatchObject({ azimuth: 35 * degrees, elevation: 45 * degrees, view: 3 })
+    expect([0, 1, 2].map((view) => atView(view).elevation)).toEqual([0, 0, 0])
+  })
+
+  it('stands the sun high over the left shoulder on every side', () => {
+    for (const view of [0, 1, 2]) {
+      const { facing, aside, up } = lit(atView(view))
+      expect(up).toBeCloseTo(Math.sin(55 * degrees))
+      expect(aside).toBeCloseTo(-Math.cos(55 * degrees) * Math.sin(30 * degrees))
+      expect(facing).toBeCloseTo(Math.cos(55 * degrees) * Math.cos(30 * degrees))
+    }
+    expect(lit(atView(3)).up).toBeCloseTo(Math.sin(55 * degrees))
+  })
+
+  it('keeps the side facing the person lit from straight below too', () => {
+    expect(lit(turnBy(atView(0), 0, -9)).facing).toBeGreaterThan(0.5)
+  })
+
+  it('is the light the stills are rendered in', async () => {
+    const sheet = await Bun.file('blender/sheet.py').text()
+    const number = (name: string) => Number(new RegExp(`^${name} = ([\\d.]+)`, 'm').exec(sheet)![1])
+    expect(number('SUN_HEIGHT')).toBe(LIGHT.sunHeight)
+    expect(number('SUN_ASIDE')).toBe(LIGHT.sunAside)
+    expect(number('FILL_GREY')).toBe(LIGHT.fillGrey)
+    expect(number('FILL_STRENGTH')).toBe(LIGHT.fillStrength)
+    expect(number('SHEEN')).toBe(LIGHT.sheen)
   })
 })

@@ -3,6 +3,7 @@ import {
   makeEstimate,
   meshNotice,
   meshesRefreshSummary,
+  notRedrawnLine,
   rowStatus,
   timeLeftLine,
   waitingLine,
@@ -74,5 +75,13 @@ describe('a status in the list', () => {
       madeFrom: 1,
     }
     expect(chip(waiting)).toEqual({ text: 'Mesh chosen', chip: 'chip chip-warn' })
+  })
+})
+
+describe('takes that could not be drawn again', () => {
+  it('are named, one or several', () => {
+    const tail = 'could not be drawn again, so they are darker than in the game.'
+    expect(notRedrawnLine([1])).toBe(`The views of take 1 ${tail}`)
+    expect(notRedrawnLine([1, 2, 3])).toBe(`The views of takes 1, 2 and 3 ${tail}`)
   })
 })
