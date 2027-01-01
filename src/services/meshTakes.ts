@@ -610,6 +610,26 @@ export function createMeshTakes({
     }
   }
 
+  /** Notes on the board that a take has been looked at; choosing it counts. */
+  const noteSeen = (
+    projectFile: string,
+    root: string,
+    id: string,
+    stage: MeshTakeStage,
+    n: number,
+  ) =>
+    engines[stage].changeBoard(projectFile, id, access(root, id, stage), ({ board }) => {
+      const takes = stage === 'picture' ? board.pictures : board.meshes
+      const take = takes.find((t) => t.n === n)
+      if (take) take.seen = true
+    })
+
+  /** A stage with its chosen takes no longer new, whether or not the board noted them. */
+  const chosenSeen = (stage: MeshStageView, chosen: (number | undefined)[]): MeshStageView => ({
+    ...stage,
+    takes: stage.takes.map((take) => (chosen.includes(take.n) ? { ...take, seen: true } : take)),
+  })
+
   async function view(
     projectFile: string,
     id: string,
@@ -654,8 +674,11 @@ export function createMeshTakes({
       settings: meshSettings(edits?.[id]),
       secondsPerAdjust: takeSecondsLeft('mesh', figure, new Set(SHAPE_STEPS), null, 0),
       ...(!edits && { wordsProblems }),
-      picture,
-      mesh: model,
+      picture: chosenSeen(picture, [standing?.picture?.here ? standing.picture.n : undefined]),
+      mesh: chosenSeen(model, [
+        standing?.mesh?.here ? standing.mesh.n : undefined,
+        standing?.mesh?.behind?.here ? standing.mesh.behind.n : undefined,
+      ]),
       ...(poses && { poses }),
       chosen: standing ? { ok: true, ...standing } : { ok: false, problems },
       // Not asked while takes are being made, which is when the page asks again each second: the
@@ -863,16 +886,7 @@ export function createMeshTakes({
     ): Promise<MeshAnswer> {
       const at = await open(projectFile, id)
       if (!at?.ok) return at
-      const changed = await engines[stage].changeBoard(
-        projectFile,
-        id,
-        access(at.root, id, stage),
-        ({ board }) => {
-          const takes = stage === 'picture' ? board.pictures : board.meshes
-          const take = takes.find((t) => t.n === n)
-          if (take) take.seen = true
-        },
-      )
+      const changed = await noteSeen(projectFile, at.root, id, stage, n)
       return changed && 'ok' in changed ? changed : { ok: true }
     },
 
@@ -898,6 +912,8 @@ export function createMeshTakes({
         const take = board.pictures.find((t) => t.n === n)
         const picture = take && (await pictureChoice(root, id, board, { take: n, sha: take.sha }))
         if (!picture) return refused(GONE)
+        const noted = await noteSeen(projectFile, root, id, stage, n)
+        if (noted && 'ok' in noted) return noted
         return writeMeshRecords({
           root,
           projectFile,
@@ -916,6 +932,8 @@ export function createMeshTakes({
       if (take.sha === undefined) return refused(REFUSED)
       const bytes = await bytesOf(STEP_FILES.clean.clean!, take.sha)
       if (!bytes) return refused('Its file is not on this computer.')
+      const noted = await noteSeen(projectFile, root, id, stage, n)
+      if (noted && 'ok' in noted) return noted
       // The record names the picture the mesh in the game was made from, so choosing the mesh
       // chooses it too.
       const picture = await pictureChoice(root, id, board, take.picture)

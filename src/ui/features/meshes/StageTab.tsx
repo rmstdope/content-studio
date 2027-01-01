@@ -191,10 +191,14 @@ export function StageTab({
     if (!changing && current === null && chosenN === null && numbers.length) setLooked(numbers[0]!)
   }, [current, chosenN, numbers.length, changing])
 
+  /** Notes that a take has been looked at. */
+  const markSeen = (n: number | null) => {
+    if (made.takes.some((take) => take.n === n && !take.seen)) {
+      marking.mutate({ do: 'seen', stage, n: n! })
+    }
+  }
   const unseen = current?.take && !current.take.seen ? current.n : null
-  useEffect(() => {
-    if (unseen !== null) marking.mutate({ do: 'seen', stage, n: unseen })
-  }, [unseen, stage])
+  useEffect(() => markSeen(unseen), [unseen, stage])
 
   useEffect(() => {
     if (!focus) return
@@ -1172,11 +1176,12 @@ export function StageTab({
           from={full}
           inGame={inGameN !== null && !fileGone(inGameN) ? inGameN : null}
           refused={made.takes.filter((t) => t.refused !== undefined).map((t) => t.n)}
+          onLook={markSeen}
           onClose={closeFull}
         />
       )}
       {full && stage === 'picture' && (
-        <MeshFullScreen id={id} takes={shown} from={full} onClose={closeFull} />
+        <MeshFullScreen id={id} takes={shown} from={full} onLook={markSeen} onClose={closeFull} />
       )}
     </div>
   )

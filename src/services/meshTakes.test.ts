@@ -8,6 +8,7 @@ import type { MeshPageView } from '../core/meshTakes'
 import type { MeshJobs, MeshRequest } from './meshJob'
 import { createFakeMeshJobs } from './meshJobFake'
 import { createMeshTakes, type MeshTakes } from './meshTakes'
+import { boardFile } from './meshBoards'
 import type { ImageGenerator } from './images'
 import { createFakeImages } from './imagesFake'
 import { decodePng, encodePng } from './png'
@@ -191,6 +192,38 @@ describe('making takes', () => {
 })
 
 describe('choosing', () => {
+  it('marks the take chosen as looked at, and it stays so after un-choosing', async () => {
+    const { file } = repo()
+    const takes = service()
+    await withPicture(takes, file)
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+    await settled(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    let view = await settled(takes, file)
+    expect(view.picture.takes).toMatchObject([{ n: 1, seen: true }])
+    expect(view.mesh.takes).toMatchObject([{ n: 1, seen: true }])
+    await takes.unchoose(file, 'oak-chest', { stage: 'mesh' })
+    await takes.unchoose(file, 'oak-chest', { stage: 'picture' })
+    view = await settled(takes, file)
+    expect(view.picture.takes).toMatchObject([{ n: 1, seen: true }])
+    expect(view.mesh.takes).toMatchObject([{ n: 1, seen: true }])
+  })
+
+  it('does not call a chosen take new when the board never noted it as looked at', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await withPicture(takes, file)
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+    await settled(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    // As a board written before choosing noted it.
+    const path = join(root, boardFile('oak-chest'))
+    writeFileSync(path, readFileSync(path, 'utf8').replaceAll('"seen": true', '"seen": false'))
+    const view = await settled(service(), file)
+    expect(view.picture.takes).toMatchObject([{ n: 1, seen: true }])
+    expect(view.mesh.takes).toMatchObject([{ n: 1, seen: true }])
+  })
+
   it('writes the chosen picture and its lock entry, and un-choosing takes both out', async () => {
     const { file, root } = repo()
     const takes = service()
