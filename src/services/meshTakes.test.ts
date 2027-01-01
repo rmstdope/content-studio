@@ -618,6 +618,39 @@ describe('when something goes wrong', () => {
     expect(asked).toBe(before)
     await takes.cancel(file, 'oak-chest', { stage: 'picture', ns: [1] })
   })
+
+  it('asks what the computer has once while takes are drawn again, not on every read', async () => {
+    const { file, root } = repo()
+    const maker = service()
+    await withPicture(maker, file)
+    await maker.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+    await settled(maker, file)
+    const work = 'content-studio/cache/mesh-takes/oak-chest/mesh-1/work'
+    renameSync(join(root, work, 'sheet_clean_2.png'), join(root, work, 'sheet_clean.png'))
+    let asked = 0
+    let finish = () => {}
+    const takes = createMeshTakes({
+      jobs: {
+        run: createFakeMeshJobs().run,
+        draw: () =>
+          new Promise((resolve) => {
+            finish = () => resolve({ ok: false, reason: 'Stopped.' })
+          }),
+      },
+      painter: createFakeImages(0),
+      // A computer that cannot make meshes must still be told so while it draws.
+      ready: async () => ++asked < 0,
+    })
+    await takes.redraw(file, 'oak-chest', { first: [], retry: true })
+    await takes.view(file, 'oak-chest')
+    const before = asked
+    expect(await takes.view(file, 'oak-chest')).toMatchObject({
+      ready: false,
+      redraw: { drawing: true },
+    })
+    expect(asked).toBe(before)
+    finish()
+  })
 })
 
 const EDITS = 'content-studio/meshes/edits.json'

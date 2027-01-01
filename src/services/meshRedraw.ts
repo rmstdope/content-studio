@@ -130,8 +130,12 @@ export function createMeshRedraw(jobs: MeshJobs) {
     all.current = { take, stop }
     try {
       await draw(take, stop.signal)
-    } catch {
-      if (!stop.signal.aborted && existsSync(take.folder)) all.failed.set(keyOf(take), take)
+    } catch (error) {
+      if (!stop.signal.aborted && existsSync(take.folder)) {
+        all.failed.set(keyOf(take), take)
+        // The page says only which take; why is said here, for whoever runs the studio.
+        console.error(`Could not draw the views in ${take.folder}:`, error)
+      }
     }
     all.current = null
     void work()

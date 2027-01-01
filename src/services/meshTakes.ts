@@ -149,6 +149,13 @@ export function createMeshTakes({
   const boards = createSerial()
   const posing = createMeshPoses(jobs)
   const redrawing = createMeshRedraw(jobs)
+  /** What each project's computer last answered, for the reads made while views are drawn. */
+  const lastReady = new Map<string, boolean>()
+  const askReady = async (projectFile: string) => {
+    const answer = await ready(projectFile)
+    lastReady.set(projectFile, answer)
+    return answer
+  }
   const engines = {
     picture: createTakeEngine<Entry, StageBoard>({
       slot: 'contentStudioMeshPictures',
@@ -725,9 +732,13 @@ export function createMeshTakes({
       ...(poses && { poses }),
       ...(redraw && { redraw }),
       chosen: standing ? { ok: true, ...standing } : { ok: false, problems },
-      // Not asked while takes are being made, which is when the page asks again each second: the
-      // answer starts programs.
-      ready: busy || (await ready(projectFile)),
+      // Not asked while takes are being made or drawn again, which is when the page asks again
+      // each second: the answer starts programs. Drawing leaves the page usable, so it says what
+      // was answered last.
+      ready:
+        busy ||
+        ((redraw?.drawing ? lastReady.get(projectFile) : undefined) ??
+          (await askReady(projectFile))),
       busy,
     }
   }
