@@ -285,6 +285,10 @@ export function createMeshTakes({
     const bytes = await bytesAt(riggedFile(of.folder))
     const board = await readBoard(root, mesh.id)
     if ('ok' in board) return board
+    const kept = await noteChosen(projectFile, { root, meshes, mesh }, mesh.id, board)
+    if (kept) return kept
+    const noted = await noteSeen(projectFile, root, mesh.id, 'mesh', take.n)
+    if (noted && 'ok' in noted) return noted
     const picture = await pictureChoice(root, mesh.id, board, take.picture)
     const written = await writeMeshRecords({
       root,
@@ -1070,6 +1074,10 @@ export function createMeshTakes({
       if (!lock) return refused(unread('The meshes lock could not be read.', problems))
       const entry = lock[id]
       if (!entry?.mesh) return { ok: true }
+      const board = await readBoard(root, id)
+      if ('ok' in board) return board
+      const kept = await noteChosen(projectFile, at, id, board)
+      if (kept) return kept
       const changed = await engines.mesh.changeBoard(
         projectFile,
         id,

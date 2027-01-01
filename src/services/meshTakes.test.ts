@@ -225,6 +225,20 @@ describe('choosing', () => {
     }
   })
 
+  it('keeps a mesh chosen before choosing noted it from turning new when replaced', async () => {
+    const { file, root } = repo()
+    const takes = service()
+    await withPicture(takes, file)
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 2 })
+    await settled(takes, file)
+    await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
+    const path = join(root, boardFile('oak-chest'))
+    writeFileSync(path, readFileSync(path, 'utf8').replaceAll('"seen": true', '"seen": false'))
+    const after = service()
+    await after.choose(file, 'oak-chest', { stage: 'mesh', n: 2 })
+    expect((await settled(after, file)).mesh.takes[0]).toMatchObject({ n: 1, seen: true })
+  })
+
   it('does not call a chosen take new when the board never noted it as looked at', async () => {
     const { file, root } = repo()
     const takes = service()
@@ -1231,6 +1245,27 @@ describe('a humanoid’s poses', () => {
     expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
     expect(await takes.choosePoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
     expect(existsSync(join(root, GAME))).toBe(true)
+  })
+
+  it('keep a take put in the game from Poses from turning new when it leaves', async () => {
+    const { root, file, takes } = await chosenGuard()
+    await takes.make(file, 'guard', { stage: 'mesh', count: 2 })
+    await settled(takes, file, 'guard')
+    for (const n of [2, 3]) {
+      await takes.poses(file, 'guard', { n })
+      await settled(takes, file, 'guard')
+      expect(await takes.choosePoses(file, 'guard', { n })).toEqual({ ok: true })
+    }
+    let view = await settled(takes, file, 'guard')
+    expect(view.mesh.takes[1]).toMatchObject({ n: 2, seen: true })
+    // One put in the game before that was noted, then taken out.
+    const board = join(root, BOARD)
+    writeFileSync(board, readFileSync(board, 'utf8').replaceAll('"seen": true', '"seen": false'))
+    const after = service()
+    await after.unchoosePoses(file, 'guard')
+    await after.unchoose(file, 'guard', { stage: 'mesh' })
+    view = await settled(after, file, 'guard')
+    expect(view.mesh.takes[2]).toMatchObject({ n: 3, seen: true })
   })
 
   it('say no skeleton fits, with nothing to choose and nothing to try again', async () => {
