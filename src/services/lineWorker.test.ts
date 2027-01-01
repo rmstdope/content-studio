@@ -70,6 +70,54 @@ describe('createLineWorker', () => {
     worker.close()
   })
 
+  // A child that holds the worker's pipes and writes after it has exited: what the worker printed
+  // is then always read after its exit is known, which otherwise happens only now and then.
+  const late = (print: string) => ['sh', '-c', `read request; (sleep 0.2; ${print}) & exit 1`]
+
+  it('says what a worker that exits at once printed in its log', async () => {
+    const worker = make({ command: late('echo no card here >&2') })
+    await expect(worker.request({})).rejects.toThrow('The fake stopped (exit code 1): no card here')
+  })
+
+  it('gives the answer a worker printed just before it exited', async () => {
+    const worker = make({ command: late(`echo '{"id":"1","error":"no card here"}'`) })
+    await expect(worker.request({})).rejects.toThrow('The fake: no card here')
+  })
+
+  it('says why it exited, not that it took too long, when the limit runs out as it is read', async () => {
+    let runOut = () => {}
+    const worker = make({
+      command: late(':'),
+      after: (_ms, run) => {
+        runOut = run
+        return () => {}
+      },
+    })
+    const answer = worker.request({})
+    await (worker.process() as Bun.Subprocess).exited
+    runOut()
+    await expect(answer).rejects.toThrow('The fake stopped (exit code 1)')
+  })
+
+  it('leaves no timer behind that holds its own process open', async () => {
+    const script = `
+      import { createLineWorker } from ${JSON.stringify(join(import.meta.dir, 'lineWorker.ts'))}
+      const worker = createLineWorker({ name: 'W', command: ['sh', '-c', 'read request; exit 1'], timeoutMs: 20000, couldNotStart: String })
+      await worker.request({}).catch(() => {})
+      const failed = Date.now()
+      process.on('exit', () => console.log(Date.now() - failed))
+    `
+    const run = Bun.spawn([process.execPath, '-e', script], { stdout: 'pipe' })
+    // Well under the two seconds the pipes are given to end.
+    expect(Number(await new Response(run.stdout).text())).toBeLessThan(1500)
+  })
+
+  // The child's sleep is longer than the test may take, so waiting for the pipes to end fails it.
+  it('does not wait for a child that keeps the pipes open', async () => {
+    const worker = make({ command: ['sh', '-c', 'read request; sleep 8 & exit 3'] })
+    await expect(worker.request({})).rejects.toThrow('The fake stopped (exit code 3)')
+  })
+
   it('names the worker when it takes too long', async () => {
     const worker = make({ timeoutMs: 300 })
     await expect(worker.request({ path: '/c/hang.wav' })).rejects.toThrow(
