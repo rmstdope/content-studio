@@ -28,6 +28,20 @@ describe('localWorkers', () => {
     expect(workers.folders.upscaler).toBe(join(home, '.cache', 'realesrgan'))
   })
 
+  // `--dev` reruns the modules, which asks for the workers again: only what holds a model may be
+  // the object it was before, or it goes on running the code the studio was started with.
+  it('builds anew after a reload what holds no model', () => {
+    const file = join(home, 'content-studio.json')
+    for (const computer of ['mac', 'linux'] as const) {
+      const before = localWorkers(file, {}, home, computer)
+      const after = localWorkers(file, {}, home, computer)
+
+      expect(after.meshes, computer).not.toBe(before.meshes)
+      expect(after.music, computer).not.toBe(before.music)
+      expect(after.effects, computer).not.toBe(before.effects)
+    }
+  })
+
   it('makes and checks images on a Linux PC with workers of its own', () => {
     const file = join(home, 'content-studio.json')
     const pc = localWorkers(file, {}, home, 'linux')

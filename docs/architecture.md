@@ -3391,7 +3391,11 @@ it is given (`worker/mesh/README.md`).
   The time left comes from how long each step has taken on this computer
   (`content-studio/cache/take-times.json`), with built-in figures before there are any.
 - **Leaving the page** does not stop it: jobs are kept in memory as other takes are, surviving a
-  `--dev` reload and not a restart.
+  `--dev` reload and not a restart. A job begun after a reload runs the reloaded code: only the
+  workers that hold a model are kept as objects across a reload (`server/localWorkers.ts`), with
+  the queues and what is waiting or being made; the mesh jobs, the choice between the music
+  generators and the effects' wrapping of them are built anew. A poses job that ends as done
+  without its sheet has failed, and says so.
 - **Cancel** removes the unfinished take and its files; takes already made stay. A step that fails
   leaves "Could not be made" with its reason and Try again, which starts again at the step that
   failed, with the same seed and the files already made, so a late failure does not shape the mesh
