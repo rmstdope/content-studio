@@ -1336,6 +1336,34 @@ describe('a humanoid’s poses', () => {
     expect(asked).toEqual([undefined, 'poses'])
   })
 
+  it('say they failed when the job ends without their sheet, and are made on Try again', async () => {
+    const real = createFakeMeshJobs()
+    let short = true
+    const jobs: MeshJobs = {
+      draw,
+      // A job that ran the skeleton step only, and ended as done.
+      run: async (request, options) => {
+        const result = await real.run(request, options)
+        if (request.stage === 'poses' && short && result.status === 'done') {
+          rmSync(result.files.poseViews!)
+          delete result.files.poseViews
+        }
+        return result
+      },
+    }
+    const { file, takes } = await chosenGuard(jobs)
+    expect(await posesOf(takes, file)).toEqual({
+      1: {
+        state: 'failed',
+        reason: 'Taking the poses stopped: It made no pictures of the poses.',
+        retry: true,
+      },
+    })
+    short = false
+    expect(await takes.poses(file, 'guard', { n: 1 })).toEqual({ ok: true })
+    expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
+  })
+
   it('show their parts while being made, and Cancel leaves none', async () => {
     const real = createFakeMeshJobs()
     const held: MeshJobs = {

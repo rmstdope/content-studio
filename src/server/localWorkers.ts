@@ -8,6 +8,7 @@ import {
   createEffectsWorker,
   createOpenEffects,
   type EffectGenerator,
+  type ModelEffects,
 } from '../services/effects'
 import { createFakeEffects } from '../services/effectsFake'
 import { elevenLabsApiKey } from '../services/env'
@@ -53,31 +54,34 @@ export function smallSfxWorker(
 }
 
 /**
- * The process's one sound effects generator of each kind of computer, kept across `--dev` reloads
- * like the music workers: Small SFX's worker, and Open 1.0 on the music's Stable Audio worker
- * (`music`) on a Mac, on a worker of its own on a Linux PC's card, which an image take frees. Each
- * starts with its first effect and ends with the studio.
+ * This computer's sound effects generator. Only the workers that hold a model are kept across
+ * `--dev` reloads, like the music workers: Small SFX's, and on a Linux PC Open 1.0's, on the card,
+ * which an image take frees. Each starts with its first effect and ends with the studio. The rest
+ * is built anew, so a reload runs the current code; on a Mac Open 1.0 is on the music's Stable
+ * Audio worker (`music`).
  */
-function sharedEffects(
+function effectGenerator(
   music: MusicGenerator,
   folders: ReturnType<typeof thisComputersFolders>,
   pc: boolean,
 ): EffectGenerator {
   const state = globalThis as {
-    contentStudioEffects?: Partial<Record<'mac' | 'pc', EffectGenerator>>
+    contentStudioEffectWorkers?: Partial<
+      Record<'mac' | 'pc', { smallSfx: ModelEffects; pcOpen?: ModelEffects }>
+    >
   }
-  const generators = (state.contentStudioEffects ??= {})
+  const kept = (state.contentStudioEffectWorkers ??= {})
   const kind = pc ? 'pc' : 'mac'
-  let shared = generators[kind]
-  if (!shared) {
-    const open = pc ? createPcOpenEffects({ dir: folders.stableAudio }) : createOpenEffects(music)
-    if (pc) onGpuFree(() => open.close())
-    shared = generators[kind] = createEffectGenerator({
-      'small-sfx': smallSfxWorker(folders.hub, pc),
-      'open-1': open,
-    })
+  let workers = kept[kind]
+  if (!workers) {
+    const pcOpen = pc ? createPcOpenEffects({ dir: folders.stableAudio }) : undefined
+    if (pcOpen) onGpuFree(() => pcOpen.close())
+    workers = kept[kind] = { smallSfx: smallSfxWorker(folders.hub, pc), pcOpen }
   }
-  return shared
+  return createEffectGenerator({
+    'small-sfx': workers.smallSfx,
+    'open-1': workers.pcOpen ?? createOpenEffects(music),
+  })
 }
 
 /**
@@ -104,47 +108,63 @@ function sharedVoice(): VoicePrinter {
 }
 
 /**
- * The process's music generators as one, kept across `--dev` reloads like Whisper's: the ACE-Step
- * and Stable Audio workers, each started with its first take and ended with the studio, and Eleven
- * Music, with the project's ElevenLabs key read on every use.
+ * The music generators as one. The ACE-Step and Stable Audio workers are kept across `--dev`
+ * reloads like Whisper's, each started with its first take and ended with the studio, with which of
+ * them ran last. The rest is built anew, so a reload runs the current code: the choice between
+ * them and Eleven Music, with the project's ElevenLabs key read on every use.
  */
-function sharedMusic(projectFile: string, folders: ModelFolders, pc: boolean): MusicGenerator {
-  const state = globalThis as {
-    contentStudioMusic?: Partial<Record<'mac' | 'pc', MusicGenerator>>
+function musicGenerators(projectFile: string, folders: ModelFolders, pc: boolean): MusicGenerator {
+  type Kept = {
+    acestep: MusicGenerator
+    'stable-audio': MusicGenerator
+    held: { last: MusicGenerator | null }
   }
-  const generators = (state.contentStudioMusic ??= {})
+  const state = globalThis as {
+    contentStudioMusicWorkers?: Partial<Record<'mac' | 'pc', Kept>>
+  }
+  const kept = (state.contentStudioMusicWorkers ??= {})
   const kind = pc ? 'pc' : 'mac'
-  let shared = generators[kind]
-  if (!shared) {
-    shared = generators[kind] = createMusicRouter({
+  let workers = kept[kind]
+  if (!workers) {
+    const made: Kept = {
       acestep: pc
         ? createPcAceStep({ checkpoints: folders.aceStep })
         : createAceStepWorker({ checkpoints: folders.aceStep }),
       'stable-audio': pc ? pcCannotRun() : createStableAudioWorker({ dir: folders.stableAudio }),
+      held: { last: null },
+    }
+    workers = kept[kind] = made
+    // An image take closes the music workers first (they come back with the next take).
+    onGpuFree(async () => {
+      await Promise.all([made.acestep.close(), made['stable-audio'].close()])
+    })
+  }
+  return createMusicRouter(
+    {
+      acestep: workers.acestep,
+      'stable-audio': workers['stable-audio'],
       elevenlabs: createElevenMusic({
         apiKey: async () => {
           const opened = await openProject(projectFile)
           return opened.ok ? elevenLabsApiKey(dirname(projectFile), opened.project.env) : null
         },
       }),
-    })
-    // An image take closes the music workers first (they come back with the next take).
-    onGpuFree(() => generators[kind]?.close())
-  }
-  return shared
+    },
+    workers.held,
+  )
 }
 
 /**
- * The process's one queue of mesh jobs, kept across `--dev` reloads. The mesh maker is where
- * Setup finds it, beside the game's folder.
+ * The queue of mesh jobs, built anew after a `--dev` reload so the next job runs the current steps:
+ * it holds no model, and the jobs' turns are on the GPU queue, which is kept. The mesh maker is
+ * where Setup finds it, beside the game's folder.
  */
-function sharedMeshes(projectFile: string, env: Record<string, string | undefined>): MeshJobs {
-  const state = globalThis as { contentStudioMeshJobs?: MeshJobs }
-  return (state.contentStudioMeshJobs ??= createMeshJobs({
+function meshJobs(projectFile: string, env: Record<string, string | undefined>): MeshJobs {
+  return createMeshJobs({
     runStep: pythonStepRunner({
       env: () => ({ TRELLIS_MAC: meshMakerDir(dirname(projectFile), env).path }),
     }),
-  }))
+  })
 }
 
 /**
@@ -165,13 +185,13 @@ export function localWorkers(
   const fakeMusic = env.CONTENT_STUDIO_FAKE_MUSIC === '1'
   const fakeEffects = env.CONTENT_STUDIO_FAKE_EFFECTS === '1'
   const fakeMeshes = env.CONTENT_STUDIO_FAKE_MESHES === '1'
-  const music = fakeMusic ? createFakeMusic() : sharedMusic(projectFile, folders, pc)
+  const music = fakeMusic ? createFakeMusic() : musicGenerators(projectFile, folders, pc)
   const images: ImageGenerator = fakeImages
     ? createFakeImages()
     : (pc ? createPcImageGenerator : createMfluxGenerator)({ hubDir: folders.hub })
   return {
     folders,
-    meshes: fakeMeshes ? createFakeMeshJobs() : sharedMeshes(projectFile, env),
+    meshes: fakeMeshes ? createFakeMeshJobs() : meshJobs(projectFile, env),
     // The stand-in meshes are changed by the stand-in pictures: no model is loaded.
     meshPainter: fakeMeshes ? createFakeImages(0) : images,
     meshesReady: fakeMeshes
@@ -188,7 +208,7 @@ export function localWorkers(
     lineChecking: pc ? createLineChecking(() => readCards()) : undefined,
     voicePrinter: sharedVoice(),
     music,
-    effects: fakeEffects ? createFakeEffects() : sharedEffects(music, folders, pc),
+    effects: fakeEffects ? createFakeEffects() : effectGenerator(music, folders, pc),
     images,
     upscaler: fakeImages ? createFakeUpscaler() : sharedUpscaler(folders.upscaler),
     checker: fakeImages ? createFakeChecker(1500) : sharedChecker(folders.hub, pc),

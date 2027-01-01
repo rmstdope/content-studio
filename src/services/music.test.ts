@@ -312,6 +312,20 @@ describe('createMusicRouter', () => {
     ])
   })
 
+  it('closes the other family’s worker for one started by a router before it', async () => {
+    const log: string[] = []
+    const generators = {
+      acestep: make('ace', log),
+      'stable-audio': make('sa', log),
+      elevenlabs: make('el', log),
+    }
+    const held = { last: null }
+    const base = { brief: 'a', kind: 'loop', seconds: 3, bpm: null, key: null, seed: 1 } as const
+    await createMusicRouter(generators, held).generate({ ...base, model: 'balanced' })
+    await createMusicRouter(generators, held).generate({ ...base, model: 'short' })
+    expect(log).toEqual(['ace:generate:balanced', 'ace:close', 'sa:generate:short'])
+  })
+
   it('stops no local worker for a take made in the cloud', async () => {
     const log: string[] = []
     const router = createMusicRouter({

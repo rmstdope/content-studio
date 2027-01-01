@@ -176,10 +176,13 @@ export function aceStepReady(
  * The generators of every family as one: each model goes to its own family's, and when a take needs
  * another family on this computer the last one used here is stopped, so its models leave memory
  * (one GPU, one at a time). A family in the cloud stops nothing.
+ * `held` is which local generator ran last, for a router that takes over another's workers.
  */
-export function createMusicRouter(generators: Record<MusicFamily, MusicGenerator>): MusicGenerator {
+export function createMusicRouter(
+  generators: Record<MusicFamily, MusicGenerator>,
+  held: { last: MusicGenerator | null } = { last: null },
+): MusicGenerator {
   const of = (model: MusicModelId) => generators[musicModel(model).family]
-  let last: MusicGenerator | null = null
   return {
     ready: (model) => of(model).ready(model),
     installed: (model) => of(model).installed(model),
@@ -187,12 +190,12 @@ export function createMusicRouter(generators: Record<MusicFamily, MusicGenerator
     async generate(request, signal, onLoading) {
       const generator = of(request.model)
       if (onThisComputer(request.model)) {
-        if (last && last !== generator) {
+        if (held.last && held.last !== generator) {
           // Its worker was stopped when the other family took over, so it has to load again.
           onLoading?.(true)
-          await last.close()
+          await held.last.close()
         }
-        last = generator
+        held.last = generator
       }
       return generator.generate(request, signal, onLoading)
     },
