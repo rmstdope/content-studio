@@ -310,7 +310,8 @@ export function partOfStep(stage: MeshWorkStage, step: string): string {
 
 /** Why a take could not be made, as the page says it. */
 export function meshFailure(stage: MeshWorkStage, step: string, reason: string): string {
-  if (step === 'concept' && /out of memory/i.test(reason)) {
+  // A humanoid's sides are drawn by the picture model in the clean step.
+  if ((step === 'concept' || step === 'clean') && /out of memory/i.test(reason)) {
     return 'The picture model ran out of memory.'
   }
   const why = reason.replace(/[.\s]+$/, '')
