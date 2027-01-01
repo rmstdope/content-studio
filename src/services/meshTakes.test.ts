@@ -209,6 +209,22 @@ describe('choosing', () => {
     expect(view.mesh.takes).toMatchObject([{ n: 1, seen: true }])
   })
 
+  it('keeps a take chosen before choosing noted it from turning new when replaced', async () => {
+    for (const leave of ['choose', 'unchoose'] as const) {
+      const { file, root } = repo()
+      const takes = service()
+      await takes.make(file, 'oak-chest', { stage: 'picture', count: 2 })
+      await settled(takes, file)
+      await takes.choose(file, 'oak-chest', { stage: 'picture', n: 1 })
+      const path = join(root, boardFile('oak-chest'))
+      writeFileSync(path, readFileSync(path, 'utf8').replaceAll('"seen": true', '"seen": false'))
+      const after = service()
+      if (leave === 'choose') await after.choose(file, 'oak-chest', { stage: 'picture', n: 2 })
+      else await after.unchoose(file, 'oak-chest', { stage: 'picture' })
+      expect((await settled(after, file)).picture.takes[0]).toMatchObject({ n: 1, seen: true })
+    }
+  })
+
   it('does not call a chosen take new when the board never noted it as looked at', async () => {
     const { file, root } = repo()
     const takes = service()
@@ -460,7 +476,15 @@ describe('when the game changes a mesh’s kind', () => {
     await meshTake(takes, file)
     const glb = readFileSync(join(root, GLB))
     await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 2 })
-    let view = await settled(takes, file)
+    // The take behind the waiting choice, on a board that never noted it.
+    const path = join(root, boardFile('oak-chest'))
+    writeFileSync(path, readFileSync(path, 'utf8').replaceAll('"seen": true', '"seen": false'))
+    let view = await settled(service(), file)
+    expect(view.mesh.takes).toMatchObject([
+      { n: 1, seen: true },
+      { n: 2, seen: true },
+    ])
+    view = await settled(takes, file)
     expect(view.chosen.ok && view.chosen.mesh).toMatchObject({ n: 2, inGame: false })
     expect(readFileSync(join(root, GLB))).toEqual(glb)
     await takes.unchoose(file, 'oak-chest', { stage: 'mesh' })

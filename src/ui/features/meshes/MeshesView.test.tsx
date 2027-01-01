@@ -665,6 +665,29 @@ describe('the Mesh tab', () => {
     expect(seen).not.toContainEqual({ stage: 'mesh', n: 1 })
   })
 
+  it('notes each picture take looked at in full screen as seen', async () => {
+    const takes = stage([], {
+      takes: [
+        { n: 1, seen: true },
+        { n: 2, seen: false },
+        { n: 3, seen: false },
+      ],
+    })
+    const view = shown(
+      page({ chosen: { ok: true, picture, mesh: null }, picture: takes }),
+      'picture',
+    )
+    await view.settle()
+    await view.key('f')
+    await view.key('ArrowRight')
+    await view.key('ArrowRight')
+    await view.key('ArrowRight')
+    const seen = view.posts.filter((post) => post.url.endsWith('/seen')).map((post) => post.body)
+    expect(seen).toContainEqual({ stage: 'picture', n: 2 })
+    expect(seen).toContainEqual({ stage: 'picture', n: 3 })
+    expect(seen).not.toContainEqual({ stage: 'picture', n: 1 })
+  })
+
   it('fills the screen with a view, and the arrows turn it', async () => {
     const view = shown(page({ chosen: { ok: true, picture, mesh: null }, mesh: stage([1, 2]) }))
     await view.settle()
