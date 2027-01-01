@@ -104,10 +104,8 @@ export const PC_MUSIC_WORKER = join(import.meta.dir, '../../worker/music_cuda.py
  * says it has a model loaded with a stage line before it makes the take.
  */
 export function modelRequests(worker: LineWorker) {
-  // By worker and on `globalThis`: what its process has loaded outlives the code that asked it to.
-  const state = globalThis as {
-    contentStudioLoadedModels?: WeakMap<LineWorker, { process: object; key: string }>
-  }
+  // By process and on `globalThis`: what it has loaded outlives the code that asked it to.
+  const state = globalThis as { contentStudioLoadedModels?: WeakMap<object, string> }
   const loaded = (state.contentStudioLoadedModels ??= new WeakMap())
   return (
     key: string,
@@ -115,16 +113,15 @@ export function modelRequests(worker: LineWorker) {
     onLoading?: (loading: boolean) => void,
   ): Promise<Record<string, unknown>> => {
     const running = worker.process()
-    const had = loaded.get(worker)
-    const cold = running === null || had?.process !== running || had.key !== key
+    const cold = running === null || loaded.get(running) !== key
     if (cold) {
       // Another model lets the old one go, so a load that fails leaves none.
-      loaded.delete(worker)
+      if (running) loaded.delete(running)
       onLoading?.(true)
     }
     return worker.request(payload, () => {
       const process = worker.process()
-      if (process) loaded.set(worker, { process, key })
+      if (process) loaded.set(process, key)
       if (cold) onLoading?.(false)
     })
   }

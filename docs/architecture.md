@@ -3404,7 +3404,8 @@ it is given (`worker/mesh/README.md`).
   `--dev` reload and not a restart. A job begun after a reload runs the reloaded code: of the
   workers that hold a model only the processes are kept across a reload (`services/keptWorkers.ts`),
   so a model is not loaded again and what puts a request to it is built anew, with the queues and
-  what is waiting or being made kept. A poses job that ends as done without its sheet has failed, and says so.
+  what is waiting or being made kept. The line worker itself (`services/lineWorker.ts`) and what it
+  was first made with (command, time limit, environment, messages) run as they were until a restart. A poses job that ends as done without its sheet has failed, and says so.
 - **Cancel** removes the unfinished take and its files; takes already made stay. A step that fails
   leaves "Could not be made" with its reason and Try again, which starts again at the step that
   failed, with the same seed and the files already made, so a late failure does not shape the mesh

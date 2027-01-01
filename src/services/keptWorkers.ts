@@ -7,7 +7,9 @@ export type KeepWorker = (make: () => LineWorker) => LineWorker
 /**
  * The process's one worker called `name`, kept across `--dev` reloads (which rerun the modules) so
  * a reload never leaves a process and its model behind. Only the process is kept: what puts a
- * request to it is built anew by the caller, so a reload runs the current code. `gpu` is for a
+ * request to it is built anew by the caller, so a reload runs the current code. The kept worker's own
+ * code and what it was first made with (command, time limit, environment, messages) stay until a
+ * restart. `gpu` is for a
  * worker that holds the GPU's memory while idle, which an image take frees.
  */
 export function keptWorker(name: string, { gpu = false }: { gpu?: boolean } = {}): KeepWorker {
