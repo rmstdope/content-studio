@@ -16,7 +16,7 @@ python3 worker/mesh/make_mesh.py --id chest --text "A wooden chest." --seed 31 \
 | mesh    | `trellis_generate.py`                                                                   | the TRELLIS.2 Mac port, and access to DINOv3 | `mesh.glb`                              |
 | colour  | `colour_from_picture.py`                                                                | uv                                           | `coloured.glb`                          |
 | solid   | `solidify.py`                                                                           | uv                                           | `solid.ply`                             |
-| clean   | `blender/normalise.py`, then `paint_from_picture.py` for a kind in `PAINTED` (none now) | `blender` on the path, uv                    | `clean.glb`                             |
+| clean   | `blender/normalise.py`, then `paint_from_picture.py` for a kind in `PAINTED` (none now) | `blender` on the path (uv to paint)          | `clean.glb`                             |
 | views   | `blender/render_views.py`                                                               | `blender`                                    | `sheet_mesh_2.png`, `sheet_clean_2.png` |
 | rig     | `blender/rig_humanoid.py`                                                               | `blender` (humanoids only)                   | `rigged.glb`                            |
 | poses   | `blender/pose_views.py`                                                                 | `blender` (humanoids only)                   | `sheet_poses_4.png`                     |

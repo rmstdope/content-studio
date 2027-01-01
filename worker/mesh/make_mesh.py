@@ -49,7 +49,7 @@ COLOURS = ("picture", "own")
 # humanoid was, and got a sharp front against plain sides and a plain back, since the picture
 # shows the front alone; seen from any other side that looked worse than no painting. A prop's
 # picture shows it from above and with depth, so the two do not meet closely enough: a hoop was
-# broken where the painting ended.
+# broken where the painting ended. A creature was not tried.
 PAINTED: tuple[str, ...] = ()
 # The side of a finished mesh's colour texture, in pixels.
 CLEAN_TEXTURE = 512

@@ -3350,8 +3350,8 @@ a take chosen in the one before.
   `make_mesh.py` names no kind). A humanoid's was, and the painting is kept for when a picture
   of each side can be had: painted from the one picture, the mesh had a sharp front against
   plain sides and a plain back, which from any other side looked worse than no painting. A kind
-  named there has its cleaned mesh painted in the same
-  step (`paint_from_picture.py`): colour carries over only the picture's colours, so what the
+  named there has its cleaned mesh painted in the same step (`paint_from_picture.py`): colour
+  carries over only the picture's colours, so what the
   picture draws (a seam, a pocket, a face) is laid on the side of the mesh the picture shows,
   fading into the colours that were there towards the rim of what is shown. The mesh is lined up
   with the picture as for colour, with two differences. Only turns near the front are tried (24
@@ -3364,8 +3364,8 @@ a take chosen in the one before.
   other sides keep their colours, and so does a mesh that does not line up: the program prints
   that and it is no failure, though the studio shows nothing of it. Blender not finishing is
   still said as such: the painting is not run on a mesh that was never written.
-  A prop was never painted: its picture shows it
-  from above and with depth, and a hoop came out broken where the painting ended. A mesh made
+  A prop and a creature never were painted: a prop's picture shows it from above and with depth,
+  and a hoop came out broken where the painting ended; a creature was not tried. A mesh made
   with its own colours is not painted either. The picture's light and shadow are painted with
   it. A prop takes
   about four minutes on the development Mac, nearly all in the mesh step.
