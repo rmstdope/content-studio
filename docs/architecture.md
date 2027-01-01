@@ -3336,11 +3336,14 @@ a take chosen in the one before.
   licensed for non-commercial use only and is never loaded.
 - **Mesh.** TRELLIS.2 through its Mac port shapes the mesh, reading the picture through DINOv3
   (gated, under its own licence, which the lock records and Setup checks, as-hbbz.4); colour carries
-  the picture's colours over to it; solid closes it (with the narrowest closing of its gaps that
-  fills the inside, which is the first to reach nine tenths of the most any closing fills and
-  after which the next adds at most a fiftieth: a broad figure whose belly alone stayed hollow
-  passed the first test, and came out of the cleaning as a crumpled shard; the surface is
-  sampled the same way every time, so a mesh gives the same solid every time), and drops the
+  the picture's colours over to it; solid closes it (with the narrowest closing of its gaps that fills the inside: the first
+  whose volume reaches nine tenths of the most any closing gives, and after which no wider one
+  fills more of the inside than a fiftieth of that volume at one step. A broad figure whose
+  belly alone stayed hollow passed the first test, and came out of the cleaning as a crumpled
+  shard. What a wider closing merely joins, such as the slot between two legs, is not counted
+  as filling, so close limbs are not closed wider for it; a hollow part smaller than that
+  fiftieth, a hand, can still pass. The surface is sampled the same way every time, so a mesh
+  gives the same solid every time), and drops the
   thin scraps of ground the mesh
   model draws just above the ground beside a foot (columns of the lowest 6 layers that are at most
   3 thick, do not rest on the lowest and do not go on above them, where those that lie together

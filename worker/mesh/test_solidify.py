@@ -218,21 +218,88 @@ class Solidify(unittest.TestCase):
         self.assertGreater(solid.vertices[:, 1].max(), 2.0 - 2 * pitch)
 
 
+def shell(grid: "np.ndarray", low: tuple, high: tuple) -> None:
+    """Draws the walls of a closed box, one voxel thick, from `low` up to but not including `high`."""
+    (x, y, z), (a, b, c) = low, high
+    grid[x:a, y:b, z:c] = True
+    grid[x + 1 : a - 1, y + 1 : b - 1, z + 1 : c - 1] = False
+
+
 @unittest.skipIf(solidify is None, "needs numpy, scipy, trimesh and scikit-image")
 class FilledAt(unittest.TestCase):
+    """The volume at each closing width, and how much of the inside filled only at the next."""
+
     def test_the_first_width_is_used_when_wider_ones_only_round_the_shape_off(self) -> None:
-        self.assertEqual(solidify.filled_at([1960, 1967, 1973, 1980, 1987, 1993, 1994, 1994]), 0)
+        self.assertEqual(solidify.filled_at([1960, 1966, 1973, 1980], [0, 0, 0]), 0)
 
     def test_a_width_that_leaves_one_part_hollow_is_passed_over(self) -> None:
         """A broad figure's belly: nineteen twentieths of the volume is there without it."""
-        self.assertEqual(solidify.filled_at([1866, 1967, 1973, 1980, 1987, 1993, 1994, 1994]), 1)
+        self.assertEqual(solidify.filled_at([1865, 1966, 1973, 1980], [81, 0, 0]), 1)
+
+    def test_so_is_one_whose_hollow_part_fills_only_several_widths_on(self) -> None:
+        self.assertEqual(solidify.filled_at([4097, 4097, 4311, 4311, 4313], [0, 212, 0, 0]), 2)
+
+    def test_a_slot_that_a_wider_closing_bridges_is_no_reason_to_close_wider(self) -> None:
+        """Two legs that stand close: the volume grows, and nothing inside filled."""
+        self.assertEqual(solidify.filled_at([729, 766, 769, 774], [0, 0, 0]), 0)
 
     def test_widths_that_fill_nothing_are_passed_over(self) -> None:
-        self.assertEqual(solidify.filled_at([30, 31, 900, 1000, 1004]), 3)
+        self.assertEqual(solidify.filled_at([270, 271, 271, 8915, 8915], [0, 0, 8643, 0]), 3)
 
-    def test_the_widest_is_used_when_the_volume_is_still_growing_at_the_end(self) -> None:
-        self.assertEqual(solidify.filled_at([100, 200, 400, 800]), 3)
+    def test_the_widest_is_used_when_the_inside_is_still_filling_at_the_end(self) -> None:
+        self.assertEqual(solidify.filled_at([100, 200, 400, 800], [90, 190, 390]), 3)
 
+    def test_one_width_is_that_width(self) -> None:
+        self.assertEqual(solidify.filled_at([5], []), 0)
+
+
+@unittest.skipIf(solidify is None, "needs numpy, scipy, trimesh and scikit-image")
+class Filled(unittest.TestCase):
+    def setUp(self) -> None:
+        self.grid = np.zeros((64, 64, 64), dtype=bool)
+
+    def test_a_small_part_that_is_open_through_a_gap_is_filled_with_the_rest(self) -> None:
+        """Without it the solid has nine tenths of its volume, and the part is a thin shell."""
+        grid = np.zeros((96, 96, 96), dtype=bool)
+        shell(grid, (12, 20, 12), (60, 68, 60))
+        shell(grid, (59, 26, 20), (75, 50, 44))
+        grid[74, 36:41, 30:35] = False
+        self.assertLess(16 * 24 * 24, 0.1 * 48**3)
+        solid, closing = solidify.filled(grid)
+        self.assertTrue(solid[36, 44, 36], "the body")
+        self.assertTrue(solid[67, 38, 32], "the part")
+        self.assertEqual(closing, 3)
+
+    def test_a_closed_shape_has_its_gaps_closed_by_the_least(self) -> None:
+        shell(self.grid, (12, 20, 12), (36, 44, 36))
+        solid, closing = solidify.filled(self.grid)
+        self.assertEqual(closing, 1)
+        self.assertEqual(int(solid.sum()), 24**3)
+
+    def test_legs_that_stand_close_are_not_joined(self) -> None:
+        shell(self.grid, (14, 14, 20), (24, 34, 30))
+        shell(self.grid, (28, 14, 20), (38, 34, 30))
+        shell(self.grid, (14, 33, 20), (38, 50, 30))
+        solid, closing = solidify.filled(self.grid)
+        self.assertEqual(closing, 1)
+        self.assertFalse(solid[24:28, 14:30, 20:30].any())
+        self.assertTrue(solid[18, 24, 25] and solid[32, 24, 25] and solid[26, 42, 25])
+
+    def test_the_widest_closing_is_not_cut_short_at_the_grid_s_edge(self) -> None:
+        """Cut short, it ate a layer off every side of the solid."""
+        low, high = solidify.PADDING, 64 - solidify.PADDING
+        shell(self.grid, (low, low, low), (high, high, high))
+        whole = solidify.closed(self.grid, solidify.MOST_CLOSING)
+        self.assertEqual(int(whole.sum()), (high - low) ** 3)
+
+    def test_a_surface_that_never_closes_is_refused(self) -> None:
+        self.grid[20:40, 30, 20:40] = True
+        with self.assertRaises(SystemExit):
+            solidify.filled(self.grid)
+
+
+@unittest.skipIf(solidify is None, "needs numpy, scipy, trimesh and scikit-image")
+class TheSameEveryTime(unittest.TestCase):
     def test_a_mesh_gives_the_same_solid_every_time(self) -> None:
         import pathlib
         import tempfile
