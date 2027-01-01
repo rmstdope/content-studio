@@ -196,18 +196,25 @@ describe('a mesh job', () => {
     let release = () => {}
     const held = new Promise<void>((resolve) => (release = resolve))
     const started: string[] = []
+    let begun = () => {}
+    const atWork = new Promise<void>((resolve) => (begun = resolve))
     const jobs = createMeshJobs({
       queue: createSerial(),
-      free: () => {},
+      // Freeing the GPU can take a while; only the picture waits for it.
+      free: () => Bun.sleep(20),
       runStep: async ({ request }) => {
         started.push(request.stage)
-        if (request.stage !== 'poses') await held
+        if (request.stage !== 'poses') {
+          begun()
+          await held
+        }
         return { status: 1, said: 'enough' }
       },
     })
     const chosen = join(tempDir(), 'clean.glb')
     writeFileSync(chosen, 'a mesh')
     const making = run(jobs, picture(tempDir()))
+    await atWork
     const posed = await run(jobs, { ...asset, folder: tempDir(), stage: 'poses', mesh: chosen })
 
     expect(posed.result).toMatchObject({ status: 'failed', step: 'rig' })
