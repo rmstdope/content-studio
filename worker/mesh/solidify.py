@@ -29,6 +29,9 @@ GROUND_LAYERS = 2
 # At 256 voxels a figure of 1.8 m has layers of 7 mm: the lowest 4 cm, and 2 cm.
 GROUND_BAND = 6
 SCRAP_THICKNESS = 3
+# A scrap is small: seen from above it covers at most this share of what the mesh covers. A low
+# table's top or a blade that lies flat is most of its mesh, and is kept.
+SCRAP_SHARE = 0.2
 
 
 def closed(grid: np.ndarray, width: int) -> np.ndarray:
@@ -63,14 +66,20 @@ def without_ground_scraps(solid: np.ndarray, lowest: int) -> np.ndarray:
     """The solid without the thin fins that float just above the ground.
 
     The mesh model often draws a scrap of ground beside a foot: a thin sheet a layer or two up,
-    that sticks out past the sole. Seen from above, a column of the lowest layers is such a scrap
-    when it is thin, does not rest on the lowest layer and does not go on above those layers.
-    What rests on the ground, what is thick and what belongs to something taller is kept.
+    that sticks out past the sole. Seen from above, a column of the lowest layers may be such a
+    scrap when it is thin, does not rest on the lowest layer and does not go on above those
+    layers. Such columns that lie together are dropped when they are a small part of what the
+    mesh covers. What rests on the ground, what is thick, what belongs to something taller and
+    what is much of the mesh is kept.
     """
     band = solid[:, lowest : lowest + GROUND_BAND + 1, :]
     rests, goes_on = band[:, 0, :], band[:, GROUND_BAND, :]
     thickness = band[:, :GROUND_BAND, :].sum(axis=1)
-    scrap = ~rests & ~goes_on & (thickness <= SCRAP_THICKNESS)
+    thin = ~rests & ~goes_on & (thickness > 0) & (thickness <= SCRAP_THICKNESS)
+    patches, count = ndimage.label(thin)
+    sizes = ndimage.sum(thin, patches, range(1, count + 1))
+    small = np.flatnonzero(sizes <= solid.any(axis=1).sum() * SCRAP_SHARE) + 1
+    scrap = np.isin(patches, small)
     result = solid.copy()
     result[:, lowest : lowest + GROUND_BAND, :] &= ~scrap[:, np.newaxis, :]
     return result

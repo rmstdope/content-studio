@@ -189,8 +189,8 @@ def folded_faces(places, middles, apart: float) -> set[int]:
     first = np.full((FOLD_GRID, FOLD_GRID), -1, dtype=np.int64)
     folded = set()
     for face, (a, b, c) in enumerate(small):
-        low = np.clip(np.floor(np.minimum(np.minimum(a, b), c)).astype(int), 0, FOLD_GRID - 1)
-        high = np.clip(np.ceil(np.maximum(np.maximum(a, b), c)).astype(int) + 1, 1, FOLD_GRID)
+        low = np.clip(np.floor(np.min((a, b, c), axis=0)).astype(int), 0, FOLD_GRID - 1)
+        high = np.clip(np.ceil(np.max((a, b, c), axis=0)).astype(int) + 1, 1, FOLD_GRID)
         columns, rows = np.meshgrid(
             np.arange(low[0], high[0]) + 0.5, np.arange(low[1], high[1]) + 0.5
         )
@@ -220,28 +220,29 @@ def folded_in_layout(body: bpy.types.Object, apart: float) -> set[int]:
     return {triangles[index].polygon_index for index in folded_faces(places, middles, apart)}
 
 
-def cut_where_folded(body: bpy.types.Object, apart: float) -> int:
-    """Marks a cut around the faces that are folded onto another part. Returns how many are."""
-    folded = folded_in_layout(body, apart)
+def cut_around(body: bpy.types.Object, folded: set[int]) -> bool:
+    """Marks a cut around the given faces. Returns whether any cut is new."""
     sides: dict[tuple[int, int], list[int]] = {}
     for polygon in body.data.polygons:
         for key in polygon.edge_keys:
             sides.setdefault(key, []).append(polygon.index)
+    new = False
     for edge in body.data.edges:
         faces = [face in folded for face in sides.get(edge.key, [])]
-        if any(faces) and not all(faces):
-            edge.use_seam = True
-    return len(folded)
+        if any(faces) and not all(faces) and not edge.use_seam:
+            edge.use_seam = new = True
+    return new
 
 
 def lay_out_texture(body: bpy.types.Object, height: float) -> int:
-    """Gives the surface a texture layout of its own. Returns how many faces still share texture.
+    """Gives the surface a texture layout of its own. Returns how many faces were still found
+    sharing texture with another part.
 
     The projection decides where the surface is cut into pieces, but it lays a piece flat by
     looking at it from one side. A piece that runs from a hand up the arm and down to the hip is
     then folded onto itself, and the hip gets the hand's colour. Each piece is therefore
-    flattened again by unfolding it along the projection's cuts, and where a piece still lies on
-    another it is cut loose and the layout unfolded once more.
+    flattened again by unfolding it along the projection's cuts, and where a piece is still found
+    lying on another it is cut loose and the layout unfolded once more.
     """
 
     def unfold() -> None:
@@ -256,11 +257,14 @@ def lay_out_texture(body: bpy.types.Object, height: float) -> int:
     bpy.ops.uv.seams_from_islands()
     bpy.ops.object.mode_set(mode="OBJECT")
     unfold()
+    folded = folded_in_layout(body, height * FOLD_APART)
     for _ in range(MOST_UNFOLDINGS):
-        if not cut_where_folded(body, height * FOLD_APART):
-            return 0
+        # With no new cut to make, unfolding again would give the same layout.
+        if not folded or not cut_around(body, folded):
+            break
         unfold()
-    return len(folded_in_layout(body, height * FOLD_APART))
+        folded = folded_in_layout(body, height * FOLD_APART)
+    return len(folded)
 
 
 def bake_colour(source: bpy.types.Object, body: bpy.types.Object, height: float, side: int) -> int:
@@ -332,7 +336,7 @@ def main() -> None:
     size = body.dimensions
     print(
         "NORMALISED triangles %d -> %d, fragments removed %d, open or shared edges %d, "
-        "faces on shared texture %d, size %.2f x %.2f x %.2f"
+        "faces found on shared texture %d, size %.2f x %.2f x %.2f"
         % (
             before,
             len(body.data.loop_triangles),

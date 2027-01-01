@@ -73,10 +73,26 @@ class FoldedFaces(unittest.TestCase):
         self.assertEqual(self.folded(places, middles), [2, 3])
 
     def test_neighbours_that_touch_along_an_edge_are_not_folded(self) -> None:
+        # Far apart on the mesh, so that only their not lying on each other keeps them apart.
         places = square(0.1, 0.1) + square(0.3, 0.1)
-        middles = [(0.0, 0.0, 0.0), (0.0, 0.01, 0.0), (0.02, 0.0, 0.0), (0.02, 0.01, 0.0)]
+        middles = [(0.0, 0.0, 0.0), (0.0, 0.01, 0.0), (0.5, 0.0, 0.0), (0.5, 0.01, 0.0)]
 
         self.assertEqual(self.folded(places, middles), [])
+
+    def test_a_face_counts_whichever_way_round_its_corners_go(self) -> None:
+        turned = [list(reversed(face)) for face in square(0.1, 0.1)]
+        places = square(0.1, 0.1) + turned
+        middles = [(0.0, 0.0, 0.0), (0.0, 0.01, 0.0), (0.5, 0.0, 0.0), (0.5, 0.01, 0.0)]
+
+        self.assertEqual(self.folded(places, middles), [2, 3])
+
+    def test_a_tall_face_is_found_under_a_wide_one(self) -> None:
+        wide = [[(0.1, 0.40), (0.9, 0.40), (0.9, 0.45)]]
+        tall = [[(0.50, 0.1), (0.55, 0.1), (0.55, 0.9)]]
+        elsewhere = [[(0.1, 0.8), (0.2, 0.8), (0.2, 0.9)]]
+        middles = [(0.0, 0.0, 0.0), (0.5, 0.0, 0.0), (1.0, 0.0, 0.0)]
+
+        self.assertEqual(self.folded(wide + tall + elsewhere, middles), [1])
 
     def test_faces_close_together_on_the_mesh_may_share_texture(self) -> None:
         # A sliver folded onto its neighbour has the neighbour's colour anyway.

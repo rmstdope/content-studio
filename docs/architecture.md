@@ -3335,13 +3335,15 @@ a take chosen in the one before.
 - **Mesh.** TRELLIS.2 through its Mac port shapes the mesh, reading the picture through DINOv3
   (gated, under its own licence, which the lock records and Setup checks, as-hbbz.4); colour carries
   the picture's colours over to it; solid closes it, and drops the thin scraps of ground the mesh
-  model draws just above the ground beside a foot (a column of the lowest 6 layers that is at most
-  3 thick, does not rest on the lowest and does not go on above them); Blender cleans it (triangle
+  model draws just above the ground beside a foot (columns of the lowest 6 layers that are at most
+  3 thick, do not rest on the lowest and do not go on above them, where those that lie together
+  cover at most a fifth of what the mesh covers from above, so a low table keeps its top); Blender cleans it (triangle
   budget by kind, colour baked, standing on the ground, the list's height) and renders the four
-  views. The clean step's texture layout gives every part of the surface texture of its own: the
+  views. The clean step's texture layout keeps parts of the surface off each other's texture: the
   pieces the projection cuts are unfolded, and a piece that still lies on another part's texture
   (a hip under a hand, which then took the hand's colour) is cut loose and unfolded again, up to
-  four times; the step's last line counts the faces that still share. A prop takes
+  four times; the step's last line counts the faces still found sharing (the search is coarse, so
+  0 means none found). A prop takes
   about four minutes on the development Mac, nearly all in the mesh step.
 - **A mesh that does not match its picture** is refused by the colour step. That is a result, not a
   failure, and the step says which it is (its own exit code, not its message): a mesh that does not
