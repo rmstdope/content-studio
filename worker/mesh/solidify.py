@@ -25,6 +25,13 @@ PADDING = 6
 # How many of the lowest layers count as the ground when looking for what stands closed on it.
 # The rim a mesh stands on is seldom level to the voxel.
 GROUND_LAYERS = 2
+# A scrap of ground is looked for in this many of the lowest layers, and is at most this thick.
+# At 256 voxels a figure of 1.8 m has layers of 7 mm: the lowest 4 cm, and 2 cm.
+GROUND_BAND = 6
+SCRAP_THICKNESS = 3
+# A scrap is small: seen from above it covers at most this share of what the mesh covers. A low
+# table's top or a blade that lies flat is most of its mesh, and is kept.
+SCRAP_SHARE = 0.2
 
 
 def closed(grid: np.ndarray, width: int) -> np.ndarray:
@@ -53,6 +60,49 @@ def stood_on_the_ground(solid: np.ndarray, lowest: int) -> np.ndarray:
     # under it.
     result[:, lowest:ground, :] |= hollow[:, ground, :][:, np.newaxis, :]
     return result
+
+
+def loose(solid: np.ndarray) -> int:
+    """How much of the solid is not part of its largest piece, in voxels."""
+    pieces, count = ndimage.label(solid)
+    if count < 2:
+        return 0
+    return int(solid.sum() - ndimage.sum(solid, pieces, range(1, count + 1)).max())
+
+
+def without_ground_scraps(solid: np.ndarray, lowest: int) -> np.ndarray:
+    """The solid without the thin fins that float just above the ground.
+
+    The mesh model often draws a scrap of ground beside a foot: a thin sheet a layer or two up,
+    that sticks out past the sole. Seen from above, a column of the lowest layers may be such a
+    scrap when it is thin, does not rest on the lowest layer and does not go on above those
+    layers. Such columns that lie together are dropped when they are a small part of what the
+    mesh covers, and when nothing more than a crumb comes loose with them: a low bar that joins
+    two parts stays. What rests on the ground, what is thick, what belongs to something taller
+    and what is much of the mesh is kept.
+    """
+    band = solid[:, lowest : lowest + GROUND_BAND + 1, :]
+    rests, goes_on = band[:, 0, :], band[:, GROUND_BAND, :]
+    thickness = band[:, :GROUND_BAND, :].sum(axis=1)
+    thin = ~rests & ~goes_on & (thickness > 0) & (thickness <= SCRAP_THICKNESS)
+    patches, count = ndimage.label(thin)
+    sizes = ndimage.sum(thin, patches, range(1, count + 1))
+    small = np.flatnonzero(sizes <= solid.any(axis=1).sum() * SCRAP_SHARE) + 1
+
+    def without(which) -> np.ndarray:
+        result = solid.copy()
+        result[:, lowest : lowest + GROUND_BAND, :] &= ~np.isin(patches, which)[:, np.newaxis, :]
+        return result
+
+    def only_a_crumb_comes_loose(result: np.ndarray) -> bool:
+        return loose(result) - before <= solid.sum() - result.sum()
+
+    # Nearly always nothing of note comes loose, and one look at them all together tells.
+    before = loose(solid)
+    all_gone = without(small)
+    if only_a_crumb_comes_loose(all_gone):
+        return all_gone
+    return without([patch for patch in small if only_a_crumb_comes_loose(without([patch]))])
 
 
 def solidify(source: str, target: str, resolution: int) -> None:
@@ -84,6 +134,7 @@ def solidify(source: str, target: str, resolution: int) -> None:
         raise SystemExit("The inside never filled: the surface has gaps wider than can be closed.")
     # What the erosion took from thin parts with nothing inside them is given back.
     solid |= grid
+    solid = without_ground_scraps(solid, PADDING)
 
     labels, count = ndimage.label(solid)
     if count > 1:

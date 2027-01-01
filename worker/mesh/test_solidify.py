@@ -93,5 +93,130 @@ class Closed(unittest.TestCase):
         self.assertTrue(solidify.closed(shell, 1)[11:29, 11:29, 11:29].all())
 
 
+def boot() -> "np.ndarray":
+    """A block that stands on the ground, taller than the ground band."""
+    grid = empty()
+    grid[10:30, LOWEST : LOWEST + 20, 10:30] = True
+    return grid
+
+
+@unittest.skipIf(solidify is None, "needs numpy, scipy, trimesh and scikit-image")
+class WithoutGroundScraps(unittest.TestCase):
+    def test_a_thin_fin_that_floats_beside_a_foot_is_dropped(self) -> None:
+        with_fin = boot()
+        with_fin[2:10, LOWEST + 1 : LOWEST + 4, 16:24] = True
+
+        self.assertTrue(np.array_equal(solidify.without_ground_scraps(with_fin, LOWEST), boot()))
+
+    def test_what_rests_on_the_ground_is_kept_however_thin(self) -> None:
+        with_plate = boot()
+        with_plate[6:34, LOWEST : LOWEST + 2, 6:34] = True
+
+        kept = solidify.without_ground_scraps(with_plate, LOWEST)
+
+        self.assertTrue(np.array_equal(kept, with_plate))
+
+    def test_what_goes_on_above_the_ground_band_is_kept(self) -> None:
+        with_hem = boot()
+        # A hem that hangs a layer above the ground, under cloth that goes on up.
+        with_hem[2:10, LOWEST + 1 : LOWEST + 30, 16:24] = True
+
+        kept = solidify.without_ground_scraps(with_hem, LOWEST)
+
+        self.assertTrue(np.array_equal(kept, with_hem))
+
+    def test_a_thick_part_that_floats_low_is_kept(self) -> None:
+        with_tail = boot()
+        thick = solidify.SCRAP_THICKNESS + 1
+        with_tail[2:10, LOWEST + 1 : LOWEST + 1 + thick, 16:24] = True
+
+        kept = solidify.without_ground_scraps(with_tail, LOWEST)
+
+        self.assertTrue(np.array_equal(kept, with_tail))
+
+    def test_a_low_table_keeps_its_top(self) -> None:
+        for clearance in (1, 2, 3):
+            with self.subTest(clearance=clearance):
+                low = table(clearance)
+
+                kept = solidify.without_ground_scraps(low, LOWEST)
+
+                self.assertTrue(np.array_equal(kept, low))
+
+    def test_a_blade_that_lies_flat_beside_its_hilt_is_kept(self) -> None:
+        sword = empty()
+        sword[6:10, LOWEST : LOWEST + 4, 18:22] = True
+        sword[10:34, LOWEST + 1 : LOWEST + 3, 19:21] = True
+
+        kept = solidify.without_ground_scraps(sword, LOWEST)
+
+        self.assertTrue(np.array_equal(kept, sword))
+
+    def test_a_fin_is_dropped_whichever_way_it_sticks_out(self) -> None:
+        with_fins = boot()
+        with_fins[16:24, LOWEST + 2 : LOWEST + 4, 30:35] = True
+        with_fins[30:33, LOWEST + 1 : LOWEST + 2, 14:26] = True
+
+        self.assertTrue(np.array_equal(solidify.without_ground_scraps(with_fins, LOWEST), boot()))
+
+    def test_a_low_bar_that_joins_two_parts_is_kept_and_a_fin_beside_them_dropped(self) -> None:
+        joined = empty()
+        joined[8:16, LOWEST : LOWEST + 20, 10:30] = True
+        joined[24:32, LOWEST : LOWEST + 20, 10:30] = True
+        joined[16:24, LOWEST + 1 : LOWEST + 3, 18:22] = True
+        with_fin = joined.copy()
+        with_fin[32:36, LOWEST + 1 : LOWEST + 3, 18:22] = True
+
+        kept = solidify.without_ground_scraps(with_fin, LOWEST)
+
+        self.assertTrue(np.array_equal(kept, joined))
+
+    def test_a_fin_is_dropped_though_a_crumb_of_it_is_left_loose(self) -> None:
+        with_fin = boot()
+        with_fin[2:10, LOWEST + 1 : LOWEST + 4, 16:24] = True
+        # The fin's tip is a little thicker than a scrap, so it stays, cut off from the rest.
+        with_fin[2, LOWEST + 1 : LOWEST + 6, 20] = True
+
+        kept = solidify.without_ground_scraps(with_fin, LOWEST)
+
+        self.assertFalse(kept[3:10, LOWEST : LOWEST + 6, 16:24].any())
+        self.assertTrue(kept[10:30, LOWEST : LOWEST + 20, 10:30].all())
+
+    def test_a_thin_part_above_the_ground_band_is_kept(self) -> None:
+        with_brim = boot()
+        with_brim[6:34, LOWEST + 12 : LOWEST + 14, 6:34] = True
+
+        kept = solidify.without_ground_scraps(with_brim, LOWEST)
+
+        self.assertTrue(np.array_equal(kept, with_brim))
+
+
+@unittest.skipIf(solidify is None, "needs numpy, scipy, trimesh and scikit-image")
+class Solidify(unittest.TestCase):
+    def test_the_solid_of_a_mesh_with_a_fin_beside_it_has_no_fin(self) -> None:
+        import pathlib
+        import tempfile
+
+        import trimesh
+
+        # A block two high that stands on the ground, and a thin plate just above the ground
+        # that sticks out of its side.
+        block = trimesh.creation.box(extents=(1.0, 2.0, 1.0))
+        block.apply_translation((0.0, 1.0, 0.0))
+        fin = trimesh.creation.box(extents=(0.3, 0.06, 0.4))
+        fin.apply_translation((0.6, 0.08, 0.0))
+        with tempfile.TemporaryDirectory(prefix="content-studio-test-") as folder:
+            source = str(pathlib.Path(folder) / "mesh.glb")
+            target = str(pathlib.Path(folder) / "solid.ply")
+            trimesh.util.concatenate([block, fin]).export(source)
+
+            solidify.solidify(source, target, 64)
+
+            solid = trimesh.load(target)
+        pitch = 2.0 / 64
+        self.assertLess(solid.vertices[:, 0].max(), 0.5 + 2 * pitch)
+        self.assertGreater(solid.vertices[:, 1].max(), 2.0 - 2 * pitch)
+
+
 if __name__ == "__main__":
     unittest.main()
