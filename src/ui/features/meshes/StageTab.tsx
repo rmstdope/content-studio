@@ -29,8 +29,10 @@ import {
   MakingBand,
   MeshFullScreen,
   MeshViews,
+  RedrawLine,
   chosenPictureUrl,
   takeUrl,
+  viewsUrl,
   type FullScreenAt,
 } from './MeshPieces'
 import { TurnScreen } from './turn/TurnScreen'
@@ -195,6 +197,13 @@ export function StageTab({
   useEffect(() => {
     if (unseen !== null) marking.mutate({ do: 'seen', stage, n: unseen })
   }, [unseen, stage])
+
+  // While views are drawn again, the one looked at goes first.
+  const sorting = useMeshAction(id)
+  const drawNext = stage === 'mesh' && view.redraw?.drawing && current?.take?.old ? current.n : null
+  useEffect(() => {
+    if (drawNext !== null) sorting.mutate({ do: 'redraw', first: [drawNext], retry: false })
+  }, [drawNext])
 
   useEffect(() => {
     if (!focus) return
@@ -568,6 +577,9 @@ export function StageTab({
     return line && <span className="muted mesh-facts">{line}</span>
   }
 
+  /** A mesh take's sheet is still the one of the light of before. */
+  const isOld = (n: number) => made.takes.find((take) => take.n === n)?.old
+
   const takeBody = (item: Item) => {
     if (item.failed) {
       return (
@@ -597,7 +609,12 @@ export function StageTab({
             picture.
           </p>
         )}
-        <MeshViews id={id} n={item.n} onFull={(at) => setFull({ n: item.n, view: at })} />
+        <MeshViews
+          id={id}
+          n={item.n}
+          old={item.take?.old}
+          onFull={(at) => setFull({ n: item.n, view: at })}
+        />
         {facts(item.n)}
       </>
     )
@@ -692,7 +709,12 @@ export function StageTab({
         )}
         {mesh.here ? (
           <>
-            <MeshViews id={id} n={chosenN} onFull={(at) => setFull({ n: chosenN, view: at })} />
+            <MeshViews
+              id={id}
+              n={chosenN}
+              old={isOld(chosenN)}
+              onFull={(at) => setFull({ n: chosenN, view: at })}
+            />
             {facts(chosenN)}
           </>
         ) : (
@@ -774,9 +796,13 @@ export function StageTab({
               ) : stage === 'picture' ? (
                 <img src={takeUrl(id, 'picture', item.n)} alt="" />
               ) : (
+                // The Three-quarter view, the last of the sheet.
                 <span
                   className="mesh-view"
-                  style={{ backgroundImage: `url("${takeUrl(id, 'mesh', item.n)}")` }}
+                  style={{
+                    backgroundImage: `url("${viewsUrl(id, item.n, item.take?.old)}")`,
+                    backgroundPosition: '100% 0',
+                  }}
                 />
               )}
               <span>Take {item.n}</span>
@@ -961,6 +987,16 @@ export function StageTab({
         </p>
       )}
       <ActionFailedLine of={[action]} />
+      {stage === 'mesh' && (
+        <RedrawLine
+          redraw={view.redraw}
+          onRetry={() => {
+            ask({ do: 'redraw', first: [], retry: true })
+            const looked = current?.n ?? rowN ?? behindN ?? numbers.at(-1)
+            if (looked !== undefined) setFocus({ on: 'take', n: looked })
+          }}
+        />
+      )}
       {stage === 'picture' && view.wordsProblems && (
         <Problems title="The words could not be read" problems={view.wordsProblems} />
       )}
@@ -1172,6 +1208,7 @@ export function StageTab({
           from={full}
           inGame={inGameN !== null && !fileGone(inGameN) ? inGameN : null}
           refused={made.takes.filter((t) => t.refused !== undefined).map((t) => t.n)}
+          old={made.takes.filter((t) => t.old).map((t) => t.n)}
           onClose={closeFull}
         />
       )}

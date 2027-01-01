@@ -175,6 +175,16 @@ export function waitingLine(ns: number[]): string {
   return `${which} · Waiting for another take to finish`
 }
 
+/** Said above the takes while their views are drawn again in the light of now. */
+export const REDRAWING = 'Drawing the views of these takes again, in the light of the game…'
+
+/** Said of the takes whose views could not be drawn again. */
+export function notRedrawnLine(ns: number[]): string {
+  const [last, ...rest] = [...ns].reverse()
+  const which = rest.length ? `takes ${rest.reverse().join(', ')} and ${last}` : `take ${last}`
+  return `The views of ${which} could not be drawn again, so they are darker than in the game.`
+}
+
 /** The words a take was made from, when they are not the words now. */
 export const madeFromLine = (words: string) => `Made from "${words}"`
 

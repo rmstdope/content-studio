@@ -3267,13 +3267,33 @@ Full screen on the Mesh tab draws the take's GLB with WebGL2: the clean mesh, or
 the uncoloured one, the same choice its sheet of views makes. Nothing is written.
 
 - The page draws as the sheet was rendered, so the 3D picture takes the still's place without a
-  jump: an orthographic camera framed as `blender/render_views.py` frames it, level at its four
-  azimuths (`core/meshTurn.ts`), Workbench's studio light and Blender's view transform. The last
-  two are measured by `blender/turn_light.py` into `light.png` and `view.png`, kept beside the
-  page's code; run it again if `blender/sheet.py` renders differently. No 3D library is used.
+  jump: an orthographic camera framed as `blender/render_views.py` frames it, at its four views
+  (`core/meshTurn.ts`), and the same light (below). No 3D library is used.
 - `core/glb.ts` reads what Blender and the mesh maker write: triangles with normals, one picture.
 - A mesh got ready is kept while the page is open; a take's number is never used again. A file that
   cannot be read, or a browser with no WebGL2, leaves the still views and says why.
+
+**The light and the views of a mesh** (as-oawe; screens `docs/ui/as-oawe-*.html`). One daylight
+for every game, nothing of it read from the game: a sun 55° up and 30° left of where the mesh is
+looked at from, which comes round with it (and, seen from below, tilts down with the camera, so the
+side facing the person is always lit), over an even fill of sRGB grey 0.62 at 0.6. A surface shows
+`colour × (fill + max(0, n·sun)) + 0.01`, linear, stored as sRGB: no highlight and no tone
+mapping. The numbers are `LIGHT` in `core/meshTurn.ts`, used by the page's shader, and the
+constants of `blender/sheet.py`, which makes every material an emission of that formula and renders
+with Eevee; a test holds the two together. The agreed drawing's pictures, made in Godot, are within
+a few levels of it. The views are Front, Left and Back, level, and Three-quarter, 35° round and 45°
+above; the row of takes shows the last. A mesh with no material is grey 0.8.
+
+- **Sheets drawn in an older light** are told by their names (`OLD_SHEETS` in `meshJob.ts`):
+  the number in a sheet's name goes up when it is drawn another way. They are shown until the new
+  one is there. The page asks for them to be drawn again when a mesh is opened
+  (`POST /api/meshes/:id/redraw`), and for the take looked at to go first.
+- `services/meshRedraw.ts` draws one take at a time (its views, and a humanoid's poses), apart from
+  the takes being made and without the GPU's queue, with Blender run on the same scripts
+  (`MeshJobs.draw`). A sheet is drawn in `content-studio/cache/mesh-redraw/` and moved into the
+  take's folder whole, so a take dropped meanwhile gets nothing. Nothing else of a take changes.
+- What could not be drawn is kept in memory, named on the page with Try again, and tried again
+  when the mesh is next opened. The page asks for the mesh each second while drawing.
 
 **Meshes through the MCP** (as-hbbz.7; §9). `MESH_ACTIONS` (`src/server/mcpActionsMeshes.ts`) is one
 entry per change route of the Meshes pages, Refresh from the game included. An agent reads the list

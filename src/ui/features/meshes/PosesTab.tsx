@@ -13,13 +13,14 @@ import { meshNotice } from '../../meshesText'
 import { off } from '../../off'
 import { routeHref } from '../../route'
 import { Choices } from './MeshSettingsFields'
-import { MeshView, takeUrl } from './MeshPieces'
+import { MeshView, RedrawLine, viewsUrl } from './MeshPieces'
 
 const SIDES = ['Front', 'Back'] as const
 type Side = (typeof SIDES)[number]
 
-/** Where the sheet of a take's poses is read from. */
-const sheetUrl = (id: string, n: number) => `/api/meshes/${encodeURIComponent(id)}/poses/${n}`
+/** Where the sheet of a take's poses is read from; see `viewsUrl` for the number. */
+const sheetUrl = (id: string, n: number, old?: boolean) =>
+  `/api/meshes/${encodeURIComponent(id)}/poses/${n}${old ? '' : '?light=2'}`
 
 /** One pose of one side, cut from the sheet: the poses side by side, front above and back below. */
 function Pose({ sheet, pose, side, n }: { sheet: string; pose: number; side: Side; n: number }) {
@@ -86,6 +87,7 @@ export function PosesTab({
   const root = useRef<HTMLDivElement>(null)
   const action = useMeshAction(id)
 
+  const oldOf = (of: number) => view.mesh.takes.find((t) => t.n === of)
   const stateOf = (take: number): PosesState => view.poses?.[take] ?? { state: 'none' }
   const newState = stateOf(n)
   const news = useNews(n, newState)
@@ -349,7 +351,12 @@ export function PosesTab({
                 data-pose={pose}
                 onClick={() => setFull(pose)}
               >
-                <Pose sheet={sheetUrl(id, take)} pose={pose} side={side} n={take} />
+                <Pose
+                  sheet={sheetUrl(id, take, oldOf(take)?.oldPoses)}
+                  pose={pose}
+                  side={side}
+                  n={take}
+                />
                 <span className="muted">{name}</span>
               </button>
             ))}
@@ -417,6 +424,14 @@ export function PosesTab({
         </div>
       )}
       <ActionFailedLine of={[action]} />
+      <RedrawLine
+        redraw={view.redraw}
+        onRetry={() => {
+          ask({ do: 'redraw', first: [], retry: true })
+          // There is no row of takes here, so the page itself has the focus.
+          root.current?.focus()
+        }}
+      />
       <div className="mesh-cols">
         <div className="mesh-main">
           {asking && taken !== undefined && (
@@ -453,7 +468,7 @@ export function PosesTab({
         </div>
         <aside className="panel mesh-side">
           <h2 className="section-title">Made from</h2>
-          {here && <MeshView sheet={takeUrl(id, 'mesh', take)} view={0} label="" />}
+          {here && <MeshView sheet={viewsUrl(id, take, oldOf(take)?.old)} view={0} label="" />}
           <span className="muted">Mesh take {take}</span>
           {made && (
             <>
@@ -480,7 +495,7 @@ export function PosesTab({
       </div>
       {full !== null && (
         <PosesFullScreen
-          sheet={sheetUrl(id, take)}
+          sheet={sheetUrl(id, take, oldOf(take)?.oldPoses)}
           n={take}
           from={full}
           side={side}

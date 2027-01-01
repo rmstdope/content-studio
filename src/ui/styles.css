@@ -9382,6 +9382,14 @@ button.cue-chip[aria-expanded='true'] {
   color: var(--danger-ink);
 }
 
+/* Try again beside the words, and under them when there is no room. */
+.mesh-redraw {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
 .mesh-full {
   position: fixed;
   inset: 0;

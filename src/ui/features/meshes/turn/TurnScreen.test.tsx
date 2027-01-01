@@ -57,6 +57,7 @@ async function open({
   inGame = 1 as number | null,
   refused = [2],
   supported = true,
+  old = [] as number[],
 } = {}) {
   const fake = fakeKit({ supported })
   const closed: number[] = []
@@ -82,6 +83,7 @@ async function open({
             from,
             inGame,
             refused,
+            old,
             onClose: (n: number) => void closed.push(n),
           }),
         ),
@@ -335,5 +337,15 @@ describe('a mesh take full screen', () => {
     expect(document.activeElement).toBe(view.button('Three-quarter'))
     await view.key('Tab')
     expect(document.activeElement).toBe(view.button('Close'))
+  })
+})
+
+describe('a take drawn in the light of before', () => {
+  it('has its old still view until the mesh is ready to turn', async () => {
+    const view = await open({ old: [3] })
+    const still = () => view.dialog().querySelector<HTMLElement>('.mesh-view')!
+    expect(still().style.backgroundImage).toBe('url("/api/meshes/oak-chest/takes/mesh/3")')
+    await view.key('ArrowLeft')
+    expect(still().style.backgroundImage).toBe('url("/api/meshes/oak-chest/takes/mesh/2?light=2")')
   })
 })

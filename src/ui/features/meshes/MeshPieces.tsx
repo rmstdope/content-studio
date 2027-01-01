@@ -1,12 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import { MESH_VIEWS, type MakingStage, type MeshTakeStage } from '../../../core/meshTakes'
+import {
+  MESH_VIEWS,
+  type MakingStage,
+  type MeshPageView,
+  type MeshTakeStage,
+} from '../../../core/meshTakes'
 import { Overlay } from '../../components/Overlay'
 import { off } from '../../off'
-import { makingFrom, timeLeftLine, waitingLine } from '../../meshesText'
+import { REDRAWING, makingFrom, notRedrawnLine, timeLeftLine, waitingLine } from '../../meshesText'
 
 /** Where a take's picture, or its sheet of views, is read from. */
 export const takeUrl = (id: string, stage: MeshTakeStage, n: number) =>
   `/api/meshes/${encodeURIComponent(id)}/takes/${stage}/${n}`
+
+/**
+ * Where a mesh take's sheet of views is read from. The number tells a sheet of the light of now
+ * from the one it replaces, so the browser reads it anew.
+ */
+export const viewsUrl = (id: string, n: number, old?: boolean) =>
+  `${takeUrl(id, 'mesh', n)}${old ? '' : '?light=2'}`
 
 /** Where the chosen picture is read from, which is there also when its take is not. */
 export const chosenPictureUrl = (id: string, n: number) =>
@@ -48,10 +60,13 @@ const TurnMark = () => (
 export function MeshViews({
   id,
   n,
+  old,
   onFull,
 }: {
   id: string
   n: number
+  /** The sheet is still the one of the light of before. */
+  old?: boolean
   onFull: (view: number) => void
 }) {
   return (
@@ -64,15 +79,38 @@ export function MeshViews({
           aria-label={`${name} view of take ${n}, press to turn it`}
           onClick={() => onFull(view)}
         >
-          <MeshView
-            sheet={takeUrl(id, 'mesh', n)}
-            view={view}
-            label={`${name} view of take ${n}`}
-          />
+          <MeshView sheet={viewsUrl(id, n, old)} view={view} label={`${name} view of take ${n}`} />
           <TurnMark />
           <span className="muted">{name}</span>
         </button>
       ))}
+    </div>
+  )
+}
+
+/**
+ * What is said above the takes while views are drawn again in the light of now, and of those that
+ * could not be.
+ */
+export function RedrawLine({
+  redraw,
+  onRetry,
+}: {
+  redraw: MeshPageView['redraw']
+  onRetry: () => void
+}) {
+  const failed = redraw?.failed ?? []
+  return (
+    <div role="status">
+      {redraw?.drawing && <p className="mesh-notice mesh-redraw">{REDRAWING}</p>}
+      {failed.length > 0 && (
+        <div className="mesh-notice mesh-notice-warn mesh-redraw">
+          <span>{notRedrawnLine(failed)}</span>
+          <button className="btn" type="button" onClick={onRetry}>
+            Try again
+          </button>
+        </div>
+      )}
     </div>
   )
 }
