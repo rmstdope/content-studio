@@ -78,7 +78,10 @@ describe('the words', () => {
 
   it('frames the game’s words by kind', () => {
     expect(meshPrompt('A guard.', 'humanoid')).toStartWith('A guard. The whole body')
-    expect(meshPrompt('A guard.', 'humanoid')).toContain('A-pose')
+    // An "A-pose" alone was drawn with the arms hanging, and no skeleton fits such a mesh.
+    expect(meshPrompt('A guard.', 'humanoid')).toContain(
+      'both arms stretched down and out to the sides, away from the body',
+    )
   })
 })
 

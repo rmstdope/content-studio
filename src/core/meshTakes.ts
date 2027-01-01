@@ -263,8 +263,9 @@ export const CancelMeshTakesBody = z
 const FRAMING: Record<MeshEntry['kind'], string> = {
   prop: 'The whole object, seen from the front, alone on a plain white background.',
   creature: 'The whole creature, seen from the front, alone on a plain white background.',
+  // The picture model draws the arms hanging when asked for an "A-pose", so it is told where they are.
   humanoid:
-    'The whole body from head to feet, seen from the front, standing in an A-pose with empty hands, alone on a plain white background.',
+    'The whole body from head to feet, seen from the front, standing with both arms stretched down and out to the sides, away from the body, with empty hands, alone on a plain white background.',
 }
 
 /** The prompt sent for a picture take. */
