@@ -44,8 +44,8 @@ if (at === step && how === 'hang') {
 }
 const files = {
   concept: ['concept.png'], cutout: ['cutout.png'], mesh: ['mesh.glb'], colour: ['coloured.glb'],
-  solid: ['solid.ply'], clean: ['clean.glb'], views: ['sheet_mesh.png', 'sheet_clean.png'],
-  'uncoloured-views': ['sheet_mesh.png'], rig: ['rigged.glb'], poses: ['sheet_poses_2.png'],
+  solid: ['solid.ply'], clean: ['clean.glb'], views: ['sheet_mesh_2.png', 'sheet_clean_2.png'],
+  'uncoloured-views': ['sheet_mesh_2.png'], rig: ['rigged.glb'], poses: ['sheet_poses_3.png'],
 }
 for (const file of files[step]) writeFileSync(folder + '/work/' + file, step)
 `
@@ -172,7 +172,7 @@ describe('a mesh job', () => {
       status: 'done',
       files: {
         rigged: join(folder, 'work/rigged.glb'),
-        poseViews: join(folder, 'work/sheet_poses_2.png'),
+        poseViews: join(folder, 'work/sheet_poses_3.png'),
       },
     })
     expect(readFileSync(join(folder, 'work/clean.glb'), 'utf8')).toBe('the chosen mesh')
@@ -225,7 +225,7 @@ describe('a mesh job', () => {
       reason: 'The mesh does not line up with its picture.',
       files: {
         mesh: join(folder, 'work/mesh.glb'),
-        meshViews: join(folder, 'work/sheet_mesh.png'),
+        meshViews: join(folder, 'work/sheet_mesh_2.png'),
       },
     })
     expect(done).toEqual(['mesh'])
@@ -438,6 +438,47 @@ describe('a picture made from another', () => {
       status: 'failed',
       step: 'concept',
       reason: 'It ran out of memory.',
+    })
+  })
+})
+
+describe('drawing a mesh again', () => {
+  /** A stand-in for Blender: writes what it was given to the target, or fails as the source says. */
+  const DRAW = `
+import { readFileSync, writeFileSync } from 'node:fs'
+const args = process.argv.slice(2)
+const [source, target] = args.slice(args.indexOf('--') + 1)
+if (readFileSync(source, 'utf8') === 'broken') {
+  console.error('noise\\nNo mesh in it.')
+  process.exit(1)
+}
+writeFileSync(target, args[args.indexOf('--python') + 1])
+`
+
+  const drawing = () => {
+    const script = join(tempDir(), 'draw.ts')
+    writeFileSync(script, DRAW)
+    const folder = tempDir()
+    const source = join(folder, 'mesh.glb')
+    writeFileSync(source, 'a mesh')
+    const jobs = createMeshJobs({ blender: [process.execPath, script] })
+    return { jobs, source, target: join(folder, 'sheet.png') }
+  }
+
+  it('runs the script of the views or of the poses', async () => {
+    const { jobs, source, target } = drawing()
+    expect(await jobs.draw('views', source, target)).toEqual({ ok: true })
+    expect(readFileSync(target, 'utf8')).toEndWith('render_views.py')
+    await jobs.draw('poses', source, target)
+    expect(readFileSync(target, 'utf8')).toEndWith('pose_views.py')
+  })
+
+  it('says why it could not', async () => {
+    const { jobs, source, target } = drawing()
+    writeFileSync(source, 'broken')
+    expect(await jobs.draw('views', source, target)).toEqual({
+      ok: false,
+      reason: 'No mesh in it.',
     })
   })
 })

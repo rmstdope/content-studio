@@ -9,17 +9,17 @@ python3 worker/mesh/make_mesh.py --id chest --text "A wooden chest." --seed 31 \
     --kind prop --height 0.7 --folder /some/folder/chest
 ```
 
-| Step    | Program                   | Needs                                        | Leaves in `work/`                   |
-| ------- | ------------------------- | -------------------------------------------- | ----------------------------------- |
-| concept | mflux (FLUX.2 klein 4B)   | `mflux-generate-flux2` on the path           | `concept.png`                       |
-| cutout  | `cut_out.py`              | uv                                           | `cutout.png`                        |
-| mesh    | `trellis_generate.py`     | the TRELLIS.2 Mac port, and access to DINOv3 | `mesh.glb`                          |
-| colour  | `colour_from_picture.py`  | uv                                           | `coloured.glb`                      |
-| solid   | `solidify.py`             | uv                                           | `solid.ply`                         |
-| clean   | `blender/normalise.py`    | `blender` on the path                        | `clean.glb`                         |
-| views   | `blender/render_views.py` | `blender`                                    | `sheet_mesh.png`, `sheet_clean.png` |
-| rig     | `blender/rig_humanoid.py` | `blender` (humanoids only)                   | `rigged.glb`                        |
-| poses   | `blender/pose_views.py`   | `blender` (humanoids only)                   | `sheet_poses_2.png`                 |
+| Step    | Program                   | Needs                                        | Leaves in `work/`                       |
+| ------- | ------------------------- | -------------------------------------------- | --------------------------------------- |
+| concept | mflux (FLUX.2 klein 4B)   | `mflux-generate-flux2` on the path           | `concept.png`                           |
+| cutout  | `cut_out.py`              | uv                                           | `cutout.png`                            |
+| mesh    | `trellis_generate.py`     | the TRELLIS.2 Mac port, and access to DINOv3 | `mesh.glb`                              |
+| colour  | `colour_from_picture.py`  | uv                                           | `coloured.glb`                          |
+| solid   | `solidify.py`             | uv                                           | `solid.ply`                             |
+| clean   | `blender/normalise.py`    | `blender` on the path                        | `clean.glb`                             |
+| views   | `blender/render_views.py` | `blender`                                    | `sheet_mesh_2.png`, `sheet_clean_2.png` |
+| rig     | `blender/rig_humanoid.py` | `blender` (humanoids only)                   | `rigged.glb`                            |
+| poses   | `blender/pose_views.py`   | `blender` (humanoids only)                   | `sheet_poses_3.png`                     |
 
 The port is looked for in `$TRELLIS_MAC`, then beside this repository as `trellis-mac`. It loads a
 background remover licensed for non-commercial use only; `trellis_generate.py` keeps it from being
@@ -42,7 +42,7 @@ from `work/`: no record is kept, no folder is refused and nothing is copied out.
 0, with 3 when the colour step refuses the mesh or `rig` cannot find an arm or a foot, or with 1
 when it failed, and the last line of its errors says why (a Blender that was ended before it was
 done is said to have closed, since it gives no reason of its own). `--only uncoloured-views` renders
-`work/mesh.glb` into `work/sheet_mesh.png`, for a refused mesh.
+`work/mesh.glb` into `work/sheet_mesh_2.png`, for a refused mesh.
 
 Tests: `bun test test/meshPipeline.test.ts` (part of `bun run check`; needs uv). One prop with the
 real models: `CONTENT_STUDIO_LIVE_MESH=1 bun test src/services/meshJobLive.test.ts`.

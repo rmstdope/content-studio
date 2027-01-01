@@ -50,11 +50,19 @@ export const STEP_FILES: Record<MeshStep, MeshFiles> = {
   colour: { coloured: 'work/coloured.glb' },
   solid: { solid: 'work/solid.ply' },
   clean: { clean: 'work/clean.glb' },
-  views: { meshViews: 'work/sheet_mesh.png', views: 'work/sheet_clean.png' },
+  // The number of a sheet goes up when it is drawn another way; `OLD_SHEETS` are drawn again.
+  views: { meshViews: 'work/sheet_mesh_2.png', views: 'work/sheet_clean_2.png' },
   rig: { rigged: 'work/rigged.glb' },
   // The number goes up when the poses are struck another way, so that older pictures are not shown.
-  poses: { poseViews: 'work/sheet_poses_2.png' },
+  poses: { poseViews: 'work/sheet_poses_3.png' },
 }
+
+/** The sheets as they were drawn before the daylight of §8.15: shown until drawn again. */
+export const OLD_SHEETS = {
+  meshViews: 'work/sheet_mesh.png',
+  views: 'work/sheet_clean.png',
+  poseViews: 'work/sheet_poses_2.png',
+} as const satisfies MeshFiles
 
 /** The steps that run a model, which wait their turn on the GPU queue. */
 const GPU_STEPS: ReadonlySet<MeshStep> = new Set<MeshStep>(['concept', 'mesh'])
@@ -117,6 +125,18 @@ export type MeshResult =
   | { status: 'failed'; step: MeshStep; reason: string; files: MeshFiles }
   | { status: 'cancelled' }
 
+/** A sheet drawn again of a mesh that is made: its views, or a humanoid's poses. */
+export type MeshDrawing = 'views' | 'poses'
+
+/** Whether a sheet was drawn, and if not why. */
+export type MeshDrawn = { ok: true } | { ok: false; reason: string }
+
+const BLENDER_SCRIPTS = join(WORKERS_DIR, '../blender')
+const DRAWING_SCRIPTS: Record<MeshDrawing, string> = {
+  views: 'render_views.py',
+  poses: 'pose_views.py',
+}
+
 /** Makes the stages of meshes. Behind an interface, so tests use a fake. */
 export interface MeshJobs {
   /** Its steps run no program, so how long they take says nothing about this computer. */
@@ -130,6 +150,16 @@ export interface MeshJobs {
     request: MeshRequest,
     options?: { signal?: AbortSignal; onProgress?: (progress: MeshProgress) => void },
   ): Promise<MeshResult>
+  /**
+   * Draws the sheet of the mesh in `source` into `target`, now: it waits for no job. Aborting
+   * `signal` ends it.
+   */
+  draw(
+    drawing: MeshDrawing,
+    source: string,
+    target: string,
+    signal?: AbortSignal,
+  ): Promise<MeshDrawn>
 }
 
 /** One run of one step; `uncoloured-views` renders what there is of a refused mesh. */
@@ -180,38 +210,57 @@ export function pythonStepRunner({
           strength: request.start.strength,
         }),
     }
-    const { proc, forget } = stopWithStudio(() =>
-      Bun.spawn([...command, ...Object.entries(given).map(([k, v]) => `--${k}=${v}`)], {
-        cwd: WORKERS_DIR,
-        env: { ...process.env, ...env() },
-        stdin: 'ignore',
-        // What a step says is in its errors: the program ends them with why it stopped.
-        stdout: 'ignore',
-        stderr: 'pipe',
-        detached: true,
-      }),
-    )
-    let tooLong = false
-    const stop = () => killGroup(proc.pid)
-    const limit = setTimeout(() => {
-      tooLong = true
-      stop()
-    }, timeoutMs)
-    signal?.addEventListener('abort', stop, { once: true })
-    if (signal?.aborted) stop()
-    try {
-      const [status, said] = await Promise.all([proc.exited, new Response(proc.stderr).text()])
-      if (tooLong) {
-        return { status: 1, said: `It took longer than ${timeoutMs / 1000} s; it was stopped.` }
-      }
-      // The program says why on its last line; anything before it is noise.
-      const why = said.trim().split('\n').at(-1)
-      return { status, said: why || `It stopped with status ${status}.` }
-    } finally {
-      clearTimeout(limit)
-      signal?.removeEventListener('abort', stop)
-      forget()
+    return runProgram([...command, ...Object.entries(given).map(([k, v]) => `--${k}=${v}`)], {
+      timeoutMs,
+      env: env(),
+      signal,
+    })
+  }
+}
+
+/**
+ * Runs a program in a process group of its own to its end, giving its status and the last line of
+ * its errors; `signal` and `timeoutMs` kill the group, what it started included.
+ */
+async function runProgram(
+  command: string[],
+  {
+    timeoutMs,
+    env = {},
+    signal,
+  }: { timeoutMs: number; env?: Record<string, string>; signal?: AbortSignal },
+): Promise<{ status: number; said: string }> {
+  const { proc, forget } = stopWithStudio(() =>
+    Bun.spawn(command, {
+      cwd: WORKERS_DIR,
+      env: { ...process.env, ...env },
+      stdin: 'ignore',
+      // What a program says is in its errors: it ends them with why it stopped.
+      stdout: 'ignore',
+      stderr: 'pipe',
+      detached: true,
+    }),
+  )
+  let tooLong = false
+  const stop = () => killGroup(proc.pid)
+  const limit = setTimeout(() => {
+    tooLong = true
+    stop()
+  }, timeoutMs)
+  signal?.addEventListener('abort', stop, { once: true })
+  if (signal?.aborted) stop()
+  try {
+    const [status, said] = await Promise.all([proc.exited, new Response(proc.stderr).text()])
+    if (tooLong) {
+      return { status: 1, said: `It took longer than ${timeoutMs / 1000} s; it was stopped.` }
     }
+    // The program says why on its last line; anything before it is noise.
+    const why = said.trim().split('\n').at(-1)
+    return { status, said: why || `It stopped with status ${status}.` }
+  } finally {
+    clearTimeout(limit)
+    signal?.removeEventListener('abort', stop)
+    forget()
   }
 }
 
@@ -275,12 +324,25 @@ export function createMeshJobs({
   runStep = pythonStepRunner(),
   queue = gpuQueue(),
   free = freeGpu,
+  blender = ['blender'],
 }: {
   runStep?: MeshStepRunner
+  /** What runs the drawing scripts (tests put their own in Blender's place). */
+  blender?: string[]
   queue?: Serial
   free?: () => void | Promise<void>
 } = {}): MeshJobs {
   return {
+    async draw(drawing, source, target, signal) {
+      const script = join(BLENDER_SCRIPTS, DRAWING_SCRIPTS[drawing])
+      const command = [...blender, '--background', '--python-exit-code', '1', '--python', script]
+      const ran = await runProgram([...command, '--', source, target], {
+        timeoutMs: 5 * 60_000,
+        signal,
+      })
+      return ran.status === 0 ? { ok: true } : { ok: false, reason: ran.said }
+    },
+
     async run(request, { signal, onProgress } = {}) {
       const all = STAGE_STEPS[request.stage]
       const start = request.from === undefined ? 0 : all.indexOf(request.from)

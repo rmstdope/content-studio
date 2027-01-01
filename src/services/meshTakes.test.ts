@@ -43,6 +43,7 @@ async function settled(takes: MeshTakes, file: string, id = 'oak-chest'): Promis
 
 /** Seeds that count up, so no two takes draw the same stand-in picture, as two random ones may. */
 let seeds = 0
+const { draw } = createFakeMeshJobs()
 const service = (jobs: MeshJobs = createFakeMeshJobs(), ready = true) =>
   createMeshTakes({
     jobs,
@@ -99,6 +100,7 @@ describe('making takes', () => {
     const { file, root } = repo()
     // A job that never ends by itself: only a cancel ends it.
     const held: MeshJobs = {
+      draw,
       run: (request, options) =>
         new Promise((resolve) => {
           if (request.folder.endsWith('picture-1')) {
@@ -138,6 +140,7 @@ describe('making takes', () => {
     const steps: string[] = []
     let fail = true
     const jobs: MeshJobs = {
+      draw,
       run: (request, options) => {
         steps.push(request.from ?? 'start')
         const real = createFakeMeshJobs(fail && request.stage === 'mesh' ? { failAt: 'clean' } : {})
@@ -184,7 +187,7 @@ describe('making takes', () => {
     await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
     const view = await settled(takes, file)
     expect(view.mesh.takes).toMatchObject([{ n: 1, seen: false, refused: 'It does not line up.' }])
-    expect(await takes.takeFile(file, 'oak-chest', 'mesh', 1)).toEndWith('sheet_mesh.png')
+    expect(await takes.takeFile(file, 'oak-chest', 'mesh', 1)).toEndWith('sheet_mesh_2.png')
     const chosen = await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
     expect(chosen?.ok).toBe(false)
   })
@@ -527,6 +530,7 @@ describe('when something goes wrong', () => {
     const { file } = repo()
     let asked = 0
     const held: MeshJobs = {
+      draw,
       run: (_request, options) =>
         new Promise((resolve) => {
           options?.signal?.addEventListener('abort', () => resolve({ status: 'cancelled' }))
@@ -620,6 +624,7 @@ describe('takes made from a take', () => {
     const fake = createFakeMeshJobs()
     const takes = service({
       standIn: true,
+      draw,
       run: (request, options) => {
         seen.push(request)
         return fake.run(request, options)
@@ -862,6 +867,7 @@ function recorded(jobs: MeshJobs = createFakeMeshJobs()) {
     requests,
     jobs: {
       standIn: true,
+      draw,
       run: (request, options) => {
         requests.push(request)
         return jobs.run(request, options)
@@ -1062,6 +1068,7 @@ describe('adjusting a take', () => {
   it('shows the parts it has already, and Try again keeps its number and settings', async () => {
     let fail = false
     const { file, takes, requests } = await withMesh({
+      draw,
       run: (request, options) =>
         createFakeMeshJobs(fail ? { failAt: 'clean' } : {}).run(request, options),
     })
@@ -1108,6 +1115,7 @@ describe('a humanoid’s poses', () => {
   function posing(fail: { at?: 'rig' | 'poses' }) {
     const asked: (string | undefined)[] = []
     const jobs: MeshJobs = {
+      draw,
       run: (request, options) => {
         if (request.stage === 'poses') asked.push(request.from)
         const real = createFakeMeshJobs(fail.at ? { failAt: fail.at } : {})
@@ -1120,7 +1128,7 @@ describe('a humanoid’s poses', () => {
   it('come by themselves when its mesh is chosen, and put nothing in the game', async () => {
     const { root, file, takes } = await chosenGuard()
     expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_2.png')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_3.png')
     expect(existsSync(join(root, GAME))).toBe(false)
   })
 
@@ -1206,6 +1214,7 @@ describe('a humanoid’s poses', () => {
   it('show their parts while being made, and Cancel leaves none', async () => {
     const real = createFakeMeshJobs()
     const held: MeshJobs = {
+      draw,
       run: (request, options) => {
         if (request.stage !== 'poses') return real.run(request, options)
         options?.onProgress?.({ step: 'rig', state: 'started' })
