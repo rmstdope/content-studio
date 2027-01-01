@@ -82,6 +82,10 @@ describe('the words', () => {
     expect(meshPrompt('A guard.', 'humanoid')).toContain(
       'both arms stretched down and out to the sides, away from the body',
     )
+    // With the arms held out the head was drawn blank, as a mannequin's, unless a face is asked for.
+    expect(meshPrompt('A guard.', 'humanoid')).toContain('a face with eyes, a nose and a mouth')
+    expect(meshPrompt('A barrel.', 'prop')).not.toContain('face')
+    expect(meshPrompt('A wolf.', 'creature')).not.toContain('face')
   })
 })
 

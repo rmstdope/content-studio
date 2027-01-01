@@ -3327,8 +3327,9 @@ a take chosen in the one before.
 | Poses   | the chosen mesh (humanoids only)     | rig, poses                        | into the game                                        |
 
 - **Picture.** The studio puts the words in use in a fixed framing of its own by kind (the whole
-  subject from the front on plain white; a humanoid with both arms held down and out, away from the
-  body, hands empty). The concept is made
+  subject from the front on plain white; a humanoid with a face, both arms held down and out, away
+  from the body, hands empty: without the face named, the model draws a blank-headed mannequin
+  once the arms are held out). The concept is made
   with FLUX.2 klein through mflux (§12 decision 8), and the cut-out makes the white transparent with
   no model. The cut-out is what the mesh is made from: the mesh model's own background remover is
   licensed for non-commercial use only and is never loaded.
