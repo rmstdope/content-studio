@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { LOCAL_MODELS } from '../core/localModels'
 import { METER_DOWNLOAD, METER_REPO } from '../core/musicMeasure'
 import { hubDownload } from './hubCache'
+import { keptWorker, type KeepWorker } from './keptWorkers'
 import { createLineWorker } from './lineWorker'
 
 /** What the measuring tools tell of a take: its tempo, its key ("D major") and whether a voice is heard. */
@@ -32,20 +33,25 @@ export function createWorkerMeter({
   timeoutMs = 10 * 60_000,
   hubDir,
   hasUv = () => Bun.which('uv') !== null,
+  keep = (make) => make(),
 }: {
   command?: string[]
   timeoutMs?: number
   hubDir?: string
   hasUv?: () => boolean
+  /** Hands in a worker made before. */
+  keep?: KeepWorker
 } = {}): MusicMeter & { close(): Promise<void> } {
-  const worker = createLineWorker({
-    name: 'The measuring tool',
-    command,
-    timeoutMs,
-    couldNotStart: (why) => `The measuring tool could not start (${why}). It needs uv.`,
-    killed:
-      'The measuring tool was stopped by the computer, most likely because it ran out of memory.',
-  })
+  const worker = keep(() =>
+    createLineWorker({
+      name: 'The measuring tool',
+      command,
+      timeoutMs,
+      couldNotStart: (why) => `The measuring tool could not start (${why}). It needs uv.`,
+      killed:
+        'The measuring tool was stopped by the computer, most likely because it ran out of memory.',
+    }),
+  )
   return {
     ready() {
       if (hubDownload(hubDir, METER_REPO, LOCAL_MODELS.meter.needs) !== 'whole') {
@@ -72,8 +78,7 @@ export function createWorkerMeter({
   }
 }
 
-/** The process's one meter, kept across `--dev` reloads. */
+/** The process's meter: its worker is kept across `--dev` reloads, the rest is built anew. */
 export function sharedMeter(hubDir: string): MusicMeter {
-  const state = globalThis as { contentStudioMeter?: MusicMeter }
-  return (state.contentStudioMeter ??= createWorkerMeter({ hubDir }))
+  return createWorkerMeter({ hubDir, keep: keptWorker('meter') })
 }

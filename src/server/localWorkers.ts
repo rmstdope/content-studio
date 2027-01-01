@@ -8,11 +8,11 @@ import {
   createEffectsWorker,
   createOpenEffects,
   type EffectGenerator,
-  type ModelEffects,
 } from '../services/effects'
 import { createFakeEffects } from '../services/effectsFake'
 import { elevenLabsApiKey } from '../services/env'
-import { onGpu, onGpuFree } from '../services/gpu'
+import { onGpu } from '../services/gpu'
+import { keptWorker, type KeepWorker } from '../services/keptWorkers'
 import { createMfluxGenerator } from '../services/images'
 import { createPcOpenEffects } from '../services/pcEffects'
 import { createMeshJobs, pythonStepRunner, type MeshJobs } from '../services/meshJob'
@@ -35,6 +35,7 @@ import { createPcWhisper, createWhisperWorker, type Transcriber } from '../servi
 import { createLineChecking } from '../services/lineChecking'
 import { readCards } from '../services/nvidia'
 import { computerKind, type ComputerKind } from '../core/computer'
+import type { MusicFamily } from '../core/musicModels'
 import { sharedUpscaler } from '../services/upscaler'
 import { createFakeUpscaler } from '../services/upscalerFake'
 import { createVoiceWorker, type VoicePrinter } from '../services/voicePrint'
@@ -43,106 +44,82 @@ import type { ServerOptions } from './index'
 
 /**
  * Small SFX's worker. A Linux PC's needs git, which uv fetches its library with; a Mac is never
- * asked. `hasGit` replaces the lookup (tests).
+ * asked. `hasGit` replaces the lookup (tests), `keep` hands in a worker made before.
  */
 export function smallSfxWorker(
   hubDir: string | undefined,
   pc: boolean,
   hasGit: () => boolean = () => Bun.which('git') !== null,
+  keep?: KeepWorker,
 ) {
-  return createEffectsWorker({ hubDir, ...(pc && { hasGit }) })
+  return createEffectsWorker({ hubDir, keep, ...(pc && { hasGit }) })
 }
 
 /**
- * This computer's sound effects generator. Only the workers that hold a model are kept across
- * `--dev` reloads, like the music workers: Small SFX's, and on a Linux PC Open 1.0's, on the card,
- * which an image take frees. Each starts with its first effect and ends with the studio. The rest
- * is built anew, so a reload runs the current code; on a Mac Open 1.0 is on the music's Stable
- * Audio worker (`music`).
+ * This computer's sound effects generator. As with the music, only the processes of the workers
+ * that hold a model are kept across `--dev` reloads: Small SFX's, and on a Linux PC Open 1.0's, on
+ * the card, which an image take frees. Each starts with its first effect and ends with the studio.
+ * On a Mac Open 1.0 is on the music's Stable Audio worker (`music`).
  */
 function effectGenerator(
   music: MusicGenerator,
   folders: ReturnType<typeof thisComputersFolders>,
   pc: boolean,
 ): EffectGenerator {
-  const state = globalThis as {
-    contentStudioEffectWorkers?: Partial<
-      Record<'mac' | 'pc', { smallSfx: ModelEffects; pcOpen?: ModelEffects }>
-    >
-  }
-  const kept = (state.contentStudioEffectWorkers ??= {})
   const kind = pc ? 'pc' : 'mac'
-  let workers = kept[kind]
-  if (!workers) {
-    const pcOpen = pc ? createPcOpenEffects({ dir: folders.stableAudio }) : undefined
-    if (pcOpen) onGpuFree(() => pcOpen.close())
-    workers = kept[kind] = { smallSfx: smallSfxWorker(folders.hub, pc), pcOpen }
-  }
   return createEffectGenerator({
-    'small-sfx': workers.smallSfx,
-    'open-1': workers.pcOpen ?? createOpenEffects(music),
+    'small-sfx': smallSfxWorker(folders.hub, pc, undefined, keptWorker(`small-sfx-${kind}`)),
+    'open-1': pc
+      ? createPcOpenEffects({
+          dir: folders.stableAudio,
+          keep: keptWorker('open-1-pc', { gpu: true }),
+        })
+      : createOpenEffects(music),
   })
 }
 
 /**
- * The process's one Whisper worker, kept across `--dev` reloads (which rerun this module) so a
- * reload never leaves a worker and its model behind. It starts on its first take and exits when
- * the studio does.
+ * Whisper, its worker process kept across `--dev` reloads so a reload never leaves a worker and its
+ * model behind. It starts on its first take and exits when the studio does.
  */
 function sharedWhisper(pc: boolean): Transcriber {
-  const state = globalThis as { contentStudioWhisper?: Transcriber }
-  if (!state.contentStudioWhisper) {
-    state.contentStudioWhisper = pc ? createPcWhisper() : createWhisperWorker()
-    onGpuFree(() => state.contentStudioWhisper?.close())
-  }
-  return state.contentStudioWhisper
+  const keep = keptWorker(`whisper-${pc ? 'pc' : 'mac'}`, { gpu: true })
+  return (pc ? createPcWhisper : createWhisperWorker)({ keep })
 }
 
 /**
- * The process's one voice worker (speaker prints on the CPU), kept across `--dev` reloads like
+ * The voice worker (speaker prints on the CPU), its process kept across `--dev` reloads like
  * Whisper's, started on its first print and ended with the studio.
  */
 function sharedVoice(): VoicePrinter {
-  const state = globalThis as { contentStudioVoice?: VoicePrinter }
-  return (state.contentStudioVoice ??= createVoiceWorker())
+  return createVoiceWorker({ keep: keptWorker('voice') })
 }
 
 /**
- * The music generators as one. The ACE-Step and Stable Audio workers are kept across `--dev`
- * reloads like Whisper's, each started with its first take and ended with the studio, with which of
- * them ran last. The rest is built anew, so a reload runs the current code: the choice between
- * them and Eleven Music, with the project's ElevenLabs key read on every use.
+ * The music generators as one. The processes of the ACE-Step and Stable Audio workers are kept
+ * across `--dev` reloads like Whisper's, each started with its first take and ended with the studio,
+ * with which of them ran last; an image take closes them first (they come back with the next take).
+ * The rest is built anew, so a reload runs the current code, the choice between them and Eleven
+ * Music included, with the project's ElevenLabs key read on every use.
  */
 function musicGenerators(projectFile: string, folders: ModelFolders, pc: boolean): MusicGenerator {
-  type Kept = {
-    acestep: MusicGenerator
-    'stable-audio': MusicGenerator
-    held: { last: MusicGenerator | null }
-  }
-  const state = globalThis as {
-    contentStudioMusicWorkers?: Partial<Record<'mac' | 'pc', Kept>>
-  }
-  const kept = (state.contentStudioMusicWorkers ??= {})
   const kind = pc ? 'pc' : 'mac'
-  let workers = kept[kind]
-  if (!workers) {
-    const made: Kept = {
-      acestep: pc
-        ? createPcAceStep({ checkpoints: folders.aceStep })
-        : createAceStepWorker({ checkpoints: folders.aceStep }),
-      'stable-audio': pc ? pcCannotRun() : createStableAudioWorker({ dir: folders.stableAudio }),
-      held: { last: null },
-    }
-    workers = kept[kind] = made
-    // An image take closes the music workers first (they come back with the next take).
-    onGpuFree(async () => {
-      await Promise.all([made.acestep.close(), made['stable-audio'].close()])
-    })
+  const state = globalThis as {
+    contentStudioMusicHeld?: Partial<Record<'mac' | 'pc', { last: MusicFamily | null }>>
   }
+  const held = ((state.contentStudioMusicHeld ??= {})[kind] ??= { last: null })
+  const aceStep = keptWorker(`acestep-${kind}`, { gpu: true })
   return createMusicRouter(
     {
-      acestep: workers.acestep,
-      'stable-audio': workers['stable-audio'],
+      acestep: pc
+        ? createPcAceStep({ checkpoints: folders.aceStep, keep: aceStep })
+        : createAceStepWorker({ checkpoints: folders.aceStep, keep: aceStep }),
+      'stable-audio': pc
+        ? pcCannotRun()
+        : createStableAudioWorker({
+            dir: folders.stableAudio,
+            keep: keptWorker('stable-audio-mac', { gpu: true }),
+          }),
       elevenlabs: createElevenMusic({
         apiKey: async () => {
           const opened = await openProject(projectFile)
@@ -150,7 +127,7 @@ function musicGenerators(projectFile: string, folders: ModelFolders, pc: boolean
         },
       }),
     },
-    workers.held,
+    held,
   )
 }
 

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { musicModel, type MusicModelId } from '../core/musicModels'
 import { musicPrompt } from '../core/requestWording'
+import type { KeepWorker } from './keptWorkers'
 import { createLineWorker } from './lineWorker'
 import { modelRequests, withHome, type MusicGenerator, type MusicReady } from './music'
 import type { Machine } from './setup'
@@ -72,6 +73,7 @@ export function createStableAudioWorker({
   name = 'The music generator',
   needs = 'uv and Apple silicon',
   killedAdvice = 'Close other music jobs, then Try again.',
+  keep = (make) => make(),
 }: {
   command?: string[]
   timeoutMs?: number
@@ -84,17 +86,21 @@ export function createStableAudioWorker({
   needs?: string
   /** What to do when the computer stopped the worker. */
   killedAdvice?: string
+  /** Hands in a worker made before. */
+  keep?: KeepWorker
 } = {}): MusicGenerator {
-  const worker = createLineWorker({
-    name,
-    command,
-    timeoutMs,
-    // The Stable Audio models come from their folders; only the public t5-base text encoder both
-    // load is fetched on the first take, with no token (the studio gives the worker none).
-    env: { HF_HUB_DISABLE_TELEMETRY: '1' },
-    couldNotStart: (why) => `${name} could not start (${why}). It needs ${needs}.`,
-    killed: `${name} was stopped by the computer, most likely because it ran out of memory. ${killedAdvice}`,
-  })
+  const worker = keep(() =>
+    createLineWorker({
+      name,
+      command,
+      timeoutMs,
+      // The Stable Audio models come from their folders; only the public t5-base text encoder both
+      // load is fetched on the first take, with no token (the studio gives the worker none).
+      env: { HF_HUB_DISABLE_TELEMETRY: '1' },
+      couldNotStart: (why) => `${name} could not start (${why}). It needs ${needs}.`,
+      killed: `${name} was stopped by the computer, most likely because it ran out of memory. ${killedAdvice}`,
+    }),
+  )
   const send = modelRequests(worker)
   return {
     ready,

@@ -20,10 +20,10 @@ import {
   withLettering,
   type Finding,
 } from '../core/takeChecks'
-import { onGpuFree } from './gpu'
 import { hubDownload } from './hubCache'
 import { CardError } from './images'
-import { createLineWorker, type LineWorker } from './lineWorker'
+import { keptWorker, type KeepWorker } from './keptWorkers'
+import { createLineWorker } from './lineWorker'
 import { noCard, readCards, type ReadCards } from './nvidia'
 
 /** Looks at a take for lettering, a frame, a fold and what its description names. Behind an interface, so tests use a fake. */
@@ -54,9 +54,6 @@ interface CheckerOptions {
   download: string
   keep?: KeepWorker
 }
-
-/** Gives the worker to use: the one kept from before, or else the one `make` makes. */
-type KeepWorker = (make: () => LineWorker) => LineWorker
 
 /** A checker over one worker, started on first use; the questions are the same on any computer. */
 function createWorkerChecker({
@@ -216,21 +213,6 @@ export function createPcChecker({
  * reading of the answers are built anew, so a reload runs the current ones.
  */
 export function sharedChecker(hubDir: string, pc = false): TakeChecker {
-  const state = globalThis as {
-    contentStudioCheckerWorkers?: Partial<Record<'mac' | 'pc', { worker: LineWorker }>>
-  }
-  const kept = (state.contentStudioCheckerWorkers ??= {})
-  const kind = pc ? 'pc' : 'mac'
-  return (pc ? createPcChecker : createMlxChecker)({
-    hubDir,
-    keep(make) {
-      let held = kept[kind]
-      if (!held) {
-        const worker = make()
-        onGpuFree(() => worker.close())
-        held = kept[kind] = { worker }
-      }
-      return held.worker
-    },
-  })
+  const keep = keptWorker(`checker-${pc ? 'pc' : 'mac'}`, { gpu: true })
+  return (pc ? createPcChecker : createMlxChecker)({ hubDir, keep })
 }

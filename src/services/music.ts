@@ -14,6 +14,7 @@ import {
 } from '../core/musicModels'
 import type { StyleWords } from '../core/musicStyle'
 import { musicPrompt } from '../core/requestWording'
+import type { KeepWorker } from './keptWorkers'
 import { createLineWorker, type LineWorker } from './lineWorker'
 import type { Machine } from './setup'
 import { withStartingSound, type StartingSound } from './startingSound'
@@ -103,22 +104,27 @@ export const PC_MUSIC_WORKER = join(import.meta.dir, '../../worker/music_cuda.py
  * says it has a model loaded with a stage line before it makes the take.
  */
 export function modelRequests(worker: LineWorker) {
-  let loaded: { process: object; key: string } | null = null
+  // By worker and on `globalThis`: what its process has loaded outlives the code that asked it to.
+  const state = globalThis as {
+    contentStudioLoadedModels?: WeakMap<LineWorker, { process: object; key: string }>
+  }
+  const loaded = (state.contentStudioLoadedModels ??= new WeakMap())
   return (
     key: string,
     payload: Record<string, unknown>,
     onLoading?: (loading: boolean) => void,
   ): Promise<Record<string, unknown>> => {
     const running = worker.process()
-    const cold = running === null || loaded?.process !== running || loaded.key !== key
+    const had = loaded.get(worker)
+    const cold = running === null || had?.process !== running || had.key !== key
     if (cold) {
       // Another model lets the old one go, so a load that fails leaves none.
-      loaded = null
+      loaded.delete(worker)
       onLoading?.(true)
     }
     return worker.request(payload, () => {
       const process = worker.process()
-      if (process) loaded = { process, key }
+      if (process) loaded.set(worker, { process, key })
       if (cold) onLoading?.(false)
     })
   }
@@ -176,11 +182,11 @@ export function aceStepReady(
  * The generators of every family as one: each model goes to its own family's, and when a take needs
  * another family on this computer the last one used here is stopped, so its models leave memory
  * (one GPU, one at a time). A family in the cloud stops nothing.
- * `held` is which local generator ran last, for a router that takes over another's workers.
+ * `held` is which local family ran last, for a router that takes over another's workers.
  */
 export function createMusicRouter(
   generators: Record<MusicFamily, MusicGenerator>,
-  held: { last: MusicGenerator | null } = { last: null },
+  held: { last: MusicFamily | null } = { last: null },
 ): MusicGenerator {
   const of = (model: MusicModelId) => generators[musicModel(model).family]
   return {
@@ -188,16 +194,16 @@ export function createMusicRouter(
     installed: (model) => of(model).installed(model),
     about: async (model) => (await of(model).about?.(model)) ?? {},
     async generate(request, signal, onLoading) {
-      const generator = of(request.model)
+      const { family } = musicModel(request.model)
       if (onThisComputer(request.model)) {
-        if (held.last && held.last !== generator) {
+        if (held.last && held.last !== family) {
           // Its worker was stopped when the other family took over, so it has to load again.
           onLoading?.(true)
-          await held.last.close()
+          await generators[held.last].close()
         }
-        held.last = generator
+        held.last = family
       }
-      return generator.generate(request, signal, onLoading)
+      return of(request.model).generate(request, signal, onLoading)
     },
     async close() {
       await Promise.all(Object.values(generators).map((generator) => generator.close()))
@@ -218,6 +224,7 @@ export function createAceStepWorker({
   machine = { which: (c) => Bun.which(c) !== null, platform: process.platform, arch: process.arch },
   ready = (model) => aceStepReady(machine, checkpoints, model),
   needs = 'uv and Apple silicon',
+  keep = (make) => make(),
 }: {
   command?: string[]
   timeoutMs?: number
@@ -227,21 +234,25 @@ export function createAceStepWorker({
   ready?: (model: MusicModelId) => MusicReady
   /** What the worker needs, as said when it cannot start. */
   needs?: string
+  /** Hands in a worker made before. */
+  keep?: KeepWorker
 } = {}): MusicGenerator {
-  const worker = createLineWorker({
-    name: 'The music generator',
-    command,
-    timeoutMs,
-    env: {
-      // ACE-Step gives a take up after 600 s unless told otherwise, which a take of 50 steps can
-      // pass on a busy computer: it gets as long as the studio waits for the worker.
-      ACESTEP_GENERATION_TIMEOUT: String(timeoutMs / 1000),
-      ...(checkpoints === undefined ? {} : { ACESTEP_CHECKPOINTS: checkpoints }),
-    },
-    couldNotStart: (why) => `The music generator could not start (${why}). It needs ${needs}.`,
-    killed:
-      'The music generator was stopped by the computer, most likely because it ran out of memory. Close other music jobs, then Try again.',
-  })
+  const worker = keep(() =>
+    createLineWorker({
+      name: 'The music generator',
+      command,
+      timeoutMs,
+      env: {
+        // ACE-Step gives a take up after 600 s unless told otherwise, which a take of 50 steps can
+        // pass on a busy computer: it gets as long as the studio waits for the worker.
+        ACESTEP_GENERATION_TIMEOUT: String(timeoutMs / 1000),
+        ...(checkpoints === undefined ? {} : { ACESTEP_CHECKPOINTS: checkpoints }),
+      },
+      couldNotStart: (why) => `The music generator could not start (${why}). It needs ${needs}.`,
+      killed:
+        'The music generator was stopped by the computer, most likely because it ran out of memory. Close other music jobs, then Try again.',
+    }),
+  )
   const send = modelRequests(worker)
   return {
     ready,

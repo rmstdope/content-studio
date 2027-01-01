@@ -2,6 +2,7 @@ import { effectModel, PC_OPEN_SECONDS } from '../core/effectModels'
 import { errorText } from '../core/failure'
 import { CARD_OUT_OF_MEMORY, NO_CARD_WHY } from '../core/pcImages'
 import { createOpenEffects, type ModelEffects } from './effects'
+import type { KeepWorker } from './keptWorkers'
 import { CardError, ImageToolError } from './images'
 import type { MusicGenerator } from './music'
 import { createCardWatch, readCards, type ReadCards } from './nvidia'
@@ -13,8 +14,9 @@ const NAME = effectModel('open-1').name
 export const PC_EFFECT_FAILED = `${NAME} could not make the sound; the details are in the studio's log.`
 
 /** The worker a PC's effects are made on: stable_audio.py's requests, on the NVIDIA card. */
-function cardWorker(dir: string | undefined): MusicGenerator {
+function cardWorker(dir: string | undefined, keep?: KeepWorker): MusicGenerator {
   return createStableAudioWorker({
+    keep,
     name: 'The effects generator',
     needs: 'uv',
     killedAdvice: 'Close other programs, then Try again.',
@@ -33,13 +35,16 @@ function cardWorker(dir: string | undefined): MusicGenerator {
  */
 export function createPcOpenEffects({
   dir,
-  music = cardWorker(dir),
+  keep,
+  music = cardWorker(dir, keep),
   cards = () => readCards(),
   hasUv = () => Bun.which('uv') !== null,
   now = Date.now,
   log = (line: string) => console.error(line),
 }: {
   dir?: string
+  /** Hands in a worker process made before. */
+  keep?: KeepWorker
   music?: MusicGenerator
   cards?: ReadCards
   hasUv?: () => boolean

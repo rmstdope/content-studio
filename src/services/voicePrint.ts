@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import type { KeepWorker } from './keptWorkers'
 import { createLineWorker, type After } from './lineWorker'
 
 /** Hears whose voice a clip is. Behind an interface, so tests use a fake. */
@@ -21,14 +22,23 @@ export function createVoiceWorker({
   command = ['uv', 'run', '--quiet', '--script', VOICE_WORKER],
   timeoutMs = 5 * 60_000,
   after,
-}: { command?: string[]; timeoutMs?: number; after?: After } = {}): VoicePrinter {
-  const worker = createLineWorker({
-    name: 'The voice check',
-    command,
-    timeoutMs,
-    after,
-    couldNotStart: (why) => `The voice check could not start (${why}). It needs uv.`,
-  })
+  keep = (make) => make(),
+}: {
+  command?: string[]
+  timeoutMs?: number
+  after?: After
+  /** Hands in a worker made before. */
+  keep?: KeepWorker
+} = {}): VoicePrinter {
+  const worker = keep(() =>
+    createLineWorker({
+      name: 'The voice check',
+      command,
+      timeoutMs,
+      after,
+      couldNotStart: (why) => `The voice check could not start (${why}). It needs uv.`,
+    }),
+  )
   return {
     async print(path) {
       const answer = await worker.request({ path })

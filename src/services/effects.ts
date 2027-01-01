@@ -8,6 +8,7 @@ import type { ImageDownload } from '../core/imageModels'
 import { effectModel, type EffectModelId, type EffectModelState } from '../core/effectModels'
 import { readWav, trimTrailingSilence, writeWav } from '../core/wav'
 import { effectPrompt } from '../core/requestWording'
+import type { KeepWorker } from './keptWorkers'
 import { createLineWorker } from './lineWorker'
 import { hubDownload } from './hubCache'
 import type { ModelFolders } from './modelFolders'
@@ -151,6 +152,7 @@ export function createEffectsWorker({
   hubDir,
   hasUv = () => Bun.which('uv') !== null,
   hasGit,
+  keep = (make) => make(),
 }: {
   command?: string[]
   timeoutMs?: number
@@ -158,17 +160,21 @@ export function createEffectsWorker({
   hasUv?: () => boolean
   /** Asked on a Linux PC, where uv installs the model's library from a git address. */
   hasGit?: () => boolean
+  /** Hands in a worker made before. */
+  keep?: KeepWorker
 } = {}): ModelEffects {
   const noGit = () => hasGit?.() === false
-  const worker = createLineWorker({
-    name: 'The effects generator',
-    command,
-    timeoutMs,
-    env: { HF_HUB_DISABLE_TELEMETRY: '1' },
-    couldNotStart: (why) => `The effects generator could not start (${why}). It needs uv.`,
-    killed:
-      'The effects generator was stopped by the computer, most likely because it ran out of memory. Try again.',
-  })
+  const worker = keep(() =>
+    createLineWorker({
+      name: 'The effects generator',
+      command,
+      timeoutMs,
+      env: { HF_HUB_DISABLE_TELEMETRY: '1' },
+      couldNotStart: (why) => `The effects generator could not start (${why}). It needs uv.`,
+      killed:
+        'The effects generator was stopped by the computer, most likely because it ran out of memory. Try again.',
+    }),
+  )
   return {
     download: () =>
       hubDownload(hubDir, effectModel('small-sfx').repo, effectModel('small-sfx').needs),

@@ -5,6 +5,7 @@ import { errorText } from '../core/failure'
 import { musicModel, type MusicModelId } from '../core/musicModels'
 import { pcFolders, pcMusicFailed, pcRuns, PC_MUSIC_TIMES, PC_NO_CARD } from '../core/pcMusic'
 import { CARD_OUT_OF_MEMORY, NO_CARD_WHY } from '../core/pcImages'
+import type { KeepWorker } from './keptWorkers'
 import { CardError, ImageToolError } from './images'
 import { createAceStepWorker, PC_MUSIC_WORKER, type MusicGenerator } from './music'
 import { createCardWatch, readCards, type ReadCards } from './nvidia'
@@ -55,8 +56,9 @@ export function pcCannotRun(): MusicGenerator {
 }
 
 /** The worker a PC's ACE-Step takes are made on: music.py's requests, on the NVIDIA card. */
-function cardWorker(checkpoints: string | undefined): MusicGenerator {
+function cardWorker(checkpoints: string | undefined, keep?: KeepWorker): MusicGenerator {
   return createAceStepWorker({
+    keep,
     command: ['uv', 'run', '--quiet', '--script', PC_MUSIC_WORKER],
     checkpoints,
     needs: 'uv',
@@ -73,7 +75,8 @@ function cardWorker(checkpoints: string | undefined): MusicGenerator {
  */
 export function createPcAceStep({
   checkpoints,
-  worker = cardWorker(checkpoints),
+  keep,
+  worker = cardWorker(checkpoints, keep),
   cards = () => readCards(),
   hasUv = () => Bun.which('uv') !== null,
   hasGit = () => Bun.which('git') !== null,
@@ -81,6 +84,8 @@ export function createPcAceStep({
   log = (line: string) => console.error(line),
 }: {
   checkpoints?: string
+  /** Hands in a worker process made before. */
+  keep?: KeepWorker
   worker?: MusicGenerator
   cards?: ReadCards
   hasUv?: () => boolean

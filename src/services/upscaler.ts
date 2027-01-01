@@ -13,7 +13,8 @@ import {
   weightsCommand,
   type UpscaleFactor,
 } from '../core/upscale'
-import { GPU, gpuQueue, holdGpu, onGpuFree } from './gpu'
+import { GPU, gpuQueue, holdGpu } from './gpu'
+import { keptWorker, type KeepWorker } from './keptWorkers'
 import { createLineWorker } from './lineWorker'
 import type { Serial } from './serial'
 
@@ -122,21 +123,26 @@ export function createRealEsrganUpscaler({
   dir,
   queue = gpuQueue(),
   hasUv = () => Bun.which('uv') !== null,
+  keep = (make) => make(),
 }: {
   command?: string[]
   timeoutMs?: number
   dir?: string
   queue?: Serial
   hasUv?: () => boolean
+  /** Hands in a worker made before. */
+  keep?: KeepWorker
 } = {}): Upscaler & { close(): Promise<void> } {
-  const worker = createLineWorker({
-    name: 'The upscaler',
-    command,
-    timeoutMs,
-    couldNotStart: (why) => `The upscaler could not start (${why}). It needs uv.`,
-    killed:
-      'The upscaler was stopped by the computer, most likely because it ran out of memory. Close other programs, then try again.',
-  })
+  const worker = keep(() =>
+    createLineWorker({
+      name: 'The upscaler',
+      command,
+      timeoutMs,
+      couldNotStart: (why) => `The upscaler could not start (${why}). It needs uv.`,
+      killed:
+        'The upscaler was stopped by the computer, most likely because it ran out of memory. Close other programs, then try again.',
+    }),
+  )
   const kept = new Map<string, Pixels>()
 
   async function run(picture: Pixels, factor: UpscaleFactor, size: LookSize): Promise<Pixels> {
@@ -212,15 +218,9 @@ function fromRgb(bytes: Uint8Array, { width, height }: LookSize): Pixels {
 }
 
 /**
- * The process's one upscaler, with its weights in `dir`, kept across `--dev` reloads like the music
- * generators; an image take frees its memory, and it starts again on the next picture.
+ * The process's upscaler, with its weights in `dir`. Its worker is kept across `--dev` reloads
+ * like the music workers, and an image take frees its memory; it starts again on the next picture.
  */
 export function sharedUpscaler(dir: string): Upscaler {
-  const state = globalThis as { contentStudioUpscaler?: Upscaler }
-  if (!state.contentStudioUpscaler) {
-    const upscaler = createRealEsrganUpscaler({ dir })
-    onGpuFree(() => upscaler.close())
-    state.contentStudioUpscaler = upscaler
-  }
-  return state.contentStudioUpscaler
+  return createRealEsrganUpscaler({ dir, keep: keptWorker('upscaler', { gpu: true }) })
 }
