@@ -45,10 +45,12 @@ KINDS = {"prop": 3000, "humanoid": 6000, "creature": 6000}
 DETAIL = {"low": 0.5, "normal": 1.0, "high": 2.0}
 # As the picture: the colour step's texture is the finished one. Its own: the generated one is.
 COLOURS = ("picture", "own")
-# The kinds whose cleaned mesh is painted with its picture. A prop's picture shows it from above
-# and with depth, so the picture and the mesh do not meet closely enough: a hoop would be broken
-# where the painting ends.
-PAINTED = ("humanoid",)
+# The kinds whose cleaned mesh is painted with its picture (paint_from_picture.py): none. A
+# humanoid was, and got a sharp front against plain sides and a plain back, since the picture
+# shows the front alone; seen from any other side that looked worse than no painting. A prop's
+# picture shows it from above and with depth, so the two do not meet closely enough: a hoop was
+# broken where the painting ended. A creature was not tried.
+PAINTED: tuple[str, ...] = ()
 # The side of a finished mesh's colour texture, in pixels.
 CLEAN_TEXTURE = 512
 PICTURE = {"width": 1024, "height": 1024, "steps": 4}
