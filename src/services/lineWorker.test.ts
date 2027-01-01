@@ -84,6 +84,35 @@ describe('createLineWorker', () => {
     await expect(worker.request({})).rejects.toThrow('The fake: no card here')
   })
 
+  it('says why it exited, not that it took too long, when the limit runs out as it is read', async () => {
+    let runOut = () => {}
+    const worker = make({
+      command: late(':'),
+      after: (_ms, run) => {
+        runOut = run
+        return () => {}
+      },
+    })
+    const answer = worker.request({})
+    await (worker.process() as Bun.Subprocess).exited
+    runOut()
+    await expect(answer).rejects.toThrow('The fake stopped (exit code 1)')
+  })
+
+  it('leaves no timer behind that holds its own process open', async () => {
+    const script = `
+      import { createLineWorker } from ${JSON.stringify(join(import.meta.dir, 'lineWorker.ts'))}
+      const worker = createLineWorker({ name: 'W', command: ['sh', '-c', 'read request; exit 1'], timeoutMs: 20000, couldNotStart: String })
+      await worker.request({}).catch(() => {})
+      const failed = Date.now()
+      process.on('exit', () => console.log(Date.now() - failed))
+    `
+    const run = Bun.spawn([process.execPath, '-e', script], { stdout: 'pipe' })
+    // Well under the two seconds the pipes are given to end.
+    expect(Number(await new Response(run.stdout).text())).toBeLessThan(1500)
+  })
+
+  // The child's sleep is longer than the test may take, so waiting for the pipes to end fails it.
   it('does not wait for a child that keeps the pipes open', async () => {
     const worker = make({ command: ['sh', '-c', 'read request; sleep 8 & exit 3'] })
     await expect(worker.request({})).rejects.toThrow('The fake stopped (exit code 3)')

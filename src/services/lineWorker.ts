@@ -149,10 +149,16 @@ export function createLineWorker({
       forget()
       going.add(current)
       if (worker === current) worker = null
+      // Read now: a request's time limit may still run out below, which is not why it exited.
       const stoppedBecause = current.stoppedBecause
       // It is often known to have exited before what it printed last, the reason or even the
       // answer, has been read.
-      await Promise.race([Promise.allSettled([errorsRead, answersRead]), Bun.sleep(DRAIN_MS)])
+      let cancelDrain = () => {}
+      const drainedLongEnough = new Promise<void>((resolve) => {
+        cancelDrain = afterTimeout(DRAIN_MS, resolve)
+      })
+      await Promise.race([Promise.allSettled([errorsRead, answersRead]), drainedLongEnough])
+      cancelDrain()
       going.delete(current)
       const why = stderr.trim().split('\n').slice(-3).join(' ')
       const wasKilled = code === 137 || current.proc.signalCode === 'SIGKILL'
