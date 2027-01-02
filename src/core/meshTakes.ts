@@ -537,8 +537,8 @@ export interface MeshPageView {
   words: MeshWords
   /** How new shapes are made. */
   settings: MeshSettings
-  /** About how long adjusting a take takes on this computer. */
-  secondsPerAdjust: number
+  /** About how long adjusting a take takes on this computer, by the colour it is adjusted to. */
+  secondsPerAdjust: Record<MeshColour, number>
   /** The edits could not be read, so the game's words are shown and no picture is made. */
   wordsProblems?: Problem[]
   picture: MeshStageView

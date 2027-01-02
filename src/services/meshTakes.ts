@@ -24,17 +24,24 @@ import {
   type MeshTakeStage,
   type PictureTake,
 } from '../core/meshTakes'
-import { FACING_TURN, meshSettings, type MeshSettings } from '../core/meshSettings'
+import { FACING_TURN, meshSettings, type MeshColour, type MeshSettings } from '../core/meshSettings'
 import { meshWords } from '../core/meshWords'
 import { goneWhy } from '../core/moreLike'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, MESH_PICTURES_DIR, type MeshesConfig, type Problem } from '../core/project'
-import type { TimeKey } from '../core/takeTimes'
+import type { Figures, TimeKey } from '../core/takeTimes'
 import { assertFolderReadable, unread, writeOrRefuse } from './files'
 import type { ImageGenerator } from './images'
 import { drawMeshChange } from './meshChange'
 import { readMeshEdits, saveMeshSettings, saveMeshWords, type WordsChange } from './meshEdits'
-import { STAGE_STEPS, STEP_FILES, type MeshJobs, type MeshRequest, type MeshStep } from './meshJob'
+import {
+  paintsMesh,
+  STAGE_STEPS,
+  STEP_FILES,
+  type MeshJobs,
+  type MeshRequest,
+  type MeshStep,
+} from './meshJob'
 import {
   boardFile,
   chosenState,
@@ -83,6 +90,21 @@ const SHAPE_FILES = [
 ]
 /** The steps an adjusted take has from the take it came from. */
 const SHAPE_STEPS: readonly MeshStep[] = ['mesh', 'colour', 'solid']
+
+/** What a step is timed as: cleaning that paints the mesh is timed apart from cleaning that does not. */
+function timeKeyOfStep(
+  step: Exclude<MeshStep, 'rig' | 'poses'>,
+  kind: MeshEntry['kind'],
+  colour?: MeshColour,
+): TimeKey {
+  return step === 'clean' && paintsMesh(kind, colour) ? 'mesh-clean-painted' : `mesh-${step}`
+}
+
+/** The seconds each step of a mesh of this kind and colour is said to take. */
+const stepFigures =
+  (figures: Figures, kind: MeshEntry['kind'], colour?: MeshColour) =>
+  (step: string): number =>
+    figures[timeKeyOfStep(step as Exclude<MeshStep, 'rig' | 'poses'>, kind, colour)].seconds
 
 /** How a mesh take is to be made. */
 type Shape = Pick<MeshTake, 'kind' | 'height' | 'detail' | 'colour' | 'turn' | 'turned'> & {
@@ -421,7 +443,8 @@ export function createMeshTakes({
                 !jobs.standIn &&
                 (!entry.from || adjusted)
               ) {
-                void recordTakeTime(projectFile, `mesh-${step}`, progress.seconds)
+                const key = timeKeyOfStep(step, shape.kind, shape.colour)
+                void recordTakeTime(projectFile, key, progress.seconds)
               }
             }
           },
@@ -571,7 +594,9 @@ export function createMeshTakes({
     stage: MeshTakeStage,
     board: MeshBoard,
     entries: Entry[],
-    figure: (step: string) => number,
+    figures: Figures,
+    mesh: MeshEntry,
+    colour: MeshColour,
     words: string,
     made: (take: MeshTake) => MeshTakeMade,
     old: (n: number) => { old?: true; oldPoses?: true },
@@ -582,7 +607,7 @@ export function createMeshTakes({
     const left = (entry: Entry) =>
       takeSecondsLeft(
         stage,
-        figure,
+        stepFigures(figures, entry.shape?.kind ?? entry.mesh.kind, entry.shape?.colour),
         entry.done,
         entry.step,
         entry.step ? (now() - entry.stepStartedAt) / 1000 : 0,
@@ -621,7 +646,13 @@ export function createMeshTakes({
           entry.from.how !== 'adjust' &&
           !takes.some((take) => take.n === entry.from!.take) && { gone: true }),
       })),
-      secondsPerTake: takeSecondsLeft(stage, figure, new Set(), null, 0),
+      secondsPerTake: takeSecondsLeft(
+        stage,
+        stepFigures(figures, mesh.kind, colour),
+        new Set(),
+        null,
+        0,
+      ),
     }
   }
 
@@ -694,7 +725,15 @@ export function createMeshTakes({
     const edits = await readMeshEdits(root, wordsProblems)
     const words = meshWords(edits?.[id], mesh.text)
     const figures = await takeFigures(projectFile)
-    const figure = (step: string) => figures[`mesh-${step}` as TimeKey].seconds
+    const settings = meshSettings(edits?.[id])
+    const adjustSeconds = (colour: MeshColour) =>
+      takeSecondsLeft(
+        'mesh',
+        stepFigures(figures, mesh.kind, colour),
+        new Set(SHAPE_STEPS),
+        null,
+        0,
+      )
     const made = (take: MeshTake) => madeView(root, id, take)
     const old = (n: number) => {
       const { folder } = posed(projectFile, root, id, n)
@@ -703,8 +742,28 @@ export function createMeshTakes({
         ...(posesViews(folder)?.old && { oldPoses: true as const }),
       }
     }
-    const picture = stageView('picture', board, read.entries, figure, words.text, made, old)
-    const model = stageView('mesh', board, read.also, figure, words.text, made, old)
+    const picture = stageView(
+      'picture',
+      board,
+      read.entries,
+      figures,
+      mesh,
+      settings.colour,
+      words.text,
+      made,
+      old,
+    )
+    const model = stageView(
+      'mesh',
+      board,
+      read.also,
+      figures,
+      mesh,
+      settings.colour,
+      words.text,
+      made,
+      old,
+    )
     const redraw = redrawing.stateOf(projectFile, id)
     const standing = lock && chosenState(root, meshes, mesh, board, lock[id])
     const lockWords = lock?.[id]?.picture?.words
@@ -724,8 +783,8 @@ export function createMeshTakes({
       kind: mesh.kind,
       height: mesh.height,
       words,
-      settings: meshSettings(edits?.[id]),
-      secondsPerAdjust: takeSecondsLeft('mesh', figure, new Set(SHAPE_STEPS), null, 0),
+      settings,
+      secondsPerAdjust: { picture: adjustSeconds('picture'), own: adjustSeconds('own') },
       ...(!edits && { wordsProblems }),
       picture: chosenSeen(picture, chosenHere(standing ?? undefined).picture),
       mesh: chosenSeen(model, chosenHere(standing ?? undefined).mesh),

@@ -73,15 +73,15 @@ const GPU_STEPS: ReadonlySet<MeshStep> = new Set<MeshStep>(['concept', 'mesh'])
  */
 export const PAINTED_KINDS: readonly string[] = ['humanoid']
 
+/** Whether the clean step paints a mesh of this kind and colour all round. */
+export function paintsMesh(kind: MeshEntry['kind'], colour: MeshColour = 'picture'): boolean {
+  return PAINTED_KINDS.includes(kind) && colour === 'picture'
+}
+
 /** Whether a step of a request runs a model, and so waits its turn on the GPU queue. */
 export function runsAModel(step: MeshStep, request: MeshRequest): boolean {
   if (GPU_STEPS.has(step)) return true
-  return (
-    step === 'clean' &&
-    request.stage === 'mesh' &&
-    PAINTED_KINDS.includes(request.kind) &&
-    (request.colour ?? 'picture') === 'picture'
-  )
+  return step === 'clean' && request.stage === 'mesh' && paintsMesh(request.kind, request.colour)
 }
 
 /** The status the program ends with when the colour step or the skeleton refuses the mesh. */

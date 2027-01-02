@@ -1625,3 +1625,52 @@ describe('takes drawn in the light of before', () => {
     expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_4.png')
   })
 })
+
+describe('the time told for cleaning a mesh', () => {
+  /** What the clean step of a take of `id` is told to take. */
+  const view = async (takes: MeshTakes, file: string, id: string) =>
+    (await takes.view(file, id)) as MeshPageView
+
+  it('is long for a mesh that is painted and short for one that is not', async () => {
+    const { file } = repo()
+    const takes = service()
+    const prop = await view(takes, file, 'oak-chest')
+    const humanoid = await view(takes, file, 'guard')
+    // The other steps are told alike; painting a humanoid draws its sides (47 s against a few).
+    expect(humanoid.mesh.secondsPerTake - prop.mesh.secondsPerTake).toBe(42)
+    expect(humanoid.secondsPerAdjust.picture - prop.secondsPerAdjust.picture).toBe(42)
+    expect(humanoid.secondsPerAdjust.own).toBe(prop.secondsPerAdjust.own)
+    expect(prop.secondsPerAdjust.picture).toBe(prop.secondsPerAdjust.own)
+
+    await takes.settings(file, 'guard', { height: null, detail: 'normal', colour: 'own' })
+    const own = await view(takes, file, 'guard')
+    expect(own.mesh.secondsPerTake).toBe(prop.mesh.secondsPerTake)
+  })
+
+  it('keeps how long painted and unpainted meshes took apart', async () => {
+    const { file, root } = repo()
+    const fake = createFakeMeshJobs()
+    const takes = service({
+      standIn: false,
+      draw,
+      run: (request, options) =>
+        fake.run(request, {
+          ...options,
+          onProgress: (progress) =>
+            options?.onProgress?.(
+              progress.state === 'done'
+                ? { ...progress, seconds: request.kind === 'prop' ? 4 : 47 }
+                : progress,
+            ),
+        }),
+    })
+    for (const id of ['oak-chest', 'guard']) {
+      await withPicture(takes, file, id)
+      await takes.make(file, id, { stage: 'mesh', count: 1 })
+      await settled(takes, file, id)
+    }
+    const times = () => json(root, 'content-studio/cache/take-times.json')
+    while (!times()['mesh-clean-painted']) await Bun.sleep(2)
+    expect(times()).toMatchObject({ 'mesh-clean': [4], 'mesh-clean-painted': [47] })
+  })
+})

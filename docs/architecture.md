@@ -3394,9 +3394,9 @@ a take chosen in the one before.
   white a drawn side leaves inside its render's outline counts as ground and is not painted,
   unless the place was pale before it was drawn over (a white shirt). The sheet is drawn before
   it is known whether anything will be painted, which costs a picture that does not fit half a
-  minute; and the step's time is guessed as one figure for all kinds (`mesh-clean` in
-  `core/takeTimes.ts`), which a humanoid's drawing makes too low for it and, once measured, too
-  high for a prop. Both are left so for now.
+  minute, which is left so for now. Cleaning is timed, and guessed, apart for a mesh that is
+  painted (`mesh-clean-painted` in `core/takeTimes.ts`, guessed 47 s) and one that is not
+  (`mesh-clean`, 5 s), by the take's kind and colour (`paintsMesh`).
   A drawn side that shares less than 0.8 of its render's outline is left out, and when the bent
   picture shares less than 0.85 of the front render's nothing is painted: the program prints
   that and it is no failure, though the studio shows nothing of it. Blender not finishing is

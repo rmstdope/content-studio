@@ -118,7 +118,7 @@ const page = (extra: Partial<MeshPageView> = {}): MeshPageView => ({
   height: 0.6,
   words: { text: 'An oak chest', game: 'An oak chest', mine: false },
   settings: { height: null, detail: 'normal', colour: 'picture' },
-  secondsPerAdjust: 40,
+  secondsPerAdjust: { picture: 40, own: 40 },
   picture: stage(),
   mesh: stage([], { secondsPerTake: 240 }),
   chosen: { ok: true, picture: null, mesh: null },
@@ -1339,6 +1339,16 @@ describe('adjusting a take', () => {
     expect(panel()).toContain('about 40 s. The shape stays the same.')
     await press(view, radio('Normal'))
     expect(isOff(make())).toBe(true)
+  })
+
+  it('tells the time of the colour Adjust is set to', async () => {
+    const view = shown(adjustable({ secondsPerAdjust: { picture: 80, own: 30 } }))
+    await view.settle()
+    await openAdjust(view, 2)
+    await press(view, radio('High'))
+    expect(panel()).toContain('about 1 min 20 s.')
+    await press(view, radio('Its own'))
+    expect(panel()).toContain('about 30 s.')
   })
 
   it('makes one take with the changes, leaving Make a mesh as it was', async () => {
