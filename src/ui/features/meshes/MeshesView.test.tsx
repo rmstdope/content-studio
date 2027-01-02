@@ -83,7 +83,7 @@ function render(route: MeshesRoute, answers: Record<string, unknown>, kit?: Turn
     })
     await settle()
   }
-  return { container, posts, settle, text, button, press, key }
+  return { container, posts, settle, text, button, press, key, client }
 }
 
 const row = (name: string, extra: Partial<MeshRow> = {}): MeshRow => ({
@@ -2187,11 +2187,59 @@ describe('a humanoid that faces the wrong way', () => {
     expect(sides()).toHaveLength(0)
     expect(view.button('Try another mesh')).toBeDefined()
     expect(view.text()).not.toContain('Not right?')
+    now = posesPage({ turning: turningNow('turning'), busy: true })
     await view.press('Try again')
+    await view.settle()
     expect(view.posts.at(-1)).toEqual({
       url: '/api/meshes/oak-chest/retry',
       body: { stage: 'mesh', n: 2 },
     })
+    expect(document.activeElement).toBe(band())
+    // Emptied, so that failing the same way again is said again.
+    expect(document.querySelector('[role="status"].sr-only')!.textContent).toBe('')
+  })
+
+  it('keeps no place for a side that went while it was being cancelled', async () => {
+    let now = posesPage({ turning: turningNow('turning'), busy: true })
+    const view = onPoses(() => now)
+    await view.settle()
+    const taken = {
+      mesh: turned,
+      chosen: { ok: true, picture, mesh: { ...waiting, n: 2 } },
+    } as const
+    now = posesPage({ ...taken, poses: { 2: { state: 'made' } }, busy: true })
+    await view.press('Cancel')
+    await view.settle()
+    expect(document.activeElement).toBe(document.querySelector('.mesh-stage'))
+    // Refused later, the focus is not pulled to the new question's side.
+    now = posesPage({ ...taken, poses: { 2: refused } })
+    await act(async () => void (await new Promise((r) => setTimeout(r, 1100))))
+    await view.settle()
+    expect(sides()).toHaveLength(3)
+    expect(document.activeElement).toBe(document.querySelector('.mesh-stage'))
+  })
+
+  it('lets go of a drawing that failed, and does not keep the failure as an answer', async () => {
+    let disposed = 0
+    const view = render(
+      onMesh('poses'),
+      { '/api/meshes/oak-chest': posesPage() },
+      {
+        ...kit(),
+        renderer: () => ({
+          show: () => {},
+          draw: () => {
+            throw new Error('lost')
+          },
+          dispose: () => void disposed++,
+        }),
+      },
+    )
+    await view.settle()
+    await view.settle()
+    expect(disposed).toBe(1)
+    expect(view.client.getQueryState(['mesh-sides', 'oak-chest', 1])!.status).toBe('error')
+    expect(sides()).toHaveLength(3)
   })
 })
 

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'bun:test'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join, basename } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { meshInGame } from '../core/meshes'
@@ -1579,6 +1587,31 @@ describe('turning a humanoid that faces the wrong way', () => {
     })
     job.let()
     await settled(takes, file, 'guard')
+  })
+
+  it('makes one turned take of two presses at once', async () => {
+    const { file, takes } = await refusedGuard()
+    const answers = await Promise.all([
+      takes.turn(file, 'guard', { n: 1, facing: 'left' }),
+      takes.turn(file, 'guard', { n: 1, facing: 'away' }),
+    ])
+    expect(answers.filter((answer) => answer!.ok)).toHaveLength(1)
+    const view = await settled(takes, file, 'guard')
+    expect(view.mesh.takes.map((t) => t.n)).toEqual([1, 2])
+  })
+
+  it('poses nothing of a turned take the board could not list', async () => {
+    const { root, file, takes, job } = await refusedGuard()
+    job.hold()
+    await takes.turn(file, 'guard', { n: 1, facing: 'left' })
+    await turning(takes, file)
+    const boards = join(root, 'content-studio/cache/mesh-boards')
+    chmodSync(boards, 0o500)
+    job.let()
+    const view = await settled(takes, file, 'guard')
+    chmodSync(boards, 0o700)
+    expect(view.turning).toMatchObject({ state: 'failed' })
+    expect(job.requests.filter((r) => r.stage === 'poses')).toHaveLength(1)
   })
 
   it('waits behind other takes of the mesh', async () => {

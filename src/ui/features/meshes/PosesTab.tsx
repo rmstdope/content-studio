@@ -44,7 +44,14 @@ function Pose({ sheet, pose, side, n }: { sheet: string; pose: number; side: Sid
 
 /** Where focus goes once what it goes to is drawn. */
 type FocusOn =
-  'in-game' | 'unchoose' | 'choose' | 'band' | { pose: number } | { side: TurnMeshTake['facing'] }
+  | 'in-game'
+  | 'unchoose'
+  | 'choose'
+  | { pose: number }
+  /** The turn's bar, asked for while take `of` was the chosen one. */
+  | { band: true; of: number }
+  /** The side that was pressed, in the question about take `of`. */
+  | { side: TurnMeshTake['facing']; of: number }
 
 /**
  * What to say aloud when the poses of the chosen take are ready or could not be made, or it could
@@ -73,11 +80,10 @@ function useNews(
       )
     } else setNews('')
   }, [n, state?.state])
-  const failed = turn?.state === 'failed' ? turn : undefined
-  useEffect(() => {
-    if (failed) setNews(`Mesh take ${failed.of} could not be turned. ${failed.reason}`)
-  }, [failed?.n, failed?.reason])
-  return news
+  // Said for as long as it holds, so it goes when the turn is tried again and comes back anew.
+  return turn?.state === 'failed'
+    ? `Mesh take ${turn.of} could not be turned. ${turn.reason}`
+    : news
 }
 
 /**
@@ -142,23 +148,28 @@ export function PosesTab({
 
   useEffect(() => {
     if (!focus) return
+    // The question of a take that is not the chosen one any more is not waited for.
+    if (typeof focus === 'object' && 'side' in focus && focus.of !== n) {
+      root.current?.focus()
+      setFocus(null)
+      return
+    }
     const at =
-      typeof focus === 'object'
-        ? 'pose' in focus
+      typeof focus === 'string'
+        ? { 'in-game': '[data-in-game]', unchoose: '[data-unchoose]', choose: '[data-choose]' }[
+            focus
+          ]
+        : 'pose' in focus
           ? `[data-pose="${focus.pose}"]`
-          : `[data-facing-side="${focus.side}"]`
-        : {
-            'in-game': '[data-in-game]',
-            unchoose: '[data-unchoose]',
-            choose: '[data-choose]',
-            band: '[data-band]',
-          }[focus]
-    // With no Choose to land on, the new take's poses not being there, the page has it.
+          : 'band' in focus
+            ? '[data-band]'
+            : `[data-facing-side="${focus.side}"]`
+    // A turn that is over has no bar left, and with no Choose to land on the page has the focus.
+    const over =
+      typeof focus === 'object' && 'band' in focus && (focus.of !== n || turn?.state === 'failed')
     const element =
       root.current?.querySelector<HTMLElement>(at) ??
-      ((focus === 'choose' && !canChoose) || (focus === 'band' && turn?.state === 'failed')
-        ? root.current
-        : null)
+      (over || (focus === 'choose' && !canChoose) ? root.current : null)
     if (element) {
       element.focus()
       setFocus(null)
@@ -224,7 +235,7 @@ export function PosesTab({
   const missing = 'Something needed to make meshes is missing. See Setup.'
   const pick = (of: number, facing: TurnMeshTake['facing']) => {
     if (action.isPending) return
-    ask({ do: 'poses/turn', n: of, facing }, () => setFocus('band'))
+    ask({ do: 'poses/turn', n: of, facing }, () => setFocus({ band: true, of }))
   }
 
   // The turn, its skeleton and its poses under one bar: `posed` once the turned take is made.
@@ -265,7 +276,12 @@ export function PosesTab({
             className="btn"
             type="button"
             {...off(!view.ready && missing)}
-            onClick={() => view.ready && ask({ do: 'retry', stage: 'mesh', n: turn.n })}
+            onClick={() =>
+              view.ready &&
+              ask({ do: 'retry', stage: 'mesh', n: turn.n }, () =>
+                setFocus({ band: true, of: turn.of }),
+              )
+            }
           >
             Try again
           </button>
@@ -276,7 +292,9 @@ export function PosesTab({
       </div>
     ) : (
       turnBand(turn.of, turn.state === 'waiting', null, () =>
-        ask({ do: 'cancel', stage: 'mesh', ns: [turn.n] }, () => setFocus({ side: turn.facing })),
+        ask({ do: 'cancel', stage: 'mesh', ns: [turn.n] }, () =>
+          setFocus({ side: turn.facing, of: turn.of }),
+        ),
       )
     )
 

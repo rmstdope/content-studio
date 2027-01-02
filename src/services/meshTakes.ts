@@ -155,6 +155,8 @@ export function createMeshTakes({
   seed?: () => number
 }) {
   const boards = createSerial()
+  /** The turns asked for and not yet listed as takes, so two presses at once make one. */
+  const asking = new Set<string>()
   const posing = createMeshPoses(jobs)
   const redrawing = createMeshRedraw(jobs)
   /** What each project's computer last answered, for the reads made while views are drawn. */
@@ -486,26 +488,33 @@ export function createMeshTakes({
         const config = entry.turning ? await open(projectFile, mesh.id) : null
         const lock = config?.ok ? await lockOf(root, config.meshes, []) : null
         let listed = false
-        const saved = await engine.changeBoard(projectFile, mesh.id, made, ({ board }) => {
-          if (signal.aborted) return
-          add(board)
-          const source = entry.from?.how === 'adjust' ? entry.from.take : undefined
-          if (entry.turning && lock && source === chosenTake(board, lock[mesh.id])) {
-            board.chosenMesh = n
-            // With the choice, so that no read sees the take chosen without its poses under way.
-            if (result.status === 'done') {
-              posing.start(
-                posed(projectFile, root, mesh.id, n),
-                config!.ok ? config!.mesh : mesh,
-                source,
-              )
+        let posesAfter: number | undefined
+        const saved = await engine.changeBoard(
+          projectFile,
+          mesh.id,
+          made,
+          ({ board }) => {
+            if (signal.aborted) return
+            add(board)
+            const source = entry.from?.how === 'adjust' ? entry.from.take : undefined
+            if (entry.turning && lock && source === chosenTake(board, lock[mesh.id])) {
+              board.chosenMesh = n
+              if (result.status === 'done') posesAfter = source
             }
-          }
-          const takes: { n: number }[] = stage === 'picture' ? board.pictures : board.meshes
-          takes.sort((a, b) => a.n - b.n)
-          entry.decided = true
-          listed = true
-        })
+            const takes: { n: number }[] = stage === 'picture' ? board.pictures : board.meshes
+            takes.sort((a, b) => a.n - b.n)
+            entry.decided = true
+            listed = true
+          },
+          undefined,
+          // Once the board is saved, and still in its turn, so that no read sees the take chosen
+          // without its poses under way.
+          async () => {
+            if (posesAfter === undefined) return
+            const now = config!.ok ? config!.mesh : mesh
+            posing.start(posed(projectFile, root, mesh.id, n), now, posesAfter)
+          },
+        )
         if (saved && 'ok' in saved) throw new Error(`${saved.file} cannot be used`)
         if (!listed) await remove()
       },
@@ -865,22 +874,29 @@ export function createMeshTakes({
         facing,
       })
       if (!from.ok) return from
+      const key = `${projectFile}\0${id}\0${n}`
       const running = engines.mesh
         .entriesOf(projectFile, id)
         .some(
           (e) => e.turning && e.state !== 'failed' && e.from?.how === 'adjust' && e.from.take === n,
         )
-      if (running) return refused(BEING_TURNED)
-      const reserved = await engines.mesh.reserve(
-        projectFile,
-        id,
-        access(root, id, 'mesh', lock[id]?.mesh?.take),
-        1,
-        (number) => newEntry('mesh', mesh, number, { ...from.of, turning: facing }),
-      )
-      if (!Array.isArray(reserved)) return reserved
-      const copies = SHAPE_FILES.map((name): [string, string] => [`${from.folder}/${name}`, name])
-      await begin(projectFile, root, id, 'mesh', reserved, copies)
+      // Looked at and noted with nothing awaited between.
+      if (running || asking.has(key)) return refused(BEING_TURNED)
+      asking.add(key)
+      try {
+        const reserved = await engines.mesh.reserve(
+          projectFile,
+          id,
+          access(root, id, 'mesh', lock[id]?.mesh?.take),
+          1,
+          (number) => newEntry('mesh', mesh, number, { ...from.of, turning: facing }),
+        )
+        if (!Array.isArray(reserved)) return reserved
+        const copies = SHAPE_FILES.map((name): [string, string] => [`${from.folder}/${name}`, name])
+        await begin(projectFile, root, id, 'mesh', reserved, copies)
+      } finally {
+        asking.delete(key)
+      }
       return { ok: true }
     },
 

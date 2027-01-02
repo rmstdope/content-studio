@@ -16,24 +16,24 @@ export function useSideViews(id: string, n: number): string[] | null | undefined
     queryKey: ['mesh-sides', id, n],
     queryFn: async () => {
       if (!kit.supported()) return null
+      // A failure is left as one, so it is tried again when the question is next shown.
+      const loaded = await kit.load(`${takeUrl(id, 'mesh', n)}/model`)
+      const canvas = document.createElement('canvas')
+      const renderer = kit.renderer(canvas)
       try {
-        const loaded = await kit.load(`${takeUrl(id, 'mesh', n)}/model`)
-        const canvas = document.createElement('canvas')
-        const renderer = kit.renderer(canvas)
         renderer.show(loaded)
         const turns = [atView(0), ...QUESTION_SIDES.map(({ degrees }) => atSide(degrees))]
-        const pictures = turns.map((turn) => {
+        return turns.map((turn) => {
           renderer.draw(turn)
           return canvas.toDataURL()
         })
+      } finally {
         renderer.dispose()
         // A browser keeps only so many drawing contexts, and this one is done with.
         canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
-        return pictures
-      } catch {
-        return null
       }
     },
+    retry: false,
     staleTime: Infinity,
   }).data
 }
