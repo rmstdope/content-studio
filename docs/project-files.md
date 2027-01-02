@@ -893,7 +893,9 @@ when not as usual: `gameHeight` (what the game said, when the mesh was made anot
 it), `texture` (`1024`, the pixels a side of its colour texture; absent: 512), `colour` (`own`) and `turn`, the degrees (90, 180 or 270) it was turned from how it was
 generated.
 A humanoid's GLB is its take's mesh with a skeleton added: then `sha` is the checksum of the file
-written and `takeSha` that of the take's mesh, which says which take is in the game.
+written and `takeSha` that of the take's mesh, which says which take is in the game. `longClothes`
+(`true`, or absent) says that skeleton holds the mesh's long clothes together; a humanoid in long
+clothes without it was chosen before that and moves the old way until chosen again.
 
 <!-- prettier-ignore -->
 ```json
