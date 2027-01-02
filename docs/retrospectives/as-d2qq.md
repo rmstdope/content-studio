@@ -23,7 +23,8 @@ refused take shows. The review found it.
 
 **Why:** every mesh rendered while building was a `clean.glb`.
 
-**Cost:** one round of fixes after review.
+**Cost:** one round of fixes after review, on a change the navigator then dropped for one in the
+clean step (`blender/normalise.py`).
 
 **Prevent by:** a line in `docs/architecture.md` §8.15 or the views' tests naming both meshes the
 views are made from, `clean.glb` and a refused take's `mesh.glb`, to be rendered when
