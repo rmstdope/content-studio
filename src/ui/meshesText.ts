@@ -128,7 +128,13 @@ export function posesStatus(view: MeshPageView): { text: string; chip: string } 
   if ((mesh.inGame && !mesh.fileExists) || mesh.behind?.fileExists === false) {
     return { text: 'File missing', chip: 'chip chip-warn' }
   }
-  const state = view.poses?.[mesh.n]?.state ?? 'none'
+  const poses = view.poses?.[mesh.n]
+  const turn = view.turning?.of === mesh.n ? view.turning.state : undefined
+  if (turn === 'failed') return { text: 'Could not be made', chip: 'chip chip-danger' }
+  if (turn || (poses?.state === 'making' && poses.turnedFrom !== undefined)) {
+    return { text: 'Turning', chip: 'chip chip-accent' }
+  }
+  const state = poses?.state ?? 'none'
   if (state === 'making') return { text: 'Making poses', chip: 'chip chip-accent' }
   if (state === 'failed') return { text: 'Could not be made', chip: 'chip chip-danger' }
   if (mesh.inGame && (mesh.skeleton || !mesh.here)) {
@@ -173,6 +179,16 @@ export function timeLeftLine(seconds: number, takes: number): string {
   return takes > 1
     ? `${time} for all ${takes}. You can leave this page; they keep going.`
     : `${time}. You can leave this page; it keeps going.`
+}
+
+/** The time a turn's skeleton and poses take, which is not measured. */
+export const TURN_POSE_SECONDS = 10
+
+/** The line under a turn's bar: "about 20 seconds left. …", to ten seconds. */
+export function turnLeftLine(seconds: number): string {
+  const rounded = Math.max(10, Math.round(seconds / 10) * 10)
+  const time = rounded < 60 ? `${rounded} seconds` : meshTimeText(rounded)
+  return `about ${time} left. You can leave this page; it keeps going.`
 }
 
 /** The line of the takes waiting: "Takes 3 and 4 · Waiting for another take to finish". */

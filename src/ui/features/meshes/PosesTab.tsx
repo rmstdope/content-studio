@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  MESH_PARTS,
   MESH_POSES,
   type ChosenMeshState,
   type MeshPageView,
+  type PartState,
   type PosesState,
+  type TurnMeshTake,
+  type TurningTake,
 } from '../../../core/meshTakes'
 import { useMeshAction, type MeshStep } from '../../api'
 import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { Confirm } from '../../components/Confirm'
 import { Overlay } from '../../components/Overlay'
-import { meshNotice } from '../../meshesText'
+import { meshNotice, takeFacts, TURN_POSE_SECONDS, turnLeftLine } from '../../meshesText'
 import { off } from '../../off'
 import { routeHref } from '../../route'
+import { FrontQuestion } from './FrontQuestion'
 import { Choices } from './MeshSettingsFields'
 import { MeshView, RedrawLine, viewsUrl } from './MeshPieces'
 
@@ -38,16 +43,34 @@ function Pose({ sheet, pose, side, n }: { sheet: string; pose: number; side: Sid
 }
 
 /** Where focus goes once what it goes to is drawn. */
-type FocusOn = 'in-game' | 'unchoose' | 'choose' | { pose: number }
+type FocusOn =
+  | 'in-game'
+  | 'unchoose'
+  | 'choose'
+  | { pose: number }
+  /** The turn's bar, asked for while take `of` was the chosen one. */
+  | { band: true; of: number }
+  /** The side that was pressed, in the question about take `of`. */
+  | { side: TurnMeshTake['facing']; of: number }
 
-/** What to say aloud when the poses of the chosen take are ready or could not be made. */
-function useNews(n: number, state: PosesState | undefined): string {
+/**
+ * What to say aloud when the poses of the chosen take are ready or could not be made, or it could
+ * not be turned. `turnedFrom` is the take it was turned from, if any.
+ */
+function useNews(
+  n: number,
+  state: PosesState | undefined,
+  turn: TurningTake | undefined,
+  turnedFrom: number | undefined,
+): string {
   const seen = useRef({ n, state: state?.state })
   const [news, setNews] = useState('')
   useEffect(() => {
     const was = seen.current
     seen.current = { n, state: state?.state }
-    if (was.n !== n || was.state === state?.state) return
+    // The take a turn made takes over from the one it was turned from, and its news are told.
+    const took = was.n !== n && was.n === turnedFrom
+    if (!took && (was.n !== n || was.state === state?.state)) return
     if (state?.state === 'made') setNews(`The poses of take ${n} are ready.`)
     else if (state?.state === 'failed') {
       setNews(
@@ -57,7 +80,10 @@ function useNews(n: number, state: PosesState | undefined): string {
       )
     } else setNews('')
   }, [n, state?.state])
-  return news
+  // Said for as long as it holds, so it goes when the turn is tried again and comes back anew.
+  return turn?.state === 'failed'
+    ? `Mesh take ${turn.of} could not be turned. ${turn.reason}`
+    : news
 }
 
 /**
@@ -90,7 +116,13 @@ export function PosesTab({
   const oldOf = (of: number) => view.mesh.takes.find((t) => t.n === of)
   const stateOf = (take: number): PosesState => view.poses?.[take] ?? { state: 'none' }
   const newState = stateOf(n)
-  const news = useNews(n, newState)
+  const turn = view.turning?.of === n ? view.turning : undefined
+  const from = oldOf(n)?.from
+  const news = useNews(n, newState, turn, from?.how === 'adjust' ? from.take : undefined)
+  // Being turned, or posed as the end of a turn: one piece of work.
+  const turningNow =
+    (turn !== undefined && turn.state !== 'failed') ||
+    (newState.state === 'making' && newState.turnedFrom !== undefined)
   // Both takes to switch between: only once the new one's poses are there.
   const both = behind !== undefined && newState.state === 'made'
   const showsGame = both && which === 'game'
@@ -105,18 +137,39 @@ export function PosesTab({
   const made = here && stateOf(take).state === 'made'
   const canChoose = made && (!inGame || unskinned)
 
+  // A band that had the focus and is done leaves it on the page.
+  const wasTurning = useRef(turningNow)
+  useEffect(() => {
+    if (wasTurning.current && !turningNow && document.activeElement === document.body) {
+      root.current?.focus()
+    }
+    wasTurning.current = turningNow
+  }, [turningNow])
+
   useEffect(() => {
     if (!focus) return
+    // The question of a take that is not the chosen one any more is not waited for.
+    if (typeof focus === 'object' && 'side' in focus && focus.of !== n) {
+      root.current?.focus()
+      setFocus(null)
+      return
+    }
     const at =
-      typeof focus === 'object'
-        ? `[data-pose="${focus.pose}"]`
-        : { 'in-game': '[data-in-game]', unchoose: '[data-unchoose]', choose: '[data-choose]' }[
+      typeof focus === 'string'
+        ? { 'in-game': '[data-in-game]', unchoose: '[data-unchoose]', choose: '[data-choose]' }[
             focus
           ]
-    // With no Choose to land on, the new take's poses not being there, the page has it.
+        : 'pose' in focus
+          ? `[data-pose="${focus.pose}"]`
+          : 'band' in focus
+            ? '[data-band]'
+            : `[data-facing-side="${focus.side}"]`
+    // A turn that is over has no bar left, and with no Choose to land on the page has the focus.
+    const over =
+      typeof focus === 'object' && 'band' in focus && (focus.of !== n || turn?.state === 'failed')
     const element =
       root.current?.querySelector<HTMLElement>(at) ??
-      (focus === 'choose' && !canChoose ? root.current : null)
+      (over || (focus === 'choose' && !canChoose) ? root.current : null)
     if (element) {
       element.focus()
       setFocus(null)
@@ -179,9 +232,81 @@ export function PosesTab({
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  const missing = 'Something needed to make meshes is missing. See Setup.'
+  const pick = (of: number, facing: TurnMeshTake['facing']) => {
+    if (action.isPending) return
+    ask({ do: 'poses/turn', n: of, facing }, () => setFocus({ band: true, of }))
+  }
+
+  // The turn, its skeleton and its poses under one bar: `posed` once the turned take is made.
+  const turnBand = (
+    of: number,
+    waiting: boolean,
+    posed: PartState[] | null,
+    cancel: () => void,
+  ) => {
+    const parts: PartState[] = [
+      { name: 'Turning it', state: posed ? 'done' : waiting ? 'todo' : 'now' },
+      ...(posed ?? MESH_PARTS.poses.map(({ name }) => ({ name, state: 'todo' as const }))),
+    ]
+    const seconds = (posed ? 0 : turn!.secondsLeft) + TURN_POSE_SECONDS
+    return (
+      <section className="panel mesh-band" aria-label="Turning the mesh" data-band tabIndex={-1}>
+        <div className="mesh-band-head">
+          <strong>Turning mesh take {of} to face you</strong>
+          <button className="btn" type="button" onClick={cancel}>
+            Cancel
+          </button>
+        </div>
+        <Parts parts={parts} />
+        <span className="muted">
+          {waiting ? 'Waiting for another take to finish.' : turnLeftLine(seconds)}
+        </span>
+      </section>
+    )
+  }
+
+  const turnStanding = (turn: TurningTake) =>
+    turn.state === 'failed' ? (
+      <div className="panel mesh-failed">
+        <strong>Mesh take {turn.of} could not be turned.</strong>
+        <span>{turn.reason}</span>
+        <span className="mesh-buttons">
+          <button
+            className="btn"
+            type="button"
+            {...off(!view.ready && missing)}
+            onClick={() =>
+              view.ready &&
+              ask({ do: 'retry', stage: 'mesh', n: turn.n }, () =>
+                setFocus({ band: true, of: turn.of }),
+              )
+            }
+          >
+            Try again
+          </button>
+          <button className="btn" type="button" onClick={onTryAnother}>
+            Try another mesh
+          </button>
+        </span>
+      </div>
+    ) : (
+      turnBand(turn.of, turn.state === 'waiting', null, () =>
+        ask({ do: 'cancel', stage: 'mesh', ns: [turn.n] }, () =>
+          setFocus({ side: turn.facing, of: turn.of }),
+        ),
+      )
+    )
+
   // What stands in the way of a take's poses, or how far they have come.
   const standing = (of: number) => {
+    if (turn && of === n) return turnStanding(turn)
     const state = stateOf(of)
+    if (state.state === 'making' && state.turnedFrom !== undefined) {
+      return turnBand(state.turnedFrom, false, state.parts, () =>
+        ask({ do: 'poses/cancel', n: of }),
+      )
+    }
     if (state.state === 'making') {
       return (
         <section className="panel mesh-band" aria-label="Poses being made">
@@ -195,19 +320,7 @@ export function PosesTab({
               Cancel
             </button>
           </div>
-          <progress
-            className="mesh-bar"
-            value={state.parts.filter((part) => part.state === 'done').length}
-            max={state.parts.length}
-          />
-          <ul className="mesh-parts">
-            {state.parts.map((part) => (
-              <li key={part.name} className={`mesh-part-${part.state}`}>
-                {part.state === 'done' ? '✓ ' : part.state === 'now' ? '● ' : ''}
-                {part.name}
-              </li>
-            ))}
-          </ul>
+          <Parts parts={state.parts} />
           <span className="muted">
             a few seconds left. You can leave this page; it keeps going.
           </span>
@@ -221,12 +334,22 @@ export function PosesTab({
             {state.retry ? 'Could not be made' : `Mesh take ${of} could not be given a skeleton.`}
           </strong>
           <span>{state.reason}</span>
+          {state.arms && of === n && (
+            <FrontQuestion
+              id={id}
+              n={of}
+              old={oldOf(of)?.old}
+              turned={Boolean(oldOf(of)?.made?.turned)}
+              ready={view.ready}
+              onPick={(facing) => pick(of, facing)}
+            />
+          )}
           <span className="mesh-buttons">
             {state.retry ? (
               <button
                 className="btn"
                 type="button"
-                {...off(!view.ready && 'Something needed to make meshes is missing. See Setup.')}
+                {...off(!view.ready && missing)}
                 onClick={() => view.ready && ask({ do: 'poses', n: of })}
               >
                 Try again
@@ -382,6 +505,10 @@ export function PosesTab({
   const amber = notice && (mesh.inGame || mesh.behind?.fileExists === false) ? notice : null
   // "No skeleton fits" offers another mesh in its own box, and the panel does not ask again.
   const noFit = take === n && newState.state === 'failed' && !newState.retry
+  // So does a turn, which is the answer to it.
+  const turning = take === n && (turn !== undefined || turningNow)
+  const info = oldOf(take)
+  const facts = info?.from && takeFacts(info, view.height)
   const keys = [
     made && 'B front or back',
     both && 'G new or in the game',
@@ -470,6 +597,7 @@ export function PosesTab({
           <h2 className="section-title">Made from</h2>
           {here && <MeshView sheet={viewsUrl(id, take, oldOf(take)?.old)} view={0} label="" />}
           <span className="muted">Mesh take {take}</span>
+          {facts && <span className="muted">{facts}</span>}
           {made && (
             <>
               <h2 className="section-title">What to look for</h2>
@@ -478,7 +606,7 @@ export function PosesTab({
               </span>
             </>
           )}
-          {!noFit && (
+          {!noFit && !turning && (
             <>
               <h2 className="section-title">Not right?</h2>
               <button className="btn" type="button" onClick={onTryAnother}>
@@ -509,6 +637,27 @@ export function PosesTab({
         />
       )}
     </div>
+  )
+}
+
+/** The bar and the parts of a piece of work on a take. */
+function Parts({ parts }: { parts: PartState[] }) {
+  return (
+    <>
+      <progress
+        className="mesh-bar"
+        value={parts.filter((part) => part.state === 'done').length}
+        max={parts.length}
+      />
+      <ul className="mesh-parts">
+        {parts.map((part) => (
+          <li key={part.name} className={`mesh-part-${part.state}`}>
+            {part.state === 'done' ? '✓ ' : part.state === 'now' ? '● ' : ''}
+            {part.name}
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 

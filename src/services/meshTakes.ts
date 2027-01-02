@@ -19,6 +19,8 @@ import {
   type PosesState,
   type RedrawMeshTakes,
   type MeshStageView,
+  type TurningTake,
+  type TurnMeshTake,
   type MeshTake,
   type MeshTakeMade,
   type MeshTakeStage,
@@ -80,6 +82,7 @@ const GONE = 'That take is not there any more.'
 const ELSEWHERE = 'Its take is not on this computer, so nothing can be made from it.'
 const SOURCE = 'source.png'
 const REFUSED = 'This take does not match its picture.'
+const BEING_TURNED = 'It is being turned already.'
 
 /** The files of a mesh take its shape is, from which another take is made with other settings. */
 const SHAPE_FILES = [
@@ -127,6 +130,11 @@ interface Entry extends TakeEntry {
   gameWords?: string
   /** For a take made from another. */
   from?: MeshFrom
+  /**
+   * For a turn asked for on Poses: the way the front pointed. Made, the take is chosen and posed,
+   * if the take it is turned from is still the chosen one.
+   */
+  turning?: TurnMeshTake['facing']
   done: Set<MeshStep>
   step: MeshStep | null
   stepStartedAt: number
@@ -169,6 +177,8 @@ export function createMeshTakes({
   seed?: () => number
 }) {
   const boards = createSerial()
+  /** The turns asked for and not yet listed as takes, so two presses at once make one. */
+  const asking = new Set<string>()
   const posing = createMeshPoses(jobs)
   const redrawing = createMeshRedraw(jobs)
   /** What each project's computer last answered, for the reads made while views are drawn. */
@@ -453,7 +463,9 @@ export function createMeshTakes({
         if (result.status === 'failed') {
           entry.failedStep = result.step
           entry.step = null
-          throw new Error(meshFailure(stage, result.step, result.reason))
+          const why = meshFailure(stage, result.step, result.reason)
+          // A turn is one step to the person who asked for it.
+          throw new Error(entry.turning ? why.replace(/^.*? stopped:/, 'Turning it stopped:') : why)
         }
         const file = result.status === 'refused' ? undefined : result.files
         const bytes = async (path: string) => new Uint8Array(await Bun.file(path).bytes())
@@ -495,26 +507,87 @@ export function createMeshTakes({
                 }
                 return (board: MeshBoard) => void board.meshes.push(model)
               })()
+        // What is in the game, which a turn goes by; read before the board's turn.
+        const config = entry.turning ? await open(projectFile, mesh.id) : null
+        const lock = config?.ok ? await lockOf(root, config.meshes, []) : null
         let listed = false
-        const saved = await engine.changeBoard(projectFile, mesh.id, made, ({ board }) => {
-          if (signal.aborted) return
-          add(board)
-          const takes: { n: number }[] = stage === 'picture' ? board.pictures : board.meshes
-          takes.sort((a, b) => a.n - b.n)
-          entry.decided = true
-          listed = true
-        })
+        let posesAfter: number | undefined
+        const saved = await engine.changeBoard(
+          projectFile,
+          mesh.id,
+          made,
+          ({ board }) => {
+            if (signal.aborted) return
+            add(board)
+            const source = entry.from?.how === 'adjust' ? entry.from.take : undefined
+            if (entry.turning && lock && source === chosenTake(board, lock[mesh.id])) {
+              board.chosenMesh = n
+              if (result.status === 'done') posesAfter = source
+            }
+            const takes: { n: number }[] = stage === 'picture' ? board.pictures : board.meshes
+            takes.sort((a, b) => a.n - b.n)
+            entry.decided = true
+            listed = true
+          },
+          undefined,
+          // Once the board is saved, and still in its turn, so that no read sees the take chosen
+          // without its poses under way.
+          async () => {
+            if (posesAfter === undefined) return
+            const now = config!.ok ? config!.mesh : mesh
+            posing.start(posed(projectFile, root, mesh.id, n), now, posesAfter)
+          },
+        )
         if (saved && 'ok' in saved) throw new Error(`${saved.file} cannot be used`)
         if (!listed) await remove()
       },
     })
   }
 
+  /** The humanoid take that is chosen: the one waiting on the board, else the one in the game. */
+  const chosenTake = (board: MeshBoard, entry: MeshLockEntry | undefined) =>
+    board.chosenMesh ?? board.meshes.find((take) => isInGame(take, entry))?.n
+
+  /** The turn of the chosen take `of` under way, or else the last that failed. */
+  function turnView(
+    entries: Entry[],
+    of: number,
+    takes: MeshTake[],
+    figures: Figures,
+  ): TurningTake | undefined {
+    const turns = entries.filter(
+      (entry) =>
+        entry.turning &&
+        entry.from?.how === 'adjust' &&
+        entry.from.take === of &&
+        !takes.some((take) => take.n === entry.n),
+    )
+    const turn = turns.find((entry) => entry.state !== 'failed') ?? turns.at(-1)
+    if (!turn) return undefined
+    const elapsed = turn.step ? (now() - turn.stepStartedAt) / 1000 : 0
+    return {
+      of,
+      n: turn.n,
+      facing: turn.turning!,
+      state: turn.state === 'making' ? 'turning' : turn.state,
+      ...(turn.state === 'failed' && { reason: turn.message }),
+      secondsLeft: takeSecondsLeft(
+        'mesh',
+        stepFigures(figures, turn.shape?.kind ?? turn.mesh.kind, turn.shape?.colour),
+        turn.done,
+        turn.step,
+        elapsed,
+      ),
+    }
+  }
+
   const newEntry = (
     stage: MeshTakeStage,
     mesh: MeshEntry,
     n: number,
-    of: Partial<Pick<Entry, 'picture' | 'words' | 'gameWords' | 'from' | 'shape' | 'seed'>> = {},
+    of: Partial<
+      Pick<Entry, 'picture' | 'words' | 'gameWords' | 'from' | 'shape' | 'seed' | 'turning'>
+    > = {},
   ): Entry => ({
     n,
     stage,
@@ -776,6 +849,10 @@ export function createMeshTakes({
         shown.map((n) => [n, posing.stateOf(posed(projectFile, root, id, n))]),
       )
     }
+    const turning =
+      mesh.kind === 'humanoid' && standing?.mesh
+        ? turnView(read.also, standing.mesh.n, board.meshes, figures)
+        : undefined
     const tried = Object.values(poses ?? {}).some((p) => p.state === 'making')
     const busy = Boolean(picture.making || model.making) || tried
     return {
@@ -790,6 +867,7 @@ export function createMeshTakes({
       picture: chosenSeen(picture, chosenHere(standing ?? undefined).picture),
       mesh: chosenSeen(model, chosenHere(standing ?? undefined).mesh),
       ...(poses && { poses }),
+      ...(turning && { turning }),
       ...(redraw && { redraw }),
       chosen: standing ? { ok: true, ...standing } : { ok: false, problems },
       // Not asked while takes are being made or drawn again, which is when the page asks again
@@ -803,8 +881,92 @@ export function createMeshTakes({
     }
   }
 
+  /** Copies what an adjusted take starts with into its folder, and starts the jobs reserved. */
+  async function begin(
+    projectFile: string,
+    root: string,
+    id: string,
+    stage: MeshTakeStage,
+    reserved: Entry[],
+    copies: [from: string, to: string][],
+  ): Promise<void> {
+    if (copies.length) {
+      try {
+        for (const entry of reserved) {
+          // Copied now, so choosing or dropping meanwhile does not change what it is made from.
+          for (const [from, name] of copies) {
+            const to = resolveInRoot(root, `${takeDir(id, stage, entry.n)}/${name}`)
+            await mkdir(dirname(to), { recursive: true })
+            await copyFile(resolveInRoot(root, from), to)
+          }
+        }
+      } catch (error) {
+        // No job has begun: nothing may be left waiting for one, or on disk.
+        for (const entry of reserved) {
+          engines[stage].discard(projectFile, id, entry.n)
+          const folder = resolveInRoot(root, takeDir(id, stage, entry.n))
+          await rm(folder, { recursive: true, force: true }).catch(() => {})
+        }
+        throw error
+      }
+    }
+    for (const entry of reserved) run(projectFile, root, entry)
+  }
+
   return {
     view,
+
+    /**
+     * Turns a humanoid's take `n` so that the front that pointed `facing` faces the viewer: a new
+     * take from its shape, which is chosen and posed once made. It waits for any other take.
+     */
+    async turn(projectFile: string, id: string, { n, facing }: TurnMeshTake): Promise<MeshAnswer> {
+      const at = await open(projectFile, id)
+      if (!at?.ok) return at
+      const { root, meshes, mesh } = at
+      if (mesh.kind !== 'humanoid') return refused('Only a humanoid has poses.')
+      if (!(await ready(projectFile))) return refused(MISSING)
+      const lock = await lockOf(root, meshes, [])
+      if (!lock) return refused('The meshes lock could not be read.')
+      const board = await readBoard(root, id)
+      if ('ok' in board) return board
+      const source = board.meshes.find((take) => take.n === n)
+      if (!source) return refused(GONE)
+      if (n !== chosenTake(board, lock[id]))
+        return refused('Only the chosen mesh take can be turned.')
+      const from = await adjustment(root, mesh, {
+        take: n,
+        height: source.height,
+        detail: source.detail ?? 'normal',
+        colour: source.colour ?? 'picture',
+        facing,
+      })
+      if (!from.ok) return from
+      const key = `${projectFile}\0${id}\0${n}`
+      const running = engines.mesh
+        .entriesOf(projectFile, id)
+        .some(
+          (e) => e.turning && e.state !== 'failed' && e.from?.how === 'adjust' && e.from.take === n,
+        )
+      // Looked at and noted with nothing awaited between.
+      if (running || asking.has(key)) return refused(BEING_TURNED)
+      asking.add(key)
+      try {
+        const reserved = await engines.mesh.reserve(
+          projectFile,
+          id,
+          access(root, id, 'mesh', lock[id]?.mesh?.take),
+          1,
+          (number) => newEntry('mesh', mesh, number, { ...from.of, turning: facing }),
+        )
+        if (!Array.isArray(reserved)) return reserved
+        const copies = SHAPE_FILES.map((name): [string, string] => [`${from.folder}/${name}`, name])
+        await begin(projectFile, root, id, 'mesh', reserved, copies)
+      } finally {
+        asking.delete(key)
+      }
+      return { ok: true }
+    },
 
     /** Asks for `count` more takes of one stage. */
     async make(
@@ -875,27 +1037,7 @@ export function createMeshTakes({
         (n) => newEntry(stage, mesh, n, of),
       )
       if (!Array.isArray(reserved)) return reserved
-      if (copies.length) {
-        try {
-          for (const entry of reserved) {
-            // Copied now, so choosing or dropping meanwhile does not change what it is made from.
-            for (const [from, name] of copies) {
-              const to = resolveInRoot(root, `${takeDir(id, stage, entry.n)}/${name}`)
-              await mkdir(dirname(to), { recursive: true })
-              await copyFile(resolveInRoot(root, from), to)
-            }
-          }
-        } catch (error) {
-          // No job has begun: nothing may be left waiting for one, or on disk.
-          for (const entry of reserved) {
-            engines[stage].discard(projectFile, id, entry.n)
-            const folder = resolveInRoot(root, takeDir(id, stage, entry.n))
-            await rm(folder, { recursive: true, force: true }).catch(() => {})
-          }
-          throw error
-        }
-      }
-      for (const entry of reserved) run(projectFile, root, entry)
+      await begin(projectFile, root, id, stage, reserved, copies)
       return { ok: true }
     },
 
@@ -908,8 +1050,10 @@ export function createMeshTakes({
       const at = await open(projectFile, id)
       if (!at?.ok) return at
       if (!(await ready(projectFile))) return refused(MISSING)
-      if (underWay(projectFile, id, stage)) return refused(BEING_MADE)
-      const from = engines[stage].entriesOf(projectFile, id).find((e) => e.n === n)?.from
+      const failed = engines[stage].entriesOf(projectFile, id).find((e) => e.n === n)
+      // A turn waits behind the takes under way, as it did the first time.
+      if (!failed?.turning && underWay(projectFile, id, stage)) return refused(BEING_MADE)
+      const from = failed?.from
       if (from && from.how !== 'adjust') {
         const board = await readBoard(at.root, id)
         if ('ok' in board) return board

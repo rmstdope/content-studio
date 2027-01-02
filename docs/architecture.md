@@ -3183,7 +3183,7 @@ chosen take is never shown as new. Which take is looked at and the count menu ar
 `content-studio/cache/mesh-boards/<id>.json` and a folder per take in
 `content-studio/cache/mesh-takes/<id>/<stage>-<n>/`. The routes are `GET /api/meshes/:id`,
 `POST :id/{make,retry,cancel,drop,seen,choose,unchoose,words}`, `GET :id/picture` (the chosen one) and
-`GET :id/takes/:stage/:n`, `GET :id/takes/mesh/:n/model` (the take's GLB), `POST :id/settings`, and for a humanoid's poses `POST :id/poses{,/cancel,/choose,/unchoose}` and
+`GET :id/takes/:stage/:n`, `GET :id/takes/mesh/:n/model` (the take's GLB), `POST :id/settings`, and for a humanoid's poses `POST :id/poses{,/turn,/cancel,/choose,/unchoose}` and
 `GET :id/poses/:n` (the take's sheet). `CONTENT_STUDIO_FAKE_MESHES=1` runs the stand-in job
 with no Setup check, for trying the pages without the models.
 
@@ -3267,6 +3267,26 @@ the front above the back, cut up in the browser.
   Un-choose on the Mesh tab takes back both when that take is in the game.
 - A mesh in the game without a skeleton, one the game has since made a humanoid, shows its poses
   with Choose, which writes it again with its skeleton.
+
+**A humanoid that faces the wrong way** (as-jcmp; `ui/features/meshes/FrontQuestion.tsx`; screens
+`docs/ui/as-jcmp-*.html`). A mesh turned a quarter or half round is refused as if an arm were
+missing, so a refusal for an arm (`armsMissing`; not one for a foot) asks on Poses which side is
+the front. The four sides are drawn in the browser from the take's GLB as it is turned
+(`turn/sides.ts`), since the sheet of views has no Right side; with no WebGL2 the sheet's stills
+stand in and Right is blank.
+
+- `POST :id/poses/turn { n, facing }` makes an adjusted take (above) with the source's height,
+  detail and colour, turned so that the side pressed faces the viewer. It waits behind any take
+  being made, of this mesh too; a second turn of the same take while one runs is refused. Only the chosen take can be
+  turned; any other is refused.
+- Made, the new take is chosen and its poses are started in the same change of the board, so no
+  read sees it chosen without them, but only while the take turned is still the chosen one. A mesh
+  chosen meanwhile keeps the choice, and the turned take joins the row.
+- The turn, the skeleton and the poses are shown as one piece of work. The page's view says the
+  turn of the chosen take (`turning`), and the poses say which take they were turned from
+  (`turnedFrom`), both kept in memory like every take under way. Cancel while it turns is the mesh
+  takes' cancel; afterwards it cancels only the poses. A failed turn leaves the first take chosen,
+  and Try again is the takes' retry, which makes the same turn.
 
 **Turning a mesh** (as-hbbz.11; `ui/features/meshes/turn/`; screens `docs/ui/as-hbbz.11-*.html`).
 Full screen on the Mesh tab draws the take's GLB with WebGL2: the clean mesh, or for a refused take

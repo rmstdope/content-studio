@@ -9347,6 +9347,75 @@ button.cue-chip[aria-expanded='true'] {
   color: var(--danger-ink);
 }
 
+/* Which side of a mesh is its front: four in a row, the one it has now dimmed. */
+.mesh-front {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--text);
+}
+
+.mesh-front-sides {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mesh-front-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+.mesh-front-side img,
+.mesh-front-side .mesh-view {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background-color: var(--inset);
+}
+
+button.mesh-front-side {
+  cursor: pointer;
+}
+
+button.mesh-front-side[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.mesh-front-now {
+  opacity: 0.6;
+}
+
+.mesh-front-say {
+  display: none;
+  font-weight: 600;
+}
+
+button.mesh-front-side:is(:hover, :focus-visible):not([aria-disabled='true']) img,
+button.mesh-front-side:is(:hover, :focus-visible):not([aria-disabled='true']) .mesh-view {
+  border-color: var(--accent);
+}
+
+button.mesh-front-side:is(:hover, :focus-visible):not([aria-disabled='true']) .mesh-front-say {
+  display: block;
+}
+
+button.mesh-front-side:is(:hover, :focus-visible):not([aria-disabled='true']) .mesh-front-name {
+  display: none;
+}
+
 .mesh-retry {
   color: var(--danger-ink);
 }
@@ -9769,6 +9838,10 @@ button.cue-chip[aria-expanded='true'] {
   }
 
   .mesh-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mesh-front-sides {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

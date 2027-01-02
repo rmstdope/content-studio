@@ -7,6 +7,7 @@ import {
   MeshSettingsBody,
   MeshStageBody,
   MeshTakeBody,
+  MeshTurnBody,
   MeshWordsBody,
 } from '../core/meshTakes'
 import type { Action } from './mcpActions'
@@ -79,6 +80,11 @@ export const MESH_ACTIONS: readonly Action[] = [
     MeshPosesBody,
   ),
   mesh('cancel the Poses being made', '/api/meshes/:id/poses/cancel', MeshPosesBody),
+  mesh(
+    'turn a humanoid’s chosen mesh take that faces the wrong way: a new take, which is chosen and posed once made; cancel it as a mesh take',
+    '/api/meshes/:id/poses/turn',
+    MeshTurnBody,
+  ),
   mesh(
     'choose in Poses: the humanoid’s mesh goes in the game with its skeleton, and the picture it was made from becomes the chosen one when it still can',
     '/api/meshes/:id/poses/choose',

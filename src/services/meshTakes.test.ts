@@ -1,5 +1,14 @@
+import { STARTING_SECONDS } from '../core/takeTimes'
 import { describe, expect, it } from 'bun:test'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join, basename } from 'node:path'
 import { projectJson, tempRepo } from '../../test/helpers'
 import { meshInGame } from '../core/meshes'
@@ -1480,6 +1489,274 @@ describe('a humanoid’s poses', () => {
     await settled(takes, file, 'guard')
     expect(await takes.choosePoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
     expect(await chosenOf(takes, file)).toMatchObject({ inGame: true, skeleton: true })
+  })
+})
+
+describe('turning a humanoid that faces the wrong way', () => {
+  const BOARD = 'content-studio/cache/mesh-boards/guard.json'
+  const ARMS = 'One of its arms could not be found. Both feet and both arms must show.'
+  const FEET = 'One of its feet could not be found. Both feet and both arms must show.'
+
+  /** Stand-in jobs: no skeleton for `refused` takes, and a turn held until let go or failed. */
+  function turner({ refused = [1], reason = ARMS } = {}) {
+    let open = Promise.resolve()
+    let release = () => {}
+    let failing: string | undefined
+    const requests: MeshRequest[] = []
+    const jobs: MeshJobs = {
+      standIn: true,
+      draw,
+      async run(request, options) {
+        requests.push(request)
+        const n = Number(/-(\d+)$/.exec(request.folder)![1])
+        if (request.stage === 'mesh' && request.from === 'clean') {
+          options?.onProgress?.({ step: 'clean', state: 'started' })
+          await Promise.race([
+            open,
+            new Promise((done) => options?.signal?.addEventListener('abort', done)),
+          ])
+          if (options?.signal?.aborted) return { status: 'cancelled' }
+          if (failing) return { status: 'failed', step: 'clean', reason: failing, files: {} }
+        }
+        return createFakeMeshJobs(
+          request.stage === 'poses' && refused.includes(n) ? { noSkeleton: reason } : {},
+        ).run(request, options)
+      },
+    }
+    return {
+      jobs,
+      requests,
+      hold() {
+        open = new Promise((done) => (release = done))
+      },
+      let: () => release(),
+      fail: (why: string | undefined) => (failing = why),
+    }
+  }
+
+  /** A guard whose chosen mesh take 1 got no skeleton. */
+  async function refusedGuard(options?: Parameters<typeof turner>[0]) {
+    const { root, file } = repo()
+    const job = turner(options)
+    const takes = service(job.jobs)
+    await withPicture(takes, file, 'guard')
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 1 })
+    await settled(takes, file, 'guard')
+    return { root, file, takes, job }
+  }
+
+  const look = async (takes: MeshTakes, file: string) =>
+    (await takes.view(file, 'guard')) as MeshPageView
+  const chosen = (view: MeshPageView) => (view.chosen.ok ? view.chosen.mesh?.n : undefined)
+  /** Waits until the job has been asked to turn, so that it is under way. */
+  async function turning(takes: MeshTakes, file: string) {
+    for (;;) {
+      const view = await look(takes, file)
+      if (view.turning?.state === 'turning') return view
+      await Bun.sleep(2)
+    }
+  }
+
+  it('says that an arm could not be found, and not for a foot', async () => {
+    const arms = await refusedGuard()
+    expect((await look(arms.takes, arms.file)).poses![1]).toEqual({
+      state: 'failed',
+      reason: ARMS,
+      retry: false,
+      arms: true,
+    })
+    const feet = await refusedGuard({ reason: FEET })
+    expect((await look(feet.takes, feet.file)).poses![1]).not.toHaveProperty('arms')
+  })
+
+  it('makes a turned take of the same shape, chooses it and poses it', async () => {
+    const { root, file, takes, job } = await refusedGuard()
+    expect(await takes.turn(file, 'guard', { n: 1, facing: 'away' })).toEqual({ ok: true })
+    const view = await settled(takes, file, 'guard')
+    expect(chosen(view)).toBe(2)
+    expect(view.poses![2]).toEqual({ state: 'made' })
+    expect(view.turning).toBeUndefined()
+    expect(view.mesh.takes.map((t) => t.n)).toEqual([1, 2])
+    expect(view.mesh.takes[1]).toMatchObject({
+      from: { how: 'adjust', take: 1 },
+      made: { turned: true, height: 1.8 },
+    })
+    expect(job.requests.find((r) => r.stage === 'mesh' && r.from === 'clean')).toMatchObject({
+      turn: 180,
+    })
+    expect(existsSync(join(root, 'web/meshes/guard.glb'))).toBe(false)
+  })
+
+  it('is one piece of work: turning, then the poses of the new take', async () => {
+    const { file, takes, job } = await refusedGuard()
+    job.hold()
+    await takes.turn(file, 'guard', { n: 1, facing: 'left' })
+    const view = await turning(takes, file)
+    expect(view.turning).toMatchObject({ of: 1, n: 2, facing: 'left', state: 'turning' })
+    expect(view.turning!.secondsLeft).toBeGreaterThan(0)
+    expect(view.busy).toBe(true)
+    expect(chosen(view)).toBe(1)
+    job.let()
+    // The first read that shows take 2 chosen already has its poses.
+    for (;;) {
+      const now = await look(takes, file)
+      if (chosen(now) !== 2) {
+        await Bun.sleep(1)
+        continue
+      }
+      expect(['making', 'made']).toContain(now.poses![2]!.state)
+      if (now.poses![2]!.state === 'making') {
+        expect(now.poses![2]).toMatchObject({ turnedFrom: 1 })
+      }
+      break
+    }
+    await settled(takes, file, 'guard')
+  })
+
+  it('refuses a second turn of the take while one runs', async () => {
+    const { file, takes, job } = await refusedGuard()
+    job.hold()
+    await takes.turn(file, 'guard', { n: 1, facing: 'left' })
+    expect(await takes.turn(file, 'guard', { n: 1, facing: 'away' })).toEqual({
+      ok: false,
+      message: 'It is being turned already.',
+    })
+    job.let()
+    await settled(takes, file, 'guard')
+  })
+
+  it('makes one turned take of two presses at once', async () => {
+    const { file, takes } = await refusedGuard()
+    const answers = await Promise.all([
+      takes.turn(file, 'guard', { n: 1, facing: 'left' }),
+      takes.turn(file, 'guard', { n: 1, facing: 'away' }),
+    ])
+    expect(answers.filter((answer) => answer!.ok)).toHaveLength(1)
+    const view = await settled(takes, file, 'guard')
+    expect(view.mesh.takes.map((t) => t.n)).toEqual([1, 2])
+  })
+
+  it('poses nothing of a turned take the board could not list', async () => {
+    const { root, file, takes, job } = await refusedGuard()
+    job.hold()
+    await takes.turn(file, 'guard', { n: 1, facing: 'left' })
+    await turning(takes, file)
+    const boards = join(root, 'content-studio/cache/mesh-boards')
+    chmodSync(boards, 0o500)
+    job.let()
+    const view = await settled(takes, file, 'guard')
+    chmodSync(boards, 0o700)
+    expect(view.turning).toMatchObject({ state: 'failed' })
+    expect(job.requests.filter((r) => r.stage === 'poses')).toHaveLength(1)
+  })
+
+  it('waits behind other takes of the mesh', async () => {
+    const { file, takes, job } = await refusedGuard()
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    job.hold()
+    expect(await takes.turn(file, 'guard', { n: 1, facing: 'left' })).toEqual({ ok: true })
+    const view = await turning(takes, file)
+    expect(view.turning).toMatchObject({ of: 1 })
+    job.let()
+    await settled(takes, file, 'guard')
+  })
+
+  it('leaves the first take chosen when cancelled, with nothing made', async () => {
+    const { root, file, takes, job } = await refusedGuard()
+    job.hold()
+    await takes.turn(file, 'guard', { n: 1, facing: 'left' })
+    await turning(takes, file)
+    await takes.cancel(file, 'guard', { stage: 'mesh', ns: [2] })
+    const view = await settled(takes, file, 'guard')
+    expect(view.turning).toBeUndefined()
+    expect(chosen(view)).toBe(1)
+    expect(view.poses![1]).toMatchObject({ state: 'failed', arms: true })
+    expect(view.mesh.takes.map((t) => t.n)).toEqual([1])
+    expect(existsSync(join(root, 'content-studio/cache/mesh-takes/guard/mesh-2'))).toBe(false)
+  })
+
+  it('does not take the choice from a mesh chosen meanwhile', async () => {
+    const { root, file, takes, job } = await refusedGuard()
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    job.hold()
+    await takes.turn(file, 'guard', { n: 1, facing: 'left' })
+    await turning(takes, file)
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 2 })
+    expect((await look(takes, file)).turning).toBeUndefined()
+    job.let()
+    const view = await settled(takes, file, 'guard')
+    expect(chosen(view)).toBe(2)
+    expect(view.mesh.takes.map((t) => t.n)).toEqual([1, 2, 3])
+    expect(json(root, BOARD)).toHaveProperty('chosenMesh', 2 as never)
+    expect(view.poses).not.toHaveProperty('3')
+  })
+
+  it('says why it could not be turned, and tries the same turn again', async () => {
+    const { file, takes, job } = await refusedGuard()
+    job.fail('Blender closed before it was done.')
+    await takes.turn(file, 'guard', { n: 1, facing: 'right' })
+    const view = await settled(takes, file, 'guard')
+    expect(view.turning).toMatchObject({
+      of: 1,
+      n: 2,
+      facing: 'right',
+      state: 'failed',
+      reason: 'Turning it stopped: Blender closed before it was done.',
+    })
+    expect(chosen(view)).toBe(1)
+    job.fail(undefined)
+    expect(await takes.retry(file, 'guard', { stage: 'mesh', n: 2 })).toEqual({ ok: true })
+    const after = await settled(takes, file, 'guard')
+    expect(chosen(after)).toBe(2)
+    expect(job.requests.filter((r) => r.stage === 'mesh').at(-1)).toMatchObject({ turn: 270 })
+  })
+
+  it('is timed as cleaning that paints the mesh again, and the views', async () => {
+    const { file, takes, job } = await refusedGuard()
+    job.hold()
+    await takes.turn(file, 'guard', { n: 1, facing: 'left' })
+    const view = await turning(takes, file)
+    const painted = STARTING_SECONDS['mesh-clean-painted'] + STARTING_SECONDS['mesh-views']
+    expect(Math.round(view.turning!.secondsLeft)).toBe(painted)
+    job.let()
+    await settled(takes, file, 'guard')
+  })
+
+  it('turns only the chosen take', async () => {
+    const { file, takes } = await refusedGuard()
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    expect(await takes.turn(file, 'guard', { n: 2, facing: 'away' })).toEqual({
+      ok: false,
+      message: 'Only the chosen mesh take can be turned.',
+    })
+    expect((await look(takes, file)).mesh.takes.map((t) => t.n)).toEqual([1, 2])
+  })
+
+  it('turns over a mesh in the game, which stays there', async () => {
+    const { root, file, takes } = await refusedGuard({ refused: [2] })
+    await takes.choosePoses(file, 'guard', { n: 1 })
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 2 })
+    await settled(takes, file, 'guard')
+    await takes.turn(file, 'guard', { n: 2, facing: 'away' })
+    const view = await settled(takes, file, 'guard')
+    expect(chosen(view)).toBe(3)
+    expect(view.chosen.ok && view.chosen.mesh!.behind?.n).toBe(1)
+    expect(existsSync(join(root, 'web/meshes/guard.glb'))).toBe(true)
+  })
+
+  it('turns only a take that is there, of a humanoid', async () => {
+    const { file, takes } = await refusedGuard()
+    expect(await takes.turn(file, 'guard', { n: 9, facing: 'away' })).toMatchObject({ ok: false })
+    expect(await takes.turn(file, 'oak-chest', { n: 1, facing: 'away' })).toMatchObject({
+      ok: false,
+    })
+    expect(await takes.turn(file, 'nothing', { n: 1, facing: 'away' })).toBeNull()
   })
 })
 

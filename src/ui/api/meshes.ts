@@ -1,6 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MeshSettings } from '../../core/meshSettings'
-import type { MakeMeshTakes, MeshActivity, MeshPageView, MeshTakeStage } from '../../core/meshTakes'
+import type {
+  MakeMeshTakes,
+  MeshActivity,
+  MeshPageView,
+  MeshTakeStage,
+  TurnMeshTake,
+} from '../../core/meshTakes'
 import type { MeshesListResult } from '../../services/meshList'
 import type { MeshAnswer } from '../../services/meshTakes'
 import type { RefreshMeshesResult } from '../../services/refresh'
@@ -55,6 +61,7 @@ export type MeshStep =
   | { do: 'unchoose'; stage: MeshTakeStage }
   | { do: 'poses' | 'poses/cancel' | 'poses/choose'; n: number }
   | { do: 'poses/unchoose' }
+  | ({ do: 'poses/turn' } & TurnMeshTake)
   | { do: 'redraw'; first: number[]; retry: boolean }
 
 /** Does one step on a mesh's takes, then reads the mesh, the list and the project again. */

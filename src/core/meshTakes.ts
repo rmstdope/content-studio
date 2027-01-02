@@ -246,13 +246,54 @@ export type RedrawMeshTakes = z.output<typeof MeshRedrawBody>
 /** The body that takes a humanoid's mesh out of the game again. */
 export const MeshPosesUnchooseBody = z.object({}).strict()
 
+/** The body that turns the chosen humanoid take so that another side of it is the front. */
+export const MeshTurnBody = z
+  .object({
+    n: count,
+    facing: z.enum(['left', 'away', 'right']).meta({
+      description:
+        'where the front of the take points now, seen from above with the viewer below, not which way to turn it',
+    }),
+  })
+  .strict()
+  .meta({
+    description:
+      'turns a humanoid’s chosen take n: a new take from its shape, which becomes the chosen one and gets its poses',
+  })
+
+/** What a request to turn a take asks. */
+export type TurnMeshTake = z.output<typeof MeshTurnBody>
+
+/** The chosen take being turned, or that could not be. */
+export interface TurningTake {
+  /** The take turned, which stays chosen until the new one is made. */
+  of: number
+  /** The take being made. */
+  n: number
+  /** The way its front pointed, which is the side that was pressed. */
+  facing: TurnMeshTake['facing']
+  state: 'waiting' | 'turning' | 'failed'
+  /** Why it failed. */
+  reason?: string
+  /** For the turn alone, without the poses that follow it. */
+  secondsLeft: number
+}
+
+/** Whether a refused skeleton's reason says an arm could not be found (`rig_humanoid.py`). */
+export const armsMissing = (reason: string) =>
+  reason.startsWith('One of its arms could not be found')
+
 /** Where the poses of one mesh take stand. */
 export type PosesState =
   | { state: 'none' }
   | { state: 'made' }
-  | { state: 'making'; parts: PartState[] }
-  /** `retry` is false when no skeleton fits, which trying again would not change. */
-  | { state: 'failed'; reason: string; retry: boolean }
+  /** `turnedFrom`: they follow a turn of that take, as one piece of work with it. */
+  | { state: 'making'; parts: PartState[]; turnedFrom?: number }
+  /**
+   * `retry` is false when no skeleton fits, which trying again would not change; `arms` when it is
+   * an arm that could not be found, which turning the mesh may change.
+   */
+  | { state: 'failed'; reason: string; retry: boolean; arms?: true }
 
 /** The body that cancels takes waiting or being made. */
 export const CancelMeshTakesBody = z
@@ -547,6 +588,8 @@ export interface MeshPageView {
   mesh: MeshStageView
   /** For a humanoid: the poses of the chosen take and of the one in the game, by take number. */
   poses?: Record<number, PosesState>
+  /** For a humanoid: the turn of the chosen take, while under way or when it failed. */
+  turning?: TurningTake
   /** Takes being drawn again in the light of now, and those that could not be. */
   redraw?: { drawing: boolean; failed: number[] }
   /** What is chosen; when it cannot be read, why. */

@@ -7,6 +7,7 @@ import {
   MeshSettingsBody,
   MeshStageBody,
   MeshTakeBody,
+  MeshTurnBody,
   MeshWordsBody,
   MESH_STAGES,
 } from '../../core/meshTakes'
@@ -69,6 +70,7 @@ export function meshesRoutes(c: RouteContext) {
     '/api/meshes/:id/choose': change(MeshTakeBody, meshTakes.choose),
     '/api/meshes/:id/unchoose': change(MeshStageBody, meshTakes.unchoose),
     '/api/meshes/:id/poses': change(MeshPosesBody, meshTakes.poses),
+    '/api/meshes/:id/poses/turn': change(MeshTurnBody, meshTakes.turn),
     '/api/meshes/:id/poses/cancel': change(MeshPosesBody, meshTakes.cancelPoses),
     '/api/meshes/:id/poses/choose': change(MeshPosesBody, meshTakes.choosePoses),
     '/api/meshes/:id/poses/unchoose': change(MeshPosesUnchooseBody, meshTakes.unchoosePoses),
