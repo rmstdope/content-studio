@@ -350,7 +350,34 @@ def main() -> None:
     )
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)
+    # After the bake, which reaches out from the surface along its normals.
+    even_normals(body)
     bpy.ops.export_scene.gltf(filepath=options.target, export_format="GLB", use_selection=True)
+
+
+def even_normals(body: bpy.types.Object) -> None:
+    """Has each corner of the surface face as the faces around it do, a broad one counting for
+    more than a narrow one, and keeps that in the file that is written.
+
+    Blender's smooth normals weigh a narrow face at an edge as much as the broad flat face beside
+    it, which then is shaded unevenly and shows blotches, in the studio and in the game alike.
+    """
+    import numpy as np
+
+    mesh = body.data
+    mesh.calc_loop_triangles()
+    places = np.array([vertex.co[:] for vertex in mesh.vertices], dtype=np.float64)
+    faces = np.array([triangle.vertices[:] for triangle in mesh.loop_triangles])
+    a, b, c = (places[faces[:, corner]] for corner in range(3))
+    # As long as twice the face's area, which is the weight. The faces point outwards by now.
+    face = np.cross(b - a, c - a)
+    sums = np.zeros_like(places)
+    for corner in range(3):
+        np.add.at(sums, faces[:, corner], face)
+    length = np.linalg.norm(sums, axis=1, keepdims=True)
+    # A corner of no face with an area is given no direction, which Blender takes as "your own".
+    found = np.divide(sums, length, out=np.zeros_like(sums), where=length > 0)
+    mesh.normals_split_custom_set_from_vertices(found.tolist())
 
 
 def count_open_edges(body: bpy.types.Object) -> int:

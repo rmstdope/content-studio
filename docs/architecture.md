@@ -3396,7 +3396,12 @@ a take chosen in the one before.
   where no more comes loose from the mesh than is dropped, so a low bar that joins two parts
   stays); Blender cleans it (triangle
   budget by kind, colour baked, standing on the ground, the list's height) and renders the four
-  views. The clean step's texture layout keeps parts of the surface off each other's texture: the
+  views. The cleaned mesh's normals are written so that each corner faces as the faces around it
+  do, a broad one counting for more (`even_normals` in `normalise.py`, as-d2qq): Blender's own
+  smooth normals weigh a narrow face at an edge as much as the flat face beside it, which showed
+  as blotches, in the views and in the game alike. The skeleton and the painting carry them
+  through; a take made before this keeps its blotches until it is made again. The clean step's
+  texture layout keeps parts of the surface off each other's texture: the
   pieces the projection cuts are unfolded, and a piece that still lies on another part's texture
   (a hip under a hand, which then took the hand's colour) is cut loose and unfolded again, up to
   four times; its last line counts the faces still found sharing (the search is coarse, so

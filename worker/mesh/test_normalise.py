@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Which faces blender/normalise.py finds lying on texture that belongs to another part of the
-mesh, without Blender: its modules are stood in for, and only the finding is run."""
+mesh, and which way the corners of the mesh it writes face, without Blender: its modules are
+stood in for."""
 
 import importlib.util
 import pathlib
 import sys
 import types
 import unittest
+from unittest import mock
 
 try:
     import numpy as np
@@ -100,6 +102,65 @@ class FoldedFaces(unittest.TestCase):
         middles = [(0.0, 0.0, 0.0), (0.0, 0.01, 0.0), (0.01, 0.0, 0.0), (0.01, 0.01, 0.0)]
 
         self.assertEqual(self.folded(places, middles), [])
+
+
+def vertex(*co):
+    return types.SimpleNamespace(co=co)
+
+
+@unittest.skipIf(np is None, "needs numpy")
+class CleanedMesh(unittest.TestCase):
+    def setUp(self) -> None:
+        self.normalise = load()
+
+    def written_normals(self, places, faces):
+        """Runs the clean step on a mesh, every Blender step before the writing stood in for, and
+        returns the normals the mesh had been given when it was written."""
+        body = mock.MagicMock()
+        body.data.vertices = [vertex(*place) for place in places]
+        body.data.loop_triangles = [types.SimpleNamespace(vertices=face) for face in faces]
+        given, written = [], []
+        body.data.normals_split_custom_set_from_vertices.side_effect = given.append
+        bpy = mock.MagicMock()
+        bpy.ops.export_scene.gltf.side_effect = lambda **_: written.extend(given)
+        stood_in = {
+            name: mock.DEFAULT
+            for name in ("arguments", "import_as_one_object", "remove_fragments", "place")
+            + ("reduce", "bake_colour", "count_open_edges")
+        }
+        with mock.patch.multiple(self.normalise, bpy=bpy, **stood_in) as steps, mock.patch.object(
+            self.normalise, "import_solid", return_value=body
+        ):
+            steps["remove_fragments"].return_value = 0
+
+            def bake(*_):
+                # The bake reaches out from the surface along its normals, so it is done first.
+                self.assertFalse(given, "the normals were changed before the bake")
+                return 0
+
+            steps["bake_colour"].side_effect = bake
+            steps["count_open_edges"].return_value = 0
+            with mock.patch("builtins.print"):
+                self.normalise.main()
+        self.assertTrue(written, "the mesh was written with Blender's own smooth normals")
+        return written[-1]
+
+    def test_a_broad_face_is_not_shaded_by_the_narrow_one_at_its_edge(self) -> None:
+        # A broad face looking up (+z) and a narrow one at 90 degrees to it, sharing an edge.
+        places = [(0, 0, 0), (10, 0, 0), (0, 10, 0), (0, 0, -1)]
+        found = self.written_normals(places, [(0, 1, 2), (0, 3, 1)])
+
+        for corner in (0, 1):
+            np.testing.assert_allclose(found[corner], (0.0, -0.0995, 0.995), atol=1e-3)
+        np.testing.assert_allclose(found[2], (0.0, 0.0, 1.0), atol=1e-6)
+        np.testing.assert_allclose(found[3], (0.0, -1.0, 0.0), atol=1e-6)
+
+    def test_a_corner_of_no_face_with_an_area_is_left_to_blender(self) -> None:
+        places = [(0, 0, 0), (1, 0, 0), (2, 0, 0)]
+        found = self.written_normals(places, [(0, 1, 2)])
+
+        # Blender (5.3.1) takes a normal of no length as "keep your own".
+        np.testing.assert_allclose(found, np.zeros((3, 3)))
 
 
 if __name__ == "__main__":
