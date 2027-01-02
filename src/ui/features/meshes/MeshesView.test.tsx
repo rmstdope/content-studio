@@ -129,8 +129,8 @@ const page = (extra: Partial<MeshPageView> = {}): MeshPageView => ({
   kind: 'prop',
   height: 0.6,
   words: { text: 'An oak chest', game: 'An oak chest', mine: false },
-  settings: { height: null, detail: 'normal', colour: 'picture' },
-  secondsPerAdjust: 40,
+  settings: { height: null, detail: 'low', colour: 'picture' },
+  secondsPerAdjust: { picture: 40, own: 40 },
   picture: stage(),
   mesh: stage([], { secondsPerTake: 240 }),
   chosen: { ok: true, picture: null, mesh: null },
@@ -1178,7 +1178,14 @@ describe('Change part of it', () => {
   })
 })
 
-const madeAs = { height: 0.6, detail: 'normal', colour: 'picture', picture: 3, here: true } as const
+const madeAs = {
+  kind: 'prop',
+  height: 0.6,
+  detail: 'low',
+  colour: 'picture',
+  picture: 3,
+  here: true,
+} as const
 
 /** A chosen picture 3, and mesh takes 1 (in the game) and 2. */
 const adjustable = (extra: Partial<MeshPageView> = {}): MeshPageView =>
@@ -1242,9 +1249,10 @@ describe('Make a mesh settings', () => {
     await view.settle()
     expect(heightBox().value).toBe('0.6')
     expect(view.text()).toContain('from the game')
-    expect(radio('Normal').getAttribute('aria-checked')).toBe('true')
+    expect(radio('Low').getAttribute('aria-checked')).toBe('true')
     expect(radio('As the picture').getAttribute('aria-checked')).toBe('true')
-    expect(view.text()).toContain('The usual amount.')
+    expect(view.text()).toContain('1,500 triangles. The usual amount for a prop.')
+    expect(view.text()).not.toContain('changed here')
     expect(view.text()).toContain('Matched to the picture it is made from.')
     expect(view.text()).toContain('about 4 min')
     expect(view.text()).not.toContain('new shape')
@@ -1256,24 +1264,63 @@ describe('Make a mesh settings', () => {
     await typeHeight(view, '0,8')
     expect(view.posts.at(-1)).toEqual({
       url: '/api/meshes/oak-chest/settings',
-      body: { height: 0.8, detail: 'normal', colour: 'picture' },
+      body: { height: 0.8, detail: 'low', colour: 'picture' },
     })
     expect(view.text()).toContain('The game says 0.6 m.')
     expect(view.text()).toContain('changed here · use the game’s')
     await press(view, radio('High'))
-    expect(view.text()).toContain('Rounder edges and finer parts, and heavier for the game.')
-    expect(view.text()).toContain('changed here · use Normal')
+    expect(view.text()).toContain(
+      '6,000 triangles. The roundest edges and finest parts, and the heaviest for the game.',
+    )
+    expect(view.text()).toContain('changed here · use Low')
     await press(view, radio('Its own'))
     expect(view.text()).toContain('Left as the mesh was first painted, often darker.')
     expect(view.text()).toContain('changed here · use the picture’s')
-    await view.press('use Normal')
-    expect(document.activeElement).toBe(radio('Normal'))
+    await view.press('use Low')
+    expect(document.activeElement).toBe(radio('Low'))
     await view.press('Make 1 take')
     expect(view.posts.at(-1)).toEqual({
       url: '/api/meshes/oak-chest/make',
       body: { stage: 'mesh', count: 1 },
     })
   })
+
+  const lines = {
+    prop: {
+      Low: '1,500 triangles. The usual amount for a prop.',
+      Normal: '3,000 triangles. Rounder edges and finer parts, and heavier for the game.',
+      High: '6,000 triangles. The roundest edges and finest parts, and the heaviest for the game.',
+    },
+    humanoid: {
+      Low: '3,000 triangles. Simpler edges, and lighter for the game.',
+      Normal: '6,000 triangles. The usual amount for a humanoid.',
+      High: '12,000 triangles. Rounder edges and finer parts, and heavier for the game.',
+    },
+    creature: {
+      Low: '3,000 triangles. Simpler edges, and lighter for the game.',
+      Normal: '6,000 triangles. The usual amount for a creature.',
+      High: '12,000 triangles. Rounder edges and finer parts, and heavier for the game.',
+    },
+  } as const
+  for (const kind of ['prop', 'humanoid', 'creature'] as const) {
+    it(`says the triangles and the usual level of a ${kind}`, async () => {
+      const start = kind === 'prop' ? 'Low' : 'Normal'
+      const detail = kind === 'prop' ? 'low' : 'normal'
+      const view = saving(
+        page({ chosen, kind, settings: { height: null, detail, colour: 'picture' } }),
+      )
+      await view.settle()
+      for (const level of ['Low', 'Normal', 'High'] as const) {
+        await press(view, radio(level))
+        expect(view.text()).toContain(lines[kind][level])
+        expect(view.text().includes(`changed here · use ${start}`)).toBe(level !== start)
+      }
+      // From a level the kind does not start at, the link goes back and focus follows.
+      await press(view, radio('High'))
+      await view.press(`use ${start}`)
+      expect(document.activeElement).toBe(radio(start))
+    })
+  }
 
   it('takes the game’s height typed for going back', async () => {
     const view = shown(page({ chosen, settings: { height: 0.8, detail: 'low', colour: 'own' } }))
@@ -1347,10 +1394,20 @@ describe('adjusting a take', () => {
     expect(panel()).toContain('Change a setting first.')
     expect(isOff(make())).toBe(true)
     await press(view, radio('High'))
-    expect(panel()).toContain('was Normal')
+    expect(panel()).toContain('was Low')
     expect(panel()).toContain('about 40 s. The shape stays the same.')
-    await press(view, radio('Normal'))
+    await press(view, radio('Low'))
     expect(isOff(make())).toBe(true)
+  })
+
+  it('tells the time of the colour Adjust is set to', async () => {
+    const view = shown(adjustable({ secondsPerAdjust: { picture: 80, own: 30 } }))
+    await view.settle()
+    await openAdjust(view, 2)
+    await press(view, radio('High'))
+    expect(panel()).toContain('about 1 min 20 s.')
+    await press(view, radio('Its own'))
+    expect(panel()).toContain('about 30 s.')
   })
 
   it('makes one take with the changes, leaving Make a mesh as it was', async () => {
@@ -1378,7 +1435,7 @@ describe('adjusting a take', () => {
           adjust: {
             take: 2,
             height: 0.8,
-            detail: 'normal',
+            detail: 'low',
             colour: 'picture',
             facing: 'left',
           },
@@ -1424,7 +1481,7 @@ describe('adjusting a take', () => {
     await view.settle()
     await openAdjust(view, 1)
     expect(panel()).toContain('Made from picture 3. The new take will be too.')
-    await press(view, radio('Low'))
+    await press(view, radio('High'))
     expect(isOff(make())).toBe(true)
     expect(panel()).toContain('Takes are being made for this mesh.')
   })
@@ -1447,6 +1504,45 @@ describe('adjusting a take', () => {
     expect(isOff(view.button('Adjust this…'))).toBe(true)
     await press(view, view.container.querySelector<HTMLElement>('[data-take="2"]')!)
     expect(isOff(adjustButton(2))).toBe(true)
+  })
+
+  it('opens on what the take was made with, and says so of an older prop at Normal', async () => {
+    const view = shown(
+      adjustable({
+        mesh: stage([], {
+          takes: [{ n: 2, seen: true, made: { ...madeAs, detail: 'normal' } }],
+        }),
+      }),
+    )
+    await view.settle()
+    await press(view, view.container.querySelector<HTMLElement>('[data-take="2"]')!)
+    expect(view.text()).toContain('Normal detail')
+    await openAdjust(view, 2)
+    expect(radio('Normal').getAttribute('aria-checked')).toBe('true')
+    expect(panel()).toContain('3,000 triangles.')
+    await press(view, radio('Low'))
+    expect(panel()).toContain('was Normal')
+    expect(panel()).toContain('1,500 triangles. The usual amount for a prop.')
+  })
+
+  it('judges a take against the kind it was made as', async () => {
+    const creature = { ...madeAs, kind: 'creature' } as const
+    const view = shown(
+      adjustable({
+        mesh: stage([], {
+          takes: [
+            { n: 1, seen: true, made: { ...creature, detail: 'normal' } },
+            { n: 2, seen: true, made: creature },
+          ],
+        }),
+      }),
+    )
+    await view.settle()
+    await press(view, view.container.querySelector<HTMLElement>('[data-take="2"]')!)
+    expect(view.text()).toContain('Low detail')
+    expect(view.text()).not.toContain('Normal detail')
+    await openAdjust(view, 2)
+    expect(panel()).toContain('3,000 triangles. Simpler edges, and lighter for the game.')
   })
 
   it('says under a take what it came from and what is not as usual', async () => {
@@ -1500,7 +1596,7 @@ describe('settings saved over a slow connection', () => {
     await view.settle()
     const release = holding(view)
     await press(view, radio('High'))
-    await press(view, radio('Normal'))
+    await press(view, radio('Low'))
     await view.press('Make 1 take')
     await release()
     expect(view.posts.map((post) => post.url.split('/').at(-1))).toEqual([
@@ -1508,7 +1604,7 @@ describe('settings saved over a slow connection', () => {
       'settings',
       'make',
     ])
-    expect(view.posts[1]!.body).toMatchObject({ detail: 'normal' })
+    expect(view.posts[1]!.body).toMatchObject({ detail: 'low' })
   })
 
   it('goes back to the game’s height pressed while the typed one is being saved', async () => {
@@ -1546,7 +1642,7 @@ describe('settings saved over a slow connection', () => {
         : read(url, init)) as typeof fetch
     await press(view, radio('High'))
     expect(view.text()).toContain(message)
-    await press(view, radio('Normal'))
+    await press(view, radio('Low'))
     expect(view.text()).not.toContain(message)
   })
 })
@@ -1585,7 +1681,7 @@ describe('a way back taken while a save is under way', () => {
     await press(view, radio('High'))
     const failed = () => document.querySelector('.mesh-side [role="alert"]')
     expect(failed()).not.toBeNull()
-    await press(view, radio('Normal'))
+    await press(view, radio('Low'))
     expect(failed()).toBeNull()
   })
 })

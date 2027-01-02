@@ -12,7 +12,14 @@ import {
   type MeshTakeView,
   meshHeight,
 } from '../core/meshTakes'
-import type { MeshColour, MeshDetail, MeshFacing } from '../core/meshSettings'
+import type { MeshEntry } from '../core/meshes'
+import {
+  meshTriangles,
+  startDetail,
+  type MeshColour,
+  type MeshDetail,
+  type MeshFacing,
+} from '../core/meshSettings'
 
 /** The kinds as the pages name them. */
 export const KIND_LABEL = { prop: 'Prop', humanoid: 'Humanoid', creature: 'Creature' } as const
@@ -227,12 +234,19 @@ export const DETAIL_LABEL: Record<MeshDetail, string> = {
   high: 'High',
 }
 
-/** What each level of detail means. */
-export const DETAIL_LINE: Record<MeshDetail, string> = {
-  low: 'Simpler edges, and lighter for the game.',
-  normal: 'The usual amount.',
-  high: 'Rounder edges and finer parts, and heavier for the game.',
+/** What a level of detail means for a mesh of a kind, after its number of triangles. */
+function detailMeaning(kind: MeshEntry['kind'], detail: MeshDetail): string {
+  if (detail === startDetail(kind)) return `The usual amount for a ${kind}.`
+  if (detail === 'low') return 'Simpler edges, and lighter for the game.'
+  if (kind === 'prop' && detail === 'high') {
+    return 'The roundest edges and finest parts, and the heaviest for the game.'
+  }
+  return 'Rounder edges and finer parts, and heavier for the game.'
 }
+
+/** The line under the levels of detail: how many triangles the one picked gives, and what it is. */
+export const detailLine = (kind: MeshEntry['kind'], detail: MeshDetail) =>
+  `${meshTriangles(kind, detail).toLocaleString('en-US')} triangles. ${detailMeaning(kind, detail)}`
 
 /** The colourings as their buttons name them. */
 export const COLOUR_LABEL: Record<MeshColour, string> = {
@@ -273,7 +287,7 @@ export function takeFacts({ from, made }: MeshTakeView, gameHeight: number): str
     made.turned && 'Turned',
     made.height !== gameHeight &&
       `${meshHeight(made.height)} tall, the game says ${meshHeight(gameHeight)}`,
-    made.detail !== 'normal' && `${DETAIL_LABEL[made.detail]} detail`,
+    made.detail !== startDetail(made.kind) && `${DETAIL_LABEL[made.detail]} detail`,
     made.colour === 'own' && 'Its own colours',
   ].filter(Boolean)
   return said.length ? said.join(' · ') : null

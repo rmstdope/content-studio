@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { startDetail } from '../../../core/meshSettings'
 import {
   TAKE_COUNTS,
   meshHeight,
@@ -21,6 +22,7 @@ import {
   shapesEstimate,
   takeFacts,
   waitingLine,
+  DETAIL_LABEL,
 } from '../../meshesText'
 import { off } from '../../off'
 import { routeHref } from '../../route'
@@ -1085,7 +1087,7 @@ export function StageTab({
               picture={chosenPicture?.n ?? null}
               why={blocked}
               busy={busy}
-              seconds={view.secondsPerAdjust}
+              seconds={view.secondsPerAdjust[adjust.colour]}
               onChange={setAdjust}
               onCancel={closeAdjust}
               onMake={(height) => {
@@ -1141,10 +1143,13 @@ export function StageTab({
                     onDone={() => void settings.save()}
                   />
                   <DetailSetting
+                    kind={view.kind}
                     value={settings.detail}
                     tag={
-                      settings.detail !== 'normal' &&
-                      changedHere('detail', 'use Normal', () => settings.pick({ detail: 'normal' }))
+                      settings.detail !== startDetail(view.kind) &&
+                      changedHere('detail', `use ${DETAIL_LABEL[startDetail(view.kind)]}`, () =>
+                        settings.pick({ detail: startDetail(view.kind) }),
+                      )
                     }
                     onChange={(detail) => settings.pick({ detail })}
                   />

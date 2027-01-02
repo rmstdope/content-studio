@@ -3216,11 +3216,12 @@ The cut-out then runs as for any picture take.
 
 **How a mesh is made** (as-hbbz.9; `core/meshSettings.ts`; screens `docs/ui/as-hbbz.9-*.html`).
 Four settings: height, detail (`low`, `normal`, `high`: the kind's triangles halved, as they are, or
-doubled), colour (`picture`, or `own`: the mesh model's colours, cleaned from `mesh.glb` in place of
+doubled; a prop starts at `low`, 1,500 triangles, a humanoid or creature at `normal`, 6,000), colour (`picture`, or `own`: the mesh model's colours, cleaned from `mesh.glb` in place of
 `coloured.glb`; the colour step still runs, so a mismatch is still refused) and facing.
 
 - Height, detail and colour are for new shapes. `POST :id/settings` takes all three and saves what
-  is not as usual in `edits.json`, beside the words; the game's own height is no height of the
+  is not as usual for the mesh's kind in `edits.json`, beside the words (so a prop's `normal` is
+  kept and its `low` is not); the game's own height is no height of the
   person's, so an unset one follows the game's. The page saves on each change and before Make, and
   makes nothing while that fails.
 - **Adjust** (`make` with `adjust: { take, height, detail, colour, facing }`, one mesh take) makes a
@@ -3237,6 +3238,9 @@ doubled), colour (`picture`, or `own`: the mesh model's colours, cleaned from `m
   (`gameHeight`), which is what "changed since" compares. An adjust that keeps the source's height
   keeps the source's `gameHeight`. The manifest says the height the mesh was made at; the heading
   and the list keep the game's.
+- A take (and the lock) with no `detail` was made at `normal`, whatever the kind, unlike
+  `edits.json`, where none means the kind's start. Takes made before a prop started at `low` thus
+  keep their meaning.
 
 **A humanoid's poses** (as-hbbz.10; `services/meshPoses.ts`, `ui/features/meshes/PosesTab.tsx`;
 screens `docs/ui/as-hbbz.10-states.html`). A humanoid's page has a third tab, open while a mesh is
@@ -3351,7 +3355,13 @@ a take chosen in the one before.
   from the body, hands empty: without the face named, the model draws a blank-headed mannequin
   once the arms are held out). The concept is made
   with FLUX.2 klein through mflux (§12 decision 8), and the cut-out makes the white transparent with
-  no model. The cut-out is what the mesh is made from: the mesh model's own background remover is
+  no model. White clothing runs into the white backdrop with no more than a faint step between
+  them, so the cut-out grows the background from the whitest points at the edge and the subject
+  from everything that is not near-white, and lets them meet where the brightness steps (a step
+  counting for more the nearer it is to white). The subject keeps what it reached only where that
+  ends in a sharp step, so a soft shadow's rim does not count, and by the soles the shadow is
+  background as it is. White with no outline at all against the backdrop is still lost. The
+  cut-out is what the mesh is made from: the mesh model's own background remover is
   licensed for non-commercial use only and is never loaded.
 - **Mesh.** TRELLIS.2 through its Mac port shapes the mesh, reading the picture through DINOv3
   (gated, under its own licence, which the lock records and Setup checks, as-hbbz.4); colour carries
@@ -3413,9 +3423,9 @@ a take chosen in the one before.
   white a drawn side leaves inside its render's outline counts as ground and is not painted,
   unless the place was pale before it was drawn over (a white shirt). The sheet is drawn before
   it is known whether anything will be painted, which costs a picture that does not fit half a
-  minute; and the step's time is guessed as one figure for all kinds (`mesh-clean` in
-  `core/takeTimes.ts`), which a humanoid's drawing makes too low for it and, once measured, too
-  high for a prop. Both are left so for now.
+  minute, which is left so for now. Cleaning is timed, and guessed, apart for a mesh that is
+  painted (`mesh-clean-painted` in `core/takeTimes.ts`, guessed 47 s) and one that is not
+  (`mesh-clean`, 5 s), by the take's kind and colour (`paintsMesh`).
   A drawn side that shares less than 0.8 of its render's outline is left out, and when the bent
   picture shares less than 0.85 of the front render's nothing is painted: the program prints
   that and it is no failure, though the studio shows nothing of it. Blender not finishing is

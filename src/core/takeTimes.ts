@@ -21,6 +21,7 @@ export const TIME_KEYS = [
   'mesh-colour',
   'mesh-solid',
   'mesh-clean',
+  'mesh-clean-painted',
   'mesh-views',
 ] as const
 
@@ -44,7 +45,10 @@ export const STARTING_SECONDS: Record<TimeKey, number> = {
   'mesh-mesh': 170,
   'mesh-colour': 20,
   'mesh-solid': 10,
-  'mesh-clean': 20,
+  // Cleaning takes seconds, unless it also paints the mesh all round, for which the picture model
+  // draws its sides (about 47 s on the reference machine; the 5 s is a guess at "a few seconds").
+  'mesh-clean': 5,
+  'mesh-clean-painted': 47,
   'mesh-views': 20,
 }
 

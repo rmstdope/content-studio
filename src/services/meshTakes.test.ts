@@ -636,7 +636,7 @@ describe('when something goes wrong', () => {
     const work = 'content-studio/cache/mesh-takes/oak-chest/mesh-1/work'
     renameSync(join(root, work, 'sheet_clean_2.png'), join(root, work, 'sheet_clean.png'))
     let asked = 0
-    let finish = () => {}
+    let finish: (() => void) | undefined
     const takes = createMeshTakes({
       jobs: {
         run: createFakeMeshJobs().run,
@@ -657,7 +657,13 @@ describe('when something goes wrong', () => {
       redraw: { drawing: true },
     })
     expect(asked).toBe(before)
+    // The drawing begins a moment after `redraw` answers. It is shared by the whole process, so
+    // one left running would keep every later test's takes waiting.
+    while (!finish) await Bun.sleep(2)
     finish()
+    while (((await takes.view(file, 'oak-chest')) as MeshPageView).redraw?.drawing) {
+      await Bun.sleep(2)
+    }
   })
 })
 
@@ -968,7 +974,7 @@ describe('takes made from a take', () => {
   })
 })
 
-const usual = { height: null, detail: 'normal', colour: 'picture' } as const
+const usual = { height: null, detail: 'low', colour: 'picture' } as const
 const takeFile = (root: string, n: number, name: string) =>
   join(root, `content-studio/cache/mesh-takes/oak-chest/mesh-${n}/work/${name}`)
 
@@ -1016,7 +1022,7 @@ const adjust = (
     adjust: {
       take,
       height: 0.6,
-      detail: 'normal',
+      detail: 'low',
       colour: 'picture',
       facing: 'towards',
       ...change,
@@ -1044,12 +1050,24 @@ describe('how new shapes are made', () => {
     await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
     const view = await settled(takes, file)
     expect(requests.at(-1)).toMatchObject(own)
-    expect(made(view, 1)!.made).toEqual({ ...own, picture: 1, here: true })
+    expect(made(view, 1)!.made).toEqual({ kind: 'prop', ...own, picture: 1, here: true })
     await takes.settings(file, 'oak-chest', usual)
     expect(json(root, EDITS)['oak-chest']).toEqual({
       words: 'A low chest',
       gameWords: 'An oak chest',
     } as never)
+  })
+
+  it('makes a prop at Low when nothing is set, and at Normal when Normal is picked', async () => {
+    const { file, root, takes, requests } = await withMesh()
+    expect(requests.at(-1)).toMatchObject({ detail: 'low' })
+    await takes.settings(file, 'oak-chest', { ...usual, detail: 'normal' })
+    expect(json(root, EDITS)['oak-chest']).toEqual({ detail: 'normal' } as never)
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+    const view = await settled(takes, file)
+    expect(view.settings.detail).toBe('normal')
+    expect(requests.at(-1)).not.toHaveProperty('detail')
+    expect(made(view, 2)!.made).toMatchObject({ detail: 'normal' })
   })
 
   it('puts a mesh in the game at the height it was made, with nothing changed by the game', async () => {
@@ -1102,7 +1120,7 @@ describe('adjusting a take', () => {
       colour: 'own',
       turn: 0,
     })
-    expect(requests.at(-1)).not.toHaveProperty('detail')
+    expect(requests.at(-1)).toMatchObject({ detail: 'low' })
     for (const name of ['mesh.glb', 'coloured.glb', 'solid.ply', 'cutout.png']) {
       expect(existsSync(takeFile(root, 2, name))).toBe(true)
     }
@@ -1110,11 +1128,12 @@ describe('adjusting a take', () => {
       n: 2,
       seen: false,
       from: { how: 'adjust', take: 1 },
-      made: { height: 0.8, detail: 'normal', colour: 'own', picture: 1, here: true },
+      made: { kind: 'prop', height: 0.8, detail: 'low', colour: 'own', picture: 1, here: true },
     })
     expect(made(view, 1)!.made).toEqual({
+      kind: 'prop',
       height: 0.6,
-      detail: 'normal',
+      detail: 'low',
       colour: 'picture',
       picture: 1,
       here: true,
@@ -1122,7 +1141,7 @@ describe('adjusting a take', () => {
     expect(readFileSync(takeFile(root, 1, 'clean.glb'), 'utf8')).toBe(before)
     // It stands alone once its source is gone, and Make a mesh is set as it was.
     await takes.drop(file, 'oak-chest', { stage: 'mesh', n: 1 })
-    expect(await adjust(takes, file, 2, { detail: 'low' })).toEqual({ ok: true })
+    expect(await adjust(takes, file, 2, { detail: 'high' })).toEqual({ ok: true })
     expect((await settled(takes, file)).settings).toEqual(usual)
   })
 
@@ -1237,6 +1256,22 @@ describe('a humanoid’s poses', () => {
     return { jobs, asked }
   }
 
+  /** The stand-in job with poses that take a while, and a wait for every poses job asked for. */
+  function slowPoses() {
+    const real = createFakeMeshJobs()
+    const running: Promise<unknown>[] = []
+    const jobs: MeshJobs = {
+      draw,
+      run: (request, options) => {
+        if (request.stage !== 'poses') return real.run(request, options)
+        const run = Bun.sleep(100).then(() => real.run(request, options))
+        running.push(run)
+        return run
+      },
+    }
+    return { jobs, posesDone: () => Promise.all(running) }
+  }
+
   it('come by themselves when its mesh is chosen, and put nothing in the game', async () => {
     const { root, file, takes } = await chosenGuard()
     expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
@@ -1297,12 +1332,14 @@ describe('a humanoid’s poses', () => {
   })
 
   it('keep a take put in the game from Poses from turning new when it leaves', async () => {
-    const { root, file, takes } = await chosenGuard()
+    const { jobs, posesDone } = slowPoses()
+    const { root, file, takes } = await chosenGuard(jobs)
     await takes.make(file, 'guard', { stage: 'mesh', count: 2 })
     await settled(takes, file, 'guard')
     for (const n of [2, 3]) {
       await takes.poses(file, 'guard', { n })
-      await settled(takes, file, 'guard')
+      // Not `settled`: the page is not busy with a take it does not show.
+      await posesDone()
       expect(await takes.choosePoses(file, 'guard', { n })).toEqual({ ok: true })
     }
     let view = await settled(takes, file, 'guard')
@@ -1877,5 +1914,75 @@ describe('takes drawn in the light of before', () => {
     expect(drawn).toEqual(['views 1 clean.glb', 'poses 1 rigged.glb'])
     expect(view.mesh.takes[0]).not.toHaveProperty('oldPoses')
     expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_4.png')
+  })
+})
+
+describe('the time told for cleaning a mesh', () => {
+  /** What the clean step of a take of `id` is told to take. */
+  const view = async (takes: MeshTakes, file: string, id: string) =>
+    (await takes.view(file, id)) as MeshPageView
+
+  it('is long for a mesh that is painted and short for one that is not', async () => {
+    const { file } = repo()
+    const takes = service()
+    const prop = await view(takes, file, 'oak-chest')
+    const humanoid = await view(takes, file, 'guard')
+    // The other steps are told alike; painting a humanoid draws its sides (47 s against a few).
+    expect(humanoid.mesh.secondsPerTake - prop.mesh.secondsPerTake).toBe(42)
+    expect(humanoid.secondsPerAdjust.picture - prop.secondsPerAdjust.picture).toBe(42)
+    expect(humanoid.secondsPerAdjust.own).toBe(prop.secondsPerAdjust.own)
+    expect(prop.secondsPerAdjust.picture).toBe(prop.secondsPerAdjust.own)
+
+    await takes.settings(file, 'guard', { height: null, detail: 'normal', colour: 'own' })
+    const own = await view(takes, file, 'guard')
+    expect(own.mesh.secondsPerTake).toBe(prop.mesh.secondsPerTake)
+  })
+
+  it('counts the time left by the colour the take is made in, not the one set now', async () => {
+    const { file } = repo()
+    await withPicture(service(), file, 'guard')
+    const fake = createFakeMeshJobs()
+    const held = Promise.withResolvers<void>()
+    const takes = service({
+      standIn: true,
+      draw,
+      run: async (request, options) => {
+        await held.promise
+        return fake.run(request, options)
+      },
+    })
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await takes.settings(file, 'guard', { height: null, detail: 'normal', colour: 'own' })
+    const { mesh } = await view(takes, file, 'guard')
+    expect(mesh.making!.secondsLeft - mesh.secondsPerTake).toBe(42)
+    held.resolve()
+    await settled(takes, file, 'guard')
+  })
+
+  it('keeps how long painted and unpainted meshes took apart', async () => {
+    const { file, root } = repo()
+    const fake = createFakeMeshJobs()
+    const takes = service({
+      standIn: false,
+      draw,
+      run: (request, options) =>
+        fake.run(request, {
+          ...options,
+          onProgress: (progress) =>
+            options?.onProgress?.(
+              progress.state === 'done'
+                ? { ...progress, seconds: request.kind === 'prop' ? 4 : 47 }
+                : progress,
+            ),
+        }),
+    })
+    for (const id of ['oak-chest', 'guard']) {
+      await withPicture(takes, file, id)
+      await takes.make(file, id, { stage: 'mesh', count: 1 })
+      await settled(takes, file, id)
+    }
+    const times = () => json(root, 'content-studio/cache/take-times.json')
+    while (!times()['mesh-clean-painted']) await Bun.sleep(2)
+    expect(times()).toMatchObject({ 'mesh-clean': [4], 'mesh-clean-painted': [47] })
   })
 })

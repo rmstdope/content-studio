@@ -71,6 +71,7 @@ MESH = {"pipeline": "512", "texture": 1024}
 # Without --no-project uv would install whatever Python project the current folder belongs to.
 PYTHON_WITH = ["uv", "run", "--no-project", "-q"]
 PYTHON_WITH += ["--with", "numpy", "--with", "scipy", "--with", "pillow"]
+CUT_OUT_WITH = PYTHON_WITH + ["--with", "scikit-image==0.26.0"]
 SOLID_WITH = PYTHON_WITH + ["--with", "trimesh==5.2.6", "--with", "scikit-image==0.26.0"]
 COLOUR_WITH = PYTHON_WITH + ["--with", "pygltflib==1.16.5"]
 # What the commands that paint a mesh leave for one another in the work folder.
@@ -221,7 +222,7 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
         Step(
             "cutout",
             [
-                PYTHON_WITH
+                CUT_OUT_WITH
                 + ["python", str(HERE / "cut_out.py"), at("concept.png"), at("cutout.png")]
             ],
             made("cutout.png"),
