@@ -131,23 +131,13 @@ function chunks(bytes: Uint8Array): { json: unknown; binary: Uint8Array } {
 }
 
 /**
- * The most triangles of a mesh whose corners are evened: a cleaned one has at most some thousands,
- * the generator's raw one, which a refused take shows, some hundred thousand small ones.
- */
-const FINE_TRIANGLES = 50_000
-
-/**
  * The way each corner faces: the faces around it, a broad one counting for more than a narrow one,
  * as `even_normals` in `blender/sheet.py` has it for the stills. A broad flat face is then not
  * shaded by the narrow faces at its edges, which the smooth normals of the file do, and which shows
  * as blotches. Corners at one place face alike, so no seam shows where the picture is cut; every
- * mesh the studio makes is smooth all over. The file's normals still say which side of a face is
- * out: the generator's raw mesh has some wound the other way. A corner of no face with an area
- * keeps the file's, and so does a mesh of more than `FINE_TRIANGLES`, which has no blotches to
- * lose and whose surface doubles back on itself in places.
+ * mesh the studio makes is smooth all over. A corner of no face with an area keeps the file's.
  */
 function evenNormals(positions: number[], indices: number[], facing: number[]): Float32Array {
-  if (indices.length > FINE_TRIANGLES * 3) return new Float32Array(facing)
   const places = new Map<string, number>()
   const place: number[] = []
   for (let i = 0; i < positions.length; i += 3) {
@@ -163,11 +153,7 @@ function evenNormals(positions: number[], indices: number[], facing: number[]): 
     const [ux, uy, uz] = [side(b, 0), side(b, 1), side(b, 2)]
     const [vx, vy, vz] = [side(c, 0), side(c, 1), side(c, 2)]
     // As long as twice the face's area, which is the weight.
-    let face = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
-    const said = (k: number) => facing[a + k]! + facing[b + k]! + facing[c + k]!
-    if (face[0]! * said(0) + face[1]! * said(1) + face[2]! * said(2) < 0) {
-      face = face.map((value) => -value)
-    }
+    const face = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
     for (const corner of [a, b, c]) {
       const at = place[corner / 3]! * 3
       for (let k = 0; k < 3; k++) sums[at + k]! += face[k]!

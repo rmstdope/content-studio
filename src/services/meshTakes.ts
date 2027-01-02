@@ -1085,7 +1085,7 @@ export function createMeshTakes({
     },
 
     /**
-     * Draws again the takes of a mesh whose views were drawn another way: those asked for
+     * Draws again the takes of a mesh whose views are in the light of before: those asked for
      * first, then the chosen one and the one in the game, then the newest.
      */
     async redraw(

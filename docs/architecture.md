@@ -3315,9 +3315,7 @@ above; the row of takes shows the last. A mesh with no material is grey 0.8.
   of the same mesh on each side. The smooth normals of the file shade a broad flat face by the
   narrow faces at its edges, which showed as blotches, mostly on props. Dents, bumps and edges
   still show. Corners at one place face alike, so every mesh is taken to be smooth all over, as
-  the studio's are. The file's normals say which side of a triangle is out, and a mesh of more
-  than 50,000 triangles (the generator's raw one, which a refused take shows) keeps them. The file
-  is not changed, and the game shades it by its own normals.
+  the studio's are. The file is not changed, and the game shades it by its own normals.
 - **Sheets drawn another way** are told by their names (`OLD_SHEETS` in `meshJob.ts`):
   the number in a sheet's name goes up when it is drawn another way. They are shown until the new
   one is there. The page asks for them to be drawn again when a mesh is opened

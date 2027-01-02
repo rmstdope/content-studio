@@ -70,7 +70,7 @@ function Loaded({ view, tab }: { view: MeshPageView; tab?: MeshTab }) {
     view.mesh.takes.length > 0 ||
     view.mesh.making !== null ||
     view.mesh.failed.length > 0
-  // Takes with views drawn as before are drawn again when their mesh is opened, once: the
+  // Takes with views in the light of before are drawn again when their mesh is opened, once: the
   // chosen ones first. Opening it again tries those that could not be. The first data may be a
   // copy kept from before, so it is asked for when such a take first shows.
   const redraw = useMeshAction(view.id)

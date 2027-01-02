@@ -47,7 +47,7 @@ export function TurnScreen({
   inGame: number | null
   /** The takes that do not match their pictures. */
   refused: number[]
-  /** The takes whose sheets are still ones drawn as before. */
+  /** The takes whose sheets are still the ones of the light of before. */
   old?: number[]
   /** For the takes whose picture was not painted onto them, the words that say so. */
   unpainted?: Record<number, string>

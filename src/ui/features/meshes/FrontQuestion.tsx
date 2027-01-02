@@ -19,7 +19,7 @@ export function FrontQuestion({
 }: {
   id: string
   n: number
-  /** The take's sheet of views is still one drawn as before. */
+  /** The take's sheet of views is still the one of the light of before. */
   old?: boolean
   /** The take was turned already, so the question is whether it still faces the wrong way. */
   turned: boolean

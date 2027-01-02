@@ -31,8 +31,6 @@ SHEEN = 0.01
 # The grey behind a mesh, as stored, and the grey of a mesh with no material, linear.
 BEHIND = 188.0 / 255.0
 BARE = 0.8
-# The most triangles of a mesh whose corners are evened, as `FINE_TRIANGLES` in `src/core/glb.ts`.
-FINE_TRIANGLES = 50_000
 
 
 def linear(value: float) -> float:
@@ -42,21 +40,15 @@ def linear(value: float) -> float:
 def even_normals(places: list, faces: list, had: list):
     """The way each corner at [param places] faces: the triangles around it, by their corners'
     numbers in [param faces], a broad one counting for more than a narrow one. Corners at one place
-    face alike. What each corner [param had] says which side of a triangle is out, since the
-    generator's raw mesh has some wound the other way; a corner of no triangle with an area keeps it,
-    as does every corner of a mesh of more than `FINE_TRIANGLES`."""
+    face alike. A corner of no triangle with an area keeps what it [param had]."""
     import numpy as np
 
     places = np.asarray(places, dtype=np.float64)
     faces = np.asarray(faces, dtype=np.int64).reshape(-1, 3)
-    if len(faces) > FINE_TRIANGLES:
-        return np.asarray(had, dtype=np.float64)
     place = np.unique(places, axis=0, return_inverse=True)[1].reshape(-1)
     a, b, c = (places[faces[:, corner]] for corner in range(3))
     # As long as twice the face's area, which is the weight.
     face = np.cross(b - a, c - a)
-    said = np.asarray(had, dtype=np.float64)[faces].sum(axis=1)
-    face[(face * said).sum(axis=1) < 0] *= -1.0
     sums = np.zeros((len(places), 3))
     for corner in range(3):
         np.add.at(sums, place[faces[:, corner]], face)
@@ -69,15 +61,10 @@ def even_out() -> None:
     """Has every mesh in the scene shaded by `even_normals`."""
     for mesh in {item.data for item in bpy.context.scene.objects if item.type == "MESH"}:
         mesh.calc_loop_triangles()
-        # The file's normals, which Blender keeps by face corner; its own go by the winding.
-        had = [[0.0, 0.0, 0.0] for _ in mesh.vertices]
-        for loop, corner in zip(mesh.loops, mesh.corner_normals):
-            for axis in range(3):
-                had[loop.vertex_index][axis] += corner.vector[axis]
         found = even_normals(
             [vertex.co[:] for vertex in mesh.vertices],
             [triangle.vertices[:] for triangle in mesh.loop_triangles],
-            [[v / (math.hypot(*way) or 1.0) for v in way] for way in had],
+            [vertex.normal[:] for vertex in mesh.vertices],
         )
         mesh.normals_split_custom_set_from_vertices(found.tolist())
 
