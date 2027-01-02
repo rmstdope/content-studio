@@ -19,6 +19,7 @@ import {
   startDetail,
   type MeshColour,
   type MeshDetail,
+  type MeshTexture,
   type MeshFacing,
 } from '../core/meshSettings'
 
@@ -249,6 +250,15 @@ function detailMeaning(kind: MeshEntry['kind'], detail: MeshDetail): string {
 export const detailLine = (kind: MeshEntry['kind'], detail: MeshDetail) =>
   `${meshTriangles(kind, detail).toLocaleString('en-US')} triangles. ${detailMeaning(kind, detail)}`
 
+/** The texture sizes as their buttons name them. */
+export const TEXTURE_LABEL: Record<MeshTexture, string> = { 512: '512', 1024: '1024' }
+
+/** The line under Texture: what the size picked gives, and costs. */
+export const textureLine = (texture: MeshTexture) =>
+  texture === 512
+    ? '512 pixels a side. Made for a figure seen from afar.'
+    : '1024 pixels a side. Sharper close up, and four times the memory in the game.'
+
 /** The colourings as their buttons name them. */
 export const COLOUR_LABEL: Record<MeshColour, string> = {
   picture: 'As the picture',
@@ -298,6 +308,7 @@ export function takeFacts({ from, made }: MeshTakeView, gameHeight: number): str
     made.height !== gameHeight &&
       `${meshHeight(made.height)} tall, the game says ${meshHeight(gameHeight)}`,
     made.detail !== startDetail(made.kind) && `${DETAIL_LABEL[made.detail]} detail`,
+    made.texture !== 512 && `${made.texture} texture`,
     made.colour === 'own' && 'Its own colours',
   ].filter(Boolean)
   return said.length ? said.join(' · ') : null
