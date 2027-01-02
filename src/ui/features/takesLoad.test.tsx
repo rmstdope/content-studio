@@ -2,6 +2,7 @@ import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { LINE, unreached } from '../../../test/studioStopped'
 import { unregisterDom } from '../../../test/dom'
+import { until } from '../../../test/until'
 import type { ImageRow } from '../../core/images'
 import type { EffectRow } from '../../core/effects'
 import type { TrackRow } from '../../core/music'
@@ -25,7 +26,7 @@ afterEach(() => {
 })
 afterAll(unregisterDom)
 
-/** Renders `panel` with no studio to read from, and returns the words it shows. */
+/** Renders `panel` with no studio to read from, and returns the words once the studio line is in them. */
 async function words(panel: ReturnType<typeof createElement>): Promise<string> {
   globalThis.fetch = unreached
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -34,7 +35,7 @@ async function words(panel: ReturnType<typeof createElement>): Promise<string> {
   const root = createRoot(container)
   cleanups.push(() => act(() => root.unmount()))
   act(() => root.render(createElement(QueryClientProvider, { client }, panel)))
-  await act(() => new Promise<void>((r) => setTimeout(r, 10)))
+  await until(() => expect(container.textContent).toContain(LINE))
   return container.textContent ?? ''
 }
 
