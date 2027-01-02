@@ -98,6 +98,7 @@ export function AdjustPanel({
         onChange={(next) => onChange({ ...adjustment, facing: next })}
       />
       <DetailSetting
+        kind={made.kind}
         value={detail}
         tag={detail !== made.detail && was(DETAIL_LABEL[made.detail])}
         onChange={(next) => onChange({ ...adjustment, detail: next })}

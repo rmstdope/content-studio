@@ -1,3 +1,4 @@
+import type { MeshEntry } from '../core/meshes'
 import type { MeshSettings } from '../core/meshSettings'
 import {
   applySettings,
@@ -62,10 +63,10 @@ export const saveMeshWords = (root: string, id: string, game: string, change: Wo
     'keep' in change ? was && keepWords(was, game) : applyWords(was, change.words, game),
   )
 
-/** Saves how new shapes of a mesh are made; `height` is the game's. */
+/** Saves how new shapes of a mesh are made; `game` is what the game says of it. */
 export const saveMeshSettings = (
   root: string,
   id: string,
-  height: number,
+  game: Pick<MeshEntry, 'height' | 'kind'>,
   settings: MeshSettings,
-) => saveMeshEdit(root, id, 'settings', (was) => applySettings(was, settings, height))
+) => saveMeshEdit(root, id, 'settings', (was) => applySettings(was, settings, game))

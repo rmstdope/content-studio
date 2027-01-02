@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { applySettings, applyWords, keepWords, meshWords } from './meshWords'
+import { applySettings, applyWords, keepWords, MeshEditsSchema, meshWords } from './meshWords'
 
 const game = 'An oak chest'
 
@@ -58,23 +58,31 @@ describe('applyWords', () => {
 
 describe('applySettings', () => {
   const usual = { height: null, detail: 'normal', colour: 'picture' } as const
+  const chest = { height: 0.6, kind: 'creature' } as const
 
   test('keeps only what is not as usual', () => {
-    expect(applySettings(undefined, { ...usual, height: 0.8, detail: 'high' }, 0.6)).toEqual({
+    expect(applySettings(undefined, { ...usual, height: 0.8, detail: 'high' }, chest)).toEqual({
       height: 0.8,
       detail: 'high',
     })
-    expect(applySettings(undefined, usual, 0.6)).toBeUndefined()
-    expect(applySettings({ colour: 'own' }, usual, 0.6)).toBeUndefined()
+    expect(applySettings(undefined, usual, chest)).toBeUndefined()
+    expect(applySettings({ colour: 'own' }, usual, chest)).toBeUndefined()
+  })
+
+  test('keeps a prop’s Normal, and not its Low', () => {
+    const prop = { height: 0.6, kind: 'prop' } as const
+    expect(applySettings(undefined, usual, prop)).toEqual({ detail: 'normal' })
+    expect(applySettings({ detail: 'low' }, { ...usual, detail: 'low' }, prop)).toBeUndefined()
+    expect(MeshEditsSchema.safeParse({ chest: { detail: 'normal' } }).success).toBe(true)
   })
 
   test('takes the game’s height as going back to it', () => {
-    expect(applySettings({ height: 0.8 }, { ...usual, height: 0.6 }, 0.6)).toBeUndefined()
+    expect(applySettings({ height: 0.8 }, { ...usual, height: 0.6 }, chest)).toBeUndefined()
   })
 
   test('leaves the words, and words leave the settings', () => {
     const edit = { words: 'A low chest', gameWords: game, detail: 'low' as const }
-    expect(applySettings(edit, usual, 0.6)).toEqual({ words: 'A low chest', gameWords: game })
+    expect(applySettings(edit, usual, chest)).toEqual({ words: 'A low chest', gameWords: game })
     expect(applyWords(edit, '', game)).toEqual({ detail: 'low' })
     expect(applyWords(edit, 'A tall chest', game)).toEqual({ ...edit, words: 'A tall chest' })
     expect(keepWords({ detail: 'low' }, 'A silver chest')).toEqual({ detail: 'low' })

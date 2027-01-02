@@ -796,7 +796,8 @@ kept them over new words of the game's; while the game says something else the m
 which to use. A mesh without `words` is made from the game's.
 
 An entry also holds what the person set for new shapes of the mesh, and only what is not as usual:
-`height` in metres (absent: as tall as the game says), `detail` (`low` or `high`; absent: normal)
+`height` in metres (absent: as tall as the game says), `detail` (`low`, `normal` or `high`; absent: `low` for a prop, `normal` for a
+humanoid or creature)
 and `colour` (`own`, the mesh model's colours; absent: matched to the picture). `words` and
 `gameWords` go together; a mesh with nothing of its own has no entry.
 

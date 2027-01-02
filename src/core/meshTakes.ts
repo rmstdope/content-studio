@@ -476,6 +476,8 @@ export interface MeshTakeView {
 
 /** How a mesh take was made. */
 export interface MeshTakeMade {
+  /** What the mesh was when the take was made, which says what its detail is usual against. */
+  kind: MeshEntry['kind']
   height: number
   detail: MeshDetail
   colour: MeshColour

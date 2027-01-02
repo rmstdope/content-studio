@@ -3216,11 +3216,12 @@ The cut-out then runs as for any picture take.
 
 **How a mesh is made** (as-hbbz.9; `core/meshSettings.ts`; screens `docs/ui/as-hbbz.9-*.html`).
 Four settings: height, detail (`low`, `normal`, `high`: the kind's triangles halved, as they are, or
-doubled), colour (`picture`, or `own`: the mesh model's colours, cleaned from `mesh.glb` in place of
+doubled; a prop starts at `low`, 1,500 triangles, a humanoid or creature at `normal`, 6,000), colour (`picture`, or `own`: the mesh model's colours, cleaned from `mesh.glb` in place of
 `coloured.glb`; the colour step still runs, so a mismatch is still refused) and facing.
 
 - Height, detail and colour are for new shapes. `POST :id/settings` takes all three and saves what
-  is not as usual in `edits.json`, beside the words; the game's own height is no height of the
+  is not as usual for the mesh's kind in `edits.json`, beside the words (so a prop's `normal` is
+  kept and its `low` is not); the game's own height is no height of the
   person's, so an unset one follows the game's. The page saves on each change and before Make, and
   makes nothing while that fails.
 - **Adjust** (`make` with `adjust: { take, height, detail, colour, facing }`, one mesh take) makes a
