@@ -57,6 +57,12 @@ describe('the meshes words', () => {
     expect(unpaintedSentence(['left'])).toBe(drawn('left side', 'that side has'))
     expect(unpaintedSentence(['right'])).toBe(drawn('right side', 'that side has'))
     expect(unpaintedSentence(['back'])).toBe(drawn('back', 'that side has'))
+    expect(unpaintedSentence(['left', 'right'])).toBe(
+      drawn('left side and right side', 'those sides have'),
+    )
+    expect(unpaintedSentence(['right', 'back'])).toBe(
+      drawn('right side and back', 'those sides have'),
+    )
     expect(unpaintedSentence(['left', 'back'])).toBe(
       drawn('left side and back', 'those sides have'),
     )

@@ -2034,6 +2034,12 @@ describe('what a take says of its painting (as-je59)', () => {
     expect(made(await settled(takes, file), 1)).not.toHaveProperty('unpainted')
   })
 
+  it('says nothing of a take that does not match its picture', async () => {
+    const jobs = createFakeMeshJobs({ refuse: 'It does not line up.', unpainted: 'all' })
+    const { takes, file } = await withMesh(jobs)
+    expect(made(await settled(takes, file), 1)).not.toHaveProperty('unpainted')
+  })
+
   it('has an adjusted take say what happened in its own making', async () => {
     let report: 'all' | [] = 'all'
     const jobs: MeshJobs = {

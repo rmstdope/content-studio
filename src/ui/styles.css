@@ -9166,6 +9166,11 @@ button.cue-chip[aria-expanded='true'] {
   font-weight: 400;
 }
 
+/* A long mark wraps whole under the take's name, never inside its pill (as-je59). */
+.mesh-cap-title .chip {
+  display: inline-block;
+}
+
 .mesh-buttons {
   display: flex;
   flex-wrap: wrap;
