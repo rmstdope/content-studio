@@ -35,6 +35,7 @@ export function TurnScreen({
   inGame,
   refused,
   old = [],
+  unpainted = {},
   onLook,
   onClose,
 }: {
@@ -48,6 +49,8 @@ export function TurnScreen({
   refused: number[]
   /** The takes whose sheets are still the ones of the light of before. */
   old?: number[]
+  /** For the takes whose picture was not painted onto them, the words that say so. */
+  unpainted?: Record<number, string>
   /** Called for each take the screen shows. */
   onLook: (n: number) => void
   onClose: (last: number) => void
@@ -302,6 +305,7 @@ export function TurnScreen({
         <div className="mesh-turn-title" aria-live="polite">
           <strong>{title}</strong>
           {refused.includes(n) && <span className="adopt-error">Does not match its picture</span>}
+          {unpainted[n] && <span className="mesh-unpainted">{unpainted[n]}</span>}
         </div>
         <span className="muted mesh-turn-keys">
           {ready && (

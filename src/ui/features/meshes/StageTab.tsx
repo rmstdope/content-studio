@@ -21,6 +21,9 @@ import {
   meshNotice,
   shapesEstimate,
   takeFacts,
+  unpaintedMark,
+  unpaintedRowMark,
+  unpaintedSentence,
   waitingLine,
   DETAIL_LABEL,
 } from '../../meshesText'
@@ -576,11 +579,22 @@ export function StageTab({
     take?.from?.how === 'change' &&
     take.from.nothing && <span className="chip chip-warn">Changed nothing</span>
 
-  /** The line under a mesh take's views. */
+  /** Beside a take's name: what its picture was not painted on. */
+  const unpainted = (take: MeshTakeView | undefined) =>
+    take?.unpainted && <span className="chip chip-warn">{unpaintedMark(take.unpainted)}</span>
+
+  /** The lines under a mesh take's views: why it was not painted, and how it was made. */
   const facts = (n: number) => {
     const take = made.takes.find((t) => t.n === n)
     const line = take && takeFacts(take, view.height)
-    return line && <span className="muted mesh-facts">{line}</span>
+    return (
+      <>
+        {take?.unpainted && (
+          <span className="mesh-unpainted">{unpaintedSentence(take.unpainted)}</span>
+        )}
+        {line && <span className="muted mesh-facts">{line}</span>}
+      </>
+    )
   }
 
   /** A mesh take's sheet is still the one of the light of before. */
@@ -712,6 +726,7 @@ export function StageTab({
             {adjustButton(chosenN, mesh.here)}
             {unchooseButton}
           </span>,
+          unpainted(made.takes.find((t) => t.n === rowN)),
         )}
         {mesh.here ? (
           <>
@@ -739,6 +754,7 @@ export function StageTab({
         <>
           {current.take && !current.take.seen && <span className="chip chip-new">new</span>}
           {unchanged(current.take)}
+          {unpainted(current.take)}
         </>
       )
       return (
@@ -826,6 +842,9 @@ export function StageTab({
               )}
               {item.take && !item.take.seen && <span className="chip chip-new">new</span>}
               {item.take?.refused !== undefined && <span>Does not match its picture</span>}
+              {item.take?.unpainted && (
+                <span className="chip chip-warn">{unpaintedRowMark(item.take.unpainted)}</span>
+              )}
             </button>
           </div>
         ))}
@@ -1218,6 +1237,9 @@ export function StageTab({
           inGame={inGameN !== null && !fileGone(inGameN) ? inGameN : null}
           refused={made.takes.filter((t) => t.refused !== undefined).map((t) => t.n)}
           old={made.takes.filter((t) => t.old).map((t) => t.n)}
+          unpainted={Object.fromEntries(
+            made.takes.flatMap((t) => (t.unpainted ? [[t.n, unpaintedMark(t.unpainted)]] : [])),
+          )}
           onLook={markSeen}
           onClose={closeFull}
         />

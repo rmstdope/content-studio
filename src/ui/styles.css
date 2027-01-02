@@ -9313,6 +9313,17 @@ button.cue-chip[aria-expanded='true'] {
   font-size: 12px;
 }
 
+/* On one line in the narrow card (as-je59). */
+.mesh-thumb .chip-warn {
+  font-size: 11px;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+
+.mesh-unpainted {
+  color: var(--warn);
+}
+
 .mesh-thumb-chosen {
   border-color: var(--ok);
 }

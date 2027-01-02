@@ -6,6 +6,9 @@ import {
   notRedrawnLine,
   rowStatus,
   timeLeftLine,
+  unpaintedMark,
+  unpaintedRowMark,
+  unpaintedSentence,
   waitingLine,
 } from './meshesText'
 import type { ChosenMeshState } from '../core/meshTakes'
@@ -17,6 +20,48 @@ describe('the meshes words', () => {
     )
     expect(meshesRefreshSummary(6, { added: [], removed: [] }).headline).toBe(
       '6 meshes · no changes',
+    )
+  })
+
+  it('say what of a mesh its picture was not painted on (as-je59)', () => {
+    const marks = (
+      [
+        'all',
+        ['left'],
+        ['right'],
+        ['back'],
+        ['left', 'right'],
+        ['left', 'back'],
+        ['right', 'back'],
+        ['left', 'right', 'back'],
+      ] as const
+    ).map((u) => {
+      const unpainted = u === 'all' ? u : [...u]
+      return [unpaintedMark(unpainted), unpaintedRowMark(unpainted)]
+    })
+    expect(marks).toEqual([
+      ['Not painted', 'Not painted'],
+      ['Left side not painted', 'Partly painted'],
+      ['Right side not painted', 'Partly painted'],
+      ['Back not painted', 'Partly painted'],
+      ['Left side and right side not painted', 'Partly painted'],
+      ['Left side and back not painted', 'Partly painted'],
+      ['Right side and back not painted', 'Partly painted'],
+      ['Only the front painted', 'Partly painted'],
+    ])
+    expect(unpaintedSentence('all')).toBe(
+      'The picture does not fit this mesh well enough to be painted on it, so it has only the picture’s colours. Make another take, or choose another picture.',
+    )
+    const drawn = (sides: string, those: string) =>
+      `What was drawn for its ${sides} does not fit this mesh, so ${those} only the picture’s colours.`
+    expect(unpaintedSentence(['left'])).toBe(drawn('left side', 'that side has'))
+    expect(unpaintedSentence(['right'])).toBe(drawn('right side', 'that side has'))
+    expect(unpaintedSentence(['back'])).toBe(drawn('back', 'that side has'))
+    expect(unpaintedSentence(['left', 'back'])).toBe(
+      drawn('left side and back', 'those sides have'),
+    )
+    expect(unpaintedSentence(['left', 'right', 'back'])).toBe(
+      drawn('left side, right side and back', 'those sides have'),
     )
   })
 

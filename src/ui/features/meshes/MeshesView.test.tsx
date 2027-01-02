@@ -454,6 +454,44 @@ describe('the Mesh tab', () => {
     expect(view.posts).toEqual([])
   })
 
+  it('says on a take what its picture was not painted on, wherever it is shown (as-je59)', async () => {
+    const mesh = stage([], {
+      takes: [
+        { n: 1, seen: true, unpainted: 'all' },
+        { n: 2, seen: false, unpainted: ['left'] },
+        { n: 3, seen: true },
+      ],
+    })
+    const view = shown(page({ chosen: { ok: true, picture, mesh: chosenMesh }, mesh }))
+    await view.settle()
+    const row = (n: number) =>
+      view.container.querySelector(`[data-take="${n}"] .chip-warn`)?.textContent
+    expect([row(1), row(2), row(3)]).toEqual(['Not painted', 'Partly painted', undefined])
+    const captions = () => [...view.container.querySelectorAll('.mesh-cap-title')]
+    const marks = () => captions().map((c) => c.querySelector('.chip-warn')?.textContent)
+    const sentences = () =>
+      [...view.container.querySelectorAll('.mesh-unpainted')].map((e) => e.textContent)
+    // The take in the game.
+    expect(marks()).toEqual(['Not painted'])
+    expect(sentences()).toEqual([expect.stringContaining('does not fit this mesh well enough')])
+    // And the one looked at, which keeps its mark once seen.
+    act(() => view.container.querySelector<HTMLElement>('[data-take="2"]')!.click())
+    expect(marks()).toEqual(['Not painted', 'Left side not painted'])
+    expect(sentences()[1]).toContain('What was drawn for its left side does not fit this mesh')
+    act(() => view.container.querySelector<HTMLElement>('[data-take="3"]')!.click())
+    expect(marks()).toEqual(['Not painted', undefined])
+    expect(sentences()).toHaveLength(1)
+    // Full screen, following the take.
+    await view.key('f')
+    const dialog = () => document.querySelector('[role="dialog"]')!
+    expect(dialog().textContent).not.toContain('painted')
+    await view.key('ArrowLeft')
+    expect(dialog().textContent).toContain('Left side not painted')
+    await view.key('ArrowLeft')
+    expect(dialog().textContent).toContain('Not painted')
+    expect(dialog().textContent).not.toContain('Left side')
+  })
+
   it('offers to compare under the take in the game, when there is another', async () => {
     const hint = 'Press another take to compare it with this one.'
     const chosen = { ok: true as const, picture, mesh: chosenMesh }
