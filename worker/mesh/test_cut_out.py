@@ -26,7 +26,15 @@ def picture() -> "np.ndarray":
     return image
 
 
-@unittest.skipIf(np is None, "numpy and scipy are not installed")
+def aproned() -> "np.ndarray":
+    """A subject in a white apron that is wider than the rest of it, on a backdrop nearly as white."""
+    image = picture()
+    image[(image == 255).all(axis=2)] = (254, 254, 254)
+    image[16:26, 12:28] = (247, 247, 247)
+    return image
+
+
+@unittest.skipIf(np is None, "numpy, scipy and scikit-image are not installed")
 class CutOut(unittest.TestCase):
     def test_the_white_round_the_subject_is_background_and_the_subject_is_not(self) -> None:
         background = cut_out.background_of(picture())
@@ -96,6 +104,32 @@ class CutOut(unittest.TestCase):
         skin = (240, 205, 190)
         image[6:10, 17:23] = skin
         self.assertFalse(cut_out.background_of(image)[7, 20])
+
+    def test_white_clothing_that_touches_the_white_background_is_kept(self) -> None:
+        image = aproned()
+        background = cut_out.background_of(image)
+        self.assertTrue(background[18, 5])
+        self.assertFalse(background[18:24, 13:27].any())
+
+    def test_a_crease_inside_white_clothing_does_not_open_it_to_a_fainter_outline(self) -> None:
+        image = aproned()
+        image[16:26, 20:28] = (238, 238, 238)
+        self.assertFalse(cut_out.background_of(image)[18:24, 13:19].any())
+
+    def test_a_backdrop_that_is_not_quite_white_is_still_background(self) -> None:
+        image = picture()
+        image[(image == 255).all(axis=2)] = (244, 244, 244)
+        background = cut_out.background_of(image)
+        self.assertTrue(background[2, 2])
+        self.assertFalse(background[20, 20])
+
+    def test_a_soft_shadow_nearly_as_white_as_the_backdrop_goes_with_the_background(self) -> None:
+        image = picture()
+        image[(image == 255).all(axis=2)] = (254, 254, 254)
+        image[30:34, 8:32] = (244, 244, 244)
+        background = cut_out.background_of(image)
+        self.assertTrue(background[32, 10])
+        self.assertTrue(background[31, 20])
 
     def test_only_one_pixel_of_the_subjects_edge_is_taken(self) -> None:
         background = cut_out.background_of(picture())

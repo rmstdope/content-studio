@@ -1,10 +1,14 @@
 """Makes the plain background of a concept image transparent, without a model.
 
-The background is whatever near-white area touches the edge of the picture. Low down, where the
-subject stands, the pale grey that runs on from it is background too: the image model often lays
-a soft shadow on the ground, and the mesh model would build a slab from it. White inside the
-subject is kept, and so is pale grey higher up. A pale grey subject loses what it has low down
-and next to the background, such as its feet.
+The background is the near-white that joins the edge of the picture, as far as the subject's
+outline. White clothing runs into a white backdrop with no more than a faint step between them, so
+the two sides grow towards each other, the background from the whitest points at the edge and the
+subject from everything that is not near-white, and meet where the brightness steps. Low down, where
+the subject stands, the pale grey that runs on from the background is background too: the image
+model often lays a soft shadow on the ground, and the mesh model would build a slab from it. White
+inside the subject is kept, and so is pale grey higher up. A pale grey subject loses what it has low
+down and next to the background, such as its feet. White that has no outline at all against the
+backdrop is still lost.
 Usage: cut_out.py <in.png> <out.png>
 """
 
@@ -17,6 +21,8 @@ PALE = 180
 COLOURLESS = 14
 # A shadow is looked for only in this lowest share of the subject's height, and below it.
 LOW = 0.2
+# In this lowest share, by the soles, a step between near-whites is the ground's, not an outline.
+SOLES = 0.08
 # A picture with less white joined to its edge than this share was not drawn on plain white.
 LEAST_BACKGROUND = 0.05
 
@@ -38,6 +44,31 @@ def white_background_of(image):
     return joined_to_the_edge(white, white)
 
 
+def short_of_the_outline(darkest, shadow, ground):
+    """Which points the background reaches before the subject does, both growing towards each other.
+
+    `ground` is background to start from, besides the backdrop at the edge.
+
+    Only the steps between near-whites count, and they count for more the nearer to white: the dark
+    of the subject beside its white clothing is no higher a step than the clothing's own shading,
+    and the faint outline of that clothing against the backdrop is higher than its creases.
+    """
+    import numpy as np
+    from scipy import ndimage
+    from skimage.segmentation import watershed
+
+    white = darkest >= NEAR_WHITE
+    shade = np.log(256.0 - np.clip(darkest, NEAR_WHITE, 255))
+    steps = np.hypot(ndimage.sobel(shade, 0), ndimage.sobel(shade, 1))
+    # The backdrop is not always pure white, so how white it is is read off the edge.
+    edge = np.concatenate([darkest[0], darkest[-1], darkest[:, 0], darkest[:, -1]])
+    backdrop = darkest >= np.median(edge[edge >= NEAR_WHITE])
+    markers = np.zeros(darkest.shape, np.int32)
+    markers[~white & ~shadow] = 2
+    markers[joined_to_the_edge(backdrop, backdrop) | ground] = 1
+    return watershed(steps, markers) == 1
+
+
 def background_of(image):
     """Which points of a picture, given as rows of red, green and blue, are its background."""
     import numpy as np
@@ -49,11 +80,17 @@ def background_of(image):
     background = white_background_of(image)
     rows = np.nonzero((~background).any(axis=1))[0]
     if len(rows):
+
+        def lowest(share):
+            band = np.zeros(white.shape, bool)
+            band[int(rows[-1] - (rows[-1] - rows[0]) * share) :] = True
+            return band
+
         # The shadow: pale grey low down that runs on from the background.
-        low = np.zeros(white.shape, bool)
-        low[int(rows[-1] - (rows[-1] - rows[0]) * LOW) :] = True
-        grey = (darkest >= PALE) & (lightest - darkest <= COLOURLESS) & low
+        grey = (darkest >= PALE) & (lightest - darkest <= COLOURLESS) & lowest(LOW)
         background = joined_to_the_edge(white | grey, white)
+        shadow = grey & ~white & background
+        background &= short_of_the_outline(darkest, shadow, background & lowest(SOLES))
     # One pixel more, to take the pale fringe around the subject with it.
     return ndimage.binary_dilation(background, iterations=1)
 
