@@ -35,6 +35,9 @@ HOLLOW = 64
 # of the hollow is open air. Around a well or a tunnel in a solid part nearly all of it is solid.
 BEYOND_WALL = 5
 THIN_WALLED = 0.25
+# The closing that fills a hollow is the narrowest that fills this share of it: a voxel or two by
+# its opening may fill only much later.
+HOLLOW_FILLED = 0.95
 # The surface is sampled the same way every time, so that a mesh gives the same solid every time.
 SAMPLING = 1
 # The empty voxels around the mesh: more than the widest closing, which would else be cut short
@@ -106,13 +109,14 @@ def shut_in(grid: np.ndarray) -> np.ndarray:
     return walls >= SHUT_IN
 
 
-def has_thin_walls(hollow: np.ndarray, filled_wider: np.ndarray) -> bool:
+def has_thin_walls(hollow: np.ndarray, filled: np.ndarray) -> bool:
     """Whether open air lies close around the hollow, behind walls that are thus thin.
 
-    What the wider closing fills is not counted as air, so a hollow's own mouth counts for little.
+    What the closing that fills the hollow fills is not counted as air, so neither the hollow
+    itself nor its mouth counts for much.
     """
     around = ndimage.binary_dilation(hollow, iterations=BEYOND_WALL) & ~hollow
-    return bool((around & ~filled_wider).sum() >= around.sum() * THIN_WALLED)
+    return bool((around & ~filled).sum() >= around.sum() * THIN_WALLED)
 
 
 def with_hollows(solids: list[np.ndarray], closing: int, inside: np.ndarray) -> np.ndarray:
@@ -120,25 +124,30 @@ def with_hollows(solids: list[np.ndarray], closing: int, inside: np.ndarray) -> 
 
     This finds what the volume cannot tell: a part too small to show in it, and one open as wide
     as it is hollow. Only those spaces are filled, so nothing else is closed wider for them.
+    Each is judged as a whole: a wide one fills from its corners inward, width by width, and a
+    corner on its own has the rest of the hollow beside it, which would pass for open air.
     """
     result = solids[closing].copy()
-    for width in range(closing + 1, len(solids)):
-        narrower, wider = solids[width - 1], solids[width]
-        pieces, _count = ndimage.label(wider & ~narrower & ~result & inside)
-        for number, box in enumerate(ndimage.find_objects(pieces), start=1):
-            if (pieces[box] == number).sum() < HOLLOW:
-                continue
-            # Room for the walls and what lies behind them, and for the way out of the hollow.
-            room = max(BEYOND_WALL, width + 1)
-            box = tuple(slice(max(s.start - room, 0), s.stop + room) for s in box)
-            hollow = pieces[box] == number
-            if not has_thin_walls(hollow, wider[box]):
-                continue
-            # Towards its mouth the hollow is not shut in: take that in too, as far as the
-            # closing that filled it reaches.
-            result[box] |= ndimage.binary_dilation(
-                hollow, iterations=width + 1, mask=wider[box] & ~result[box] | hollow
-            )
+    pieces, _count = ndimage.label(solids[-1] & ~result & inside)
+    for number, box in enumerate(ndimage.find_objects(pieces), start=1):
+        if (pieces[box] == number).sum() < HOLLOW:
+            continue
+        # Room for the walls and what lies behind them, and for the way out of the hollow.
+        room = max(BEYOND_WALL, len(solids) + 1)
+        box = tuple(slice(max(s.start - room, 0), s.stop + room) for s in box)
+        hollow = pieces[box] == number
+        width = next(
+            w
+            for w in range(closing + 1, len(solids))
+            if w == len(solids) - 1 or solids[w][box][hollow].mean() >= HOLLOW_FILLED
+        )
+        if not has_thin_walls(hollow, solids[width][box]):
+            continue
+        # Towards its mouth the hollow is not shut in: take that in too, as far as that closing
+        # reaches.
+        result[box] |= ndimage.binary_dilation(
+            hollow, iterations=width + 1, mask=solids[width][box] & ~result[box] | hollow
+        )
     return result
 
 

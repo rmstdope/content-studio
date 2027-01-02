@@ -297,6 +297,19 @@ class Filled(unittest.TestCase):
                 self.assertEqual(closing, 1)
                 self.assertTrue(solid[61:76, 35 : 35 + bore, 31 : 31 + bore].all())
 
+    def test_a_short_wide_sleeve_is_filled_to_its_middle(self) -> None:
+        for bore in (13, 14):
+            with self.subTest(bore=bore):
+                grid = np.zeros((96, 96, 96), dtype=bool)
+                shell(grid, (12, 20, 12), (40, 68, 60))
+                shell(grid, (39, 34, 28), (65, 36 + bore, 30 + bore))
+                grid[64, 35 : 35 + bore, 29 : 29 + bore] = False
+
+                solid, closing = solidify.filled(grid)
+
+                self.assertEqual(closing, 1)
+                self.assertTrue(solid[41:56, 35 : 35 + bore, 29 : 29 + bore].all())
+
     def test_filling_an_open_sleeve_does_not_join_the_legs_of_the_same_figure(self) -> None:
         for gap in (4, 6, 8):
             with self.subTest(gap=gap):
@@ -314,7 +327,13 @@ class Filled(unittest.TestCase):
 
     def test_a_well_or_a_tunnel_in_a_solid_part_stays_open(self) -> None:
         """Their walls are thick: nothing there is a thin shell that could tear."""
-        recesses = (("well", (8, 8), 20), ("cup", (12, 12), 20), ("tunnel", (6, 12), 24))
+        recesses = (
+            ("well", (8, 8), 20),
+            ("wide well", (10, 10), 24),
+            ("cup", (12, 12), 20),
+            ("wide cup", (14, 14), 24),
+            ("tunnel", (6, 12), 24),
+        )
         for name, size, depth in recesses:
             with self.subTest(name):
                 grid = np.zeros((96, 96, 96), dtype=bool)
@@ -328,8 +347,14 @@ class Filled(unittest.TestCase):
                 if name == "tunnel":
                     grid[20, y + 1 : y + deep + 1, z + 1 : z + wide + 1] = False
 
-                solid, _closing = solidify.filled(grid)
+                solid, closing = solidify.filled(grid)
 
+                # All of the recess is as the closing width left it: nothing is added to it.
+                plain = solidify.stood_on_the_ground(
+                    solidify.closed(grid, closing), solidify.PADDING
+                )
+                inside = np.s_[bottom + 1 : end, y + 1 : y + deep + 1, z + 1 : z + wide + 1]
+                self.assertTrue(np.array_equal(solid[inside], plain[inside]))
                 self.assertFalse(solid[32, y + deep // 2 + 1, z + wide // 2 + 1])
 
     def test_legs_close_to_each_other_are_not_joined(self) -> None:

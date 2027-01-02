@@ -3378,11 +3378,13 @@ a take chosen in the one before.
   since closing it is joining it. So those are filled by themselves, without closing anything else
   wider: where a wider closing fills 64 or more voxels, lying together, that are shut in (a
   straight walk from each meets the surface in at least 24 of the 26 directions to a neighbour),
-  they are added to the solid, with the way out as far as that closing reaches. Only where the
-  walls are thin, with open air in at least a quarter of what lies within 5 voxels around: a well
+  they are added to the solid, with the way out as far as that closing reaches. Each such space is
+  judged whole, and only added where its walls are thin, with open air (which the closing that
+  fills it does not fill) in at least a quarter of what lies within 5 voxels around: a well
   or a tunnel in a solid part stays open, while a thin-walled cup narrow enough for a closing to
   fill it is filled. The slot between two close limbs is open both ways along it and is left. A
-  hollow that has three ways out or more from most of it can still pass. The surface is sampled the same way every time, so a mesh
+  hollow that has three ways out or more from most of it can still pass, and one that is short
+  and too wide for any closing, or flares, may be left or filled only in part. The surface is sampled the same way every time, so a mesh
   gives the same solid every time), and drops the
   thin scraps of ground the mesh
   model draws just above the ground beside a foot (columns of the lowest 6 layers that are at most
