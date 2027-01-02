@@ -6,10 +6,10 @@ the two sides grow towards each other, the background from the whitest points at
 subject from everything that is not near-white, and meet where the brightness steps. What the
 subject reaches that way is its own only where it ends in a sharp step, as clothing does and the rim
 of a soft shadow does not. Low down, where the subject stands, the pale grey that runs on from the
-background is background too: the image model often lays a soft shadow on the ground, and the mesh model would build a slab from it. White
-inside the subject is kept, and so is pale grey higher up. A pale grey subject loses what it has low
-down and next to the background, such as its feet. White that has no outline at all against the
-backdrop is still lost.
+background is background too: the image model often lays a soft shadow on the ground, and the mesh
+model would build a slab from it. White inside the subject is kept, and so is pale grey higher up. A
+pale grey subject loses what it has low down and next to the background, such as its feet. White
+whose outline against the backdrop is mostly faint or missing is still lost.
 Usage: cut_out.py <in.png> <out.png>
 """
 
@@ -30,6 +30,9 @@ SHARP = 6
 # Nearer the subject's darker parts than this, a step is the subject's own edge, softened, and says
 # nothing of what lies against the backdrop.
 CLEAR = 4
+# A darker part no wider than twice this is a line drawn round or on clothing, not one of the
+# subject's darker parts.
+LINE = 3
 # A picture with less white joined to its edge than this share was not drawn on plain white.
 LEAST_BACKGROUND = 0.05
 
@@ -88,7 +91,8 @@ def but_the_faded(parts, background, darkest):
     # Each point of the background beside a part, numbered as that part.
     beside = ndimage.grey_dilation(labels, footprint=ndimage.generate_binary_structure(2, 1))
     beside[~(background & (darkest >= NEAR_WHITE))] = 0
-    beside[ndimage.binary_dilation(darkest < NEAR_WHITE, iterations=CLEAR)] = 0
+    darker = ndimage.binary_opening(darkest < NEAR_WHITE, iterations=LINE)
+    beside[ndimage.binary_dilation(darker, iterations=CLEAR)] = 0
     numbers = np.unique(beside[beside > 0])
     if not len(numbers):
         return parts

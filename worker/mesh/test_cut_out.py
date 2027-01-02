@@ -173,6 +173,20 @@ class CutOut(unittest.TestCase):
         image[21:30, 12:28] = OLIVE
         self.assertFalse(cut_out.background_of(image)[19, 12:28].any())
 
+    def test_an_outlined_apron_with_a_soft_gap_in_its_outline_is_kept(self) -> None:
+        from scipy import ndimage
+
+        image = np.full((600, 500, 3), 254, dtype=np.uint8)
+        image[80:520, 200:300] = OLIVE
+        # A white apron drawn with a thin darker line round it, broken on the left.
+        image[200:420, 130:200] = (200, 200, 200)
+        image[203:417, 133:200] = (244, 244, 244)
+        image[280:300, 130:133] = (244, 244, 244)
+        for softness in (1.5, 2.0):
+            soft = ndimage.gaussian_filter(image.astype(float), (softness, softness, 0))
+            background = cut_out.background_of(soft.round().astype(np.uint8))
+            self.assertFalse(background[210:410, 140:195].any(), softness)
+
     def test_only_one_pixel_of_the_subjects_edge_is_taken(self) -> None:
         background = cut_out.background_of(picture())
         self.assertTrue(background[10, 20])
