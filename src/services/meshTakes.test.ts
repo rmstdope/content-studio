@@ -2008,6 +2008,31 @@ describe('the time told for cleaning a mesh', () => {
     while (!times()['mesh-clean-painted']) await Bun.sleep(2)
     expect(times()).toMatchObject({ 'mesh-clean': [4], 'mesh-clean-painted': [47] })
   })
+
+  it('does not time a cleaning that painted nothing as a painted one', async () => {
+    const { file, root } = repo()
+    const fake = createFakeMeshJobs({ unpainted: 'all' })
+    const takes = service({
+      standIn: false,
+      draw,
+      run: (request, options) =>
+        fake.run(request, {
+          ...options,
+          // The stand-in's steps take no time, and no time is not recorded.
+          onProgress: (progress) =>
+            options?.onProgress?.(
+              progress.state === 'done' ? { ...progress, seconds: 8 } : progress,
+            ),
+        }),
+    })
+    await withPicture(takes, file, 'guard')
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    const times = () => json(root, 'content-studio/cache/take-times.json')
+    // The views are timed after the clean step, so its time would be there by now.
+    while (!times()['mesh-views']) await Bun.sleep(2)
+    expect(times()).not.toHaveProperty('mesh-clean-painted')
+  })
 })
 
 describe('what a take says of its painting (as-je59)', () => {

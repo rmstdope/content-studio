@@ -3428,9 +3428,10 @@ a take chosen in the one before.
   its outputs are: the picture model writes beside a file that is there, not over it, and an
   earlier cleaning's sheet would be painted on. Sides that were not drawn stop the step. The
   white a drawn side leaves inside its render's outline counts as ground and is not painted,
-  unless the place was pale before it was drawn over (a white shirt). Cleaning is timed, and guessed, apart for a mesh that is
-  painted (`mesh-clean-painted` in `core/takeTimes.ts`, guessed 47 s) and one that is not
-  (`mesh-clean`, 5 s), by the take's kind and colour (`paintsMesh`).
+  unless the place was pale before it was drawn over (a white shirt). Cleaning is timed, and
+  guessed, apart for a mesh that is painted (`mesh-clean-painted` in `core/takeTimes.ts`, guessed
+  47 s) and one that is not (`mesh-clean`, 5 s), by the take's kind and colour (`paintsMesh`). A
+  cleaning that was to paint and painted nothing is not timed: it drew no sides.
   A drawn side that shares less than 0.8 of its render's outline is left out, and a bent picture
   that does not fit the front leaves the mesh unpainted (above): the program prints that and it
   is no failure. Blender not finishing is still said as such: the painting is not
