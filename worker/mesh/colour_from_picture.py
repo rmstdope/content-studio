@@ -14,8 +14,9 @@ over to the mesh's texture. A texel is one point of that texture.
 3. The points the picture shows are found: nearest to the eye, facing it, and well inside the
    subject.
 4. From the texels under those points a table is made, from the texture's old colour to the
-   picture's colour. Every texel the faces use is given the table's colour for its old colour,
-   a little lighter or darker as the texel was among others of its old colour.
+   picture's colour. A point where a dark texel meets a far lighter pixel takes no part, since
+   the two do not meet there. Every texel the faces use is given the table's colour for its old
+   colour, a little lighter or darker as the texel was among others of its old colour.
 
 So the picture's details are not painted onto the mesh. Only its colours are carried over, and
 a side the picture never shows gets its colours from like-coloured places that were shown.
@@ -50,6 +51,9 @@ LEVELS = 24
 LEAST_IN_A_CELL = 20
 # A turn is in the running only if its overlap is within this of the best turn's.
 NEAR_THE_BEST = 0.03
+# A point is left out of the table when its texel's place in the order of brightness is this much
+# lower than its pixel's, each as a share of all the points looked at.
+MOST_PALER = 0.5
 # A texel is given at least and at most this much of its cell's brightness.
 DARKEST, LIGHTEST = 0.6, 1.6
 # glTF's numbers for the kinds of whole numbers a list of corners can be stored as.
@@ -333,6 +337,22 @@ class Shown:
                 self.agreement = float(np.corrcoef(old, new)[0, 1])
 
 
+def far_paler(old, new):
+    """Which points have a dark texel on a far lighter pixel, by their order only.
+
+    `old` holds the brightness of each point's texel, `new` that of its pixel. The mesh never
+    meets its picture to the pixel: a dark band of the texture may lie beside the one the picture
+    draws, on something light. The mesh model's colours are wrong, but what it paints dark the
+    picture does not show among its lightest, so such a point is not the place it is taken for.
+    """
+    from scipy import stats
+
+    def place(values):
+        return (stats.rankdata(values) - 0.5) / len(values)
+
+    return place(new) - place(old) > MOST_PALER
+
+
 class Table:
     """From a colour of the old texture to the colour the picture shows in its place."""
 
@@ -501,10 +521,14 @@ def colour(mesh: str, picture: str, target: str) -> None:
 
     # Each texel's colour in the picture: that of the points on it, and how squarely they are seen.
     texel = points.row * width + points.column
-    weight = np.bincount(texel, shown.weight, width * height)
+    looked = np.flatnonzero(shown.seen)
+    old_brightness = brightness_of(texture)[points.row[looked], points.column[looked]]
+    counted = shown.weight.copy()
+    counted[looked[far_paler(old_brightness, shown.colour[looked] @ np.array(WEIGHTS))]] = 0
+    weight = np.bincount(texel, counted, width * height)
     squarely = weight / np.maximum(np.bincount(texel, minlength=width * height), 1)
     pictured = np.stack(
-        [np.bincount(texel, shown.colour[:, part] * shown.weight, width * height) for part in range(3)], axis=1
+        [np.bincount(texel, shown.colour[:, part] * counted, width * height) for part in range(3)], axis=1
     ) / np.maximum(weight, 1e-9)[:, None]
     well_shown = squarely > 0.6
     old = texture[..., :3].reshape(-1, 3)
