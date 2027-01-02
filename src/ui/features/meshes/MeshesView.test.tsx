@@ -3,6 +3,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { MeshRow, MeshesSummary } from '../../../core/meshes'
 import type { ChosenMeshState, MeshPageView, MeshStageView } from '../../../core/meshTakes'
 import type { MeshesRoute } from '../../route'
+import type { TurnKit } from './turn/kit'
 import { unregisterDom } from '../../../../test/dom'
 import { valuesInEveryWindow } from '../../../../test/stylesheet'
 
@@ -13,6 +14,7 @@ const { createRoot } = await import('react-dom/client')
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
 const { MeshesView } = await import('./MeshesView')
 const { forgetChangeDrafts } = await import('./ChangePicture')
+const { TurnKitContext } = await import('./turn/kit')
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -27,7 +29,7 @@ afterAll(unregisterDom)
 
 type Post = { url: string; body: unknown }
 
-function render(route: MeshesRoute, answers: Record<string, unknown>) {
+function render(route: MeshesRoute, answers: Record<string, unknown>, kit?: TurnKit) {
   const posts: Post[] = []
   globalThis.fetch = ((url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
@@ -51,7 +53,17 @@ function render(route: MeshesRoute, answers: Record<string, unknown>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   act(() =>
     root.render(
-      createElement(QueryClientProvider, { client }, createElement(MeshesView, { route })),
+      createElement(
+        QueryClientProvider,
+        { client },
+        kit
+          ? createElement(
+              TurnKitContext.Provider,
+              { value: kit },
+              createElement(MeshesView, { route }),
+            )
+          : createElement(MeshesView, { route }),
+      ),
     ),
   )
   const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 20))))
@@ -1937,6 +1949,249 @@ describe('the Poses tab', () => {
     await view.press('In the game: take 1')
     expect(view.text()).toContain('Take 3 could not be put in the game.')
     expect(view.text()).toContain('Take 1 is still in the game.')
+  })
+})
+
+describe('a humanoid that faces the wrong way', () => {
+  const picture = { n: 1, here: true }
+  const waiting: ChosenMeshState = { ...chosenMesh, n: 1, inGame: false }
+  const reason = 'One of its arms could not be found. Both feet and both arms must show.'
+  const refused = { state: 'failed', reason, retry: false, arms: true } as const
+  const posesPage = (extra: Partial<MeshPageView> = {}) =>
+    page({
+      kind: 'humanoid',
+      chosen: { ok: true, picture, mesh: waiting },
+      mesh: stage([1]),
+      poses: { 1: refused },
+      ...extra,
+    })
+  const turned = stage([], {
+    takes: [
+      { n: 1, seen: true },
+      {
+        n: 2,
+        seen: true,
+        from: { how: 'adjust', take: 1 },
+        made: {
+          height: 0.6,
+          detail: 'normal',
+          colour: 'picture',
+          turned: true,
+          picture: 1,
+          here: true,
+        },
+      },
+    ],
+  })
+  /** A kit that draws at once, its pictures named for the degrees they are seen from. */
+  const kit = (): TurnKit => ({
+    supported: () => true,
+    load: async (url) => ({ url }) as never,
+    renderer: (canvas) => ({
+      show: () => {},
+      draw: (turn) => {
+        canvas.toDataURL = () => `data:,${Math.round((turn.azimuth * 180) / Math.PI)}`
+      },
+      dispose: () => {},
+    }),
+  })
+  /** The page on Poses, whose view is what `now` answers. */
+  function onPoses(now: () => MeshPageView, with3D = true) {
+    return render(
+      onMesh('poses'),
+      { '/api/meshes/oak-chest': now },
+      with3D ? kit() : { ...kit(), supported: () => false },
+    )
+  }
+  const showing = (extra: Partial<MeshPageView> = {}, with3D = true) =>
+    onPoses(() => posesPage(extra), with3D)
+  const sides = () => [...document.querySelectorAll<HTMLElement>('[data-facing-side]')]
+  const side = (name: string) =>
+    sides().find((b) => b.getAttribute('aria-label') === `${name} view: this is its front`)!
+  const turningNow = (state: 'waiting' | 'turning' | 'failed', extra = {}) =>
+    ({ of: 1, n: 2, facing: 'away', state, secondsLeft: 12, ...extra }) as const
+  const band = () => document.querySelector<HTMLElement>('[data-band]')!
+
+  it('asks which side is the front, showing the four', async () => {
+    const view = showing()
+    await view.settle()
+    await view.settle()
+    expect(view.text()).toContain('Mesh take 1 could not be given a skeleton.')
+    expect(view.text()).toContain('It may be facing the wrong way. Which one shows its front?')
+    expect(document.querySelector('.mesh-front strong')!.textContent).toBe(
+      'It may be facing the wrong way.',
+    )
+    expect(
+      [...document.querySelectorAll('.mesh-front img')].map((i) => i.getAttribute('src')),
+    ).toEqual(['data:,0', 'data:,90', 'data:,180', 'data:,270'])
+    expect(view.text()).toContain('Front now')
+    expect(sides().map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Left view: this is its front',
+      'Back view: this is its front',
+      'Right view: this is its front',
+    ])
+    expect(side('Left').textContent).toBe('LeftThis is its front')
+    expect(view.button('Try another mesh')).toBeDefined()
+    expect(view.text()).not.toContain('Not right?')
+  })
+
+  it('shows the sheet’s stills where the browser draws no 3D', async () => {
+    const view = showing({}, false)
+    await view.settle()
+    expect(document.querySelectorAll('.mesh-front img')).toHaveLength(0)
+    expect(document.querySelectorAll('.mesh-front .mesh-view[role="img"]')).toHaveLength(3)
+    expect(sides()).toHaveLength(3)
+  })
+
+  it('turns the take so the side pressed is the front', async () => {
+    const view = showing()
+    await view.settle()
+    act(() => side('Back').click())
+    await view.settle()
+    expect(view.posts).toEqual([
+      { url: '/api/meshes/oak-chest/poses/turn', body: { n: 1, facing: 'away' } },
+    ])
+  })
+
+  it('asks again of a take that was turned', async () => {
+    const view = showing({
+      mesh: turned,
+      chosen: { ok: true, picture, mesh: { ...waiting, n: 2 } },
+      poses: { 2: refused },
+    })
+    await view.settle()
+    expect(view.text()).toContain('Mesh take 2 could not be given a skeleton.')
+    expect(view.text()).toContain('Is it still facing the wrong way? Which one shows its front?')
+    expect(view.text()).toContain('From take 1 · Turned')
+  })
+
+  it('asks nothing about the front when it is not an arm', async () => {
+    const feet = { state: 'failed', reason: 'One of its feet.', retry: false } as const
+    const view = showing({ poses: { 1: feet } })
+    await view.settle()
+    expect(view.text()).not.toContain('facing the wrong way')
+    expect(sides()).toHaveLength(0)
+    expect(view.button('Try another mesh')).toBeDefined()
+  })
+
+  it('shows the sides but presses none while something is missing', async () => {
+    const view = showing({ ready: false })
+    await view.settle()
+    expect(view.text()).toContain('Something needed to make meshes is missing. See Setup.')
+    expect(sides().map((b) => b.getAttribute('aria-disabled'))).toEqual(['true', 'true', 'true'])
+    act(() => side('Back').click())
+    await view.settle()
+    expect(view.posts).toEqual([])
+  })
+
+  it('shows the turn as one piece of work, and goes back to the side on Cancel', async () => {
+    let now = posesPage()
+    const view = onPoses(() => now)
+    await view.settle()
+    now = posesPage({ turning: turningNow('turning'), busy: true })
+    act(() => side('Back').click())
+    await view.settle()
+    await view.settle()
+    expect(view.text()).toContain('Poses Turning')
+    expect(band().textContent).toContain('Turning mesh take 1 to face you')
+    expect([...band().querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      '● Turning it',
+      'Giving it a skeleton',
+      'Taking the poses',
+    ])
+    expect(band().textContent).toContain(
+      'about 20 seconds left. You can leave this page; it keeps going.',
+    )
+    expect(document.activeElement).toBe(band())
+    expect(sides()).toHaveLength(0)
+    expect(view.text()).not.toContain('Not right?')
+    now = posesPage()
+    await view.press('Cancel')
+    await view.settle()
+    expect(view.posts.at(-1)).toEqual({
+      url: '/api/meshes/oak-chest/cancel',
+      body: { stage: 'mesh', ns: [2] },
+    })
+    expect(document.activeElement).toBe(side('Back'))
+  })
+
+  it('says when it waits for another take', async () => {
+    const view = showing({ turning: turningNow('waiting'), busy: true })
+    await view.settle()
+    expect(band().textContent).toContain('Waiting for another take to finish.')
+    expect(band().textContent).not.toContain('seconds left')
+    expect(band().textContent).not.toContain('●')
+  })
+
+  it('goes on with the same bar while the turned take is posed, and cancels only that', async () => {
+    const parts = [
+      { name: 'Giving it a skeleton', state: 'now' },
+      { name: 'Taking the poses', state: 'todo' },
+    ] as const
+    const view = showing({
+      mesh: turned,
+      chosen: { ok: true, picture, mesh: { ...waiting, n: 2 } },
+      poses: { 2: { state: 'making', turnedFrom: 1, parts: [...parts] } },
+      busy: true,
+    })
+    await view.settle()
+    expect(view.text()).toContain('Poses Turning')
+    expect(band().textContent).toContain('Turning mesh take 1 to face you')
+    expect([...band().querySelectorAll('li')].map((li) => li.textContent)).toEqual([
+      '✓ Turning it',
+      '● Giving it a skeleton',
+      'Taking the poses',
+    ])
+    await view.press('Cancel')
+    expect(view.posts.at(-1)).toEqual({
+      url: '/api/meshes/oak-chest/poses/cancel',
+      body: { n: 2 },
+    })
+  })
+
+  it('announces the poses of the turned take when they are ready', async () => {
+    let now = posesPage({ turning: turningNow('turning'), busy: true })
+    const view = onPoses(() => now)
+    await view.settle()
+    act(() => band().focus())
+    now = posesPage({
+      mesh: turned,
+      chosen: { ok: true, picture, mesh: { ...waiting, n: 2 } },
+      poses: { 2: { state: 'made' } },
+    })
+    await act(async () => void (await new Promise((r) => setTimeout(r, 1100))))
+    await view.settle()
+    expect(document.querySelector('[role="status"].sr-only')!.textContent).toBe(
+      'The poses of take 2 are ready.',
+    )
+    expect(document.activeElement).toBe(document.querySelector('.mesh-stage'))
+  })
+
+  it('says it could not be turned, and tries the same turn again', async () => {
+    let now = posesPage({ turning: turningNow('turning'), busy: true })
+    const view = onPoses(() => now)
+    await view.settle()
+    now = posesPage({
+      turning: turningNow('failed', {
+        reason: 'Turning it stopped: Blender closed before it was done.',
+      }),
+    })
+    await act(async () => void (await new Promise((r) => setTimeout(r, 1100))))
+    await view.settle()
+    expect(view.text()).toContain('Poses Could not be made')
+    expect(view.text()).toContain('Mesh take 1 could not be turned.')
+    expect(view.text()).toContain('Turning it stopped: Blender closed before it was done.')
+    expect(document.querySelector('[role="status"].sr-only')!.textContent).toBe(
+      'Mesh take 1 could not be turned. Turning it stopped: Blender closed before it was done.',
+    )
+    expect(sides()).toHaveLength(0)
+    expect(view.button('Try another mesh')).toBeDefined()
+    expect(view.text()).not.toContain('Not right?')
+    await view.press('Try again')
+    expect(view.posts.at(-1)).toEqual({
+      url: '/api/meshes/oak-chest/retry',
+      body: { stage: 'mesh', n: 2 },
+    })
   })
 })
 
