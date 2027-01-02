@@ -203,9 +203,9 @@ class Legs:
 class CrouchTest(unittest.TestCase):
     """Bent legs reach less far down, so a crouch is the hips coming down and not the feet up."""
 
-    def struck(self, name):
+    def struck(self, name, legs=None):
         poses = load()
-        legs = Legs()
+        legs = legs or Legs()
         poses.bpy = types.SimpleNamespace(
             context=types.SimpleNamespace(view_layer=types.SimpleNamespace(update=lambda: None)))
         poses.Vector = tuple
@@ -224,6 +224,14 @@ class CrouchTest(unittest.TestCase):
         for side in SIDES:
             for part in ("Foot", "Toes"):
                 self.assertAlmostEqual(at[side + part][2], Legs.AT[side + part][2], msg=side + part)
+
+    def test_legs_that_differ_put_neither_foot_through_the_ground(self):
+        legs = Legs()
+        legs.at["RightLowerLeg"] = (-0.1, 0.0, 0.45)
+        at = self.struck("crouch", legs)
+        above = [at[side + "Foot"][2] - Legs.AT[side + "Foot"][2] for side in SIDES]
+        self.assertAlmostEqual(min(above), 0.0)
+        self.assertGreater(max(above), 0.01)
 
     def test_the_hips_of_a_pose_that_is_no_crouch_stay(self):
         self.assertEqual(self.struck("step")["Hips"], Legs.AT["Hips"])
