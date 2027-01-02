@@ -28,17 +28,20 @@ export function MotionScreen({ id, n, onClose }: { id: string; n: number; onClos
   const [at, setAt] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [undrawn, setUndrawn] = useState(false)
+  // A canvas that has lost its drawing stays lost, so trying again takes a new one.
+  const [attempt, setAttempt] = useState(0)
   const model = useQuery({
-    // A take's skeleton is made once, so what is read holds while the page is open.
+    // Read each time the screen opens: a take's poses, and its skeleton, can be made again.
     queryKey: ['mesh-posed-model', id, n],
-    queryFn: () => kit.load(posedModelUrl(id, n)).catch(() => null),
+    queryFn: () => kit.load(posedModelUrl(id, n)),
     enabled: supported,
-    staleTime: Infinity,
-    gcTime: Infinity,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
   })
   const cannot = !supported
     ? 'This browser cannot show 3D.'
-    : undrawn || (model.data === null && !model.isFetching)
+    : undrawn || (model.isError && !model.isFetching)
       ? 'The mesh file could not be read.'
       : null
   const ready = !cannot && model.data ? model.data : null
@@ -50,7 +53,7 @@ export function MotionScreen({ id, n, onClose }: { id: string; n: number; onClos
   const pressedSquare = useRef(false)
   const held = useRef<[number, number] | null>(null)
   // What the picture is drawn from, read by each frame without drawing the page again.
-  const turn = useRef<Turn>(atSide(-30))
+  const turn = useRef<Turn>({ ...atSide(-30), zoom: CLOSER })
   const clock = useRef({ at, playing, seconds: 0 })
   clock.current.playing = playing
   if (clock.current.at !== at) clock.current = { at, playing, seconds: 0 }
@@ -64,15 +67,26 @@ export function MotionScreen({ id, n, onClose }: { id: string; n: number; onClos
     } catch {
       return setUndrawn(true)
     }
-    return kit.everyFrame((gone) => {
+    const drawn = canvas.current
+    const lost = () => setUndrawn(true)
+    drawn?.addEventListener('webglcontextlost', lost)
+    const stop = kit.everyFrame((gone) => {
       const now = clock.current
       if (now.playing) now.seconds += gone
       const clip = MOTIONS.clips[now.at]!
-      const moved = ready.mover.at(clip, frameAt(clip, now.seconds))
-      renderer.current?.move(moved.positions, moved.normals)
-      renderer.current?.draw(turn.current)
+      try {
+        const moved = ready.mover.at(clip, frameAt(clip, now.seconds))
+        renderer.current?.move(moved.positions, moved.normals)
+        renderer.current?.draw(turn.current)
+      } catch {
+        setUndrawn(true)
+      }
     })
-  }, [ready])
+    return () => {
+      drawn?.removeEventListener('webglcontextlost', lost)
+      stop()
+    }
+  }, [ready, attempt])
   useEffect(
     () => () => {
       renderer.current?.dispose()
@@ -111,8 +125,8 @@ export function MotionScreen({ id, n, onClose }: { id: string; n: number; onClos
       '=': closer,
       '-': () => change((t) => zoomAt(t, 1 / CLOSER, 0, 0)),
       Escape: onClose,
-      m: onClose,
-      M: onClose,
+      // A key held down from opening it does not close it again.
+      ...(!event.repeat && { m: onClose, M: onClose }),
       Tab: () => {
         const stops = [...box.current!.querySelectorAll('button')]
         const place = stops.indexOf(document.activeElement as HTMLButtonElement)
@@ -128,9 +142,8 @@ export function MotionScreen({ id, n, onClose }: { id: string; n: number; onClos
           ArrowDown: () => change((t) => turnBy(t, 0, STEP)),
         }
       : { ArrowLeft: () => step(-1), ArrowRight: () => step(1) }
-    // Space on a button presses it; anywhere else it stops and starts the movement.
-    const onButton = (event.target as Element).closest('button') !== null
-    const space = event.key === ' ' && !onButton ? () => setPlaying((was) => !was) : undefined
+    // Wherever the focus is, on a movement's button too: Space stops and starts the movement.
+    const space = event.key === ' ' ? () => setPlaying((was) => !was) : undefined
     const act = both[event.key] ?? arrows[event.key] ?? space
     if (!act) return
     event.preventDefault()
@@ -187,13 +200,30 @@ export function MotionScreen({ id, n, onClose }: { id: string; n: number; onClos
             onPointerUp={() => void (held.current = null)}
             onPointerCancel={() => void (held.current = null)}
           >
-            <canvas ref={canvas} role="img" aria-label={title} hidden={!ready} />
+            <canvas key={attempt} ref={canvas} role="img" aria-label={title} hidden={!ready} />
           </div>
           <div className="mesh-turn-cant" role="status">
             {cannot && (
-              <span>
-                <b>Take {n} cannot be shown moving.</b> {cannot}
-              </span>
+              <>
+                <span>
+                  <b>Take {n} cannot be shown moving.</b> {cannot}
+                </span>
+                {supported && (
+                  <button
+                    className="btn"
+                    type="button"
+                    onClick={() => {
+                      renderer.current?.dispose()
+                      renderer.current = null
+                      setUndrawn(false)
+                      setAttempt((times) => times + 1)
+                      void model.refetch()
+                    }}
+                  >
+                    Try again
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>

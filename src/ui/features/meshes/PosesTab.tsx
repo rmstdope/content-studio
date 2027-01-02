@@ -272,7 +272,7 @@ export function PosesTab({
       if (key === 'b' && made) flip()
       else if (key === 'g' && both) swap()
       else if (key === 'c' && !event.repeat && (canChoose || again)) choose()
-      else if (key === 'm' && made) setMoving(true)
+      else if (key === 'm' && !event.repeat && made) setMoving(true)
       else if (key === 'f' && made) {
         const focused = document.activeElement?.closest('[data-pose]')?.getAttribute('data-pose')
         setFull(focused ? Number(focused) : 0)

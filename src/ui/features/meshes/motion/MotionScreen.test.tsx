@@ -152,8 +152,11 @@ describe('a mesh shown moving', () => {
     await view.key('ArrowRight', true)
     view.tick(0)
     expect(view.drawn.at(-1)!.azimuth).not.toBe(before)
+    // Space plays again with a movement's button focused too.
+    act(() => view.dialog().querySelector<HTMLButtonElement>('[aria-pressed="true"]')!.focus())
     await view.key(' ')
     expect(view.text()).toContain('Pause')
+    expect(view.pressed()).toBe('Standing')
     view.tick(0.1)
     expect(view.moved.at(-1)![1]).toBeCloseTo(9)
   })
@@ -162,7 +165,8 @@ describe('a mesh shown moving', () => {
     const view = await open()
     await view.key('+')
     view.tick(0)
-    expect(view.drawn.at(-1)!.zoom).toBe(1.25)
+    expect(view.drawn.at(-1)!.zoom).toBeCloseTo(1.5625)
+    await view.key('-')
     await view.key('-')
     view.tick(0)
     expect(view.drawn.at(-1)!.zoom).toBe(1)
@@ -176,6 +180,8 @@ describe('a mesh shown moving', () => {
     await view.press('✕')
     act(() => view.dialog().click())
     expect(view.closed()).toBe(4)
+    cleanups.splice(0).forEach((c) => c())
+    expect(view.running()).toBe(false)
   })
 
   it('says so when the browser cannot show 3D, and reads nothing', async () => {
@@ -188,6 +194,8 @@ describe('a mesh shown moving', () => {
   it('says so when the file cannot be read or drawn', async () => {
     const unread = await open({ readable: false })
     expect(unread.text()).toContain('The mesh file could not be read.')
+    await unread.press('Try again')
+    expect(unread.asked).toHaveLength(2)
     cleanups.splice(0).forEach((c) => c())
     const undrawn = await open({ draws: false })
     expect(undrawn.text()).toContain('The mesh file could not be read.')

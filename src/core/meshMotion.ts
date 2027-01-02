@@ -210,6 +210,7 @@ export function createMover(rig: GlbRig, motions: Motions): Mover {
   const places: Vector[] = new Array<Vector>(count).fill([0, 0, 0])
   // For each bone, what takes a corner at rest to where it is now: 3 rows of 4.
   const moves = new Float32Array(count * 12)
+  const put = new Float64Array(6)
 
   return {
     at(clip, frame) {
@@ -283,10 +284,14 @@ export function createMover(rig: GlbRig, motions: Motions): Mover {
       const from = rig.mesh.positions
       const facing = rig.mesh.normals
       for (let corner = 0; corner < corners; corner++) {
-        const [x, y, z] = [from[corner * 3]!, from[corner * 3 + 1]!, from[corner * 3 + 2]!]
-        const [a, b, c] = [facing[corner * 3]!, facing[corner * 3 + 1]!, facing[corner * 3 + 2]!]
+        const x = from[corner * 3]!
+        const y = from[corner * 3 + 1]!
+        const z = from[corner * 3 + 2]!
+        const a = facing[corner * 3]!
+        const b = facing[corner * 3 + 1]!
+        const c = facing[corner * 3 + 2]!
         let total = 0
-        const put = [0, 0, 0, 0, 0, 0]
+        put.fill(0)
         for (let k = 0; k < 4; k++) {
           const weight = rig.weights[corner * 4 + k]!
           if (weight <= 0) continue
@@ -313,7 +318,7 @@ export function createMover(rig: GlbRig, motions: Motions): Mover {
 /** The box a mesh is watched in as it moves: its own, widened to hold a stride and a fall. */
 export function movingBox(rig: GlbRig): { min: Vector; max: Vector } {
   const { min, max } = rig.mesh
-  const reach = (max[1] - min[1]) * 0.45
+  const reach = (max[1] - min[1]) * 0.6
   const [x, z] = [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2]
   return {
     min: [Math.min(min[0], x - reach), min[1], Math.min(min[2], z - reach)],

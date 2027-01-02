@@ -92,6 +92,51 @@ describe('a mesh moved by the stock movements', () => {
     expect(corner(normals, 2)).toEqual([0, 0, 1])
   })
 
+  it('moves alike a mesh whose bones rest turned, and a bone the movements do not name', () => {
+    // Every bone rests a quarter round about the line to the front, and the lower arm is renamed.
+    const turnedRest = (x: number, y: number, z: number) => [
+      0,
+      1,
+      0,
+      0,
+      -1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      x,
+      y,
+      z,
+      1,
+    ]
+    const twisted = rig()
+    twisted.bones = twisted.bones.map((bone) => ({
+      ...bone,
+      name: bone.name === 'LeftLowerArm' ? 'Sleeve' : bone.name,
+      rest: turnedRest(bone.rest[12]!, bone.rest[13]!, bone.rest[14]!),
+    }))
+    // What takes a corner at rest into each bone's own space: the turn undone, after the move.
+    twisted.binds = new Float32Array(
+      twisted.bones.flatMap(({ rest: [, , , , , , , , , , , , x, y, z] }) => [
+        ...[0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0],
+        ...[-y!, x!, -z!, 1],
+      ]),
+    )
+    const quarter = [0, 0, Math.SQRT1_2, Math.SQRT1_2]
+    const turns = BONES.flatMap(() => quarter)
+    const moved = motions({ turns: [...turns, ...turns] })
+    const mover = createMover(twisted, moved)
+    const { positions } = mover.at(moved.clips[0]!, 0)
+    expect(corner(positions, 0)).toEqual([0, 1, 0])
+    expect(corner(positions, 1)).toEqual([-0.4, 1.2, 0])
+    // The sleeve hangs from the upper arm, so it is carried round with it.
+    expect(corner(positions, 2)).toEqual([0, 1.2, 0])
+    expect(corner(positions, 3)).toEqual([0.3, 1.2, 0])
+  })
+
   it('moves the hips by the build of the mesh, not of the skeleton the movements were made on', () => {
     const moved = motions({ hips: [0, 2, 0, 0.4, 3, 0] })
     const mover = createMover(rig(), moved)
@@ -128,8 +173,8 @@ describe('a mesh moved by the stock movements', () => {
   it('is watched in a box that holds a stride', () => {
     const { min, max } = movingBox(rig())
     expect(max[1] - min[1]).toBeCloseTo(0.7)
-    expect(max[0] - min[0]).toBeCloseTo(0.63)
-    expect(max[2] - min[2]).toBeCloseTo(0.63)
+    expect(max[0] - min[0]).toBeCloseTo(0.84)
+    expect(max[2] - min[2]).toBeCloseTo(0.84)
   })
 })
 

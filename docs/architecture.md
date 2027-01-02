@@ -3342,7 +3342,9 @@ nothing is made: it is drawn in the browser from the rigged GLB (`GET :id/poses/
   corners are moved on the processor each frame and written over the renderer's buffers (`move`),
   so the shader and the light are those of full screen. A movement that does not go round rests
   0.7 s at its end and starts again.
-- A browser with no WebGL2, or a file that cannot be read, says so in place of the mesh.
+- The mesh is read each time the screen opens and starts a little zoomed in; a fall seen from the
+  side needs zooming out. A file that cannot be read or drawn says so with Try again; a browser
+  with no WebGL2 says so.
 
 **The light and the views of a mesh** (as-oawe; screens `docs/ui/as-oawe-*.html`). One daylight
 for every game, nothing of it read from the game: a sun 55° up and 30° left of where the mesh is
