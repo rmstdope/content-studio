@@ -3373,7 +3373,13 @@ a take chosen in the one before.
   fills more of the inside than a fiftieth of that volume at one step. A broad figure whose
   belly alone stayed hollow passed the first test, and came out of the cleaning as a crumpled
   shard. What a wider closing merely joins, such as the slot between two legs, is not counted
-  as filling, so close limbs are not closed wider for it; a hollow part smaller than that fiftieth, a hand, can still pass, and so can a part that is open as wide as it is hollow, a sleeve at the wrist, since closing it is joining it. The surface is sampled the same way every time, so a mesh
+  as filling, so close limbs are not closed wider for it. Neither volume tells of a hollow part
+  smaller than that fiftieth, a hand, or of one open as wide as it is hollow, a sleeve at the wrist,
+  since closing it is joining it. So a width is passed over too while a wider one fills 64 or more
+  voxels, lying together, that are shut in: a straight walk from each meets the surface in at least
+  24 of the 26 directions to a neighbour. Deep in a hand or a sleeve only the way out is open; the
+  slot between two close limbs is open both ways along it, so it does not count. A hollow that has
+  two ways out or more to most of it can still pass. The surface is sampled the same way every time, so a mesh
   gives the same solid every time), and drops the
   thin scraps of ground the mesh
   model draws just above the ground beside a foot (columns of the lowest 6 layers that are at most

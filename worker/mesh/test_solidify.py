@@ -230,27 +230,33 @@ class FilledAt(unittest.TestCase):
     """The volume at each closing width, and how much of the inside filled only at the next."""
 
     def test_the_first_width_is_used_when_wider_ones_only_round_the_shape_off(self) -> None:
-        self.assertEqual(solidify.filled_at([1960, 1966, 1973, 1980], [0, 0, 0]), 0)
+        self.assertEqual(solidify.filled_at([1960, 1966, 1973, 1980], [0, 0, 0], [0, 0, 0]), 0)
 
     def test_a_width_that_leaves_one_part_hollow_is_passed_over(self) -> None:
         """A broad figure's belly: nineteen twentieths of the volume is there without it."""
-        self.assertEqual(solidify.filled_at([1865, 1966, 1973, 1980], [81, 0, 0]), 1)
+        self.assertEqual(solidify.filled_at([1865, 1966, 1973, 1980], [81, 0, 0], [0, 0, 0]), 1)
 
     def test_so_is_one_whose_hollow_part_fills_only_several_widths_on(self) -> None:
-        self.assertEqual(solidify.filled_at([4097, 4097, 4311, 4311, 4313], [0, 212, 0, 0]), 2)
+        self.assertEqual(solidify.filled_at([4097, 4097, 4311, 4311, 4313], [0, 212, 0, 0], [0, 0, 0, 0]), 2)
 
     def test_a_slot_that_a_wider_closing_bridges_is_no_reason_to_close_wider(self) -> None:
         """Two legs that stand close: the volume grows, and nothing inside filled."""
-        self.assertEqual(solidify.filled_at([729, 766, 769, 774], [0, 0, 0]), 0)
+        self.assertEqual(solidify.filled_at([729, 766, 769, 774], [0, 0, 0], [0, 0, 0]), 0)
 
     def test_widths_that_fill_nothing_are_passed_over(self) -> None:
-        self.assertEqual(solidify.filled_at([270, 271, 271, 8915, 8915], [0, 0, 8643, 0]), 3)
+        self.assertEqual(solidify.filled_at([270, 271, 271, 8915, 8915], [0, 0, 8643, 0], [0, 0, 0, 0]), 3)
 
     def test_the_widest_is_used_when_the_inside_is_still_filling_at_the_end(self) -> None:
-        self.assertEqual(solidify.filled_at([100, 200, 400, 800], [90, 190, 390]), 3)
+        self.assertEqual(solidify.filled_at([100, 200, 400, 800], [90, 190, 390], [0, 0, 0]), 3)
+
+    def test_a_width_that_leaves_a_shut_in_space_hollow_is_passed_over(self) -> None:
+        """A hand: the volume is nearly all there, and no step fills much."""
+        hollow = solidify.HOLLOW
+        self.assertEqual(solidify.filled_at([990, 1000, 1000], [0, 0], [hollow, 0]), 1)
+        self.assertEqual(solidify.filled_at([990, 1000, 1000], [0, 0], [hollow - 1, 0]), 0)
 
     def test_one_width_is_that_width(self) -> None:
-        self.assertEqual(solidify.filled_at([5], []), 0)
+        self.assertEqual(solidify.filled_at([5], [], []), 0)
 
 
 @unittest.skipIf(solidify is None, "needs numpy, scipy, trimesh and scikit-image")
@@ -269,6 +275,54 @@ class Filled(unittest.TestCase):
         self.assertTrue(solid[36, 44, 36], "the body")
         self.assertTrue(solid[67, 38, 32], "the part")
         self.assertEqual(closing, 3)
+
+    def test_a_hollow_hand_too_small_to_tell_by_its_volume_is_filled(self) -> None:
+        grid = np.zeros((96, 96, 96), dtype=bool)
+        shell(grid, (12, 20, 12), (60, 68, 60))
+        shell(grid, (59, 34, 30), (69, 48, 36))
+        grid[68, 40:43, 32:35] = False
+        self.assertLess(8 * 12 * 4, solidify.STILL_FILLING * 48**3)
+
+        solid, _closing = solidify.filled(grid)
+
+        self.assertTrue(solid[64, 41, 33], "the hand")
+
+    def test_a_sleeve_open_as_wide_as_it_is_hollow_is_filled(self) -> None:
+        for bore in (5, 7):
+            with self.subTest(bore=bore):
+                grid = np.zeros((96, 96, 96), dtype=bool)
+                shell(grid, (12, 20, 12), (60, 68, 60))
+                shell(grid, (59, 34, 30), (80, 36 + bore, 32 + bore))
+                # The wrist: the whole end of the tube is open.
+                grid[79, 35 : 35 + bore, 31 : 31 + bore] = False
+
+                solid, _closing = solidify.filled(grid)
+
+                self.assertTrue(solid[61:76, 35 : 35 + bore, 31 : 31 + bore].all())
+
+    def test_legs_close_to_each_other_are_not_joined(self) -> None:
+        for gap in (2, 3, 4, 6):
+            with self.subTest(gap=gap):
+                grid = np.zeros((96, 96, 96), dtype=bool)
+                shell(grid, (14, 14, 20), (34, 60, 44))
+                shell(grid, (34 + gap, 14, 20), (54 + gap, 60, 44))
+                shell(grid, (14, 59, 20), (54 + gap, 80, 44))
+
+                solid, closing = solidify.filled(grid)
+
+                self.assertEqual(closing, 1)
+                self.assertFalse(solid[35 : 33 + gap, 16:55, 22:42].any())
+
+    def test_an_arm_close_along_the_body_is_not_joined_to_it(self) -> None:
+        grid = np.zeros((96, 96, 96), dtype=bool)
+        shell(grid, (30, 10, 30), (60, 70, 50))
+        shell(grid, (64, 30, 34), (72, 69, 46))
+        shell(grid, (59, 62, 34), (65, 70, 46))
+
+        solid, closing = solidify.filled(grid)
+
+        self.assertEqual(closing, 1)
+        self.assertFalse(solid[61:63, 30:60, 36:44].any())
 
     def test_a_closed_shape_has_its_gaps_closed_by_the_least(self) -> None:
         shell(self.grid, (12, 20, 12), (36, 44, 36))

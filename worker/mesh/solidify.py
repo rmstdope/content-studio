@@ -8,6 +8,7 @@ Usage: uv run --with trimesh --with scipy --with scikit-image --with numpy \
            python solidify.py <in.glb> <out.ply> [voxels along the longest side]
 """
 
+import itertools
 import sys
 
 import numpy as np
@@ -22,6 +23,14 @@ FILLED_WHEN = 0.9
 # And when no wider closing fills more of the inside than this share of that volume at one step:
 # a part that only then fills (a belly, a leg) adds several hundredths at once.
 STILL_FILLING = 0.02
+# An empty voxel is shut in when a straight walk from it meets the surface in at least this many of
+# the 26 directions to a neighbour. Deep in a hand or a sleeve only the way out is open; between two
+# limbs that are close, both ways along the slot are, and what lies that way.
+SHUT_IN = 24
+# And an inside is still hollow while a wider closing fills this many shut-in voxels that lie
+# together: a hand or a sleeve, however small a share of the solid. The corners that a wider closing
+# rounds off leave far smaller heaps.
+HOLLOW = 64
 # The surface is sampled the same way every time, so that a mesh gives the same solid every time.
 SAMPLING = 1
 # The empty voxels around the mesh: more than the widest closing, which would else be cut short
@@ -66,17 +75,56 @@ def newly_filled(narrower: np.ndarray, wider: np.ndarray, joined_wider: np.ndarr
     return int((wider & ~narrower & ~joined_wider).sum())
 
 
-def filled_at(volumes: list[int], filling: list[int]) -> int:
+def walled(grid: np.ndarray, direction: tuple[int, int, int]) -> np.ndarray:
+    """Which voxels meet the surface on a straight walk from them in the given direction."""
+    axis = next(i for i in range(3) if direction[i])
+    across = [step for i, step in enumerate(direction) if i != axis]
+    surface = np.moveaxis(grid, axis, 0)
+    meets = np.zeros_like(surface)
+    layers = range(len(surface))
+    # One layer at a time, from the side the walk goes towards: a voxel meets the surface when
+    # the next one on its walk is surface or meets it.
+    for i in layers[-2::-1] if direction[axis] > 0 else layers[1:]:
+        ahead = surface[i + direction[axis]] | meets[i + direction[axis]]
+        here = meets[i]
+        to = tuple(slice(max(-s, 0), -s if s > 0 else None) for s in across)
+        of = tuple(slice(max(s, 0), s if s < 0 else None) for s in across)
+        here[to] = ahead[of]
+    return np.moveaxis(meets, 0, axis)
+
+
+def shut_in(grid: np.ndarray) -> np.ndarray:
+    """The voxels that have the surface all around them but for a way out at most."""
+    walls = np.zeros(grid.shape, dtype=np.uint8)
+    for direction in itertools.product((-1, 0, 1), repeat=3):
+        if any(direction):
+            walls += walled(grid, direction)
+    return walls >= SHUT_IN
+
+
+def largest_hollow(narrower: np.ndarray, wider: np.ndarray, inside: np.ndarray) -> int:
+    """The size of the largest shut-in space that filled only with the wider of two closings.
+
+    This finds what `newly_filled` cannot: a part too small to tell by its volume, and one open as
+    wide as it is hollow.
+    """
+    pieces, count = ndimage.label(wider & ~narrower & inside)
+    return int(np.bincount(pieces.ravel())[1:].max()) if count else 0
+
+
+def filled_at(volumes: list[int], filling: list[int], hollows: list[int]) -> int:
     """Which closing width, counted from 0, is the first with the inside filled.
 
     `volumes` is the solid's volume at each width in turn, and `filling` how much of the inside
-    filled only at the next width (one fewer). Most of the largest volume is not enough: a mesh
+    filled only at the next width (one fewer), and `hollows` the largest shut-in space that did
+    (`largest_hollow`). Most of the largest volume is not enough: a mesh
     with one part still hollow has that, and the part comes out as a thin shell full of holes,
-    which tears when it is reduced. So no wider closing may fill much more at one step either.
+    which tears when it is reduced. So no wider closing may fill much more at one step either, nor any shut-in space of note.
     """
     most = max(volumes)
     for index, volume in enumerate(volumes):
         fills_later = any(step > most * STILL_FILLING for step in filling[index:])
+        fills_later |= any(hollow >= HOLLOW for hollow in hollows[index:])
         if volume >= most * FILLED_WHEN and not fills_later:
             return index
     return len(volumes) - 1
@@ -151,7 +199,7 @@ def filled(grid: np.ndarray) -> tuple[np.ndarray, int]:
     # thickened, what it encloses is filled, and the thickening is taken off again. While a gap
     # is still open little is left; once the inside fills, the volume jumps and then hardly
     # grows. The smallest width that reaches most of the largest volume, and after which no wider
-    # one fills much more of the inside, is used.
+    # one fills much more of the inside, or any shut-in space of note, is used.
     solids = [
         stood_on_the_ground(closed(grid, width), PADDING) for width in range(1, MOST_CLOSING + 1)
     ]
@@ -160,7 +208,9 @@ def filled(grid: np.ndarray) -> tuple[np.ndarray, int]:
         newly_filled(narrower, wider, joined(grid, width + 2))
         for width, (narrower, wider) in enumerate(zip(solids, solids[1:]))
     ]
-    closing = filled_at(volumes, filling)
+    inside = shut_in(grid)
+    hollows = [largest_hollow(a, b, inside) for a, b in zip(solids, solids[1:])]
+    closing = filled_at(volumes, filling, hollows)
     if max(volumes) < grid.sum() * 2:
         raise SystemExit("The inside never filled: the surface has gaps wider than can be closed.")
     return solids[closing], closing + 1
