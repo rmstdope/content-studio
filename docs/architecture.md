@@ -3366,7 +3366,9 @@ a take chosen in the one before.
   licensed for non-commercial use only and is never loaded.
 - **Mesh.** TRELLIS.2 through its Mac port shapes the mesh, reading the picture through DINOv3
   (gated, under its own licence, which the lock records and Setup checks, as-hbbz.4); colour carries
-  the picture's colours over to it; solid closes it (with the narrowest closing of its gaps that fills the inside: the first
+  the picture's colours over to it (from the places where the two meet, leaving out where a dark
+  texel falls on a far lighter pixel: the mesh never meets its picture to the pixel, and a dark
+  band would otherwise come out pale, as-w8p7); solid closes it (with the narrowest closing of its gaps that fills the inside: the first
   whose volume reaches nine tenths of the most any closing gives, and after which no wider one
   fills more of the inside than a fiftieth of that volume at one step. A broad figure whose
   belly alone stayed hollow passed the first test, and came out of the cleaning as a crumpled

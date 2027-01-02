@@ -25,6 +25,8 @@ except ImportError:
 DARK_RED, DARK_BLUE = (60, 10, 10), (10, 10, 60)
 GREEN, OCHRE = (120, 200, 120), (120, 100, 30)
 FILLER = (200, 0, 200)
+# The colour of a dark strip the mesh model painted, and the one the picture shows it with.
+NEAR_BLACK, IRON = (3, 3, 3), (30, 25, 20)
 TILE = 64
 SQUARES = 8
 # How far the box is turned away from its picture in the file, in degrees about the upright.
@@ -93,12 +95,15 @@ class Reporting(unittest.TestCase):
         )
 
 
-def box(folder: pathlib.Path, front: tuple, back: tuple, turned: float = TURNED) -> None:
+def box(
+    folder: pathlib.Path, front: tuple, back: tuple, turned: float = TURNED, band: bool = False
+) -> None:
     """Writes a box as mesh.glb, each side a grid of squares with a tile of the texture its own.
 
     `front` and `back` are the old colours of the upper and the lower half of those two sides.
     The other sides are dark red, but for the bottom, which is dark blue. The box is stored
-    turned about the upright, so it has to be turned back to line up with its picture.
+    turned about the upright, so it has to be turned back to line up with its picture. With
+    `band` a near black strip runs down the upper half of the front, a quarter of the way in.
     """
     texture = np.zeros((2 * TILE, 4 * TILE, 4), dtype=np.uint8)
     texture[..., :3] = FILLER
@@ -122,6 +127,8 @@ def box(folder: pathlib.Path, front: tuple, back: tuple, turned: float = TURNED)
                 a = first + j * (SQUARES + 1) + i
                 b, c, d = a + 1, a + SQUARES + 2, a + SQUARES + 1
                 corners += [a, b, c, a, c, d]
+    if band:
+        texture[: TILE // 2, TILE // 4 : TILE // 2] = (*NEAR_BLACK, 255)
     angle = math.radians(turned)
     turn = np.array(
         [[math.cos(angle), 0, math.sin(angle)], [0, 1, 0], [-math.sin(angle), 0, math.cos(angle)]]
@@ -272,6 +279,21 @@ class Colouring(unittest.TestCase):
         self.assert_coloured("top", False, GREEN)
         self.assert_coloured("bottom", True, OCHRE)
 
+    def test_a_dark_strip_that_lands_beside_its_place_in_the_picture_does_not_turn_pale(self) -> None:
+        # A generated mesh never meets its picture to the pixel: here two thirds of the strip
+        # fall on the light green beside the strip the picture draws.
+        with tempfile.TemporaryDirectory() as name:
+            folder = pathlib.Path(name)
+            box(folder, front=(DARK_RED, DARK_BLUE), back=(DARK_BLUE, DARK_RED), band=True)
+            picture_of_the_front(folder / "cutout.png")
+            picture = np.array(Image.open(folder / "cutout.png"))
+            picture[28:128, 118:148] = (*IRON, 255)
+            Image.fromarray(picture, "RGBA").save(folder / "cutout.png")
+            run(folder)
+            strip = texture_in(folder / "out.glb")[4 : TILE // 2 - 4, TILE // 4 + 4 : TILE // 2 - 4, :3]
+            found = np.median(strip.reshape(-1, 3), axis=0)
+            self.assertLessEqual(np.abs(found - IRON).max(), 12, found)
+
     def test_the_mesh_is_turned_to_face_as_its_picture_does(self) -> None:
         line = self.said.splitlines()[0]
         self.assertTrue(line.startswith("COLOUR overlap "), line)
@@ -344,6 +366,16 @@ class Colouring(unittest.TestCase):
         scene.save(str(self.folder / "plain.glb"))
         with self.assertRaises(SystemExit):
             run(self.folder, "plain.glb", "out2.glb")
+
+
+@unittest.skipIf(np is None, "needs numpy, scipy, pillow and pygltflib")
+class FarPaler(unittest.TestCase):
+    def test_only_a_dark_texel_on_a_far_lighter_pixel_is_marked_not_the_other_way_round(self) -> None:
+        # Ten points in the order of their texels, the first and last of which swap pixels.
+        old = np.arange(10.0)
+        new = old.copy()
+        new[0], new[9] = 9, 0
+        self.assertEqual(np.flatnonzero(colour_from_picture.far_paler(old, new)).tolist(), [0])
 
 
 @unittest.skipIf(np is None, "needs numpy, scipy, pillow and pygltflib")
