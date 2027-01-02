@@ -966,7 +966,7 @@ describe('takes made from a take', () => {
   })
 })
 
-const usual = { height: null, detail: 'normal', colour: 'picture' } as const
+const usual = { height: null, detail: 'low', colour: 'picture' } as const
 const takeFile = (root: string, n: number, name: string) =>
   join(root, `content-studio/cache/mesh-takes/oak-chest/mesh-${n}/work/${name}`)
 
@@ -1014,7 +1014,7 @@ const adjust = (
     adjust: {
       take,
       height: 0.6,
-      detail: 'normal',
+      detail: 'low',
       colour: 'picture',
       facing: 'towards',
       ...change,
@@ -1042,12 +1042,24 @@ describe('how new shapes are made', () => {
     await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
     const view = await settled(takes, file)
     expect(requests.at(-1)).toMatchObject(own)
-    expect(made(view, 1)!.made).toEqual({ ...own, picture: 1, here: true })
+    expect(made(view, 1)!.made).toEqual({ kind: 'prop', ...own, picture: 1, here: true })
     await takes.settings(file, 'oak-chest', usual)
     expect(json(root, EDITS)['oak-chest']).toEqual({
       words: 'A low chest',
       gameWords: 'An oak chest',
     } as never)
+  })
+
+  it('makes a prop at Low when nothing is set, and at Normal when Normal is picked', async () => {
+    const { file, root, takes, requests } = await withMesh()
+    expect(requests.at(-1)).toMatchObject({ detail: 'low' })
+    await takes.settings(file, 'oak-chest', { ...usual, detail: 'normal' })
+    expect(json(root, EDITS)['oak-chest']).toEqual({ detail: 'normal' } as never)
+    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
+    const view = await settled(takes, file)
+    expect(view.settings.detail).toBe('normal')
+    expect(requests.at(-1)).not.toHaveProperty('detail')
+    expect(made(view, 2)!.made).toMatchObject({ detail: 'normal' })
   })
 
   it('puts a mesh in the game at the height it was made, with nothing changed by the game', async () => {
@@ -1100,7 +1112,7 @@ describe('adjusting a take', () => {
       colour: 'own',
       turn: 0,
     })
-    expect(requests.at(-1)).not.toHaveProperty('detail')
+    expect(requests.at(-1)).toMatchObject({ detail: 'low' })
     for (const name of ['mesh.glb', 'coloured.glb', 'solid.ply', 'cutout.png']) {
       expect(existsSync(takeFile(root, 2, name))).toBe(true)
     }
@@ -1108,11 +1120,12 @@ describe('adjusting a take', () => {
       n: 2,
       seen: false,
       from: { how: 'adjust', take: 1 },
-      made: { height: 0.8, detail: 'normal', colour: 'own', picture: 1, here: true },
+      made: { kind: 'prop', height: 0.8, detail: 'low', colour: 'own', picture: 1, here: true },
     })
     expect(made(view, 1)!.made).toEqual({
+      kind: 'prop',
       height: 0.6,
-      detail: 'normal',
+      detail: 'low',
       colour: 'picture',
       picture: 1,
       here: true,
@@ -1120,7 +1133,7 @@ describe('adjusting a take', () => {
     expect(readFileSync(takeFile(root, 1, 'clean.glb'), 'utf8')).toBe(before)
     // It stands alone once its source is gone, and Make a mesh is set as it was.
     await takes.drop(file, 'oak-chest', { stage: 'mesh', n: 1 })
-    expect(await adjust(takes, file, 2, { detail: 'low' })).toEqual({ ok: true })
+    expect(await adjust(takes, file, 2, { detail: 'high' })).toEqual({ ok: true })
     expect((await settled(takes, file)).settings).toEqual(usual)
   })
 

@@ -1,4 +1,5 @@
 import type { Ref } from 'react'
+import type { MeshEntry } from '../../../core/meshes'
 import {
   MESH_COLOURS,
   MESH_DETAILS,
@@ -10,7 +11,7 @@ import {
   COLOUR_LABEL,
   COLOUR_LINE,
   DETAIL_LABEL,
-  DETAIL_LINE,
+  detailLine,
   FACING_LABEL,
   FACING_LINE,
 } from '../../meshesText'
@@ -145,16 +146,19 @@ export function Choices<T extends string>({
 
 /** How finely the mesh is shaped. */
 export function DetailSetting({
+  kind,
   value,
   tag,
   onChange,
 }: {
+  /** The mesh's kind, which says what its triangles are and which level is usual. */
+  kind: MeshEntry['kind']
   value: MeshDetail
   tag?: React.ReactNode
   onChange: (value: MeshDetail) => void
 }) {
   return (
-    <Setting name="detail" label="Detail" tag={tag} line={DETAIL_LINE[value]}>
+    <Setting name="detail" label="Detail" tag={tag} line={detailLine(kind, value)}>
       <Choices
         label="Detail"
         options={MESH_DETAILS}

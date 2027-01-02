@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'bun:test'
-import { FACING_TURN, meshSettings, parseHeight, USUAL_SETTINGS } from './meshSettings'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { MESH_KINDS } from './meshes'
+import {
+  FACING_TURN,
+  MESH_DETAILS,
+  meshSettings,
+  meshTriangles,
+  parseHeight,
+  startDetail,
+  usualSettings,
+} from './meshSettings'
 
 describe('parseHeight', () => {
   it('understands a point or a comma, with or without the unit', () => {
@@ -17,20 +28,50 @@ describe('parseHeight', () => {
 })
 
 describe('the settings of a mesh', () => {
-  it('are the usual ones without an edit', () => {
-    expect(meshSettings(undefined)).toEqual(USUAL_SETTINGS)
-    expect(meshSettings({})).toEqual(USUAL_SETTINGS)
+  it('are the usual ones of the kind without an edit', () => {
+    for (const kind of MESH_KINDS) {
+      expect(meshSettings(undefined, kind)).toEqual(usualSettings(kind))
+      expect(meshSettings({}, kind)).toEqual(usualSettings(kind))
+    }
+  })
+
+  it('start a prop at Low detail, and a humanoid or creature at Normal', () => {
+    expect(startDetail('prop')).toBe('low')
+    expect(startDetail('humanoid')).toBe('normal')
+    expect(startDetail('creature')).toBe('normal')
+    expect(meshTriangles('prop', usualSettings('prop').detail)).toBe(1500)
+  })
+
+  it('keep the level picked, whatever the kind starts at', () => {
+    expect(meshSettings({ detail: 'normal' }, 'prop').detail).toBe('normal')
+    expect(meshSettings({ detail: 'low' }, 'creature').detail).toBe('low')
   })
 
   it('are what was kept', () => {
-    expect(meshSettings({ height: 0.8, colour: 'own' })).toEqual({
+    expect(meshSettings({ height: 0.8, colour: 'own' }, 'prop')).toEqual({
       height: 0.8,
-      detail: 'normal',
+      detail: 'low',
       colour: 'own',
     })
   })
 
   it('turns the front to face the viewer from where it points, seen from above', () => {
     expect(FACING_TURN).toEqual({ towards: 0, left: 90, away: 180, right: 270 })
+  })
+})
+
+describe('the triangles of a level of detail', () => {
+  it('are those the mesh worker cleans to', () => {
+    const worker = readFileSync(join(import.meta.dir, '../../worker/mesh/make_mesh.py'), 'utf8')
+    /** A one-line table of numbers in the worker. */
+    const table = (name: string): Record<string, number> =>
+      JSON.parse(new RegExp(`^${name} = (\\{.*\\})$`, 'm').exec(worker)![1]!)
+    const kinds = table('KINDS')
+    const levels = table('DETAIL')
+    for (const kind of MESH_KINDS) {
+      for (const detail of MESH_DETAILS) {
+        expect(meshTriangles(kind, detail)).toBe(kinds[kind]! * levels[detail]!)
+      }
+    }
   })
 })

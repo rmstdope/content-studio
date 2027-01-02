@@ -796,9 +796,10 @@ kept them over new words of the game's; while the game says something else the m
 which to use. A mesh without `words` is made from the game's.
 
 An entry also holds what the person set for new shapes of the mesh, and only what is not as usual:
-`height` in metres (absent: as tall as the game says), `detail` (`low` or `high`; absent: normal)
-and `colour` (`own`, the mesh model's colours; absent: matched to the picture). `words` and
-`gameWords` go together; a mesh with nothing of its own has no entry.
+`height` in metres (absent: as tall as the game says), `detail` (`low`, `normal` or `high`; absent:
+`low` for a prop, `normal` for a humanoid or creature) and `colour` (`own`, the mesh model's
+colours; absent: matched to the picture). `words` and `gameWords` go together; a mesh with nothing
+of its own has no entry.
 
 <!-- prettier-ignore -->
 ```json
@@ -886,8 +887,9 @@ both. Both have the `take` and `seed`, the `words` it was made from, the game's 
 file written, and `at`. `picture` also has the whole `prompt` sent. `mesh` also has the `height`
 it was made at, in metres, and the `picture` it was made from (its `take` and `sha`), and, only
 when not as usual: `gameHeight` (what the game said, when the mesh was made another height),
-`detail` (`low` or `high`), `colour` (`own`) and `turn`, the degrees (90, 180 or 270) it was turned
-from how it was generated.
+`detail` (`low` or `high`; absent: normal, whatever the kind, so a prop made at its usual Low has
+it), `colour` (`own`) and `turn`, the degrees (90, 180 or 270) it was turned from how it was
+generated.
 A humanoid's GLB is its take's mesh with a skeleton added: then `sha` is the checksum of the file
 written and `takeSha` that of the take's mesh, which says which take is in the game.
 

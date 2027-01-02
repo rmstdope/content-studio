@@ -581,6 +581,7 @@ export function createMeshTakes({
 
   /** How a mesh take was made, as the page says it. */
   const madeView = (root: string, id: string, take: MeshTake): MeshTakeMade => ({
+    kind: take.kind,
     height: take.height,
     detail: take.detail ?? 'normal',
     colour: take.colour ?? 'picture',
@@ -725,7 +726,7 @@ export function createMeshTakes({
     const edits = await readMeshEdits(root, wordsProblems)
     const words = meshWords(edits?.[id], mesh.text)
     const figures = await takeFigures(projectFile)
-    const settings = meshSettings(edits?.[id])
+    const settings = meshSettings(edits?.[id], mesh.kind)
     const adjustSeconds = (colour: MeshColour) =>
       takeSecondsLeft(
         'mesh',
@@ -835,7 +836,7 @@ export function createMeshTakes({
           if (!chosen || !existsSync(resolveInRoot(root, chosenPictureFile(id)))) {
             return refused(NO_PICTURE)
           }
-          const settings = meshSettings(edits[id])
+          const settings = meshSettings(edits[id], mesh.kind)
           of = {
             picture: { take: chosen.take, sha: chosen.sha, words: chosen.words },
             shape: {
@@ -962,7 +963,7 @@ export function createMeshTakes({
     async settings(projectFile: string, id: string, settings: MeshSettings): Promise<MeshAnswer> {
       const at = await open(projectFile, id)
       if (!at?.ok) return at
-      return saveMeshSettings(at.root, id, at.mesh.height, settings)
+      return saveMeshSettings(at.root, id, at.mesh, settings)
     },
 
     /** Cancels takes waiting or being made; the takes already made stay. */

@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import type { MeshSettings } from './meshSettings'
+import type { MeshEntry } from './meshes'
+import { MESH_DETAILS, startDetail, type MeshSettings } from './meshSettings'
 
 /** What a person set for a mesh in place of the game's words and the usual settings. */
 const MeshEditSchema = z
@@ -9,7 +10,8 @@ const MeshEditSchema = z
     gameWords: z.string().min(1).optional(),
     /** How tall new shapes are, in metres; absent: as tall as the game says. */
     height: z.number().positive().optional(),
-    detail: z.enum(['low', 'high']).optional(),
+    /** The level picked, when it is not the one the mesh's kind starts at. */
+    detail: z.enum(MESH_DETAILS).optional(),
     colour: z.literal('own').optional(),
   })
   .refine((edit) => (edit.words === undefined) === (edit.gameWords === undefined), {
@@ -81,17 +83,17 @@ export const keepWords = (edit: MeshEdit, game: string): MeshEdit =>
   edit.words === undefined ? edit : { ...edit, gameWords: game }
 
 /**
- * The edit after the person has set how new shapes are made: only what is not as usual is kept,
- * and the game's own height (`game`) is no height of theirs.
+ * The edit after the person has set how new shapes are made: only what is not as usual for the
+ * mesh's kind is kept, and the game's own height is no height of theirs.
  */
 export function applySettings(
   edit: MeshEdit | undefined,
   { height, detail, colour }: MeshSettings,
-  game: number,
+  game: Pick<MeshEntry, 'height' | 'kind'>,
 ): MeshEdit | undefined {
   return entryOf(edit ?? {}, {
-    ...(height !== null && height !== game && { height }),
-    ...(detail !== 'normal' && { detail }),
+    ...(height !== null && height !== game.height && { height }),
+    ...(detail !== startDetail(game.kind) && { detail }),
     ...(colour !== 'picture' && { colour }),
   })
 }

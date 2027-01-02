@@ -118,7 +118,7 @@ const MeshTakeSchema = z.object({
   refused: z.string().optional(),
   /** The game's height when it was asked for, when the mesh was not made that tall. */
   gameHeight: z.number().positive().optional(),
-  /** How finely it was shaped, when not as usual. */
+  /** How finely it was shaped, when not at normal; absent: normal, whatever the kind. */
   detail: z.enum(['low', 'high']).optional(),
   /** It has the mesh model's own colours, not the picture's. */
   colour: z.literal('own').optional(),
@@ -476,6 +476,8 @@ export interface MeshTakeView {
 
 /** How a mesh take was made. */
 export interface MeshTakeMade {
+  /** What the mesh was when the take was made, which says what its detail is usual against. */
+  kind: MeshEntry['kind']
   height: number
   detail: MeshDetail
   colour: MeshColour

@@ -1,3 +1,5 @@
+import type { MeshEntry } from './meshes'
+
 /** How finely a mesh is shaped. */
 export const MESH_DETAILS = ['low', 'normal', 'high'] as const
 /** A mesh's colours: matched to the picture, or as the mesh model painted it. */
@@ -27,17 +29,39 @@ export interface MeshSettings {
   colour: MeshColour
 }
 
-/** The settings of a mesh nothing has been set for. */
-export const USUAL_SETTINGS: MeshSettings = { height: null, detail: 'normal', colour: 'picture' }
+/** The level of detail a mesh of a kind starts at: the game's props are the lighter ones. */
+export const startDetail = (kind: MeshEntry['kind']): MeshDetail =>
+  kind === 'prop' ? 'low' : 'normal'
 
-/** The settings from what is kept of a mesh, which is only what is not as usual. */
+// `KINDS` and `DETAIL` in worker/mesh/make_mesh.py, which a test holds these to.
+const NORMAL_TRIANGLES: Record<MeshEntry['kind'], number> = {
+  prop: 3000,
+  humanoid: 6000,
+  creature: 6000,
+}
+const TIMES_NORMAL: Record<MeshDetail, number> = { low: 0.5, normal: 1, high: 2 }
+
+/** How many triangles a mesh of a kind is cleaned to at a level of detail. */
+export const meshTriangles = (kind: MeshEntry['kind'], detail: MeshDetail): number =>
+  NORMAL_TRIANGLES[kind] * TIMES_NORMAL[detail]
+
+/** The settings of a mesh nothing has been set for. */
+export const usualSettings = (kind: MeshEntry['kind']): MeshSettings => ({
+  height: null,
+  detail: startDetail(kind),
+  colour: 'picture',
+})
+
+/** The settings from what is kept of a mesh, which is only what is not as usual for its kind. */
 export function meshSettings(
   kept: { height?: number; detail?: MeshDetail; colour?: MeshColour } | undefined,
+  kind: MeshEntry['kind'],
 ): MeshSettings {
+  const usual = usualSettings(kind)
   return {
-    height: kept?.height ?? null,
-    detail: kept?.detail ?? USUAL_SETTINGS.detail,
-    colour: kept?.colour ?? USUAL_SETTINGS.colour,
+    height: kept?.height ?? usual.height,
+    detail: kept?.detail ?? usual.detail,
+    colour: kept?.colour ?? usual.colour,
   }
 }
 
