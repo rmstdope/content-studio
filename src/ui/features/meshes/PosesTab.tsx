@@ -13,30 +13,56 @@ import { useMeshAction, type MeshStep } from '../../api'
 import { ActionFailedLine } from '../../components/ActionFailedLine'
 import { Confirm } from '../../components/Confirm'
 import { Overlay } from '../../components/Overlay'
-import { meshNotice, takeFacts, TURN_POSE_SECONDS, turnLeftLine } from '../../meshesText'
+import {
+  LONG_CLOTHES,
+  meshNotice,
+  movesOldLine,
+  takeFacts,
+  TURN_POSE_SECONDS,
+  turnLeftLine,
+} from '../../meshesText'
 import { off } from '../../off'
 import { routeHref } from '../../route'
 import { FrontQuestion } from './FrontQuestion'
 import { Choices } from './MeshSettingsFields'
-import { MeshView, RedrawLine, viewsUrl } from './MeshPieces'
+import { MeshView, viewsUrl } from './MeshPieces'
 
-const SIDES = ['Front', 'Back'] as const
+const SIDES = ['Front', 'Side', 'Back'] as const
+/** A sheet drawn before the side was shown holds these alone. */
+const OLD_SIDES = ['Front', 'Back'] as const
 type Side = (typeof SIDES)[number]
 
 /** Where the sheet of a take's poses is read from; see `viewsUrl` for the number. */
 const sheetUrl = (id: string, n: number, old?: boolean) =>
-  `/api/meshes/${encodeURIComponent(id)}/poses/${n}${old ? '' : '?light=2'}`
+  `/api/meshes/${encodeURIComponent(id)}/poses/${n}${old ? '' : '?sides=3'}`
 
-/** One pose of one side, cut from the sheet: the poses side by side, front above and back below. */
-function Pose({ sheet, pose, side, n }: { sheet: string; pose: number; side: Side; n: number }) {
+/** What one take's sheet of poses shows. */
+interface Sheet {
+  url: string
+  /** Its rows, from the top. */
+  sides: readonly Side[]
+  /** Something is said of its long clothes. */
+  longClothes: boolean
+}
+
+/** The side of a sheet that is shown when `side` is asked for: the front when it has no such row. */
+const sideOf = ({ sides }: Sheet, side: Side): Side => (sides.includes(side) ? side : 'Front')
+
+/** The key legend's word for B. */
+const nextSide = ({ sides }: Sheet) => (sides.length > 2 ? 'B next side' : 'B front or back')
+
+/** One pose of one side, cut from the sheet: the poses side by side, a row for each side. */
+function Pose({ sheet, pose, side, n }: { sheet: Sheet; pose: number; side: Side; n: number }) {
+  const row = sheet.sides.indexOf(side)
   return (
     <span
       className="mesh-pose"
       role="img"
       aria-label={`${MESH_POSES[pose]}, ${side}, take ${n}`}
       style={{
-        backgroundImage: `url("${sheet}")`,
-        backgroundPosition: `${(pose * 100) / (MESH_POSES.length - 1)}% ${side === 'Back' ? 100 : 0}%`,
+        backgroundImage: `url("${sheet.url}")`,
+        backgroundSize: `${MESH_POSES.length}00% ${sheet.sides.length}00%`,
+        backgroundPosition: `${(pose * 100) / (MESH_POSES.length - 1)}% ${(row * 100) / (sheet.sides.length - 1)}%`,
       }}
     />
   )
@@ -136,6 +162,19 @@ export function PosesTab({
   const unskinned = !showsGame && !below && mesh.inGame && !mesh.skeleton
   const made = here && stateOf(take).state === 'made'
   const canChoose = made && (!inGame || unskinned)
+  const info = oldOf(take)
+  const oldSheet = Boolean(info?.oldPoses)
+  const sheet: Sheet = {
+    url: sheetUrl(id, take, oldSheet),
+    sides: oldSheet ? OLD_SIDES : SIDES,
+    // Of poses drawn before this nothing is said: they show the clothes moving the old way.
+    longClothes: Boolean(info?.longClothes) && !oldSheet,
+  }
+  const shownSide = sideOf(sheet, side)
+  // A robe in the game that moves the old way, with its better poses there to be looked at.
+  const again = made && !oldSheet && Boolean(showsGame || below ? behind!.movesOld : mesh.movesOld)
+  // Poses of before that could not be drawn as now.
+  const notDrawn = made && oldSheet && Boolean(view.redraw?.failed.includes(take))
 
   // A band that had the focus and is done leaves it on the page.
   const wasTurning = useRef(turningNow)
@@ -193,7 +232,11 @@ export function PosesTab({
   }
   const choose = () => {
     if (action.isPending) return
+    // Chosen again behind a new take that waits: the one in the game stays shown, and there is no
+    // line of its own to land on.
+    const waitingOver = again && !mesh.inGame
     ask({ do: 'poses/choose', n: take }, () => {
+      if (waitingOver) return void root.current?.focus()
       setWhich('new')
       setFocus('in-game')
     })
@@ -209,7 +252,8 @@ export function PosesTab({
       setFocus('choose')
     })
   }
-  const flip = () => setSide((was) => (was === 'Front' ? 'Back' : 'Front'))
+  const flip = () =>
+    setSide(sheet.sides[(sheet.sides.indexOf(shownSide) + 1) % sheet.sides.length]!)
   const swap = () => {
     if (both) setWhich((was) => (was === 'new' ? 'game' : 'new'))
   }
@@ -221,7 +265,7 @@ export function PosesTab({
       const key = event.key.toLowerCase()
       if (key === 'b' && made) flip()
       else if (key === 'g' && both) swap()
-      else if (key === 'c' && !event.repeat && canChoose) choose()
+      else if (key === 'c' && !event.repeat && (canChoose || again)) choose()
       else if (key === 'f' && made) {
         const focused = document.activeElement?.closest('[data-pose]')?.getAttribute('data-pose')
         setFull(focused ? Number(focused) : 0)
@@ -430,16 +474,16 @@ export function PosesTab({
               {made && (
                 <Choices
                   label="Side"
-                  options={SIDES}
-                  value={side}
-                  names={{ Front: 'Front', Back: 'Back' }}
+                  options={sheet.sides}
+                  value={shownSide}
+                  names={{ Front: 'Front', Side: 'Side', Back: 'Back' }}
                   onChange={setSide}
                 />
               )}
             </span>
             <span className="mesh-buttons">
               {inGame && !unskinned && unchooseButton}
-              {made && fileGone && !unskinned && (
+              {made && (fileGone || again) && !unskinned && (
                 <button
                   className="btn btn-primary"
                   type="button"
@@ -464,6 +508,9 @@ export function PosesTab({
             </span>
           </div>
         )}
+        {made && sheet.longClothes && (
+          <p className="mesh-notice mesh-notice-warn">{LONG_CLOTHES}</p>
+        )}
         {made ? (
           <div className="mesh-poses">
             {MESH_POSES.map((name, pose) => (
@@ -474,12 +521,7 @@ export function PosesTab({
                 data-pose={pose}
                 onClick={() => setFull(pose)}
               >
-                <Pose
-                  sheet={sheetUrl(id, take, oldOf(take)?.oldPoses)}
-                  pose={pose}
-                  side={side}
-                  n={take}
-                />
+                <Pose sheet={sheet} pose={pose} side={shownSide} n={take} />
                 <span className="muted">{name}</span>
               </button>
             ))}
@@ -507,12 +549,11 @@ export function PosesTab({
   const noFit = take === n && newState.state === 'failed' && !newState.retry
   // So does a turn, which is the answer to it.
   const turning = take === n && (turn !== undefined || turningNow)
-  const info = oldOf(take)
   const facts = info?.from && takeFacts(info, view.height)
   const keys = [
-    made && 'B front or back',
+    made && nextSide(sheet),
     both && 'G new or in the game',
-    canChoose && 'C choose',
+    (canChoose || again) && 'C choose',
     made && 'F full screen',
   ]
     .filter(Boolean)
@@ -523,6 +564,26 @@ export function PosesTab({
 
   return (
     <div ref={root} className="mesh-stage" tabIndex={-1}>
+      <div role="status">
+        {made && oldSheet && view.redraw?.drawing && !notDrawn && (
+          <p className="mesh-notice mesh-redraw">Drawing the poses of this take again…</p>
+        )}
+        {notDrawn && (
+          <div className="mesh-notice mesh-notice-warn mesh-redraw">
+            <span>The poses of take {take} could not be drawn again. These are the old ones.</span>
+            <button
+              className="btn"
+              type="button"
+              onClick={() => {
+                ask({ do: 'redraw', first: [take], retry: true })
+                root.current?.focus()
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        )}
+      </div>
       {amber && (
         <p
           className="mesh-notice mesh-notice-warn"
@@ -531,7 +592,8 @@ export function PosesTab({
           {amber}
         </p>
       )}
-      {!amber && mesh.inGame && mesh.skeleton && mesh.here && (
+      {again && <p className="mesh-notice mesh-notice-warn">{movesOldLine(take)}</p>}
+      {!amber && !again && mesh.inGame && mesh.skeleton && mesh.here && (
         <p className="mesh-notice mesh-notice-ok" data-in-game tabIndex={-1}>
           ✓ Take {n} is in the game.
         </p>
@@ -551,14 +613,6 @@ export function PosesTab({
         </div>
       )}
       <ActionFailedLine of={[action]} />
-      <RedrawLine
-        redraw={view.redraw}
-        onRetry={() => {
-          ask({ do: 'redraw', first: [], retry: true })
-          // There is no row of takes here, so the page itself has the focus.
-          root.current?.focus()
-        }}
-      />
       <div className="mesh-cols">
         <div className="mesh-main">
           {asking && taken !== undefined && (
@@ -623,10 +677,10 @@ export function PosesTab({
       </div>
       {full !== null && (
         <PosesFullScreen
-          sheet={sheetUrl(id, take, oldOf(take)?.oldPoses)}
+          sheet={sheet}
           n={take}
           from={full}
-          side={side}
+          side={shownSide}
           both={both}
           onFlip={flip}
           onSwap={swap}
@@ -672,7 +726,7 @@ function PosesFullScreen({
   onSwap,
   onClose,
 }: {
-  sheet: string
+  sheet: Sheet
   n: number
   from: number
   side: Side
@@ -716,8 +770,12 @@ function PosesFullScreen({
       >
         <Pose sheet={sheet} pose={pose} side={side} n={n} />
         <strong>{title}</strong>
+        {sheet.longClothes && MESH_POSES[pose] === 'Stepping' && (
+          <p className="mesh-notice mesh-notice-warn">{LONG_CLOTHES}</p>
+        )}
         <span className="muted">
-          ← → poses · B front or back{both ? ' · G new or in the game' : ''} · Esc back
+          ← → poses · {nextSide(sheet)}
+          {both ? ' · G new or in the game' : ''} · Esc back
         </span>
       </div>
     </Overlay>

@@ -450,6 +450,7 @@ export type MeshStatus =
         | 'missing'
         | 'changed'
         | 'another-picture'
+        | 'choose-again'
         | 'in-game'
         | 'mesh-chosen'
         | 'failed'
@@ -494,8 +495,10 @@ export interface ChosenMeshState {
   madeFrom: number
   /** The file in the game has the skeleton the studio gave it. */
   skeleton?: true
+  /** Its long clothes move the old way in the game, until it is chosen again. */
+  movesOld?: true
   /** The take that stays in the game while a humanoid's choice waits over it. */
-  behind?: { n: number; here: boolean; fileExists: boolean }
+  behind?: { n: number; here: boolean; fileExists: boolean; movesOld?: true }
 }
 
 /** What is being made or has failed for a mesh, held in memory. */
@@ -517,7 +520,8 @@ export function meshStatus(standing: MeshStanding, activity?: MeshActivity): Mes
     }
     if (mesh.changed) return { kind: 'changed' }
     if (mesh.anotherPicture !== null) return { kind: 'another-picture' }
-    return { kind: mesh.inGame ? 'in-game' : 'mesh-chosen' }
+    if (!mesh.inGame) return { kind: 'mesh-chosen' }
+    return { kind: mesh.movesOld ? 'choose-again' : 'in-game' }
   }
   if (activity?.failed) return { kind: 'failed' }
   if (picture) return { kind: 'picture-chosen' }
@@ -540,8 +544,10 @@ export interface MeshTakeView {
   made?: MeshTakeMade
   /** Its views were drawn in the light of before. */
   old?: true
-  /** So were its poses. */
+  /** So were its poses, or they show no side. */
   oldPoses?: true
+  /** For a humanoid's mesh take: its clothes hide its legs. */
+  longClothes?: true
 }
 
 /** How a mesh take was made. */

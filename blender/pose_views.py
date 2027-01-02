@@ -3,8 +3,8 @@
 """Renders a rigged humanoid (rig_humanoid.py) in eight stress poses, to see clothes that tear and
 joints that bend wrongly.
 
-The sheet is eight tiles wide, one pose each in the order of POSES, and two high: seen from the
-front above, from the back below. Every pose is wholly inside its tile, at one scale that goes by
+The sheet is eight tiles wide, one pose each in the order of POSES, and three high: seen from the
+front above, from the character's left in the middle, from the back below. Every pose is wholly inside its tile, at one scale that goes by
 the height alone unless a pose needs more, so two takes of one mesh are drawn alike.
 
 Usage: blender --background --python pose_views.py -- <rigged.glb> <sheet.png>
@@ -20,8 +20,9 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sheet  # noqa: E402
 
-# Where the front and the back are seen from: a little to the side, so that a forward bend shows.
-SIDES = [25.0, 205.0]
+# Where the front, the character's left and the back are seen from. The front and the back are a
+# little to the side, so that a forward bend shows.
+SIDES = [25.0, 90.0, 205.0]
 # The tile's height in the mesh's heights, with room for raised hands.
 FRAME = 1.5
 # The room left around the furthest point of a pose.

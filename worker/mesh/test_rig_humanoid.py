@@ -60,5 +60,43 @@ class LegTest(unittest.TestCase):
         self.assertIn("One of its feet could not be found.", said.getvalue())
 
 
+class HeldClothesTest(unittest.TestCase):
+    """Long clothes: the leg weights of the cloth, on a figure 2 m tall."""
+
+    JOINTS = {"hips": 1.0, "knee": 0.55, "ankle": 0.1}
+
+    def held(self, x, z, weights):
+        return load().held_weights(weights, x, z, 2.0, **self.JOINTS)
+
+    def test_the_cloth_in_the_middle_follows_both_legs_alike(self):
+        held = self.held(0.0, 0.55, {"LeftLowerLeg": 1.0})
+        self.assertAlmostEqual(held["LeftLowerLeg"], held["RightLowerLeg"])
+        self.assertAlmostEqual(held["LeftLowerLeg"], 0.4)
+        self.assertAlmostEqual(held["Hips"], 0.2)
+
+    def test_the_cloth_near_the_hips_mostly_stays_with_them(self):
+        held = self.held(0.0, 1.0, {"LeftUpperLeg": 0.5, "Spine": 0.5})
+        self.assertAlmostEqual(held["LeftUpperLeg"] + held["RightUpperLeg"], 0.15)
+        self.assertAlmostEqual(held["Hips"], 0.35)
+        self.assertAlmostEqual(held.get("Spine", 0.5), 0.5)
+
+    def test_a_side_of_the_cloth_goes_more_with_its_own_leg(self):
+        held = self.held(0.3, 0.55, {"LeftLowerLeg": 1.0})
+        self.assertGreater(held["LeftLowerLeg"], held["RightLowerLeg"])
+        self.assertGreater(held["RightLowerLeg"], 0.0)
+
+    def test_the_weights_add_up_as_they_did(self):
+        before = {"LeftUpperLeg": 0.4, "RightUpperLeg": 0.2, "Hips": 0.3, "Spine": 0.1}
+        for z in (0.2, 0.4, 0.7, 0.9, 1.2):
+            after = {**before, **self.held(0.1, z, before)}
+            self.assertAlmostEqual(sum(after.values()), 1.0)
+
+    def test_the_feet_keep_their_own_weights(self):
+        self.assertEqual(self.held(0.0, 0.12, {"LeftFoot": 1.0}), {})
+
+    def test_what_no_leg_moves_is_left_alone(self):
+        self.assertEqual(self.held(0.0, 0.55, {"LeftHand": 1.0}), {})
+
+
 if __name__ == "__main__":
     unittest.main()

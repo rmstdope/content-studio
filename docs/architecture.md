@@ -3254,15 +3254,31 @@ screens `docs/ui/as-hbbz.10-states.html`). A humanoid's page has a third tab, op
 chosen or in the game. Choosing a humanoid's mesh records the choice on its board, starts the poses
 and opens the tab. The job's `rig` step (`blender/rig_humanoid.py`) gives a copy of the clean mesh
 a skeleton, and `poses` (`blender/pose_views.py`) renders one sheet: the eight poses side by side,
-the front above the back, cut up in the browser.
+a row for the front, the character's left and the back, cut up in the browser (as-31w4; screens
+`docs/ui/as-31w4-*.html`).
 
 - Meshes come with their arms at any angle, hanging to straight out, so the arm poses aim each arm
   bone at a direction rather than turning it by a fixed angle: raised out to the side and up, level
   to the front, the elbows bent toward the front, and down to 20 degrees from hanging. Arms that
   already hang closer than that are left as modelled, so they do not enter the body. The crouch
   lowers the hips by what the bent legs lifted the feet, and lays the feet flat. The sheet's
-  file name carries a number that goes up when the poses are struck another way: an older sheet is
-  not shown, and the take has no poses until they are made again.
+  file name carries a number that goes up when the poses are struck another way: an older sheet,
+  which shows the front and the back alone (`OLD_POSE_SHEETS`), is shown until drawn again.
+- **Long clothes** (as-31w4). A robe, a dress or a long skirt must not be parted into two legs.
+  `core/longClothes.ts` tells it from the take's clean mesh: at most of the shins' levels (10 to
+  20 % of the height) the cross-section in the middle is at least three quarters as deep, front to
+  back, as at the sides. Trousers whose legs touch meet in much less, and legs that stand apart
+  leave nothing in the middle. It is the only detector: nothing is stored on the take, the list and
+  the page ask it (`services/meshClothes.ts`, kept while the file is unchanged), and the rig is
+  told by `--long-clothes`. The rig then finds its joints as ever, and moves the leg weights of the
+  cloth: left and right blend smoothly over 0.4 of the height each way, and the share that follows
+  the legs runs from 0.3 at the hips through 0.8 at the knees to all of it at the ankles, the rest
+  staying with the hips. The feet keep their own weights. A wide step still stretches the cloth at
+  the feet, which Poses says.
+- A mesh chosen into the game from poses drawn with this records `longClothes` in the lock. A
+  humanoid in the game with a skeleton, long clothes and no such mark **moves the old way**
+  (`movesOld`): the list and the Poses tab say "Choose again", and Poses offers it once the take's
+  poses are drawn as now. Nothing in the game changes before that.
 - The skeleton and the sheet are kept in the mesh take's folder, so choosing the take again shows
   them at once and dropping it throws them away. Pose jobs queue apart from the takes being made and
   wait for neither them nor the GPU.
@@ -3322,7 +3338,8 @@ above; the row of takes shows the last. A mesh with no material is grey 0.8.
   the number in a sheet's name goes up when it is drawn another way. They are shown until the new
   one is there. The page asks for them to be drawn again when a mesh is opened
   (`POST /api/meshes/:id/redraw`), and for the take looked at to go first.
-- `services/meshRedraw.ts` draws one take at a time (its views, and a humanoid's poses), apart from
+- `services/meshRedraw.ts` draws one take at a time (its views, and a humanoid's poses, before
+  which a take with long clothes is given its skeleton again in `work/rigged.glb`), apart from
   the takes being made and without the GPU's queue, with Blender run on the same scripts
   (`MeshJobs.draw`). A sheet is drawn in `content-studio/cache/mesh-redraw/` and moved into the
   take's folder whole, so a take dropped meanwhile gets nothing. Nothing else of a take changes.

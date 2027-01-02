@@ -1972,24 +1972,30 @@ describe('the Poses tab', () => {
     expect(tab.getAttribute('aria-disabled')).toBe('true')
   })
 
-  it('shows the eight poses, front or back, and chooses', async () => {
+  it('shows the eight poses from three sides, and chooses', async () => {
     const view = onPoses()
     await view.settle()
     for (const name of names) expect(view.text()).toContain(name)
     expect(figure(0).getAttribute('aria-label')).toBe('At rest, Front, take 3')
     expect(figure(1).style.backgroundPosition).toBe(`${100 / 7}% 0%`)
     expect(view.text()).toContain('Mesh take 3')
-    expect(view.text()).toContain('B front or back · C choose · F full screen')
+    expect(view.text()).toContain('B next side · C choose · F full screen')
     expect(view.text()).toContain(
       'Clothes that tear or stretch, and joints that bend in the wrong place.',
     )
     expect(view.text()).toContain(
       'Goes back to Mesh. Take 3 stays chosen until you choose another.',
     )
+    expect(figure(0).style.backgroundSize).toBe('800% 300%')
+    await view.key('b')
+    expect(figure(0).getAttribute('aria-label')).toBe('At rest, Side, take 3')
+    expect(figure(0).style.backgroundPosition).toBe('0% 50%')
     await view.key('b')
     expect(figure(0).getAttribute('aria-label')).toBe('At rest, Back, take 3')
     expect(figure(0).style.backgroundPosition).toBe('0% 100%')
     expect(radio('Back').getAttribute('aria-checked')).toBe('true')
+    await view.key('b')
+    expect(radio('Front').getAttribute('aria-checked')).toBe('true')
     await view.key('c')
     expect(view.posts).toEqual([{ url: '/api/meshes/oak-chest/poses/choose', body: { n: 3 } }])
   })
@@ -1999,7 +2005,7 @@ describe('the Poses tab', () => {
     await view.settle()
     expect(view.text()).toContain('✓ Take 3 is in the game.')
     expect(view.text()).toContain('Poses Take 3 in the game')
-    expect(view.text()).toContain('B front or back · F full screen')
+    expect(view.text()).toContain('B next side · F full screen')
     expect(view.text()).toContain('Take 3 stays in the game until you choose another here.')
     await view.press('Un-choose')
     expect(view.text()).toContain('Un-choose take 3?')
@@ -2026,13 +2032,11 @@ describe('the Poses tab', () => {
     await view.settle()
     expect(view.text()).toContain('New: take 3')
     expect(view.text()).toContain('In the game: take 1')
-    expect(view.text()).toContain(
-      'B front or back · G new or in the game · C choose · F full screen',
-    )
+    expect(view.text()).toContain('B next side · G new or in the game · C choose · F full screen')
     await view.key('g')
     expect(figure(0).getAttribute('aria-label')).toBe('At rest, Front, take 1')
     expect(view.text()).toContain('Take 1 stays in the game until you choose another here.')
-    expect(view.text()).toContain('B front or back · G new or in the game · F full screen')
+    expect(view.text()).toContain('B next side · G new or in the game · F full screen')
     await view.press('Un-choose')
     expect(view.text()).toContain('Take 1 stays among the takes.')
   })
@@ -2116,16 +2120,144 @@ describe('the Poses tab', () => {
     expect(gone.posts).toEqual([{ url: '/api/meshes/oak-chest/poses/choose', body: { n: 3 } }])
   })
 
+  const LINE =
+    'Long clothes hide its legs. They stretch at the feet in a wide step, so short steps look best.'
+  const OLD_WAY =
+    'Take 3 is in the game with its long clothes moving the old way. Choose it again to put this better one in the game.'
+  const robe = (old = false): MeshStageView => ({
+    ...stage([1, 3]),
+    takes: [1, 3].map((n) => ({
+      n,
+      seen: true,
+      longClothes: true as const,
+      ...(old && { oldPoses: true as const }),
+    })),
+  })
+
+  it('says of long clothes what still stretches, and of legs that show nothing', async () => {
+    const view = onPoses({ mesh: robe() })
+    await view.settle()
+    const line = [...document.querySelectorAll('.mesh-notice-warn')].find(
+      (p) => p.textContent === LINE,
+    )!
+    expect(line.nextElementSibling!.className).toBe('mesh-poses')
+    expect(line.querySelector('button')).toBeNull()
+    await view.key('b')
+    expect(view.text()).toContain(LINE)
+    cleanups.splice(0).forEach((c) => c())
+    const trousers = onPoses()
+    await trousers.settle()
+    expect(trousers.text()).not.toContain('Long clothes')
+  })
+
+  it('says it in full screen on Stepping alone, from every side', async () => {
+    const view = onPoses({ mesh: robe() })
+    await view.settle()
+    await view.key('f')
+    const dialog = () => document.querySelector('[role="dialog"]')!
+    expect(dialog().textContent).not.toContain(LINE)
+    for (let i = 0; i < 5; i++) await view.key('ArrowRight')
+    await view.key('b')
+    expect(dialog().textContent).toContain('Take 3 · Stepping · Side')
+    expect(dialog().textContent).toContain(LINE)
+    expect(dialog().textContent).toContain('← → poses · B next side · Esc back')
+    await view.key('ArrowRight')
+    expect(dialog().textContent).not.toContain(LINE)
+  })
+
+  it('offers to choose again a robe that moves the old way in the game', async () => {
+    let mesh: ChosenMeshState = { ...inGame, movesOld: true }
+    const view = render(onMesh('poses'), {
+      '/api/meshes/oak-chest': () =>
+        posesPage({ mesh: robe(), chosen: { ok: true, picture, mesh } }),
+    })
+    await view.settle()
+    expect(view.text()).toContain(OLD_WAY)
+    expect(view.text()).toContain(LINE)
+    expect(view.text()).not.toContain('✓ Take 3 is in the game.')
+    expect(view.text()).toContain('Poses Choose again')
+    expect(view.text()).toContain('B next side · C choose · F full screen')
+    expect(view.button('Un-choose')).toBeDefined()
+    expect(view.button('Choose again')).toBeDefined()
+    mesh = inGame
+    await view.key('c')
+    expect(view.posts).toEqual([{ url: '/api/meshes/oak-chest/poses/choose', body: { n: 3 } }])
+    expect(view.text()).toContain('✓ Take 3 is in the game.')
+    expect(document.activeElement!.textContent).toBe('✓ Take 3 is in the game.')
+    expect(view.button('Choose again')).toBeUndefined()
+    expect(view.text()).toContain(LINE)
+  })
+
+  it('says it of the robe in the game only while that one is shown', async () => {
+    const view = another({
+      mesh: robe(),
+      chosen: {
+        ok: true,
+        picture,
+        mesh: { ...waiting, behind: { ...behind, movesOld: true } },
+      },
+    })
+    await view.settle()
+    expect(view.text()).not.toContain('moving the old way')
+    await view.press('In the game: take 1')
+    expect(view.text()).toContain('Take 1 is in the game with its long clothes moving the old way.')
+    await view.press('Choose again')
+    expect(view.posts).toEqual([{ url: '/api/meshes/oak-chest/poses/choose', body: { n: 1 } }])
+    expect(figure(0).getAttribute('aria-label')).toBe('At rest, Front, take 1')
+  })
+
+  it('shows poses of before from the front and back alone while they are drawn again', async () => {
+    const view = onPoses({
+      mesh: robe(true),
+      chosen: { ok: true, picture, mesh: { ...inGame, movesOld: true } },
+      redraw: { drawing: true, failed: [] },
+    })
+    await view.settle()
+    expect(view.text()).toContain('Drawing the poses of this take again…')
+    expect(view.text()).toContain('✓ Take 3 is in the game.')
+    expect(view.text()).not.toContain('Long clothes')
+    expect(view.text()).not.toContain('moving the old way')
+    expect(view.button('Choose again')).toBeUndefined()
+    expect(radio('Side')).toBeUndefined()
+    expect(view.text()).toContain('B front or back · F full screen')
+    expect(figure(0).style.backgroundSize).toBe('800% 200%')
+    await view.key('b')
+    expect(figure(0).getAttribute('aria-label')).toBe('At rest, Back, take 3')
+    expect(figure(0).style.backgroundPosition).toBe('0% 100%')
+    await view.key('f')
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain(
+      '← → poses · B front or back · Esc back',
+    )
+  })
+
+  it('keeps the old pictures when they could not be drawn again, with Try again', async () => {
+    const view = onPoses({
+      mesh: robe(true),
+      chosen: { ok: true, picture, mesh: inGame },
+      redraw: { drawing: false, failed: [3] },
+    })
+    await view.settle()
+    expect(view.text()).toContain(
+      'The poses of take 3 could not be drawn again. These are the old ones.',
+    )
+    expect(radio('Side')).toBeUndefined()
+    await view.press('Try again')
+    expect(view.posts.at(-1)).toEqual({
+      url: '/api/meshes/oak-chest/redraw',
+      body: { first: [3], retry: true },
+    })
+  })
+
   it('fills the screen with a pose, where C does nothing', async () => {
     const view = onPoses()
     await view.settle()
     await view.key('f')
     const dialog = () => document.querySelector('[role="dialog"]')!
     expect(dialog().textContent).toContain('Take 3 · At rest · Front')
-    expect(dialog().textContent).toContain('← → poses · B front or back · Esc back')
+    expect(dialog().textContent).toContain('← → poses · B next side · Esc back')
     await view.key('ArrowLeft')
     await view.key('b')
-    expect(dialog().textContent).toContain('Take 3 · Bowing and twisting · Back')
+    expect(dialog().textContent).toContain('Take 3 · Bowing and twisting · Side')
     await view.key('c')
     expect(view.posts).toEqual([])
     await view.key('Escape')
@@ -2613,6 +2745,27 @@ describe('takes drawn in the light of before', () => {
     expect(document.activeElement).toBe(looked)
   })
 
+  it('say nothing on Mesh while only poses are drawn, or could not be', async () => {
+    const posed = stage([], {
+      takes: [
+        { n: 1, seen: true, oldPoses: true as const },
+        { n: 2, seen: true, old: true as const },
+      ],
+    })
+    const drawing = shown(
+      page({
+        mesh: { ...posed, takes: posed.takes.slice(0, 1) },
+        redraw: { drawing: true, failed: [] },
+      }),
+    )
+    await drawing.settle()
+    expect(drawing.text()).not.toContain(DRAWING)
+    cleanups.splice(0).forEach((c) => c())
+    const failed = shown(page({ mesh: posed, redraw: { drawing: false, failed: [1] } }))
+    await failed.settle()
+    expect(failed.text()).not.toContain('could not be drawn again')
+  })
+
   it('that wait are drawn next when looked at', async () => {
     const view = shown(page({ mesh: takes([1, 2, 3]), redraw: { drawing: true, failed: [] } }))
     await view.settle()
@@ -2637,7 +2790,8 @@ describe('takes drawn in the light of before', () => {
       'poses',
     )
     await view.settle()
-    expect(view.text()).toContain(DRAWING)
+    // The page says it of the poses, which is what it shows.
+    expect(view.text()).toContain('Drawing the poses of this take again…')
     const pose = view.container.querySelector<HTMLElement>('[data-pose="0"] [role="img"]')!
     expect(pose.style.backgroundImage).toBe('url("/api/meshes/oak-chest/poses/3")')
     expect(asked(view)).toEqual([{ first: [3], retry: true }])

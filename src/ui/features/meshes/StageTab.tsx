@@ -96,6 +96,14 @@ function useNews(stage: MeshTakeStage, made: MeshStageView): string {
   return news
 }
 
+/** What of a redraw is said on Mesh: takes whose views are of before. Poses says its own. */
+function viewsRedraw({ redraw, mesh }: MeshPageView): MeshPageView['redraw'] {
+  if (!redraw) return undefined
+  const old = mesh.takes.filter((take) => take.old).map((take) => take.n)
+  const failed = redraw.failed.filter((n) => old.includes(n))
+  return { drawing: redraw.drawing && old.some((n) => !failed.includes(n)), failed }
+}
+
 /** How close and how many of "More like this", and how many of a change. */
 export interface SteerChoice {
   like: LikeChoice
@@ -1019,7 +1027,7 @@ export function StageTab({
       <ActionFailedLine of={[action]} />
       {stage === 'mesh' && (
         <RedrawLine
-          redraw={view.redraw}
+          redraw={viewsRedraw(view)}
           onRetry={() => {
             ask({ do: 'redraw', first: [], retry: true })
             const looked = current?.n ?? rowN ?? behindN ?? numbers.at(-1)

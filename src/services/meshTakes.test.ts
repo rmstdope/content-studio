@@ -24,6 +24,7 @@ import { decodePng, encodePng } from './png'
 
 const LIST = 'tts/meshes.json'
 const LOCK = 'content-studio/meshes/lock.json'
+const GUARD_GAME = 'web/meshes/guard.glb'
 const GLB = 'web/meshes/oak-chest.glb'
 const chest = { id: 'oak-chest', text: 'An oak chest', kind: 'prop', height: 0.6 }
 const guard = { id: 'guard', text: 'A guard', kind: 'humanoid', height: 1.8 }
@@ -1383,7 +1384,7 @@ describe('a humanoid’s poses', () => {
   it('come by themselves when its mesh is chosen, and put nothing in the game', async () => {
     const { root, file, takes } = await chosenGuard()
     expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_5.png')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_6.png')
     expect(existsSync(join(root, GAME))).toBe(false)
   })
 
@@ -1881,7 +1882,7 @@ describe('takes drawn in the light of before', () => {
   const NAMES = [
     ['sheet_clean_2.png', 'sheet_clean.png'],
     ['sheet_mesh_2.png', 'sheet_mesh.png'],
-    ['sheet_poses_5.png', 'sheet_poses_2.png'],
+    ['sheet_poses_6.png', 'sheet_poses_5.png'],
   ] as const
 
   /** Names a take's sheets as they were before the daylight. */
@@ -1901,10 +1902,13 @@ describe('takes drawn in the light of before', () => {
     const failing = new Set<number>()
     const waiting: (() => void)[] = []
     const fake = createFakeMeshJobs()
+    let last = 0
     const jobs: MeshJobs = {
       run: fake.run,
       async draw(kind, source, target, signal) {
-        const n = Number(/mesh-(\d+)/.exec(source)![1])
+        // The poses of a skeleton just drawn are taken from a scratch file, of the take before.
+        const n: number = Number(/mesh-(\d+)/.exec(source)?.[1] ?? last)
+        last = n
         drawn.push(`${kind} ${n} ${basename(source)}`)
         if (held) await new Promise<void>((resolve) => void waiting.push(resolve))
         if (failing.has(n)) return { ok: false, reason: 'It broke.' }
@@ -2045,13 +2049,124 @@ describe('takes drawn in the light of before', () => {
     const before = await settled(takes, file, 'guard')
     expect(before.mesh.takes[0]).toMatchObject({ old: true, oldPoses: true })
     expect(before.poses).toEqual({ 1: { state: 'made' } })
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_2.png')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_5.png')
     expect(await takes.choosePoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
     await takes.redraw(file, 'guard', ask)
     const view = await over(takes, file, 'guard')
-    expect(drawn).toEqual(['views 1 clean.glb', 'poses 1 rigged.glb'])
+    expect(drawn).toEqual(['views 1 clean.glb', 'held-rig 1 clean.glb', 'poses 1 rigged.glb'])
     expect(view.mesh.takes[0]).not.toHaveProperty('oldPoses')
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_5.png')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_6.png')
+  })
+
+  /**
+   * A guard with its poses drawn as before, and with `chosen` in the game as the studio rigged it
+   * then. `trousers` gives its mesh legs that show.
+   */
+  async function oldGuard(jobs: MeshJobs, { chosen = true, trousers = false } = {}) {
+    const { file, root } = repo()
+    const takes = service(jobs)
+    await withPicture(takes, file, 'guard')
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 1 })
+    while ((await settled(takes, file, 'guard')).poses?.[1]?.state !== 'made') await Bun.sleep(2)
+    // Not a mesh with anything at its shins: one whose legs show.
+    if (trousers) writeFileSync(work(root, 'guard', 1, 'clean.glb'), 'legs that show')
+    asOld(root, 1, 'guard')
+    if (chosen) await takes.choosePoses(file, 'guard', { n: 1 })
+    return { file, root, takes }
+  }
+
+  const chosenOf = (view: MeshPageView) => (view.chosen.ok ? view.chosen.mesh : null)
+  const game = (root: string) => readFileSync(join(root, GUARD_GAME))
+
+  it('say a robe in the game moves the old way until it is chosen again', async () => {
+    const { jobs, drawn } = drawing()
+    const { file, root, takes } = await oldGuard(jobs)
+    // Before anything is drawn again, which the list goes by.
+    expect(chosenOf(await settled(takes, file, 'guard'))).toMatchObject({ movesOld: true })
+    const written = game(root)
+    await takes.redraw(file, 'guard', ask)
+    const view = await over(takes, file, 'guard')
+    expect(drawn).toEqual(['views 1 clean.glb', 'held-rig 1 clean.glb', 'poses 1 rigged.glb'])
+    expect(view.mesh.takes[0]).toMatchObject({ longClothes: true })
+    expect(chosenOf(view)).toMatchObject({ inGame: true, movesOld: true })
+    expect(game(root)).toEqual(written)
+    expect(await takes.choosePoses(file, 'guard', { n: 1 })).toEqual({ ok: true })
+    const after = await settled(takes, file, 'guard')
+    expect(chosenOf(after)).not.toHaveProperty('movesOld')
+    expect(json(root, LOCK)['guard']).toMatchObject({ mesh: { longClothes: true } })
+    expect(game(root)).not.toEqual(written)
+  })
+
+  it('keep a robe’s old skeleton when its poses cannot be drawn with the new one', async () => {
+    const { jobs } = drawing()
+    const { file, root, takes } = await oldGuard(
+      {
+        run: jobs.run,
+        draw: (kind, ...rest) =>
+          kind === 'poses'
+            ? Promise.resolve({ ok: false, reason: 'It broke.' })
+            : jobs.draw(kind, ...rest),
+      },
+      { chosen: false },
+    )
+    const rigged = () => readFileSync(work(root, 'guard', 1, 'rigged.glb'), 'utf8')
+    const before = rigged()
+    await takes.redraw(file, 'guard', ask)
+    expect((await over(takes, file, 'guard')).redraw).toEqual({ drawing: false, failed: [1] })
+    expect(rigged()).toBe(before)
+  })
+
+  it('leave legs that show as they were, drawn with their side', async () => {
+    const { jobs, drawn } = drawing()
+    const { file, root, takes } = await oldGuard(jobs, { trousers: true })
+    await takes.redraw(file, 'guard', ask)
+    const view = await over(takes, file, 'guard')
+    expect(drawn).toEqual(['views 1 clean.glb', 'poses 1 rigged.glb'])
+    expect(view.mesh.takes[0]).not.toHaveProperty('longClothes')
+    expect(chosenOf(view)).not.toHaveProperty('movesOld')
+    expect(json(root, LOCK)['guard']).not.toHaveProperty('mesh.longClothes')
+  })
+
+  it('say nothing of a robe whose take is not on this computer', async () => {
+    const { jobs } = drawing()
+    const { file, root, takes } = await oldGuard(jobs)
+    rmSync(join(root, 'content-studio/cache/mesh-takes'), { recursive: true })
+    expect(chosenOf(await settled(takes, file, 'guard'))).not.toHaveProperty('movesOld')
+  })
+
+  it('say it of the robe in the game while a new take is chosen', async () => {
+    const { jobs } = drawing()
+    const { file, takes } = await oldGuard(jobs)
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 2 })
+    const mesh = chosenOf(await settled(takes, file, 'guard'))!
+    expect(mesh).toMatchObject({ n: 2, inGame: false, behind: { n: 1, movesOld: true } })
+    expect(mesh).not.toHaveProperty('movesOld')
+  })
+})
+
+describe('the clothes of a humanoid', () => {
+  it('are told to its skeleton when they hide its legs', async () => {
+    const asked: (boolean | undefined)[] = []
+    const fake = createFakeMeshJobs()
+    const { file } = repo()
+    const takes = service({
+      draw: fake.draw,
+      run: (request, options) => {
+        if (request.stage === 'poses') asked.push(request.longClothes)
+        return fake.run(request, options)
+      },
+    })
+    await withPicture(takes, file, 'guard')
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 1 })
+    while ((await settled(takes, file, 'guard')).poses?.[1]?.state !== 'made') await Bun.sleep(2)
+    // The stand-in's box has nothing but cloth at its shins.
+    expect(asked).toEqual([true])
   })
 })
 

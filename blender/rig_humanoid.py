@@ -9,7 +9,10 @@ ground. The character's left is +X.
 A mesh no skeleton fits, because a foot or an arm cannot be found, ends with status 3 and says
 which on the last line of its errors.
 
-Usage: blender --background --python rig_humanoid.py -- <clean.glb> <rigged.glb>
+Long clothes (a robe, a dress, a long skirt) are given with --long-clothes, which the studio tells
+by the mesh's shape: their cloth then moves as one piece and is not parted into two legs.
+
+Usage: blender --background --python rig_humanoid.py -- <clean.glb> <rigged.glb> [--long-clothes]
 """
 
 import math
@@ -36,6 +39,19 @@ SAMPLE_SPACING = 0.004
 # Vertices further apart than this along X, as a share of the height, are separate limbs.
 LIMB_GAP = 0.006
 SIDES = [("Left", 1.0), ("Right", -1.0)]
+LEG_BONES = ["UpperLeg", "LowerLeg", "Foot", "Toes"]
+# Long clothes. How far out from the middle, as a share of the height, the cloth goes over from
+# following both legs alike to following its own side's.
+CLOTH_BLEND = 0.4
+# How much of the cloth's leg weight follows the legs, at the hips, the knees and the ankles; the
+# rest stays with the hips, so that the lap does not swallow the belt in a crouch.
+FOLLOW_HIPS = 0.3
+FOLLOW_KNEE = 0.8
+FOLLOW_ANKLE = 1.0
+# The feet, up to this far above the ankles, keep their own weights, and the cloth's come in over
+# this share of the height above them.
+FEET_TO = 1.3
+CLOTH_FADE = 0.06
 
 class Shape:
     """The mesh as horizontal slices, each a list of limbs: runs of vertices along X."""
@@ -286,13 +302,65 @@ def build_skeleton(joints: dict[str, Vector]) -> bpy.types.Object:
     return skeleton
 
 
-def skin(body: bpy.types.Object, skeleton: bpy.types.Object) -> None:
+def smooth(share: float) -> float:
+    """Eases a share, held to 0..1, in and out."""
+    share = min(max(share, 0.0), 1.0)
+    return share * share * (3.0 - 2.0 * share)
+
+
+def held_weights(weights: dict[str, float], x: float, z: float, height: float,
+                 hips: float, knee: float, ankle: float) -> dict[str, float]:
+    """The new weights of the leg bones and the hips for a point of long clothes, from its
+    automatic ones by bone name; `hips`, `knee` and `ankle` are those joints' heights. Only what
+    changes is given.
+
+    The two legs pull the cloth in the middle alike, so that it is not parted between them. A point
+    near a knee can be left with five bones, both legs' two and the hips; a skinned mesh holds four,
+    so `skin` drops the least, and the sides are then a little uneven there.
+    """
+    legs = {part: weights.get("Left" + part, 0.0) + weights.get("Right" + part, 0.0) for part in LEG_BONES}
+    total = sum(legs.values())
+    if z <= ankle * FEET_TO or total <= 0.0:
+        return {}
+    left = smooth(0.5 + x / (2.0 * CLOTH_BLEND * height))
+    if z >= knee:
+        follow = FOLLOW_KNEE + (FOLLOW_HIPS - FOLLOW_KNEE) * smooth((z - knee) / (hips - knee))
+    else:
+        follow = FOLLOW_ANKLE + (FOLLOW_KNEE - FOLLOW_ANKLE) * smooth((z - ankle) / (knee - ankle))
+    fade = smooth((z - ankle * FEET_TO) / (height * CLOTH_FADE))
+    held = {}
+    for part in LEG_BONES:
+        for side, share in (("Left", left), ("Right", 1.0 - left)):
+            name = side + part
+            held[name] = weights.get(name, 0.0) * (1.0 - fade) + legs[part] * share * follow * fade
+    held["Hips"] = weights.get("Hips", 0.0) + total * (1.0 - follow) * fade
+    return held
+
+
+def hold_clothes(body: bpy.types.Object, joints: dict[str, Vector]) -> None:
+    """Gives long clothes the weights of `held_weights`."""
+    groups = {group.name: group for group in body.vertex_groups}
+    names = {group.index: group.name for group in body.vertex_groups}
+    height = max(vertex.co.z for vertex in body.data.vertices)
+    for vertex in body.data.vertices:
+        weights = {names[element.group]: element.weight for element in vertex.groups}
+        held = held_weights(weights, vertex.co.x, vertex.co.z, height, joints["Hips"].z,
+                            joints["LeftLowerLeg"].z, joints["LeftFoot"].z)
+        for name, weight in held.items():
+            if name in groups:
+                groups[name].add([vertex.index], weight, "REPLACE")
+
+
+def skin(body: bpy.types.Object, skeleton: bpy.types.Object, joints: dict[str, Vector],
+         long_clothes: bool) -> None:
     bpy.ops.object.select_all(action="DESELECT")
     body.select_set(True)
     skeleton.select_set(True)
     bpy.context.view_layer.objects.active = skeleton
     bpy.ops.object.parent_set(type="ARMATURE_AUTO")
     bpy.context.view_layer.objects.active = body
+    if long_clothes:
+        hold_clothes(body, joints)
     bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
     bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
 
@@ -341,7 +409,9 @@ def report_weights(body: bpy.types.Object) -> None:
 
 
 def main() -> None:
-    source, target = sys.argv[sys.argv.index("--") + 1 :][:2]
+    given = sys.argv[sys.argv.index("--") + 1 :]
+    source, target = given[:2]
+    long_clothes = "--long-clothes" in given
     bpy.ops.wm.read_factory_settings(use_empty=True)
     # A GLB stores the surface cut along every texture seam. It is welded on import, because
     # automatic weights need one connected surface.
@@ -362,7 +432,7 @@ def main() -> None:
     points = sample_surface(body)
     joints = find_joints(points)
     skeleton = build_skeleton(joints)
-    skin(body, skeleton)
+    skin(body, skeleton, joints, long_clothes)
     report_weights(body)
 
     bpy.ops.object.select_all(action="DESELECT")

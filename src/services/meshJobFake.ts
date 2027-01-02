@@ -188,7 +188,8 @@ export function createFakeMeshJobs({
     ...jobs,
     async draw(drawing, source, target) {
       if (failAt === drawing) return { ok: false, reason: `The stand-in failed at ${failAt}.` }
-      await Bun.write(target, standInPng(true, source.length))
+      // A skeleton is no picture: the stand-in's says which it is.
+      await Bun.write(target, drawing === 'held-rig' ? 'held rig' : standInPng(true, source.length))
       return { ok: true }
     },
     standIn: true,

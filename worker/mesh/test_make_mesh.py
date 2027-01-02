@@ -50,9 +50,16 @@ class Planning(unittest.TestCase):
         work = "/takes/chest/work/"
         rig, poses = plan["rig"].commands[0], plan["poses"].commands[0]
         self.assertEqual(rig[-2:], [work + "clean.glb", work + "rigged.glb"])
-        self.assertEqual(poses[-2:], [work + "rigged.glb", work + "sheet_poses_5.png"])
+        self.assertEqual(poses[-2:], [work + "rigged.glb", work + "sheet_poses_6.png"])
         self.assertEqual(plan["rig"].outputs, ["work/rigged.glb"])
-        self.assertEqual(plan["poses"].outputs, ["work/sheet_poses_5.png"])
+        self.assertEqual(plan["poses"].outputs, ["work/sheet_poses_6.png"])
+
+    def test_long_clothes_are_told_to_the_skeleton_alone(self) -> None:
+        plan = {step.name: step for step in make_mesh.steps(job(kind="humanoid", long_clothes=True), TRELLIS)}
+        self.assertEqual(plan["rig"].commands[0][-1], "--long-clothes")
+        self.assertNotIn("--long-clothes", plan["poses"].commands[0])
+        plain = {step.name: step for step in make_mesh.steps(job(kind="humanoid"), TRELLIS)}
+        self.assertNotIn("--long-clothes", plain["rig"].commands[0])
 
     def test_the_seed_and_the_words_reach_the_image_model(self) -> None:
         concept = make_mesh.steps(job(), TRELLIS)[0]
@@ -324,7 +331,7 @@ class Running(unittest.TestCase):
         self.assertEqual(
             self.placed(),
             ["clean.glb", "concept.png", "cutout.png", "rigged.glb"]
-            + ["sheet_clean_2.png", "sheet_mesh_2.png", "sheet_poses_5.png"],
+            + ["sheet_clean_2.png", "sheet_mesh_2.png", "sheet_poses_6.png"],
         )
         self.assertFalse((self.folder / "work/mesh.obj").exists())
         self.assertTrue((self.folder / "work/mesh.glb").is_file(), "the working files stay")
@@ -359,7 +366,7 @@ class Running(unittest.TestCase):
         self.make(self.job(kind="humanoid"))
         self.make(self.job(kind="prop"))
         self.assertNotIn("rigged.glb", self.placed())
-        self.assertNotIn("sheet_poses_5.png", self.placed())
+        self.assertNotIn("sheet_poses_6.png", self.placed())
 
     def test_a_run_removes_no_file_it_does_not_make(self) -> None:
         self.folder.mkdir()

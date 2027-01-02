@@ -105,6 +105,8 @@ const MeshModelSchema = z.object({
   sha,
   /** The checksum of the take's mesh, when the GLB is that mesh with a skeleton added. */
   takeSha: sha.optional(),
+  /** Its skeleton holds its long clothes together. */
+  longClothes: z.literal(true).optional(),
   /** When it was chosen (ISO time). */
   at: z.string(),
 })
