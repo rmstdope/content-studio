@@ -3429,8 +3429,17 @@ a take chosen in the one before.
   (`mesh-clean`, 5 s), by the take's kind and colour (`paintsMesh`).
   A drawn side that shares less than 0.8 of its render's outline is left out, and when the bent
   picture shares less than 0.85 of the front render's nothing is painted: the program prints
-  that and it is no failure, though the studio shows nothing of it. Blender not finishing is
-  still said as such: the painting is not run on a mesh that was never written.
+  that and it is no failure. Blender not finishing is still said as such: the painting is not
+  run on a mesh that was never written.
+  The take says what was not painted (as-je59; screens `docs/ui/as-je59-*.html`). The painter
+  leaves `work/paint.json` (`{"unpainted": "all"}`, or the drawn sides left out of `left`,
+  `right` and `back`, none when painted all round; the mesh's own sides, 270 degrees being
+  `left`, the side the Left view shows), a file of the clean step (`STEP_FILES`), removed before
+  it runs again. The studio keeps it as `unpainted` on the take on the board; an adjusted take
+  has its own. Nothing is said of a take with no or an unreadable report, among them every take
+  made before this. The Mesh tab says it beside the take's name, under its views (with why), in
+  the row ("Not painted" or "Partly painted") and in full screen; the take can be chosen like
+  any other.
   A prop and a creature are not painted: a prop's picture shows it from above and with depth,
   and a hoop came out broken where a painting from its one picture ended; a creature was not
   tried. A mesh made with its own colours is not painted either. The picture's light and shadow

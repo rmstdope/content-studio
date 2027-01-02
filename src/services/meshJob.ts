@@ -27,6 +27,7 @@ export type MeshFile =
   | 'coloured'
   | 'solid'
   | 'clean'
+  | 'paint'
   | 'meshViews'
   | 'views'
   | 'rigged'
@@ -49,7 +50,8 @@ export const STEP_FILES: Record<MeshStep, MeshFiles> = {
   mesh: { mesh: 'work/mesh.glb' },
   colour: { coloured: 'work/coloured.glb' },
   solid: { solid: 'work/solid.ply' },
-  clean: { clean: 'work/clean.glb' },
+  // `paint` is the painter's report of what it did not paint, which only a painted mesh has.
+  clean: { clean: 'work/clean.glb', paint: 'work/paint.json' },
   // The number of a sheet goes up when it is drawn another way; `OLD_SHEETS` are drawn again.
   views: { meshViews: 'work/sheet_mesh_2.png', views: 'work/sheet_clean_2.png' },
   rig: { rigged: 'work/rigged.glb' },

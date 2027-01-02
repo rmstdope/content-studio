@@ -9166,6 +9166,11 @@ button.cue-chip[aria-expanded='true'] {
   font-weight: 400;
 }
 
+/* A long mark wraps whole under the take's name, never inside its pill (as-je59). */
+.mesh-cap-title .chip {
+  display: inline-block;
+}
+
 .mesh-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -9311,6 +9316,17 @@ button.cue-chip[aria-expanded='true'] {
   color: inherit;
   cursor: pointer;
   font-size: 12px;
+}
+
+/* On one line in the narrow card (as-je59). */
+.mesh-thumb .chip-warn {
+  font-size: 11px;
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+
+.mesh-unpainted {
+  color: var(--warn);
 }
 
 .mesh-thumb-chosen {

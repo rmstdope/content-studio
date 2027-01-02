@@ -11,6 +11,7 @@ import {
   type MeshTakeStage,
   type MeshTakeView,
   meshHeight,
+  type Unpainted,
 } from '../core/meshTakes'
 import type { MeshEntry } from '../core/meshes'
 import {
@@ -291,6 +292,35 @@ export function takeFacts({ from, made }: MeshTakeView, gameHeight: number): str
     made.colour === 'own' && 'Its own colours',
   ].filter(Boolean)
   return said.length ? said.join(' · ') : null
+}
+
+const SIDE_NAMES = { left: 'left side', right: 'right side', back: 'back' } as const
+
+/** "left side", "left side and back" or "left side, right side and back". */
+const sideNames = (sides: readonly (keyof typeof SIDE_NAMES)[]) => {
+  const names = sides.map((side) => SIDE_NAMES[side])
+  const last = names.pop()!
+  return names.length ? `${names.join(', ')} and ${last}` : last
+}
+
+/** Beside a mesh take's name, and in full screen: what its picture was not painted on. */
+export function unpaintedMark(unpainted: Unpainted): string {
+  if (unpainted === 'all') return 'Not painted'
+  if (unpainted.length === 3) return 'Only the front painted'
+  return `${sideNames(unpainted).replace(/^./, (c) => c.toUpperCase())} not painted`
+}
+
+/** Under a mesh take in the row, short enough for the card. */
+export const unpaintedRowMark = (unpainted: Unpainted): string =>
+  unpainted === 'all' ? 'Not painted' : 'Partly painted'
+
+/** Under a mesh take's views: why its picture was not painted on it. */
+export function unpaintedSentence(unpainted: Unpainted): string {
+  if (unpainted === 'all') {
+    return 'The picture does not fit this mesh well enough to be painted on it, so it has only the picture’s colours. Make another take, or choose another picture.'
+  }
+  const those = unpainted.length === 1 ? 'that side has' : 'those sides have'
+  return `What was drawn for its ${sideNames(unpainted)} does not fit this mesh, so ${those} only the picture’s colours.`
 }
 
 /** The estimate under Make for new shapes; `more` when there are takes already. */
