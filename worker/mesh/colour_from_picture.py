@@ -344,6 +344,11 @@ def far_paler(old, new):
     meets its picture to the pixel: a dark band of the texture may lie beside the one the picture
     draws, on something light. The mesh model's colours are wrong, but what it paints dark the
     picture does not show among its lightest, so such a point is not the place it is taken for.
+
+    A light texel on a dark pixel is kept: leaving it out too pushed light texels lighter, which
+    put white rings round a table's feet. The known limit: a part the mesh model painted among its
+    darkest where the picture is among its lightest is left out even where the two do meet, and
+    takes its colour from like-coloured places.
     """
     from scipy import stats
 
@@ -522,7 +527,7 @@ def colour(mesh: str, picture: str, target: str) -> None:
     # Each texel's colour in the picture: that of the points on it, and how squarely they are seen.
     texel = points.row * width + points.column
     looked = np.flatnonzero(shown.seen)
-    old_brightness = brightness_of(texture)[points.row[looked], points.column[looked]]
+    old_brightness = brightness_of(texture[points.row[looked], points.column[looked]])
     counted = shown.weight.copy()
     counted[looked[far_paler(old_brightness, shown.colour[looked] @ np.array(WEIGHTS))]] = 0
     weight = np.bincount(texel, counted, width * height)

@@ -369,6 +369,16 @@ class Colouring(unittest.TestCase):
 
 
 @unittest.skipIf(np is None, "needs numpy, scipy, pillow and pygltflib")
+class FarPaler(unittest.TestCase):
+    def test_only_a_dark_texel_on_a_far_lighter_pixel_is_marked_not_the_other_way_round(self) -> None:
+        # Ten points in the order of their texels, the first and last of which swap pixels.
+        old = np.arange(10.0)
+        new = old.copy()
+        new[0], new[9] = 9, 0
+        self.assertEqual(np.flatnonzero(colour_from_picture.far_paler(old, new)).tolist(), [0])
+
+
+@unittest.skipIf(np is None, "needs numpy, scipy, pillow and pygltflib")
 class Table(unittest.TestCase):
     def setUp(self) -> None:
         # Sixty shown texels of one old colour, and the picture's colours for them: most of one
