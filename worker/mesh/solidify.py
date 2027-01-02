@@ -109,14 +109,15 @@ def shut_in(grid: np.ndarray) -> np.ndarray:
     return walls >= SHUT_IN
 
 
-def has_thin_walls(hollow: np.ndarray, filled: np.ndarray) -> bool:
+def has_thin_walls(hollow: np.ndarray, not_air: np.ndarray) -> bool:
     """Whether open air lies close around the hollow, behind walls that are thus thin.
 
-    What the closing that fills the hollow fills is not counted as air, so neither the hollow
-    itself nor its mouth counts for much.
+    `not_air` is what the closing that fills the hollow fills, so that neither the hollow itself
+    nor its mouth counts for much, and what is shut in: the middle of a well that no closing
+    fills is no open air.
     """
     around = ndimage.binary_dilation(hollow, iterations=BEYOND_WALL) & ~hollow
-    return bool((around & ~filled).sum() >= around.sum() * THIN_WALLED)
+    return bool((around & ~not_air).sum() >= around.sum() * THIN_WALLED)
 
 
 def with_hollows(solids: list[np.ndarray], closing: int, inside: np.ndarray) -> np.ndarray:
@@ -141,7 +142,7 @@ def with_hollows(solids: list[np.ndarray], closing: int, inside: np.ndarray) -> 
             for w in range(closing + 1, len(solids))
             if w == len(solids) - 1 or solids[w][box][hollow].mean() >= HOLLOW_FILLED
         )
-        if not has_thin_walls(hollow, solids[width][box]):
+        if not has_thin_walls(hollow, solids[width][box] | inside[box]):
             continue
         # Towards its mouth the hollow is not shut in: take that in too, as far as that closing
         # reaches.

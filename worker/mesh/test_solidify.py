@@ -297,6 +297,22 @@ class Filled(unittest.TestCase):
                 self.assertEqual(closing, 1)
                 self.assertTrue(solid[61:76, 35 : 35 + bore, 31 : 31 + bore].all())
 
+    def test_a_deep_well_too_wide_for_any_closing_stays_open(self) -> None:
+        """Its middle is never filled, and must not pass for open air behind the ring around it."""
+        grid = np.zeros((96, 96, 96), dtype=bool)
+        shell(grid, (12, 20, 20), (68, 68, 68))
+        x, y, z = np.indices(grid.shape)
+        from_axis = np.hypot(y - 44, z - 44)
+        bore = (x >= 22) & (x < 68)
+        grid[bore & (from_axis <= 10)] = True
+        grid[(x >= 23) & (x < 68) & (from_axis <= 9)] = False
+
+        solid, closing = solidify.filled(grid)
+
+        plain = solidify.stood_on_the_ground(solidify.closed(grid, closing), solidify.PADDING)
+        inside = (x >= 23) & (x < 67) & (from_axis <= 9)
+        self.assertTrue(np.array_equal(solid[inside], plain[inside]))
+
     def test_a_short_wide_sleeve_is_filled_to_its_middle(self) -> None:
         for bore in (13, 14):
             with self.subTest(bore=bore):
