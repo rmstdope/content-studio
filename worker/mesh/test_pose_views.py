@@ -166,5 +166,76 @@ class LegTest(unittest.TestCase):
             self.assertLess(shin[2], -0.8, side)
 
 
+class Legs:
+    """Stands in for a rigged skeleton's hips and legs, for strike: where each bone's head is. A
+    turn or a move of a bone carries the bones that hang from it."""
+
+    PARENTS = {"Hips": None}
+    AT = {"Hips": (0.0, 0.0, 0.95)}
+    for side, sign in SIDES.items():
+        for name, parent, y, z in (("UpperLeg", "Hips", 0.0, 0.9), ("LowerLeg", "UpperLeg", 0.0, 0.5),
+                                   ("Foot", "LowerLeg", 0.0, 0.1), ("Toes", "Foot", -0.15, 0.02)):
+            PARENTS[side + name] = parent if parent == "Hips" else side + parent
+            AT[side + name] = (0.1 * sign, y, z)
+
+    def __init__(self):
+        self.at = dict(self.AT)
+        self.pose = types.SimpleNamespace(bones=[types.SimpleNamespace() for _ in self.AT])
+
+    def hangs_from(self, bone, other):
+        while bone is not None and bone != other:
+            bone = self.PARENTS[bone]
+        return bone == other
+
+    def turn(self, _skeleton, bone, change):
+        kind, value = change
+        pivot = self.at[bone]
+        for name, at in self.at.items():
+            if not self.hangs_from(name, bone):
+                continue
+            if kind == "move":
+                self.at[name] = tuple(a + v for a, v in zip(at, value))
+            else:
+                _x, y, z = turned_about_x(tuple(a - p for a, p in zip(at, pivot)), value)
+                self.at[name] = (at[0], pivot[1] + y, pivot[2] + z)
+
+
+class CrouchTest(unittest.TestCase):
+    """Bent legs reach less far down, so a crouch is the hips coming down and not the feet up."""
+
+    def struck(self, name, legs=None):
+        poses = load()
+        legs = legs or Legs()
+        poses.bpy = types.SimpleNamespace(
+            context=types.SimpleNamespace(view_layer=types.SimpleNamespace(update=lambda: None)))
+        poses.Vector = tuple
+        poses.Matrix = types.SimpleNamespace(
+            Identity=lambda _size: None,
+            Rotation=lambda angle, _size, _axis: ("turn", math.degrees(angle)),
+            Translation=lambda way: ("move", way))
+        poses.turn = legs.turn
+        poses.ankle_heights = lambda _skeleton: [legs.at[side + "Foot"][2] for side in SIDES]
+        poses.strike(legs, name, dict(poses.POSES)[name], standing(15.0))
+        return legs.at
+
+    def test_a_crouch_lowers_the_hips_and_leaves_the_feet_flat_on_the_ground(self):
+        at = self.struck("crouch")
+        self.assertLess(at["Hips"][2], Legs.AT["Hips"][2] - 0.2)
+        for side in SIDES:
+            for part in ("Foot", "Toes"):
+                self.assertAlmostEqual(at[side + part][2], Legs.AT[side + part][2], msg=side + part)
+
+    def test_legs_that_differ_put_neither_foot_through_the_ground(self):
+        legs = Legs()
+        legs.at["RightLowerLeg"] = (-0.1, 0.0, 0.45)
+        at = self.struck("crouch", legs)
+        above = [at[side + "Foot"][2] - Legs.AT[side + "Foot"][2] for side in SIDES]
+        self.assertAlmostEqual(min(above), 0.0)
+        self.assertGreater(max(above), 0.01)
+
+    def test_the_hips_of_a_pose_that_is_no_crouch_stay(self):
+        self.assertEqual(self.struck("step")["Hips"], Legs.AT["Hips"])
+
+
 if __name__ == "__main__":
     unittest.main()

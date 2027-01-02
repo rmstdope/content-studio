@@ -3252,7 +3252,8 @@ the front above the back, cut up in the browser.
 - Meshes come with their arms at any angle, hanging to straight out, so the arm poses aim each arm
   bone at a direction rather than turning it by a fixed angle: raised out to the side and up, level
   to the front, the elbows bent toward the front, and down to 20 degrees from hanging. Arms that
-  already hang closer than that are left as modelled, so they do not enter the body. The sheet's
+  already hang closer than that are left as modelled, so they do not enter the body. The crouch
+  lowers the hips by what the bent legs lifted the feet, and lays the feet flat. The sheet's
   file name carries a number that goes up when the poses are struck another way: an older sheet is
   not shown, and the take has no poses until they are made again.
 - The skeleton and the sheet are kept in the mesh take's folder, so choosing the take again shows
