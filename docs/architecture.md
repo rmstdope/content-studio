@@ -3336,7 +3336,13 @@ a take chosen in the one before.
   from the body, hands empty: without the face named, the model draws a blank-headed mannequin
   once the arms are held out). The concept is made
   with FLUX.2 klein through mflux (§12 decision 8), and the cut-out makes the white transparent with
-  no model. The cut-out is what the mesh is made from: the mesh model's own background remover is
+  no model. White clothing runs into the white backdrop with no more than a faint step between
+  them, so the cut-out grows the background from the whitest points at the edge and the subject
+  from everything that is not near-white, and lets them meet where the brightness steps (a step
+  counting for more the nearer it is to white). The subject keeps what it reached only where that
+  ends in a sharp step, so a soft shadow's rim does not count, and by the soles the shadow is
+  background as it is. White with no outline at all against the backdrop is still lost. The
+  cut-out is what the mesh is made from: the mesh model's own background remover is
   licensed for non-commercial use only and is never loaded.
 - **Mesh.** TRELLIS.2 through its Mac port shapes the mesh, reading the picture through DINOv3
   (gated, under its own licence, which the lock records and Setup checks, as-hbbz.4); colour carries
