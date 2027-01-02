@@ -3217,7 +3217,9 @@ The cut-out then runs as for any picture take.
 **How a mesh is made** (as-hbbz.9; `core/meshSettings.ts`; screens `docs/ui/as-hbbz.9-*.html`).
 Four settings: height, detail (`low`, `normal`, `high`: the kind's triangles halved, as they are, or
 doubled; a prop starts at `low`, 1,500 triangles, a humanoid or creature at `normal`, 6,000), colour (`picture`, or `own`: the mesh model's colours, cleaned from `mesh.glb` in place of
-`coloured.glb`; the colour step still runs, so a mismatch is still refused) and facing.
+`coloured.glb`; the colour step still runs, so a mismatch is still refused) and facing. The line
+under Colour says what the picked one does for the mesh's kind, as only a humanoid has the
+picture painted on (as-jdhs).
 
 - Height, detail and colour are for new shapes. `POST :id/settings` takes all three and saves what
   is not as usual for the mesh's kind in `edits.json`, beside the words (so a prop's `normal` is

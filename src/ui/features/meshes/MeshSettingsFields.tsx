@@ -9,7 +9,7 @@ import {
 } from '../../../core/meshSettings'
 import {
   COLOUR_LABEL,
-  COLOUR_LINE,
+  colourLine,
   DETAIL_LABEL,
   detailLine,
   FACING_LABEL,
@@ -172,16 +172,19 @@ export function DetailSetting({
 
 /** Whose colours the mesh has. */
 export function ColourSetting({
+  kind,
   value,
   tag,
   onChange,
 }: {
+  /** The mesh's kind, which says what the picture is used for. */
+  kind: MeshEntry['kind']
   value: MeshColour
   tag?: React.ReactNode
   onChange: (value: MeshColour) => void
 }) {
   return (
-    <Setting name="colour" label="Colour" tag={tag} line={COLOUR_LINE[value]}>
+    <Setting name="colour" label="Colour" tag={tag} line={colourLine(kind, value)}>
       <Choices
         label="Colour"
         options={MESH_COLOURS}

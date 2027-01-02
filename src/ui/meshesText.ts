@@ -255,10 +255,18 @@ export const COLOUR_LABEL: Record<MeshColour, string> = {
   own: 'Its own',
 }
 
-/** What each colouring means. */
-export const COLOUR_LINE: Record<MeshColour, string> = {
-  picture: 'Matched to the picture it is made from.',
-  own: 'Left as the mesh was first painted, often darker.',
+/**
+ * The line under Colour: what the one picked does for a mesh of a kind. A humanoid has the picture
+ * painted on; a prop and a creature are only given its colours.
+ */
+export function colourLine(kind: MeshEntry['kind'], colour: MeshColour): string {
+  if (colour === 'picture') {
+    return kind === 'humanoid'
+      ? 'The picture is painted on its front. Its sides and back are drawn to match and painted on too, which takes a little longer. What does not fit the mesh is left off.'
+      : 'Given the picture’s colours. Fine detail in the picture, such as a seam or lettering, is not painted on.'
+  }
+  const own = 'Left as the mesh was first coloured, often darker.'
+  return kind === 'humanoid' ? `${own} Nothing is drawn or painted on.` : own
 }
 
 /** Where a front points, as each arrow is named. */
