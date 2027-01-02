@@ -1085,7 +1085,7 @@ export function StageTab({
               picture={chosenPicture?.n ?? null}
               why={blocked}
               busy={busy}
-              seconds={view.secondsPerAdjust}
+              seconds={view.secondsPerAdjust[adjust.colour]}
               onChange={setAdjust}
               onCancel={closeAdjust}
               onMake={(height) => {
