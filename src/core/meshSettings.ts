@@ -2,6 +2,8 @@ import type { MeshEntry } from './meshes'
 
 /** How finely a mesh is shaped. */
 export const MESH_DETAILS = ['low', 'normal', 'high'] as const
+/** The sides of a mesh's colour texture, in pixels. */
+export const MESH_TEXTURES = [512, 1024] as const
 /** A mesh's colours: matched to the picture, or as the mesh model painted it. */
 export const MESH_COLOURS = ['picture', 'own'] as const
 /** Which way a mesh's front points, seen from above with the viewer below it. */
@@ -9,6 +11,8 @@ export const MESH_FACINGS = ['towards', 'left', 'away', 'right'] as const
 
 /** How finely a mesh is shaped. */
 export type MeshDetail = (typeof MESH_DETAILS)[number]
+/** The side of a mesh's colour texture, in pixels. */
+export type MeshTexture = (typeof MESH_TEXTURES)[number]
 /** A mesh's colours. */
 export type MeshColour = (typeof MESH_COLOURS)[number]
 /** Which way a mesh's front points. */
@@ -26,8 +30,12 @@ export const FACING_TURN: Record<MeshFacing, 0 | 90 | 180 | 270> = {
 export interface MeshSettings {
   height: number | null
   detail: MeshDetail
+  texture: MeshTexture
   colour: MeshColour
 }
+
+/** Whether a mesh of a kind has the choice of texture size: only a humanoid has a painted face. */
+export const hasTexture = (kind: MeshEntry['kind']): boolean => kind === 'humanoid'
 
 /** The level of detail a mesh of a kind starts at: the game's props are the lighter ones. */
 export const startDetail = (kind: MeshEntry['kind']): MeshDetail =>
@@ -49,18 +57,22 @@ export const meshTriangles = (kind: MeshEntry['kind'], detail: MeshDetail): numb
 export const usualSettings = (kind: MeshEntry['kind']): MeshSettings => ({
   height: null,
   detail: startDetail(kind),
+  texture: 512,
   colour: 'picture',
 })
 
 /** The settings from what is kept of a mesh, which is only what is not as usual for its kind. */
 export function meshSettings(
-  kept: { height?: number; detail?: MeshDetail; colour?: MeshColour } | undefined,
+  kept:
+    | { height?: number; detail?: MeshDetail; texture?: MeshTexture; colour?: MeshColour }
+    | undefined,
   kind: MeshEntry['kind'],
 ): MeshSettings {
   const usual = usualSettings(kind)
   return {
     height: kept?.height ?? usual.height,
     detail: kept?.detail ?? usual.detail,
+    texture: (hasTexture(kind) ? kept?.texture : undefined) ?? usual.texture,
     colour: kept?.colour ?? usual.colour,
   }
 }

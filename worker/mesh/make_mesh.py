@@ -14,7 +14,7 @@ extra step uncoloured-views renders the views of a refused mesh.
 Usage: python3 worker/mesh/make_mesh.py --id <name> --text "<what to draw>" --seed <n>
            --kind prop|humanoid|creature --height <metres> --folder <folder>
            [--mesh-seed <n>] [--detail low|normal|high] [--colour picture|own]
-           [--triangles <count>] [--turn <degrees>] [--from <step> | --only <step>]
+           [--texture 512|1024] [--triangles <count>] [--turn <degrees>] [--from <step> | --only <step>]
 
 The TRELLIS.2 Mac port is looked for in $TRELLIS_MAC, then beside this repository as trellis-mac.
 The steps and what each needs are in README.md beside this file.
@@ -64,8 +64,8 @@ SIDES_WORDS = (
     "clothes and the same colours in every view. The whole body from head to feet, alone on a "
     "plain white background, no cast shadow."
 )
-# The side of a finished mesh's colour texture, in pixels.
-CLEAN_TEXTURE = 512
+# The sides a finished mesh's colour texture can have, in pixels; the first is the usual one.
+TEXTURES = (512, 1024)
 PICTURE = {"width": 1024, "height": 1024, "steps": 4}
 MESH = {"pipeline": "512", "texture": 1024}
 # Without --no-project uv would install whatever Python project the current folder belongs to.
@@ -118,6 +118,7 @@ class Job:
     triangles: int = 0
     detail: str = "normal"
     colour: str = "picture"
+    texture: int = TEXTURES[0]
     turn: float = 0.0
     # Below zero means: the same seed as the picture.
     mesh_seed: int = -1
@@ -130,6 +131,9 @@ class Job:
             sys.exit("Unknown kind %s. Use one of %s." % (self.kind, ", ".join(KINDS)))
         if self.detail not in DETAIL:
             sys.exit("Unknown detail %s. Use one of %s." % (self.detail, ", ".join(DETAIL)))
+        if self.texture not in TEXTURES:
+            sizes = ", ".join(str(side) for side in TEXTURES)
+            sys.exit("Unknown texture size %s. Use one of %s." % (self.texture, sizes))
         if self.colour not in COLOURS:
             sys.exit("Unknown colour %s. Use one of %s." % (self.colour, ", ".join(COLOURS)))
         # The programs are given whole paths: the mesh model's runs from its own folder.
@@ -171,8 +175,6 @@ class Job:
         told.pop("folder")
         told["triangles"] = self.triangle_count()
         told["mesh_seed"] = self.seed_of_the_mesh()
-        # Not asked for, but it decides the files: a mesh made at another size is cleaned again.
-        told["texture"] = CLEAN_TEXTURE
         return told
 
 
@@ -261,7 +263,7 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
                 + [at(raw if job.colour == "own" else coloured), at(solid)]
                 + [at("clean.glb")]
                 + ["--height", str(job.height), "--triangles", str(job.triangle_count())]
-                + ["--turn", str(job.turn), "--texture", str(CLEAN_TEXTURE)]
+                + ["--turn", str(job.turn), "--texture", str(job.texture)]
             ]
             + painted,
             made("clean.glb"),
@@ -581,6 +583,7 @@ def main() -> None:
     parser.add_argument("--triangles", type=int, default=0)
     parser.add_argument("--detail", default="normal")
     parser.add_argument("--colour", default="picture")
+    parser.add_argument("--texture", type=int, default=TEXTURES[0])
     parser.add_argument("--turn", type=float, default=0.0)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--from", dest="start", default="")

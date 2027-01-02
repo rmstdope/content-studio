@@ -3,7 +3,7 @@ import { parseHeight, type MeshSettings } from '../../../core/meshSettings'
 import { useMeshAction } from '../../api'
 
 /** What is set on the page and not saved yet. */
-type Draft = Partial<Pick<MeshSettings, 'detail' | 'colour'>> & { height?: string }
+type Draft = Partial<Pick<MeshSettings, 'detail' | 'texture' | 'colour'>> & { height?: string }
 
 /**
  * The settings of Make a mesh as they stand on the page: the saved ones with what is typed or
@@ -26,12 +26,14 @@ export function useSettingsDraft(id: string, saved: MeshSettings, gameHeight: nu
     return {
       height: typed === null ? base().height : typed === gameHeight ? null : typed,
       detail: of.detail ?? base().detail,
+      texture: of.texture ?? base().texture,
       colour: of.colour ?? base().colour,
     }
   }
   const text = draft.height ?? String(saved.height ?? gameHeight)
   const height = parseHeight(text)
   const detail = draft.detail ?? saved.detail
+  const texture = draft.texture ?? saved.texture
   const colour = draft.colour ?? saved.colour
 
   /**
@@ -44,6 +46,7 @@ export function useSettingsDraft(id: string, saved: MeshSettings, gameHeight: nu
       ...(now.height !== undefined &&
         (now.height !== of.height || parseHeight(now.height) === null) && { height: now.height }),
       ...(now.detail !== of.detail && { detail: now.detail }),
+      ...(now.texture !== of.texture && { texture: now.texture }),
       ...(now.colour !== of.colour && { colour: now.colour }),
     }))
   }
@@ -100,12 +103,13 @@ export function useSettingsDraft(id: string, saved: MeshSettings, gameHeight: nu
     /** The height in the field; null when it is not one. */
     height,
     detail,
+    texture,
     colour,
     refusal,
     action,
     save,
     type: (typed: string) => void change({ height: typed }),
-    pick: (by: Pick<Draft, 'detail' | 'colour'>) => void save(change(by)),
+    pick: (by: Pick<Draft, 'detail' | 'texture' | 'colour'>) => void save(change(by)),
     useGames: () => void save(change({ height: String(gameHeight) })),
   }
 }

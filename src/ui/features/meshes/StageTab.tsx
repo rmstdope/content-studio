@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { startDetail } from '../../../core/meshSettings'
+import { hasTexture, startDetail } from '../../../core/meshSettings'
 import {
   TAKE_COUNTS,
   meshHeight,
@@ -52,7 +52,7 @@ import {
 } from './ChangePicture'
 import { LikePanel, type LikeChoice } from './LikePanel'
 import { AdjustPanel, adjustmentOf, type Adjustment } from './AdjustPanel'
-import { ColourSetting, DetailSetting, HeightSetting } from './MeshSettingsFields'
+import { ColourSetting, DetailSetting, HeightSetting, TextureSetting } from './MeshSettingsFields'
 import { useSettingsDraft } from './useSettingsDraft'
 import { GameWordsChanged, MeshWordsBox, useWordsDraft } from './MeshWordsBox'
 
@@ -64,7 +64,7 @@ type Item = { n: number; take?: MeshTakeView; failed?: FailedMeshTake }
 /** Where focus goes once what it goes to is drawn. */
 type FocusOn =
   | { on: 'take' | 'like' | 'change' | 'adjust'; n: number }
-  | { on: 'heading' | 'unchoose' | 'box' | 'band' | 'height' | 'detail' | 'colour' }
+  | { on: 'heading' | 'unchoose' | 'box' | 'band' | 'height' | 'detail' | 'texture' | 'colour' }
 
 /** The big picture: the take being changed, the one looked at, and what is asked of it. */
 interface Changing {
@@ -226,6 +226,7 @@ export function StageTab({
             band: '[data-band]',
             height: '#mesh-height',
             detail: '[data-setting="detail"] [aria-checked="true"]',
+            texture: '[data-setting="texture"] [aria-checked="true"]',
             colour: '[data-setting="colour"] [aria-checked="true"]',
           }[focus.on]
     const element = root.current?.querySelector<HTMLElement>(at)
@@ -959,7 +960,11 @@ export function StageTab({
         : settings.height === null
           ? 'Give a height above 0.'
           : null)
-  const changedHere = (on: 'height' | 'detail' | 'colour', back: string, act: () => void) => (
+  const changedHere = (
+    on: 'height' | 'detail' | 'texture' | 'colour',
+    back: string,
+    act: () => void,
+  ) => (
     <span className="mesh-was">
       changed here ·{' '}
       <button
@@ -1110,8 +1115,8 @@ export function StageTab({
               onChange={setAdjust}
               onCancel={closeAdjust}
               onMake={(height) => {
-                const { take, detail, colour, facing } = adjust
-                const asked = { take, height, detail, colour, facing }
+                const { take, detail, texture, colour, facing } = adjust
+                const asked = { take, height, detail, texture, colour, facing }
                 ask({ do: 'make', stage: 'mesh', count: 1, adjust: asked }, () => {
                   setAdjust(null)
                   setFocus({ on: 'band' })
@@ -1172,6 +1177,16 @@ export function StageTab({
                     }
                     onChange={(detail) => settings.pick({ detail })}
                   />
+                  {hasTexture(view.kind) && (
+                    <TextureSetting
+                      value={settings.texture}
+                      tag={
+                        settings.texture !== 512 &&
+                        changedHere('texture', 'use 512', () => settings.pick({ texture: 512 }))
+                      }
+                      onChange={(texture) => settings.pick({ texture })}
+                    />
+                  )}
                   <ColourSetting
                     kind={view.kind}
                     value={settings.colour}

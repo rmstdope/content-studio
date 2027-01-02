@@ -94,6 +94,8 @@ const MeshModelSchema = z.object({
   gameHeight: z.number().positive().optional(),
   /** How finely it was shaped, when not at normal; absent: normal, whatever the kind. */
   detail: z.enum(['low', 'high']).optional(),
+  /** Its colour texture is 1024 pixels a side; absent: 512. */
+  texture: z.literal(1024).optional(),
   /** It has the mesh model's own colours, not the picture's. */
   colour: z.literal('own').optional(),
   /** The degrees it was turned from how it was generated. */

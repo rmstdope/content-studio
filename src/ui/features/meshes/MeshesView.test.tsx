@@ -129,7 +129,7 @@ const page = (extra: Partial<MeshPageView> = {}): MeshPageView => ({
   kind: 'prop',
   height: 0.6,
   words: { text: 'An oak chest', game: 'An oak chest', mine: false },
-  settings: { height: null, detail: 'low', colour: 'picture' },
+  settings: { height: null, detail: 'low', texture: 512, colour: 'picture' },
   secondsPerAdjust: { picture: 40, own: 40 },
   picture: stage(),
   mesh: stage([], { secondsPerTake: 240 }),
@@ -1220,6 +1220,7 @@ const madeAs = {
   kind: 'prop',
   height: 0.6,
   detail: 'low',
+  texture: 512,
   colour: 'picture',
   picture: 3,
   here: true,
@@ -1320,7 +1321,7 @@ describe('Make a mesh settings', () => {
     await typeHeight(view, '0,8')
     expect(view.posts.at(-1)).toEqual({
       url: '/api/meshes/oak-chest/settings',
-      body: { height: 0.8, detail: 'low', colour: 'picture' },
+      body: { height: 0.8, detail: 'low', texture: 512, colour: 'picture' },
     })
     expect(view.text()).toContain('The game says 0.6 m.')
     expect(view.text()).toContain('changed here · use the game’s')
@@ -1363,7 +1364,7 @@ describe('Make a mesh settings', () => {
       const start = kind === 'prop' ? 'Low' : 'Normal'
       const detail = kind === 'prop' ? 'low' : 'normal'
       const view = saving(
-        page({ chosen, kind, settings: { height: null, detail, colour: 'picture' } }),
+        page({ chosen, kind, settings: { height: null, detail, texture: 512, colour: 'picture' } }),
       )
       await view.settle()
       for (const level of ['Low', 'Normal', 'High'] as const) {
@@ -1390,11 +1391,18 @@ describe('Make a mesh settings', () => {
   }
 
   it('takes the game’s height typed for going back', async () => {
-    const view = shown(page({ chosen, settings: { height: 0.8, detail: 'low', colour: 'own' } }))
+    const view = shown(
+      page({ chosen, settings: { height: 0.8, detail: 'low', texture: 512, colour: 'own' } }),
+    )
     await view.settle()
     expect(heightBox().value).toBe('0.8')
     await typeHeight(view, '0.6')
-    expect(view.posts.at(-1)!.body).toEqual({ height: null, detail: 'low', colour: 'own' })
+    expect(view.posts.at(-1)!.body).toEqual({
+      height: null,
+      detail: 'low',
+      texture: 512,
+      colour: 'own',
+    })
   })
 
   it('keeps Make off for a height that cannot be, and never saves it', async () => {
@@ -1437,6 +1445,112 @@ describe('Make a mesh settings', () => {
       select.dispatchEvent(new window.Event('change', { bubbles: true }))
     })
     expect(view.text()).toContain('about 8 min for 2, with new shapes')
+  })
+})
+
+describe('a humanoid’s texture size', () => {
+  const chosen = { ok: true, picture: { n: 3, here: true }, mesh: null } as const
+  const humanoid = (texture: 512 | 1024 = 512) =>
+    saving(
+      page({
+        chosen,
+        kind: 'humanoid',
+        settings: { height: null, detail: 'normal', texture, colour: 'picture' },
+      }),
+    )
+  const line = () => document.querySelector('[data-setting="texture"]')?.textContent
+
+  it('opens at 512, between Detail and Colour, with nothing beside its name', async () => {
+    const view = humanoid()
+    await view.settle()
+    expect(
+      [...view.container.querySelectorAll('[data-setting]')].map((e) =>
+        e.getAttribute('data-setting'),
+      ),
+    ).toEqual(['height', 'detail', 'texture', 'colour'])
+    expect(radio('512').getAttribute('aria-checked')).toBe('true')
+    expect(line()).toBe('Texture5121024512 pixels a side. Made for a figure seen from afar.')
+  })
+
+  it('says what 1024 costs, is saved, and goes back by the link, with focus on 512', async () => {
+    const view = humanoid()
+    await view.settle()
+    await press(view, radio('1024'))
+    expect(line()).toContain(
+      '1024 pixels a side. Sharper close up, and four times the memory in the game.',
+    )
+    expect(line()).toContain('changed here · use 512')
+    expect(view.posts.at(-1)!.body).toMatchObject({ texture: 1024 })
+    await view.press('use 512')
+    expect(view.posts.at(-1)!.body).toMatchObject({ texture: 512 })
+    expect(document.activeElement).toBe(radio('512'))
+  })
+
+  it('is one stop the arrow keys move between', async () => {
+    const view = humanoid()
+    await view.settle()
+    expect([radio('512').tabIndex, radio('1024').tabIndex]).toEqual([0, -1])
+    act(() => radio('512').focus())
+    act(() =>
+      radio('512').dispatchEvent(
+        new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      ),
+    )
+    await view.settle()
+    expect(document.activeElement).toBe(radio('1024'))
+    expect(radio('1024').getAttribute('aria-checked')).toBe('true')
+  })
+
+  for (const kind of ['prop', 'creature'] as const) {
+    it(`is not there for a ${kind}, to make or to adjust`, async () => {
+      const made = { ...madeAs, kind }
+      const view = shown(
+        adjustable({ kind, mesh: stage([], { takes: [{ n: 2, seen: true, made }] }) }),
+      )
+      await view.settle()
+      expect(view.text()).not.toContain('Texture')
+      await openAdjust(view, 2)
+      expect(view.text()).not.toContain('Texture')
+    })
+  }
+
+  it('is adjusted from the take’s own size, and is reason enough to make it', async () => {
+    const made = { ...madeAs, kind: 'humanoid' as const, detail: 'normal' as const }
+    const takes = [{ n: 2, seen: true, made }]
+    const view = shown(adjustable({ kind: 'humanoid', mesh: stage([], { takes }) }))
+    await view.settle()
+    await openAdjust(view, 2)
+    expect(radio('512').getAttribute('aria-checked')).toBe('true')
+    expect(line()).not.toContain('was')
+    expect(isOff(view.button('Make 1 take'))).toBe(true)
+    await press(view, radio('1024'))
+    expect(line()).toContain('was 512')
+    expect(isOff(view.button('Make 1 take'))).toBe(false)
+    await press(view, view.button('Make 1 take'))
+    expect(view.posts).toHaveLength(1)
+    expect(view.posts[0]!.body).toMatchObject({ adjust: { take: 2, texture: 1024 } })
+  })
+
+  it('says 1024 under its take, and nothing of 512 or in the row', async () => {
+    const made = { ...madeAs, kind: 'humanoid' as const, detail: 'high' as const }
+    const takes = [
+      { n: 1, seen: true, made },
+      {
+        n: 2,
+        seen: true,
+        from: { how: 'adjust' as const, take: 1 },
+        made: { ...made, texture: 1024 as const, colour: 'own' as const },
+      },
+    ]
+    const view = shown(adjustable({ kind: 'humanoid', mesh: stage([], { takes }) }))
+    await view.settle()
+    const facts = () =>
+      [...view.container.querySelectorAll('.mesh-facts')].map((e) => e.textContent).join('|')
+    act(() => view.container.querySelector<HTMLElement>('[data-take="2"]')!.click())
+    expect(facts()).toContain('High detail · 1024 texture · Its own colours')
+    expect(view.container.querySelector('[data-take="2"]')!.textContent).not.toContain('1024')
+    act(() => view.container.querySelector<HTMLElement>('[data-take="1"]')!.click())
+    expect(facts()).not.toContain('texture')
   })
 })
 
@@ -1513,6 +1627,7 @@ describe('adjusting a take', () => {
             take: 2,
             height: 0.8,
             detail: 'low',
+            texture: 512,
             colour: 'picture',
             facing: 'left',
           },
@@ -1632,7 +1747,14 @@ describe('adjusting a take', () => {
               n: 2,
               seen: true,
               from: { how: 'adjust', take: 1 },
-              made: { ...madeAs, height: 0.8, detail: 'high', colour: 'own', turned: true },
+              made: {
+                ...madeAs,
+                height: 0.8,
+                detail: 'high',
+                texture: 512,
+                colour: 'own',
+                turned: true,
+              },
             },
           ],
         }),
@@ -2149,6 +2271,7 @@ describe('a humanoid that faces the wrong way', () => {
           kind: 'humanoid',
           height: 0.6,
           detail: 'normal',
+          texture: 512,
           colour: 'picture',
           turned: true,
           picture: 1,

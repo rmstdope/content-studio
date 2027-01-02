@@ -57,7 +57,7 @@ describe('applyWords', () => {
 })
 
 describe('applySettings', () => {
-  const usual = { height: null, detail: 'normal', colour: 'picture' } as const
+  const usual = { height: null, detail: 'normal', texture: 512, colour: 'picture' } as const
   const creature = { height: 0.6, kind: 'creature' } as const
 
   test('keeps only what is not as usual', () => {
@@ -67,6 +67,16 @@ describe('applySettings', () => {
     })
     expect(applySettings(undefined, usual, creature)).toBeUndefined()
     expect(applySettings({ colour: 'own' }, usual, creature)).toBeUndefined()
+  })
+
+  test('keeps 1024 for a humanoid only', () => {
+    const humanoid = { height: 1.8, kind: 'humanoid' } as const
+    const sharp = { ...usual, texture: 1024 } as const
+    expect(applySettings(undefined, sharp, humanoid)).toEqual({ texture: 1024 })
+    expect(applySettings({ texture: 1024 }, usual, humanoid)).toBeUndefined()
+    expect(applySettings(undefined, sharp, creature)).toBeUndefined()
+    expect(applyWords({ texture: 1024 }, 'A low chest', game)).toMatchObject({ texture: 1024 })
+    expect(MeshEditsSchema.safeParse({ guard: { texture: 512 } }).success).toBe(false)
   })
 
   test('keeps a prop’s Normal, and not its Low', () => {

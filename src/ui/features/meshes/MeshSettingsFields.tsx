@@ -3,9 +3,11 @@ import type { MeshEntry } from '../../../core/meshes'
 import {
   MESH_COLOURS,
   MESH_DETAILS,
+  MESH_TEXTURES,
   type MeshColour,
   type MeshDetail,
   type MeshFacing,
+  type MeshTexture,
 } from '../../../core/meshSettings'
 import {
   COLOUR_LABEL,
@@ -14,6 +16,8 @@ import {
   detailLine,
   FACING_LABEL,
   FACING_LINE,
+  TEXTURE_LABEL,
+  textureLine,
 } from '../../meshesText'
 
 /** One setting: its name, what is said beside it, its control and a line under it. */
@@ -99,7 +103,7 @@ export function HeightSetting({
 }
 
 /** A row of choices of which one is picked; the arrow keys move between them. */
-export function Choices<T extends string>({
+export function Choices<T extends string | number>({
   label,
   options,
   value,
@@ -164,6 +168,29 @@ export function DetailSetting({
         options={MESH_DETAILS}
         value={value}
         names={DETAIL_LABEL}
+        onChange={onChange}
+      />
+    </Setting>
+  )
+}
+
+/** The side of a humanoid's colour texture. */
+export function TextureSetting({
+  value,
+  tag,
+  onChange,
+}: {
+  value: MeshTexture
+  tag?: React.ReactNode
+  onChange: (value: MeshTexture) => void
+}) {
+  return (
+    <Setting name="texture" label="Texture" tag={tag} line={textureLine(value)}>
+      <Choices
+        label="Texture"
+        options={MESH_TEXTURES}
+        value={value}
+        names={TEXTURE_LABEL}
         onChange={onChange}
       />
     </Setting>

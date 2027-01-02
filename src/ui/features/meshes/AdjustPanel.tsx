@@ -4,17 +4,26 @@ import {
   type MeshColour,
   type MeshDetail,
   type MeshFacing,
+  hasTexture,
+  type MeshTexture,
 } from '../../../core/meshSettings'
 import { meshHeight, type MeshTakeMade } from '../../../core/meshTakes'
-import { COLOUR_LABEL, DETAIL_LABEL, adjustEstimate } from '../../meshesText'
+import { COLOUR_LABEL, DETAIL_LABEL, TEXTURE_LABEL, adjustEstimate } from '../../meshesText'
 import { off } from '../../off'
-import { ColourSetting, DetailSetting, FacingSetting, HeightSetting } from './MeshSettingsFields'
+import {
+  ColourSetting,
+  DetailSetting,
+  FacingSetting,
+  HeightSetting,
+  TextureSetting,
+} from './MeshSettingsFields'
 
 /** What Adjust is set to for one take; it opens on how that take was made. */
 export interface Adjustment {
   take: number
   height: string
   detail: MeshDetail
+  texture: MeshTexture
   colour: MeshColour
   facing: MeshFacing
 }
@@ -24,6 +33,7 @@ export const adjustmentOf = (take: number, made: MeshTakeMade): Adjustment => ({
   take,
   height: String(made.height),
   detail: made.detail,
+  texture: made.texture,
   colour: made.colour,
   facing: 'towards',
 })
@@ -62,11 +72,12 @@ export function AdjustPanel({
     box.current?.focus()
     box.current?.select()
   }, [adjustment.take])
-  const { detail, colour, facing } = adjustment
+  const { detail, texture, colour, facing } = adjustment
   const height = parseHeight(adjustment.height)
   const changed =
     height !== made.height ||
     detail !== made.detail ||
+    texture !== made.texture ||
     colour !== made.colour ||
     facing !== 'towards'
   const reason =
@@ -103,6 +114,13 @@ export function AdjustPanel({
         tag={detail !== made.detail && was(DETAIL_LABEL[made.detail])}
         onChange={(next) => onChange({ ...adjustment, detail: next })}
       />
+      {hasTexture(made.kind) && (
+        <TextureSetting
+          value={texture}
+          tag={texture !== made.texture && was(TEXTURE_LABEL[made.texture])}
+          onChange={(next) => onChange({ ...adjustment, texture: next })}
+        />
+      )}
       <ColourSetting
         kind={made.kind}
         value={colour}

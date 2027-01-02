@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { MeshEntry } from './meshes'
-import { MESH_DETAILS, startDetail, type MeshSettings } from './meshSettings'
+import { hasTexture, MESH_DETAILS, startDetail, type MeshSettings } from './meshSettings'
 
 /** What a person set for a mesh in place of the game's words and the usual settings. */
 const MeshEditSchema = z
@@ -12,6 +12,8 @@ const MeshEditSchema = z
     height: z.number().positive().optional(),
     /** The level picked, when it is not the one the mesh's kind starts at. */
     detail: z.enum(MESH_DETAILS).optional(),
+    /** A humanoid's texture size, when not the 512 it starts at. */
+    texture: z.literal(1024).optional(),
     colour: z.literal('own').optional(),
   })
   .refine((edit) => (edit.words === undefined) === (edit.gameWords === undefined), {
@@ -52,12 +54,13 @@ export function meshWords(edit: MeshEdit | undefined, game: string): MeshWords {
 /** The entry with these words and settings, in the file's order; none when it would hold nothing. */
 function entryOf(
   { words, gameWords }: Pick<MeshEdit, 'words' | 'gameWords'>,
-  { height, detail, colour }: Pick<MeshEdit, 'height' | 'detail' | 'colour'>,
+  { height, detail, texture, colour }: Pick<MeshEdit, 'height' | 'detail' | 'texture' | 'colour'>,
 ): MeshEdit | undefined {
   const entry: MeshEdit = {
     ...(words !== undefined && { words, gameWords }),
     ...(height !== undefined && { height }),
     ...(detail !== undefined && { detail }),
+    ...(texture !== undefined && { texture }),
     ...(colour !== undefined && { colour }),
   }
   return Object.keys(entry).length ? entry : undefined
@@ -88,12 +91,13 @@ export const keepWords = (edit: MeshEdit, game: string): MeshEdit =>
  */
 export function applySettings(
   edit: MeshEdit | undefined,
-  { height, detail, colour }: MeshSettings,
+  { height, detail, texture, colour }: MeshSettings,
   game: Pick<MeshEntry, 'height' | 'kind'>,
 ): MeshEdit | undefined {
   return entryOf(edit ?? {}, {
     ...(height !== null && height !== game.height && { height }),
     ...(detail !== startDetail(game.kind) && { detail }),
+    ...(texture === 1024 && hasTexture(game.kind) && { texture }),
     ...(colour !== 'picture' && { colour }),
   })
 }

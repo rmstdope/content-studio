@@ -27,7 +27,13 @@ import {
   type MeshTakeStage,
   type PictureTake,
 } from '../core/meshTakes'
-import { FACING_TURN, meshSettings, type MeshColour, type MeshSettings } from '../core/meshSettings'
+import {
+  FACING_TURN,
+  hasTexture,
+  meshSettings,
+  type MeshColour,
+  type MeshSettings,
+} from '../core/meshSettings'
 import { meshWords } from '../core/meshWords'
 import { goneWhy } from '../core/moreLike'
 import { resolveInRoot } from '../core/paths'
@@ -137,7 +143,10 @@ const stepFigures =
     figures[timeKeyOfStep(step as Exclude<MeshStep, 'rig' | 'poses'>, kind, colour)].seconds
 
 /** How a mesh take is to be made. */
-type Shape = Pick<MeshTake, 'kind' | 'height' | 'detail' | 'colour' | 'turn' | 'turned'> & {
+type Shape = Pick<
+  MeshTake,
+  'kind' | 'height' | 'detail' | 'texture' | 'colour' | 'turn' | 'turned'
+> & {
   /** The game's height it was asked for against. */
   gameHeight: number
 }
@@ -283,6 +292,7 @@ export function createMeshTakes({
     height: take.height,
     ...(take.gameHeight !== undefined && { gameHeight: take.gameHeight }),
     ...(take.detail && { detail: take.detail }),
+    ...(take.texture && { texture: take.texture }),
     ...(take.colour && { colour: take.colour }),
     ...(take.turn && { turn: take.turn }),
     models: take.models,
@@ -457,6 +467,7 @@ export function createMeshTakes({
                 stage,
                 picture: join(folder, STEP_FILES.cutout.cutout!),
                 ...(shape.detail && { detail: shape.detail }),
+                ...(shape.texture && { texture: shape.texture }),
                 ...(shape.colour && { colour: shape.colour }),
                 turn: shape.turn ?? 0,
               }),
@@ -663,6 +674,7 @@ export function createMeshTakes({
       gameHeight:
         asked.height === source.height ? (source.gameHeight ?? source.height) : mesh.height,
       ...(asked.detail !== 'normal' && { detail: asked.detail }),
+      ...(asked.texture === 1024 && hasTexture(source.kind) && { texture: asked.texture }),
       ...(asked.colour === 'own' && { colour: asked.colour }),
       ...(turn !== 0 && { turn: turn as Shape['turn'] }),
       ...(asked.facing !== 'towards' && { turned: true }),
@@ -685,6 +697,7 @@ export function createMeshTakes({
     kind: take.kind,
     height: take.height,
     detail: take.detail ?? 'normal',
+    texture: take.texture ?? 512,
     colour: take.colour ?? 'picture',
     ...(take.turned && { turned: take.turned }),
     picture: take.picture.take,
@@ -967,6 +980,7 @@ export function createMeshTakes({
         take: n,
         height: source.height,
         detail: source.detail ?? 'normal',
+        texture: source.texture ?? 512,
         colour: source.colour ?? 'picture',
         facing,
       })
@@ -1035,6 +1049,7 @@ export function createMeshTakes({
               height: settings.height ?? mesh.height,
               gameHeight: mesh.height,
               ...(settings.detail !== 'normal' && { detail: settings.detail }),
+              ...(settings.texture === 1024 && { texture: settings.texture }),
               ...(settings.colour === 'own' && { colour: settings.colour }),
             },
           }
