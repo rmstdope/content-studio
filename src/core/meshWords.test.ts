@@ -58,15 +58,15 @@ describe('applyWords', () => {
 
 describe('applySettings', () => {
   const usual = { height: null, detail: 'normal', colour: 'picture' } as const
-  const chest = { height: 0.6, kind: 'creature' } as const
+  const creature = { height: 0.6, kind: 'creature' } as const
 
   test('keeps only what is not as usual', () => {
-    expect(applySettings(undefined, { ...usual, height: 0.8, detail: 'high' }, chest)).toEqual({
+    expect(applySettings(undefined, { ...usual, height: 0.8, detail: 'high' }, creature)).toEqual({
       height: 0.8,
       detail: 'high',
     })
-    expect(applySettings(undefined, usual, chest)).toBeUndefined()
-    expect(applySettings({ colour: 'own' }, usual, chest)).toBeUndefined()
+    expect(applySettings(undefined, usual, creature)).toBeUndefined()
+    expect(applySettings({ colour: 'own' }, usual, creature)).toBeUndefined()
   })
 
   test('keeps a prop’s Normal, and not its Low', () => {
@@ -77,12 +77,12 @@ describe('applySettings', () => {
   })
 
   test('takes the game’s height as going back to it', () => {
-    expect(applySettings({ height: 0.8 }, { ...usual, height: 0.6 }, chest)).toBeUndefined()
+    expect(applySettings({ height: 0.8 }, { ...usual, height: 0.6 }, creature)).toBeUndefined()
   })
 
   test('leaves the words, and words leave the settings', () => {
     const edit = { words: 'A low chest', gameWords: game, detail: 'low' as const }
-    expect(applySettings(edit, usual, chest)).toEqual({ words: 'A low chest', gameWords: game })
+    expect(applySettings(edit, usual, creature)).toEqual({ words: 'A low chest', gameWords: game })
     expect(applyWords(edit, '', game)).toEqual({ detail: 'low' })
     expect(applyWords(edit, 'A tall chest', game)).toEqual({ ...edit, words: 'A tall chest' })
     expect(keepWords({ detail: 'low' }, 'A silver chest')).toEqual({ detail: 'low' })

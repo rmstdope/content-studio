@@ -3238,6 +3238,9 @@ doubled; a prop starts at `low`, 1,500 triangles, a humanoid or creature at `nor
   (`gameHeight`), which is what "changed since" compares. An adjust that keeps the source's height
   keeps the source's `gameHeight`. The manifest says the height the mesh was made at; the heading
   and the list keep the game's.
+- A take (and the lock) with no `detail` was made at `normal`, whatever the kind, unlike
+  `edits.json`, where none means the kind's start. Takes made before a prop started at `low` thus
+  keep their meaning.
 
 **A humanoid's poses** (as-hbbz.10; `services/meshPoses.ts`, `ui/features/meshes/PosesTab.tsx`;
 screens `docs/ui/as-hbbz.10-states.html`). A humanoid's page has a third tab, open while a mesh is

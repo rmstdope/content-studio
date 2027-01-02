@@ -1303,7 +1303,7 @@ describe('Make a mesh settings', () => {
         expect(view.text()).toContain(lines[kind][level])
         expect(view.text().includes(`changed here · use ${start}`)).toBe(level !== start)
       }
-      // Normal is the start of a humanoid and a creature, which has nothing to press there.
+      // From a level the kind does not start at, the link goes back and focus follows.
       await press(view, radio('High'))
       await view.press(`use ${start}`)
       expect(document.activeElement).toBe(radio(start))
