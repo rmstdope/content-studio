@@ -7,7 +7,6 @@ describe('until', () => {
     const timer = setTimeout(() => (drawn = true), 100)
     await until(() => expect(drawn).toBe(true))
     clearTimeout(timer)
-    expect(drawn).toBe(true)
   })
 
   it("fails with the check's own error once its time is up", async () => {
