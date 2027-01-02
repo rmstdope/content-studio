@@ -1515,7 +1515,11 @@ describe('turning a humanoid that faces the wrong way', () => {
             open,
             new Promise((done) => options?.signal?.addEventListener('abort', done)),
           ])
-          if (options?.signal?.aborted) return { status: 'cancelled' }
+          if (options?.signal?.aborted) {
+            // A stopped job takes a moment to end, as Blender does.
+            await Bun.sleep(50)
+            return { status: 'cancelled' }
+          }
           if (failing) return { status: 'failed', step: 'clean', reason: failing, files: {} }
         }
         return createFakeMeshJobs(
@@ -1668,13 +1672,17 @@ describe('turning a humanoid that faces the wrong way', () => {
     job.hold()
     await takes.turn(file, 'guard', { n: 1, facing: 'left' })
     await turning(takes, file)
+    const folder = join(root, 'content-studio/cache/mesh-takes/guard/mesh-2')
+    expect(existsSync(folder)).toBe(true)
     await takes.cancel(file, 'guard', { stage: 'mesh', ns: [2] })
     const view = await settled(takes, file, 'guard')
     expect(view.turning).toBeUndefined()
     expect(chosen(view)).toBe(1)
     expect(view.poses![1]).toMatchObject({ state: 'failed', arms: true })
     expect(view.mesh.takes.map((t) => t.n)).toEqual([1])
-    expect(existsSync(join(root, 'content-studio/cache/mesh-takes/guard/mesh-2'))).toBe(false)
+    // The page is idle as soon as the take is cancelled; its folder goes once the job has ended.
+    for (let i = 0; i < 500 && existsSync(folder); i++) await Bun.sleep(2)
+    expect(existsSync(folder)).toBe(false)
   })
 
   it('does not take the choice from a mesh chosen meanwhile', async () => {
