@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import { unregisterDom } from '../../../test/dom'
 import { heldClock } from '../../../test/heldClock'
+import { until } from '../../../test/until'
 import type { Opening, OpeningEvent } from '../../core/opening'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
@@ -144,30 +145,33 @@ describe('the failed file (as-pxd0)', () => {
 describe('the studio page while a project opens', () => {
   it('shows the failed step, and starts over on Try again', async () => {
     let asked = 0
-    const lines = [plan, { type: 'failed', step: 'images', cause: 'no' }]
-      .map((event) => `${JSON.stringify(event)}\n`)
-      .join('')
+    const lines = (cause: string) =>
+      [plan, { type: 'at', step: 'images', done: 2 }, { type: 'failed', step: 'images', cause }]
+        .map((event) => `${JSON.stringify(event)}\n`)
+        .join('')
     globalThis.fetch = ((path: string) => {
       if (path !== '/api/project/opening') return Promise.resolve(Response.json({ count: 0 }))
-      asked++
-      return Promise.resolve(new Response(lines))
+      // Each opening fails for its own reason, so the page shows which of them it has drawn.
+      return Promise.resolve(new Response(lines(`no ${++asked}`)))
     }) as unknown as typeof fetch
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const container = mount(createElement(QueryClientProvider, { client }, createElement(App)))
-    const settle = () => act(() => new Promise<void>((r) => setTimeout(r, 20)))
-    await settle()
-    expect(title(container)).toBe('RetroQuest could not be opened')
+    const shownFailed = (cause: string) =>
+      until(() => {
+        expect(title(container)).toBe('RetroQuest could not be opened')
+        expect(container.querySelector('[role="alert"]')?.textContent).toContain(cause)
+      })
+    await shownFailed('no 1')
     // Coming back to the window leaves the failed step where it is.
     await act(async () => {
       focusManager.setFocused(false)
       focusManager.setFocused(true)
     })
-    await settle()
+    // A read on focus asks at once, so the act above has already let it through.
     expect(asked).toBe(1)
     focusManager.setFocused(undefined)
     await act(async () => container.querySelector('button')!.click())
-    await settle()
-    expect(asked).toBe(2)
-    expect(title(container)).toBe('RetroQuest could not be opened')
+    await until(() => expect(asked).toBe(2))
+    await shownFailed('no 2')
   })
 })

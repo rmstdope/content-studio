@@ -3,6 +3,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator'
 import type { ImageRow } from '../../../core/images'
 import type { ImageTakeView } from '../../../core/imageTakes'
 import { unregisterDom } from '../../../../test/dom'
+import { until } from '../../../../test/until'
 
 // A DOM for this file only: React reads `window` when react-dom loads, so it is imported after.
 GlobalRegistrator.register()
@@ -116,15 +117,19 @@ describe("a take's picture while its worn edges are put back or cut off (as-ytjr
   it("says it is bringing it to the game's look in the picture's place until the press is answered", async () => {
     const s = show(take(2, 'cut'))
     await s.press()
-    expect(s.picture()).toBeNull()
-    expect(s.container.querySelector('.look-empty')?.textContent).toBe(
-      "Bringing to the game's look…",
+    await until(() =>
+      expect(s.container.querySelector('.look-empty')?.textContent).toBe(
+        "Bringing to the game's look…",
+      ),
     )
+    expect(s.picture()).toBeNull()
     expect(s.container.textContent).toContain('Worn edges cut off')
     expect(s.button().getAttribute('aria-disabled')).toBe('true')
     await s.answer()
-    expect(s.picture()).not.toBeNull()
-    expect(s.button().getAttribute('aria-disabled')).toBeNull()
+    await until(() => {
+      expect(s.picture()).not.toBeNull()
+      expect(s.button().getAttribute('aria-disabled')).toBeNull()
+    })
   })
 
   it('does not say so of another take compared meanwhile', async () => {
