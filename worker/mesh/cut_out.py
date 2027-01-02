@@ -3,10 +3,10 @@
 The background is the near-white that joins the edge of the picture, as far as the subject's
 outline. White clothing runs into a white backdrop with no more than a faint step between them, so
 the two sides grow towards each other, the background from the whitest points at the edge and the
-subject from everything that is not near-white, and meet where the brightness steps. What the subject reaches that way is its own only where it ends
-in a sharp step, as clothing does and the rim of a soft shadow does not. Low down, where
-the subject stands, the pale grey that runs on from the background is background too: the image
-model often lays a soft shadow on the ground, and the mesh model would build a slab from it. White
+subject from everything that is not near-white, and meet where the brightness steps. What the
+subject reaches that way is its own only where it ends in a sharp step, as clothing does and the rim
+of a soft shadow does not. Low down, where the subject stands, the pale grey that runs on from the
+background is background too: the image model often lays a soft shadow on the ground, and the mesh model would build a slab from it. White
 inside the subject is kept, and so is pale grey higher up. A pale grey subject loses what it has low
 down and next to the background, such as its feet. White that has no outline at all against the
 backdrop is still lost.
@@ -27,6 +27,9 @@ SOLES = 0.08
 # Clothing ends at the backdrop in a step of at least this many levels of brightness; the rim of a
 # soft shadow fades by one or two.
 SHARP = 6
+# Nearer the subject's darker parts than this, a step is the subject's own edge, softened, and says
+# nothing of what lies against the backdrop.
+CLEAR = 4
 # A picture with less white joined to its edge than this share was not drawn on plain white.
 LEAST_BACKGROUND = 0.05
 
@@ -73,22 +76,24 @@ def short_of_the_outline(darkest, shadow, ground):
     return watershed(steps, markers) == 1
 
 
-def with_a_sharp_edge(parts, background, darkest):
-    """Those of `parts` that end in a sharp step where they meet the near-white `background`."""
+def but_the_faded(parts, background, darkest):
+    """`parts` but for those that fade into the near-white `background`: those whose edge clear of the
+    subject's darker parts is no sharp step. A part with no such edge stays."""
     import numpy as np
     from scipy import ndimage
 
     near = np.clip(darkest, NEAR_WHITE, 255)
     step = ndimage.maximum_filter(near, 5) - ndimage.minimum_filter(near, 5)
-    labels, count = ndimage.label(parts)
+    labels, _count = ndimage.label(parts)
     # Each point of the background beside a part, numbered as that part.
     beside = ndimage.grey_dilation(labels, footprint=ndimage.generate_binary_structure(2, 1))
     beside[~(background & (darkest >= NEAR_WHITE))] = 0
+    beside[ndimage.binary_dilation(darkest < NEAR_WHITE, iterations=CLEAR)] = 0
     numbers = np.unique(beside[beside > 0])
     if not len(numbers):
-        return np.zeros(parts.shape, bool)
+        return parts
     middle = ndimage.median(step, beside, numbers)
-    return np.isin(labels, numbers[np.asarray(middle) >= SHARP])
+    return parts & ~np.isin(labels, numbers[np.asarray(middle) < SHARP])
 
 
 def background_of(image):
@@ -116,7 +121,7 @@ def background_of(image):
         # The subject gets back what it reached first, but for a shadow: pale grey is the ground's
         # as before, and so is a part with no sharp edge.
         clothing = background & ~reached & ~shadow
-        background &= ~with_a_sharp_edge(clothing, background & ~clothing, darkest)
+        background &= ~but_the_faded(clothing, background & ~clothing, darkest)
     # One pixel more, to take the pale fringe around the subject with it.
     return ndimage.binary_dilation(background, iterations=1)
 

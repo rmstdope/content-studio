@@ -153,6 +153,26 @@ class CutOut(unittest.TestCase):
         background = cut_out.background_of(image)
         self.assertTrue(background[170:240, 245:300].all())
 
+    def test_a_fading_shadow_goes_when_the_subjects_edge_is_soft_too(self) -> None:
+        from scipy import ndimage
+
+        image = tall_picture()
+        fade = np.linspace(238, 254, 60).round().astype(np.uint8)
+        image[150:260, 240:300] = fade[None, :, None]
+        for softness in (0.8, 1.0, 1.5, 2.0):
+            soft = ndimage.gaussian_filter(image.astype(float), (softness, softness, 0))
+            background = cut_out.background_of(soft.round().astype(np.uint8))
+            self.assertTrue(background[170:240, 250:300].all(), softness)
+
+    def test_a_narrow_white_hem_between_darker_parts_is_kept(self) -> None:
+        image = picture()
+        image[(image == 255).all(axis=2)] = (254, 254, 254)
+        # A strip of white clothing three points high, with the subject above and below it.
+        image[18:21, 11:29] = (247, 247, 247)
+        image[10:18, 12:28] = OLIVE
+        image[21:30, 12:28] = OLIVE
+        self.assertFalse(cut_out.background_of(image)[19, 12:28].any())
+
     def test_only_one_pixel_of_the_subjects_edge_is_taken(self) -> None:
         background = cut_out.background_of(picture())
         self.assertTrue(background[10, 20])
