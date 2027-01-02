@@ -1647,6 +1647,27 @@ describe('the time told for cleaning a mesh', () => {
     expect(own.mesh.secondsPerTake).toBe(prop.mesh.secondsPerTake)
   })
 
+  it('counts the time left by the colour the take is made in, not the one set now', async () => {
+    const { file } = repo()
+    await withPicture(service(), file, 'guard')
+    const fake = createFakeMeshJobs()
+    const held = Promise.withResolvers<void>()
+    const takes = service({
+      standIn: true,
+      draw,
+      run: async (request, options) => {
+        await held.promise
+        return fake.run(request, options)
+      },
+    })
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await takes.settings(file, 'guard', { height: null, detail: 'normal', colour: 'own' })
+    const { mesh } = await view(takes, file, 'guard')
+    expect(mesh.making!.secondsLeft - mesh.secondsPerTake).toBe(42)
+    held.resolve()
+    await settled(takes, file, 'guard')
+  })
+
   it('keeps how long painted and unpainted meshes took apart', async () => {
     const { file, root } = repo()
     const fake = createFakeMeshJobs()

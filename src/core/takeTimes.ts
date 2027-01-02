@@ -46,7 +46,7 @@ export const STARTING_SECONDS: Record<TimeKey, number> = {
   'mesh-colour': 20,
   'mesh-solid': 10,
   // Cleaning takes seconds, unless it also paints the mesh all round, for which the picture model
-  // draws its sides (about 47 s on the reference machine).
+  // draws its sides (about 47 s on the reference machine; the 5 s is a guess at "a few seconds").
   'mesh-clean': 5,
   'mesh-clean-painted': 47,
   'mesh-views': 20,
