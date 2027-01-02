@@ -104,6 +104,7 @@ export function AdjustPanel({
         onChange={(next) => onChange({ ...adjustment, detail: next })}
       />
       <ColourSetting
+        kind={made.kind}
         value={colour}
         tag={colour !== made.colour && was(COLOUR_LABEL[made.colour])}
         onChange={(next) => onChange({ ...adjustment, colour: next })}

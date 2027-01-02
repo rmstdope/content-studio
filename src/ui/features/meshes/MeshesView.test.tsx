@@ -1279,6 +1279,24 @@ async function openAdjust(view: ReturnType<typeof render>, n: number) {
   await press(view, document.querySelector<HTMLElement>(`[data-adjust="${n}"]`)!)
 }
 
+/** What the line under Colour says, by kind and choice. */
+const coloursOnly = {
+  'As the picture':
+    'Given the picture’s colours. Fine detail in the picture, such as a seam or lettering, is not painted on.',
+  'Its own': 'Left as the mesh was first coloured, often darker.',
+}
+const colourLines = {
+  prop: coloursOnly,
+  creature: coloursOnly,
+  humanoid: {
+    'As the picture':
+      'The picture is painted on its front. Its sides and back are drawn to match and painted on too, which takes a little longer. What does not fit the mesh is left off.',
+    'Its own': 'Left as the mesh was first coloured, often darker. Nothing is drawn or painted on.',
+  },
+}
+const colourLineShown = () =>
+  document.querySelector('[data-setting="colour"]')!.lastElementChild!.textContent
+
 describe('Make a mesh settings', () => {
   const chosen = { ok: true, picture: { n: 3, here: true }, mesh: null } as const
 
@@ -1291,7 +1309,7 @@ describe('Make a mesh settings', () => {
     expect(radio('As the picture').getAttribute('aria-checked')).toBe('true')
     expect(view.text()).toContain('1,500 triangles. The usual amount for a prop.')
     expect(view.text()).not.toContain('changed here')
-    expect(view.text()).toContain('Matched to the picture it is made from.')
+    expect(view.text()).toContain(colourLines.prop['As the picture'])
     expect(view.text()).toContain('about 4 min')
     expect(view.text()).not.toContain('new shape')
   })
@@ -1312,7 +1330,7 @@ describe('Make a mesh settings', () => {
     )
     expect(view.text()).toContain('changed here · use Low')
     await press(view, radio('Its own'))
-    expect(view.text()).toContain('Left as the mesh was first painted, often darker.')
+    expect(view.text()).toContain(colourLines.prop['Its own'])
     expect(view.text()).toContain('changed here · use the picture’s')
     await view.press('use Low')
     expect(document.activeElement).toBe(radio('Low'))
@@ -1357,6 +1375,17 @@ describe('Make a mesh settings', () => {
       await press(view, radio('High'))
       await view.press(`use ${start}`)
       expect(document.activeElement).toBe(radio(start))
+    })
+  }
+
+  for (const kind of ['prop', 'humanoid', 'creature'] as const) {
+    it(`says what each colouring does for a ${kind}`, async () => {
+      const view = saving(page({ chosen, kind }))
+      await view.settle()
+      for (const choice of ['As the picture', 'Its own', 'As the picture'] as const) {
+        await press(view, radio(choice))
+        expect(colourLineShown()).toBe(colourLines[kind][choice])
+      }
     })
   }
 
@@ -1436,6 +1465,16 @@ describe('adjusting a take', () => {
     expect(panel()).toContain('about 40 s. The shape stays the same.')
     await press(view, radio('Low'))
     expect(isOff(make())).toBe(true)
+  })
+
+  it('says what each colouring does for the kind the take was made as', async () => {
+    const made = { ...madeAs, kind: 'humanoid' as const }
+    const view = shown(adjustable({ mesh: stage([], { takes: [{ n: 2, seen: true, made }] }) }))
+    await view.settle()
+    await openAdjust(view, 2)
+    expect(colourLineShown()).toBe(colourLines.humanoid['As the picture'])
+    await press(view, radio('Its own'))
+    expect(colourLineShown()).toBe(colourLines.humanoid['Its own'])
   })
 
   it('tells the time of the colour Adjust is set to', async () => {

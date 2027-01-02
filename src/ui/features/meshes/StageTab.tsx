@@ -1173,6 +1173,7 @@ export function StageTab({
                     onChange={(detail) => settings.pick({ detail })}
                   />
                   <ColourSetting
+                    kind={view.kind}
                     value={settings.colour}
                     tag={
                       settings.colour !== 'picture' &&
