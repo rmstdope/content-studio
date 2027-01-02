@@ -628,7 +628,7 @@ describe('when something goes wrong', () => {
     const work = 'content-studio/cache/mesh-takes/oak-chest/mesh-1/work'
     renameSync(join(root, work, 'sheet_clean_2.png'), join(root, work, 'sheet_clean.png'))
     let asked = 0
-    let finish = () => {}
+    let finish: (() => void) | undefined
     const takes = createMeshTakes({
       jobs: {
         run: createFakeMeshJobs().run,
@@ -649,7 +649,13 @@ describe('when something goes wrong', () => {
       redraw: { drawing: true },
     })
     expect(asked).toBe(before)
+    // The drawing begins a moment after `redraw` answers. It is shared by the whole process, so
+    // one left running would keep every later test's takes waiting.
+    while (!finish) await Bun.sleep(2)
     finish()
+    while (((await takes.view(file, 'oak-chest')) as MeshPageView).redraw?.drawing) {
+      await Bun.sleep(2)
+    }
   })
 })
 
