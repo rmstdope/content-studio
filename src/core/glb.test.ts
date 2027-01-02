@@ -146,7 +146,7 @@ describe('a mesh file', () => {
  * between the two, as the clean step's smooth shading leaves them. The second face's corners are
  * its own, as where a picture is cut.
  */
-function bevel() {
+function bevel(order = [0, 1, 2, 3, 4, 5]) {
   const half = Math.SQRT1_2
   const { out, views } = bytesOf(
     new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0, 10, 0, 0, 0, 0, 0, 0, 0, 1]),
@@ -170,7 +170,7 @@ function bevel() {
       1,
       0,
     ]),
-    new Uint16Array([0, 1, 2, 3, 4, 5]),
+    new Uint16Array(order),
   )
   const json = {
     asset: { version: '2.0' },
@@ -180,7 +180,7 @@ function bevel() {
     accessors: [
       { bufferView: 0, componentType: 5126, count: 6, type: 'VEC3' },
       { bufferView: 1, componentType: 5126, count: 6, type: 'VEC3' },
-      { bufferView: 2, componentType: 5123, count: 6, type: 'SCALAR' },
+      { bufferView: 2, componentType: 5123, count: order.length, type: 'SCALAR' },
     ],
     bufferViews: views,
   }
@@ -199,5 +199,25 @@ describe('the way a mesh’s corners face', () => {
     // A corner of one face alone faces as that face does.
     expect(corner(2)).toEqual([0, 0, 1])
     expect(corner(5)[1]).toBeCloseTo(1, 5)
+  })
+
+  it('goes by the file’s side of a triangle wound the other way', () => {
+    // The generator's raw mesh, which a refused take shows, has such triangles.
+    const mesh = parseGlb(bevel([0, 1, 2, 3, 5, 4]))
+    expect(mesh.normals[1]).toBeCloseTo(0.0995, 3)
+    expect(mesh.normals[2]).toBeCloseTo(0.995, 3)
+    expect(mesh.normals[5 * 3 + 1]).toBeCloseTo(1, 5)
+  })
+
+  it('leaves a mesh as fine as the generator’s raw one as its file has it', () => {
+    // A refused take shows that mesh: its triangles are all small, and it has no blotches to lose.
+    const mesh = parseGlb(bevel(Array.from({ length: 180_000 }, (_, i) => i % 6)))
+    expect(mesh.normals[1]).toBeCloseTo(Math.SQRT1_2, 5)
+    expect(mesh.normals[2]).toBeCloseTo(Math.SQRT1_2, 5)
+  })
+
+  it('keeps the file’s where a corner is of no triangle with an area', () => {
+    const mesh = parseGlb(bevel([0, 1, 2]))
+    expect([...mesh.normals.slice(15, 18)]).toEqual([0, 1, 0])
   })
 })

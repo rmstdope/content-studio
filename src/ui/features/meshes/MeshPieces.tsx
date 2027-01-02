@@ -14,8 +14,8 @@ export const takeUrl = (id: string, stage: MeshTakeStage, n: number) =>
   `/api/meshes/${encodeURIComponent(id)}/takes/${stage}/${n}`
 
 /**
- * Where a mesh take's sheet of views is read from. The number tells a sheet of the light of now
- * from the one it replaces, so the browser reads it anew.
+ * Where a mesh take's sheet of views is read from. The number tells a sheet drawn as now from
+ * the one it replaces, so the browser reads it anew.
  */
 export const viewsUrl = (id: string, n: number, old?: boolean) =>
   `${takeUrl(id, 'mesh', n)}${old ? '' : '?light=3'}`

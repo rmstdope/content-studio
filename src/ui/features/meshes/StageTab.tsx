@@ -597,7 +597,7 @@ export function StageTab({
     )
   }
 
-  /** A mesh take's sheet is still the one of the light of before. */
+  /** A mesh take's sheet is still one drawn as before. */
   const isOld = (n: number) => made.takes.find((take) => take.n === n)?.old
 
   const takeBody = (item: Item) => {

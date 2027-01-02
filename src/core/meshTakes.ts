@@ -526,7 +526,7 @@ export interface MeshTakeView {
   unpainted?: Unpainted
   /** For a mesh take: how it was made. */
   made?: MeshTakeMade
-  /** Its views were drawn in the light of before. */
+  /** Its views were drawn another way than now (§8.15). */
   old?: true
   /** So were its poses. */
   oldPoses?: true
