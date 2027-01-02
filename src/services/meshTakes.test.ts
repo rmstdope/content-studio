@@ -1154,6 +1154,29 @@ describe('the texture size of a humanoid', () => {
     expect(made(shown, 2)!.made).toMatchObject({ texture: 1024 })
   })
 
+  it('is kept when a failed take is tried again', async () => {
+    const { file } = repo()
+    let fail = true
+    const { requests, jobs } = recorded({
+      draw,
+      run: (request, options) =>
+        createFakeMeshJobs(fail && request.stage === 'mesh' ? { failAt: 'clean' } : {}).run(
+          request,
+          options,
+        ),
+    })
+    const takes = service(jobs)
+    await withPicture(takes, file, 'guard')
+    await takes.settings(file, 'guard', sharp)
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    fail = false
+    await takes.retry(file, 'guard', { stage: 'mesh', n: 1 })
+    const shown = await settled(takes, file, 'guard')
+    expect(requests.at(-1)).toMatchObject({ from: 'clean', texture: 1024 })
+    expect(made(shown, 1)!.made).toMatchObject({ texture: 1024 })
+  })
+
   it('is changed by Adjust, which leaves the settings', async () => {
     const { file, takes, requests } = await sharpGuard()
     const from = { stage: 'mesh', count: 1 } as const
