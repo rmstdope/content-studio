@@ -531,6 +531,21 @@ class OneStep(unittest.TestCase):
         make_mesh.only(job(kind="humanoid", folder=str(self.folder)), "clean", TRELLIS, execute=execute)
         self.assertEqual(seen[0], [False, False, False])
 
+    def test_a_picture_that_cannot_be_painted_on_the_mesh_has_no_sides_drawn(self) -> None:
+        """The painter would paint nothing, so the picture model is not run."""
+
+        def execute(command: list[str]) -> tuple[int, str]:
+            self.ran.append(command)
+            (self.folder / "work/clean.glb").write_text("clean")
+            if any(part.endswith("sides_to_draw.py") for part in command):
+                (self.folder / "work/paint.json").write_text('{"unpainted": "all"}')
+            return 0, ""
+
+        make_mesh.only(job(kind="humanoid", folder=str(self.folder)), "clean", TRELLIS, execute=execute)
+        self.assertEqual(len(self.ran), 3)
+        self.assertNotIn("mflux-generate-flux2", [command[0] for command in self.ran])
+        self.assertTrue((self.folder / "work/paint.json").exists())
+
     def test_a_painting_that_fails_says_its_own_reason(self) -> None:
         def execute(command: list[str]) -> tuple[int, str]:
             if command[0] == "blender":

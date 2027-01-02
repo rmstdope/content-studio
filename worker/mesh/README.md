@@ -28,7 +28,8 @@ loaded, which is why the picture is cut out first.
 `--detail low|normal|high` halves or doubles the kind's triangles (`--triangles` overrides it),
 `--colour own` cleans the mesh with the generated colours in place of the picture's (the colour step
 still runs, and still refuses a mesh that does not match; the mesh is then not painted with its
-picture either; `paint_all_round.py` leaves in `work/paint.json` what it did not paint), and `--turn <degrees>` turns the mesh
+picture either; `work/paint.json` says what was not painted, and a picture that does not fit the
+front ends the painting before the sides are drawn), and `--turn <degrees>` turns the mesh
 about its up axis. All three are used from the clean step on, so a take can be made again with others
 from `mesh.glb`, `coloured.glb` and `solid.ply`.
 

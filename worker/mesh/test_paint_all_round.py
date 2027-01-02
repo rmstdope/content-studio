@@ -231,16 +231,6 @@ class NotLyingOnTheMesh(unittest.TestCase):
         after = side_of(texture_in(self.folder / "out.glb"), SHOWN[270])
         self.assertLess(after.min(axis=2).max(), 235, "no white anywhere on the side")
 
-    def test_a_picture_that_does_not_lie_on_the_front_leaves_the_mesh_as_it_was_and_says_so(self) -> None:
-        work_of(self.folder)
-        aside = np.zeros((sides.SIDE, sides.SIDE, 4), dtype=np.uint8)
-        aside[100:400, 100:300] = (*GREEN, 255)
-        Image.fromarray(aside, "RGBA").save(self.folder / "bent.png")
-        said = run(self.folder)
-        np.testing.assert_array_equal(texture_in(self.folder / "out.glb"), texture_in(self.folder / "mesh.glb"))
-        self.assertRegex(said, r"PAINT nothing painted: the picture bent onto the mesh shares \d+% of its outline")
-        self.assertEqual(report(self.folder), {"unpainted": "all"})
-
     def test_the_sides_left_out_are_reported_by_the_mesh_s_own_names_left_right_and_back(self) -> None:
         # 270 degrees is the side the Left view shows, 90 the other, and 180 the back.
         nothing = np.zeros((sides.SIDE, sides.SIDE, 4))

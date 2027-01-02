@@ -20,10 +20,10 @@ camera: nothing is lined up by guessing.
 4. A texel no picture shows (the crown of a head, under an arm) takes the painted colours nearest
    to it on the mesh.
 
-When the bent picture does not lie on the mesh, nothing is painted: this prints that, and it is
-no failure. A drawn side that does not lie on its render is left out. The shape is never touched.
-What was not painted is also left in the work folder's paint.json, for the studio to say of the
-take: {"unpainted": "all"}, or the sides left out, of "left", "right" and "back" (none: []).
+A mesh whose bent picture does not lie on it never gets here: sides_to_draw.py ends the painting
+there. A drawn side that does not lie on its render is left out. The shape is never touched. The
+sides left out are left in the work folder's paint.json, for the studio to say of the take: of
+"left", "right" and "back" (none: []).
 
 The texels beside a painted one that no face uses take its colour, as the bake's margin gave them
 the old one: a renderer blends them in along the texture's seams.
@@ -44,9 +44,8 @@ import sides_to_draw as sides
 
 # How many times the diagonal of the mesh's box a render is across: as blender/render_sides.py.
 FRAME = 1.15
-# How much of the two outlines the bent picture and the front render must share for the mesh to
-# be painted, and a drawn side and its render for that side to be used.
-LEAST_FRONT, LEAST_SIDE = 0.85, 0.8
+# How much of the two outlines a drawn side and its render must share for that side to be used.
+LEAST_SIDE = 0.8
 # How much more the mesh's own picture counts than a drawn one.
 OWN_SAY = 3.0
 # How much more a picture counts that sees a texel more squarely: the power its share is raised to.
@@ -271,7 +270,7 @@ def near_colours(colour, most, points: colours.Points, used, old):
     return np.where(used[..., None], found[row, column], old)
 
 
-def report(work: pathlib.Path, unpainted: str | list[str]) -> None:
+def report(work: pathlib.Path, unpainted: list[str]) -> None:
     """Leaves what was not painted for the studio."""
     (work / "paint.json").write_text(json.dumps({"unpainted": unpainted}) + "\n")
 
@@ -285,15 +284,6 @@ def paint(mesh: str, folder: str, target: str) -> None:
     texture, width, height = file.texture, file.width, file.height
     renders = sides.renders_in(work)
     bent = sides.read(work / "bent.png")
-    shared = sides.overlap_of(bent[..., 3], renders[0][..., 3])
-    if shared < LEAST_FRONT:
-        file.save(target, texture)
-        report(work, "all")
-        print(
-            "PAINT nothing painted: the picture bent onto the mesh shares %.0f%% of its outline, "
-            "and %.0f%% is needed." % (shared * 100, LEAST_FRONT * 100)
-        )
-        return
     points = file.points(rounded=True)
     used = file.used()
     bent[..., 3] = np.minimum(bent[..., 3], renders[0][..., 3])

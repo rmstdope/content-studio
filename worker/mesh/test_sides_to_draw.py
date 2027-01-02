@@ -6,6 +6,7 @@ test/meshPipeline.test.ts runs them with those libraries.
 
 import contextlib
 import io
+import json
 import pathlib
 import re
 import tempfile
@@ -204,6 +205,23 @@ class Made(unittest.TestCase):
         with Image.open(self.work / "sides_start.png") as sheet:
             self.assertEqual((sheet.size, sheet.mode), (sides.SHEET, "RGB"))
         self.assertRegex(said, r"SIDES the picture bent onto the mesh shares \d+% of its outline")
+
+    def make_aside(self) -> str:
+        """Makes with a picture that, bent, lies on little of the front."""
+        aside = np.zeros((sides.SIDE, sides.SIDE, 4))
+        aside[100:400, 100:300] = (*BROWN, 255)
+        with mock.patch.object(sides, "bent_onto", return_value=aside):
+            return self.make()
+
+    def test_a_picture_that_does_not_lie_on_the_front_is_not_laid_out_and_is_said_not_to_be_painted(self) -> None:
+        said = self.make_aside()
+        self.assertFalse((self.work / "sides_start.png").exists())
+        self.assertEqual(json.loads((self.work / "paint.json").read_text()), {"unpainted": "all"})
+        self.assertRegex(said, r"PAINT nothing painted: the picture bent onto the mesh shares \d+% of its outline")
+
+    def test_a_picture_that_fits_is_not_reported_on_before_it_is_painted(self) -> None:
+        self.make()
+        self.assertFalse((self.work / "paint.json").exists())
 
     def test_the_sheet_shows_four_figures_on_white(self) -> None:
         self.make()
