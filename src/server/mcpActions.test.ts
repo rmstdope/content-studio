@@ -135,6 +135,7 @@ const ASKS_NOTHING = [
   'POST /api/meshes/:id/poses',
   'POST /api/meshes/:id/poses/cancel',
   'POST /api/meshes/:id/poses/choose',
+  'POST /api/meshes/:id/poses/turn',
 ]
 
 describe('no clip is deleted through the MCP unconfirmed', () => {

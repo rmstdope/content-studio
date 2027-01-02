@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { MeshEntry } from '../core/meshes'
-import { meshFailure, partStates, type PosesState } from '../core/meshTakes'
+import { armsMissing, meshFailure, partStates, type PosesState } from '../core/meshTakes'
 import { errorText } from '../core/failure'
 import { OLD_SHEETS, STAGE_STEPS, STEP_FILES, type MeshJobs, type MeshStep } from './meshJob'
 import { posesViews } from './meshRedraw'
@@ -19,6 +19,8 @@ interface PoseJob {
   refused?: boolean
   /** The step Try again starts at. */
   failedStep?: MeshStep
+  /** The take whose turn this one's poses follow. */
+  turnedFrom?: number
 }
 
 /** The mesh take whose poses are meant: its project, mesh and number, and its own folder. */
@@ -46,9 +48,20 @@ export function createMeshPoses(jobs: MeshJobs) {
   function stateOf(take: PosedTake): PosesState {
     const job = active.get(keyOf(take))
     if (job?.state === 'failed') {
-      return { state: 'failed', reason: job.reason!, retry: !job.refused }
+      return {
+        state: 'failed',
+        reason: job.reason!,
+        retry: !job.refused,
+        ...(job.refused && armsMissing(job.reason!) && { arms: true as const }),
+      }
     }
-    if (job) return { state: 'making', parts: partStates('poses', job.done, job.step) }
+    if (job) {
+      return {
+        state: 'making',
+        parts: partStates('poses', job.done, job.step),
+        ...(job.turnedFrom !== undefined && { turnedFrom: job.turnedFrom }),
+      }
+    }
     const made = existsSync(riggedFile(take.folder)) && posesViews(take.folder) !== null
     return { state: made ? 'made' : 'none' }
   }
@@ -65,14 +78,18 @@ export function createMeshPoses(jobs: MeshJobs) {
 
     /**
      * Makes a take's poses unless they are made or being made, or no skeleton fits it; a failed
-     * try starts again at the part that failed. `mesh` is the game's entry.
+     * try starts again at the part that failed. `mesh` is the game's entry, and `turnedFrom` the
+     * take this one is a turn of, when the poses follow the turn.
      */
-    start(take: PosedTake, mesh: MeshEntry): void {
+    start(take: PosedTake, mesh: MeshEntry, turnedFrom?: number): void {
       const before = active.get(keyOf(take))
       if (before && (before.state !== 'failed' || before.refused)) return
       if (!before && stateOf(take).state === 'made') return
       const from = before?.failedStep
       const job: PoseJob = {
+        ...((turnedFrom ?? before?.turnedFrom) !== undefined && {
+          turnedFrom: turnedFrom ?? before?.turnedFrom,
+        }),
         state: 'waiting',
         done: new Set(from ? STAGE_STEPS.poses.slice(0, STAGE_STEPS.poses.indexOf(from)) : []),
         step: null,

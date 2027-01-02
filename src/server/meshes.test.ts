@@ -141,11 +141,13 @@ describe('server, the meshes', () => {
     expect((await done()).poses).toEqual({ 1: { state: 'made' } })
     const sheet = await fetch(new URL('/api/meshes/guard/poses/1', studio.url))
     expect(sheet.status).toBe(200)
-    for (const path of ['poses', 'poses/cancel', 'poses/choose', 'poses/unchoose']) {
+    for (const path of ['poses', 'poses/turn', 'poses/cancel', 'poses/choose', 'poses/unchoose']) {
       const refused = await post(`/api/meshes/guard/${path}`, { n: 1 }, 'https://evil.example')
       expect(refused.status).toBe(403)
     }
     expect((await post('/api/meshes/guard/poses', {})).status).toBe(400)
+    expect((await post('/api/meshes/guard/poses/turn', { n: 1 })).status).toBe(400)
+    expect((await post('/api/meshes/guard/poses/turn', { n: 9, facing: 'away' })).status).toBe(409)
     expect((await post('/api/meshes/guard/poses', { n: 1 })).status).toBe(200)
     expect((await post('/api/meshes/guard/poses/cancel', { n: 1 })).status).toBe(200)
     expect((await post('/api/meshes/guard/poses/choose', { n: 1 })).status).toBe(200)
