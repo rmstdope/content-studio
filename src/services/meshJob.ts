@@ -53,18 +53,28 @@ export const STEP_FILES: Record<MeshStep, MeshFiles> = {
   // `paint` is the painter's report of what it did not paint, which only a painted mesh has.
   clean: { clean: 'work/clean.glb', paint: 'work/paint.json' },
   // The number of a sheet goes up when it is drawn another way; `OLD_SHEETS` are drawn again.
-  views: { meshViews: 'work/sheet_mesh_2.png', views: 'work/sheet_clean_2.png' },
+  views: { meshViews: 'work/sheet_mesh_3.png', views: 'work/sheet_clean_3.png' },
   rig: { rigged: 'work/rigged.glb' },
   // The number goes up when the poses are struck another way, so that older pictures are not shown.
-  poses: { poseViews: 'work/sheet_poses_4.png' },
+  poses: { poseViews: 'work/sheet_poses_5.png' },
 }
 
-/** The sheets as they were drawn before the daylight of §8.15: shown until drawn again. */
-export const OLD_SHEETS = {
+/** The sheets drawn before the daylight of §8.15, darker than the game shows their mesh. */
+export const DARK_SHEETS = {
   meshViews: 'work/sheet_mesh.png',
   views: 'work/sheet_clean.png',
   poseViews: 'work/sheet_poses_2.png',
 } as const satisfies MeshFiles
+
+/**
+ * The sheets as they were drawn before, newest first: shown until drawn again. Before
+ * `DARK_SHEETS` come those lit by the file's own normals, which showed as blotches (§8.15).
+ */
+export const OLD_SHEETS = {
+  meshViews: ['work/sheet_mesh_2.png', DARK_SHEETS.meshViews],
+  views: ['work/sheet_clean_2.png', DARK_SHEETS.views],
+  poseViews: ['work/sheet_poses_4.png', DARK_SHEETS.poseViews],
+} as const satisfies Partial<Record<keyof MeshFiles, readonly string[]>>
 
 /** The steps that always run a model, which wait their turn on the GPU queue. */
 const GPU_STEPS: ReadonlySet<MeshStep> = new Set<MeshStep>(['concept', 'mesh'])

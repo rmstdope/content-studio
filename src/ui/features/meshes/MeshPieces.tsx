@@ -18,7 +18,7 @@ export const takeUrl = (id: string, stage: MeshTakeStage, n: number) =>
  * from the one it replaces, so the browser reads it anew.
  */
 export const viewsUrl = (id: string, n: number, old?: boolean) =>
-  `${takeUrl(id, 'mesh', n)}${old ? '' : '?light=2'}`
+  `${takeUrl(id, 'mesh', n)}${old ? '' : '?light=3'}`
 
 /** Where the chosen picture is read from, which is there also when its take is not. */
 export const chosenPictureUrl = (id: string, n: number) =>
@@ -65,7 +65,7 @@ export function MeshViews({
 }: {
   id: string
   n: number
-  /** The sheet is still the one of the light of before. */
+  /** The sheet is still one drawn as before. */
   old?: boolean
   onFull: (view: number) => void
 }) {

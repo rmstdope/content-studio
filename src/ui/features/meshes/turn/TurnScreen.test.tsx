@@ -347,6 +347,6 @@ describe('a take drawn in the light of before', () => {
     const still = () => view.dialog().querySelector<HTMLElement>('.mesh-view')!
     expect(still().style.backgroundImage).toBe('url("/api/meshes/oak-chest/takes/mesh/3")')
     await view.key('ArrowLeft')
-    expect(still().style.backgroundImage).toBe('url("/api/meshes/oak-chest/takes/mesh/2?light=2")')
+    expect(still().style.backgroundImage).toBe('url("/api/meshes/oak-chest/takes/mesh/2?light=3")')
   })
 })

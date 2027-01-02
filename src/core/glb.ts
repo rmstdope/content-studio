@@ -130,6 +130,44 @@ function chunks(bytes: Uint8Array): { json: unknown; binary: Uint8Array } {
   return { json, binary: bytes.subarray(start, start + binLength) }
 }
 
+/**
+ * The way each corner faces: the faces around it, a broad one counting for more than a narrow one,
+ * as `even_normals` in `blender/sheet.py` has it for the stills. A broad flat face is then not
+ * shaded by the narrow faces at its edges, which the smooth normals of the file do, and which shows
+ * as blotches. Corners at one place face alike, so no seam shows where the picture is cut; every
+ * mesh the studio makes is smooth all over. A corner of no face with an area keeps the file's.
+ */
+function evenNormals(positions: number[], indices: number[], facing: number[]): Float32Array {
+  const places = new Map<string, number>()
+  const place: number[] = []
+  for (let i = 0; i < positions.length; i += 3) {
+    const key = `${positions[i]},${positions[i + 1]},${positions[i + 2]}`
+    let at = places.get(key)
+    if (at === undefined) places.set(key, (at = places.size))
+    place.push(at)
+  }
+  const sums = new Float64Array(places.size * 3)
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    const [a, b, c] = [indices[i]! * 3, indices[i + 1]! * 3, indices[i + 2]! * 3]
+    const side = (from: number, k: number) => positions[from + k]! - positions[a + k]!
+    const [ux, uy, uz] = [side(b, 0), side(b, 1), side(b, 2)]
+    const [vx, vy, vz] = [side(c, 0), side(c, 1), side(c, 2)]
+    // As long as twice the face's area, which is the weight.
+    const face = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
+    for (const corner of [a, b, c]) {
+      const at = place[corner / 3]! * 3
+      for (let k = 0; k < 3; k++) sums[at + k]! += face[k]!
+    }
+  }
+  const out = new Float32Array(facing.length)
+  for (let i = 0; i < facing.length; i += 3) {
+    const at = place[i / 3]! * 3
+    const length = Math.hypot(sums[at]!, sums[at + 1]!, sums[at + 2]!)
+    for (let k = 0; k < 3; k++) out[i + k] = length ? sums[at + k]! / length : facing[i + k]!
+  }
+  return out
+}
+
 /** Reads a GLB; throws when it is not one this can draw. */
 export function parseGlb(bytes: Uint8Array): GlbMesh {
   const { json, binary } = chunks(bytes)
@@ -232,7 +270,7 @@ export function parseGlb(bytes: Uint8Array): GlbMesh {
   const [r = plain, g = plain, b = plain] = material?.baseColorFactor ?? []
   return {
     positions: new Float32Array(positions),
-    normals: new Float32Array(normals),
+    normals: evenNormals(positions, indices, normals),
     uvs: new Float32Array(uvs),
     indices: new Uint32Array(indices),
     texture: image ? { mime: image.mimeType, bytes: slice(image.bufferView).bytes.slice() } : null,

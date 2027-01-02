@@ -3310,7 +3310,13 @@ with Eevee; a test holds the two together. The agreed drawing's pictures, made i
 a few levels of it. The views are Front, Left and Back, level, and Three-quarter, 35° round and 45°
 above; the row of takes shows the last. A mesh with no material is grey 0.8.
 
-- **Sheets drawn in an older light** are told by their names (`OLD_SHEETS` in `meshJob.ts`):
+- **Each corner faces as the faces around it do, a broad one counting for more** (as-d2qq):
+  `evenNormals` in `core/glb.ts` and `even_normals` in `blender/sheet.py`, held together by a test
+  of the same mesh on each side. The smooth normals of the file shade a broad flat face by the
+  narrow faces at its edges, which showed as blotches, mostly on props. Dents, bumps and edges
+  still show. Corners at one place face alike, so every mesh is taken to be smooth all over, as
+  the studio's are. The file is not changed, and the game shades it by its own normals.
+- **Sheets drawn another way** are told by their names (`OLD_SHEETS` in `meshJob.ts`):
   the number in a sheet's name goes up when it is drawn another way. They are shown until the new
   one is there. The page asks for them to be drawn again when a mesh is opened
   (`POST /api/meshes/:id/redraw`), and for the take looked at to go first.
@@ -3318,8 +3324,9 @@ above; the row of takes shows the last. A mesh with no material is grey 0.8.
   the takes being made and without the GPU's queue, with Blender run on the same scripts
   (`MeshJobs.draw`). A sheet is drawn in `content-studio/cache/mesh-redraw/` and moved into the
   take's folder whole, so a take dropped meanwhile gets nothing. Nothing else of a take changes.
-- What could not be drawn is kept in memory, named on the page with Try again, and tried again
-  when the mesh is next opened. The page asks for the mesh each second while drawing.
+- What could not be drawn is kept in memory and tried again when the mesh is next opened. A take
+  whose sheet is from before the daylight (`DARK_SHEETS`) is also named on the page, as darker
+  than in the game, with Try again. The page asks for the mesh each second while drawing.
 
 **Meshes through the MCP** (as-hbbz.7; §9). `MESH_ACTIONS` (`src/server/mcpActionsMeshes.ts`) is one
 entry per change route of the Meshes pages, Refresh from the game included. An agent reads the list

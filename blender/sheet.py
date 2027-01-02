@@ -7,6 +7,10 @@ draws the mesh being turned by the same formula): a sun that comes round with th
 a little to its left, and an even fill. A surface shows its colour times the two, plus a faint
 even sheen, with no highlight and no tone mapping. The materials are replaced by what they show,
 so no lamp is needed.
+
+Each corner faces as the broad faces around it do (`even_normals`, and `evenNormals` in
+`src/core/glb.ts`), not as the smooth normals of the file say, which shade a flat face by the narrow
+faces at its edges and show as blotches. The file itself is not changed.
 """
 
 import math
@@ -31,6 +35,38 @@ BARE = 0.8
 
 def linear(value: float) -> float:
     return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def even_normals(places: list, faces: list, had: list):
+    """The way each corner at [param places] faces: the triangles around it, by their corners'
+    numbers in [param faces], a broad one counting for more than a narrow one. Corners at one place
+    face alike. A corner of no triangle with an area keeps what it [param had]."""
+    import numpy as np
+
+    places = np.asarray(places, dtype=np.float64)
+    faces = np.asarray(faces, dtype=np.int64).reshape(-1, 3)
+    place = np.unique(places, axis=0, return_inverse=True)[1].reshape(-1)
+    a, b, c = (places[faces[:, corner]] for corner in range(3))
+    # As long as twice the face's area, which is the weight.
+    face = np.cross(b - a, c - a)
+    sums = np.zeros((len(places), 3))
+    for corner in range(3):
+        np.add.at(sums, place[faces[:, corner]], face)
+    found = sums[place]
+    length = np.linalg.norm(found, axis=1, keepdims=True)
+    return np.where(length > 0, found / np.where(length > 0, length, 1.0), had)
+
+
+def even_out() -> None:
+    """Has every mesh in the scene shaded by `even_normals`."""
+    for mesh in {item.data for item in bpy.context.scene.objects if item.type == "MESH"}:
+        mesh.calc_loop_triangles()
+        found = even_normals(
+            [vertex.co[:] for vertex in mesh.vertices],
+            [triangle.vertices[:] for triangle in mesh.loop_triangles],
+            [vertex.normal[:] for vertex in mesh.vertices],
+        )
+        mesh.normals_split_custom_set_from_vertices(found.tolist())
 
 
 def light_materials() -> None:
@@ -92,6 +128,7 @@ def aim_sun(degrees: float, elevation: float) -> None:
 def set_up_render(scene: bpy.types.Scene, size: float) -> bpy.types.Object:
     """Sets the scene up to be rendered in the studio's light; the meshes must be in it already."""
     light_materials()
+    even_out()
     scene.render.engine = "BLENDER_EEVEE"
     scene.view_settings.view_transform = "Standard"
     scene.render.dither_intensity = 0.0

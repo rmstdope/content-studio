@@ -143,7 +143,7 @@ export function createMeshPoses(jobs: MeshJobs) {
       if (!active.has(keyOf(take))) return
       discard(take)
       await rm(riggedFile(take.folder), { force: true })
-      for (const sheet of [STEP_FILES.poses.poseViews!, OLD_SHEETS.poseViews]) {
+      for (const sheet of [STEP_FILES.poses.poseViews!, ...OLD_SHEETS.poseViews]) {
         await rm(join(take.folder, sheet), { force: true })
       }
     },
