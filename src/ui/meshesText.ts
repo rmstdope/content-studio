@@ -31,6 +31,7 @@ const STATUS_WORDS: Record<Exclude<MeshStatus['kind'], 'making'>, string> = {
   missing: 'File missing',
   changed: 'Changed since chosen',
   'another-picture': 'Another picture chosen',
+  'choose-again': 'Choose again',
   'in-game': 'In the game',
   'mesh-chosen': 'Mesh chosen',
   failed: 'Could not be made',
@@ -50,9 +51,14 @@ export function rowStatus(row: MeshRow, activity?: MeshActivity): { text: string
     return { text: `Making ${takesText(status.takes)}`, chip: 'chip chip-accent' }
   }
   // Amber for what is amiss, and for a choice that is not all the way in the game yet.
-  const warn = ['missing', 'changed', 'another-picture', 'picture-chosen', 'mesh-chosen'].includes(
-    status.kind,
-  )
+  const warn = [
+    'missing',
+    'changed',
+    'another-picture',
+    'picture-chosen',
+    'mesh-chosen',
+    'choose-again',
+  ].includes(status.kind)
   const chip = warn
     ? 'chip chip-warn'
     : status.kind === 'in-game'
@@ -139,6 +145,7 @@ export function posesStatus(view: MeshPageView): { text: string; chip: string } 
   const state = poses?.state ?? 'none'
   if (state === 'making') return { text: 'Making poses', chip: 'chip chip-accent' }
   if (state === 'failed') return { text: 'Could not be made', chip: 'chip chip-danger' }
+  if (mesh.inGame && mesh.movesOld) return { text: 'Choose again', chip: 'chip chip-warn' }
   if (mesh.inGame && (mesh.skeleton || !mesh.here)) {
     return { text: `Take ${mesh.n} in the game`, chip: 'chip chip-ok' }
   }
@@ -146,6 +153,14 @@ export function posesStatus(view: MeshPageView): { text: string; chip: string } 
     ? { text: 'No poses yet', chip: 'chip' }
     : { text: 'Not chosen', chip: 'chip' }
 }
+
+/** What is said of a take whose clothes hide its legs (§8.15). */
+export const LONG_CLOTHES =
+  'Long clothes hide its legs. They stretch at the feet in a wide step, so short steps look best.'
+
+/** What is said of a robe in the game that was chosen before its clothes were held together. */
+export const movesOldLine = (n: number) =>
+  `Take ${n} is in the game with its long clothes moving the old way. Choose it again to put this better one in the game.`
 
 /** What is wrong or not yet done about the chosen mesh, as the amber line says it; null if nothing. */
 export function meshNotice(mesh: ChosenMeshState | null): string | null {

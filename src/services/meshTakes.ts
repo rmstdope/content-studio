@@ -37,7 +37,7 @@ import {
 import { meshWords } from '../core/meshWords'
 import { goneWhy } from '../core/moreLike'
 import { resolveInRoot } from '../core/paths'
-import { CACHE_DIR, MESH_PICTURES_DIR, type MeshesConfig, type Problem } from '../core/project'
+import { MESH_PICTURES_DIR, type MeshesConfig, type Problem } from '../core/project'
 import type { Figures, TimeKey } from '../core/takeTimes'
 import { assertFolderReadable, unread, writeOrRefuse } from './files'
 import type { ImageGenerator } from './images'

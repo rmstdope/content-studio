@@ -38,6 +38,12 @@ describe('meshStatus', () => {
     expect(meshStatus(standing({ anotherPicture: 2 }))).toEqual({ kind: 'another-picture' })
     expect(meshStatus(standing({}), { making: 0, failed: true })).toEqual({ kind: 'in-game' })
     expect(meshStatus(standing({ inGame: false }))).toEqual({ kind: 'mesh-chosen' })
+    // A robe that moves the old way: after what else is amiss, and a waiting choice before it.
+    expect(meshStatus(standing({ movesOld: true }))).toEqual({ kind: 'choose-again' })
+    expect(meshStatus(standing({ movesOld: true, changed: true }))).toEqual({ kind: 'changed' })
+    expect(meshStatus(standing({ movesOld: true, fileExists: false }))).toEqual({ kind: 'missing' })
+    const behind = { n: 1, here: true, fileExists: true, movesOld: true as const }
+    expect(meshStatus(standing({ inGame: false, behind }))).toEqual({ kind: 'mesh-chosen' })
     expect(meshStatus(standing(null), { making: 0, failed: true })).toEqual({ kind: 'failed' })
     expect(meshStatus(standing(null))).toEqual({ kind: 'picture-chosen' })
     expect(meshStatus({ chosen: { picture: null, mesh: null }, takes: true })).toEqual({

@@ -9772,7 +9772,6 @@ button.mesh-front-side:is(:hover, :focus-visible):not([aria-disabled='true']) .m
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  background-size: 800% 200%;
   border-radius: 8px;
 }
 

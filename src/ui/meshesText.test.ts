@@ -126,6 +126,10 @@ describe('a status in the list', () => {
       madeFrom: 1,
     }
     expect(chip(waiting)).toEqual({ text: 'Mesh chosen', chip: 'chip chip-warn' })
+    expect(chip({ ...waiting, inGame: true, movesOld: true })).toEqual({
+      text: 'Choose again',
+      chip: 'chip chip-warn',
+    })
   })
 })
 
