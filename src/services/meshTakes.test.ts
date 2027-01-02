@@ -1902,10 +1902,13 @@ describe('takes drawn in the light of before', () => {
     const failing = new Set<number>()
     const waiting: (() => void)[] = []
     const fake = createFakeMeshJobs()
+    let last = 0
     const jobs: MeshJobs = {
       run: fake.run,
       async draw(kind, source, target, signal) {
-        const n = Number(/mesh-(\d+)/.exec(source)![1])
+        // The poses of a skeleton just drawn are taken from a scratch file, of the take before.
+        const n: number = Number(/mesh-(\d+)/.exec(source)?.[1] ?? last)
+        last = n
         drawn.push(`${kind} ${n} ${basename(source)}`)
         if (held) await new Promise<void>((resolve) => void waiting.push(resolve))
         if (failing.has(n)) return { ok: false, reason: 'It broke.' }
@@ -2094,6 +2097,25 @@ describe('takes drawn in the light of before', () => {
     expect(chosenOf(after)).not.toHaveProperty('movesOld')
     expect(json(root, LOCK)['guard']).toMatchObject({ mesh: { longClothes: true } })
     expect(game(root)).not.toEqual(written)
+  })
+
+  it('keep a robe’s old skeleton when its poses cannot be drawn with the new one', async () => {
+    const { jobs } = drawing()
+    const { file, root, takes } = await oldGuard(
+      {
+        run: jobs.run,
+        draw: (kind, ...rest) =>
+          kind === 'poses'
+            ? Promise.resolve({ ok: false, reason: 'It broke.' })
+            : jobs.draw(kind, ...rest),
+      },
+      { chosen: false },
+    )
+    const rigged = () => readFileSync(work(root, 'guard', 1, 'rigged.glb'), 'utf8')
+    const before = rigged()
+    await takes.redraw(file, 'guard', ask)
+    expect((await over(takes, file, 'guard')).redraw).toEqual({ drawing: false, failed: [1] })
+    expect(rigged()).toBe(before)
   })
 
   it('leave legs that show as they were, drawn with their side', async () => {

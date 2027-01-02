@@ -237,10 +237,58 @@ class CrouchTest(unittest.TestCase):
         self.assertEqual(self.struck("step")["Hips"], Legs.AT["Hips"])
 
 
+def camera_at(degrees):
+    """Where blender/sheet.py stands the camera to look at the origin from `degrees`."""
+
+    class Way(tuple):
+        def __add__(self, other):
+            return Way(a + b for a, b in zip(self, other))
+
+        def __sub__(self, other):
+            return Way(a - b for a, b in zip(self, other))
+
+        def __mul__(self, by):
+            return Way(a * by for a in self)
+
+        def to_track_quat(self, *_axes):
+            return types.SimpleNamespace(to_euler=lambda: None)
+
+    stands = {name: types.ModuleType(name) for name in ("bpy", "mathutils")}
+    stands["bpy"].types = types.SimpleNamespace(Object=object, Material=object, Scene=object)
+    stands["mathutils"].Vector = Way
+    scene = types.SimpleNamespace(render=types.SimpleNamespace())
+    stands["bpy"].context = types.SimpleNamespace(scene=scene)
+    stands["bpy"].ops = types.SimpleNamespace(
+        render=types.SimpleNamespace(render=lambda **_: None))
+    stands["bpy"].data = types.SimpleNamespace(
+        images=types.SimpleNamespace(load=lambda path: path))
+    before = {name: sys.modules.get(name) for name in stands}
+    sys.modules.update(stands)
+    try:
+        spec = importlib.util.spec_from_file_location("sheet_for_camera", SCRIPT.parent / "sheet.py")
+        sheet = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sheet)
+        sheet.aim_sun = lambda *_: None
+        camera = types.SimpleNamespace(data=types.SimpleNamespace(ortho_scale=1.0))
+        sheet.render_tile(camera, Way((0.0, 0.0, 0.0)), degrees, "tile")
+    finally:
+        for name, was in before.items():
+            if was is None:
+                del sys.modules[name]
+            else:
+                sys.modules[name] = was
+    return camera.location
+
+
 class SheetTest(unittest.TestCase):
-    def test_the_rows_are_the_front_the_characters_left_and_the_back(self):
-        front, side, back = load().SIDES
-        self.assertEqual((front, side, back), (25.0, 90.0, 205.0))
+    """The character faces -Y, so its left is +X."""
+
+    def test_the_rows_are_seen_from_the_front_the_characters_left_and_behind(self):
+        front, side, back = (camera_at(degrees) for degrees in load().SIDES)
+        self.assertLess(front[1], 0.0)
+        self.assertAlmostEqual(side[1], 0.0)
+        self.assertGreater(side[0], 0.0)
+        self.assertGreater(back[1], 0.0)
 
 
 if __name__ == "__main__":

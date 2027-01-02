@@ -2745,6 +2745,27 @@ describe('takes drawn in the light of before', () => {
     expect(document.activeElement).toBe(looked)
   })
 
+  it('say nothing on Mesh while only poses are drawn, or could not be', async () => {
+    const posed = stage([], {
+      takes: [
+        { n: 1, seen: true, oldPoses: true as const },
+        { n: 2, seen: true, old: true as const },
+      ],
+    })
+    const drawing = shown(
+      page({
+        mesh: { ...posed, takes: posed.takes.slice(0, 1) },
+        redraw: { drawing: true, failed: [] },
+      }),
+    )
+    await drawing.settle()
+    expect(drawing.text()).not.toContain(DRAWING)
+    cleanups.splice(0).forEach((c) => c())
+    const failed = shown(page({ mesh: posed, redraw: { drawing: false, failed: [1] } }))
+    await failed.settle()
+    expect(failed.text()).not.toContain('could not be drawn again')
+  })
+
   it('that wait are drawn next when looked at', async () => {
     const view = shown(page({ mesh: takes([1, 2, 3]), redraw: { drawing: true, failed: [] } }))
     await view.settle()

@@ -86,24 +86,32 @@ export function createMeshRedraw(jobs: MeshJobs) {
     failed: new Map(),
   })
 
-  /** Draws one sheet of `take` from `model` and puts it in its folder; throws why it cannot. */
-  async function sheet(
+  /**
+   * Draws files of `take` and puts them in its folder once all are whole, so that none stands
+   * without the others; throws why it cannot. A step whose model is a file of an earlier step
+   * draws from the new one.
+   */
+  async function files(
     take: RedrawnTake,
-    drawing: MeshDrawing,
-    model: string,
-    file: string,
+    steps: [drawing: MeshDrawing, model: string, file: string][],
     signal: AbortSignal,
   ) {
-    if (!existsSync(model)) throw new Error('its mesh file is not there')
     const scratch = resolveInRoot(take.root, `${MESH_REDRAW_DIR}/${randomUUID()}`)
+    // Where each file drawn so far is to be, and where it is meanwhile.
+    const drawn = new Map<string, string>()
     try {
       await mkdir(scratch, { recursive: true })
-      const drawn = join(scratch, basename(file))
-      const result = await jobs.draw(drawing, model, drawn, signal)
-      if (signal.aborted) return
-      if (!result.ok) throw new Error(result.reason)
+      for (const [drawing, model, file] of steps) {
+        const from = drawn.get(model) ?? model
+        if (!existsSync(from)) throw new Error('its mesh file is not there')
+        const to = join(scratch, basename(file))
+        const result = await jobs.draw(drawing, from, to, signal)
+        if (signal.aborted) return
+        if (!result.ok) throw new Error(result.reason)
+        drawn.set(join(take.folder, file), to)
+      }
       // Moved only into a folder that is still there: a take dropped meanwhile gets nothing.
-      await rename(drawn, join(take.folder, file))
+      for (const [to, from] of drawn) await rename(from, to)
     } finally {
       await rm(scratch, { recursive: true, force: true })
     }
@@ -114,18 +122,23 @@ export function createMeshRedraw(jobs: MeshJobs) {
     if (views?.old) {
       const clean = views.file.endsWith(OLD_SHEETS.views)
       const target = clean ? STEP_FILES.views.views! : STEP_FILES.views.meshViews!
-      await sheet(take, 'views', views.model, target, signal)
+      await files(take, [['views', views.model, target]], signal)
     }
     if (!signal.aborted && posesViews(take.folder)?.old) {
       const rigged = join(take.folder, STEP_FILES.rig.rigged!)
+      const clean = join(take.folder, STEP_FILES.clean.clean!)
       // A robe's poses are of a skeleton that holds it together, which the old one did not. What
       // is in the game is a copy, which stays until the take is chosen again.
-      if (takeHasLongClothes(take.folder)) {
-        const clean = join(take.folder, STEP_FILES.clean.clean!)
-        await sheet(take, 'held-rig', clean, STEP_FILES.rig.rigged!, signal)
-        if (signal.aborted) return
-      }
-      await sheet(take, 'poses', rigged, STEP_FILES.poses.poseViews!, signal)
+      await files(
+        take,
+        [
+          ...(takeHasLongClothes(take.folder)
+            ? [['held-rig', clean, STEP_FILES.rig.rigged!] as [MeshDrawing, string, string]]
+            : []),
+          ['poses', rigged, STEP_FILES.poses.poseViews!],
+        ],
+        signal,
+      )
     }
   }
 

@@ -314,7 +314,9 @@ def held_weights(weights: dict[str, float], x: float, z: float, height: float,
     automatic ones by bone name; `hips`, `knee` and `ankle` are those joints' heights. Only what
     changes is given.
 
-    The two legs pull the cloth in the middle alike, so that it is not parted between them.
+    The two legs pull the cloth in the middle alike, so that it is not parted between them. A point
+    near a knee can be left with five bones, both legs' two and the hips; a skinned mesh holds four,
+    so `skin` drops the least, and the sides are then a little uneven there.
     """
     legs = {part: weights.get("Left" + part, 0.0) + weights.get("Right" + part, 0.0) for part in LEG_BONES}
     total = sum(legs.values())
