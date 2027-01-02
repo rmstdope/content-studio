@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'bun:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   MakeMeshTakesBody,
   meshFailure,
@@ -9,6 +11,8 @@ import {
   takeSecondsLeft,
   type ChosenMeshState,
   type MeshStanding,
+  armsMissing,
+  MeshTurnBody,
 } from './meshTakes'
 
 const mesh: ChosenMeshState = {
@@ -133,5 +137,21 @@ describe('a request to adjust a take', () => {
     expect(ask({ stage: 'picture', count: 1, adjust })).toBe(false)
     expect(ask({ stage: 'mesh', count: 1, adjust: { ...adjust, height: 0 } })).toBe(false)
     expect(ask({ stage: 'mesh', count: 1, adjust: { ...adjust, facing: 'up' } })).toBe(false)
+  })
+})
+
+describe('a mesh no skeleton fits', () => {
+  // The sentence is the rig step's, so this holds the two together.
+  const script = readFileSync(join(import.meta.dir, '../../blender/rig_humanoid.py'), 'utf8')
+  const sentence = /said = "(One of its %s [^"]+)"/.exec(script)![1]!
+
+  it('is told by which part could not be found', () => {
+    expect(armsMissing(sentence.replace('%s', 'arms'))).toBe(true)
+    expect(armsMissing(sentence.replace('%s', 'feet'))).toBe(false)
+  })
+
+  it('is turned only a way that changes something', () => {
+    expect(MeshTurnBody.safeParse({ n: 1, facing: 'away' }).success).toBe(true)
+    expect(MeshTurnBody.safeParse({ n: 1, facing: 'towards' }).success).toBe(false)
   })
 })

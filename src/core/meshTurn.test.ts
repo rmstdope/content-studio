@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'bun:test'
+import { FACING_TURN } from './meshSettings'
 import {
+  atSide,
   atView,
   framing,
   LIGHT,
   nearestView,
+  QUESTION_SIDES,
   shownView,
   stepView,
   sunDirection,
@@ -123,5 +126,30 @@ describe('the light of a mesh', () => {
     expect(number('FILL_GREY')).toBe(LIGHT.fillGrey)
     expect(number('FILL_STRENGTH')).toBe(LIGHT.fillStrength)
     expect(number('SHEEN')).toBe(LIGHT.sheen)
+  })
+})
+
+describe('asking which side is the front', () => {
+  it('looks level at a side', () => {
+    expect(atSide(270)).toEqual({
+      azimuth: 270 * degrees,
+      elevation: 0,
+      zoom: 1,
+      x: 0,
+      y: 0,
+      view: null,
+    })
+  })
+
+  // The side pressed is the mesh's front, so turning by what the press means must bring it round.
+  it('turns the side pressed to face the viewer', () => {
+    for (const { degrees: round, facing } of QUESTION_SIDES) {
+      const [x, , z] = turnCamera(atSide(round)).toCamera
+      const by = FACING_TURN[facing] * degrees
+      // Counter-clockwise from above, about the up axis.
+      expect(x * Math.cos(by) + z * Math.sin(by)).toBeCloseTo(0, 6)
+      expect(-x * Math.sin(by) + z * Math.cos(by)).toBeCloseTo(1, 6)
+    }
+    expect(QUESTION_SIDES.map((side) => side.name)).toEqual(['Left', 'Back', 'Right'])
   })
 })

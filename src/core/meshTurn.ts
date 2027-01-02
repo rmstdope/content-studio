@@ -31,6 +31,16 @@ export const LIGHT = {
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180
 
+/**
+ * The sides of a mesh beside its front, as the question which side is the front shows them: the
+ * degrees round the up axis each is seen from, and the way the front then points (`MeshFacing`).
+ */
+export const QUESTION_SIDES = [
+  { name: 'Left', degrees: 90, facing: 'right' },
+  { name: 'Back', degrees: 180, facing: 'away' },
+  { name: 'Right', degrees: 270, facing: 'left' },
+] as const
+
 /** How close it can be looked at, the whole mesh being 1. */
 export const MOST_ZOOM = 6
 
@@ -59,6 +69,11 @@ export function atView(view: number): Turn {
     y: 0,
     view,
   }
+}
+
+/** A side looked at level, the whole mesh showing: `degrees` round from the front. */
+export function atSide(degrees: number): Turn {
+  return { ...atView(0), azimuth: radians(degrees), view: null }
 }
 
 const clamp = (value: number, most: number) => Math.max(-most, Math.min(most, value))
