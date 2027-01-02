@@ -39,7 +39,9 @@ POSES = [
     ("elbows", []),
     ("step", [("LeftUpperLeg", "X", -60.0), ("LeftLowerLeg", "X", 70.0), ("RightUpperLeg", "X", 30.0)]),
     ("crouch", [("LeftUpperLeg", "X", -80.0), ("RightUpperLeg", "X", -80.0),
-                ("LeftLowerLeg", "X", 100.0), ("RightLowerLeg", "X", 100.0)]),
+                ("LeftLowerLeg", "X", 100.0), ("RightLowerLeg", "X", 100.0),
+                # The shins lean back, so the feet are turned back to lie flat.
+                ("LeftFoot", "X", -20.0), ("RightFoot", "X", -20.0)]),
     ("twist and bow", [("Spine", "X", 30.0), ("Chest", "Z", 40.0), ("Head", "Z", -40.0)]),
 ]
 
@@ -124,17 +126,29 @@ def rest_arms(skeleton: bpy.types.Object) -> dict:
     }
 
 
+def ankle_heights(skeleton: bpy.types.Object) -> list[float]:
+    """How high each ankle is in the world."""
+    bones = skeleton.pose.bones
+    return [(skeleton.matrix_world @ bones[side + "Foot"].head).z for side, _sign in SIDE_SIGNS]
+
+
 def strike(skeleton: bpy.types.Object, name: str, turns: list, arms: dict) -> None:
     """Puts the skeleton in one pose."""
     for bone in skeleton.pose.bones:
         bone.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
+    standing = ankle_heights(skeleton)
     for bone_name, axis, degrees in turns:
         turn(skeleton, bone_name, Matrix.Rotation(math.radians(degrees), 4, axis))
     for bone_name, way in arm_aims(name, arms):
         end = bone_name.replace("LowerArm", "Hand").replace("UpperArm", "LowerArm")
         swing = pointing(skeleton, bone_name, end).rotation_difference(Vector(way))
         turn(skeleton, bone_name, swing.to_matrix().to_4x4())
+    if name == "crouch":
+        # Bent legs lift the feet. The hips come down by what the lower foot rose, so that neither
+        # foot goes through the ground.
+        drop = min(now - was for now, was in zip(ankle_heights(skeleton), standing))
+        turn(skeleton, "Hips", Matrix.Translation(Vector((0.0, 0.0, -drop))))
 
 
 def posed_points(body: bpy.types.Object) -> list[Vector]:

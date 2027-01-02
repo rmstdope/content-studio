@@ -19,7 +19,7 @@ python3 worker/mesh/make_mesh.py --id chest --text "A wooden chest." --seed 31 \
 | clean   | `blender/normalise.py`; for a humanoid then `blender/render_sides.py`, `sides_to_draw.py`, mflux and `paint_all_round.py` | `blender` on the path (uv and mflux to paint) | `clean.glb`, `paint.json`               |
 | views   | `blender/render_views.py`                                                                                                 | `blender`                                     | `sheet_mesh_2.png`, `sheet_clean_2.png` |
 | rig     | `blender/rig_humanoid.py`                                                                                                 | `blender` (humanoids only)                    | `rigged.glb`                            |
-| poses   | `blender/pose_views.py`                                                                                                   | `blender` (humanoids only)                    | `sheet_poses_4.png`                     |
+| poses   | `blender/pose_views.py`                                                                                                   | `blender` (humanoids only)                    | `sheet_poses_5.png`                     |
 
 The port is looked for in `$TRELLIS_MAC`, then beside this repository as `trellis-mac`. It loads a
 background remover licensed for non-commercial use only; `trellis_generate.py` keeps it from being
@@ -28,7 +28,8 @@ loaded, which is why the picture is cut out first.
 `--detail low|normal|high` halves or doubles the kind's triangles (`--triangles` overrides it),
 `--colour own` cleans the mesh with the generated colours in place of the picture's (the colour step
 still runs, and still refuses a mesh that does not match; the mesh is then not painted with its
-picture either; `paint_all_round.py` leaves in `work/paint.json` what it did not paint), and `--turn <degrees>` turns the mesh
+picture either; `work/paint.json` says what was not painted, and a picture that does not fit the
+front ends the painting before the sides are drawn), and `--turn <degrees>` turns the mesh
 about its up axis. All three are used from the clean step on, so a take can be made again with others
 from `mesh.glb`, `coloured.glb` and `solid.ply`.
 

@@ -270,6 +270,133 @@ class Filled(unittest.TestCase):
         self.assertTrue(solid[67, 38, 32], "the part")
         self.assertEqual(closing, 3)
 
+    def test_a_hollow_hand_too_small_to_tell_by_its_volume_is_filled(self) -> None:
+        grid = np.zeros((96, 96, 96), dtype=bool)
+        shell(grid, (12, 20, 12), (60, 68, 60))
+        shell(grid, (59, 34, 30), (69, 48, 36))
+        grid[68, 40:43, 32:35] = False
+        self.assertLess(8 * 12 * 4, solidify.STILL_FILLING * 48**3)
+
+        solid, closing = solidify.filled(grid)
+
+        self.assertEqual(closing, 1)
+        # All of it but the layer just inside the gap.
+        self.assertTrue(solid[60:67, 35:47, 31:35].all(), "the hand")
+
+    def test_a_sleeve_open_as_wide_as_it_is_hollow_is_filled(self) -> None:
+        for bore in (5, 7):
+            with self.subTest(bore=bore):
+                grid = np.zeros((96, 96, 96), dtype=bool)
+                shell(grid, (12, 20, 12), (60, 68, 60))
+                shell(grid, (59, 34, 30), (80, 36 + bore, 32 + bore))
+                # The wrist: the whole end of the tube is open.
+                grid[79, 35 : 35 + bore, 31 : 31 + bore] = False
+
+                solid, closing = solidify.filled(grid)
+
+                self.assertEqual(closing, 1)
+                self.assertTrue(solid[61:76, 35 : 35 + bore, 31 : 31 + bore].all())
+
+    def test_a_deep_well_too_wide_for_any_closing_stays_open(self) -> None:
+        """Its middle is never filled, and must not pass for open air behind the ring around it."""
+        grid = np.zeros((96, 96, 96), dtype=bool)
+        shell(grid, (12, 20, 20), (68, 68, 68))
+        x, y, z = np.indices(grid.shape)
+        from_axis = np.hypot(y - 44, z - 44)
+        bore = (x >= 22) & (x < 68)
+        grid[bore & (from_axis <= 10)] = True
+        grid[(x >= 23) & (x < 68) & (from_axis <= 9)] = False
+
+        solid, closing = solidify.filled(grid)
+
+        plain = solidify.stood_on_the_ground(solidify.closed(grid, closing), solidify.PADDING)
+        inside = (x >= 23) & (x < 67) & (from_axis <= 9)
+        self.assertTrue(np.array_equal(solid[inside], plain[inside]))
+
+    def test_a_short_wide_sleeve_is_filled_to_its_middle(self) -> None:
+        for bore in (13, 14):
+            with self.subTest(bore=bore):
+                grid = np.zeros((96, 96, 96), dtype=bool)
+                shell(grid, (12, 20, 12), (40, 68, 60))
+                shell(grid, (39, 34, 28), (65, 36 + bore, 30 + bore))
+                grid[64, 35 : 35 + bore, 29 : 29 + bore] = False
+
+                solid, closing = solidify.filled(grid)
+
+                self.assertEqual(closing, 1)
+                self.assertTrue(solid[41:56, 35 : 35 + bore, 29 : 29 + bore].all())
+
+    def test_filling_an_open_sleeve_does_not_join_the_legs_of_the_same_figure(self) -> None:
+        for gap in (4, 6, 8):
+            with self.subTest(gap=gap):
+                grid = np.zeros((96, 96, 96), dtype=bool)
+                shell(grid, (14, 14, 20), (34, 60, 44))
+                shell(grid, (34 + gap, 14, 20), (54 + gap, 60, 44))
+                shell(grid, (14, 59, 20), (54 + gap, 80, 44))
+                shell(grid, (53 + gap, 64, 28), (84, 71, 35))
+                grid[83, 65:70, 29:34] = False
+
+                solid, _closing = solidify.filled(grid)
+
+                self.assertTrue(solid[55 + gap : 80, 65:70, 29:34].all(), "the sleeve")
+                self.assertFalse(solid[35 : 33 + gap, 16:55, 22:42].any(), "between the legs")
+
+    def test_a_well_or_a_tunnel_in_a_solid_part_stays_open(self) -> None:
+        """Their walls are thick: nothing there is a thin shell that could tear."""
+        recesses = (
+            ("well", (8, 8), 20),
+            ("wide well", (10, 10), 24),
+            ("cup", (12, 12), 20),
+            ("wide cup", (14, 14), 24),
+            ("tunnel", (6, 12), 24),
+        )
+        for name, size, depth in recesses:
+            with self.subTest(name):
+                grid = np.zeros((96, 96, 96), dtype=bool)
+                shell(grid, (20, 20, 20), (44, 68, 68))
+                (wide, deep), end = size, 44
+                bottom = end - depth
+                y, z = 38, 38
+                # The walls of the recess, cut into the block from its face at x = 43.
+                grid[bottom:end, y : y + deep + 2, z : z + wide + 2] = True
+                grid[bottom + 1 : end, y + 1 : y + deep + 1, z + 1 : z + wide + 1] = False
+                if name == "tunnel":
+                    grid[20, y + 1 : y + deep + 1, z + 1 : z + wide + 1] = False
+
+                solid, closing = solidify.filled(grid)
+
+                # All of the recess is as the closing width left it: nothing is added to it.
+                plain = solidify.stood_on_the_ground(
+                    solidify.closed(grid, closing), solidify.PADDING
+                )
+                inside = np.s_[bottom + 1 : end, y + 1 : y + deep + 1, z + 1 : z + wide + 1]
+                self.assertTrue(np.array_equal(solid[inside], plain[inside]))
+                self.assertFalse(solid[32, y + deep // 2 + 1, z + wide // 2 + 1])
+
+    def test_legs_close_to_each_other_are_not_joined(self) -> None:
+        for gap in (2, 3, 4, 6):
+            with self.subTest(gap=gap):
+                grid = np.zeros((96, 96, 96), dtype=bool)
+                shell(grid, (14, 14, 20), (34, 60, 44))
+                shell(grid, (34 + gap, 14, 20), (54 + gap, 60, 44))
+                shell(grid, (14, 59, 20), (54 + gap, 80, 44))
+
+                solid, closing = solidify.filled(grid)
+
+                self.assertEqual(closing, 1)
+                self.assertFalse(solid[35 : 33 + gap, 16:55, 22:42].any())
+
+    def test_an_arm_close_along_the_body_is_not_joined_to_it(self) -> None:
+        grid = np.zeros((96, 96, 96), dtype=bool)
+        shell(grid, (30, 10, 30), (60, 70, 50))
+        shell(grid, (64, 30, 34), (72, 69, 46))
+        shell(grid, (59, 62, 34), (65, 70, 46))
+
+        solid, closing = solidify.filled(grid)
+
+        self.assertEqual(closing, 1)
+        self.assertFalse(solid[61:63, 30:60, 36:44].any())
+
     def test_a_closed_shape_has_its_gaps_closed_by_the_least(self) -> None:
         shell(self.grid, (12, 20, 12), (36, 44, 36))
         solid, closing = solidify.filled(self.grid)

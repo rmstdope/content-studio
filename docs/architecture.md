@@ -3252,7 +3252,8 @@ the front above the back, cut up in the browser.
 - Meshes come with their arms at any angle, hanging to straight out, so the arm poses aim each arm
   bone at a direction rather than turning it by a fixed angle: raised out to the side and up, level
   to the front, the elbows bent toward the front, and down to 20 degrees from hanging. Arms that
-  already hang closer than that are left as modelled, so they do not enter the body. The sheet's
+  already hang closer than that are left as modelled, so they do not enter the body. The crouch
+  lowers the hips by what the bent legs lifted the feet, and lays the feet flat. The sheet's
   file name carries a number that goes up when the poses are struck another way: an older sheet is
   not shown, and the take has no poses until they are made again.
 - The skeleton and the sheet are kept in the mesh take's folder, so choosing the take again shows
@@ -3373,7 +3374,18 @@ a take chosen in the one before.
   fills more of the inside than a fiftieth of that volume at one step. A broad figure whose
   belly alone stayed hollow passed the first test, and came out of the cleaning as a crumpled
   shard. What a wider closing merely joins, such as the slot between two legs, is not counted
-  as filling, so close limbs are not closed wider for it; a hollow part smaller than that fiftieth, a hand, can still pass, and so can a part that is open as wide as it is hollow, a sleeve at the wrist, since closing it is joining it. The surface is sampled the same way every time, so a mesh
+  as filling, so close limbs are not closed wider for it. Neither volume tells of a hollow part
+  smaller than that fiftieth, a hand, or of one open as wide as it is hollow, a sleeve at the wrist,
+  since closing it is joining it. So those are filled by themselves, without closing anything else
+  wider: where a wider closing fills 64 or more voxels, lying together, that are shut in (a
+  straight walk from each meets the surface in at least 24 of the 26 directions to a neighbour),
+  they are added to the solid, with the way out as far as that closing reaches. Each such space is
+  judged whole, and only added where its walls are thin, with open air (neither shut in nor filled
+  by the closing that fills it) in at least a quarter of what lies within 5 voxels around: a well
+  or a tunnel in a solid part stays open, while a thin-walled cup narrow enough for a closing to
+  fill it is filled. The slot between two close limbs is open both ways along it and is left. A
+  hollow that has three ways out or more from most of it can still pass, and one that is
+  too wide for any closing, or flares, may be left or filled only in part. The surface is sampled the same way every time, so a mesh
   gives the same solid every time), and drops the
   thin scraps of ground the mesh
   model draws just above the ground beside a foot (columns of the lowest 6 layers that are at most
@@ -3402,6 +3414,10 @@ a take chosen in the one before.
     other renders are cleaned of speckles and thin lines, and each colour in them is moved to the
     colour the bent picture shows where the front render has it. The four are laid side by side
     on one sheet of 2048 by 1024 (`work/sides_start.png`), each as wide as its figure needs.
+    When the bent picture shares less than 0.85 of the front render's outline, no sheet is laid
+    out: it leaves `work/paint.json` saying nothing was painted, prints that, and the step ends
+    there with success (`run_step` in `make_mesh.py` stops at that report), so the picture model
+    is not run for a painter that would paint nothing.
   - The picture model (FLUX.2 klein 4B) draws over the whole sheet in one go
     (`work/sides_drawn.png`; 8 steps, half of the start picture kept, the mesh's seed): drawn
     together, the sides get the front's hair, skin and clothes. Its words name no subject, as the
@@ -3424,16 +3440,15 @@ a take chosen in the one before.
   its outputs are: the picture model writes beside a file that is there, not over it, and an
   earlier cleaning's sheet would be painted on. Sides that were not drawn stop the step. The
   white a drawn side leaves inside its render's outline counts as ground and is not painted,
-  unless the place was pale before it was drawn over (a white shirt). The sheet is drawn before
-  it is known whether anything will be painted, which costs a picture that does not fit half a
-  minute, which is left so for now. Cleaning is timed, and guessed, apart for a mesh that is
-  painted (`mesh-clean-painted` in `core/takeTimes.ts`, guessed 47 s) and one that is not
-  (`mesh-clean`, 5 s), by the take's kind and colour (`paintsMesh`).
-  A drawn side that shares less than 0.8 of its render's outline is left out, and when the bent
-  picture shares less than 0.85 of the front render's nothing is painted: the program prints
-  that and it is no failure. Blender not finishing is still said as such: the painting is not
+  unless the place was pale before it was drawn over (a white shirt). Cleaning is timed, and
+  guessed, apart for a mesh that is painted (`mesh-clean-painted` in `core/takeTimes.ts`, guessed
+  47 s) and one that is not (`mesh-clean`, 5 s), by the take's kind and colour (`paintsMesh`). A
+  cleaning that was to paint and painted nothing is not timed: it drew no sides.
+  A drawn side that shares less than 0.8 of its render's outline is left out, and a bent picture
+  that does not fit the front leaves the mesh unpainted (above): the program prints that and it
+  is no failure. Blender not finishing is still said as such: the painting is not
   run on a mesh that was never written.
-  The take says what was not painted (as-je59; screens `docs/ui/as-je59-*.html`). The painter
+  The take says what was not painted (as-je59; screens `docs/ui/as-je59-*.html`). The painting
   leaves `work/paint.json` (`{"unpainted": "all"}`, or the drawn sides left out of `left`,
   `right` and `back`, none when painted all round; the mesh's own sides, 270 degrees being
   `left`, the side the Left view shows), a file of the clean step (`STEP_FILES`), removed before

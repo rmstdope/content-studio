@@ -1276,7 +1276,7 @@ describe('a humanoid’s poses', () => {
   it('come by themselves when its mesh is chosen, and put nothing in the game', async () => {
     const { root, file, takes } = await chosenGuard()
     expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_4.png')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_5.png')
     expect(existsSync(join(root, GAME))).toBe(false)
   })
 
@@ -1766,7 +1766,7 @@ describe('takes drawn in the light of before', () => {
   const NAMES = [
     ['sheet_clean_2.png', 'sheet_clean.png'],
     ['sheet_mesh_2.png', 'sheet_mesh.png'],
-    ['sheet_poses_4.png', 'sheet_poses_2.png'],
+    ['sheet_poses_5.png', 'sheet_poses_2.png'],
   ] as const
 
   /** Names a take's sheets as they were before the daylight. */
@@ -1936,7 +1936,7 @@ describe('takes drawn in the light of before', () => {
     const view = await over(takes, file, 'guard')
     expect(drawn).toEqual(['views 1 clean.glb', 'poses 1 rigged.glb'])
     expect(view.mesh.takes[0]).not.toHaveProperty('oldPoses')
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_4.png')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_5.png')
   })
 })
 
@@ -2007,6 +2007,31 @@ describe('the time told for cleaning a mesh', () => {
     const times = () => json(root, 'content-studio/cache/take-times.json')
     while (!times()['mesh-clean-painted']) await Bun.sleep(2)
     expect(times()).toMatchObject({ 'mesh-clean': [4], 'mesh-clean-painted': [47] })
+  })
+
+  it('does not time a cleaning that painted nothing as a painted one', async () => {
+    const { file, root } = repo()
+    const fake = createFakeMeshJobs({ unpainted: 'all' })
+    const takes = service({
+      standIn: false,
+      draw,
+      run: (request, options) =>
+        fake.run(request, {
+          ...options,
+          // The stand-in's steps take no time, and no time is not recorded.
+          onProgress: (progress) =>
+            options?.onProgress?.(
+              progress.state === 'done' ? { ...progress, seconds: 8 } : progress,
+            ),
+        }),
+    })
+    await withPicture(takes, file, 'guard')
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    const times = () => json(root, 'content-studio/cache/take-times.json')
+    // The views are timed after the clean step, so its time would be there by now.
+    while (!times()['mesh-views']) await Bun.sleep(2)
+    expect(times()).not.toHaveProperty('mesh-clean-painted')
   })
 })
 

@@ -8,6 +8,7 @@ Usage: uv run --with trimesh --with scipy --with scikit-image --with numpy \
            python solidify.py <in.glb> <out.ply> [voxels along the longest side]
 """
 
+import itertools
 import sys
 
 import numpy as np
@@ -22,6 +23,21 @@ FILLED_WHEN = 0.9
 # And when no wider closing fills more of the inside than this share of that volume at one step:
 # a part that only then fills (a belly, a leg) adds several hundredths at once.
 STILL_FILLING = 0.02
+# An empty voxel is shut in when a straight walk from it meets the surface in at least this many of
+# the 26 directions to a neighbour: two at most lead out. Deep in a hand or a sleeve only the way
+# out is open. Between two limbs that are close, both ways along the slot are, and what lies that
+# way.
+SHUT_IN = 24
+# A hollow is a space of at least this many shut-in voxels that lie together and that a wider
+# closing fills. The corners that a wider closing rounds off leave far smaller heaps.
+HOLLOW = 64
+# A hollow's wall is thin, a shell that can tear, when this share of what lies within so many voxels
+# of the hollow is open air. Around a well or a tunnel in a solid part nearly all of it is solid.
+BEYOND_WALL = 5
+THIN_WALLED = 0.25
+# The closing that fills a hollow is the narrowest that fills this share of it: a voxel or two by
+# its opening may fill only much later.
+HOLLOW_FILLED = 0.95
 # The surface is sampled the same way every time, so that a mesh gives the same solid every time.
 SAMPLING = 1
 # The empty voxels around the mesh: more than the widest closing, which would else be cut short
@@ -64,6 +80,76 @@ def newly_filled(narrower: np.ndarray, wider: np.ndarray, joined_wider: np.ndarr
     bore is left out with them, and the corners of any hollow: the count is on the low side.
     """
     return int((wider & ~narrower & ~joined_wider).sum())
+
+
+def walled(grid: np.ndarray, direction: tuple[int, int, int]) -> np.ndarray:
+    """Which voxels meet the surface on a straight walk from them in the given direction."""
+    axis = next(i for i in range(3) if direction[i])
+    across = [step for i, step in enumerate(direction) if i != axis]
+    surface = np.moveaxis(grid, axis, 0)
+    meets = np.zeros_like(surface)
+    layers = range(len(surface))
+    # One layer at a time, from the side the walk goes towards: a voxel meets the surface when
+    # the next one on its walk is surface or meets it.
+    for i in layers[-2::-1] if direction[axis] > 0 else layers[1:]:
+        ahead = surface[i + direction[axis]] | meets[i + direction[axis]]
+        here = meets[i]
+        to = tuple(slice(max(-s, 0), -s if s > 0 else None) for s in across)
+        of = tuple(slice(max(s, 0), s if s < 0 else None) for s in across)
+        here[to] = ahead[of]
+    return np.moveaxis(meets, 0, axis)
+
+
+def shut_in(grid: np.ndarray) -> np.ndarray:
+    """The voxels that have the surface all around them but for two directions at most."""
+    walls = np.zeros(grid.shape, dtype=np.uint8)
+    for direction in itertools.product((-1, 0, 1), repeat=3):
+        if any(direction):
+            walls += walled(grid, direction)
+    return walls >= SHUT_IN
+
+
+def has_thin_walls(hollow: np.ndarray, not_air: np.ndarray) -> bool:
+    """Whether open air lies close around the hollow, behind walls that are thus thin.
+
+    `not_air` is what the closing that fills the hollow fills, so that neither the hollow itself
+    nor its mouth counts for much, and what is shut in: the middle of a well that no closing
+    fills is no open air.
+    """
+    around = ndimage.binary_dilation(hollow, iterations=BEYOND_WALL) & ~hollow
+    return bool((around & ~not_air).sum() >= around.sum() * THIN_WALLED)
+
+
+def with_hollows(solids: list[np.ndarray], closing: int, inside: np.ndarray) -> np.ndarray:
+    """The solid at the chosen closing width, with the thin-walled hollows that wider ones fill.
+
+    This finds what the volume cannot tell: a part too small to show in it, and one open as wide
+    as it is hollow. Only those spaces are filled, so nothing else is closed wider for them.
+    Each is judged as a whole: a wide one fills from its corners inward, width by width, and a
+    corner on its own has the rest of the hollow beside it, which would pass for open air.
+    """
+    result = solids[closing].copy()
+    pieces, _count = ndimage.label(solids[-1] & ~result & inside)
+    for number, box in enumerate(ndimage.find_objects(pieces), start=1):
+        if (pieces[box] == number).sum() < HOLLOW:
+            continue
+        # Room for the walls and what lies behind them, and for the way out of the hollow.
+        room = max(BEYOND_WALL, len(solids) + 1)
+        box = tuple(slice(max(s.start - room, 0), s.stop + room) for s in box)
+        hollow = pieces[box] == number
+        width = next(
+            w
+            for w in range(closing + 1, len(solids))
+            if w == len(solids) - 1 or solids[w][box][hollow].mean() >= HOLLOW_FILLED
+        )
+        if not has_thin_walls(hollow, solids[width][box] | inside[box]):
+            continue
+        # Towards its mouth the hollow is not shut in: take that in too, as far as that closing
+        # reaches.
+        result[box] |= ndimage.binary_dilation(
+            hollow, iterations=width + 1, mask=solids[width][box] & ~result[box] | hollow
+        )
+    return result
 
 
 def filled_at(volumes: list[int], filling: list[int]) -> int:
@@ -151,7 +237,8 @@ def filled(grid: np.ndarray) -> tuple[np.ndarray, int]:
     # thickened, what it encloses is filled, and the thickening is taken off again. While a gap
     # is still open little is left; once the inside fills, the volume jumps and then hardly
     # grows. The smallest width that reaches most of the largest volume, and after which no wider
-    # one fills much more of the inside, is used.
+    # one fills much more of the inside, is used. A small hollow that only a wider one fills is
+    # filled by itself.
     solids = [
         stood_on_the_ground(closed(grid, width), PADDING) for width in range(1, MOST_CLOSING + 1)
     ]
@@ -163,7 +250,7 @@ def filled(grid: np.ndarray) -> tuple[np.ndarray, int]:
     closing = filled_at(volumes, filling)
     if max(volumes) < grid.sum() * 2:
         raise SystemExit("The inside never filled: the surface has gaps wider than can be closed.")
-    return solids[closing], closing + 1
+    return with_hollows(solids, closing, shut_in(grid)), closing + 1
 
 
 def solidify(source: str, target: str, resolution: int) -> None:

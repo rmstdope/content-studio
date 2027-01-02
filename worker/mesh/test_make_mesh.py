@@ -50,9 +50,9 @@ class Planning(unittest.TestCase):
         work = "/takes/chest/work/"
         rig, poses = plan["rig"].commands[0], plan["poses"].commands[0]
         self.assertEqual(rig[-2:], [work + "clean.glb", work + "rigged.glb"])
-        self.assertEqual(poses[-2:], [work + "rigged.glb", work + "sheet_poses_4.png"])
+        self.assertEqual(poses[-2:], [work + "rigged.glb", work + "sheet_poses_5.png"])
         self.assertEqual(plan["rig"].outputs, ["work/rigged.glb"])
-        self.assertEqual(plan["poses"].outputs, ["work/sheet_poses_4.png"])
+        self.assertEqual(plan["poses"].outputs, ["work/sheet_poses_5.png"])
 
     def test_the_seed_and_the_words_reach_the_image_model(self) -> None:
         concept = make_mesh.steps(job(), TRELLIS)[0]
@@ -316,7 +316,7 @@ class Running(unittest.TestCase):
         self.assertEqual(
             self.placed(),
             ["clean.glb", "concept.png", "cutout.png", "rigged.glb"]
-            + ["sheet_clean_2.png", "sheet_mesh_2.png", "sheet_poses_4.png"],
+            + ["sheet_clean_2.png", "sheet_mesh_2.png", "sheet_poses_5.png"],
         )
         self.assertFalse((self.folder / "work/mesh.obj").exists())
         self.assertTrue((self.folder / "work/mesh.glb").is_file(), "the working files stay")
@@ -351,7 +351,7 @@ class Running(unittest.TestCase):
         self.make(self.job(kind="humanoid"))
         self.make(self.job(kind="prop"))
         self.assertNotIn("rigged.glb", self.placed())
-        self.assertNotIn("sheet_poses_4.png", self.placed())
+        self.assertNotIn("sheet_poses_5.png", self.placed())
 
     def test_a_run_removes_no_file_it_does_not_make(self) -> None:
         self.folder.mkdir()
@@ -530,6 +530,21 @@ class OneStep(unittest.TestCase):
 
         make_mesh.only(job(kind="humanoid", folder=str(self.folder)), "clean", TRELLIS, execute=execute)
         self.assertEqual(seen[0], [False, False, False])
+
+    def test_a_picture_that_cannot_be_painted_on_the_mesh_has_no_sides_drawn(self) -> None:
+        """The painter would paint nothing, so the picture model is not run."""
+
+        def execute(command: list[str]) -> tuple[int, str]:
+            self.ran.append(command)
+            (self.folder / "work/clean.glb").write_text("clean")
+            if any(part.endswith("sides_to_draw.py") for part in command):
+                (self.folder / "work/paint.json").write_text('{"unpainted": "all"}')
+            return 0, ""
+
+        make_mesh.only(job(kind="humanoid", folder=str(self.folder)), "clean", TRELLIS, execute=execute)
+        self.assertEqual(len(self.ran), 3)
+        self.assertNotIn("mflux-generate-flux2", [command[0] for command in self.ran])
+        self.assertTrue((self.folder / "work/paint.json").exists())
 
     def test_a_painting_that_fails_says_its_own_reason(self) -> None:
         def execute(command: list[str]) -> tuple[int, str]:
