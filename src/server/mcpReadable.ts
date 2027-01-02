@@ -141,6 +141,11 @@ export const READABLE: readonly Readable[] = [
     '/api/meshes/:id/poses/:n',
     `the sheet of Poses of a humanoid’s mesh take, the front above the back, left to right ${MESH_POSES.join(', ')}`,
   ),
+  file(
+    'Meshes',
+    '/api/meshes/:id/poses/:n/model',
+    'a humanoid’s mesh take with its skeleton, as its Poses were drawn from: a GLB',
+  ),
   state('Sound effects', '/api/effects/making', 'the effects being made now'),
   state('Sound effects', '/api/effects/models', 'the sound effects model'),
   state('Sound effects', '/api/effects/batch', 'the making of the effects list'),

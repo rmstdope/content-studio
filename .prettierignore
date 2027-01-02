@@ -12,3 +12,4 @@ test/fixtures/**/*.json
 
 # Written by `bun run schema`, as JSON.stringify writes it; a test checks it is up to date.
 schema/
+src/core/stockMotions.json

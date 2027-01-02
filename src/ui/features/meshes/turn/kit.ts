@@ -1,5 +1,5 @@
 import { createContext } from 'react'
-import { parseGlb } from '../../../../core/glb'
+import { parseGlb, type GlbMesh } from '../../../../core/glb'
 import { fetchStudio } from '../../../api/core'
 import { createTurnRenderer, type LoadedMesh, type TurnRenderer } from './renderer'
 
@@ -15,7 +15,8 @@ export interface TurnKit {
   renderer(canvas: HTMLCanvasElement): TurnRenderer
 }
 
-async function fetched(url: string): Promise<Blob> {
+/** The bytes at `url`; rejects when it does not answer with them. */
+export async function fetched(url: string): Promise<Blob> {
   const response = await fetchStudio(url)
   if (!response.ok) throw new Error(`${url} answered ${response.status}`)
   return response.blob()
@@ -25,19 +26,25 @@ async function fetched(url: string): Promise<Blob> {
 const bitmap = (blob: Blob) =>
   createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
 
+/** Whether this browser can show 3D. */
+export function canDraw(): boolean {
+  const gl = document.createElement('canvas').getContext('webgl2')
+  gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  return Boolean(gl)
+}
+
+/** A mesh's picture, ready to be drawn; null when it has none. */
+export const pictureOf = async (mesh: GlbMesh) =>
+  mesh.texture
+    ? bitmap(new Blob([mesh.texture.bytes as BlobPart], { type: mesh.texture.mime }))
+    : null
+
 const browserKit: TurnKit = {
-  supported() {
-    const gl = document.createElement('canvas').getContext('webgl2')
-    gl?.getExtension('WEBGL_lose_context')?.loseContext()
-    return Boolean(gl)
-  },
+  supported: canDraw,
   async load(url) {
     const file = await fetched(url)
     const mesh = parseGlb(new Uint8Array(await file.arrayBuffer()))
-    const picture = mesh.texture
-      ? await bitmap(new Blob([mesh.texture.bytes as BlobPart], { type: mesh.texture.mime }))
-      : null
-    return { mesh, picture }
+    return { mesh, picture: await pictureOf(mesh) }
   },
   renderer: createTurnRenderer,
 }

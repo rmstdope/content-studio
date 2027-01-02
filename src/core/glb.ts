@@ -18,6 +18,29 @@ export interface GlbMesh {
   max: [number, number, number]
 }
 
+/** A bone of a mesh's skeleton, as it rests. */
+export interface GlbBone {
+  name: string
+  /** The bone it hangs from, as a place in the list; -1: none. */
+  parent: number
+  /** Where it is in the world at rest, a 4×4 matrix by column. */
+  rest: number[]
+}
+
+/** A mesh with the skeleton that moves it, read from a GLB as `blender/rig_humanoid.py` writes one. */
+export interface GlbRig {
+  /** The mesh as it rests. */
+  mesh: GlbMesh
+  /** Its bones, each after the one it hangs from. */
+  bones: GlbBone[]
+  /** For each bone, the 4×4 matrix that takes a corner at rest into the bone's own space. */
+  binds: Float32Array
+  /** For each corner, the four bones that move it. */
+  joints: Uint16Array
+  /** For each corner, how much each of its four bones moves it. */
+  weights: Float32Array
+}
+
 const index = z.number().int().nonnegative()
 const three = z.tuple([z.number(), z.number(), z.number()])
 
@@ -26,7 +49,9 @@ const GltfSchema = z.object({
   scenes: z.array(z.object({ nodes: z.array(index).default([]) })).min(1),
   nodes: z.array(
     z.object({
+      name: z.string().optional(),
       mesh: index.optional(),
+      skin: index.optional(),
       children: z.array(index).optional(),
       matrix: z.array(z.number()).length(16).optional(),
       translation: three.optional(),
@@ -38,7 +63,13 @@ const GltfSchema = z.object({
     z.object({
       primitives: z.array(
         z.object({
-          attributes: z.object({ POSITION: index, NORMAL: index, TEXCOORD_0: index.optional() }),
+          attributes: z.object({
+            POSITION: index,
+            NORMAL: index,
+            TEXCOORD_0: index.optional(),
+            JOINTS_0: index.optional(),
+            WEIGHTS_0: index.optional(),
+          }),
           indices: index,
           material: index.optional(),
           mode: z.literal(4).optional(),
@@ -46,6 +77,9 @@ const GltfSchema = z.object({
       ),
     }),
   ),
+  skins: z
+    .array(z.object({ joints: z.array(index).min(1), inverseBindMatrices: index.optional() }))
+    .optional(),
   materials: z
     .array(
       z.object({
@@ -66,7 +100,7 @@ const GltfSchema = z.object({
       byteOffset: index.default(0),
       componentType: z.number(),
       count: index,
-      type: z.enum(['SCALAR', 'VEC2', 'VEC3', 'VEC4']),
+      type: z.enum(['SCALAR', 'VEC2', 'VEC3', 'VEC4', 'MAT4']),
     }),
   ),
   bufferViews: z.array(
@@ -76,7 +110,7 @@ const GltfSchema = z.object({
 
 type Gltf = z.output<typeof GltfSchema>
 
-const WIDTHS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 } as const
+const WIDTHS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 } as const
 
 /** A 4×4 matrix, by column as glTF writes it. */
 type Matrix = number[]
@@ -130,8 +164,17 @@ function chunks(bytes: Uint8Array): { json: unknown; binary: Uint8Array } {
   return { json, binary: bytes.subarray(start, start + binLength) }
 }
 
-/** Reads a GLB; throws when it is not one this can draw. */
-export function parseGlb(bytes: Uint8Array): GlbMesh {
+type Primitive = Gltf['meshes'][number]['primitives'][number]
+
+/** A part of a GLB's mesh: where its node puts it, and the node. */
+interface Part {
+  primitive: Primitive
+  world: Matrix
+  node: number
+}
+
+/** A GLB opened: its parts, where every node is at rest, and the reading of its numbers. */
+function opened(bytes: Uint8Array) {
   const { json, binary } = chunks(bytes)
   const gltf = GltfSchema.parse(json)
 
@@ -171,21 +214,34 @@ export function parseGlb(bytes: Uint8Array): GlbMesh {
     return out
   }
 
-  const parts: { primitive: Gltf['meshes'][number]['primitives'][number]; world: Matrix }[] = []
+  const parts: Part[] = []
+  const worlds = new Map<number, Matrix>()
+  const parents = new Map<number, number>()
   const walk = (at: number, parent: Matrix, depth: number) => {
     const node = gltf.nodes[at]
     if (!node || depth > 32) throw new Error('a broken node tree')
     const world = times(parent, placement(node))
+    worlds.set(at, world)
     if (node.mesh !== undefined) {
       const mesh = gltf.meshes[node.mesh]
       if (!mesh) throw new Error('no such mesh')
-      for (const primitive of mesh.primitives) parts.push({ primitive, world })
+      for (const primitive of mesh.primitives) parts.push({ primitive, world, node: at })
     }
-    for (const child of node.children ?? []) walk(child, world, depth + 1)
+    for (const child of node.children ?? []) {
+      parents.set(child, at)
+      walk(child, world, depth + 1)
+    }
   }
   for (const at of gltf.scenes[gltf.scene ?? 0]?.nodes ?? []) walk(at, IDENTITY, 0)
   if (!parts.length) throw new Error('nothing to draw')
+  return { gltf, slice, numbers, parts, worlds, parents }
+}
 
+/** The parts of an opened GLB as one mesh, each put where `world` says. */
+function joined(
+  { gltf, slice, numbers }: ReturnType<typeof opened>,
+  parts: { primitive: Primitive; world: Matrix }[],
+): GlbMesh {
   const positions: number[] = []
   const normals: number[] = []
   const uvs: number[] = []
@@ -239,5 +295,73 @@ export function parseGlb(bytes: Uint8Array): GlbMesh {
     colour: [r, g, b],
     min,
     max,
+  }
+}
+
+/** Reads a GLB; throws when it is not one this can draw. */
+export function parseGlb(bytes: Uint8Array): GlbMesh {
+  const file = opened(bytes)
+  return joined(file, file.parts)
+}
+
+/** Reads a GLB of a mesh with its skeleton; throws when it has none, or is not one this can draw. */
+export function parseRig(bytes: Uint8Array): GlbRig {
+  const file = opened(bytes)
+  const { gltf, numbers, parts, worlds, parents } = file
+  const skinAt = gltf.nodes[parts[0]!.node]?.skin
+  const skin = gltf.skins?.[skinAt ?? -1]
+  if (!skin || parts.some((part) => gltf.nodes[part.node]?.skin !== skinAt)) {
+    throw new Error('no skeleton')
+  }
+  // A mesh with a skeleton is put where its bones are, not where its own node is.
+  const mesh = joined(
+    file,
+    parts.map(({ primitive }) => ({ primitive, world: IDENTITY })),
+  )
+  const corners = mesh.positions.length / 3
+  const joints: number[] = []
+  const weights: number[] = []
+  for (const { primitive } of parts) {
+    const { JOINTS_0, WEIGHTS_0 } = primitive.attributes
+    if (JOINTS_0 === undefined || WEIGHTS_0 === undefined) throw new Error('corners no bone moves')
+    joints.push(...numbers(JOINTS_0))
+    weights.push(...numbers(WEIGHTS_0))
+  }
+  if (joints.length !== corners * 4 || weights.length !== corners * 4) {
+    throw new Error('corners without their bones')
+  }
+  if (joints.some((joint) => joint >= skin.joints.length))
+    throw new Error('a bone that is not there')
+
+  // Each bone after the one it hangs from: by how deep it is.
+  const depth = (node: number): number => {
+    const parent = parents.get(node)
+    return parent === undefined ? 0 : depth(parent) + 1
+  }
+  const order = skin.joints
+    .map((node, joint) => ({ node, joint }))
+    .sort((a, b) => depth(a.node) - depth(b.node))
+  const placeOf = new Map(order.map(({ joint }, place) => [joint, place]))
+  const placeOfNode = new Map(order.map(({ node }, place) => [node, place]))
+  const above = (node: number): number => {
+    const parent = parents.get(node)
+    if (parent === undefined) return -1
+    return placeOfNode.get(parent) ?? above(parent)
+  }
+  const given = skin.inverseBindMatrices === undefined ? null : numbers(skin.inverseBindMatrices)
+  if (given && given.length !== skin.joints.length * 16) throw new Error('bones without their rest')
+  const binds = new Float32Array(order.length * 16)
+  const bones = order.map(({ node, joint }, place) => {
+    const rest = worlds.get(node)
+    if (!rest) throw new Error('a bone outside the scene')
+    binds.set(given ? given.slice(joint * 16, joint * 16 + 16) : IDENTITY, place * 16)
+    return { name: gltf.nodes[node]?.name ?? '', parent: above(node), rest }
+  })
+  return {
+    mesh,
+    bones,
+    binds,
+    joints: Uint16Array.from(joints, (joint) => placeOf.get(joint)!),
+    weights: new Float32Array(weights),
   }
 }

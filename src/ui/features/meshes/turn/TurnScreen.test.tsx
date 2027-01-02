@@ -37,7 +37,12 @@ function fakeKit({ supported = true } = {}) {
         })
       })
     },
-    renderer: () => ({ show: () => {}, draw: (turn) => void drawn.push(turn), dispose: () => {} }),
+    renderer: () => ({
+      show: () => {},
+      move: () => {},
+      draw: (turn) => void drawn.push(turn),
+      dispose: () => {},
+    }),
   }
   const url = (n: number) => `/api/meshes/oak-chest/takes/mesh/${n}/model`
   const ready = async (n: number) => {

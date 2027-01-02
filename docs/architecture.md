@@ -3323,6 +3323,27 @@ the uncoloured one, the same choice its sheet of views makes. Nothing is written
 - A mesh got ready is kept while the page is open; a take's number is never used again. A file that
   cannot be read, or a browser with no WebGL2, leaves the still views and says why.
 
+**Watching a mesh move** (`ui/features/meshes/motion/`, `core/meshMotion.ts`). Poses has **Watch
+it move** (M) once a take's poses are drawn: the take with its skeleton fills the screen and plays
+one of ten stock movements (standing, walking, running, sprinting, a sword blow, a punch, a spell,
+being hit, rolling, falling), turned and zoomed as in full screen on Mesh. Nothing is written and
+nothing is made: it is drawn in the browser from the rigged GLB (`GET :id/poses/:n/model`).
+
+- The movements are the studio's own, to show how a mesh bends; the game plays its own, and the
+  screen says so. They come from Quaternius's Universal Animation Library (Standard, CC0), which is
+  not kept here: `bun scripts/motions.ts <its GLB>` writes `core/stockMotions.json`.
+- They are kept apart from any skeleton. For each of the rig's bones and each frame (30 a second)
+  the file holds the bone's turn in the world from where it rests in the library, and where the
+  hips are. `createMover` lays each arm and leg bone of the mesh the way the library's rests (the
+  shortest turn; a shoulder is left as it is), then applies the frame's turn, so a mesh whose arms
+  hang and one whose arms are out move alike. The hips move by the mesh's own hip height over the
+  library's. Feet are not held to the ground.
+- `parseRig` in `core/glb.ts` reads the bones, their rest and each corner's four weights. The
+  corners are moved on the processor each frame and written over the renderer's buffers (`move`),
+  so the shader and the light are those of full screen. A movement that does not go round rests
+  0.7 s at its end and starts again.
+- A browser with no WebGL2, or a file that cannot be read, says so in place of the mesh.
+
 **The light and the views of a mesh** (as-oawe; screens `docs/ui/as-oawe-*.html`). One daylight
 for every game, nothing of it read from the game: a sun 55° up and 30° left of where the mesh is
 looked at from, which comes round with it (and, seen from below, tilts down with the camera, so the
