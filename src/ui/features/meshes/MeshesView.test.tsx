@@ -2069,6 +2069,7 @@ describe('a humanoid that faces the wrong way', () => {
         seen: true,
         from: { how: 'adjust', take: 1 },
         made: {
+          kind: 'humanoid',
           height: 0.6,
           detail: 'normal',
           colour: 'picture',

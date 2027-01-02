@@ -3277,7 +3277,8 @@ stand in and Right is blank.
 
 - `POST :id/poses/turn { n, facing }` makes an adjusted take (above) with the source's height,
   detail and colour, turned so that the side pressed faces the viewer. It waits behind any take
-  being made, of this mesh too; a second turn of the same take while one runs is refused.
+  being made, of this mesh too; a second turn of the same take while one runs is refused. Only the chosen take can be
+  turned; any other is refused.
 - Made, the new take is chosen and its poses are started in the same change of the board, so no
   read sees it chosen without them, but only while the take turned is still the chosen one. A mesh
   chosen meanwhile keeps the choice, and the turned take joins the row.

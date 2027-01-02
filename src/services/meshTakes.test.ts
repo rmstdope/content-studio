@@ -1,3 +1,4 @@
+import { STARTING_SECONDS } from '../core/takeTimes'
 import { describe, expect, it } from 'bun:test'
 import {
   chmodSync,
@@ -1711,6 +1712,28 @@ describe('turning a humanoid that faces the wrong way', () => {
     const after = await settled(takes, file, 'guard')
     expect(chosen(after)).toBe(2)
     expect(job.requests.filter((r) => r.stage === 'mesh').at(-1)).toMatchObject({ turn: 270 })
+  })
+
+  it('is timed as cleaning that paints the mesh again, and the views', async () => {
+    const { file, takes, job } = await refusedGuard()
+    job.hold()
+    await takes.turn(file, 'guard', { n: 1, facing: 'left' })
+    const view = await turning(takes, file)
+    const painted = STARTING_SECONDS['mesh-clean-painted'] + STARTING_SECONDS['mesh-views']
+    expect(Math.round(view.turning!.secondsLeft)).toBe(painted)
+    job.let()
+    await settled(takes, file, 'guard')
+  })
+
+  it('turns only the chosen take', async () => {
+    const { file, takes } = await refusedGuard()
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    expect(await takes.turn(file, 'guard', { n: 2, facing: 'away' })).toEqual({
+      ok: false,
+      message: 'Only the chosen mesh take can be turned.',
+    })
+    expect((await look(takes, file)).mesh.takes.map((t) => t.n)).toEqual([1, 2])
   })
 
   it('turns over a mesh in the game, which stays there', async () => {

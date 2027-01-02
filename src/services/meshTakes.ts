@@ -553,7 +553,7 @@ export function createMeshTakes({
     entries: Entry[],
     of: number,
     takes: MeshTake[],
-    figure: (step: string) => number,
+    figures: Figures,
   ): TurningTake | undefined {
     const turns = entries.filter(
       (entry) =>
@@ -571,7 +571,13 @@ export function createMeshTakes({
       facing: turn.turning!,
       state: turn.state === 'making' ? 'turning' : turn.state,
       ...(turn.state === 'failed' && { reason: turn.message }),
-      secondsLeft: takeSecondsLeft('mesh', figure, turn.done, turn.step, elapsed),
+      secondsLeft: takeSecondsLeft(
+        'mesh',
+        stepFigures(figures, turn.shape?.kind ?? turn.mesh.kind, turn.shape?.colour),
+        turn.done,
+        turn.step,
+        elapsed,
+      ),
     }
   }
 
@@ -845,7 +851,7 @@ export function createMeshTakes({
     }
     const turning =
       mesh.kind === 'humanoid' && standing?.mesh
-        ? turnView(read.also, standing.mesh.n, board.meshes, figure)
+        ? turnView(read.also, standing.mesh.n, board.meshes, figures)
         : undefined
     const tried = Object.values(poses ?? {}).some((p) => p.state === 'making')
     const busy = Boolean(picture.making || model.making) || tried
@@ -926,6 +932,8 @@ export function createMeshTakes({
       if ('ok' in board) return board
       const source = board.meshes.find((take) => take.n === n)
       if (!source) return refused(GONE)
+      if (n !== chosenTake(board, lock[id]))
+        return refused('Only the chosen mesh take can be turned.')
       const from = await adjustment(root, mesh, {
         take: n,
         height: source.height,
