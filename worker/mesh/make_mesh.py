@@ -86,8 +86,8 @@ BLENDER = ["blender", "--background", "--python-exit-code", "1", "--python"]
 # Where the files are made. The generated mesh and the solid stay there; the others are copied to
 # the folder when every step has succeeded.
 WORK = "work"
-KEPT = ["concept.png", "cutout.png", "clean.glb", "sheet_mesh_3.png", "sheet_clean_3.png"]
-KEPT_OF_A_RIG = ["rigged.glb", "sheet_poses_5.png"]
+KEPT = ["concept.png", "cutout.png", "clean.glb", "sheet_mesh_2.png", "sheet_clean_2.png"]
+KEPT_OF_A_RIG = ["rigged.glb", "sheet_poses_4.png"]
 # What the run was asked for, kept so that --from can tell whether it is the same mesh.
 ASKED = WORK + "/job.json"
 # The step that first uses each thing asked for. --from a later step must not change it.
@@ -268,15 +268,15 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
         ),
         Step(
             "views",
-            [sheet(coloured, "sheet_mesh_3.png"), sheet("clean.glb", "sheet_clean_3.png")],
-            made("sheet_mesh_3.png", "sheet_clean_3.png"),
+            [sheet(coloured, "sheet_mesh_2.png"), sheet("clean.glb", "sheet_clean_2.png")],
+            made("sheet_mesh_2.png", "sheet_clean_2.png"),
         ),
     ]
     if job.kind == "humanoid":
         rig = BLENDER + [str(BLENDER_SCRIPTS / "rig_humanoid.py"), "--", at("clean.glb")]
         plan.append(Step("rig", [rig + [at("rigged.glb")]], made("rigged.glb")))
         poses = BLENDER + [str(BLENDER_SCRIPTS / "pose_views.py"), "--", at("rigged.glb")]
-        plan.append(Step("poses", [poses + [at("sheet_poses_5.png")]], made("sheet_poses_5.png")))
+        plan.append(Step("poses", [poses + [at("sheet_poses_4.png")]], made("sheet_poses_4.png")))
     if start:
         known = [step.name for step in plan]
         if start not in known:
@@ -315,8 +315,8 @@ def render_views(job: Job, source: str, target: str) -> list[str]:
 
 def uncoloured_views(job: Job) -> Step:
     """The views of the generated mesh, for one the colour step refused."""
-    command = render_views(job, "mesh.glb", "sheet_mesh_3.png")
-    return Step("uncoloured-views", [command], [WORK + "/sheet_mesh_3.png"])
+    command = render_views(job, "mesh.glb", "sheet_mesh_2.png")
+    return Step("uncoloured-views", [command], [WORK + "/sheet_mesh_2.png"])
 
 
 def changed_since(before: dict, job: Job, start: str, order: list[str]) -> list[str]:

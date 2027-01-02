@@ -197,7 +197,7 @@ describe('making takes', () => {
     await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
     const view = await settled(takes, file)
     expect(view.mesh.takes).toMatchObject([{ n: 1, seen: false, refused: 'It does not line up.' }])
-    expect(await takes.takeFile(file, 'oak-chest', 'mesh', 1)).toEndWith('sheet_mesh_3.png')
+    expect(await takes.takeFile(file, 'oak-chest', 'mesh', 1)).toEndWith('sheet_mesh_2.png')
     const chosen = await takes.choose(file, 'oak-chest', { stage: 'mesh', n: 1 })
     expect(chosen?.ok).toBe(false)
   })
@@ -635,7 +635,7 @@ describe('when something goes wrong', () => {
     await maker.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
     await settled(maker, file)
     const work = 'content-studio/cache/mesh-takes/oak-chest/mesh-1/work'
-    renameSync(join(root, work, 'sheet_clean_3.png'), join(root, work, 'sheet_clean.png'))
+    renameSync(join(root, work, 'sheet_clean_2.png'), join(root, work, 'sheet_clean.png'))
     let asked = 0
     let finish: (() => void) | undefined
     const takes = createMeshTakes({
@@ -1276,7 +1276,7 @@ describe('a humanoid’s poses', () => {
   it('come by themselves when its mesh is chosen, and put nothing in the game', async () => {
     const { root, file, takes } = await chosenGuard()
     expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_5.png')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_4.png')
     expect(existsSync(join(root, GAME))).toBe(false)
   })
 
@@ -1764,26 +1764,14 @@ describe('takes drawn in the light of before', () => {
   const work = (root: string, id: string, n: number, name: string) =>
     join(root, `content-studio/cache/mesh-takes/${id}/mesh-${n}/work/${name}`)
   const NAMES = [
-    ['sheet_clean_3.png', 'sheet_clean.png'],
-    ['sheet_mesh_3.png', 'sheet_mesh.png'],
-    ['sheet_poses_5.png', 'sheet_poses_2.png'],
+    ['sheet_clean_2.png', 'sheet_clean.png'],
+    ['sheet_mesh_2.png', 'sheet_mesh.png'],
+    ['sheet_poses_4.png', 'sheet_poses_2.png'],
   ] as const
 
-  /** The sheets of before the corners were evened: in the daylight, but blotched. */
-  const BLOTCHED = [
-    ['sheet_clean_3.png', 'sheet_clean_2.png'],
-    ['sheet_mesh_3.png', 'sheet_mesh_2.png'],
-    ['sheet_poses_5.png', 'sheet_poses_4.png'],
-  ] as const
-
-  /** Names a take's sheets as they were before the daylight, or before `names`. */
-  function asOld(
-    root: string,
-    n: number,
-    id = 'oak-chest',
-    names: typeof NAMES | typeof BLOTCHED = NAMES,
-  ) {
-    for (const [now, before] of names) {
+  /** Names a take's sheets as they were before the daylight. */
+  function asOld(root: string, n: number, id = 'oak-chest') {
+    for (const [now, before] of NAMES) {
       const file = work(root, id, n, now)
       if (existsSync(file)) renameSync(file, work(root, id, n, before))
     }
@@ -1848,44 +1836,6 @@ describe('takes drawn in the light of before', () => {
     expect(drawn).toEqual([])
   })
 
-  it('with the blotches of the file’s normals are drawn again too', async () => {
-    const { jobs, drawn } = drawing()
-    const { file, root } = repo()
-    const takes = service(jobs)
-    await withPicture(takes, file, 'guard')
-    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
-    await settled(takes, file, 'guard')
-    await takes.choose(file, 'guard', { stage: 'mesh', n: 1 })
-    while ((await settled(takes, file, 'guard')).poses?.[1]?.state !== 'made') await Bun.sleep(2)
-    asOld(root, 1, 'guard', BLOTCHED)
-    expect((await settled(takes, file, 'guard')).mesh.takes[0]).toMatchObject({
-      old: true,
-      oldPoses: true,
-    })
-    expect(await takes.takeFile(file, 'guard', 'mesh', 1)).toEndWith('sheet_clean_2.png')
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_4.png')
-    await takes.redraw(file, 'guard', ask)
-    await over(takes, file, 'guard')
-    expect(drawn).toEqual(['views 1 clean.glb', 'poses 1 rigged.glb'])
-    expect(await takes.takeFile(file, 'guard', 'mesh', 1)).toEndWith('sheet_clean_3.png')
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_5.png')
-  })
-
-  it('that are only blotched are not told to be darker when they cannot be drawn', async () => {
-    const { jobs, failing } = drawing()
-    const { file, root } = repo()
-    const takes = service(jobs)
-    await withPicture(takes, file)
-    await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
-    await settled(takes, file)
-    asOld(root, 1, 'oak-chest', BLOTCHED)
-    failing.add(1)
-    await takes.redraw(file, 'oak-chest', ask)
-    const view = await over(takes, file)
-    expect(view.redraw).toBeUndefined()
-    expect(old(view)).toEqual([1])
-  })
-
   it('are drawn once each, the chosen first and then the newest', async () => {
     const { jobs, drawn, next } = drawing({ held: true })
     const { file, takes } = await oldTakes(jobs)
@@ -1899,7 +1849,7 @@ describe('takes drawn in the light of before', () => {
     expect(drawn).toEqual(['views 2 clean.glb', 'views 3 clean.glb', 'views 1 clean.glb'])
     expect(old(view)).toEqual([])
     expect(view.redraw).toBeUndefined()
-    expect(await takes.takeFile(file, 'oak-chest', 'mesh', 1)).toEndWith('sheet_clean_3.png')
+    expect(await takes.takeFile(file, 'oak-chest', 'mesh', 1)).toEndWith('sheet_clean_2.png')
     await takes.redraw(file, 'oak-chest', ask)
     expect((await over(takes, file)).redraw).toBeUndefined()
     expect(drawn).toHaveLength(3)
@@ -1986,7 +1936,7 @@ describe('takes drawn in the light of before', () => {
     const view = await over(takes, file, 'guard')
     expect(drawn).toEqual(['views 1 clean.glb', 'poses 1 rigged.glb'])
     expect(view.mesh.takes[0]).not.toHaveProperty('oldPoses')
-    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_5.png')
+    expect(await takes.posesFile(file, 'guard', 1)).toEndWith('sheet_poses_4.png')
   })
 })
 

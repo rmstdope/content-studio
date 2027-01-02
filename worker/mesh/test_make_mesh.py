@@ -50,9 +50,9 @@ class Planning(unittest.TestCase):
         work = "/takes/chest/work/"
         rig, poses = plan["rig"].commands[0], plan["poses"].commands[0]
         self.assertEqual(rig[-2:], [work + "clean.glb", work + "rigged.glb"])
-        self.assertEqual(poses[-2:], [work + "rigged.glb", work + "sheet_poses_5.png"])
+        self.assertEqual(poses[-2:], [work + "rigged.glb", work + "sheet_poses_4.png"])
         self.assertEqual(plan["rig"].outputs, ["work/rigged.glb"])
-        self.assertEqual(plan["poses"].outputs, ["work/sheet_poses_5.png"])
+        self.assertEqual(plan["poses"].outputs, ["work/sheet_poses_4.png"])
 
     def test_the_seed_and_the_words_reach_the_image_model(self) -> None:
         concept = make_mesh.steps(job(), TRELLIS)[0]
@@ -316,7 +316,7 @@ class Running(unittest.TestCase):
         self.assertEqual(
             self.placed(),
             ["clean.glb", "concept.png", "cutout.png", "rigged.glb"]
-            + ["sheet_clean_3.png", "sheet_mesh_3.png", "sheet_poses_5.png"],
+            + ["sheet_clean_2.png", "sheet_mesh_2.png", "sheet_poses_4.png"],
         )
         self.assertFalse((self.folder / "work/mesh.obj").exists())
         self.assertTrue((self.folder / "work/mesh.glb").is_file(), "the working files stay")
@@ -351,7 +351,7 @@ class Running(unittest.TestCase):
         self.make(self.job(kind="humanoid"))
         self.make(self.job(kind="prop"))
         self.assertNotIn("rigged.glb", self.placed())
-        self.assertNotIn("sheet_poses_5.png", self.placed())
+        self.assertNotIn("sheet_poses_4.png", self.placed())
 
     def test_a_run_removes_no_file_it_does_not_make(self) -> None:
         self.folder.mkdir()
@@ -443,7 +443,7 @@ class OneStep(unittest.TestCase):
 
     def execute(self, command: list[str]) -> tuple[int, str]:
         self.ran.append(command)
-        for name in ("solid.ply", "mesh.obj", "sheet_mesh_3.png"):
+        for name in ("solid.ply", "mesh.obj", "sheet_mesh_2.png"):
             if any(part.endswith(name) or part.endswith("work/mesh") for part in command):
                 (self.folder / "work" / name).write_text("made")
         return self.status, self.said
@@ -495,7 +495,7 @@ class OneStep(unittest.TestCase):
         for self.status, self.said in ended:
             for name in ("clean", "views"):
                 with self.subTest(status=self.status, step=name):
-                    (self.folder / "work/sheet_mesh_3.png").unlink(missing_ok=True)
+                    (self.folder / "work/sheet_mesh_2.png").unlink(missing_ok=True)
                     execute = lambda command: (self.status, self.said)
                     with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(io.StringIO()) as said:
                         make_mesh.only(job(folder=str(self.folder)), name, TRELLIS, execute=execute)
@@ -553,7 +553,7 @@ class OneStep(unittest.TestCase):
                 renders = iter([(0, "\nBlender quit\n"), (status, output)])
 
                 def execute(command: list[str]) -> tuple[int, str]:
-                    (self.folder / "work/sheet_mesh_3.png").write_text("made")
+                    (self.folder / "work/sheet_mesh_2.png").write_text("made")
                     return next(renders)
 
                 with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()) as said:
@@ -563,7 +563,7 @@ class OneStep(unittest.TestCase):
     def test_a_refused_mesh_has_the_views_of_its_uncoloured_self(self) -> None:
         self.only("uncoloured-views")
         self.assertEqual(len(self.ran), 1)
-        self.assertEqual(self.ran[0][-2:], [str(self.folder / "work/mesh.glb"), str(self.folder / "work/sheet_mesh_3.png")])
+        self.assertEqual(self.ran[0][-2:], [str(self.folder / "work/mesh.glb"), str(self.folder / "work/sheet_mesh_2.png")])
 
 
 if __name__ == "__main__":

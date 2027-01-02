@@ -25,7 +25,7 @@ type Side = (typeof SIDES)[number]
 
 /** Where the sheet of a take's poses is read from; see `viewsUrl` for the number. */
 const sheetUrl = (id: string, n: number, old?: boolean) =>
-  `/api/meshes/${encodeURIComponent(id)}/poses/${n}${old ? '' : '?light=3'}`
+  `/api/meshes/${encodeURIComponent(id)}/poses/${n}${old ? '' : '?light=2'}`
 
 /** One pose of one side, cut from the sheet: the poses side by side, front above and back below. */
 function Pose({ sheet, pose, side, n }: { sheet: string; pose: number; side: Side; n: number }) {

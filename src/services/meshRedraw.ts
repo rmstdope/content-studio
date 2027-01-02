@@ -4,7 +4,7 @@ import { mkdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR } from '../core/project'
-import { DARK_SHEETS, OLD_SHEETS, STEP_FILES, type MeshDrawing, type MeshJobs } from './meshJob'
+import { OLD_SHEETS, STEP_FILES, type MeshDrawing, type MeshJobs } from './meshJob'
 import type { PosedTake } from './meshPoses'
 
 /** Where a sheet is drawn before it is moved into its take's folder. */
@@ -13,44 +13,43 @@ export const MESH_REDRAW_DIR = `${CACHE_DIR}/mesh-redraw`
 /** A sheet a take is shown with. */
 export interface Sheet {
   file: string
-  /** It was drawn another way than sheets are now (§8.15). */
+  /** It was drawn in the light of before (§8.15). */
   old: boolean
-  /** It was drawn before the daylight. */
-  dark: boolean
 }
 
-/** The sheet in `folder` drawn as now, or else the newest drawn before. */
-const newest = (folder: string, now: string, before: readonly string[]): Sheet | null => {
-  const path = [now, ...before].find((each) => existsSync(join(folder, each)))
-  if (!path) return null
-  const dark = (Object.values(DARK_SHEETS) as string[]).includes(path)
-  return { file: join(folder, path), old: path !== now, dark }
+const first = (folder: string, files: [path: string, old: boolean][]): Sheet | null => {
+  const found = files.find(([path]) => existsSync(join(folder, path)))
+  return found ? { file: join(folder, found[0]), old: found[1] } : null
 }
 
 /**
  * The sheet of views of the mesh take in `folder`, with the GLB it is of: the clean mesh, or for a
  * refused take the uncoloured one. Null when it is not on this computer.
  */
-export function viewsSheet(folder: string): (Sheet & { model: string; clean: boolean }) | null {
-  const clean = newest(folder, STEP_FILES.views.views!, OLD_SHEETS.views)
-  const sheet = clean ?? newest(folder, STEP_FILES.views.meshViews!, OLD_SHEETS.meshViews)
+export function viewsSheet(folder: string): (Sheet & { model: string }) | null {
+  const clean = first(folder, [
+    [STEP_FILES.views.views!, false],
+    [OLD_SHEETS.views, true],
+  ])
+  const sheet =
+    clean ??
+    first(folder, [
+      [STEP_FILES.views.meshViews!, false],
+      [OLD_SHEETS.meshViews, true],
+    ])
   if (!sheet) return null
-  return {
-    ...sheet,
-    clean: Boolean(clean),
-    model: join(folder, clean ? STEP_FILES.clean.clean! : STEP_FILES.mesh.mesh!),
-  }
+  return { ...sheet, model: join(folder, clean ? STEP_FILES.clean.clean! : STEP_FILES.mesh.mesh!) }
 }
 
 /** The sheet of the poses of the mesh take in `folder`; null when there is none. */
 export const posesViews = (folder: string): Sheet | null =>
-  newest(folder, STEP_FILES.poses.poseViews!, OLD_SHEETS.poseViews)
+  first(folder, [
+    [STEP_FILES.poses.poseViews!, false],
+    [OLD_SHEETS.poseViews, true],
+  ])
 
-/** Whether a take has a sheet drawn another way than now. */
+/** Whether a take has a sheet in the light of before. */
 export const isOld = (folder: string) => Boolean(viewsSheet(folder)?.old || posesViews(folder)?.old)
-
-/** Whether a take has a sheet from before the daylight. */
-const isDark = (folder: string) => Boolean(viewsSheet(folder)?.dark || posesViews(folder)?.dark)
 
 /** A mesh take to draw again, in the project at `root`. */
 export type RedrawnTake = PosedTake & { root: string }
@@ -59,7 +58,7 @@ export type RedrawnTake = PosedTake & { root: string }
 export interface RedrawState {
   /** A take is being drawn or waits for it. */
   drawing: boolean
-  /** The numbers of the takes that could not be, which keep their sheets from before the daylight. */
+  /** The numbers of the takes that could not be, which keep their old sheets. */
   failed: number[]
 }
 
@@ -74,7 +73,7 @@ const ofMesh = (take: PosedTake, projectFile: string, id: string) =>
   take.projectFile === projectFile && take.id === id
 
 /**
- * Draws again the sheets of mesh takes that were drawn another way (§8.15): one take at a
+ * Draws again the sheets of mesh takes that were drawn in another light (§8.15): one take at a
  * time, apart from the takes being made. A take's old sheets stay until the new ones are whole.
  * What waits and what failed is kept in memory.
  */
@@ -112,7 +111,8 @@ export function createMeshRedraw(jobs: MeshJobs) {
   async function draw(take: RedrawnTake, signal: AbortSignal) {
     const views = viewsSheet(take.folder)
     if (views?.old) {
-      const target = views.clean ? STEP_FILES.views.views! : STEP_FILES.views.meshViews!
+      const clean = views.file.endsWith(OLD_SHEETS.views)
+      const target = clean ? STEP_FILES.views.views! : STEP_FILES.views.meshViews!
       await sheet(take, 'views', views.model, target, signal)
     }
     if (!signal.aborted && posesViews(take.folder)?.old) {
@@ -161,10 +161,8 @@ export function createMeshRedraw(jobs: MeshJobs) {
       const drawing = Boolean(
         (all.current && of(all.current.take)) || all.waiting.some((take) => of(take)),
       )
-      // The page says of these that they are darker than in the game, which only those drawn before
-      // the daylight are. The others are left as they are until the mesh is opened again.
       const failed = [...all.failed.values()]
-        .filter((take) => of(take) && isDark(take.folder))
+        .filter(of)
         .map((take) => take.n)
         .sort((a, b) => a - b)
       return drawing || failed.length ? { drawing, failed } : undefined

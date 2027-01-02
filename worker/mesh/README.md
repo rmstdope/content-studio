@@ -17,9 +17,9 @@ python3 worker/mesh/make_mesh.py --id chest --text "A wooden chest." --seed 31 \
 | colour  | `colour_from_picture.py`                                                                                                  | uv                                            | `coloured.glb`                          |
 | solid   | `solidify.py`                                                                                                             | uv                                            | `solid.ply`                             |
 | clean   | `blender/normalise.py`; for a humanoid then `blender/render_sides.py`, `sides_to_draw.py`, mflux and `paint_all_round.py` | `blender` on the path (uv and mflux to paint) | `clean.glb`, `paint.json`               |
-| views   | `blender/render_views.py`                                                                                                 | `blender`                                     | `sheet_mesh_3.png`, `sheet_clean_3.png` |
+| views   | `blender/render_views.py`                                                                                                 | `blender`                                     | `sheet_mesh_2.png`, `sheet_clean_2.png` |
 | rig     | `blender/rig_humanoid.py`                                                                                                 | `blender` (humanoids only)                    | `rigged.glb`                            |
-| poses   | `blender/pose_views.py`                                                                                                   | `blender` (humanoids only)                    | `sheet_poses_5.png`                     |
+| poses   | `blender/pose_views.py`                                                                                                   | `blender` (humanoids only)                    | `sheet_poses_4.png`                     |
 
 The port is looked for in `$TRELLIS_MAC`, then beside this repository as `trellis-mac`. It loads a
 background remover licensed for non-commercial use only; `trellis_generate.py` keeps it from being
@@ -43,7 +43,7 @@ from `work/`: no record is kept, no folder is refused and nothing is copied out.
 0, with 3 when the colour step refuses the mesh or `rig` cannot find an arm or a foot, or with 1
 when it failed, and the last line of its errors says why (a Blender that was ended before it was
 done is said to have closed, since it gives no reason of its own). `--only uncoloured-views` renders
-`work/mesh.glb` into `work/sheet_mesh_3.png`, for a refused mesh.
+`work/mesh.glb` into `work/sheet_mesh_2.png`, for a refused mesh.
 
 Tests: `bun test test/meshPipeline.test.ts` (part of `bun run check`; needs uv). One prop with the
 real models: `CONTENT_STUDIO_LIVE_MESH=1 bun test src/services/meshJobLive.test.ts`.

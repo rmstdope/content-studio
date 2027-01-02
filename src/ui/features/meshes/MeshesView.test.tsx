@@ -2426,7 +2426,7 @@ describe('takes drawn in the light of before', () => {
     await view.settle()
     const url = '/api/meshes/oak-chest/takes/mesh'
     expect(sheet(view, 1).style.backgroundImage).toBe(`url("${url}/1")`)
-    expect(sheet(view, 2).style.backgroundImage).toBe(`url("${url}/2?light=3")`)
+    expect(sheet(view, 2).style.backgroundImage).toBe(`url("${url}/2?light=2")`)
     expect(sheet(view, 2).style.backgroundPosition).toBe('100% 0px')
   })
 
