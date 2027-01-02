@@ -257,7 +257,8 @@ export const COLOUR_LABEL: Record<MeshColour, string> = {
 
 /**
  * The line under Colour: what the one picked does for a mesh of a kind. A humanoid has the picture
- * painted on; a prop and a creature are only given its colours.
+ * painted on; a prop and a creature are only given its colours. Which kinds are painted is
+ * `PAINTED_KINDS` in `services/meshJob.ts`: keep the two the same.
  */
 export function colourLine(kind: MeshEntry['kind'], colour: MeshColour): string {
   if (colour === 'picture') {

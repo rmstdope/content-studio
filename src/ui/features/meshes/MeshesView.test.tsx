@@ -1280,14 +1280,14 @@ async function openAdjust(view: ReturnType<typeof render>, n: number) {
 }
 
 /** What the line under Colour says, by kind and choice. */
-const drawn = {
+const coloursOnly = {
   'As the picture':
     'Given the picture’s colours. Fine detail in the picture, such as a seam or lettering, is not painted on.',
   'Its own': 'Left as the mesh was first coloured, often darker.',
 }
 const colourLines = {
-  prop: drawn,
-  creature: drawn,
+  prop: coloursOnly,
+  creature: coloursOnly,
   humanoid: {
     'As the picture':
       'The picture is painted on its front. Its sides and back are drawn to match and painted on too, which takes a little longer. What does not fit the mesh is left off.',
