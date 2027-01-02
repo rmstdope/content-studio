@@ -31,7 +31,10 @@ still runs, and still refuses a mesh that does not match; the mesh is then not p
 picture either; `work/paint.json` says what was not painted, and a picture that does not fit the
 front ends the painting before the sides are drawn), and `--turn <degrees>` turns the mesh
 about its up axis. `--texture 512|1024` sets the side of the finished colour texture in pixels
-(512 unless asked; the studio offers 1024 for a humanoid). All four are used from the clean step on, so a take can be made again with others
+(512 unless asked; the studio offers 1024 for a humanoid). `--long-clothes` rigs a humanoid whose
+clothes hide its legs so that they move as one piece (the studio tells it by the mesh's shape; by
+hand, give it with `--from rig`). The first four of these (`--detail` or `--triangles`, `--colour`,
+`--turn`, `--texture`) are used from the clean step on, so a take can be made again with others
 from `mesh.glb`, `coloured.glb` and `solid.ply`.
 
 When every step has succeeded, the pictures and the finished mesh are copied from `work/` to the
