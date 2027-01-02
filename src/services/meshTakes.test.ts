@@ -975,7 +975,7 @@ describe('takes made from a take', () => {
   })
 })
 
-const usual = { height: null, detail: 'low', colour: 'picture' } as const
+const usual = { height: null, detail: 'low', texture: 512, colour: 'picture' } as const
 const takeFile = (root: string, n: number, name: string) =>
   join(root, `content-studio/cache/mesh-takes/oak-chest/mesh-${n}/work/${name}`)
 
@@ -1013,6 +1013,7 @@ const adjust = (
   change: Partial<{
     height: number
     detail: 'low' | 'normal' | 'high'
+    texture: 512 | 1024
     colour: 'picture' | 'own'
     facing: 'towards' | 'left' | 'away' | 'right'
   }> = {},
@@ -1024,6 +1025,7 @@ const adjust = (
       take,
       height: 0.6,
       detail: 'low',
+      texture: 512,
       colour: 'picture',
       facing: 'towards',
       ...change,
@@ -1039,18 +1041,20 @@ describe('how new shapes are made', () => {
     const takes = service(jobs)
     expect((await settled(takes, file)).settings).toEqual(usual)
     await takes.words(file, 'oak-chest', { words: 'A low chest' })
-    const own = { height: 0.8, detail: 'high', colour: 'own' } as const
+    const own = { height: 0.8, detail: 'high', texture: 512, colour: 'own' } as const
     expect(await takes.settings(file, 'oak-chest', own)).toEqual({ ok: true })
     expect(json(root, EDITS)['oak-chest']).toEqual({
       words: 'A low chest',
       gameWords: 'An oak chest',
-      ...own,
+      height: 0.8,
+      detail: 'high',
+      colour: 'own',
     } as never)
     expect((await settled(service(), file)).settings).toEqual(own)
     await withPicture(takes, file)
     await takes.make(file, 'oak-chest', { stage: 'mesh', count: 1 })
     const view = await settled(takes, file)
-    expect(requests.at(-1)).toMatchObject(own)
+    expect(requests.at(-1)).toMatchObject({ height: 0.8, detail: 'high', colour: 'own' })
     expect(made(view, 1)!.made).toEqual({ kind: 'prop', ...own, picture: 1, here: true })
     await takes.settings(file, 'oak-chest', usual)
     expect(json(root, EDITS)['oak-chest']).toEqual({
@@ -1108,6 +1112,77 @@ describe('how new shapes are made', () => {
   })
 })
 
+describe('the texture size of a humanoid', () => {
+  const sharp = { height: null, detail: 'normal', texture: 1024, colour: 'picture' } as const
+  const guardTake = async (takes: MeshTakes, file: string) =>
+    (await takes.view(file, 'guard')) as MeshPageView
+
+  /** A 1024 take of the guard, made from a chosen picture. */
+  async function sharpGuard() {
+    const { file, root } = repo()
+    const { requests, jobs } = recorded()
+    const takes = service(jobs)
+    await withPicture(takes, file, 'guard')
+    await takes.settings(file, 'guard', sharp)
+    await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
+    await settled(takes, file, 'guard')
+    return { file, root, takes, requests }
+  }
+
+  it('makes new shapes at the size set, and puts it on the take and in the game', async () => {
+    const { file, root, takes, requests } = await sharpGuard()
+    expect(json(root, EDITS)['guard']).toEqual({ texture: 1024 } as never)
+    expect(requests.at(-1)).toMatchObject({ texture: 1024 })
+    const shown = await guardTake(takes, file)
+    expect(shown.settings.texture).toBe(1024)
+    expect(made(shown, 1)!.made).toMatchObject({ texture: 1024 })
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 1 })
+    await settled(takes, file, 'guard')
+    await takes.choosePoses(file, 'guard', { n: 1 })
+    expect(json(root, LOCK)['guard']).toMatchObject({ mesh: { texture: 1024 } })
+  })
+
+  it('is kept by a turn of the take', async () => {
+    const { file, takes, requests } = await sharpGuard()
+    await takes.choose(file, 'guard', { stage: 'mesh', n: 1 })
+    await settled(takes, file, 'guard')
+    await takes.turn(file, 'guard', { n: 1, facing: 'left' })
+    const shown = await settled(takes, file, 'guard')
+    expect(requests.find((r) => r.stage === 'mesh' && r.from === 'clean')).toMatchObject({
+      texture: 1024,
+    })
+    expect(made(shown, 2)!.made).toMatchObject({ texture: 1024 })
+  })
+
+  it('is changed by Adjust, which leaves the settings', async () => {
+    const { file, takes, requests } = await sharpGuard()
+    const from = { stage: 'mesh', count: 1 } as const
+    const as = { take: 1, height: 1.8, detail: 'normal', colour: 'picture' } as const
+    await takes.make(file, 'guard', {
+      ...from,
+      adjust: { ...as, texture: 512, facing: 'towards' },
+    })
+    await settled(takes, file, 'guard')
+    expect(requests.at(-1)).not.toHaveProperty('texture')
+    const shown = await guardTake(takes, file)
+    expect(made(shown, 2)!.made).toMatchObject({ texture: 512 })
+    expect(shown.settings.texture).toBe(1024)
+  })
+
+  it('is not for a prop, whatever is asked', async () => {
+    const { file, root, takes, requests } = await withMesh()
+    await takes.settings(file, 'oak-chest', { ...usual, texture: 1024 })
+    expect(
+      existsSync(join(root, EDITS)) ? json(root, EDITS)['oak-chest'] : undefined,
+    ).toBeUndefined()
+    await adjust(takes, file, 1, { texture: 1024, height: 0.8 })
+    const shown = await settled(takes, file)
+    expect(requests.at(-1)).not.toHaveProperty('texture')
+    expect(shown.settings.texture).toBe(512)
+    expect(made(shown, 2)!.made).toMatchObject({ texture: 512 })
+  })
+})
+
 describe('adjusting a take', () => {
   it('makes one take with the same shape, from the clean-up on, and leaves its source', async () => {
     const { file, root, takes, requests } = await withMesh()
@@ -1129,12 +1204,21 @@ describe('adjusting a take', () => {
       n: 2,
       seen: false,
       from: { how: 'adjust', take: 1 },
-      made: { kind: 'prop', height: 0.8, detail: 'low', colour: 'own', picture: 1, here: true },
+      made: {
+        kind: 'prop',
+        height: 0.8,
+        detail: 'low',
+        texture: 512,
+        colour: 'own',
+        picture: 1,
+        here: true,
+      },
     })
     expect(made(view, 1)!.made).toEqual({
       kind: 'prop',
       height: 0.6,
       detail: 'low',
+      texture: 512,
       colour: 'picture',
       picture: 1,
       here: true,
@@ -1956,7 +2040,12 @@ describe('the time told for cleaning a mesh', () => {
     expect(humanoid.secondsPerAdjust.own).toBe(prop.secondsPerAdjust.own)
     expect(prop.secondsPerAdjust.picture).toBe(prop.secondsPerAdjust.own)
 
-    await takes.settings(file, 'guard', { height: null, detail: 'normal', colour: 'own' })
+    await takes.settings(file, 'guard', {
+      height: null,
+      detail: 'normal',
+      texture: 512,
+      colour: 'own',
+    })
     const own = await view(takes, file, 'guard')
     expect(own.mesh.secondsPerTake).toBe(prop.mesh.secondsPerTake)
   })
@@ -1975,7 +2064,12 @@ describe('the time told for cleaning a mesh', () => {
       },
     })
     await takes.make(file, 'guard', { stage: 'mesh', count: 1 })
-    await takes.settings(file, 'guard', { height: null, detail: 'normal', colour: 'own' })
+    await takes.settings(file, 'guard', {
+      height: null,
+      detail: 'normal',
+      texture: 512,
+      colour: 'own',
+    })
     const { mesh } = await view(takes, file, 'guard')
     expect(mesh.making!.secondsLeft - mesh.secondsPerTake).toBe(42)
     held.resolve()

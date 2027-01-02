@@ -3215,18 +3215,21 @@ the source leaves the new take whole (a failed one can then not be tried again).
 The cut-out then runs as for any picture take.
 
 **How a mesh is made** (as-hbbz.9; `core/meshSettings.ts`; screens `docs/ui/as-hbbz.9-*.html`).
-Four settings: height, detail (`low`, `normal`, `high`: the kind's triangles halved, as they are, or
-doubled; a prop starts at `low`, 1,500 triangles, a humanoid or creature at `normal`, 6,000), colour (`picture`, or `own`: the mesh model's colours, cleaned from `mesh.glb` in place of
+The settings: height, detail (`low`, `normal`, `high`: the kind's triangles halved, as they are, or
+doubled; a prop starts at `low`, 1,500 triangles, a humanoid or creature at `normal`, 6,000), for a
+humanoid alone its colour texture's size (`texture`, 512 or 1024 pixels a side, starting at 512;
+1024 is sharper close up and four times the memory in the game; a prop or creature is made at 512
+whatever is kept or asked; as-lkbd, screens `docs/ui/as-lkbd-*.html`), colour (`picture`, or `own`: the mesh model's colours, cleaned from `mesh.glb` in place of
 `coloured.glb`; the colour step still runs, so a mismatch is still refused) and facing. The line
 under Colour says what the picked one does for the mesh's kind, as only a humanoid has the
 picture painted on (as-jdhs).
 
-- Height, detail and colour are for new shapes. `POST :id/settings` takes all three and saves what
+- Height, detail, texture and colour are for new shapes. `POST :id/settings` takes all four and saves what
   is not as usual for the mesh's kind in `edits.json`, beside the words (so a prop's `normal` is
   kept and its `low` is not); the game's own height is no height of the
   person's, so an unset one follows the game's. The page saves on each change and before Make, and
   makes nothing while that fails.
-- **Adjust** (`make` with `adjust: { take, height, detail, colour, facing }`, one mesh take) makes a
+- **Adjust** (`make` with `adjust: { take, height, detail, texture, colour, facing }`, one mesh take) makes a
   take with the source take's shape: its `cutout.png`, `mesh.glb`, `coloured.glb` and `solid.ply`
   are copied into the new take's folder and the job starts at `clean`, under a minute in place of
   about four (a humanoid's about a minute, as its sides are drawn again, in a turn on the GPU
@@ -3240,6 +3243,8 @@ picture painted on (as-jdhs).
   (`gameHeight`), which is what "changed since" compares. An adjust that keeps the source's height
   keeps the source's `gameHeight`. The manifest says the height the mesh was made at; the heading
   and the list keep the game's.
+- A take (and the lock) with no `texture` is 512; `--texture` gives the clean step the size, so the
+  colour is baked and painted at it.
 - A take (and the lock) with no `detail` was made at `normal`, whatever the kind, unlike
   `edits.json`, where none means the kind's start. Takes made before a prop started at `low` thus
   keep their meaning.
@@ -3279,7 +3284,7 @@ the front. The four sides are drawn in the browser from the take's GLB as it is 
 stand in and Right is blank.
 
 - `POST :id/poses/turn { n, facing }` makes an adjusted take (above) with the source's height,
-  detail and colour, turned so that the side pressed faces the viewer. It waits behind any take
+  detail, texture and colour, turned so that the side pressed faces the viewer. It waits behind any take
   being made, of this mesh too; a second turn of the same take while one runs is refused. Only the chosen take can be
   turned; any other is refused.
 - Made, the new take is chosen and its poses are started in the same change of the board, so no

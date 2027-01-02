@@ -112,6 +112,14 @@ class Planning(unittest.TestCase):
         self.assertEqual(clean[clean.index("--turn") + 1], "-90.0")
         self.assertEqual(clean[clean.index("--height") + 1], "0.7")
 
+    def test_a_mesh_is_cleaned_at_the_texture_size_asked_for(self) -> None:
+        plan = {step.name: step for step in make_mesh.steps(job(texture=1024), TRELLIS)}
+        clean = plan["clean"].commands[0]
+        self.assertEqual(clean[clean.index("--texture") + 1], "1024")
+        self.assertEqual(job(texture=1024).asked()["texture"], 1024)
+        with self.assertRaises(SystemExit):
+            job(texture=2048)
+
     def test_detail_halves_or_doubles_the_triangles_of_the_kind(self) -> None:
         self.assertEqual(job(detail="low").triangle_count(), 1500)
         self.assertEqual(job(detail="high").triangle_count(), 6000)

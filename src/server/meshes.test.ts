@@ -103,7 +103,7 @@ describe('server, the meshes', () => {
   })
 
   it('saves how new shapes are made from its own page only', async () => {
-    const settings = { height: 0.8, detail: 'high', colour: 'own' }
+    const settings = { height: 0.8, detail: 'high', texture: 512, colour: 'own' }
     const path = '/api/meshes/oak-chest/settings'
     expect((await post(path, settings, 'https://evil.example')).status).toBe(403)
     expect((await post(path, { height: 0 })).status).toBe(400)

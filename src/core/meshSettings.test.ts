@@ -5,6 +5,8 @@ import { MESH_KINDS } from './meshes'
 import {
   FACING_TURN,
   MESH_DETAILS,
+  MESH_TEXTURES,
+  hasTexture,
   meshSettings,
   meshTriangles,
   parseHeight,
@@ -51,8 +53,18 @@ describe('the settings of a mesh', () => {
     expect(meshSettings({ height: 0.8, colour: 'own' }, 'prop')).toEqual({
       height: 0.8,
       detail: 'low',
+      texture: 512,
       colour: 'own',
     })
+  })
+
+  it('give a humanoid the texture size, and nothing else one', () => {
+    expect(MESH_KINDS.filter(hasTexture)).toEqual(['humanoid'])
+    expect(usualSettings('humanoid').texture).toBe(512)
+    expect(meshSettings({ texture: 1024 }, 'humanoid').texture).toBe(1024)
+    // Kept from when the game said humanoid.
+    expect(meshSettings({ texture: 1024 }, 'prop').texture).toBe(512)
+    expect(meshSettings({ texture: 1024 }, 'creature').texture).toBe(512)
   })
 
   it('turns the front to face the viewer from where it points, seen from above', () => {
@@ -73,5 +85,12 @@ describe('the triangles of a level of detail', () => {
         expect(meshTriangles(kind, detail)).toBe(kinds[kind]! * levels[detail]!)
       }
     }
+  })
+})
+
+describe('the texture sizes', () => {
+  it('are those the mesh worker bakes', () => {
+    const worker = readFileSync(join(import.meta.dir, '../../worker/mesh/make_mesh.py'), 'utf8')
+    expect(/^TEXTURES = \((.*)\)$/m.exec(worker)![1]).toBe(MESH_TEXTURES.join(', '))
   })
 })

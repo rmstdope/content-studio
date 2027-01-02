@@ -134,11 +134,17 @@ describe('a mesh job', () => {
       ...request,
       stage: 'mesh',
       detail: 'high',
+      texture: 1024,
       colour: 'own',
       turn: 90,
     } as MeshRequest)
 
-    expect(asked(folder).at(-1)).toMatchObject({ detail: 'high', colour: 'own', turn: '90' })
+    expect(asked(folder).at(-1)).toMatchObject({
+      detail: 'high',
+      texture: '1024',
+      colour: 'own',
+      turn: '90',
+    })
   })
 
   it('makes a mesh from the chosen picture', async () => {

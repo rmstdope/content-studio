@@ -6,6 +6,8 @@ import {
   MESH_FACINGS,
   type MeshColour,
   type MeshDetail,
+  MESH_TEXTURES,
+  type MeshTexture,
   type MeshSettings,
 } from './meshSettings'
 import type { MeshWords } from './meshWords'
@@ -133,6 +135,8 @@ const MeshTakeSchema = z.object({
   gameHeight: z.number().positive().optional(),
   /** How finely it was shaped, when not at normal; absent: normal, whatever the kind. */
   detail: z.enum(['low', 'high']).optional(),
+  /** Its colour texture is 1024 pixels a side; absent: 512. */
+  texture: z.literal(1024).optional(),
   /** It has the mesh model's own colours, not the picture's. */
   colour: z.literal('own').optional(),
   /** The degrees it was turned from how it was generated. */
@@ -171,6 +175,9 @@ export const emptyMeshBoard = (): MeshBoard => ({
 /** A take's number and stage, as a request names it. */
 const takeRef = { stage: z.enum(MESH_STAGES), n: count }
 
+/** A texture size as a request gives it. */
+const MeshTextureSchema = z.literal([...MESH_TEXTURES])
+
 /** The body that asks for takes: from the words, or from a picture take (`like` or `change`). */
 export const MakeMeshTakesBody = z
   .object({
@@ -187,6 +194,7 @@ export const MakeMeshTakesBody = z
         take: count,
         height: z.number().positive(),
         detail: z.enum(MESH_DETAILS),
+        texture: MeshTextureSchema,
         colour: z.enum(MESH_COLOURS),
         facing: z.enum(MESH_FACINGS).meta({
           description:
@@ -232,10 +240,14 @@ export const MeshSettingsBody = z
   .object({
     height: z.number().positive().nullable(),
     detail: z.enum(MESH_DETAILS),
+    texture: MeshTextureSchema,
     colour: z.enum(MESH_COLOURS),
   })
   .strict()
-  .meta({ description: 'height is in metres; null follows the game’s' })
+  .meta({
+    description:
+      'height is in metres; null follows the game’s. texture is a humanoid’s colour texture, in pixels a side; others are made at 512',
+  })
 
 /** The body that names one take: choose, drop, seen, try again. */
 export const MeshTakeBody = z.object(takeRef).strict()
@@ -538,6 +550,7 @@ export interface MeshTakeMade {
   kind: MeshEntry['kind']
   height: number
   detail: MeshDetail
+  texture: MeshTexture
   colour: MeshColour
   /** Its own making turned it. */
   turned?: true

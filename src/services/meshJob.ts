@@ -3,7 +3,7 @@ import { copyFile, mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { errorText } from '../core/failure'
 import type { MeshEntry } from '../core/meshes'
-import type { MeshColour, MeshDetail } from '../core/meshSettings'
+import type { MeshColour, MeshDetail, MeshTexture } from '../core/meshSettings'
 import { freeGpu, GPU, gpuQueue } from './gpu'
 import { WORKERS_DIR } from './lineWorker'
 import type { Serial } from './serial'
@@ -124,6 +124,8 @@ export type MeshRequest = {
       picture: string
       seed: number
       detail?: MeshDetail
+      /** The side of its colour texture, when not 512. */
+      texture?: MeshTexture
       colour?: MeshColour
       /** The degrees to turn the generated mesh about its up axis. */
       turn?: number
@@ -220,6 +222,7 @@ export function pythonStepRunner({
       only: step,
       ...(request.stage === 'mesh' && {
         detail: request.detail ?? 'normal',
+        texture: request.texture ?? 512,
         colour: request.colour ?? 'picture',
         turn: request.turn ?? 0,
       }),
