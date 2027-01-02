@@ -3374,7 +3374,18 @@ a take chosen in the one before.
   fills more of the inside than a fiftieth of that volume at one step. A broad figure whose
   belly alone stayed hollow passed the first test, and came out of the cleaning as a crumpled
   shard. What a wider closing merely joins, such as the slot between two legs, is not counted
-  as filling, so close limbs are not closed wider for it; a hollow part smaller than that fiftieth, a hand, can still pass, and so can a part that is open as wide as it is hollow, a sleeve at the wrist, since closing it is joining it. The surface is sampled the same way every time, so a mesh
+  as filling, so close limbs are not closed wider for it. Neither volume tells of a hollow part
+  smaller than that fiftieth, a hand, or of one open as wide as it is hollow, a sleeve at the wrist,
+  since closing it is joining it. So those are filled by themselves, without closing anything else
+  wider: where a wider closing fills 64 or more voxels, lying together, that are shut in (a
+  straight walk from each meets the surface in at least 24 of the 26 directions to a neighbour),
+  they are added to the solid, with the way out as far as that closing reaches. Each such space is
+  judged whole, and only added where its walls are thin, with open air (neither shut in nor filled
+  by the closing that fills it) in at least a quarter of what lies within 5 voxels around: a well
+  or a tunnel in a solid part stays open, while a thin-walled cup narrow enough for a closing to
+  fill it is filled. The slot between two close limbs is open both ways along it and is left. A
+  hollow that has three ways out or more from most of it can still pass, and one that is
+  too wide for any closing, or flares, may be left or filled only in part. The surface is sampled the same way every time, so a mesh
   gives the same solid every time), and drops the
   thin scraps of ground the mesh
   model draws just above the ground beside a foot (columns of the lowest 6 layers that are at most
