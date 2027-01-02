@@ -56,9 +56,12 @@ import {
   chosenState,
   gameFile,
   isInGame,
+  MESH_TAKES_DIR,
   readMeshBoard as readBoard,
+  takeDir,
   waitingChoice,
 } from './meshBoards'
+import { takeHasLongClothes } from './meshClothes'
 import { createMeshPoses, riggedFile, type PosedTake } from './meshPoses'
 import { createMeshRedraw, isOld, posesViews, viewsSheet } from './meshRedraw'
 import { readMeshList, readMeshRecords, writeMeshRecords } from './meshRecords'
@@ -68,11 +71,6 @@ import { createTakeEngine, type TakeEntry } from './takeEngine'
 import { recordTakeTime, takeFigures } from './takeTimes'
 import { openProject, type ProjectFailure } from './workspace'
 
-/** Where a mesh's takes are cached, one folder per mesh and in it one per take. */
-export const MESH_TAKES_DIR = `${CACHE_DIR}/mesh-takes`
-
-const takeDir = (id: string, stage: MeshTakeStage, n: number) =>
-  `${MESH_TAKES_DIR}/${id}/${stage}-${n}`
 const chosenPictureFile = (id: string) => `${MESH_PICTURES_DIR}/${id}.png`
 
 /** The models a picture and a mesh are made with, with the licences their output is under. */
@@ -282,7 +280,7 @@ export function createMeshTakes({
   const bytesAt = async (file: string) => new Uint8Array(await Bun.file(file).bytes())
 
   /** What the lock says of a take put in the game as `sha`, without or with a skeleton. */
-  const lockedMesh = (take: MeshTake, sha: string, takeSha?: string) => ({
+  const lockedMesh = (take: MeshTake, sha: string, takeSha?: string, longClothes = false) => ({
     take: take.n,
     seed: take.seed,
     picture: take.picture,
@@ -298,6 +296,7 @@ export function createMeshTakes({
     models: take.models,
     sha,
     ...(takeSha !== undefined && { takeSha }),
+    ...(longClothes && { longClothes: true as const }),
     at: new Date(now()).toISOString(),
   })
 
@@ -362,6 +361,8 @@ export function createMeshTakes({
     const of = posed(projectFile, root, mesh.id, take.n)
     if (posing.stateOf(of).state !== 'made') return refused('Its poses are not made yet.')
     const bytes = await bytesAt(riggedFile(of.folder))
+    // Only poses drawn as now are of a skeleton that holds long clothes together.
+    const holds = !posesViews(of.folder)?.old && takeHasLongClothes(of.folder)
     const board = await readBoard(root, mesh.id)
     if ('ok' in board) return board
     const kept = await noteChosen(projectFile, { root, meshes, mesh }, mesh.id, board)
@@ -379,7 +380,7 @@ export function createMeshTakes({
         const { lock, also } = withPicture(was.lock, picture)
         return {
           manifest: { file: `${mesh.id}.glb`, kind: mesh.kind, height: take.height },
-          lock: { ...lock, mesh: lockedMesh(take, shaOf(bytes), take.sha) },
+          lock: { ...lock, mesh: lockedMesh(take, shaOf(bytes), take.sha, holds) },
           also,
         }
       },
@@ -856,6 +857,8 @@ export function createMeshTakes({
       return {
         ...(viewsSheet(folder)?.old && { old: true as const }),
         ...(posesViews(folder)?.old && { oldPoses: true as const }),
+        ...(mesh.kind === 'humanoid' &&
+          takeHasLongClothes(folder) && { longClothes: true as const }),
       }
     }
     const picture = stageView(

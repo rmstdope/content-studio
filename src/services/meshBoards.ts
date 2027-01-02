@@ -7,14 +7,23 @@ import {
   type ChosenMeshState,
   type ChosenPictureState,
   type MeshBoard,
+  type MeshTakeStage,
 } from '../core/meshTakes'
 import { resolveInRoot } from '../core/paths'
 import { CACHE_DIR, type MeshesConfig, type Problem } from '../core/project'
 import { readResource } from './files'
+import { takeHasLongClothes } from './meshClothes'
 import type { ProjectFailure } from './workspace'
 
 /** Where a mesh's board is saved. */
 export const MESH_BOARD_DIR = `${CACHE_DIR}/mesh-boards`
+
+/** Where a mesh's takes are cached, one folder per mesh and in it one per take. */
+export const MESH_TAKES_DIR = `${CACHE_DIR}/mesh-takes`
+
+/** A take's own folder, relative to the project root. */
+export const takeDir = (id: string, stage: MeshTakeStage, n: number) =>
+  `${MESH_TAKES_DIR}/${id}/${stage}-${n}`
 
 /** A mesh's board file, relative to the project root. */
 export const boardFile = (id: string) => `${MESH_BOARD_DIR}/${id}.json`
@@ -73,6 +82,15 @@ export function chosenState(
   const another = (madeFrom: string) => (picture && picture.sha !== madeFrom ? picture.take : null)
   const waiting = waitingChoice(mesh, board, entry)
   const fileExists = () => existsSync(resolveInRoot(root, gameFile(meshes, mesh.id)))
+  /**
+   * Whether the robe in the game was given its skeleton before clothes were held together. Only of
+   * a take on this computer, which alone can be chosen again.
+   */
+  const movesOld = (chosen: NonNullable<MeshLockEntry['mesh']>) =>
+    chosen.takeSha !== undefined &&
+    !chosen.longClothes &&
+    here(board.meshes, chosen.take, chosen.takeSha) &&
+    takeHasLongClothes(resolveInRoot(root, takeDir(mesh.id, 'mesh', chosen.take)))
   let model: ChosenMeshState | null = null
   if (waiting) {
     model = {
@@ -88,6 +106,7 @@ export function chosenState(
           n: entry.mesh.take,
           here: here(board.meshes, entry.mesh.take, takeShaInGame(entry.mesh)),
           fileExists: fileExists(),
+          ...(movesOld(entry.mesh) && { movesOld: true as const }),
         },
       }),
     }
@@ -102,6 +121,7 @@ export function chosenState(
       anotherPicture: another(chosen.picture.sha),
       madeFrom: chosen.picture.take,
       ...(chosen.takeSha !== undefined && { skeleton: true as const }),
+      ...(movesOld(chosen) && { movesOld: true as const }),
     }
   }
   return {

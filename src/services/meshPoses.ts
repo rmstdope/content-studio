@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import type { MeshEntry } from '../core/meshes'
 import { armsMissing, meshFailure, partStates, type PosesState } from '../core/meshTakes'
 import { errorText } from '../core/failure'
-import { OLD_SHEETS, STAGE_STEPS, STEP_FILES, type MeshJobs, type MeshStep } from './meshJob'
+import { takeHasLongClothes } from './meshClothes'
+import { OLD_POSE_SHEETS, STAGE_STEPS, STEP_FILES, type MeshJobs, type MeshStep } from './meshJob'
 import { posesViews } from './meshRedraw'
 
 /** A mesh take's poses waiting, being made or failed. Made ones are only their files. */
@@ -108,6 +109,7 @@ export function createMeshPoses(jobs: MeshJobs) {
             folder: take.folder,
             stage: 'poses',
             mesh: join(take.folder, STEP_FILES.clean.clean!),
+            ...(takeHasLongClothes(take.folder) && { longClothes: true }),
             ...(from && { from }),
           },
           {
@@ -143,7 +145,7 @@ export function createMeshPoses(jobs: MeshJobs) {
       if (!active.has(keyOf(take))) return
       discard(take)
       await rm(riggedFile(take.folder), { force: true })
-      for (const sheet of [STEP_FILES.poses.poseViews!, OLD_SHEETS.poseViews]) {
+      for (const sheet of [STEP_FILES.poses.poseViews!, ...OLD_POSE_SHEETS]) {
         await rm(join(take.folder, sheet), { force: true })
       }
     },
