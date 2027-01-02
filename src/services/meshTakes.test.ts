@@ -628,7 +628,7 @@ describe('when something goes wrong', () => {
     const work = 'content-studio/cache/mesh-takes/oak-chest/mesh-1/work'
     renameSync(join(root, work, 'sheet_clean_2.png'), join(root, work, 'sheet_clean.png'))
     let asked = 0
-    let finish = () => {}
+    let finish: (() => void) | undefined
     const takes = createMeshTakes({
       jobs: {
         run: createFakeMeshJobs().run,
@@ -649,7 +649,13 @@ describe('when something goes wrong', () => {
       redraw: { drawing: true },
     })
     expect(asked).toBe(before)
+    // The drawing begins a moment after `redraw` answers. It is shared by the whole process, so
+    // one left running would keep every later test's takes waiting.
+    while (!finish) await Bun.sleep(2)
     finish()
+    while (((await takes.view(file, 'oak-chest')) as MeshPageView).redraw?.drawing) {
+      await Bun.sleep(2)
+    }
   })
 })
 
@@ -1229,6 +1235,22 @@ describe('a humanoid’s poses', () => {
     return { jobs, asked }
   }
 
+  /** The stand-in job with poses that take a while, and a wait for every poses job asked for. */
+  function slowPoses() {
+    const real = createFakeMeshJobs()
+    const running: Promise<unknown>[] = []
+    const jobs: MeshJobs = {
+      draw,
+      run: (request, options) => {
+        if (request.stage !== 'poses') return real.run(request, options)
+        const run = Bun.sleep(100).then(() => real.run(request, options))
+        running.push(run)
+        return run
+      },
+    }
+    return { jobs, posesDone: () => Promise.all(running) }
+  }
+
   it('come by themselves when its mesh is chosen, and put nothing in the game', async () => {
     const { root, file, takes } = await chosenGuard()
     expect(await posesOf(takes, file)).toEqual({ 1: { state: 'made' } })
@@ -1289,12 +1311,14 @@ describe('a humanoid’s poses', () => {
   })
 
   it('keep a take put in the game from Poses from turning new when it leaves', async () => {
-    const { root, file, takes } = await chosenGuard()
+    const { jobs, posesDone } = slowPoses()
+    const { root, file, takes } = await chosenGuard(jobs)
     await takes.make(file, 'guard', { stage: 'mesh', count: 2 })
     await settled(takes, file, 'guard')
     for (const n of [2, 3]) {
       await takes.poses(file, 'guard', { n })
-      await settled(takes, file, 'guard')
+      // Not `settled`: the page is not busy with a take it does not show.
+      await posesDone()
       expect(await takes.choosePoses(file, 'guard', { n })).toEqual({ ok: true })
     }
     let view = await settled(takes, file, 'guard')
