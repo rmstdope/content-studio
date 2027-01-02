@@ -14,7 +14,8 @@ extra step uncoloured-views renders the views of a refused mesh.
 Usage: python3 worker/mesh/make_mesh.py --id <name> --text "<what to draw>" --seed <n>
            --kind prop|humanoid|creature --height <metres> --folder <folder>
            [--mesh-seed <n>] [--detail low|normal|high] [--colour picture|own]
-           [--texture 512|1024] [--triangles <count>] [--turn <degrees>] [--from <step> | --only <step>]
+           [--texture 512|1024] [--triangles <count>] [--turn <degrees>] [--long-clothes]
+           [--from <step> | --only <step>]
 
 The TRELLIS.2 Mac port is looked for in $TRELLIS_MAC, then beside this repository as trellis-mac.
 The steps and what each needs are in README.md beside this file.
@@ -87,7 +88,7 @@ BLENDER = ["blender", "--background", "--python-exit-code", "1", "--python"]
 # the folder when every step has succeeded.
 WORK = "work"
 KEPT = ["concept.png", "cutout.png", "clean.glb", "sheet_mesh_2.png", "sheet_clean_2.png"]
-KEPT_OF_A_RIG = ["rigged.glb", "sheet_poses_5.png"]
+KEPT_OF_A_RIG = ["rigged.glb", "sheet_poses_6.png"]
 # What the run was asked for, kept so that --from can tell whether it is the same mesh.
 ASKED = WORK + "/job.json"
 # What the painting did not paint, as whoever ended it left it (sides_to_draw.py when nothing is).
@@ -120,6 +121,8 @@ class Job:
     colour: str = "picture"
     texture: int = TEXTURES[0]
     turn: float = 0.0
+    # Its clothes hide its legs (the studio tells it by the mesh's shape).
+    long_clothes: bool = False
     # Below zero means: the same seed as the picture.
     mesh_seed: int = -1
     # A picture the new one starts from, and how much of it stays (the studio's "More like this").
@@ -278,9 +281,10 @@ def steps(job: Job, trellis: pathlib.Path, start: str = "") -> list[Step]:
     ]
     if job.kind == "humanoid":
         rig = BLENDER + [str(BLENDER_SCRIPTS / "rig_humanoid.py"), "--", at("clean.glb")]
-        plan.append(Step("rig", [rig + [at("rigged.glb")]], made("rigged.glb")))
+        flags = ["--long-clothes"] if job.long_clothes else []
+        plan.append(Step("rig", [rig + [at("rigged.glb")] + flags], made("rigged.glb")))
         poses = BLENDER + [str(BLENDER_SCRIPTS / "pose_views.py"), "--", at("rigged.glb")]
-        plan.append(Step("poses", [poses + [at("sheet_poses_5.png")]], made("sheet_poses_5.png")))
+        plan.append(Step("poses", [poses + [at("sheet_poses_6.png")]], made("sheet_poses_6.png")))
     if start:
         known = [step.name for step in plan]
         if start not in known:
@@ -585,6 +589,7 @@ def main() -> None:
     parser.add_argument("--colour", default="picture")
     parser.add_argument("--texture", type=int, default=TEXTURES[0])
     parser.add_argument("--turn", type=float, default=0.0)
+    parser.add_argument("--long-clothes", action="store_true")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--from", dest="start", default="")
     group.add_argument("--only", default="")

@@ -55,16 +55,18 @@ export const STEP_FILES: Record<MeshStep, MeshFiles> = {
   // The number of a sheet goes up when it is drawn another way; `OLD_SHEETS` are drawn again.
   views: { meshViews: 'work/sheet_mesh_2.png', views: 'work/sheet_clean_2.png' },
   rig: { rigged: 'work/rigged.glb' },
-  // The number goes up when the poses are struck another way, so that older pictures are not shown.
-  poses: { poseViews: 'work/sheet_poses_5.png' },
+  // The number goes up when the poses are struck another way: older sheets are drawn again.
+  poses: { poseViews: 'work/sheet_poses_6.png' },
 }
 
 /** The sheets as they were drawn before the daylight of §8.15: shown until drawn again. */
 export const OLD_SHEETS = {
   meshViews: 'work/sheet_mesh.png',
   views: 'work/sheet_clean.png',
-  poseViews: 'work/sheet_poses_2.png',
 } as const satisfies MeshFiles
+
+/** The sheets of poses of before, newest first, which show the front and the back alone. */
+export const OLD_POSE_SHEETS = [5, 4, 3, 2].map((n) => `work/sheet_poses_${n}.png`)
 
 /** The steps that always run a model, which wait their turn on the GPU queue. */
 const GPU_STEPS: ReadonlySet<MeshStep> = new Set<MeshStep>(['concept', 'mesh'])
@@ -130,8 +132,11 @@ export type MeshRequest = {
       /** The degrees to turn the generated mesh about its up axis. */
       turn?: number
     }
-  /** `mesh` is the chosen mesh's cleaned GLB. A skeleton has no seed. */
-  | { stage: 'poses'; mesh: string }
+  /**
+   * `mesh` is the chosen mesh's cleaned GLB. A skeleton has no seed. `longClothes`: its legs are
+   * hidden, so its clothes are to move as one piece.
+   */
+  | { stage: 'poses'; mesh: string; longClothes?: boolean }
 )
 
 /** A step that has begun or ended; a job with none begun is waiting its turn. */
@@ -146,16 +151,20 @@ export type MeshResult =
   | { status: 'failed'; step: MeshStep; reason: string; files: MeshFiles }
   | { status: 'cancelled' }
 
-/** A sheet drawn again of a mesh that is made: its views, or a humanoid's poses. */
-export type MeshDrawing = 'views' | 'poses'
+/**
+ * What is drawn again of a mesh that is made: a sheet of its views or of a humanoid's poses, or
+ * the skeleton of a humanoid in long clothes, before its poses.
+ */
+export type MeshDrawing = 'views' | 'poses' | 'held-rig'
 
 /** Whether a sheet was drawn, and if not why. */
 export type MeshDrawn = { ok: true } | { ok: false; reason: string }
 
 const BLENDER_SCRIPTS = join(WORKERS_DIR, '../blender')
-const DRAWING_SCRIPTS: Record<MeshDrawing, string> = {
-  views: 'render_views.py',
-  poses: 'pose_views.py',
+const DRAWING_SCRIPTS: Record<MeshDrawing, { script: string; flags: string[] }> = {
+  views: { script: 'render_views.py', flags: [] },
+  poses: { script: 'pose_views.py', flags: [] },
+  'held-rig': { script: 'rig_humanoid.py', flags: ['--long-clothes'] },
 }
 
 /** Makes the stages of meshes. Behind an interface, so tests use a fake. */
@@ -172,7 +181,7 @@ export interface MeshJobs {
     options?: { signal?: AbortSignal; onProgress?: (progress: MeshProgress) => void },
   ): Promise<MeshResult>
   /**
-   * Draws the sheet of the mesh in `source` into `target`, now: it waits for no job. Aborting
+   * Draws the sheet or skeleton of the mesh in `source` into `target`, now: it waits for no job. Aborting
    * `signal` ends it.
    */
   draw(
@@ -232,7 +241,10 @@ export function pythonStepRunner({
           strength: request.start.strength,
         }),
     }
-    return runProgram([...command, ...Object.entries(given).map(([k, v]) => `--${k}=${v}`)], {
+    const flags =
+      step === 'rig' && request.stage === 'poses' && request.longClothes ? ['--long-clothes'] : []
+    const options = Object.entries(given).map(([k, v]) => `--${k}=${v}`)
+    return runProgram([...command, ...options, ...flags], {
       timeoutMs,
       env: env(),
       signal,
@@ -356,9 +368,10 @@ export function createMeshJobs({
 } = {}): MeshJobs {
   return {
     async draw(drawing, source, target, signal) {
-      const script = join(BLENDER_SCRIPTS, DRAWING_SCRIPTS[drawing])
+      const { script: name, flags } = DRAWING_SCRIPTS[drawing]
+      const script = join(BLENDER_SCRIPTS, name)
       const command = [...blender, '--background', '--python-exit-code', '1', '--python', script]
-      const ran = await runProgram([...command, '--', source, target], {
+      const ran = await runProgram([...command, '--', source, target, ...flags], {
         timeoutMs: 5 * 60_000,
         signal,
       })

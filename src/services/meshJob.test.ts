@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tempDir } from '../../test/tempDirs'
 import { GPU } from './gpu'
@@ -46,7 +46,7 @@ if (at === step && how === 'hang') {
 const files = {
   concept: ['concept.png'], cutout: ['cutout.png'], mesh: ['mesh.glb'], colour: ['coloured.glb'],
   solid: ['solid.ply'], clean: ['clean.glb'], views: ['sheet_mesh_2.png', 'sheet_clean_2.png'],
-  'uncoloured-views': ['sheet_mesh_2.png'], rig: ['rigged.glb'], poses: ['sheet_poses_5.png'],
+  'uncoloured-views': ['sheet_mesh_2.png'], rig: ['rigged.glb'], poses: ['sheet_poses_6.png'],
 }
 for (const file of files[step]) writeFileSync(folder + '/work/' + file, step)
 `
@@ -179,10 +179,31 @@ describe('a mesh job', () => {
       status: 'done',
       files: {
         rigged: join(folder, 'work/rigged.glb'),
-        poseViews: join(folder, 'work/sheet_poses_5.png'),
+        poseViews: join(folder, 'work/sheet_poses_6.png'),
       },
     })
     expect(readFileSync(join(folder, 'work/clean.glb'), 'utf8')).toBe('the chosen mesh')
+  })
+
+  it('tells the skeleton that the clothes are long, and only it', async () => {
+    const folder = tempDir()
+    const chosen = join(tempDir(), 'clean.glb')
+    writeFileSync(chosen, 'the chosen mesh')
+    const request: MeshRequest = {
+      ...asset,
+      kind: 'humanoid',
+      folder,
+      stage: 'poses',
+      mesh: chosen,
+    }
+    await run(standIn().jobs, { ...request, longClothes: true })
+    expect(asked(folder).map((a) => [a.only, 'long-clothes' in a])).toEqual([
+      ['rig', true],
+      ['poses', false],
+    ])
+    rmSync(join(folder, 'asked.jsonl'))
+    await run(standIn().jobs, request)
+    expect(asked(folder).some((a) => 'long-clothes' in a)).toBe(false)
   })
 
   it('says no skeleton fits as a refusal, with nothing else run', async () => {
@@ -500,7 +521,7 @@ if (readFileSync(source, 'utf8') === 'broken') {
   console.error('noise\\nNo mesh in it.')
   process.exit(1)
 }
-writeFileSync(target, args[args.indexOf('--python') + 1])
+writeFileSync(target, [args[args.indexOf('--python') + 1], ...args.slice(args.indexOf('--') + 3)].join(' '))
 `
 
   const drawing = () => {
@@ -519,6 +540,12 @@ writeFileSync(target, args[args.indexOf('--python') + 1])
     expect(readFileSync(target, 'utf8')).toEndWith('render_views.py')
     await jobs.draw('poses', source, target)
     expect(readFileSync(target, 'utf8')).toEndWith('pose_views.py')
+  })
+
+  it('gives a robe its skeleton again, with its clothes held together', async () => {
+    const { jobs, source, target } = drawing()
+    expect(await jobs.draw('held-rig', source, target)).toEqual({ ok: true })
+    expect(readFileSync(target, 'utf8')).toEndWith('rig_humanoid.py --long-clothes')
   })
 
   it('says why it could not', async () => {

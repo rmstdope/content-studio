@@ -237,5 +237,11 @@ class CrouchTest(unittest.TestCase):
         self.assertEqual(self.struck("step")["Hips"], Legs.AT["Hips"])
 
 
+class SheetTest(unittest.TestCase):
+    def test_the_rows_are_the_front_the_characters_left_and_the_back(self):
+        front, side, back = load().SIDES
+        self.assertEqual((front, side, back), (25.0, 90.0, 205.0))
+
+
 if __name__ == "__main__":
     unittest.main()
