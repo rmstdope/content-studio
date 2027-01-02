@@ -1,0 +1,630 @@
+<!doctype html>
+<!--
+  The house frame of a detailed drawing (cb-buko; the agreed look is docs/ui/cb-buko-tabs.html and
+  cb-buko-states.html). scripts/ux-sheet fills the two marker lines below; nothing else writes here.
+  Every class starts with `ux-' and only `body' is styled by element, so what is drawn inside a tab
+  keeps the product's own look.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Which meshes have the choice? · How sharp a mesh&#39;s face is close up</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 1px 8px;
+        background: #f4f4f5;
+      }
+      .ux-page {
+        max-width: 980px;
+        margin: 14px auto 30px;
+        background: #fff;
+        border: 1px solid #e4e4e7;
+        border-radius: 10px;
+      }
+      .ux-head,
+      .ux-tabs,
+      .ux-intro {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        line-height: normal;
+        text-align: left;
+        color: #18181b;
+      }
+      .ux-head {
+        padding: 14px 16px 0;
+      }
+      .ux-work {
+        font-size: 12px;
+        color: #71717a;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .ux-heading {
+        margin: 2px 0 10px;
+        font-size: 19px;
+      }
+      .ux-tabrow {
+        position: relative;
+      }
+      .ux-tabrow::before,
+      .ux-tabrow::after {
+        content: '';
+        position: absolute;
+        top: 0;
+        bottom: 1px;
+        width: 44px;
+        pointer-events: none;
+        opacity: 0;
+      }
+      .ux-tabrow::before {
+        left: 0;
+        background: linear-gradient(to left, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow::after {
+        right: 0;
+        background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
+      }
+      .ux-tabrow.ux-more-left::before,
+      .ux-tabrow.ux-more-right::after {
+        opacity: 1;
+      }
+      .ux-tabs {
+        display: flex;
+        gap: 4px;
+        border-bottom: 1px solid #e4e4e7;
+        padding: 0 16px;
+        overflow-x: auto;
+      }
+      .ux-tab {
+        flex: none;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        margin: 0;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 12px;
+        color: #52525b;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .ux-tab[aria-selected='true'] {
+        color: #18181b;
+        border-bottom-color: #7c3aed;
+        font-weight: 600;
+      }
+      .ux-tag {
+        display: inline-block;
+        font-size: 11px;
+        border-radius: 999px;
+        padding: 1px 7px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ux-rec {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+      .ux-agreed {
+        background: #dcfce7;
+        color: #166534;
+      }
+      .ux-panel[hidden] {
+        display: none !important;
+      }
+      .ux-intro {
+        padding: 12px 16px 4px;
+      }
+      .ux-name {
+        margin: 0;
+        font-size: 16px;
+      }
+      .ux-cost {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #52525b;
+      }
+      .ux-why {
+        margin: 3px 0 0;
+        font-size: 13px;
+        color: #5b21b6;
+      }
+      .ux-draw {
+        padding: 12px 16px 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <style>
+      .tx {
+        background: #06070c;
+        color: #eceef3;
+        border: 1px solid #20242e;
+        border-radius: 14px;
+        padding: 18px;
+        font:
+          13px/1.45 system-ui,
+          sans-serif;
+        text-align: left;
+      }
+      .tx * {
+        box-sizing: border-box;
+      }
+      .tx h3 {
+        margin: 0;
+        font-size: 23px;
+        line-height: 1.2;
+      }
+      .tx h4 {
+        margin: 0;
+        font-size: 14px;
+      }
+      .tx .mut {
+        color: #a9b0bd;
+      }
+      .tx .acc {
+        color: #ff9a6b;
+      }
+      .tx .warn {
+        color: #ffc24b;
+      }
+      .tx .link {
+        color: #ff6b2c;
+        text-decoration: underline;
+      }
+      .tx .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 20px;
+        border-bottom: 1px solid #20242e;
+        margin: 12px 0;
+      }
+      .tx .tabs > span {
+        padding: 8px 2px;
+        color: #a9b0bd;
+      }
+      .tx .tabs > .on {
+        color: #eceef3;
+        border-bottom: 2px solid #ff6b2c;
+      }
+      .tx .chip {
+        font-size: 11.5px;
+        padding: 3px 9px;
+        border-radius: 99px;
+        background: #10291f;
+        color: #5be3ae;
+        margin-left: 4px;
+        white-space: nowrap;
+      }
+      .tx .cols {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 280px;
+        gap: 12px;
+        align-items: start;
+      }
+      .tx .box {
+        background: #10121a;
+        border: 1px solid #20242e;
+        border-radius: 14px;
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+      .tx .views {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .tx .views img {
+        width: 100%;
+        border-radius: 8px;
+        display: block;
+      }
+      .tx .views span {
+        display: block;
+        text-align: center;
+        color: #a9b0bd;
+        margin-top: 3px;
+      }
+      .tx .cap {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .tx .btns {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .tx .b {
+        display: inline-flex;
+        align-items: center;
+        min-height: 36px;
+        padding: 0 13px;
+        border: 1px solid #2a2e39;
+        border-radius: 10px;
+        background: #14161f;
+        font-weight: 500;
+        color: #eceef3;
+      }
+      .tx .b.on {
+        border-color: #ff6b2c;
+      }
+      .tx .b.pri {
+        background: linear-gradient(135deg, #ff7a3d, #ff4f8b);
+        color: #1a0a02;
+        font-weight: 600;
+        border-color: transparent;
+      }
+      .tx .set {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        align-items: flex-start;
+      }
+      .tx .sh {
+        display: flex;
+        justify-content: space-between;
+        align-self: stretch;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .tx .new {
+        outline: 2px dashed #7aa7ff;
+        outline-offset: 6px;
+        border-radius: 6px;
+        margin: 6px 0;
+      }
+      .tx .inp {
+        min-height: 36px;
+        width: 9ch;
+        padding: 8px 10px;
+        background: #191c24;
+        border: 1px solid #2a2e39;
+        border-radius: 9px;
+      }
+      .tx .pic {
+        width: 80px;
+        border-radius: 8px;
+      }
+      .tx .row {
+        display: flex;
+        gap: 16px;
+        justify-content: space-between;
+        align-items: flex-start;
+        padding: 10px 0;
+        border-top: 1px solid #20242e;
+        flex-wrap: wrap;
+      }
+      .tx .row > div:first-child {
+        flex: 1 1 240px;
+      }
+      .tx .faces {
+        display: grid;
+        gap: 12px;
+      }
+      .tx .f2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .tx .f3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .tx .faces img.big {
+        width: 100%;
+        border-radius: 10px;
+        display: block;
+      }
+      .tx .faces > div {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .tx .far {
+        display: flex;
+        gap: 6px;
+      }
+      .tx .gap {
+        height: 14px;
+      }
+      @media (max-width: 700px) {
+        .tx {
+          padding: 12px;
+        }
+        .tx .cols {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .tx .views {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .tx .f3 {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .tx .f2 {
+          gap: 8px;
+        }
+      }
+    </style>
+    <div class="ux-page">
+      <header class="ux-head">
+        <div class="ux-work">How sharp a mesh&#39;s face is close up</div>
+        <h1 class="ux-heading">Which meshes have the choice?</h1>
+      </header>
+      <div class="ux-tabrow">
+        <div class="ux-tabs" role="tablist">
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="A"
+            id="ux-tab-A"
+            aria-controls="ux-panel-A"
+            aria-selected="true"
+            tabindex="0"
+          >
+            A — Only humanoids<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </button>
+          <button
+            type="button"
+            class="ux-tab"
+            role="tab"
+            data-ux-tab="B"
+            id="ux-tab-B"
+            aria-controls="ux-panel-B"
+            aria-selected="false"
+            tabindex="-1"
+          >
+            B — Every mesh
+          </button>
+        </div>
+      </div>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-A" aria-labelledby="ux-tab-A">
+        <div class="ux-intro">
+          <h2 class="ux-name">
+            A — Only humanoids<span class="ux-tag ux-rec">Recommended</span
+            ><span class="ux-tag ux-agreed">Agreed</span>
+          </h2>
+          <p class="ux-cost">
+            A prop seen very close cannot be made larger, should one ever need it.
+          </p>
+          <p class="ux-why">
+            Recommended: It is offered where it can be seen to help, and nobody pays four times the
+            memory for a crate that looks the same.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="tx" style="margin-bottom: 14px">
+            <div class="faces f2">
+              <div>
+                <h4>512</h4>
+                <img
+                  class="big"
+                  alt="Part of a crate at 512"
+                  src="data:image/webp;base64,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"
+                />
+              </div>
+              <div>
+                <h4>1024</h4>
+                <img
+                  class="big"
+                  alt="Part of a crate at 1024"
+                  src="data:image/webp;base64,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"
+                />
+              </div>
+            </div>
+            <p class="mut">
+              Part of Harrowgate’s crate, close up, made at both sizes. No picture is painted on a
+              prop or a creature, so there is nothing for the larger texture to bring out; only the
+              specks get finer. One crate was tried, and no creature.
+            </p>
+          </div>
+          <div class="tx">
+            <div class="faces f2">
+              <div class="box">
+                <span class="mut">A humanoid</span>
+                <h4>Make a mesh</h4>
+                <div class="set">
+                  <span class="sh"><strong>Detail</strong><span></span></span>
+                  <div class="btns">
+                    <span class="b">Low</span><span class="b on">Normal</span
+                    ><span class="b">High</span>
+                  </div>
+                  <span class="mut">6,000 triangles. The usual amount for a humanoid.</span>
+                </div>
+                <div class="set new">
+                  <span class="sh"><strong>Texture</strong><span></span></span>
+                  <div class="btns"><span class="b on">512</span><span class="b">1024</span></div>
+                  <span class="mut">512 pixels a side. Made for a figure seen from afar.</span>
+                </div>
+                <div class="set">
+                  <span class="sh"><strong>Colour</strong><span></span></span>
+                  <div class="btns">
+                    <span class="b on">As the picture</span><span class="b">Its own</span>
+                  </div>
+                  <span class="mut">Matched to the picture it is made from.</span>
+                </div>
+              </div>
+              <div class="box">
+                <span class="mut">A prop or a creature</span>
+                <h4>Make a mesh</h4>
+                <div class="set">
+                  <span class="sh"><strong>Detail</strong><span></span></span>
+                  <div class="btns">
+                    <span class="b on">Low</span><span class="b">Normal</span
+                    ><span class="b">High</span>
+                  </div>
+                  <span class="mut">1,500 triangles. The usual amount for a prop.</span>
+                </div>
+                <div class="set">
+                  <span class="sh"><strong>Colour</strong><span></span></span>
+                  <div class="btns">
+                    <span class="b on">As the picture</span><span class="b">Its own</span>
+                  </div>
+                  <span class="mut">Matched to the picture it is made from.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ux-panel" role="tabpanel" id="ux-panel-B" aria-labelledby="ux-tab-B" hidden>
+        <div class="ux-intro">
+          <h2 class="ux-name">B — Every mesh</h2>
+          <p class="ux-cost">
+            On a prop or a creature it promises a sharpness that hardly shows, and the game pays for
+            it.
+          </p>
+        </div>
+        <div class="ux-draw">
+          <div class="tx" style="margin-bottom: 14px">
+            <div class="faces f2">
+              <div>
+                <h4>512</h4>
+                <img
+                  class="big"
+                  alt="Part of a crate at 512"
+                  src="data:image/webp;base64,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"
+                />
+              </div>
+              <div>
+                <h4>1024</h4>
+                <img
+                  class="big"
+                  alt="Part of a crate at 1024"
+                  src="data:image/webp;base64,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"
+                />
+              </div>
+            </div>
+            <p class="mut">
+              Part of Harrowgate’s crate, close up, made at both sizes. No picture is painted on a
+              prop or a creature, so there is nothing for the larger texture to bring out; only the
+              specks get finer. One crate was tried, and no creature.
+            </p>
+          </div>
+          <div class="tx">
+            <div class="faces f2">
+              <div class="box">
+                <span class="mut">A humanoid</span>
+                <h4>Make a mesh</h4>
+                <div class="set">
+                  <span class="sh"><strong>Detail</strong><span></span></span>
+                  <div class="btns">
+                    <span class="b">Low</span><span class="b on">Normal</span
+                    ><span class="b">High</span>
+                  </div>
+                  <span class="mut">6,000 triangles. The usual amount for a humanoid.</span>
+                </div>
+                <div class="set new">
+                  <span class="sh"><strong>Texture</strong><span></span></span>
+                  <div class="btns"><span class="b on">512</span><span class="b">1024</span></div>
+                  <span class="mut">512 pixels a side. Made for a figure seen from afar.</span>
+                </div>
+                <div class="set">
+                  <span class="sh"><strong>Colour</strong><span></span></span>
+                  <div class="btns">
+                    <span class="b on">As the picture</span><span class="b">Its own</span>
+                  </div>
+                  <span class="mut">Matched to the picture it is made from.</span>
+                </div>
+              </div>
+              <div class="box">
+                <span class="mut">A prop or a creature</span>
+                <h4>Make a mesh</h4>
+                <div class="set">
+                  <span class="sh"><strong>Detail</strong><span></span></span>
+                  <div class="btns">
+                    <span class="b on">Low</span><span class="b">Normal</span
+                    ><span class="b">High</span>
+                  </div>
+                  <span class="mut">1,500 triangles. The usual amount for a prop.</span>
+                </div>
+                <div class="set new">
+                  <span class="sh"><strong>Texture</strong><span></span></span>
+                  <div class="btns"><span class="b on">512</span><span class="b">1024</span></div>
+                  <span class="mut">512 pixels a side. Made for a figure seen from afar.</span>
+                </div>
+                <div class="set">
+                  <span class="sh"><strong>Colour</strong><span></span></span>
+                  <div class="btns">
+                    <span class="b on">As the picture</span><span class="b">Its own</span>
+                  </div>
+                  <span class="mut">Matched to the picture it is made from.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <script>
+      // Tabs: one panel on screen, the left and right arrow keys move between them, nothing persists.
+      ;(function () {
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('.ux-tabs > .ux-tab'))
+        if (!tabs.length) return
+        var row = tabs[0].parentNode,
+          wrap = row.parentNode
+        function selected() {
+          return tabs.findIndex(function (t) {
+            return t.getAttribute('aria-selected') === 'true'
+          })
+        }
+        // A faded edge on whichever side has tabs out of view.
+        function fade() {
+          wrap.classList.toggle('ux-more-left', row.scrollLeft > 1)
+          wrap.classList.toggle(
+            'ux-more-right',
+            row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+          )
+        }
+        // Scrolls the row alone: scrollIntoView would move the page too.
+        function reveal(tab) {
+          var t = tab.getBoundingClientRect(),
+            r = row.getBoundingClientRect()
+          if (t.left < r.left) row.scrollLeft -= r.left - t.left + 16
+          else if (t.right > r.right) row.scrollLeft += t.right - r.right + 16
+          fade()
+        }
+        function select(i) {
+          tabs.forEach(function (t, n) {
+            t.setAttribute('aria-selected', n === i ? 'true' : 'false')
+            t.tabIndex = n === i ? 0 : -1
+            document.getElementById(t.getAttribute('aria-controls')).hidden = n !== i
+          })
+          reveal(tabs[i])
+        }
+        tabs.forEach(function (t, i) {
+          t.addEventListener('click', function () {
+            select(i)
+          })
+        })
+        document.addEventListener('keydown', function (e) {
+          var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+          if (!step || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey)
+            return
+          // A control a drawing carries (a field, a button, a slider) keeps its own arrows.
+          if (e.target.closest && e.target.closest('.ux-draw')) return
+          e.preventDefault()
+          var focused = tabs.indexOf(document.activeElement) >= 0
+          var i = (selected() + step + tabs.length) % tabs.length
+          select(i)
+          if (focused) tabs[i].focus({ preventScroll: true })
+        })
+        row.addEventListener('scroll', fade)
+        window.addEventListener('resize', fade)
+        window.addEventListener('load', function () {
+          reveal(tabs[selected()])
+        })
+        reveal(tabs[selected()])
+      })()
+    </script>
+  </body>
+</html>
