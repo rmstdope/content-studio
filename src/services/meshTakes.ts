@@ -115,6 +115,21 @@ function timeKeyOfStep(
   return step === 'clean' && paintsMesh(kind, colour) ? 'mesh-clean-painted' : `mesh-${step}`
 }
 
+/**
+ * Records how long a step took, but for a cleaning that was to paint the mesh and painted nothing:
+ * it drew no sides, so its time says nothing of the next one that does.
+ */
+async function recordStepTime(
+  projectFile: string,
+  key: TimeKey,
+  seconds: number,
+  folder: string,
+): Promise<void> {
+  const report = join(folder, STEP_FILES.clean.paint!)
+  if (key === 'mesh-clean-painted' && (await unpaintedIn(report)).unpainted === 'all') return
+  await recordTakeTime(projectFile, key, seconds)
+}
+
 /** The seconds each step of a mesh of this kind and colour is said to take. */
 const stepFigures =
   (figures: Figures, kind: MeshEntry['kind'], colour?: MeshColour) =>
@@ -466,7 +481,7 @@ export function createMeshTakes({
                 (!entry.from || adjusted)
               ) {
                 const key = timeKeyOfStep(step, shape.kind, shape.colour)
-                void recordTakeTime(projectFile, key, progress.seconds)
+                void recordStepTime(projectFile, key, progress.seconds, request.folder)
               }
             }
           },

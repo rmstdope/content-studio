@@ -90,6 +90,8 @@ KEPT = ["concept.png", "cutout.png", "clean.glb", "sheet_mesh_2.png", "sheet_cle
 KEPT_OF_A_RIG = ["rigged.glb", "sheet_poses_4.png"]
 # What the run was asked for, kept so that --from can tell whether it is the same mesh.
 ASKED = WORK + "/job.json"
+# What the painting did not paint, as whoever ended it left it (sides_to_draw.py when nothing is).
+PAINT_REPORT = WORK + "/paint.json"
 # The step that first uses each thing asked for. --from a later step must not change it.
 FIRST_USED = {
     "id": "concept",
@@ -439,7 +441,9 @@ def run_step(job: Job, step: Step, execute: Callable[[list[str]], tuple[int, str
     """Runs a step's commands. Returns the first status that is not 0, and what was printed.
 
     A command that ends with 0 and leaves the step's files unwritten ends the step there: the
-    next command would only fail for want of them, and hide that this one did not finish.
+    next command would only fail for want of them, and hide that this one did not finish. One that
+    leaves the painting's report has said there is nothing more to paint, and ends it too: the
+    picture model is not run for a painter that would paint nothing.
     """
     for number, command in enumerate(step.commands):
         status, said = execute(command)
@@ -447,6 +451,9 @@ def run_step(job: Job, step: Step, execute: Callable[[list[str]], tuple[int, str
             return status, said
         if number + 1 < len(step.commands) and step.rewritten and missing_outputs(job, step):
             return 0, ""
+        # The report is removed before the run, so this run wrote it.
+        if PAINT_REPORT in step.between and (pathlib.Path(job.folder) / PAINT_REPORT).is_file():
+            break
     if step.name == "mesh":
         # The port also writes the mesh as text, at ten times the size. It is not used.
         (pathlib.Path(job.folder) / WORK / "mesh.obj").unlink(missing_ok=True)

@@ -15,15 +15,20 @@ over in one go: drawn together, the sides get the same hair, skin and clothes as
 3. The four are laid out on the sheet, each as wide as it needs. Together too wide, they are all
    made smaller by the same share.
 
+When the bent picture does not lie on the front render, nothing will be painted, so the sheet is
+not made and no side is drawn: this prints that, leaves {"unpainted": "all"} in the work folder's
+paint.json for the studio to say of the take, and it is no failure.
+
 Usage: uv run --with numpy --with scipy --with pillow --with scikit-image
            python sides_to_draw.py <cutout.png> <work folder>
-Reads the folder's side_0.png, side_90.png, side_180.png and side_270.png; writes bent.png and
-sides_start.png there.
+Reads the folder's side_0.png, side_90.png, side_180.png and side_270.png; writes bent.png there,
+and sides_start.png or, for a picture that does not fit, paint.json.
 """
 
 import contextlib
 import dataclasses
 import io
+import json
 import pathlib
 import sys
 
@@ -43,6 +48,9 @@ SMOOTHED = (24.0, 12.0)
 CLEANED = 21
 # The rim of the two outlines left out when the colours are compared, in pixels.
 RIM = 6
+# How much of the two outlines the bent picture and the front render must share for the mesh to
+# be painted.
+LEAST_FRONT = 0.85
 
 
 @dataclasses.dataclass
@@ -187,8 +195,7 @@ def in_the_pictures_colours(renders: list, bent) -> list:
         with contextlib.redirect_stderr(io.StringIO()):
             table = colours.Table(front[both], soft[both])
     except SystemExit:
-        # Too little of the two lies together to compare. paint_all_round.py then paints nothing,
-        # and says so: this is not the place to stop.
+        # Too little of the colours to compare: the sides keep their own.
         table = None
     moved = []
     for render in renders:
@@ -226,9 +233,18 @@ def make(cutout: str, folder: str) -> None:
     work = pathlib.Path(folder)
     renders = renders_in(work)
     bent = bent_onto(read(pathlib.Path(cutout)), renders[0])
-    Image.fromarray(bent.astype(np.uint8), "RGBA").save(work / "bent.png")
-    shared = overlap_of(bent[..., 3], renders[0][..., 3])
+    saved = bent.astype(np.uint8)
+    Image.fromarray(saved, "RGBA").save(work / "bent.png")
+    # Judged as the painter reads it, from whole numbers.
+    shared = overlap_of(saved[..., 3], renders[0][..., 3])
     print("SIDES the picture bent onto the mesh shares %.0f%% of its outline" % (shared * 100))
+    if shared < LEAST_FRONT:
+        (work / "paint.json").write_text(json.dumps({"unpainted": "all"}) + "\n")
+        print(
+            "PAINT nothing painted: the picture bent onto the mesh shares %.0f%% of its outline, "
+            "and %.0f%% is needed." % (shared * 100, LEAST_FRONT * 100)
+        )
+        return
     starts = in_the_pictures_colours(renders, bent)
     starts[0] = on_white(bent)
     tiles = layout([span_of(render[..., 3]) for render in renders])

@@ -117,7 +117,7 @@ const UnpaintedSchema = z.union([z.literal('all'), z.array(DRAWN_SIDES).min(1)])
 /** What a take was not painted with: all of it, or these sides, the mesh's own. */
 export type Unpainted = z.output<typeof UnpaintedSchema>
 
-/** What the painter leaves in a take's `work/paint.json`; no sides: painted all round. */
+/** What the painting leaves in a take's `work/paint.json`; no sides: painted all round. */
 export const PaintReportSchema = z.object({
   unpainted: z.union([z.literal('all'), z.array(DRAWN_SIDES)]),
 })

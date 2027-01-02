@@ -3402,6 +3402,10 @@ a take chosen in the one before.
     other renders are cleaned of speckles and thin lines, and each colour in them is moved to the
     colour the bent picture shows where the front render has it. The four are laid side by side
     on one sheet of 2048 by 1024 (`work/sides_start.png`), each as wide as its figure needs.
+    When the bent picture shares less than 0.85 of the front render's outline, no sheet is laid
+    out: it leaves `work/paint.json` saying nothing was painted, prints that, and the step ends
+    there with success (`run_step` in `make_mesh.py` stops at that report), so the picture model
+    is not run for a painter that would paint nothing.
   - The picture model (FLUX.2 klein 4B) draws over the whole sheet in one go
     (`work/sides_drawn.png`; 8 steps, half of the start picture kept, the mesh's seed): drawn
     together, the sides get the front's hair, skin and clothes. Its words name no subject, as the
@@ -3424,16 +3428,15 @@ a take chosen in the one before.
   its outputs are: the picture model writes beside a file that is there, not over it, and an
   earlier cleaning's sheet would be painted on. Sides that were not drawn stop the step. The
   white a drawn side leaves inside its render's outline counts as ground and is not painted,
-  unless the place was pale before it was drawn over (a white shirt). The sheet is drawn before
-  it is known whether anything will be painted, which costs a picture that does not fit half a
-  minute, which is left so for now. Cleaning is timed, and guessed, apart for a mesh that is
-  painted (`mesh-clean-painted` in `core/takeTimes.ts`, guessed 47 s) and one that is not
-  (`mesh-clean`, 5 s), by the take's kind and colour (`paintsMesh`).
-  A drawn side that shares less than 0.8 of its render's outline is left out, and when the bent
-  picture shares less than 0.85 of the front render's nothing is painted: the program prints
-  that and it is no failure. Blender not finishing is still said as such: the painting is not
+  unless the place was pale before it was drawn over (a white shirt). Cleaning is timed, and
+  guessed, apart for a mesh that is painted (`mesh-clean-painted` in `core/takeTimes.ts`, guessed
+  47 s) and one that is not (`mesh-clean`, 5 s), by the take's kind and colour (`paintsMesh`). A
+  cleaning that was to paint and painted nothing is not timed: it drew no sides.
+  A drawn side that shares less than 0.8 of its render's outline is left out, and a bent picture
+  that does not fit the front leaves the mesh unpainted (above): the program prints that and it
+  is no failure. Blender not finishing is still said as such: the painting is not
   run on a mesh that was never written.
-  The take says what was not painted (as-je59; screens `docs/ui/as-je59-*.html`). The painter
+  The take says what was not painted (as-je59; screens `docs/ui/as-je59-*.html`). The painting
   leaves `work/paint.json` (`{"unpainted": "all"}`, or the drawn sides left out of `left`,
   `right` and `back`, none when painted all round; the mesh's own sides, 270 degrees being
   `left`, the side the Left view shows), a file of the clean step (`STEP_FILES`), removed before
