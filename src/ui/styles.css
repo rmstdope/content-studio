@@ -9622,6 +9622,31 @@ button.mesh-front-side:is(:hover, :focus-visible):not([aria-disabled='true']) .m
   min-height: 3em;
 }
 
+/* The movements of a mesh shown moving: two even rows. */
+.mesh-motion-clips {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: min(94vw, 640px);
+}
+
+.mesh-motion-clips button {
+  padding: 7px 4px;
+  border-top: 1px solid var(--line);
+  margin-top: -1px;
+}
+
+.mesh-motion-clips button:nth-child(5n + 1) {
+  border-left: 0;
+}
+
+.mesh-motion-play {
+  flex: none;
+  align-self: center;
+  min-width: 84px;
+  justify-content: center;
+}
+
 .mesh-words {
   box-sizing: border-box;
   width: 100%;

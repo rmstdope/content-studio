@@ -2248,6 +2248,24 @@ describe('the Poses tab', () => {
     })
   })
 
+  it('shows the take moving on M or the button, and comes back to the button', async () => {
+    const view = onPoses()
+    await view.settle()
+    expect(view.text()).toContain('F full screen · M watch it move')
+    await view.key('m')
+    const dialog = () => document.querySelector('[role="dialog"]')
+    expect(dialog()!.getAttribute('aria-label')).toBe('Take 3 · Standing')
+    // The poses' own keys are not heard behind it.
+    await view.key('c')
+    expect(view.posts).toEqual([])
+    act(() => dialog()!.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click())
+    await view.settle()
+    expect(dialog()).toBeNull()
+    expect(document.activeElement?.textContent).toBe('Watch it move M')
+    await view.press('Watch it move M')
+    expect(dialog()!.textContent).toContain('← → movements · Space pause · Esc back')
+  })
+
   it('fills the screen with a pose, where C does nothing', async () => {
     const view = onPoses()
     await view.settle()
@@ -2418,6 +2436,7 @@ describe('a humanoid that faces the wrong way', () => {
     load: async (url) => ({ url }) as never,
     renderer: (canvas) => ({
       show: () => {},
+      move: () => {},
       draw: (turn) => {
         canvas.toDataURL = () => `data:,${Math.round((turn.azimuth * 180) / Math.PI)}`
       },
@@ -2657,6 +2676,7 @@ describe('a humanoid that faces the wrong way', () => {
         ...kit(),
         renderer: () => ({
           show: () => {},
+          move: () => {},
           draw: () => {
             throw new Error('lost')
           },

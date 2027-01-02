@@ -1412,6 +1412,14 @@ export function createMeshTakes({
       return posesViews(posed(projectFile, at.root, id, n).folder)?.file ?? null
     },
 
+    /** A mesh take with its skeleton, as its poses were drawn from; null when there is none. */
+    async posedModelFile(projectFile: string, id: string, n: number): Promise<string | null> {
+      const at = await open(projectFile, id)
+      if (!at?.ok) return null
+      const file = riggedFile(posed(projectFile, at.root, id, n).folder)
+      return existsSync(file) ? file : null
+    },
+
     /** Takes a chosen take back; the take is kept. */
     async unchoose(
       projectFile: string,

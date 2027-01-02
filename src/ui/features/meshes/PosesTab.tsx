@@ -25,6 +25,7 @@ import { off } from '../../off'
 import { routeHref } from '../../route'
 import { FrontQuestion } from './FrontQuestion'
 import { Choices } from './MeshSettingsFields'
+import { MotionScreen } from './motion/MotionScreen'
 import { MeshView, viewsUrl } from './MeshPieces'
 
 const SIDES = ['Front', 'Side', 'Back'] as const
@@ -73,6 +74,7 @@ type FocusOn =
   | 'in-game'
   | 'unchoose'
   | 'choose'
+  | 'move'
   | { pose: number }
   /** The turn's bar, asked for while take `of` was the chosen one. */
   | { band: true; of: number }
@@ -133,6 +135,7 @@ export function PosesTab({
   const [which, setWhich] = useState<'new' | 'game'>('new')
   const [asking, setAsking] = useState(false)
   const [full, setFull] = useState<number | null>(null)
+  const [moving, setMoving] = useState(false)
   const [focus, setFocus] = useState<FocusOn | null>(null)
   // Why the last action was refused, and the take it was to put in the game, if it was a Choose.
   const [failure, setFailure] = useState<{ why: string; chosen?: number } | null>(null)
@@ -195,9 +198,12 @@ export function PosesTab({
     }
     const at =
       typeof focus === 'string'
-        ? { 'in-game': '[data-in-game]', unchoose: '[data-unchoose]', choose: '[data-choose]' }[
-            focus
-          ]
+        ? {
+            'in-game': '[data-in-game]',
+            unchoose: '[data-unchoose]',
+            choose: '[data-choose]',
+            move: '[data-move]',
+          }[focus]
         : 'pose' in focus
           ? `[data-pose="${focus.pose}"]`
           : 'band' in focus
@@ -260,12 +266,13 @@ export function PosesTab({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (full !== null || asking || event.defaultPrevented) return
+      if (full !== null || moving || asking || event.defaultPrevented) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const key = event.key.toLowerCase()
       if (key === 'b' && made) flip()
       else if (key === 'g' && both) swap()
       else if (key === 'c' && !event.repeat && (canChoose || again)) choose()
+      else if (key === 'm' && !event.repeat && made) setMoving(true)
       else if (key === 'f' && made) {
         const focused = document.activeElement?.closest('[data-pose]')?.getAttribute('data-pose')
         setFull(focused ? Number(focused) : 0)
@@ -482,6 +489,11 @@ export function PosesTab({
               )}
             </span>
             <span className="mesh-buttons">
+              {made && (
+                <button className="btn" type="button" data-move onClick={() => setMoving(true)}>
+                  Watch it move <kbd>M</kbd>
+                </button>
+              )}
               {inGame && !unskinned && unchooseButton}
               {made && (fileGone || again) && !unskinned && (
                 <button
@@ -555,6 +567,7 @@ export function PosesTab({
     both && 'G new or in the game',
     (canChoose || again) && 'C choose',
     made && 'F full screen',
+    made && 'M watch it move',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -675,6 +688,16 @@ export function PosesTab({
           )}
         </aside>
       </div>
+      {moving && (
+        <MotionScreen
+          id={id}
+          n={take}
+          onClose={() => {
+            setMoving(false)
+            setFocus('move')
+          }}
+        />
+      )}
       {full !== null && (
         <PosesFullScreen
           sheet={sheet}

@@ -141,6 +141,9 @@ describe('server, the meshes', () => {
     expect((await done()).poses).toEqual({ 1: { state: 'made' } })
     const sheet = await fetch(new URL('/api/meshes/guard/poses/1', studio.url))
     expect(sheet.status).toBe(200)
+    const rigged = await fetch(new URL('/api/meshes/guard/poses/1/model', studio.url))
+    expect(rigged.status).toBe(200)
+    expect((await fetch(new URL('/api/meshes/guard/poses/9/model', studio.url))).status).toBe(404)
     for (const path of ['poses', 'poses/turn', 'poses/cancel', 'poses/choose', 'poses/unchoose']) {
       const refused = await post(`/api/meshes/guard/${path}`, { n: 1 }, 'https://evil.example')
       expect(refused.status).toBe(403)

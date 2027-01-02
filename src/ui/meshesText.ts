@@ -198,6 +198,10 @@ export function timeLeftLine(seconds: number, takes: number): string {
     : `${time}. You can leave this page; it keeps going.`
 }
 
+/** Under a mesh shown moving: whose the movements are. */
+export const STOCK_MOVEMENTS =
+  'These are the studio’s own movements, to show how the mesh bends. The game plays its own.'
+
 /** The time a turn's skeleton and poses take, which is not measured. */
 export const TURN_POSE_SECONDS = 10
 

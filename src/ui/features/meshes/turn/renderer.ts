@@ -11,6 +11,8 @@ export interface LoadedMesh {
 export interface TurnRenderer {
   /** Takes the mesh to draw; the one already taken is kept. */
   show(loaded: LoadedMesh): void
+  /** Puts the corners of the mesh shown where it has moved to, with the ways they face. */
+  move(positions: Float32Array, normals: Float32Array): void
   draw(turn: Turn): void
   dispose(): void
 }
@@ -86,6 +88,8 @@ export function createTurnRenderer(canvas: HTMLCanvasElement): TurnRenderer {
 
   let current: LoadedMesh | null = null
   let buffers: WebGLBuffer[] = []
+  // The buffers a moving mesh is written to again.
+  const moving: { position?: WebGLBuffer; normal?: WebGLBuffer } = {}
   let textures: WebGLTexture[] = []
   let array: WebGLVertexArrayObject | null = null
 
@@ -126,6 +130,7 @@ export function createTurnRenderer(canvas: HTMLCanvasElement): TurnRenderer {
     const at = gl.getAttribLocation(program, name)
     gl.enableVertexAttribArray(at)
     gl.vertexAttribPointer(at, width, gl.FLOAT, false, 0, 0)
+    return buffer
   }
 
   return {
@@ -134,8 +139,8 @@ export function createTurnRenderer(canvas: HTMLCanvasElement): TurnRenderer {
       clear()
       array = gl.createVertexArray()
       gl.bindVertexArray(array)
-      attribute('position', loaded.mesh.positions, 3)
-      attribute('normal', loaded.mesh.normals, 3)
+      moving.position = attribute('position', loaded.mesh.positions, 3)
+      moving.normal = attribute('normal', loaded.mesh.normals, 3)
       attribute('uv', loaded.mesh.uvs, 2)
       const indices = gl.createBuffer()
       buffers.push(indices)
@@ -143,6 +148,13 @@ export function createTurnRenderer(canvas: HTMLCanvasElement): TurnRenderer {
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, loaded.mesh.indices, gl.STATIC_DRAW)
       texture(loaded.picture)
       current = loaded
+    },
+    move(positions, normals) {
+      if (!current || !moving.position || !moving.normal) return
+      gl.bindBuffer(gl.ARRAY_BUFFER, moving.position)
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, positions)
+      gl.bindBuffer(gl.ARRAY_BUFFER, moving.normal)
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, normals)
     },
     draw(turn) {
       if (!current) return

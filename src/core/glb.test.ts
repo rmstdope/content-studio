@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { parseGlb } from './glb'
+import { parseGlb, parseRig } from './glb'
 
 /** A GLB of the given JSON and binary chunk. */
 function glb(json: unknown, binary: Uint8Array): Uint8Array {
@@ -138,5 +138,89 @@ describe('a mesh file', () => {
     expect(() => parseGlb(new TextEncoder().encode('clean'))).toThrow()
     expect(() => parseGlb(glb(json, out).slice(0, 200))).toThrow()
     expect(() => parseGlb(glb({ ...json, meshes: [] }, out))).toThrow()
+  })
+})
+
+/** A triangle with a skeleton of a hip and a hand, the hand named first, under a node that moves them. */
+function rigged() {
+  const { out, views } = bytesOf(
+    new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
+    new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]),
+    new Uint16Array([0, 1, 2]),
+    new Uint8Array([0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0]),
+    new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 0.5, 0.5, 0, 0]),
+    new Float32Array([
+      ...[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -1, -3, 0, 1],
+      ...[1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -2, 0, 1],
+    ]),
+  )
+  const json = {
+    asset: { version: '2.0' },
+    scenes: [{ nodes: [0] }],
+    nodes: [
+      { name: 'Skeleton', children: [1, 3], translation: [0, 1, 0] },
+      { name: 'Hips', children: [2], translation: [0, 1, 0] },
+      { name: 'Hand', translation: [1, 1, 0] },
+      { name: 'Body', mesh: 0, skin: 0, translation: [9, 9, 9] },
+    ],
+    meshes: [
+      {
+        primitives: [
+          { attributes: { POSITION: 0, NORMAL: 1, JOINTS_0: 3, WEIGHTS_0: 4 }, indices: 2 },
+        ],
+      },
+    ],
+    skins: [{ joints: [2, 1], inverseBindMatrices: 5 }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 1, componentType: 5126, count: 3, type: 'VEC3' },
+      { bufferView: 2, componentType: 5123, count: 3, type: 'SCALAR' },
+      { bufferView: 3, componentType: 5121, count: 3, type: 'VEC4' },
+      { bufferView: 4, componentType: 5126, count: 3, type: 'VEC4' },
+      { bufferView: 5, componentType: 5126, count: 2, type: 'MAT4' },
+    ],
+    bufferViews: views,
+  }
+  return { json, out }
+}
+
+describe('a mesh file with a skeleton', () => {
+  it('gives its bones, each after the one it hangs from, where they rest', () => {
+    const { json, out } = rigged()
+    const rig = parseRig(glb(json, out))
+    expect(rig.bones.map((bone) => [bone.name, bone.parent])).toEqual([
+      ['Hips', -1],
+      ['Hand', 0],
+    ])
+    expect(rig.bones[0]!.rest.slice(12, 15)).toEqual([0, 2, 0])
+    expect(rig.bones[1]!.rest.slice(12, 15)).toEqual([1, 3, 0])
+    // The hand's own space, now second.
+    expect([...rig.binds.subarray(16 + 12, 16 + 15)]).toEqual([-1, -3, 0])
+  })
+
+  it('gives each corner the bones that move it, by their place in the list', () => {
+    const { json, out } = rigged()
+    const rig = parseRig(glb(json, out))
+    expect([...rig.joints]).toEqual([1, 1, 1, 1, 0, 1, 1, 1, 1, 0, 1, 1])
+    expect([...rig.weights]).toEqual([1, 0, 0, 0, 1, 0, 0, 0, 0.5, 0.5, 0, 0])
+  })
+
+  it('leaves the mesh where its bones are, not where its own node is', () => {
+    const { json, out } = rigged()
+    expect(parseRig(glb(json, out)).mesh.max).toEqual([1, 1, 0])
+  })
+
+  it('is still a mesh to draw', () => {
+    const { json, out } = rigged()
+    expect(parseGlb(glb(json, out)).indices).toHaveLength(3)
+  })
+
+  it('is refused without a skeleton, or with corners no bone moves', () => {
+    const plain = triangle()
+    expect(() => parseRig(glb(plain.json, plain.out))).toThrow('no skeleton')
+    const { json, out } = rigged()
+    const bare = { attributes: { POSITION: 0, NORMAL: 1 }, indices: 2 }
+    expect(() => parseRig(glb({ ...json, meshes: [{ primitives: [bare] }] }, out))).toThrow()
+    expect(() => parseRig(glb({ ...json, skins: [{ joints: [2] }] }, out))).toThrow()
   })
 })
