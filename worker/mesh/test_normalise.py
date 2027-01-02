@@ -103,6 +103,7 @@ class FoldedFaces(unittest.TestCase):
 
         self.assertEqual(self.folded(places, middles), [])
 
+
 def vertex(*co):
     return types.SimpleNamespace(co=co)
 
@@ -131,7 +132,13 @@ class CleanedMesh(unittest.TestCase):
             self.normalise, "import_solid", return_value=body
         ):
             steps["remove_fragments"].return_value = 0
-            steps["bake_colour"].return_value = 0
+
+            def bake(*_):
+                # The bake reaches out from the surface along its normals, so it is done first.
+                self.assertFalse(given, "the normals were changed before the bake")
+                return 0
+
+            steps["bake_colour"].side_effect = bake
             steps["count_open_edges"].return_value = 0
             with mock.patch("builtins.print"):
                 self.normalise.main()
@@ -152,7 +159,7 @@ class CleanedMesh(unittest.TestCase):
         places = [(0, 0, 0), (1, 0, 0), (2, 0, 0)]
         found = self.written_normals(places, [(0, 1, 2)])
 
-        # Blender takes a normal of no length as "keep your own".
+        # Blender (5.3.1) takes a normal of no length as "keep your own".
         np.testing.assert_allclose(found, np.zeros((3, 3)))
 
 
