@@ -75,7 +75,7 @@ CUT_OUT_WITH = PYTHON_WITH + ["--with", "scikit-image==0.26.0"]
 SOLID_WITH = PYTHON_WITH + ["--with", "trimesh==5.2.6", "--with", "scikit-image==0.26.0"]
 COLOUR_WITH = PYTHON_WITH + ["--with", "pygltflib==1.16.5"]
 # What the commands that paint a mesh leave for one another in the work folder.
-BETWEEN_WHEN_PAINTED = tuple("side_%d.png" % side for side in sides_to_draw.SIDES) + (
+BETWEEN_WHEN_PAINTED = ("paint.json",) + tuple("side_%d.png" % side for side in sides_to_draw.SIDES) + (
     "bent.png",
     "sides_start.png",
     "sides_drawn.png",

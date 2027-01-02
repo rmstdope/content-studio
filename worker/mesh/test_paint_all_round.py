@@ -6,6 +6,7 @@ test/meshPipeline.test.ts runs them with those libraries.
 
 import contextlib
 import io
+import json
 import pathlib
 import re
 import tempfile
@@ -118,6 +119,11 @@ def run(folder: pathlib.Path, target: str = "out.glb") -> str:
     return said.getvalue()
 
 
+def report(folder: pathlib.Path) -> object:
+    """What the painter left for the studio to say of the take."""
+    return json.loads((folder / "paint.json").read_text())
+
+
 @unittest.skipIf(np is None, NEEDS)
 class Painting(unittest.TestCase):
     """A dark box, its picture bent onto its front, and its three other sides drawn."""
@@ -187,6 +193,9 @@ class Painting(unittest.TestCase):
     def test_how_much_was_painted_is_printed(self) -> None:
         self.assertRegex(self.said, r"PAINT 4 pictures: \d+% of the texture painted wholly, \d+% in part")
 
+    def test_a_mesh_painted_all_round_is_reported_with_nothing_left_out(self) -> None:
+        self.assertEqual(report(self.folder), {"unpainted": []})
+
     def test_a_mesh_is_painted_the_same_way_every_time(self) -> None:
         run(self.folder, target="again.glb")
         np.testing.assert_array_equal(texture_in(self.folder / "again.glb"), self.after)
@@ -207,6 +216,7 @@ class NotLyingOnTheMesh(unittest.TestCase):
         said = run(self.folder)
         self.assertRegex(said, r"PAINT the side at 90 degrees is left out: what was drawn shares \d+% of its outline")
         self.assertIn("PAINT 3 pictures", said)
+        self.assertEqual(report(self.folder), {"unpainted": ["right"]})
         after = side_of(texture_in(self.folder / "out.glb"), SHOWN[90])
         # Nothing of it, not even where it was drawn: the side is filled from what is near.
         self.assertGreater(np.abs(after[24:40, 24:40] - DRAWN[90]).sum(axis=2).min(), 100)
@@ -229,6 +239,14 @@ class NotLyingOnTheMesh(unittest.TestCase):
         said = run(self.folder)
         np.testing.assert_array_equal(texture_in(self.folder / "out.glb"), texture_in(self.folder / "mesh.glb"))
         self.assertRegex(said, r"PAINT nothing painted: the picture bent onto the mesh shares \d+% of its outline")
+        self.assertEqual(report(self.folder), {"unpainted": "all"})
+
+    def test_the_sides_left_out_are_reported_by_the_mesh_s_own_names_left_right_and_back(self) -> None:
+        # 270 degrees is the side the Left view shows, 90 the other, and 180 the back.
+        nothing = np.zeros((sides.SIDE, sides.SIDE, 4))
+        work_of(self.folder, drawn={90: nothing, 180: nothing, 270: nothing})
+        run(self.folder)
+        self.assertEqual(report(self.folder), {"unpainted": ["left", "right", "back"]})
 
     def test_sides_that_were_not_drawn_are_said_not_to_be(self) -> None:
         work_of(self.folder)

@@ -2009,3 +2009,43 @@ describe('the time told for cleaning a mesh', () => {
     expect(times()).toMatchObject({ 'mesh-clean': [4], 'mesh-clean-painted': [47] })
   })
 })
+
+describe('what a take says of its painting (as-je59)', () => {
+  it('keeps what the painter reports on the take, and it is the same after a reload', async () => {
+    const { takes, file } = await withMesh(createFakeMeshJobs({ unpainted: ['left', 'back'] }))
+    expect(made(await settled(takes, file), 1)!.unpainted).toEqual(['left', 'back'])
+    expect(made(await settled(service(), file), 1)!.unpainted).toEqual(['left', 'back'])
+  })
+
+  it('keeps that nothing was painted', async () => {
+    const { takes, file } = await withMesh(createFakeMeshJobs({ unpainted: 'all' }))
+    expect(made(await settled(takes, file), 1)!.unpainted).toBe('all')
+  })
+
+  it('says nothing of a take painted all round, or with no report', async () => {
+    for (const unpainted of [[], undefined]) {
+      const { takes, file } = await withMesh(createFakeMeshJobs({ unpainted }))
+      expect(made(await settled(takes, file), 1)).not.toHaveProperty('unpainted')
+    }
+  })
+
+  it('says nothing of a report it cannot read', async () => {
+    const { takes, file } = await withMesh(createFakeMeshJobs({ unpainted: 'nonsense' as never }))
+    expect(made(await settled(takes, file), 1)).not.toHaveProperty('unpainted')
+  })
+
+  it('has an adjusted take say what happened in its own making', async () => {
+    let report: 'all' | [] = 'all'
+    const jobs: MeshJobs = {
+      standIn: true,
+      draw,
+      run: (request, options) => createFakeMeshJobs({ unpainted: report }).run(request, options),
+    }
+    const { takes, file } = await withMesh(jobs)
+    report = []
+    await adjust(takes, file, 1)
+    const view = await settled(takes, file)
+    expect(made(view, 1)!.unpainted).toBe('all')
+    expect(made(view, 2)).not.toHaveProperty('unpainted')
+  })
+})

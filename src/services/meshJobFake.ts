@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import type { Unpainted } from '../core/meshTakes'
 import { fakePng } from './imagesFake'
 import { createMeshJobs, REFUSED_STATUS, STEP_FILES, type MeshJobs, type MeshStep } from './meshJob'
 import { createSerial } from './serial'
@@ -136,7 +137,14 @@ export function createFakeMeshJobs({
   refuse,
   noSkeleton,
   failAt,
-}: { refuse?: string; noSkeleton?: string; failAt?: MeshStep } = {}): MeshJobs {
+  unpainted,
+}: {
+  refuse?: string
+  noSkeleton?: string
+  failAt?: MeshStep
+  /** What the clean step reports it did not paint; absent: it leaves no report. */
+  unpainted?: Unpainted | []
+} = {}): MeshJobs {
   const jobs = createMeshJobs({
     queue: createSerial(),
     free: () => {},
@@ -158,6 +166,12 @@ export function createFakeMeshJobs({
         return { status: 0, said: '' }
       }
       for (const file of files) {
+        if (file === STEP_FILES.clean.paint) {
+          if (unpainted !== undefined) {
+            await Bun.write(join(request.folder, file), JSON.stringify({ unpainted }))
+          }
+          continue
+        }
         await Bun.write(
           join(request.folder, file),
           file.endsWith('.png')

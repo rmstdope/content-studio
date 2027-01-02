@@ -8,6 +8,7 @@ import {
   meshFailure,
   LIKE_STRENGTH,
   meshPrompt,
+  PaintReportSchema,
   partOfStep,
   partStates,
   takeSecondsLeft,
@@ -93,6 +94,17 @@ const SHAPE_FILES = [
 ]
 /** The steps an adjusted take has from the take it came from. */
 const SHAPE_STEPS: readonly MeshStep[] = ['mesh', 'colour', 'solid']
+
+/** What a take says of the painter's report; nothing of one that cannot be read. */
+async function unpaintedIn(report: string): Promise<Pick<MeshTake, 'unpainted'>> {
+  const read = PaintReportSchema.safeParse(
+    await Bun.file(report)
+      .json()
+      .catch(() => null),
+  )
+  const unpainted = read.data?.unpainted
+  return unpainted === 'all' || unpainted?.length ? { unpainted } : {}
+}
 
 /** What a step is timed as: cleaning that paints the mesh is timed apart from cleaning that does not. */
 function timeKeyOfStep(
@@ -499,6 +511,7 @@ export function createMeshTakes({
                 const model: MeshTake = {
                   ...take,
                   ...(entry.from?.how === 'adjust' && { from: entry.from }),
+                  ...(file?.paint && (await unpaintedIn(file.paint))),
                   models: MESH_MODELS,
                   picture: { take: entry.picture!.take, sha: entry.picture!.sha },
                   ...(result.status === 'refused'
@@ -691,6 +704,7 @@ export function createMeshTakes({
         n: take.n,
         seen: take.seen,
         ...('refused' in take && take.refused !== undefined && { refused: take.refused }),
+        ...('unpainted' in take && take.unpainted && { unpainted: take.unpainted }),
         ...(stage === 'picture' && take.words !== words && { words: take.words }),
         ...('from' in take && take.from && { from: take.from }),
         ...('picture' in take && { made: made(take), ...old(take.n) }),

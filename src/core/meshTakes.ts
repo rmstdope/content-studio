@@ -109,6 +109,19 @@ const PictureTakeSchema = z.object({
   from: FromSchema.optional(),
 })
 
+const DRAWN_SIDES = z.enum(['left', 'right', 'back'])
+
+/** What of a mesh its picture was not painted on: all of it, or some drawn sides (as-je59). */
+const UnpaintedSchema = z.union([z.literal('all'), z.array(DRAWN_SIDES).min(1)])
+
+/** What a take was not painted with: all of it, or these sides, the mesh's own. */
+export type Unpainted = z.output<typeof UnpaintedSchema>
+
+/** What the painter leaves in a take's `work/paint.json`; no sides: painted all round. */
+export const PaintReportSchema = z.object({
+  unpainted: z.union([z.literal('all'), z.array(DRAWN_SIDES)]),
+})
+
 /** A mesh take: with the checksum of its GLB, or `refused` with why it cannot be chosen. */
 const MeshTakeSchema = z.object({
   ...TAKE,
@@ -127,6 +140,8 @@ const MeshTakeSchema = z.object({
   /** Its own making turned it. */
   turned: z.literal(true).optional(),
   from: AdjustedSchema.optional(),
+  /** What its picture was not painted on; absent: nothing to say, or not known. */
+  unpainted: UnpaintedSchema.optional(),
 })
 
 /** A mesh's board, `content-studio/cache/mesh-boards/<id>.json`: its takes. */
@@ -507,6 +522,8 @@ export interface MeshTakeView {
   from?: MeshFrom
   /** Why it cannot be chosen; absent when it can. */
   refused?: string
+  /** For a mesh take: what its picture was not painted on. */
+  unpainted?: Unpainted
   /** For a mesh take: how it was made. */
   made?: MeshTakeMade
   /** Its views were drawn in the light of before. */

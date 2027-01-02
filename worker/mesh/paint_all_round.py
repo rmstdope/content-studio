@@ -22,15 +22,19 @@ camera: nothing is lined up by guessing.
 
 When the bent picture does not lie on the mesh, nothing is painted: this prints that, and it is
 no failure. A drawn side that does not lie on its render is left out. The shape is never touched.
+What was not painted is also left in the work folder's paint.json, for the studio to say of the
+take: {"unpainted": "all"}, or the sides left out, of "left", "right" and "back" (none: []).
 
 The texels beside a painted one that no face uses take its colour, as the bake's margin gave them
 the old one: a renderer blends them in along the texture's seams.
 
 Usage: uv run --with numpy --with scipy --with pillow --with pygltflib --with scikit-image
            python paint_all_round.py <clean.glb> <work folder> <out.glb>
-Reads the folder's side_<degrees>.png, bent.png, sides_start.png and sides_drawn.png.
+Reads the folder's side_<degrees>.png, bent.png, sides_start.png and sides_drawn.png, and writes
+its paint.json.
 """
 
+import json
 import pathlib
 import sys
 
@@ -80,6 +84,9 @@ NEAREST, AMONG = 24, 300000
 # How far from a used texel the texels no face uses take its colour, in texels: the margin
 # blender/normalise.py bakes.
 MARGIN = 8
+# The mesh's own names for the drawn sides, by the degrees they are rendered from, in the order
+# they are reported: 90 is the mesh's right side (blender/render_sides.py).
+NAMES = {270: "left", 90: "right", 180: "back"}
 
 
 def share_for(squarely):
@@ -264,6 +271,11 @@ def near_colours(colour, most, points: colours.Points, used, old):
     return np.where(used[..., None], found[row, column], old)
 
 
+def report(work: pathlib.Path, unpainted: str | list[str]) -> None:
+    """Leaves what was not painted for the studio."""
+    (work / "paint.json").write_text(json.dumps({"unpainted": unpainted}) + "\n")
+
+
 def paint(mesh: str, folder: str, target: str) -> None:
     import numpy as np
     from PIL import Image
@@ -276,6 +288,7 @@ def paint(mesh: str, folder: str, target: str) -> None:
     shared = sides.overlap_of(bent[..., 3], renders[0][..., 3])
     if shared < LEAST_FRONT:
         file.save(target, texture)
+        report(work, "all")
         print(
             "PAINT nothing painted: the picture bent onto the mesh shares %.0f%% of its outline, "
             "and %.0f%% is needed." % (shared * 100, LEAST_FRONT * 100)
@@ -291,6 +304,7 @@ def paint(mesh: str, folder: str, target: str) -> None:
         sys.exit("The sides of the mesh were not drawn.")
     drawn = Image.open(work / "sides_drawn.png").convert("RGB").resize(sides.SHEET, Image.Resampling.LANCZOS)
     start = Image.open(work / "sides_start.png").convert("RGB")
+    left_out = []
     for side, render, tile in list(zip(sides.SIDES, renders, tiles))[1:]:
         picture = drawn_side(sides.from_sheet(drawn, tile), sides.from_sheet(start, tile), render)
         shared = sides.overlap_of(picture[..., 3], render[..., 3])
@@ -299,6 +313,7 @@ def paint(mesh: str, folder: str, target: str) -> None:
                 "PAINT the side at %d degrees is left out: what was drawn shares %.0f%% of its outline"
                 % (side, shared * 100)
             )
+            left_out.append(side)
             continue
         views.append((View(points, width, height, side, picture), 1.0))
     colour, most = mixed(views, used)
@@ -307,6 +322,7 @@ def paint(mesh: str, folder: str, target: str) -> None:
     changed[..., :3] = near * (1 - most[..., None]) + colour * most[..., None]
     changed[..., :3] = with_margin(changed[..., :3], used, MARGIN)
     file.save(target, changed)
+    report(work, [name for side, name in NAMES.items() if side in left_out])
     print(
         "PAINT %d pictures: %.0f%% of the texture painted wholly, %.0f%% in part"
         % (len(views), 100 * (most[used] > 0.95).mean(), 100 * ((most[used] > 0.05) & (most[used] <= 0.95)).mean())

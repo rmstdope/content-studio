@@ -137,7 +137,10 @@ class Planning(unittest.TestCase):
     def test_what_the_painting_s_commands_hand_on_is_named_to_be_removed_first(self) -> None:
         plan = {step.name: step for step in make_mesh.steps(job(kind="humanoid"), TRELLIS)}
         handed = ["work/side_0.png", "work/side_90.png", "work/side_180.png", "work/side_270.png"]
-        self.assertEqual(plan["clean"].between, handed + ["work/bent.png", "work/sides_start.png", "work/sides_drawn.png"])
+        self.assertEqual(
+            plan["clean"].between,
+            ["work/paint.json"] + handed + ["work/bent.png", "work/sides_start.png", "work/sides_drawn.png"],
+        )
         draw = plan["clean"].commands[3]
         self.assertIn("/takes/chest/" + plan["clean"].between[-1], draw)
 
