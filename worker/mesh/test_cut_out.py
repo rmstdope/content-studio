@@ -1,6 +1,6 @@
 """Tests of the cut-out. Run with: python3 -m unittest discover -s worker/mesh
 
-They need numpy and scipy and are skipped without them; test/meshPipeline.test.ts runs them with those.
+They need numpy, scipy and scikit-image and are skipped without them; test/meshPipeline.test.ts runs them with those.
 """
 
 import unittest
@@ -10,6 +10,7 @@ import cut_out
 try:
     import numpy as np
     import scipy  # noqa: F401
+    import skimage  # noqa: F401
 except ImportError:
     np = None
 
@@ -31,6 +32,13 @@ def aproned() -> "np.ndarray":
     image = picture()
     image[(image == 255).all(axis=2)] = (254, 254, 254)
     image[16:26, 12:28] = (247, 247, 247)
+    return image
+
+
+def tall_picture() -> "np.ndarray":
+    """A subject tall enough that what is beside it is clear of its soles, on a nearly white backdrop."""
+    image = np.full((400, 400, 3), 254, dtype=np.uint8)
+    image[40:360, 160:240] = OLIVE
     return image
 
 
@@ -130,6 +138,20 @@ class CutOut(unittest.TestCase):
         background = cut_out.background_of(image)
         self.assertTrue(background[32, 10])
         self.assertTrue(background[31, 20])
+
+    def test_a_grey_shadow_beside_the_subject_and_above_its_soles_goes(self) -> None:
+        image = tall_picture()
+        image[300:360, 240:320] = (215, 214, 216)
+        background = cut_out.background_of(image)
+        self.assertTrue(background[310:338, 245:315].all())
+
+    def test_a_shadow_that_fades_into_the_backdrop_goes_though_it_lies_high_up(self) -> None:
+        image = tall_picture()
+        # A floor shadow seen from above: darkest beside the subject, gone 60 points away.
+        fade = np.linspace(238, 254, 60).round().astype(np.uint8)
+        image[150:260, 240:300] = fade[None, :, None]
+        background = cut_out.background_of(image)
+        self.assertTrue(background[170:240, 245:300].all())
 
     def test_only_one_pixel_of_the_subjects_edge_is_taken(self) -> None:
         background = cut_out.background_of(picture())
